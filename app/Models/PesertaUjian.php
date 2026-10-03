@@ -1,0 +1,81 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class PesertaUjian extends Model
+{
+    protected $table = 'peserta_ujian';
+
+    protected $fillable = [
+        'sesi_id', 'siswa_id', 'paket_id', 'status', 'seed_acak', 'token_sesi',
+        'mulai_pada', 'waktu_selesai', 'dikumpulkan_pada', 'dikumpulkan_oleh_id', 'terakhir_sinkron',
+        'skor', 'nilai', 'dirilis', 'jumlah_buka_kembali', 'soal_terpilih', 'hadir',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'seed_acak' => 'integer',
+            'mulai_pada' => 'datetime',
+            'waktu_selesai' => 'datetime',
+            'dikumpulkan_pada' => 'datetime',
+            'terakhir_sinkron' => 'datetime',
+            'skor' => 'decimal:2',
+            'nilai' => 'decimal:2',
+            'dirilis' => 'boolean',
+            'jumlah_buka_kembali' => 'integer',
+            'soal_terpilih' => 'array',
+            'hadir' => 'boolean',
+        ];
+    }
+
+    // Satu satunya jalan ke soal yang benar benar diterima siswa ini. Paket
+    // bisa berisi soal pengacak yang tidak dia terima, jadi penilaian,
+    // penerimaan jawaban, dan paket untuk perangkat harus lewat sini.
+    //
+    // Kosong berarti peserta dari sebelum ada soal pengacak, yang menerima
+    // semua soal paket.
+    public function soalDikerjakan(): BelongsToMany
+    {
+        $soal = $this->paket->soal();
+
+        return $this->soal_terpilih === null ? $soal : $soal->whereIn('soal.id', $this->soal_terpilih);
+    }
+
+    public function sesi(): BelongsTo
+    {
+        return $this->belongsTo(SesiUjian::class, 'sesi_id');
+    }
+
+    public function siswa(): BelongsTo
+    {
+        return $this->belongsTo(Pengguna::class, 'siswa_id');
+    }
+
+    // Kosong berarti dikumpulkan perangkat siswa sendiri atau karena waktunya
+    // habis. Terisi berarti pengawas atau operator yang menekannya.
+    public function dikumpulkanOleh(): BelongsTo
+    {
+        return $this->belongsTo(Pengguna::class, 'dikumpulkan_oleh_id');
+    }
+
+    public function paket(): BelongsTo
+    {
+        return $this->belongsTo(PaketUjian::class, 'paket_id');
+    }
+
+    public function jawaban(): HasMany
+    {
+        return $this->hasMany(Jawaban::class, 'peserta_id');
+    }
+
+    public function bukaKembali(): HasMany
+    {
+        return $this->hasMany(BukaKembali::class, 'peserta_id');
+    }
+}

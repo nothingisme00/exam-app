@@ -1,0 +1,68 @@
+<script setup>
+import { Link, router } from '@inertiajs/vue3'
+import Kosong from '../../Komponen/Kosong.vue'
+import Lencana from '../../Komponen/Lencana.vue'
+import Utama from '../../Layouts/Utama.vue'
+import { sebutUjian } from '../../sebutan.js'
+import { tanya } from '../../tanya.js'
+
+defineProps({
+    paket: { type: Array, required: true },
+})
+
+async function rilis(satu) {
+    if (await tanya('Rilis nilai ' + satu.nama + '? Sesudah dirilis, siswa langsung bisa melihat nilainya.', { tombol: 'Rilis' })) {
+        router.post('/guru/hasil/' + satu.id + '/rilis')
+    }
+}
+</script>
+
+<template>
+    <Utama
+        judul="Hasil ujian"
+        keterangan="Koreksi esai dulu sampai habis, baru nilainya bisa dirilis."
+        lebar="max-w-4xl"
+    >
+        <Kosong v-if="paket.length === 0" judul="Belum ada hasil" ikon="hasil">
+            Hasil muncul di sini setelah paket Anda dikunci panitia dan siswa mengerjakannya.
+        </Kosong>
+
+        <ul v-else class="space-y-3">
+            <li v-for="satu in paket" :key="satu.id" class="kartu">
+                <div class="sm:flex sm:items-center sm:gap-4">
+                    <div class="min-w-0 grow">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <p class="text-base font-semibold">{{ satu.nama }}</p>
+                            <Lencana v-if="satu.dirilis" warna="hijau">Nilai sudah dirilis</Lencana>
+                            <Lencana v-else-if="satu.esai_belum_dikoreksi > 0" warna="kuning">
+                                {{ satu.esai_belum_dikoreksi }} esai menunggu koreksi
+                            </Lencana>
+                        </div>
+                        <p class="mt-1 text-base text-slate-600">
+                            {{ satu.mapel }} · {{ sebutUjian(satu.jenis_ujian) }} ·
+                            {{ satu.sudah_mengumpulkan }} dari {{ satu.jumlah_peserta }} sudah mengumpulkan
+                        </p>
+                    </div>
+
+                    <div class="mt-3 flex flex-wrap gap-2 sm:mt-0 sm:shrink-0">
+                        <Link
+                            :href="'/guru/hasil/' + satu.id + '/rekap'"
+                            class="tombol tombol-sekunder tombol-kecil"
+                        >
+                            Rekap nilai
+                        </Link>
+                        <button
+                            v-if="! satu.dirilis"
+                            type="button"
+                            class="tombol tombol-kecil"
+                            :class="satu.esai_belum_dikoreksi > 0 ? 'tombol-sekunder' : 'tombol-utama'"
+                            @click="rilis(satu)"
+                        >
+                            Rilis nilai
+                        </button>
+                    </div>
+                </div>
+            </li>
+        </ul>
+    </Utama>
+</template>

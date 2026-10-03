@@ -1,0 +1,86 @@
+<?php
+
+namespace App\Http\Controllers\Operator;
+
+use App\Http\Controllers\Controller;
+use App\Support\GambarSoal;
+use App\Support\TampilanSekolah;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+// Operator mengatur tampilan sekolahnya sendiri, keputusan pemilik produk
+// 30 September 2026. Ada di kelompok /operator, jadi ikut hanya bisa dibaca
+// saat masa berlangganan sekolah habis.
+class TampilanController extends Controller
+{
+    // Aturan 6: kata gagal dan error tidak boleh muncul di layar siswa. Satu
+    // siswa yang membacanya membuat satu ruangan ikut panik, siapapun yang
+    // menulisnya. Kegagalan dan digagalkan ikut tertolak dengan sengaja.
+    private const TANPA_KATA_PANIK = 'not_regex:/gagal|error/i';
+
+    public function index(Request $request): Response
+    {
+        $sekolah = $request->user()->sekolah;
+
+        return Inertia::render('Operator/Tampilan', [
+            'nilai' => TampilanSekolah::isi($sekolah),
+            'bawaan' => TampilanSekolah::BAWAAN,
+            'pilihanWarna' => TampilanSekolah::WARNA,
+            'alamatMasuk' => TampilanSekolah::alamatMasuk($sekolah),
+        ]);
+    }
+
+    public function update(Request $request): RedirectResponse
+    {
+        $isian = $request->validate([
+            'warna' => ['required', Rule::in(array_keys(TampilanSekolah::WARNA))],
+            'nama_aplikasi' => ['nullable', 'string', 'max:40'],
+            'sebutan_uts' => ['nullable', 'string', 'max:30'],
+            'sebutan_uas' => ['nullable', 'string', 'max:30'],
+            'pesan_masuk' => ['nullable', 'string', 'max:300', self::TANPA_KATA_PANIK],
+            'tata_tertib' => ['nullable', 'string', 'max:400', self::TANPA_KATA_PANIK],
+            'pesan_selesai' => ['nullable', 'string', 'max:300', self::TANPA_KATA_PANIK],
+            // Ruang di kartu ujian sempit, dua kartu sebaris di kertas A4.
+            'catatan_kartu' => ['nullable', 'string', 'max:150', self::TANPA_KATA_PANIK],
+            'pesan_guru' => ['nullable', 'string', 'max:500'],
+        ], [
+            'not_regex' => 'Ganti kata gagal atau error. Kata itu membuat siswa panik saat ujian.',
+        ]);
+
+        // Isian kosong tidak disimpan, jadi kembali ke nilai bawaan di
+        // TampilanSekolah::BAWAAN. Logo punya alamatnya sendiri dan dibawa
+        // apa adanya.
+        $sekolah = $request->user()->sekolah;
+        $sekolah->update(['tampilan' => [
+            ...Arr::only($sekolah->tampilan, 'logo'),
+            ...array_filter($isian, fn ($nilai) => $nilai !== null),
+        ]]);
+
+        return back()->with('berhasil', 'Tampilan sekolah sudah disimpan.');
+    }
+
+    // Logo dikirim sendiri begitu dipilih, terpisah dari isian lain, supaya
+    // pratinjaunya langsung berganti tanpa menunggu tombol simpan.
+    public function logo(Request $request): RedirectResponse
+    {
+        $request->validate(
+            ['logo' => ['required', ...GambarSoal::ATURAN]],
+            ['logo.dimensions' => GambarSoal::PESAN_SISI],
+        );
+
+        TampilanSekolah::simpanLogo($request->user()->sekolah, $request->file('logo'));
+
+        return back()->with('berhasil', 'Logo sudah dipasang.');
+    }
+
+    public function hapusLogo(Request $request): RedirectResponse
+    {
+        TampilanSekolah::hapusLogo($request->user()->sekolah);
+
+        return back()->with('berhasil', 'Logo sudah dihapus.');
+    }
+}

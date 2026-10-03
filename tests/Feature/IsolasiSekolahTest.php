@@ -1,0 +1,172 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\Peran;
+use App\Models\PaketUjian;
+use App\Models\Pengguna;
+use App\Models\Sekolah;
+use App\Models\Stimulus;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\Concerns\MembuatSesiUjian;
+use Tests\TestCase;
+
+// Jaring untuk pemisahan data antar sekolah. Pemeriksaannya ditulis tangan di
+// tiap controller, jadi satu controller baru yang lupa memeriksa langsung jadi
+// pintu ke data sekolah lain. Setiap alamat berparameter model ditembak dengan
+// data sekolah tetangga, dan semuanya harus ditolak tanpa mengubah apapun.
+//
+// Menambah alamat baru berparameter model berarti menambah satu baris di
+// larik alamat di bawah.
+class IsolasiSekolahTest extends TestCase
+{
+    use MembuatSesiUjian;
+    use RefreshDatabase;
+
+    private const TABEL = [
+        'pengguna', 'tahun_ajaran', 'mapel', 'kelas', 'anggota_kelas', 'paket_kelas',
+        'paket_ujian', 'paket_soal', 'soal', 'pilihan_soal', 'stimulus',
+        'sesi_ujian', 'peserta_ujian', 'jawaban', 'buka_kembali', 'log_audit',
+    ];
+
+    private PaketUjian $draf;
+
+    private Stimulus $cerita;
+
+    private Pengguna $operatorTetangga;
+
+    private Pengguna $guruTetangga;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Sekolah korban lengkap dengan paket terkunci, sesi, dan peserta.
+        $this->siapkanSesi();
+        $this->draf = $this->buatPaketDraf(['nama' => 'Paket draf']);
+        $this->draf->soal()->attach($this->soalPaket[0]->id, ['urutan' => 1, 'bobot' => 1]);
+        $this->cerita = $this->draf->stimulus()->create(['teks' => 'Bacaan pendek.']);
+
+        $tetangga = Sekolah::create(['nama' => 'SMK Tetangga', 'aktif' => true]);
+
+        $this->operatorTetangga = $this->akunTetangga($tetangga, Peran::Operator, 'operator-tetangga');
+        $this->guruTetangga = $this->akunTetangga($tetangga, Peran::Guru, 'guru-tetangga');
+    }
+
+    public function test_operator_sekolah_lain_ditolak_di_semua_alamat_operator(): void
+    {
+        $sesi = $this->sesi->id;
+
+        $this->tembak($this->operatorTetangga, [
+            ['get', "/operator/kartu/{$this->kelas->id}"],
+            ['put', "/operator/kelas/{$this->kelas->id}"],
+            ['delete', "/operator/kelas/{$this->kelas->id}"],
+            ['put', "/operator/mapel/{$this->mapel->id}"],
+            ['delete', "/operator/mapel/{$this->mapel->id}"],
+            ['get', "/operator/paket/{$this->draf->id}"],
+            ['put', "/operator/paket/{$this->draf->id}"],
+            ['delete', "/operator/paket/{$this->draf->id}"],
+            ['post', "/operator/paket/{$this->draf->id}/kunci"],
+            ['post', "/operator/paket/{$this->draf->id}/kembalikan"],
+            ['get', "/operator/sesi/{$sesi}"],
+            ['put', "/operator/sesi/{$sesi}"],
+            ['delete', "/operator/sesi/{$sesi}"],
+            ['post', "/operator/sesi/{$sesi}/peserta"],
+            ['delete', "/operator/sesi/{$sesi}/peserta/{$this->peserta->id}"],
+            ['put', "/operator/siswa/{$this->siswa->id}"],
+            ['delete', "/operator/siswa/{$this->siswa->id}"],
+            ['put', "/operator/siswa/{$this->siswa->id}/kata-sandi"],
+            ['get', "/operator/staf/{$this->guru->id}"],
+            ['put', "/operator/staf/{$this->guru->id}"],
+            ['put', "/operator/staf/{$this->guru->id}/kata-sandi"],
+            ['put', "/operator/tahun-ajaran/{$this->tahun->id}"],
+            ['delete', "/operator/tahun-ajaran/{$this->tahun->id}"],
+            ['post', "/operator/tahun-ajaran/{$this->tahun->id}/aktifkan"],
+        ]);
+    }
+
+    public function test_guru_sekolah_lain_ditolak_di_semua_alamat_guru(): void
+    {
+        $draf = $this->draf->id;
+        $terkunci = $this->paket->id;
+        $soal = $this->soalPaket[0]->id;
+
+        $this->tembak($this->guruTetangga, [
+            ['get', "/guru/paket/{$draf}"],
+            ['delete', "/guru/paket/{$draf}"],
+            ['post', "/guru/paket/{$draf}/ajukan"],
+            ['get', "/guru/paket/{$draf}/bank"],
+            ['post', "/guru/paket/{$draf}/bank"],
+            ['delete', "/guru/paket/{$draf}/cerita/{$this->cerita->id}"],
+            ['post', "/guru/paket/{$draf}/impor"],
+            ['post', "/guru/paket/{$draf}/soal"],
+            ['delete', "/guru/paket/{$draf}/soal/{$soal}"],
+            ['put', "/guru/paket/{$draf}/susun"],
+            ['get', "/guru/paket/{$draf}/unggah"],
+            ['post', "/guru/paket/{$draf}/unggah"],
+            ['get', "/guru/hasil/{$terkunci}/rekap"],
+            ['get', "/guru/hasil/{$terkunci}/unduh"],
+            ['post', "/guru/hasil/{$terkunci}/rilis"],
+            ['post', "/guru/hasil/{$terkunci}/perbaiki-kunci"],
+            ['get', "/guru/hasil/{$terkunci}/koreksi/{$soal}"],
+            ['post', "/guru/hasil/{$terkunci}/koreksi/{$soal}"],
+        ]);
+    }
+
+    // Operator dipakai di sini karena wewenang pengawasnya paling luas, yaitu
+    // semua ruang di sekolahnya sendiri.
+    public function test_operator_sekolah_lain_ditolak_di_semua_alamat_pengawas(): void
+    {
+        $sesi = $this->sesi->id;
+        $peserta = $this->peserta->id;
+
+        $this->tembak($this->operatorTetangga, [
+            ['get', "/pengawas/sesi/{$sesi}"],
+            ['post', "/pengawas/sesi/{$sesi}/buka"],
+            ['post', "/pengawas/sesi/{$sesi}/tutup"],
+            ['post', "/pengawas/sesi/{$sesi}/link"],
+            ['get', "/pengawas/sesi/{$sesi}/daftar-hadir"],
+            ['getJson', "/api/pengawas/sesi/{$sesi}/pantau"],
+            ['postJson', "/api/pengawas/peserta/{$peserta}/izinkan-masuk-ulang"],
+            ['postJson', "/api/pengawas/peserta/{$peserta}/buka-kembali"],
+            ['postJson', "/api/pengawas/peserta/{$peserta}/kumpulkan"],
+        ]);
+    }
+
+    private function akunTetangga(Sekolah $sekolah, Peran $peran, string $identitas): Pengguna
+    {
+        return Pengguna::create([
+            'sekolah_id' => $sekolah->id,
+            'peran' => $peran,
+            'nama' => 'Orang Tetangga',
+            'identitas' => $identitas,
+            'kata_sandi' => 'rahasia123',
+        ]);
+    }
+
+    // Ditolak berarti 403 atau 404. Pengalihan hanya boleh kalau membawa
+    // kesalahan isian, dan isi database sekolah korban tidak boleh berubah.
+    private function tembak(Pengguna $penyerang, array $alamat): void
+    {
+        $sebelum = $this->potret();
+
+        foreach ($alamat as [$cara, $tujuan]) {
+            $balasan = $this->actingAs($penyerang)->{$cara}($tujuan);
+
+            $ditolak = in_array($balasan->status(), [403, 404], true)
+                || ($balasan->isRedirect() && session()->has('errors'));
+
+            $this->assertTrue($ditolak, strtoupper($cara).' '.$tujuan.' tidak ditolak, balasannya '.$balasan->status().'.');
+        }
+
+        $this->assertSame($sebelum, $this->potret(), 'Ada data sekolah lain yang berubah.');
+    }
+
+    private function potret(): array
+    {
+        return collect(self::TABEL)
+            ->mapWithKeys(fn (string $tabel) => [$tabel => DB::table($tabel)->orderBy(DB::raw('1'))->get()->toJson()])
+            ->all();
+    }
+}

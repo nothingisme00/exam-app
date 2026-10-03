@@ -1,0 +1,453 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+/* Patokannya HP Android kelas bawah. Huruf di bawah 16 piksel membuat Chrome
+   memperbesar halaman sendiri saat mengetik, dan tata letak langsung kacau. */
+@theme {
+    --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+
+    /* Sudut agak tegas atas permintaan pemilik produk 1 Oktober 2026. Mula
+       mula 4 dan 6 piksel karena sudut sebelumnya berlebihan, lalu dinaikkan
+       sedikit di hari yang sama. Ditulis ulang di sini supaya kelas
+       rounded-lg sampai rounded-4xl di seluruh halaman ikut tanpa disentuh
+       satu per satu. Tombol, isian, dan ubin 6 piksel, kartu dan dialog 8
+       piksel.
+
+       rounded-full sengaja tidak diubah. Ia dipakai untuk bentuk yang memang
+       bulat, termasuk lingkaran pilihan ganda di layar ujian siswa yang
+       dibedakan dari kotak pilihan ganda kompleks. */
+    --radius-md: 6px;
+    --radius-lg: 6px;
+    --radius-xl: 6px;
+    --radius-2xl: 8px;
+    --radius-3xl: 8px;
+    --radius-4xl: 12px;
+
+    /* Warna merek, biru sedang, dipakai staf dan siswa. Dicerahkan atas
+       permintaan pemilik produk 27 September 2026. Tulisan putih di atas
+       merek-700 tetap berkontras sekitar 5,9 banding 1, jangan lebih terang
+       lagi tanpa memeriksa angka itu. Ditulis sebagai token, bukan nama
+       warna Tailwind, supaya bisa diganti per sekolah lewat blok
+       [data-warna] di bawah. Nilai di sini hanya cadangan dan sama dengan
+       blok biru.
+
+       Sengaja bukan hijau. Di layar siswa hijau emerald berarti tersimpan dan
+       terisi, dan tombol Kumpulkan yang hijau gampang terbaca sebagai aman
+       padahal tidak bisa dibatalkan. */
+    --color-merek-50: #eef4fc;
+    --color-merek-100: #d9e6f8;
+    --color-merek-200: #b3cdf0;
+    --color-merek-600: #3a74cc;
+    --color-merek-700: #2a62b8;
+    --color-merek-800: #1f4f99;
+    --color-merek-900: #183f7a;
+
+    /* Abu kebiruan yang sangat muda, bukan putih hangat, supaya serasi dengan
+       pita judul berwarna sekolah. */
+    --color-latar: #f3f5f9;
+
+    /* Bayangan tipis untuk kartu dan daftar, sejak Gaya Berwarna 30 September
+       2026. Cukup untuk memisahkan kartu dari latar tanpa terlihat melayang.
+       Jangan dipertebal, di layar HP murah bayangan tebal terlihat kotor. */
+    --shadow-kartu: 0 1px 2px rgb(15 23 42 / 0.04), 0 10px 30px -18px rgb(15 23 42 / 0.18);
+
+    /* Gerak bilah samping sejak 3 Oktober 2026, karena satu kurva 300 ms
+       untuk buka dan tutup dinilai pemilik produk kaku. Laci melambat di
+       ujung seperti ditarik keluar, tarik dipakai saat menutup supaya cepat
+       pergi. */
+    --ease-laci: cubic-bezier(0.32, 0.72, 0, 1);
+    --ease-tarik: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* Warna pilihan sekolah, diatur operator sejak 30 September 2026. Server
+   menulis data-warna di <html>, dan karena Tailwind membaca warna lewat
+   variabel, seluruh kelas merek ikut berganti, termasuk bilah samping, tanpa diubah satu
+   pun. Sengaja di luar @layer supaya menang atas nilai bawaan di @theme.
+
+   Daftarnya di TampilanSekolah::WARNA. Menambah warna berarti menambah blok
+   di sini, dan tests/Unit/WarnaSekolahTest.php memeriksa tulisannya tetap
+   terbaca.
+
+   Biru sama persis dengan @theme di atas dan sengaja ditulis ulang. Pil warna
+   dan pratinjau di halaman Tampilan sekolah memasang data-warna pada dirinya
+   sendiri, dan tanpa blok ini pil Biru di sekolah ungu ikut tampil ungu. */
+[data-warna='biru'] {
+    --color-merek-50: #eef4fc;
+    --color-merek-100: #d9e6f8;
+    --color-merek-200: #b3cdf0;
+    --color-merek-600: #3a74cc;
+    --color-merek-700: #2a62b8;
+    --color-merek-800: #1f4f99;
+    --color-merek-900: #183f7a;
+}
+
+[data-warna='laut'] {
+    --color-merek-50: #eff6ff;
+    --color-merek-100: #dbeafe;
+    --color-merek-200: #bfdbfe;
+    --color-merek-600: #1d4ed8;
+    --color-merek-700: #1e40af;
+    --color-merek-800: #1e3a8a;
+    --color-merek-900: #172554;
+}
+
+[data-warna='nila'] {
+    --color-merek-50: #eef2ff;
+    --color-merek-100: #e0e7ff;
+    --color-merek-200: #c7d2fe;
+    --color-merek-600: #4f46e5;
+    --color-merek-700: #4338ca;
+    --color-merek-800: #3730a3;
+    --color-merek-900: #312e81;
+}
+
+[data-warna='ungu'] {
+    --color-merek-50: #faf5ff;
+    --color-merek-100: #f3e8ff;
+    --color-merek-200: #e9d5ff;
+    --color-merek-600: #9333ea;
+    --color-merek-700: #7e22ce;
+    --color-merek-800: #6b21a8;
+    --color-merek-900: #581c87;
+}
+
+[data-warna='plum'] {
+    --color-merek-50: #fdf4ff;
+    --color-merek-100: #fae8ff;
+    --color-merek-200: #f5d0fe;
+    --color-merek-600: #c026d3;
+    --color-merek-700: #a21caf;
+    --color-merek-800: #86198f;
+    --color-merek-900: #701a75;
+}
+
+html {
+    font-size: 16px;
+}
+
+body {
+    background-color: var(--color-latar);
+    color: var(--color-slate-900);
+}
+
+/* Batang gulir disembunyikan atas keputusan pemilik produk 21 September
+   2026. Menggulir tetap jalan lewat roda tetikus, sentuhan, dan papan
+   ketik. Yang hilang cuma petunjuk bahwa masih ada isi di bawah.
+
+   Ditulis dua kali dengan sengaja. Aturan scrollbar-width belum ada di
+   Chrome lama yang dipakai HP siswa, jadi aturan webkit tetap perlu. */
+* {
+    scrollbar-width: none;
+}
+
+::-webkit-scrollbar {
+    display: none;
+}
+
+/* Banyak siswa memakai papan ketik luar di PC lab. Tanda fokus tidak boleh
+   dihilangkan. Ditaruh di lapisan base supaya kotak isian dan pita judul bisa
+   menggantinya dengan tanda fokus mereka sendiri. Di luar lapisan, aturan ini
+   menang atas semua kelas dan kotak isian mendapat dua tanda fokus. */
+@layer base {
+    :focus-visible {
+        outline: 2px solid var(--color-merek-700);
+        outline-offset: 2px;
+    }
+}
+
+/* Bentuk dasar dipusatkan di sini supaya seluruh layar memakai ukuran, warna,
+   dan tinggi sentuh yang sama tanpa menyalin deretan kelas panjang.
+
+   Gaya Berwarna sejak 30 September 2026, atas permintaan pemilik produk yang
+   menilai tampilan sebelumnya kaku. Tombol turun satu piksel saat ditekan
+   supaya terasa menjawab, dan gerak itu mati sendiri kalau perangkatnya
+   minta gerakan dikurangi. */
+@layer components {
+    .tombol {
+        @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 py-3 text-base font-semibold transition duration-150 ease-out active:translate-y-px motion-reduce:transition-none motion-reduce:active:translate-y-0;
+    }
+
+    /* Semua tombol rata tanpa bayangan sejak 3 Oktober 2026, atas
+       permintaan pemilik produk yang menilai tombol berbayangan terlihat
+       melayang. */
+    .tombol-utama {
+        @apply bg-merek-700 text-white hover:bg-merek-800 disabled:bg-slate-200 disabled:text-slate-500;
+    }
+
+    /* Garisnya tetap slate-300 walaupun kotak isian juga slate-300. Garis
+       yang lebih tipis hilang di HP dengan kecerahan rendah. Yang
+       membedakannya dari kotak isian adalah tulisan tebalnya. */
+    .tombol-sekunder {
+        @apply border border-slate-300 bg-white text-slate-900 hover:border-merek-200 hover:bg-merek-50 hover:text-merek-800 disabled:opacity-60;
+    }
+
+    .tombol-bahaya {
+        @apply border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 disabled:opacity-60;
+    }
+
+    .tombol-kecil {
+        @apply min-h-11 rounded-xl px-4 py-2 text-base font-medium;
+    }
+
+    /* Untuk sekelompok pilihan yang saling menggantikan, misalnya jenis soal
+       atau tab. Dulu bulat penuh, sejak 1 Oktober 2026 bersudut 4 piksel
+       seperti tombol lain atas permintaan pemilik produk. Pembedanya kini
+       deretannya dan warna terpilihnya. Harus ditulis sesudah tombol-kecil,
+       kalau tidak sudutnya tertimpa. */
+    .tombol-pil {
+        @apply rounded-md;
+    }
+
+    /* Tindakan pendamping yang tidak boleh berebut perhatian dengan tombol
+       utama, misalnya Unggah Excel atau Kembali ke soal. Tinggi sentuhnya
+       tetap sama dengan tombol kecil. Hapus cukup ditambah text-red-700. */
+    .tautan {
+        @apply inline-flex min-h-11 items-center text-base font-semibold text-merek-800 underline-offset-4 transition-colors hover:underline;
+    }
+
+    .isian {
+        @apply min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base transition-[border-color,box-shadow] duration-150 focus:border-merek-600 focus:ring-4 focus:ring-merek-100 focus:outline-none motion-reduce:transition-none;
+    }
+
+    .isian-salah {
+        @apply border-red-500 focus:border-red-600 focus:ring-red-100;
+    }
+
+    /* Sakelar untuk satu pengaturan nyala mati, dipasang pada
+       input checkbox dengan role="switch". Memilih dari daftar dan kunci
+       jawaban tetap kotak centang. Bulatannya gambar latar, bukan ::before,
+       karena elemen semu pada input tidak dijamin di Chrome lama. */
+    .sakelar {
+        @apply h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-slate-300 transition-[background-color,background-position] duration-150 checked:bg-merek-700 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none;
+        background-image: radial-gradient(circle, #fff 8px, transparent 9px);
+        background-size: 24px 24px;
+        background-repeat: no-repeat;
+        background-position: left center;
+    }
+
+    .sakelar:checked {
+        background-position: right center;
+    }
+
+    /* Jarak dalam 16 piksel di HP, supaya isian di layar 320 piksel tidak
+       terhimpit. Sejak 3 Oktober 2026 layar staf dirancang untuk HP sama
+       pentingnya dengan laptop. */
+    .kartu {
+        @apply rounded-2xl border border-slate-200/80 bg-white p-4 shadow-kartu sm:p-6;
+    }
+
+    /* Wadah daftar putih bergaris antar baris, misalnya daftar siswa atau
+       daftar kelas. Kotak kuning, merah, dan biru tidak memakai ini. */
+    /* Keduanya relative dengan sengaja. Tulisan sr-only berposisi absolute,
+       dan tanpa leluhur yang berposisi ia lolos dari pemotong overflow lalu
+       melebarkan seluruh halaman. Di HP halaman Paket ujian pernah bisa
+       digeser 466 piksel ke samping gara gara satu tulisan Tindakan di
+       kepala tabel. */
+    .daftar {
+        @apply relative divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-kartu;
+    }
+
+    .wadah-tabel {
+        @apply relative overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-kartu;
+    }
+
+    /* Tabel yang di HP ditumpuk jadi kartu per baris, karena tabel yang harus
+       digeser ke samping sulit dibaca di HP. Tiap sel menyebut kolomnya lewat
+       data-label. Memakai !important karena tabelnya memberi jarak sel lewat
+       kelas utilitas, dan lapisan utilitas selalu menang atas komponen. */
+    @media (max-width: 39.99rem) {
+        .tabel-hp thead {
+            @apply sr-only;
+        }
+
+        .tabel-hp tbody,
+        .tabel-hp td {
+            display: block !important;
+        }
+
+        /* Bertumpuk ke bawah, jadi sel boleh diurutkan ulang lewat
+           max-sm:order-first, misalnya nama di paling atas. */
+        .tabel-hp tr {
+            display: flex !important;
+            flex-direction: column;
+            padding: 0.75rem 1rem !important;
+        }
+
+        .tabel-hp td {
+            padding: 0.125rem 0 !important;
+            text-align: left !important;
+            white-space: normal !important;
+        }
+
+        .tabel-hp td[data-label]::before {
+            content: attr(data-label) ' ';
+            @apply text-slate-500;
+        }
+    }
+
+    /* Baris judul tabel. Huruf biasa, bukan kapital, sejak Gaya Berwarna. */
+    .kepala-tabel {
+        @apply bg-slate-50 text-left text-sm font-semibold text-slate-600 [&>th]:border-b [&>th]:border-slate-200 [&>th]:px-3 [&>th]:py-3 [&>th]:whitespace-nowrap [&>th:first-child]:pl-5;
+    }
+
+    /* Label kecil di layar staf, misalnya Soal nomor 3. Jangan dipakai di
+       layar siswa, di sana huruf minimal 16 piksel. */
+    .label-kecil {
+        @apply text-sm font-semibold text-slate-600;
+    }
+
+    /* Titik di depan hanya hiasan. Keadaannya tetap ditulis sebagai kata,
+       jadi yang tidak bisa membedakan warna tidak kehilangan apapun. */
+    .lencana {
+        @apply inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-sm font-semibold;
+    }
+
+    .lencana::before {
+        content: '';
+        width: 0.375rem;
+        height: 0.375rem;
+        flex-shrink: 0;
+        border-radius: 9999px;
+        background-color: currentColor;
+        opacity: 0.7;
+    }
+
+    /* Keterangan keadaan di pojok kanan judul halaman, misalnya tahap dua dari
+       empat. Bukan tombol, jadi tidak boleh terlihat bisa ditekan. Latarnya
+       terang, jadi tetap terbaca di atas pita berwarna. */
+    .pil {
+        @apply inline-flex items-center rounded-md bg-merek-50 px-4 py-2 text-base font-semibold text-merek-800;
+    }
+
+    /* Judul bagian di dalam halaman, misalnya Perlu tindakan atau nama bulan
+       di kalender.
+       Huruf biasa, bukan kapital kecil abu abu seperti sebelum Gaya Berwarna,
+       yang membuat halaman terasa seperti formulir kantor. */
+    .judul-kelompok {
+        @apply text-lg font-bold tracking-tight text-slate-900;
+    }
+
+    /* Judul kelompok di dalam bilah berwarna. Putih tembus 70 persen masih
+       berkontras di atas 4,5 banding 1 pada merek-800 kelima palet, abu abu
+       slate-400 tidak. */
+    .judul-kelompok-bilah {
+        @apply text-sm font-semibold text-white/70;
+    }
+
+    /* Latar bilah samping staf, sejak 30 September 2026 memakai warna
+       sekolah merek-800, satu tingkat lebih tua dari pita judul. Dulu tinta
+       biru kehitaman, dan pemilik produk menilainya tidak menyatu dengan
+       pita dan latar terang. Sama di bentuk lebar maupun ringkas, karena
+       keduanya satu benda. Gradasi ke bawah hanya memberi kedalaman. */
+    .bilah-warna {
+        background-color: var(--color-merek-800);
+        background-image: linear-gradient(to bottom, rgb(255 255 255 / 0.03), rgb(0 0 0 / 0.12));
+    }
+
+    /* Butir menu bilah samping. Mengecil sedikit saat ditekan dan ikonnya
+       bergeser saat disentuh tetikus. Hanya transform, supaya ringan di HP
+       murah. */
+    .butir-bilah {
+        transition: color 150ms, background-color 150ms, transform 150ms var(--ease-laci);
+    }
+
+    .butir-bilah:active {
+        transform: scale(0.98);
+    }
+
+    .butir-bilah svg {
+        transition: transform 200ms var(--ease-laci);
+    }
+
+    @media (hover: hover) {
+        .butir-bilah:hover svg {
+            transform: translateX(2px);
+        }
+    }
+
+    /* Tulisan di bilah samping memudar selama bilah jadi deret ikon 64
+       piksel di layar lebar. Tanpa ini ujung tulisan seperti "K" dari Keluar
+       dan "Uj" dari judul kelompok mengintip di tepi deret. Hanya transparan,
+       bukan dibuang, supaya nama butir tetap terbaca pembaca layar dan
+       tingginya tetap, jadi ikon tidak bergeser naik turun. */
+    .teks-bilah {
+        transition: opacity 150ms;
+    }
+
+    .bilah-ringkas .teks-bilah {
+        opacity: 0;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .butir-bilah,
+        .butir-bilah svg,
+        .teks-bilah {
+            transition: none;
+        }
+
+        .butir-bilah:active,
+        .butir-bilah:hover svg {
+            transform: none;
+        }
+    }
+
+    /* Pita berwarna sekolah dengan motif bulatan lembar jawaban. Satu satunya
+       tempat tampilan ini berani, sisanya sengaja tenang. Dipakai pita judul
+       di Utama.vue, pita layar tamu di Tamu.vue, dan pratinjau layar masuk.
+
+       Cincinnya dari radial-gradient yang diulang, lalu ditutup warna merek
+       dari kiri lewat linear-gradient, jadi cincin hanya tampak di kanan.
+       Sengaja tanpa mask-image dan tanpa elemen semu. Chrome lama di HP
+       siswa belum mengenal mask-image tanpa awalan, dan elemen semu butuh
+       urutan tumpukan yang gampang rusak saat isinya diubah.
+
+       Warnanya wajib merek-700, karena tests/Unit/WarnaSekolahTest.php
+       menjaga tulisan putih di atas warna itu terbaca di kelima palet. */
+    .pita-bulatan {
+        --cincin: radial-gradient(circle, transparent 6px, rgb(255 255 255 / 0.2) 6.5px, rgb(255 255 255 / 0.2) 7.8px, transparent 8.3px);
+
+        background-color: var(--color-merek-700);
+        background-image: linear-gradient(to right, var(--color-merek-700) 45%, transparent 100%), var(--cincin);
+        background-size: auto, 26px 26px;
+        color: #fff;
+    }
+
+    /* Di HP judul dan keterangan memenuhi lebar pita, jadi cincinnya
+       didorong ke tepi kanan supaya tidak berada di belakang tulisan. */
+    @media (min-width: 40rem) {
+        .pita-bulatan {
+            background-image: linear-gradient(to right, var(--color-merek-700) 35%, transparent 85%), var(--cincin);
+        }
+    }
+
+    /* Isi pita dibalik warnanya. Tombol utama jadi putih supaya tetap yang
+       paling menonjol, tombol sekunder tembus pandang. */
+    .pita-bulatan .tombol-utama {
+        @apply bg-white text-merek-800 hover:bg-merek-50;
+    }
+
+    .pita-bulatan .tombol-utama:disabled {
+        @apply bg-white/40 text-white;
+    }
+
+    .pita-bulatan .tombol-sekunder {
+        @apply border-white/35 bg-white/15 text-white hover:border-white/50 hover:bg-white/25 hover:text-white;
+    }
+
+    .pita-bulatan .tombol-bahaya {
+        @apply border-transparent bg-white text-red-700 hover:bg-red-50;
+    }
+
+    .pita-bulatan :focus-visible {
+        outline-color: #fff;
+    }
+
+    /* Pil keadaan duduk di samping judul di bilah atas halaman, jadi ia
+       dikecilkan dan boleh terpotong di HP. Tanpa min-w-0 dan truncate, pil
+       yang panjang seperti tenggat setoran melebarkan halaman ke samping. */
+    .kepala-halaman .pil {
+        @apply block min-w-0 truncate px-2.5 py-0.5 text-sm;
+    }
+}

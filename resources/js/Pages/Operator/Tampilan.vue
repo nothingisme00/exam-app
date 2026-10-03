@@ -1,0 +1,271 @@
+<script setup>
+import { router, useForm, usePage } from '@inertiajs/vue3'
+import { computed } from 'vue'
+import Ikon from '../../Komponen/Ikon.vue'
+import Isian from '../../Komponen/Isian.vue'
+import Utama from '../../Layouts/Utama.vue'
+import { kecilkanGambar } from '../../gambar.js'
+import { tanya } from '../../tanya.js'
+
+const props = defineProps({
+    nilai: { type: Object, required: true },
+    bawaan: { type: Object, required: true },
+    pilihanWarna: { type: Object, required: true },
+    alamatMasuk: { type: String, required: true },
+})
+
+const halaman = usePage()
+const namaSekolah = computed(() => halaman.props.merek.nama)
+const logo = computed(() => halaman.props.merek.logo)
+
+// Isian yang dikosongkan kembali ke bawaan, jadi kalimat bawaan hanya jadi
+// placeholder. Kalau dijadikan isi awal, menyimpan halaman ini membekukannya
+// sebagai kalimat sekolah.
+const milikSekolah = (kunci) => (props.nilai[kunci] === props.bawaan[kunci] ? '' : props.nilai[kunci])
+
+const isian = useForm({
+    warna: props.nilai.warna,
+    nama_aplikasi: milikSekolah('nama_aplikasi'),
+    sebutan_uts: milikSekolah('sebutan_uts'),
+    sebutan_uas: milikSekolah('sebutan_uas'),
+    pesan_masuk: milikSekolah('pesan_masuk'),
+    tata_tertib: milikSekolah('tata_tertib'),
+    pesan_selesai: milikSekolah('pesan_selesai'),
+    catatan_kartu: milikSekolah('catatan_kartu'),
+    pesan_guru: milikSekolah('pesan_guru'),
+})
+
+function simpan() {
+    isian.put('/operator/tampilan', { preserveScroll: true })
+}
+
+// Logo dikirim begitu dipilih. Foto dari HP bisa melewati batas unggah PHP,
+// jadi dikecilkan dulu di browser seperti gambar soal.
+const logoBaru = useForm({ logo: null })
+
+async function unggahLogo(peristiwa) {
+    const asli = peristiwa.target.files[0]
+    peristiwa.target.value = ''
+
+    if (! asli) {
+        return
+    }
+
+    logoBaru.logo = await kecilkanGambar(asli)
+    logoBaru.post('/operator/tampilan/logo', { forceFormData: true, preserveScroll: true })
+}
+
+async function hapusLogo() {
+    if (await tanya('Hapus logo sekolah?', { tombol: 'Hapus', bahaya: true })) {
+        router.delete('/operator/tampilan/logo', { preserveScroll: true })
+    }
+}
+</script>
+
+<template>
+    <Utama judul="Tampilan sekolah" lebar="max-w-3xl">
+        <form class="space-y-6" @submit.prevent="simpan">
+            <section class="kartu space-y-4">
+                <h2 class="text-lg font-semibold">Jati diri</h2>
+
+                <div>
+                    <p class="text-base font-medium">Logo</p>
+
+                    <div class="mt-2 flex items-center gap-4">
+                        <div class="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-2">
+                            <img v-if="logo" :src="logo" alt="Logo sekolah" class="max-h-full max-w-full object-contain">
+                            <span v-else class="text-sm text-slate-500">Belum ada</span>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+                            <label class="tombol tombol-sekunder tombol-kecil cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-merek-700">
+                                {{ logoBaru.processing ? 'Mengunggah logo' : (logo ? 'Ganti logo' : 'Unggah logo') }}
+                                <input
+                                    type="file"
+                                    accept="image/png,image/jpeg,image/webp"
+                                    class="sr-only"
+                                    :disabled="logoBaru.processing"
+                                    @change="unggahLogo"
+                                >
+                            </label>
+
+                            <button v-if="logo" type="button" class="tautan text-red-700" @click="hapusLogo">
+                                Hapus logo
+                            </button>
+                        </div>
+                    </div>
+
+                    <p v-if="logoBaru.errors.logo" class="mt-1 text-base text-red-700">{{ logoBaru.errors.logo }}</p>
+                </div>
+
+                <!-- Kodenya ditetapkan pengelola aplikasi, bukan operator,
+                     karena ikut tercetak di kartu ujian yang sudah dibagikan. -->
+                <div>
+                    <p class="text-base font-medium">Alamat masuk</p>
+                    <p class="mt-1 text-base break-all text-slate-700">{{ alamatMasuk }}</p>
+                </div>
+
+                <Isian v-slot="{ id }" label="Nama aplikasi" :kesalahan="isian.errors.nama_aplikasi">
+                    <input
+                        :id="id"
+                        v-model="isian.nama_aplikasi"
+                        type="text"
+                        maxlength="40"
+                        class="isian mt-2"
+                        :placeholder="namaSekolah"
+                    >
+                </Isian>
+
+                <fieldset>
+                    <legend class="text-base font-medium">Warna</legend>
+
+                    <!-- Tiap pil membawa data-warna sendiri, jadi warnanya
+                         tampil apa adanya walaupun halaman ini masih memakai
+                         warna yang tersimpan. -->
+                    <div class="mt-2 flex flex-wrap gap-2">
+                        <button
+                            v-for="(nama, kunci) in pilihanWarna"
+                            :key="kunci"
+                            type="button"
+                            :data-warna="kunci"
+                            class="tombol tombol-kecil tombol-pil"
+                            :class="isian.warna === kunci ? 'tombol-utama' : 'tombol-sekunder'"
+                            :aria-pressed="isian.warna === kunci"
+                            @click="isian.warna = kunci"
+                        >
+                            <span class="h-4 w-4 rounded-full border border-white bg-merek-700" aria-hidden="true" />
+                            {{ nama }}
+                        </button>
+                    </div>
+
+                    <p v-if="isian.errors.warna" class="mt-1 text-base text-red-700">{{ isian.errors.warna }}</p>
+                </fieldset>
+            </section>
+
+            <section class="kartu space-y-4">
+                <h2 class="text-lg font-semibold">Sebutan ujian</h2>
+
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <Isian v-slot="{ id }" label="Pengganti UTS" :kesalahan="isian.errors.sebutan_uts">
+                        <input :id="id" v-model="isian.sebutan_uts" type="text" maxlength="30" class="isian mt-2" :placeholder="bawaan.sebutan_uts">
+                    </Isian>
+
+                    <Isian v-slot="{ id }" label="Pengganti UAS" :kesalahan="isian.errors.sebutan_uas">
+                        <input :id="id" v-model="isian.sebutan_uas" type="text" maxlength="30" class="isian mt-2" :placeholder="bawaan.sebutan_uas">
+                    </Isian>
+                </div>
+            </section>
+
+            <!-- Keempatnya dibaca siswa, jadi kata gagal dan error ditolak
+                 server. Tidak ada satupun yang sampai ke layar pengerjaan. -->
+            <section class="kartu space-y-4">
+                <h2 class="text-lg font-semibold">Pesan untuk siswa</h2>
+
+                <Isian v-slot="{ id }" label="Di layar masuk" :kesalahan="isian.errors.pesan_masuk">
+                    <textarea
+                        :id="id"
+                        v-model="isian.pesan_masuk"
+                        rows="3"
+                        maxlength="300"
+                        class="isian mt-2"
+                        :placeholder="bawaan.pesan_masuk"
+                    />
+                </Isian>
+
+                <Isian v-slot="{ id }" label="Tata tertib sebelum mulai" :kesalahan="isian.errors.tata_tertib">
+                    <textarea
+                        :id="id"
+                        v-model="isian.tata_tertib"
+                        rows="3"
+                        maxlength="400"
+                        class="isian mt-2"
+                        placeholder="Misalnya: HP dalam mode senyap, tas di depan kelas."
+                    />
+                </Isian>
+
+                <Isian v-slot="{ id }" label="Sesudah mengumpulkan" :kesalahan="isian.errors.pesan_selesai">
+                    <textarea
+                        :id="id"
+                        v-model="isian.pesan_selesai"
+                        rows="2"
+                        maxlength="300"
+                        class="isian mt-2"
+                        :placeholder="bawaan.pesan_selesai"
+                    />
+                </Isian>
+
+                <Isian v-slot="{ id }" label="Di kartu ujian" :kesalahan="isian.errors.catatan_kartu">
+                    <input
+                        :id="id"
+                        v-model="isian.catatan_kartu"
+                        type="text"
+                        maxlength="150"
+                        class="isian mt-2"
+                        :placeholder="bawaan.catatan_kartu"
+                    >
+                </Isian>
+            </section>
+
+            <section class="kartu space-y-4">
+                <h2 class="text-lg font-semibold">Pesan untuk guru</h2>
+
+                <Isian v-slot="{ id }" label="Pesan di beranda guru" :kesalahan="isian.errors.pesan_guru">
+                    <textarea
+                        :id="id"
+                        v-model="isian.pesan_guru"
+                        rows="3"
+                        maxlength="500"
+                        class="isian mt-2"
+                        placeholder="Misalnya: soal UAS dikumpulkan paling lambat 5 Desember."
+                    />
+                </Isian>
+            </section>
+
+            <button type="submit" class="tombol tombol-utama" :disabled="isian.processing">
+                Simpan tampilan
+            </button>
+        </form>
+
+        <!-- Biasanya dipakai sekali, sebelum sekolah berhenti berlangganan.
+             Berupa tautan biasa karena balasannya berkas, bukan halaman. -->
+        <p class="mt-8 text-base text-slate-600">
+            <a href="/operator/unduh-data" class="tautan">Unduh seluruh data sekolah</a>
+            berisi siswa, guru, soal, paket, dan nilai dalam satu berkas Excel.
+        </p>
+
+        <!-- Ikut berubah saat operator mengetik dan memilih warna, sebelum
+             disimpan. Hanya gambaran, jadi disembunyikan dari pembaca layar. -->
+        <template #samping>
+            <section :data-warna="isian.warna" class="kartu">
+                <p class="judul-kelompok">Pratinjau layar masuk</p>
+
+                <!-- Tiruan kecil Layouts/Tamu.vue dan Pages/Masuk.vue. Kalau
+                     layar masuk berubah, tiruan ini ikut disesuaikan. -->
+                <div class="mt-4 overflow-hidden rounded-xl bg-latar" aria-hidden="true">
+                    <div class="pita-bulatan px-4 pt-6 pb-14 text-center">
+                        <div v-if="logo" class="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-white p-1.5">
+                            <img :src="logo" alt="" class="h-full w-full object-contain">
+                        </div>
+                        <div
+                            v-else
+                            class="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/30 ring-inset"
+                        >
+                            <Ikon nama="sekolah" kelas="h-6 w-6" />
+                        </div>
+                        <p class="mt-3 text-lg font-bold">{{ isian.nama_aplikasi || namaSekolah }}</p>
+                        <p v-if="isian.nama_aplikasi" class="text-base text-white/90">{{ namaSekolah }}</p>
+                    </div>
+
+                    <div class="-mt-10 px-4 pb-4">
+                        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-kartu">
+                            <span class="tombol tombol-utama w-full">Masuk</span>
+                        </div>
+                        <p class="mt-3 rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-left text-base whitespace-pre-line text-slate-700">
+                            {{ isian.pesan_masuk || bawaan.pesan_masuk }}
+                        </p>
+                    </div>
+                </div>
+            </section>
+        </template>
+    </Utama>
+</template>

@@ -1,0 +1,160 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Enums\Peran;
+use App\Models\Pengguna;
+use App\Models\SesiUjian;
+use App\Support\Pengaturan;
+use App\Support\TampilanSekolah;
+use Illuminate\Http\Request;
+use Inertia\Middleware;
+
+class HandleInertiaRequests extends Middleware
+{
+    protected $rootView = 'app';
+
+    // Menu bilah samping. Bentuknya kelompok berjudul lalu daftar butirnya.
+    // Judul kosong berarti butirnya tampil tanpa kepala kelompok, dipakai
+    // untuk menu pendek yang tidak perlu dipilah.
+    //
+    // Tiap butir berisi nama, alamat untuk tautan, dan pola untuk menandai
+    // menu mana yang sedang dibuka.
+    private const MENU_SUPERADMIN = [
+        ['', [
+            ['Beranda', '/superadmin', 'superadmin', 'beranda'],
+        ]],
+        ['Pelanggan', [
+            ['Sekolah', '/superadmin/sekolah', 'superadmin/sekolah*', 'sekolah'],
+            ['Langganan', '/superadmin/langganan', 'superadmin/langganan*', 'langganan'],
+            ['Paket', '/superadmin/paket', 'superadmin/paket*', 'paket'],
+        ]],
+        ['Sistem', [
+            ['Pengaturan', '/superadmin/pengaturan', 'superadmin/pengaturan*', 'pengaturan'],
+            ['Jejak', '/superadmin/jejak', 'superadmin/jejak*', 'jejak'],
+        ]],
+    ];
+
+    // Operator memegang seluruh pekerjaan yang dulu dibagi admin dan
+    // panitia, jadi menunya panjang dan wajib dipilah. Urutannya mengikuti
+    // seberapa sering dibuka, bukan urutan pengerjaan.
+    private const MENU_OPERATOR = [
+        ['', [
+            ['Beranda', '/operator', 'operator', 'beranda'],
+        ]],
+        ['Ujian', [
+            // Hari ujian operator ikut memantau ruangan. Tanpa butir ini dia
+            // harus mengetik alamatnya sendiri, dan itu tidak mungkin terjadi.
+            ['Papan pantau ruang', '/pengawas', 'pengawas*', 'pantau'],
+            ['Paket ujian', '/operator/paket', 'operator/paket*', 'paket'],
+            ['Sesi ujian', '/operator/sesi', 'operator/sesi*', 'sesi'],
+            ['Setoran soal', '/operator/setoran', 'operator/setoran*', 'setoran'],
+        ]],
+        // Guru dan siswa ikut data induk, bukan kelompok sendiri. Tiga
+        // kelompok membuat menunya melebihi tinggi layar laptop 768 piksel
+        // dan butir terakhir tertutup blok akun di bawah.
+        ['Data induk', [
+            ['Tahun ajaran', '/operator/tahun-ajaran', 'operator/tahun-ajaran*', 'tahun'],
+            ['Mata pelajaran', '/operator/mapel', 'operator/mapel*', 'mapel'],
+            ['Kelas', '/operator/kelas', 'operator/kelas*', 'kelas'],
+            ['Guru', '/operator/staf', 'operator/staf*', 'guru'],
+            ['Siswa', '/operator/siswa', 'operator/siswa*', 'siswa'],
+            // Paling bawah karena paling jarang dibuka. Kalau menunya
+            // terpotong di layar laptop, butir ini yang tertutup.
+            ['Tampilan sekolah', '/operator/tampilan', 'operator/tampilan*', 'tampilan'],
+        ]],
+    ];
+
+    // Tiga pintu saja sesuai PRD bagian 11.5.
+    private const MENU_GURU = [
+        ['', [
+            ['Beranda', '/guru', 'guru', 'beranda'],
+            ['Paket ujian', '/guru/paket', 'guru/paket*', 'paket'],
+            ['Hasil', '/guru/hasil', 'guru/hasil*', 'hasil'],
+        ]],
+    ];
+
+    public function share(Request $request): array
+    {
+        /** @var Pengguna|null $pengguna */
+        $pengguna = $request->user();
+
+        return [
+            ...parent::share($request),
+            'pengguna' => $pengguna ? [
+                'nama' => $pengguna->nama,
+                'peran' => $pengguna->peran->value,
+                'sebutan' => $pengguna->peran->label(),
+            ] : null,
+            'sekolah' => $pengguna?->sekolah ? [
+                'nama' => $pengguna->sekolah->nama,
+            ] : null,
+            // Satu prop saja untuk kepala bilah samping, diputuskan server.
+            // Sebelumnya layar yang memilih antara sekolah dan aplikasi lewat
+            // rantai ??, dan superadmin kebagian kepala kosong karena prop
+            // kosong tidak selalu sampai sebagai null.
+            //
+            // Sekolah tamu hanya untuk yang belum masuk. Superadmin tidak
+            // punya sekolah dan tidak boleh kebagian merek sekolah manapun.
+            'merek' => fn () => TampilanSekolah::merek(
+                $pengguna ? $pengguna->sekolah : TampilanSekolah::tamu($request)
+            ),
+            'sebutan' => fn () => TampilanSekolah::sebutan($pengguna?->sekolah),
+            'tautan' => $this->menu($request, $pengguna),
+            'pengumuman' => $this->pengumuman($pengguna),
+            'pesan' => fn () => $request->session()->get('pesan'),
+            'berhasil' => fn () => $request->session()->get('berhasil'),
+        ];
+    }
+
+    // Pengumuman tidak pernah sampai ke layar siswa. Siswa yang membacanya
+    // di tengah ujian akan bertanya ke pengawas, dan satu ruangan ikut
+    // terganggu.
+    private function pengumuman(?Pengguna $pengguna): ?string
+    {
+        if ($pengguna === null || $pengguna->peran === Peran::Siswa) {
+            return null;
+        }
+
+        $isi = Pengaturan::ambil('pengumuman');
+
+        return $isi === '' ? null : $isi;
+    }
+
+    // Sesi yang dijadwalkan hari ini dan belum ditutup. Sesi kemarin tidak
+    // ikut, kalau tidak tombolnya menetap sepanjang semester.
+    private static function mengawasHariIni(Pengguna $guru): bool
+    {
+        return SesiUjian::where('pengawas_id', $guru->id)
+            ->where('status', '!=', 'ditutup')
+            ->whereDate('jadwal_mulai', today())
+            ->exists();
+    }
+
+    private function menu(Request $request, ?Pengguna $pengguna): array
+    {
+        $menu = match ($pengguna?->peran) {
+            Peran::Superadmin => self::MENU_SUPERADMIN,
+            Peran::Operator => self::MENU_OPERATOR,
+            Peran::Guru => self::MENU_GURU,
+            default => [],
+        };
+
+        // PRD bagian 3: pengawas bukan jenis akun melainkan penugasan.
+        // Butirnya muncul dan hilang sendiri mengikuti penugasan, supaya
+        // tiga pintu guru tidak bertambah permanen jadi empat.
+        if ($pengguna?->peran === Peran::Guru && self::mengawasHariIni($pengguna)) {
+            $menu[0][1][] = ['Papan pantau ruang', '/pengawas', 'pengawas*', 'pantau'];
+        }
+
+        return array_map(fn (array $kelompok) => [
+            'judul' => $kelompok[0],
+            'butir' => array_map(fn (array $satu) => [
+                'nama' => $satu[0],
+                'alamat' => $satu[1],
+                'sedang' => $request->is($satu[2]),
+                'ikon' => $satu[3],
+            ], $kelompok[1]),
+        ], $menu);
+    }
+}

@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'vitest'
+import { gantiJenis, hapusPilihan, lembarKosong, tahanPosisi, tandaiKunci, yangKurang } from '../../resources/js/soal/lembar.js'
+
+// Lembar soal yang diisi guru. Logikanya ditaruh di berkas sendiri supaya
+// bisa diuji tanpa membuka halaman, karena kesalahan di sini membuat kunci
+// jawaban menunjuk pilihan yang salah dan itu baru ketahuan setelah ujian.
+describe('lembar soal', () => {
+    // Menghapus satu pilihan menggeser nomor pilihan di bawahnya. Tanpa
+    // penggeseran kunci, jawaban benar diam diam pindah ke pilihan lain.
+    it('menggeser kunci saat pilihan di atasnya dihapus', () => {
+        const lembar = lembarKosong()
+        lembar.pilihan = ['54', '56', '63', '48']
+        lembar.kunci = 2
+
+        hapusPilihan(lembar, 0)
+
+        expect(lembar.pilihan).toEqual(['56', '63', '48'])
+        expect(lembar.kunci).toBe(1)
+    })
+
+    // Pilihan ganda kompleks menyimpan lebih dari satu kunci, jadi seluruh
+    // nomor di bawah yang dihapus ikut turun satu.
+    it('menggeser semua kunci pilihan ganda kompleks', () => {
+        const lembar = lembarKosong('pgk')
+        lembar.pilihan = ['A', 'B', 'C', 'D']
+        lembar.kunci = [0, 2, 3]
+
+        hapusPilihan(lembar, 2)
+
+        expect(lembar.kunci).toEqual([0, 2])
+    })
+
+    // Kunci pilihan ganda berbentuk satu angka dan kunci pilihan ganda
+    // kompleks berbentuk daftar. Kalau tidak dibuang waktu jenisnya berganti,
+    // bentuk lamanya ikut terkirim ke server dan soalnya ditolak.
+    it('membuang kunci lama waktu jenis soal berganti', () => {
+        const lembar = lembarKosong()
+        lembar.kunci = 1
+
+        gantiJenis(lembar, 'pgk')
+        expect(lembar.kunci).toEqual([])
+
+        gantiJenis(lembar, 'esai')
+        expect(lembar.kunci).toBe(null)
+        expect(lembar.bobot).toBe(10)
+    })
+
+    // Menandai kunci pilihan ganda kompleks harus bisa dibatalkan, dan
+    // urutannya dijaga naik supaya kunci yang sama tidak pernah terkirim
+    // dalam dua susunan berbeda.
+    it('menandai dan membatalkan kunci pilihan ganda kompleks', () => {
+        const lembar = lembarKosong('pgk')
+        lembar.kunci = []
+
+        tandaiKunci(lembar, 2)
+        tandaiKunci(lembar, 0)
+        expect(lembar.kunci).toEqual([0, 2])
+
+        tandaiKunci(lembar, 2)
+        expect(lembar.kunci).toEqual([0])
+    })
+
+    // Gembok pilihan harus ikut bergeser saat pilihan di atasnya dihapus,
+    // kalau tidak pilihan lain yang tertahan dan "Semua benar" ikut teracak.
+    it('menahan pilihan dan menggeser tandanya saat pilihan dihapus', () => {
+        const lembar = lembarKosong()
+        lembar.pilihan = ['1', '2', '3', 'Semua benar']
+
+        tahanPosisi(lembar, 3)
+        expect(lembar.tetap).toEqual([3])
+
+        hapusPilihan(lembar, 0)
+        expect(lembar.tetap).toEqual([2])
+
+        hapusPilihan(lembar, 2)
+        expect(lembar.tetap).toEqual([])
+
+        tahanPosisi(lembar, 1)
+        tahanPosisi(lembar, 1)
+        expect(lembar.tetap).toEqual([])
+    })
+
+    // Tombol simpan menyebut satu hal yang masih kurang, berurutan dari atas
+    // ke bawah seperti urutan isian di layar.
+    it('menyebut hal pertama yang masih kurang', () => {
+        const lembar = lembarKosong()
+        expect(yangKurang(lembar)).toBe('Tulis soalnya')
+
+        lembar.teks = 'Berapa 7 x 8?'
+        lembar.pilihan = ['54', '', '', '']
+        expect(yangKurang(lembar)).toBe('Isi minimal dua pilihan')
+
+        lembar.pilihan = ['54', '56', '', '']
+        expect(yangKurang(lembar)).toBe('Pilih jawaban benar')
+
+        lembar.kunci = 2
+        expect(yangKurang(lembar)).toBe('Jawaban benar masih kosong')
+
+        lembar.kunci = 1
+        expect(yangKurang(lembar)).toBe(null)
+    })
+
+    it('memeriksa kunci pilihan ganda kompleks dan skor esai', () => {
+        const pgk = { ...lembarKosong('pgk'), teks: 'Pilih bilangan genap', pilihan: ['2', '3', '4'], kunci: [] }
+        expect(yangKurang(pgk)).toBe('Pilih jawaban benar')
+        pgk.kunci = [0, 2]
+        expect(yangKurang(pgk)).toBe(null)
+
+        const esai = { ...lembarKosong('esai'), teks: 'Jelaskan', bobot: '' }
+        expect(yangKurang(esai)).toBe('Isi skor tertinggi')
+        esai.bobot = 150
+        expect(yangKurang(esai)).toBe('Isi skor tertinggi')
+        esai.bobot = '15'
+        expect(yangKurang(esai)).toBe(null)
+    })
+
+    // Keputusan pemilik produk 3 Oktober 2026: langsung A sampai E, sama
+    // dengan template Excel. Yang dikosongkan dibuang saat disimpan.
+    it('lembar baru berisi lima pilihan A sampai E', () => {
+        expect(lembarKosong().pilihan).toEqual(['', '', '', '', ''])
+        expect(lembarKosong('pgk').pilihan).toHaveLength(5)
+    })
+})

@@ -1,0 +1,270 @@
+<?php
+
+namespace App\Http\Controllers\Guru;
+
+use App\Http\Controllers\Controller;
+use App\Models\Jawaban;
+use App\Models\PaketUjian;
+use App\Models\Soal;
+use App\Support\AnalisisButir;
+use App\Support\CatatanAudit;
+use App\Support\PenilaiOtomatis;
+use App\Support\RekapNilaiExcel;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
+use Inertia\Response;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class HasilController extends Controller
+{
+    use MemilikiPaket;
+
+    public function index(Request $request): Response
+    {
+        $paket = PaketUjian::where('dibuat_oleh', $request->user()->id)
+            ->whereIn('status', ['terkunci', 'selesai'])
+            ->with('mapel:id,nama')
+            ->withCount('peserta')
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (PaketUjian $satu) => [
+                'id' => $satu->id,
+                'nama' => $satu->nama,
+                'mapel' => $satu->mapel->nama,
+                'jenis_ujian' => $satu->jenis_ujian,
+                'jumlah_peserta' => $satu->peserta_count,
+                'sudah_mengumpulkan' => $satu->peserta()->where('status', 'dikumpulkan')->count(),
+                'esai_belum_dikoreksi' => $this->esaiBelumDikoreksi($satu),
+                'dirilis' => $satu->peserta()->where('dirilis', true)->exists(),
+            ]);
+
+        return Inertia::render('Guru/Hasil', ['paket' => $paket]);
+    }
+
+    // Koreksi per soal, bukan per siswa. Guru membuka soal nomor lima lalu
+    // melihat dua ratus jawaban berturut turut, lebih cepat dan hasilnya lebih
+    // konsisten karena standar penilaiannya tidak bergeser di tengah jalan.
+    public function koreksi(Request $request, PaketUjian $paket, Soal $soal): Response
+    {
+        $this->pastikanBolehAtasPaket($request, $paket);
+        abort_unless($soal->jenis === 'esai' && $paket->soal()->whereKey($soal->id)->exists(), 404);
+
+        $jawaban = Jawaban::where('soal_id', $soal->id)
+            ->whereIn('peserta_id', $paket->peserta()->select('id'))
+            ->orderBy('id')
+            ->get()
+            ->values()
+            ->map(fn (Jawaban $satu, int $nomor) => [
+                'id' => $satu->id,
+                // Nama siswa disembunyikan untuk mengurangi bias.
+                'sebutan' => 'Peserta '.($nomor + 1),
+                'teks' => $satu->teks,
+                'skor' => $satu->skor === null ? null : (float) $satu->skor,
+            ]);
+
+        return Inertia::render('Guru/KoreksiEsai', [
+            'paket' => ['id' => $paket->id, 'nama' => $paket->nama],
+            'soal' => [
+                'id' => $soal->id,
+                'teks' => $soal->teks,
+                'bobot' => (float) $paket->soal()->whereKey($soal->id)->first()->pivot->bobot,
+            ],
+            'daftarEsai' => $this->daftarEsai($paket),
+            'jawaban' => $jawaban,
+        ]);
+    }
+
+    public function simpanSkor(Request $request, PaketUjian $paket, Soal $soal): RedirectResponse
+    {
+        $this->pastikanBolehAtasPaket($request, $paket);
+        abort_unless($soal->jenis === 'esai', 404);
+
+        $bobot = $paket->soal()->whereKey($soal->id)->firstOrFail()->pivot->bobot;
+
+        $isian = $request->validate([
+            'jawaban_id' => ['required', 'integer'],
+            'skor' => ['required', 'numeric', 'min:0', 'max:'.$bobot],
+        ], [
+            'skor.max' => 'Skor paling tinggi '.$bobot.' untuk soal ini.',
+            'skor.min' => 'Skor tidak boleh kurang dari nol.',
+        ], ['skor' => 'skor']);
+
+        $jawaban = Jawaban::where('soal_id', $soal->id)
+            ->whereIn('peserta_id', $paket->peserta()->select('id'))
+            ->whereKey($isian['jawaban_id'])
+            ->firstOrFail();
+
+        $peserta = $jawaban->peserta;
+
+        DB::transaction(function () use ($request, $jawaban, $peserta, $isian, $paket) {
+            $jawaban->forceFill(['skor' => $isian['skor']])->save();
+
+            PenilaiOtomatis::hitung($peserta);
+
+            // Mengubah nilai yang sudah dirilis adalah satu dari empat hal
+            // yang wajib tercatat permanen.
+            if ($peserta->dirilis) {
+                CatatanAudit::catat(
+                    $request,
+                    'ubah_nilai',
+                    'peserta_ujian',
+                    $peserta->id,
+                    $paket->sekolah_id,
+                    ['soal_id' => $jawaban->soal_id, 'skor_baru' => (float) $isian['skor']],
+                );
+            }
+        });
+
+        return back()->with('berhasil', 'Skor tersimpan.');
+    }
+
+    public function rilis(Request $request, PaketUjian $paket): RedirectResponse
+    {
+        $this->pastikanBolehAtasPaket($request, $paket);
+
+        if ($this->esaiBelumDikoreksi($paket) > 0) {
+            return back()->with('pesan', 'Masih ada jawaban esai yang belum diberi skor. Selesaikan koreksinya dulu.');
+        }
+
+        $jumlah = $paket->peserta()->where('status', 'dikumpulkan')->update(['dirilis' => true]);
+
+        return back()->with('berhasil', 'Nilai '.$jumlah.' siswa sudah dirilis.');
+    }
+
+    public function rekap(Request $request, PaketUjian $paket): Response
+    {
+        $this->pastikanBolehAtasPaket($request, $paket);
+
+        $butir = AnalisisButir::hitung($paket);
+        $rekap = AnalisisButir::rekap($paket);
+        $selesai = collect($rekap)->whereNotNull('nilai');
+
+        return Inertia::render('Guru/RekapNilai', [
+            'paket' => [
+                'id' => $paket->id,
+                'nama' => $paket->nama,
+                'mapel' => $paket->mapel->nama,
+                'jenis_ujian' => $paket->jenis_ujian,
+                'dirilis' => $paket->peserta()->where('dirilis', true)->exists(),
+            ],
+            'rekap' => $rekap,
+            'ringkasan' => [
+                'peserta' => count($rekap),
+                'sudah_dinilai' => $selesai->count(),
+                'rata_rata' => $selesai->isEmpty() ? null : round($selesai->avg('nilai'), 2),
+            ],
+            'butir' => $butir,
+            'perBab' => AnalisisButir::perBab($paket, $butir),
+            'pesertaCukup' => count($rekap) >= AnalisisButir::PESERTA_MINIMAL,
+            'pesertaMinimal' => AnalisisButir::PESERTA_MINIMAL,
+            'jumlahPerluDiperiksa' => collect($butir)->where('perlu_diperiksa', true)->count(),
+            'esaiBelumDikoreksi' => $this->esaiBelumDikoreksi($paket),
+        ]);
+    }
+
+    // Kunci yang salah ketik ditemukan lewat daya beda negatif. Memperbaikinya
+    // berarti menghitung ulang nilai seluruh peserta sekaligus, dan itu
+    // dicatat permanen di jejak audit.
+    public function perbaikiKunci(Request $request, PaketUjian $paket): RedirectResponse
+    {
+        $this->pastikanBolehAtasPaket($request, $paket);
+
+        $isian = $request->validate([
+            'soal_id' => ['required', 'integer'],
+            'pilihan_id' => ['required', 'array', 'min:1'],
+            'pilihan_id.*' => ['integer'],
+        ], [
+            'pilihan_id.required' => 'Tandai dulu mana jawaban yang benar.',
+        ]);
+
+        $soal = $paket->soal()->whereKey($isian['soal_id'])->firstOrFail();
+
+        abort_if($soal->jenis === 'esai', 404);
+
+        DB::transaction(function () use ($request, $paket, $soal, $isian) {
+            $kunciLama = $soal->pilihan()->where('benar', true)->pluck('id')->all();
+
+            $soal->pilihan()->update(['benar' => false]);
+            $soal->pilihan()->whereIn('id', $isian['pilihan_id'])->update(['benar' => true]);
+
+            foreach ($paket->peserta()->where('status', 'dikumpulkan')->get() as $peserta) {
+                PenilaiOtomatis::hitung($peserta);
+            }
+
+            CatatanAudit::catat(
+                $request,
+                'ubah_nilai',
+                'paket_ujian',
+                $paket->id,
+                $paket->sekolah_id,
+                [
+                    'soal_id' => $soal->id,
+                    'kunci_lama' => $kunciLama,
+                    'kunci_baru' => array_values($isian['pilihan_id']),
+                ],
+            );
+        });
+
+        return back()->with(
+            'berhasil',
+            'Kunci sudah diperbaiki dan nilai seluruh peserta dihitung ulang.',
+        );
+    }
+
+    public function unduh(Request $request, PaketUjian $paket): StreamedResponse
+    {
+        $this->pastikanBolehAtasPaket($request, $paket);
+
+        $lembar = RekapNilaiExcel::buat($paket, AnalisisButir::rekap($paket));
+
+        return response()->streamDownload(
+            fn () => (new Xlsx($lembar))->save('php://output'),
+            RekapNilaiExcel::namaBerkas($paket),
+            ['content-type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+        );
+    }
+
+    private function daftarEsai(PaketUjian $paket): array
+    {
+        return $paket->soal()->where('jenis', 'esai')->orderBy('pivot_urutan')->get()
+            ->map(fn (Soal $satu) => [
+                'id' => $satu->id,
+                'teks' => $satu->teks,
+                'belum' => Jawaban::where('soal_id', $satu->id)
+                    ->whereIn('peserta_id', $paket->peserta()->select('id'))
+                    ->whereNull('skor')
+                    ->count(),
+            ])
+            ->all();
+    }
+
+    // Peserta yang mengumpulkan tanpa menulis apapun tetap perlu diberi nol
+    // secara sadar oleh guru, jadi barisnya dibuatkan lebih dulu.
+    private function esaiBelumDikoreksi(PaketUjian $paket): int
+    {
+        $idEsai = $paket->soal()->where('jenis', 'esai')->pluck('soal.id');
+
+        if ($idEsai->isEmpty()) {
+            return 0;
+        }
+
+        $peserta = $paket->peserta()->where('status', 'dikumpulkan')->pluck('id');
+
+        foreach ($peserta as $pesertaId) {
+            foreach ($idEsai as $soalId) {
+                Jawaban::firstOrCreate(
+                    ['peserta_id' => $pesertaId, 'soal_id' => $soalId],
+                    ['teks' => null, 'versi_lokal' => 0],
+                );
+            }
+        }
+
+        return Jawaban::whereIn('soal_id', $idEsai)
+            ->whereIn('peserta_id', $peserta)
+            ->whereNull('skor')
+            ->count();
+    }
+}

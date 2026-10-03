@@ -1,0 +1,160 @@
+<?php
+
+namespace Tests\Feature\Guru;
+
+use App\Enums\Peran;
+use App\Models\Jawaban;
+use App\Models\Soal;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia;
+use Tests\Concerns\MembuatSesiUjian;
+use Tests\TestCase;
+
+// Koreksi per soal, bukan per siswa, dan nama siswa disembunyikan. Guru
+// membuka satu soal lalu melihat semua jawabannya berturut turut, supaya
+// standar penilaiannya tidak bergeser di tengah jalan.
+class KoreksiEsaiTest extends TestCase
+{
+    use MembuatSesiUjian;
+    use RefreshDatabase;
+
+    private Soal $esai;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->siapkanSesi();
+
+        $this->esai = Soal::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'mapel_id' => $this->mapel->id,
+            'jenis' => 'esai',
+            'teks' => 'Jelaskan cara mencari luas segitiga.',
+            'bobot' => 5,
+            'status' => 'aktif',
+            'pembuat_id' => $this->guru->id,
+        ]);
+
+        $this->paket->soal()->attach($this->esai->id, ['urutan' => 9, 'bobot' => 5]);
+
+        $this->peserta->forceFill(['status' => 'dikumpulkan', 'dikumpulkan_pada' => now()])->save();
+
+        Jawaban::create([
+            'peserta_id' => $this->peserta->id,
+            'soal_id' => $this->esai->id,
+            'teks' => 'Setengah dikali alas dikali tinggi.',
+            'versi_lokal' => 1,
+        ]);
+    }
+
+    public function test_daftar_hasil_hanya_paket_mapel_yang_diampu(): void
+    {
+        $this->actingAs($this->guru)->get('/guru/hasil')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->component('Guru/Hasil')
+                ->has('paket', 1)
+                ->where('paket.0.nama', 'UAS Ganjil Matematika')
+                ->where('paket.0.esai_belum_dikoreksi', 1)
+        );
+    }
+
+    public function test_layar_koreksi_menyembunyikan_nama_siswa(): void
+    {
+        $this->actingAs($this->guru)
+            ->get('/guru/hasil/'.$this->paket->id.'/koreksi/'.$this->esai->id)
+            ->assertInertia(fn (AssertableInertia $halaman) => $halaman
+                ->component('Guru/KoreksiEsai')
+                ->has('jawaban', 1)
+                ->where('jawaban.0.teks', 'Setengah dikali alas dikali tinggi.')
+                ->where('jawaban.0.sebutan', 'Peserta 1')
+                ->where('soal.bobot', 5)
+            )
+            ->assertDontSee('Siti Rahma');
+    }
+
+    public function test_guru_memberi_skor_lalu_nilai_akhir_keluar(): void
+    {
+        foreach ($this->soalPaket as $soal) {
+            Jawaban::create([
+                'peserta_id' => $this->peserta->id,
+                'soal_id' => $soal->id,
+                'pilihan_ids' => [$this->pilihanBenar($soal)],
+                'versi_lokal' => 1,
+            ]);
+        }
+
+        $jawaban = Jawaban::where('soal_id', $this->esai->id)->firstOrFail();
+
+        $this->actingAs($this->guru)->post(
+            '/guru/hasil/'.$this->paket->id.'/koreksi/'.$this->esai->id,
+            ['jawaban_id' => $jawaban->id, 'skor' => 4],
+        )->assertSessionHas('berhasil');
+
+        $this->assertSame('4.00', $jawaban->fresh()->skor);
+
+        $this->peserta->refresh();
+
+        $this->assertSame('7.00', $this->peserta->skor);
+        $this->assertSame('87.50', $this->peserta->nilai);
+    }
+
+    public function test_skor_tidak_boleh_melebihi_bobot_soal(): void
+    {
+        $jawaban = Jawaban::where('soal_id', $this->esai->id)->firstOrFail();
+
+        $this->actingAs($this->guru)->post(
+            '/guru/hasil/'.$this->paket->id.'/koreksi/'.$this->esai->id,
+            ['jawaban_id' => $jawaban->id, 'skor' => 9],
+        )->assertSessionHasErrors('skor');
+
+        $this->assertNull($jawaban->fresh()->skor);
+    }
+
+    public function test_guru_mapel_lain_tidak_bisa_mengoreksi(): void
+    {
+        $lain = $this->buatAkun(Peran::Guru, 'guru-lain');
+
+        $this->actingAs($lain)
+            ->get('/guru/hasil/'.$this->paket->id.'/koreksi/'.$this->esai->id)
+            ->assertNotFound();
+    }
+
+    public function test_nilai_dirilis_lalu_siswa_bisa_melihatnya(): void
+    {
+        Jawaban::where('soal_id', $this->esai->id)->update(['skor' => 5]);
+        $this->actingAs($this->guru)->post('/guru/hasil/'.$this->paket->id.'/rilis');
+
+        $this->assertTrue($this->peserta->fresh()->dirilis);
+
+        $this->actingAs($this->siswa)->get('/siswa')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('ujian.0.dirilis', true)
+        );
+    }
+
+    public function test_nilai_tidak_bisa_dirilis_kalau_masih_ada_esai_belum_dikoreksi(): void
+    {
+        $this->actingAs($this->guru)->post('/guru/hasil/'.$this->paket->id.'/rilis')
+            ->assertSessionHas('pesan');
+
+        $this->assertFalse($this->peserta->fresh()->dirilis);
+    }
+
+    public function test_mengubah_skor_yang_sudah_dirilis_tercatat_di_jejak_audit(): void
+    {
+        Jawaban::where('soal_id', $this->esai->id)->update(['skor' => 5]);
+        $this->actingAs($this->guru)->post('/guru/hasil/'.$this->paket->id.'/rilis');
+
+        $jawaban = Jawaban::where('soal_id', $this->esai->id)->firstOrFail();
+
+        $this->actingAs($this->guru)->post(
+            '/guru/hasil/'.$this->paket->id.'/koreksi/'.$this->esai->id,
+            ['jawaban_id' => $jawaban->id, 'skor' => 2],
+        );
+
+        $this->assertDatabaseHas('log_audit', [
+            'aksi' => 'ubah_nilai',
+            'obyek_tipe' => 'peserta_ujian',
+            'obyek_id' => $this->peserta->id,
+        ]);
+    }
+}

@@ -1,0 +1,182 @@
+<?php
+
+namespace Tests\Feature\Api;
+
+use App\Enums\Peran;
+use App\Models\Pengguna;
+use App\Models\PesertaUjian;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\MembuatSesiUjian;
+use Tests\TestCase;
+
+// Siswa yang sudah selesai menjawab lalu terlempar dari halaman ujian cukup
+// bilang ke pengawas. Dia tidak perlu masuk lagi hanya untuk menekan
+// Kumpulkan. Siswa yang HP-nya mati saat waktu habis ikut dikumpulkan waktu
+// sesinya ditutup, kalau tidak dia tertahan tanpa nilai selamanya.
+class KumpulkanOlehPengawasTest extends TestCase
+{
+    use MembuatSesiUjian;
+    use RefreshDatabase;
+
+    private Pengguna $operator;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->siapkanSesi();
+        $this->operator = $this->buatAkun(Peran::Operator, 'operator');
+    }
+
+    private function kumpulkanOleh(Pengguna $orang, ?PesertaUjian $peserta = null)
+    {
+        return $this->actingAs($orang)
+            ->postJson('/api/pengawas/peserta/'.($peserta ?? $this->peserta)->id.'/kumpulkan');
+    }
+
+    public function test_pengawas_mengumpulkan_ujian_siswa_yang_terlempar(): void
+    {
+        $token = $this->mulaiUjian()['token_sesi'];
+        $soal = $this->soalPaket[0];
+
+        $this->kirimSinkron($token, [[
+            'soal_id' => $soal->id,
+            'pilihan_ids' => [$this->pilihanBenar($soal)],
+            'ragu' => false,
+            'versi_lokal' => 1,
+        ]])->assertOk();
+
+        $this->kumpulkanOleh($this->guru)->assertOk()->assertJsonPath('status', 'dikumpulkan');
+
+        $this->peserta->refresh();
+
+        $this->assertSame('dikumpulkan', $this->peserta->status);
+        $this->assertNotNull($this->peserta->dikumpulkan_pada);
+        $this->assertSame($this->guru->id, $this->peserta->dikumpulkan_oleh_id);
+        $this->assertEquals(1.0, (float) $this->peserta->skor, 'Jawaban yang sudah tersimpan di server ikut dinilai.');
+    }
+
+    public function test_perangkat_siswa_berhenti_sesudah_dikumpulkan_pengawas(): void
+    {
+        $token = $this->mulaiUjian()['token_sesi'];
+
+        $this->kumpulkanOleh($this->guru)->assertOk();
+
+        $this->kirimSinkron($token, [])->assertStatus(422)->assertJson(['kode' => 'sudah_dikumpulkan']);
+
+        // Siswa yang tetap menekan Kumpulkan di perangkatnya diterima tanpa
+        // mengubah apapun, karena mengumpulkan wajib idempoten.
+        $this->kirimSinkron($token, [], 'kumpulkan')->assertOk()->assertJsonPath('status', 'dikumpulkan');
+
+        $this->assertSame($this->guru->id, $this->peserta->fresh()->dikumpulkan_oleh_id);
+    }
+
+    public function test_menekan_dua_kali_tidak_mengubah_apapun(): void
+    {
+        $this->mulaiUjian();
+
+        $this->kumpulkanOleh($this->guru)->assertOk();
+        $waktu = $this->peserta->fresh()->dikumpulkan_pada;
+
+        $this->kumpulkanOleh($this->operator)->assertOk()->assertJsonPath('status', 'dikumpulkan');
+
+        $this->peserta->refresh();
+
+        $this->assertSame($this->guru->id, $this->peserta->dikumpulkan_oleh_id);
+        $this->assertEquals($waktu, $this->peserta->dikumpulkan_pada);
+    }
+
+    public function test_guru_yang_bukan_pengawas_ruang_itu_ditolak(): void
+    {
+        $this->mulaiUjian();
+        $lain = $this->buatAkun(Peran::Guru, 'guru-lain');
+
+        $this->kumpulkanOleh($lain)->assertForbidden();
+
+        $this->assertSame('mengerjakan', $this->peserta->fresh()->status);
+    }
+
+    public function test_setelah_sesi_ditutup_hanya_operator_yang_boleh(): void
+    {
+        $this->mulaiUjian();
+        $this->sesi->forceFill(['status' => 'ditutup', 'token' => null])->save();
+
+        $this->kumpulkanOleh($this->guru)->assertForbidden();
+        $this->kumpulkanOleh($this->operator)->assertOk();
+
+        $this->assertSame($this->operator->id, $this->peserta->fresh()->dikumpulkan_oleh_id);
+    }
+
+    public function test_siswa_yang_belum_mulai_tidak_bisa_dikumpulkan(): void
+    {
+        $this->kumpulkanOleh($this->guru)->assertStatus(422);
+
+        $this->assertSame('belum_masuk', $this->peserta->fresh()->status);
+    }
+
+    public function test_buka_kembali_menghapus_penanda_pengumpul(): void
+    {
+        $this->mulaiUjian();
+        $this->kumpulkanOleh($this->guru)->assertOk();
+
+        $this->actingAs($this->operator)->postJson(
+            '/api/pengawas/peserta/'.$this->peserta->id.'/buka-kembali',
+            ['alasan' => 'salah_tekan_kumpulkan', 'tambahan_menit' => 10],
+        )->assertOk();
+
+        $this->assertNull($this->peserta->fresh()->dikumpulkan_oleh_id);
+    }
+
+    public function test_papan_pantau_menyebut_jumlah_soal_dan_pengumpulnya(): void
+    {
+        $this->mulaiUjian();
+        $this->kumpulkanOleh($this->guru)->assertOk();
+
+        $this->actingAs($this->guru)
+            ->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')
+            ->assertJsonPath('peserta.0.jumlah_soal', 3)
+            ->assertJsonPath('peserta.0.dikumpulkan_oleh', $this->guru->nama)
+            ->assertJsonPath('peserta.0.ruangan', 'Ruang 3');
+    }
+
+    public function test_menutup_sesi_mengumpulkan_siswa_yang_waktunya_sudah_habis(): void
+    {
+        $habis = $this->pesertaMengerjakan('Andi', now()->subMinutes(5));
+        $masihJalan = $this->pesertaMengerjakan('Bayu', now()->addMinutes(20));
+
+        // Baru lewat beberapa detik. Kiriman terakhir perangkatnya mungkin
+        // masih di jalan, jadi belum boleh ditutup dari server.
+        $baruLewat = $this->pesertaMengerjakan('Citra', now()->subSeconds(20));
+
+        $this->actingAs($this->guru)
+            ->post('/pengawas/sesi/'.$this->sesi->id.'/tutup')
+            ->assertSessionHas('berhasil', fn ($pesan) => str_contains($pesan, '1 siswa'));
+
+        $habis->refresh();
+
+        $this->assertSame('dikumpulkan', $habis->status);
+        $this->assertNull($habis->dikumpulkan_oleh_id, 'Waktu habis sama dengan yang dilakukan perangkat sendiri.');
+        $this->assertNotNull($habis->skor);
+
+        $this->assertSame('mengerjakan', $masihJalan->fresh()->status);
+        $this->assertSame('mengerjakan', $baruLewat->fresh()->status);
+    }
+
+    private function pesertaMengerjakan(string $nama, $waktuSelesai): PesertaUjian
+    {
+        $siswa = Pengguna::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'peran' => Peran::Siswa,
+            'nama' => $nama,
+            'identitas' => 'nisn-'.strtolower($nama),
+            'kata_sandi' => 'rahasia123',
+        ]);
+
+        return $this->sesi->peserta()->create([
+            'siswa_id' => $siswa->id,
+            'paket_id' => $this->paket->id,
+            'status' => 'mengerjakan',
+            'mulai_pada' => now()->subHour(),
+            'waktu_selesai' => $waktuSelesai,
+        ]);
+    }
+}

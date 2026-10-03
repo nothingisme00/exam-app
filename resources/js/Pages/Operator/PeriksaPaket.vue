@@ -1,0 +1,205 @@
+<script setup>
+import { Link, router, useForm } from '@inertiajs/vue3'
+import { computed, ref } from 'vue'
+import AturanPaket from '../../Komponen/AturanPaket.vue'
+import Lencana from '../../Komponen/Lencana.vue'
+import Utama from '../../Layouts/Utama.vue'
+import { sebutUjian } from '../../sebutan.js'
+import { tanya } from '../../tanya.js'
+
+const props = defineProps({
+    paket: { type: Object, required: true },
+    soal: { type: Array, required: true },
+    jenisUjian: { type: Array, required: true },
+    belumBisaDikunci: { type: String, default: null },
+    isiTersegel: { type: Boolean, default: false },
+})
+
+// Aturan paket milik operator dan bisa diubah sampai paket dikunci.
+const bisaDiatur = computed(() => ['draf', 'diajukan'].includes(props.paket.status))
+// Paket buatan guru datang tanpa durasi, jadi aturannya langsung terbuka.
+const aturanTerbuka = ref(props.paket.durasi_menit === null && bisaDiatur.value)
+
+const aturan = useForm({
+    nama: props.paket.nama,
+    jenis_ujian: props.paket.jenis_ujian,
+    durasi_menit: props.paket.durasi_menit ?? 90,
+    jumlah_soal_ditulis: props.paket.jumlah_soal_ditulis ?? '',
+    jumlah_soal_dikerjakan: props.paket.jumlah_soal_dikerjakan ?? (props.soal.length || ''),
+    acak_soal: props.paket.acak_soal,
+    tampilkan_nilai: props.paket.tampilkan_nilai,
+})
+
+function simpanAturan() {
+    aturan.put('/operator/paket/' + props.paket.id, {
+        preserveScroll: true,
+        onSuccess: () => (aturanTerbuka.value = false),
+    })
+}
+
+const HURUF = ['A', 'B', 'C', 'D', 'E']
+const SEBUTAN_JENIS = { pg: 'Pilihan ganda', pgk: 'PG kompleks', esai: 'Esai' }
+
+// Bobot datang dari server sebagai teks seperti "1.00", karena kolomnya
+// numeric(6,2). Tanpa Number, reduce menempelkan teksnya dan layar menulis
+// bobot 01.001.001.00. Ini pernah terjadi.
+const angka = (nilai) => Number(nilai).toLocaleString('id-ID', { maximumFractionDigits: 2 })
+const totalBobot = computed(() => angka(props.soal.reduce((jumlah, satu) => jumlah + Number(satu.bobot), 0)))
+const sudahDipakai = computed(() => props.paket.jumlah_peserta > 0)
+
+async function kunci() {
+    if (await tanya('Kunci paket ini? Isinya tidak bisa diubah lagi.', { tombol: 'Kunci' })) {
+        router.post('/operator/paket/' + props.paket.id + '/kunci')
+    }
+}
+
+const panelKembali = ref(false)
+const catatan = ref(props.paket.catatan_panitia ?? '')
+
+async function hapusPaket() {
+    const jumlah = props.soal.length
+
+    if (await tanya('Hapus ' + props.paket.nama + (jumlah ? ' beserta ' + jumlah + ' soalnya' : '') + '? Tidak bisa dibatalkan.', { tombol: 'Hapus', bahaya: true })) {
+        router.delete('/operator/paket/' + props.paket.id)
+    }
+}
+
+function kembalikan() {
+    router.post('/operator/paket/' + props.paket.id + '/kembalikan', {
+        catatan_panitia: catatan.value.trim() || null,
+    })
+}
+</script>
+
+<template>
+    <Utama
+        :judul="paket.nama"
+        :keterangan="[paket.mapel, paket.kelas, sebutUjian(paket.jenis_ujian), paket.guru ?? 'guru sudah dihapus'].filter(Boolean).join(' · ')"
+        lebar="max-w-4xl"
+    >
+        <template #aksi>
+            <button v-if="bisaDiatur && ! sudahDipakai" type="button" class="tombol tombol-bahaya tombol-kecil" @click="hapusPaket">
+                Hapus paket
+            </button>
+            <Link href="/operator/paket" class="tombol tombol-sekunder tombol-kecil">Daftar paket</Link>
+        </template>
+
+        <div class="kartu">
+            <div class="flex flex-wrap items-center gap-3">
+                <p class="grow text-base">
+                    {{ soal.length }} soal · bobot {{ totalBobot }} · {{ paket.durasi_menit ? paket.durasi_menit + ' menit' : 'durasi belum diatur' }}
+                    <template v-if="paket.jumlah_peserta"> · {{ paket.jumlah_peserta }} peserta</template>
+                </p>
+
+                <button
+                    v-if="paket.status === 'diajukan'"
+                    type="button"
+                    class="tombol tombol-utama"
+                    :disabled="Boolean(belumBisaDikunci)"
+                    @click="kunci"
+                >
+                    Setujui dan kunci
+                </button>
+
+                <button
+                    v-if="['diajukan', 'terkunci'].includes(paket.status) && ! sudahDipakai"
+                    type="button"
+                    class="tombol tombol-sekunder"
+                    @click="panelKembali = ! panelKembali"
+                >
+                    Kembalikan
+                </button>
+            </div>
+
+            <p
+                v-if="belumBisaDikunci"
+                class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-base text-amber-900"
+            >
+                {{ belumBisaDikunci }}
+            </p>
+
+            <div class="mt-3 flex flex-wrap items-center gap-2">
+                <Lencana v-if="paket.jumlah_soal_dikerjakan" warna="biru">
+                    Tiap siswa mengerjakan {{ paket.jumlah_soal_dikerjakan }} soal
+                </Lencana>
+                <Lencana :warna="paket.acak_soal ? 'hijau' : 'netral'">
+                    {{ paket.acak_soal ? 'Soal diacak' : 'Urutan soal tetap' }}
+                </Lencana>
+                <Lencana :warna="paket.tampilkan_nilai ? 'hijau' : 'netral'">
+                    {{ paket.tampilkan_nilai ? 'Siswa melihat nilai' : 'Nilai disembunyikan' }}
+                </Lencana>
+                <button
+                    v-if="bisaDiatur"
+                    type="button"
+                    class="tautan"
+                    :aria-expanded="aturanTerbuka"
+                    @click="aturanTerbuka = ! aturanTerbuka"
+                >
+                    {{ aturanTerbuka ? 'Tutup' : 'Ubah aturan' }}
+                </button>
+            </div>
+
+            <form
+                v-if="aturanTerbuka"
+                class="mt-4 space-y-5 rounded-xl border border-slate-200 p-4"
+                @submit.prevent="simpanAturan"
+            >
+                <AturanPaket :isian="aturan" :jenis-ujian="jenisUjian" />
+                <button type="submit" class="tombol tombol-utama" :disabled="aturan.processing">Simpan aturan</button>
+            </form>
+
+            <div v-if="panelKembali" class="mt-4 space-y-3 rounded-xl border border-slate-200 p-4">
+                <label class="block">
+                    <span class="block text-base font-medium">Yang harus diperbaiki</span>
+                    <textarea
+                        v-model="catatan"
+                        rows="3"
+                        class="isian mt-2"
+                        placeholder="Contoh: soal nomor 3 kuncinya keliru."
+                    ></textarea>
+                </label>
+
+                <div class="flex flex-col gap-2 sm:flex-row">
+                    <button type="button" class="tombol tombol-utama" @click="kembalikan">Kembalikan ke guru</button>
+                    <button type="button" class="tombol tombol-sekunder" @click="panelKembali = false">Batal</button>
+                </div>
+            </div>
+
+            <p v-if="sudahDipakai" class="mt-3 text-base text-slate-600">Sudah dipakai peserta.</p>
+        </div>
+
+        <p v-if="isiTersegel" class="kartu mt-4 text-base text-slate-600">Isi disegel sampai ujian mulai.</p>
+
+        <ul v-else class="mt-4 space-y-3">
+            <li v-for="satu in soal" :key="satu.id" class="kartu">
+                <div class="flex items-start gap-3">
+                    <span class="text-base font-semibold text-slate-600">{{ satu.urutan }}.</span>
+
+                    <div class="min-w-0 grow">
+                        <p
+                            v-if="satu.cerita"
+                            class="mb-2 line-clamp-3 whitespace-pre-line rounded-lg border border-slate-200 bg-slate-50 p-3 text-base text-slate-700"
+                        >{{ satu.cerita }}</p>
+                        <p class="text-base">{{ satu.teks }}</p>
+
+                        <ul v-if="satu.pilihan.length" class="mt-2 space-y-1">
+                            <li v-for="(pilih, nomor) in satu.pilihan" :key="nomor" class="flex gap-2">
+                                <span
+                                    class="w-6 shrink-0 text-base font-semibold"
+                                    :class="pilih.benar ? 'text-emerald-700' : 'text-slate-600'"
+                                >{{ HURUF[nomor] }}</span>
+                                <span class="text-base">{{ pilih.teks }}</span>
+                                <span v-if="pilih.benar" class="text-base font-semibold text-emerald-700">kunci</span>
+                            </li>
+                        </ul>
+
+                        <div class="mt-2 flex flex-wrap gap-2">
+                            <Lencana warna="biru">{{ SEBUTAN_JENIS[satu.jenis] }}</Lencana>
+                            <Lencana warna="netral">Bobot {{ angka(satu.bobot) }}</Lencana>
+                        </div>
+                    </div>
+                </div>
+            </li>
+        </ul>
+    </Utama>
+</template>

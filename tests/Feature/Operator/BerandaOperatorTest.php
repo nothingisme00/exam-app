@@ -1,0 +1,126 @@
+<?php
+
+namespace Tests\Feature\Operator;
+
+use App\Enums\Peran;
+use App\Models\PaketUjian;
+use App\Models\Pengguna;
+use App\Models\PeriodeSetoran;
+use App\Support\BerandaOperator;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia;
+use Tests\Concerns\MembuatBankSoal;
+use Tests\TestCase;
+
+// Beranda operator berupa papan paket yang hanya berisi urusan soal,
+// keputusan pemilik produk 27 September 2026.
+class BerandaOperatorTest extends TestCase
+{
+    use MembuatBankSoal;
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->siapkanGuru();
+
+        $siswa = Pengguna::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'peran' => Peran::Siswa,
+            'nama' => 'Siti Rahma',
+            'identitas' => '0051234567',
+            'kata_sandi' => 'rahasia123',
+        ]);
+        $this->kelas->siswa()->attach($siswa->id, ['nomor_absen' => 1]);
+    }
+
+    private function beranda(): array
+    {
+        return BerandaOperator::untuk($this->guru->sekolah_id);
+    }
+
+    public function test_pita_data_induk_hanya_muncul_kalau_ada_yang_kurang(): void
+    {
+        $this->assertNull($this->beranda()['kurangDataInduk']);
+
+        $this->guru->update(['aktif' => false]);
+
+        $this->assertSame('Belum ada akun guru.', $this->beranda()['kurangDataInduk']);
+    }
+
+    public function test_paket_diajukan_dan_paket_tanpa_target_perlu_tindakan(): void
+    {
+        $diajukan = $this->paket('UTS Matematika', ['status' => 'diajukan', 'jumlah_soal_ditulis' => 2], 2);
+        $tanpaTarget = $this->paket('Paket lama', [], 1);
+
+        $tindakan = collect($this->beranda()['perluTindakan'])->keyBy('id');
+
+        $this->assertSame('Menunggu diperiksa', $tindakan[$diajukan->id]['alasan']);
+        $this->assertSame('Periksa', $tindakan[$diajukan->id]['tombol']);
+        $this->assertSame('Belum ada target soal', $tindakan[$tanpaTarget->id]['alasan']);
+    }
+
+    // Paket yang kurang soal baru dianggap genting sesudah tenggat lewat.
+    // Sebelum itu guru memang masih menulis.
+    public function test_paket_kurang_soal_perlu_tindakan_hanya_sesudah_tenggat_lewat(): void
+    {
+        $kurang = $this->paket('UAS Matematika', ['jumlah_soal_ditulis' => 5], 2);
+
+        $periode = PeriodeSetoran::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'jenis_ujian' => 'UAS',
+            'tenggat' => now()->addDays(3)->toDateString(),
+        ]);
+
+        $this->assertSame([], $this->beranda()['perluTindakan']);
+
+        $periode->update(['tenggat' => now()->subDays(2)->toDateString()]);
+
+        $tindakan = $this->beranda()['perluTindakan'];
+
+        $this->assertSame($kurang->id, $tindakan[0]['id']);
+        $this->assertSame('2/5 soal · lewat tenggat 2 hari', $tindakan[0]['alasan']);
+    }
+
+    // Soal yang melebihi target tidak ikut menaikkan kemajuan, kalau tidak
+    // satu paket yang kelebihan menutupi paket lain yang masih kosong.
+    public function test_ringkasan_menjumlahkan_soal_terhadap_target(): void
+    {
+        $this->paket('UTS Matematika', ['jumlah_soal_ditulis' => 2], 3);
+        $this->paket('UAS Matematika', ['jumlah_soal_ditulis' => 4], 1);
+        $this->paket('Paket lama', [], 5);
+
+        $ringkasan = $this->beranda()['ringkasan'];
+
+        $this->assertSame(3, $ringkasan['terkumpul']);
+        $this->assertSame(6, $ringkasan['target']);
+        $this->assertSame(3, $ringkasan['jumlah_paket']);
+    }
+
+    public function test_beranda_operator_membawa_papan_paket(): void
+    {
+        $this->paket('UTS Matematika', ['jumlah_soal_ditulis' => 2], 1);
+        $operator = $this->buatAkun(Peran::Operator, 'operator');
+
+        $this->actingAs($operator)->get('/operator')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->component('Operator/Beranda')
+                ->has('paket', 1)
+                ->where('paket.0.jumlah_soal', 1)
+                ->where('paket.0.target', 2)
+                ->where('paket.0.jumlah_peserta', 0)
+                ->where('kurangDataInduk', null)
+        );
+    }
+
+    private function paket(string $nama, array $ganti, int $jumlahSoal): PaketUjian
+    {
+        $paket = $this->buatPaketDraf(['nama' => $nama, ...$ganti]);
+
+        foreach ($this->isiBankSoal($jumlahSoal, $nama) as $nomor => $soal) {
+            $paket->soal()->attach($soal->id, ['urutan' => $nomor + 1, 'bobot' => 1]);
+        }
+
+        return $paket;
+    }
+}

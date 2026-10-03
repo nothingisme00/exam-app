@@ -1,0 +1,188 @@
+<?php
+
+namespace Tests\Feature\Guru;
+
+use App\Enums\Peran;
+use App\Models\Jawaban;
+use App\Models\Pengguna;
+use App\Models\Soal;
+use App\Support\PenilaiOtomatis;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia;
+use Tests\Concerns\MembuatSesiUjian;
+use Tests\TestCase;
+
+// Angka mentah saja tidak berguna karena guru bukan ahli statistik. Setiap
+// ukuran harus datang bersama label dan saran tindakannya, dan yang paling
+// bermasalah naik ke atas.
+class AnalisisButirTest extends TestCase
+{
+    use MembuatSesiUjian;
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->siapkanSesi();
+        $this->peserta->delete();
+    }
+
+    public function test_tingkat_kesukaran_dihitung_dari_jumlah_benar(): void
+    {
+        $this->isiPeserta(10, fn (int $nomor) => [0 => $nomor < 8]);
+
+        $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/rekap')->assertInertia(
+            function (AssertableInertia $halaman) {
+                $butir = collect($halaman->toArray()['props']['butir']);
+                $satu = $butir->firstWhere('soal_id', $this->soalPaket[0]->id);
+
+                $this->assertEquals(0.8, $satu['kesukaran']);
+                $this->assertSame('Mudah', $satu['label_kesukaran']);
+            }
+        );
+    }
+
+    public function test_daya_beda_disembunyikan_kalau_peserta_kurang_dari_tiga_puluh(): void
+    {
+        $this->isiPeserta(10, fn (int $nomor) => [0 => $nomor < 5]);
+
+        $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/rekap')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('pesertaCukup', false)
+                ->where('butir.0.daya_beda', null)
+        );
+    }
+
+    public function test_daya_beda_negatif_ditandai_sebagai_lampu_merah(): void
+    {
+        $this->isiPeserta(40, fn (int $nomor) => [
+            0 => $nomor >= 30,
+            1 => $nomor < 30,
+            2 => $nomor < 30,
+        ]);
+
+        $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/rekap')->assertInertia(
+            function (AssertableInertia $halaman) {
+                $isi = $halaman->toArray()['props'];
+
+                $this->assertTrue($isi['pesertaCukup']);
+                $this->assertSame($this->soalPaket[0]->id, $isi['butir'][0]['soal_id']);
+                $this->assertLessThan(0, $isi['butir'][0]['daya_beda']);
+                $this->assertTrue($isi['butir'][0]['perlu_diperiksa']);
+                $this->assertSame(1, $isi['jumlahPerluDiperiksa']);
+            }
+        );
+    }
+
+    public function test_sebaran_pilihan_menandai_pengecoh_yang_tidak_berfungsi(): void
+    {
+        $this->isiPeserta(10, fn (int $nomor) => [0 => true]);
+
+        $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/rekap')->assertInertia(
+            function (AssertableInertia $halaman) {
+                $butir = collect($halaman->toArray()['props']['butir'])
+                    ->firstWhere('soal_id', $this->soalPaket[0]->id);
+
+                $kunci = collect($butir['sebaran'])->firstWhere('benar', true);
+                $pengecoh = collect($butir['sebaran'])->firstWhere('benar', false);
+
+                $this->assertEquals(100, $kunci['persen']);
+                $this->assertEquals(0, $pengecoh['persen']);
+                $this->assertTrue($pengecoh['tidak_berfungsi']);
+            }
+        );
+    }
+
+    public function test_rekap_nilai_memuat_nama_dan_penanda_buka_kembali(): void
+    {
+        $this->isiPeserta(2, fn (int $nomor) => [0 => true, 1 => true, 2 => true]);
+
+        $ditandai = $this->paket->peserta()->first();
+        $ditandai->forceFill(['jumlah_buka_kembali' => 1])->save();
+
+        $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/rekap')->assertInertia(
+            function (AssertableInertia $halaman) use ($ditandai) {
+                $isi = $halaman->toArray()['props'];
+                $baris = collect($isi['rekap'])->firstWhere('id', $ditandai->id);
+
+                $this->assertCount(2, $isi['rekap']);
+                $this->assertEquals(100, $baris['nilai']);
+                $this->assertSame(3, $baris['jumlah_benar']);
+                $this->assertTrue($baris['pernah_dibuka_kembali']);
+                $this->assertEquals(100, $isi['ringkasan']['rata_rata']);
+            }
+        );
+    }
+
+    public function test_rekap_per_bab_muncul_hanya_kalau_babnya_diisi(): void
+    {
+        $this->isiPeserta(4, fn (int $nomor) => [0 => $nomor < 2, 1 => true, 2 => true]);
+
+        $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/rekap')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->has('perBab', 1)
+                ->where('perBab.0.bab', 'Aljabar')
+                ->where('perBab.0.jumlah_soal', 3)
+        );
+
+        Soal::whereIn('id', collect($this->soalPaket)->pluck('id'))->update(['bab' => null]);
+
+        $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/rekap')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->has('perBab', 0)
+        );
+    }
+
+    public function test_memperbaiki_kunci_menghitung_ulang_nilai_semua_siswa(): void
+    {
+        $this->isiPeserta(2, fn (int $nomor) => [0 => false, 1 => true, 2 => true]);
+
+        $soal = $this->soalPaket[0];
+        $pilihanBaru = $soal->pilihan()->where('benar', false)->value('id');
+
+        $this->actingAs($this->guru)->post('/guru/hasil/'.$this->paket->id.'/perbaiki-kunci', [
+            'soal_id' => $soal->id,
+            'pilihan_id' => [$pilihanBaru],
+        ])->assertSessionHas('berhasil');
+
+        $this->assertTrue($soal->pilihan()->whereKey($pilihanBaru)->value('benar'));
+        $this->assertSame('100.00', $this->paket->peserta()->first()->fresh()->nilai);
+
+        $this->assertDatabaseHas('log_audit', ['aksi' => 'ubah_nilai', 'obyek_tipe' => 'paket_ujian']);
+    }
+
+    private function isiPeserta(int $jumlah, callable $benarUntuk): void
+    {
+        for ($nomor = 0; $nomor < $jumlah; $nomor++) {
+            $siswa = Pengguna::create([
+                'sekolah_id' => $this->guru->sekolah_id,
+                'peran' => Peran::Siswa,
+                'nama' => 'Siswa '.str_pad((string) $nomor, 2, '0', STR_PAD_LEFT),
+                'identitas' => '007'.str_pad((string) $nomor, 4, '0', STR_PAD_LEFT),
+                'kata_sandi' => 'rahasia123',
+            ]);
+
+            $peserta = $this->sesi->peserta()->create([
+                'siswa_id' => $siswa->id,
+                'paket_id' => $this->paket->id,
+                'status' => 'dikumpulkan',
+                'dikumpulkan_pada' => now(),
+                'mulai_pada' => now()->subMinutes(45),
+            ]);
+
+            $pola = $benarUntuk($nomor);
+
+            foreach ($this->soalPaket as $urut => $soal) {
+                $benar = $pola[$urut] ?? false;
+
+                Jawaban::create([
+                    'peserta_id' => $peserta->id,
+                    'soal_id' => $soal->id,
+                    'pilihan_ids' => [$benar ? $this->pilihanBenar($soal) : $this->pilihanSalah($soal)],
+                    'versi_lokal' => 1,
+                ]);
+            }
+
+            PenilaiOtomatis::hitung($peserta);
+        }
+    }
+}

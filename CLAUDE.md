@@ -1,0 +1,1440 @@
+# Aplikasi Ujian Sekolah
+
+Sumber kebenaran ada di dua berkas. Baca keduanya sebelum mengerjakan apapun.
+
+- `PRD.md` untuk keputusan produk dan tahapan pengerjaan
+- `skema_database.sql` untuk bentuk database
+
+Kalau kode berbeda dengan kedua berkas itu, yang salah adalah kodenya. Kalau
+permintaan bertentangan dengan PRD, katakan dan tanyakan dulu, jangan diam diam
+mengikuti permintaan.
+
+## Perkakas di komputer ini
+
+PHP dan PostgreSQL tidak ada di PATH dan tidak terdaftar sebagai layanan Windows.
+
+- PHP 8.4 ada di `C:\php84\php.exe`. Jangan memakai `php` biasa, itu versi 8.2
+  milik XAMPP dan ditolak Laravel 13
+- PostgreSQL 18 ada di `%USERPROFILE%\pgsql18`, memakai porta 5433, dan harus
+  dinyalakan sendiri setiap komputer dihidupkan
+
+Cara menyalakan dan daftar perintah ada di `README.md`.
+
+## Tampilan
+
+Sistem desainnya ada di `DESIGN.md` bagian 2 dan sudah ditegakkan di kode.
+Bentuk dasar tombol, isian, kartu, dan lencana ditulis sekali di
+`resources/css/app.css`. Jangan menyusun ulang deretan kelas Tailwind di tiap
+halaman, pakai kelas yang sudah ada di sana.
+
+Menu staf berupa bilah samping. Isinya datang dari satu tempat saja yaitu
+`HandleInertiaRequests`, dalam bentuk kelompok berjudul. Siswa tidak punya
+menu, jadi halamannya tetap satu kolom tanpa bilah.
+
+Tombol buka tutupnya memakai ikon tiga garis dari `Komponen/IkonMenu.vue`,
+SVG yang digambar langsung tanpa pustaka ikon. Satu ikon tidak sebanding
+dengan berkas tambahan yang harus diunduh di jaringan sekolah yang lemah.
+Tombol yang hanya berisi ikon wajib punya `aria-label`.
+
+**Bilah samping hanya melebar dan menyempit** sejak 3 Oktober 2026, atas
+permintaan pemilik produk yang menilai bilah meluncur terlalu kaku. Ini
+membatalkan keputusan 1 Oktober yang menghapus deret ikon.
+
+| | Layar lebar (1024 ke atas) | HP dan tablet |
+| --- | --- | --- |
+| Tertutup | deret ikon 64 piksel, isi `lg:pl-16` | lebar 0, `inert` |
+| Terbuka | 288 piksel, isi `lg:pl-72` | 288 piksel menutupi halaman, latar gelap |
+
+Deret ikon sengaja tidak ada di HP karena 64 dari 360 piksel terlalu mahal.
+Tidak ada yang bergerak naik turun, yang berubah hanya lebar. Buka 320 ms
+`ease-laci`, tutup 200 ms `ease-tarik`, keduanya token di `@theme`, lewat
+computed `gerak` di `Utama.vue`. Batas 1024 piksel dibaca dari `layarLg` di
+`resources/js/layar.js`.
+
+Yang ikut:
+
+1. **Satu tombol tiga garis yang diam dan tetap tiga garis,** di
+   `fixed top-4.5 left-2`, keputusan pemilik produk. Panah yang sempat ada
+   di hari yang sama dibatalkan. Di layar lebar tombolnya selalu putih
+   karena duduk di atas deret ikon. Pengganjal `w-12` ada di kepala bilah
+   dan di bilah atas HP supaya tulisan di sebelahnya tidak bergeser.
+2. **Pil aktif meluncur.** Satu `div` pil di belakang semua butir, bukan
+   `bg-white` di tiap butir. Ia bergerak di `pilihMenu` begitu butir
+   diklik, sebelum halaman baru tiba, dan letaknya disimpan lewat
+   `simpanPil` di `bilah.js`. Halaman baru meluncurkannya dari letak lama
+   kalau butir aktifnya lain, misalnya pindah lewat tautan di isi. Di
+   deret ikon pilnya otomatis jadi kotak 48 piksel.
+3. **Geser jari ke kiri menutup bilah di HP,** dan bilahnya mengikuti
+   jari. Lepas lewat sepertiga lebar atau sentakan cepat menutup. Membuka
+   dari tepi layar sengaja tidak ada karena dipakai gerakan kembali
+   Android.
+4. Butir sedikit mengecil saat ditekan lewat kelas `butir-bilah`. Butir
+   yang muncul berurutan sempat ada di hari yang sama dan sudah dibuang.
+
+Hal yang gampang rusak:
+
+1. **Semua tulisan di bilah wajib kelas `teks-bilah`,** yang transparan
+   selama `bilah-ringkas`. Tanpa itu ujung tulisan mengintip di tepi deret
+   ikon. Transparan, bukan `v-if`, supaya nama butir tetap terbaca pembaca
+   layar.
+2. **Deret ikon tidak boleh `inert`.** `inert` hanya kalau tertutup dan
+   bukan layar lebar.
+3. **Judul kelompok tetap `h-6` walau tak terlihat,** dan nama sekolah
+   lebarnya dipatok `w-52`. Tanpa itu ikon bergeser naik dan nama terlipat
+   ulang selama bilah melebar.
+4. **Butir menu wajib `relative`,** kalau tidak pil yang `absolute`
+   tergambar di atasnya dan menutupi tulisan.
+5. **Akun saya milik guru di luar pil** dan tetap memakai `bg-white`
+   sendiri, karena ada di blok bawah, bukan di `<nav>`.
+
+**Nama sekolah dan peran staf hanya di kepala bilah samping,** tidak di
+bilah atas putih, baik bilah terbuka maupun tertutup, atas permintaan
+pemilik produk 1 Oktober 2026. Layar siswa tetap menampilkan logo dan nama
+sekolah di bilah atas, karena siswa tidak punya bilah samping.
+
+Yang berbeda hanya akibat ukuran layar, dan tiga hal ini sengaja:
+
+1. Di layar lebar bilah mendorong isi lewat `lg:pl-16` dan `lg:pl-72`. Di layar sempit
+   bilah menutupi halaman dengan latar gelap, dan mengetuk latar itu
+   menutupnya.
+2. Di layar sempit bilah menutup begitu butir menu ditekan, lewat
+   `pilihMenu`. Ditutup saat ditekan, bukan dengan mengawasi alamat, karena
+   tiap halaman memasang ulang `Utama.vue` dan pengawas alamat di tata letak
+   yang baru tidak pernah terpicu. Ini pernah salah.
+3. Yang belum pernah memilih mulai dengan bilah tampil di layar lebar dan
+   tersembunyi di HP, lewat `bacaBilahTertutup(layarLebar)`.
+
+Selama tersembunyi di HP bilahnya `inert`, jadi Tab tidak masuk ke tautan
+yang tidak terlihat.
+
+**Bilah memakai warna sekolah `merek-800` sejak 30 September 2026,**
+jadi ikut kelima palet. Dulu tinta biru kehitaman, dan pemilik produk
+menilainya tidak menyatu dengan latar terang. Token `tinta`,
+`tinta-aktif`, dan `tinta-garis` sudah dihapus. Tulisan redup di bilah
+memakai putih tembus (`white/70` ke atas), bukan abu slate, karena abu
+slate-400 berkontras di bawah 4,5 banding 1 di atas merek-800.
+
+**Butir aktif duduk di atas pil putih** bertulisan `merek-800` dengan ikon
+`merek-700`, supaya letak orang terbaca sekilas dan tidak menyatu dengan
+latar bilah. Pilnya satu benda yang meluncur, lihat gerak bilah di atas.
+
+**Keadaan sembunyi wajib dibaca di `setup`, bukan di `onMounted`.** Ini
+pernah salah. Dibaca sesudah halaman tergambar membuat bilahnya sempat
+muncul lalu menutup sendiri, jadi tiap pindah halaman orang melihat
+animasi menutup yang tidak dia minta.
+
+**Batang gulir disembunyikan di seluruh aplikasi** atas keputusan pemilik
+produk 21 September 2026. Menggulir tetap jalan lewat roda tetikus,
+sentuhan, dan papan ketik.
+
+Yang hilang adalah petunjuk bahwa masih ada isi di bawah. Kalau nanti ada
+daftar panjang yang orang bisa lewatkan tanpa sadar, beri penanda lain
+seperti jumlah baris atau tombol berikutnya, jangan mengembalikan batang
+gulirnya sendirian tanpa bertanya.
+
+**Tidak ada kotak bawaan browser** atas keputusan pemilik produk 27
+September 2026. Konfirmasi lewat `await tanya(isi, { tombol, bahaya })` dari
+`resources/js/tanya.js`, bukan `confirm()`. Tulisan tombolnya menyebut
+tindakannya, misalnya Hapus, bukan OK. Pesan kuning `pesan` dari server juga
+muncul sebagai kartu yang harus ditutup. Keduanya lewat satu
+`Komponen/KartuPopup.vue` yang dipasang sekali di `Utama.vue`. Kabar hijau
+berhasil tetap melayang lalu hilang sendiri.
+
+**Tiap butir menu selalu berisi ikon dan tulisannya.**
+
+Nama ikon tiap butir menu disusun server bersama menunya di
+`HandleInertiaRequests`, bukan dipetakan lagi di layar. Gambarnya ada di
+`Komponen/Ikon.vue`, SVG yang digambar langsung tanpa pustaka ikon.
+
+Keadaan sembunyi itu diingat per perangkat lewat `resources/js/bilah.js`.
+Tanpa ingatan itu bilahnya terbuka lagi setiap pindah halaman, karena
+tiap halaman Inertia memasang ulang tata letaknya. Pembacaan penyimpanan
+dibungkus `try` karena bisa ditolak di jendela penyamaran, dan gagal
+mengingat tidak boleh membuat halaman berhenti. Ada tesnya di
+`tests/js/bilah.test.js`.
+
+**Gaya Berwarna sejak 30 September 2026,** menggantikan Gaya Minimalis
+Bersih 27 September. Pemilik produk menilai tampilan sebelumnya kaku dan
+membosankan, lalu memilih arah ini dari dua pratinjau yang ditempel ke
+halaman sungguhan. Isinya:
+
+1. Warna sekolah ada di bilah samping. Judul halaman duduk di bilah atas
+   putih, lihat bagian bilah atas di bawah.
+2. Kartu, daftar, dan tabel berbayangan tipis `shadow-kartu`. Tombol
+   `rounded-xl` dan turun satu piksel saat ditekan. **Tombol rata tanpa
+   bayangan** sejak 3 Oktober 2026, termasuk butir menu aktif, karena
+   pemilik produk menilai tombol berbayangan terlihat melayang. Jangan
+   mengembalikan bayangan ke tombol tanpa bertanya. Sejak 1 Oktober 2026
+   sudutnya agak tegas lewat token radius di `@theme`: `rounded-lg` dan
+   `rounded-xl` jadi 6 piksel, `rounded-2xl` jadi 8 piksel. Pil pilihan,
+   lencana, dan pil keadaan `rounded-md`. `rounded-full` sengaja tidak
+   disentuh, karena lingkaran pilihan ganda di layar ujian harus tetap
+   bulat supaya beda dari kotak pilihan ganda kompleks.
+3. Judul bagian dan label ditulis huruf biasa, bukan huruf kapital kecil.
+4. Keadaan kosong lewat `Komponen/Kosong.vue`, bukan `kartu text-center`
+   yang ditulis ulang. Tombol Tambah diawali ikon `tambah`.
+5. Layar masuk, link pengawas, dan halaman perawatan memakai
+   `Layouts/Tamu.vue`: pita berwarna `pita-bulatan` bermotif bulatan lembar
+   jawaban di atas, dan kartu yang menumpang tepi bawahnya.
+
+Kelompok pilihan seperti jenis soal tetap berbentuk pil lewat `tombol-pil`.
+
+**Pengaturan nyala mati berupa sakelar** sejak 3 Oktober 2026, atas
+permintaan pemilik produk: kelas `sakelar` pada `input type="checkbox"`
+dengan `role="switch"`. Memilih dari daftar (soal bank, siswa sesi, daftar
+hadir) dan kunci pilihan ganda kompleks sengaja tetap kotak centang, karena
+sakelar di tiap baris terbaca seperti menyalakan sesuatu, bukan memilih.
+
+Hal yang gampang rusak:
+
+1. **Warna pita `pita-bulatan` wajib `merek-700`,** karena
+   `WarnaSekolahTest` hanya menjamin tulisan putih terbaca di atas warna itu.
+2. **Motif ditulis tanpa `mask-image` dan tanpa elemen semu.** Cincinnya
+   ditutup `linear-gradient` merek dari kiri. Chrome lama di HP siswa belum
+   mengenal `mask-image` tanpa awalan.
+3. **`:focus-visible` ada di `@layer base`.** Kalau dipindah keluar
+   lapisan, aturan itu menang atas semua kelas dan kotak isian mendapat dua
+   tanda fokus.
+4. **Layar pengerjaan soal siswa tidak mendapat pita, motif, maupun gerak
+   baru.** Pilihan jawabannya hanya berganti warna halus.
+5. **Pratinjau layar masuk di `Operator/Tampilan.vue` meniru `Tamu.vue`.**
+   Kalau layar masuk berubah, tiruannya ikut disesuaikan.
+
+**Judul halaman menyatu dengan bilah atas putih** sejak 1 Oktober 2026,
+atas permintaan pemilik produk. Tidak ada lagi pita judul berwarna
+terpisah. Bilah atas `kepala-halaman` di `Utama.vue` menempel di atas dan
+selalu tampil, baik bilah samping terbuka maupun tertutup. Isinya dari
+kiri: tombol tiga garis (hanya saat bilah samping tertutup, karena saat
+terbuka ia sudah ada di kepala bilah), lalu di kanan judul beserta pil `status` dan keterangan, lalu celah `aksi`.
+Judulnya rata kanan dan tanpa ubin ikon, keputusan pemilik produk 1
+Oktober 2026. Jangan mengembalikan ubin ikon atau memindahkan judul ke
+kiri tanpa bertanya. Hal yang gampang rusak:
+
+1. **Tingginya 80 piksel, sama dengan kepala bilah `h-20`,** supaya garis
+   bawah keduanya segaris. Bilah atas memakai `min-h-[79px]` karena garis
+   bawahnya menambah satu piksel. Kalau salah satunya diubah, ukur ulang.
+2. **Di bawah 640 piksel celah `aksi` tidak di bilah atas.** Sejak 3
+   Oktober 2026 isinya digambar di baris pertama isi halaman yang ikut
+   tergulir, lewat `aksiDiAtas` di `Utama.vue` yang membaca `layarSm` dari
+   `resources/js/layar.js`. Dulu tombolnya turun ke
+   baris kedua bilah atas yang menempel dan memakan sampai 160 piksel
+   layar HP. Celahnya hanya digambar di satu tempat, jangan digambar dua
+   kali dengan `hidden`. Layar siswa tidak ikut. Judul tetap dibatasi
+   `min-w-32` di layar lebar. Tombol di celah `aksi` memakai
+   `tombol-kecil`, bukan `w-full`. Keterangan disembunyikan di HP.
+3. **Celah `status` duduk di samping judul** dalam baris yang sama. Baris
+   judulnya `flex-wrap` dan `.kepala-halaman .pil` memakai `truncate`.
+   Tanpa keduanya judul dan pil saling memotong sampai tinggal satu huruf,
+   atau pil melebarkan halaman.
+4. **Celah `kaki` menempel di bawah layar** lewat `sticky`, bukan `fixed`
+   di tiap halaman. `PratinjauImpor.vue` dulu punya bilah `fixed` sendiri
+   dan sudah dipindah ke `kaki`.
+5. Kabar hijau berhasil melayang di tengah bawah.
+
+`Utama.vue` juga punya celah `pita` untuk pita putih kedua di bawah bilah
+atas. Belum dipakai halaman manapun.
+
+**`.daftar` dan `.wadah-tabel` wajib `relative`.** Tulisan `sr-only` di
+kepala tabel berposisi absolute, dan tanpa leluhur berposisi ia lolos dari
+pemotong overflow. Halaman Paket ujian di HP pernah bisa digeser 466 piksel
+ke samping karenanya.
+
+**Halaman paket guru hanya punya satu bilah judul** sejak 29 September 2026, karena
+pemilik produk merasa dua pita dengan empat tombol berbingkai bertumpuk
+terlalu ramai. Tidak ada tombol Daftar paket, karena menu Paket ujian di
+bilah samping sudah melakukannya. Ambil dari bank dan Unggah Excel berupa
+tombol `tombol-sekunder tombol-kecil` di baris pertama isi, dan Hapus paket
+tombol `tombol-bahaya` di bawah halaman yang selalu lewat konfirmasi
+`tanya`, atas permintaan pemilik produk 3 Oktober 2026. Sebelumnya
+ketiganya kelas `tautan`. Kembali ke soal di halaman bank, unggah, dan
+periksa impor tetap `tautan`.
+
+**Paket guru tanpa langkah** sejak 3 Oktober 2026, atas permintaan pemilik
+produk. Langkah Soal dan Ajukan beserta `LangkahPaket.vue` dan alamat
+`?langkah=` sudah dihapus. Halaman paket hanya halaman tulis soal, dan
+tombol **Kirim** di bilah bawah langsung mengajukan paket ke operator.
+Jangan mengembalikan langkah atau tab tanpa bertanya.
+
+Kirim mati sampai `alasanBelumKirim` di `PerakitanPaket.vue` kosong, dan
+alasannya tampil kecil di samping tombol supaya guru tahu kenapa:
+
+1. Belum ada soal, atau belum mencapai target operator kalau sudah diisi.
+   Target boleh diisi operator kapan saja selama paket draf.
+2. Skor esai 100 atau lebih padahal masih ada soal pilihan. Sama dengan
+   `BobotOtomatis::periksa`, yang tetap penjaga terakhir di `ajukan`.
+3. Formulir tulis soal masih berisi soal yang belum disimpan, dibaca dari
+   `adaIsian` yang diekspos `TulisSoal.vue`. Tanpa itu soal setengah jadi
+   hilang begitu paketnya terkirim.
+
+**Satu warna tindakan untuk staf dan siswa,** bawaannya biru sedang
+`merek-700`, ditulis sebagai token di `resources/css/app.css`. Sejak 30
+September 2026 operator memilih satu dari lima palet sekolah lewat
+`data-warna`, lihat bagian 30 September di bawah. Kelas `tombol-siswa`
+sudah dilebur ke `tombol-utama` atas keputusan pemilik produk 27
+September 2026. Tidak ada tombol hitam.
+
+Yang tetap dijaga dari keputusan 21 September: **tindakan tidak pernah
+hijau.** Di layar siswa hijau emerald berarti tersimpan dan terisi, dan
+tombol Kumpulkan yang hijau gampang terbaca sebagai aman padahal tidak
+bisa dibatalkan. Jadi hijau hanya untuk tersimpan, benar, dan berhasil.
+
+**Satu huruf Inter untuk isi dan judul** sejak 30 September 2026,
+menggantikan Plus Jakarta Sans dan Poppins atas pilihan pemilik produk.
+Jangan menambah huruf kedua untuk judul, cukup `font-semibold`. I besar
+dan l kecil tergambar sama, dan fitur `cv05` serta `cv08` yang
+membedakannya tidak ikut di berkas Fontsource, jadi menyetelnya lewat CSS
+tidak berpengaruh apa apa. Dipasang dari paket Fontsource di `app.js`, bukan
+Google Fonts, supaya dibangun Vite ke `/build/` dan ikut disimpan
+`pekerja-ujian.js`. Kalau dari Google Fonts, memuat ulang halaman ujian
+saat jaringan mati kehilangan hurufnya.
+
+**Beranda guru dan superadmin punya kolom kanan** lewat celah `samping` di
+`Utama.vue`, berisi **kalender bulanan** (`Komponen/Kalender.vue`) sejak 3
+Oktober 2026, menggantikan kartu pintasan yang isinya sama persis dengan
+menu bilah samping. Tanggal bertanda disusun `App\Support\TanggalPenting`:
+guru mendapat batas pengumpulan soal dan jadwal ujian paket buatannya
+sendiri, superadmin mendapat hari langganan tiap sekolah berakhir. Semuanya
+dikirim sekali untuk setahun, jadi ganti bulan tidak bertanya ke server.
+Susunan bulannya di `resources/js/kalender.js`, dirangkai dari angka dan
+bukan `toISOString`, karena UTC menggeser tanggal di WIB. Ada tesnya di
+`tests/js/kalender.test.js`. Judul halaman boleh
+punya satu pil keadaan lewat celah `status`, misalnya tenggat setoran.
+Beranda operator sengaja tidak memakai kolom kanan.
+
+**Patokan layar staf ada dua sejak 3 Oktober 2026: HP 360 piksel dan
+laptop 1366 kali 768,** atas permintaan pemilik produk karena tidak semua
+guru dan operator punya laptop. Periksa juga 320 dan 412. Aturan HP
+lengkapnya di `DESIGN.md` bagian beranda staf. Yang gampang rusak:
+
+1. **Tabel yang lebih lebar dari HP jadi kartu.** `TabelPaket.vue` punya
+   daftar kartu sendiri untuk HP. Tabel lain cukup kelas `tabel-hp` di
+   `app.css` dengan `data-label` di tiap sel. Kelas itu memakai
+   `max-width`, bukan sintaks rentang, supaya Chrome lama yang tidak
+   mengenal rentang tetap menumpuk tabelnya.
+2. **Tombol jarang di tiap baris disembunyikan di HP** dan muncul lewat
+   tautan: Tahan atau hapus pilihan di `TulisSoal.vue`, Atur urutan di
+   `DaftarSoal.vue`. Gembok pilihan yang sedang terkunci tetap tampil,
+   supaya guru tahu pilihan itu tidak diacak.
+3. **Satu tombol Ubah per baris** di Siswa, Kelas, Mapel, dan Tahun
+   ajaran, di HP maupun laptop. Hapus dan Kata sandi baru ada di dalam
+   formulir Ubah, keputusan pemilik produk 3 Oktober 2026.
+4. **Ketuk soal di daftar soal HP menggulir ke papan nomor dan
+   pratinjau,** karena di bawah 1280 piksel keduanya tidak di samping
+   daftar. Tanpa itu ketukannya seperti tidak berbuat apa apa.
+5. **Pilih berkas lewat `Komponen/PilihBerkas.vue`,** bukan kotak bawaan
+   browser yang menulis "Choose File".
+6. **Batas HP 640 piksel di JavaScript hanya lewat `resources/js/layar.js`**
+   (`layarSm`, sama dengan `sm:`). Dipakai kalau sesuatu harus digambar di
+   tempat lain di HP, bukan sekadar disembunyikan. Jangan membuat
+   `matchMedia` 640 piksel sendiri di halaman. Batas 1024 piksel untuk
+   bilah samping juga di sana (`layarLg`) sejak 3 Oktober 2026. Satu
+   pembacaan sekali jalan memang ada: 1280 piksel untuk menggulir ke
+   pratinjau di `TulisSoal.vue`.
+7. **Tulis soal paket guru di HP:** tombol jenis soal jadi satu baris
+   tiga kotak, atas pilihan pemilik produk 3 Oktober 2026.
+8. **Papan nomor soal dan daftar soal terlipat di HP,** atas permintaan
+   pemilik produk 3 Oktober 2026. Judul keduanya jadi tombol pembuka
+   (`<h2>` berisi `<button aria-expanded>`) dengan ringkasan jumlah soal
+   dan panah, dan isinya `v-show` lewat `layarSm`. Di layar lebar selalu
+   terbuka tanpa tombol. Keduanya mulai tertutup tiap halaman dibuka, tidak
+   diingat. Ketuk soal di daftar tetap menggulir ke papan dan pratinjau.
+
+Kolom kanan baru
+muncul di 1280 piksel ke atas, di bawah itu ia turun ke bawah isi utama.
+Butir menu 40 piksel di layar lebar supaya seluruh menu muat di tinggi
+720 piksel tanpa terpotong, sedangkan di layar sempit butirnya tetap 44
+piksel karena dipakai dengan jari.
+
+Menu operator dipilah dua kelompok saja yaitu Ujian dan Data induk. Guru
+dan siswa ikut Data induk. Kelompok ketiga membuat menunya melebihi
+tinggi layar laptop dan butir terakhir tertutup blok akun di bawah.
+Tampilan sekolah sengaja paling bawah Data induk, karena paling jarang
+dibuka. Kalau menunya terpotong, butir itulah yang tertutup.
+
+Butir 40 piksel itu lewat `lg:min-h-10` di `Utama.vue`. Sampai 30
+September 2026 kodenya masih 44 piksel di semua layar, dan baru
+dibetulkan saat butir Tampilan sekolah ditambah.
+
+Itupun belum cukup. Nama sekolah yang dua baris membuat isi bilah 20
+piksel lebih tinggi dari ruangnya, dan Tampilan sekolah tertutup tombol
+Keluar. Sejak 30 September 2026 jarak kepala, antar kelompok, dan kaki
+bilah dirapatkan, dan judul kelompok `h-6`.
+
+Kepala bilah dan bilah atas sama sama 80 piksel dengan isi di tengah, jadi
+tombol tiga garis tidak terlihat bergeser saat bilah dibuka tutup. Dulu 72
+piksel, dan pemilik produk menilai nama sekolah dua baris terlalu rapat ke
+tepi atas layar. Delapan piksel tambahannya diambil dari jarak atas menu
+(`pt-1`) dan jarak antar kelompok (`mt-2`). Di 1366x720 menu operator
+sekarang pas 580 dari 580 piksel tanpa gulir, jadi tidak ada sisa sama
+sekali. Kalau menambah butir menu operator atau jarak apapun, ukur ulang
+dulu.
+
+**Beranda operator berupa papan paket** sejak 27 September 2026, disusun
+`App\Support\BerandaOperator`. Menggantikan tahapan berurutan atas
+permintaan pemilik produk supaya beranda hanya berisi urusan soal. Isinya
+dari atas:
+
+1. Pil tenggat setoran di judul, merah kalau sudah lewat.
+2. Pita kuning kalau data induk belum lengkap, satu baris saja.
+3. Satu baris kemajuan, yaitu soal terkumpul dibanding total target.
+   Soal yang melebihi target sengaja tidak dihitung, supaya satu paket
+   yang kelebihan tidak menutupi paket lain yang masih kosong.
+4. Perlu tindakan: paket kurang soal yang tenggatnya lewat, paket yang
+   diajukan, dan paket tanpa target. Masing masing dengan satu tombol.
+5. Semua paket dengan batang soal per target dan jalur status.
+
+Pemilik produk minta halaman ini tidak kosongan dan tidak terlihat seperti
+hasil generator. Jangan menambah deretan kartu angka besar. Tiap angka di
+sini harus bisa ditindaklanjuti dari barisnya sendiri.
+
+**Penempatan peserta memperingatkan paket yang tidak cocok dengan kelas.**
+Tiap paket di rinci sesi membawa `kelas_ids`, yaitu kelas tujuan yang
+dipilih guru di tabel `paket_kelas`. Paket yang cocok naik ke atas dan langsung
+terpilih kalau hanya satu. Ini sengaja hanya peringatan, bukan larangan,
+karena ujian susulan dan kelas gabungan itu sah.
+
+Guru dan superadmin memakai daftar pekerjaan dengan gaya kartu. Guru
+mengampu beberapa mata pelajaran yang keadaannya berbeda beda, dan
+pekerjaan superadmin berulang tiap bulan.
+
+**Logo sekolah diunggah operator** lewat halaman Tampilan sekolah sejak 30
+September 2026. Lambang huruf awal lewat `App\Support\Inisial` yang dulu
+tercatat di sini sudah tidak ada di kode.
+
+Nama, logo, nama aplikasi, dan warna datang dari satu prop `merek`. Kepala
+bilah samping memakai nama dan warnanya, layar siswa juga logonya. Prop
+itu disusun `TampilanSekolah::merek`, dan servernya yang
+memilih antara sekolah dan aplikasi. Jangan mengembalikan pemilihan itu ke
+layar lewat rantai `??`, karena prop kosong tidak selalu sampai ke Vue
+sebagai `null` dan superadmin kebagian kotak kosong.
+
+## Keadaan sekarang
+
+**Tahap nol selesai** kecuali satu hal. Migrasi tujuh belas tabel, model
+beserta relasinya, autentikasi empat peran, dan layar operator untuk tahun ajaran,
+mata pelajaran, kelas, akun guru, pengampu, data siswa, serta cetak
+kartu ujian sudah jalan dan ada tesnya.
+
+**Impor siswa dari Excel jalan sejak 27 September 2026**, setelah sempat
+ditunda. Satu berkas untuk seluruh sekolah dengan kolom KELAS, lewat
+`/operator/siswa/impor`, tiga langkah seperti impor soal. Satu pintunya
+`App\Support\ImporSiswa`, dan `periksa` dipanggil lagi saat menyimpan karena
+kiriman dari layar tidak dipercaya. Dua hal yang disengaja:
+
+1. Template dibuat per sekolah. Kolom KELAS berupa daftar dari lembar
+   tersembunyi `Daftar kelas`, karena rumus daftar Excel dibatasi 255 huruf.
+   Daftar itu sengaja tidak menolak isian lain, karena kelas yang belum ada
+   ikut dibuat di tahun ajaran aktif. Sejak 3 Oktober 2026 jenjangnya dibaca
+   dari awal nama kelas, bukan dari kolom TINGKAT yang sudah dibuang. Layar
+   periksa menandai kelas baru dengan lencana biru supaya salah ketik
+   seperti X TKJ1 ketahuan sebelum disimpan.
+2. NISN yang sudah terdaftar dilewati, bukan ditolak, supaya berkas yang
+   sama aman diunggah ulang. NISN yang terbaca angka diberi nol di depan
+   sampai sepuluh digit.
+
+Menyimpan 500 akun makan sekitar dua menit karena bcrypt, jadi
+`set_time_limit(0)` di controllernya memang disengaja.
+
+**Tahap satu selesai.** Bank soal guru jalan lewat dua jalur. Mengetik di
+aplikasi adalah jalur utama, dan mengunggah template Excel dengan pratinjau
+tiga langkah jadi jalur kedua untuk guru yang menyiapkan soal di rumah
+tanpa internet.
+
+Layar menulis soal dibuat seperti mengisi formulir daring atas permintaan
+pemilik produk 21 September 2026. Jenis soal dipilih dari satu daftar dan
+bagian jawaban berganti mengikutinya. Pilihan ganda dan pilihan ganda
+kompleks memakai baris pilihan yang bisa ditambah dan dihapus, dua sampai
+lima mengikuti template Excel. Sejak 3 Oktober 2026 lembar baru langsung
+berisi lima pilihan A sampai E (`lembarKosong` di `soal/lembar.js`), dan
+pilihan yang dibiarkan kosong dibuang saat disimpan. Esai tidak punya kolom
+jawaban sama sekali.
+
+Dua hal yang membuat menulis puluhan soal berturut turut jadi cepat, dan
+keduanya gampang hilang kalau layarnya dirombak lagi:
+
+1. Tombol `Simpan lalu tulis lagi` membawa kembali ke formulir kosong
+   dengan mapel, jenis, bab, level, dan tingkat soal sebelumnya. Keterangan
+   itu ikut di alamatnya, bukan di sesi, supaya halaman yang dimuat ulang
+   tetap benar.
+2. Isian soalnya dikosongkan sendiri lewat `onSuccess`. Inertia memakai
+   ulang komponen halaman yang namanya sama, jadi tanpa itu guru mengetik
+   soal berikutnya di atas soal yang baru saja dia simpan. Ini pernah
+   terjadi dan hanya ketahuan waktu layarnya dibuka sungguhan.
+
+**Bab, level, kelas, dan bobot bukan milik tiap butir soal.** Keempatnya
+ada di satu bilah di atas, berjudul berlaku untuk semua soal yang Anda
+tulis di sini, dan diatur sekali di awal. Kartu soalnya sendiri cuma
+berisi pertanyaan, jenis, jawaban, dan gambar.
+
+Ini keputusan pemilik produk dan bukan sekadar selera. Menanyakan empat
+keterangan tiap butir membuat guru berhenti di soal kelima, dan jalur
+mengetik di aplikasi akan kalah lagi oleh Excel. Jangan mengembalikannya
+ke dalam kartu soal.
+
+Dua penyesuaian yang menyertainya:
+
+1. Skor maksimal esai tetap di dalam kotak jawaban, bukan di bilah atas.
+   Ia satu satunya angka yang benar benar berbeda tiap soal esai.
+2. Bab memakai `datalist` berisi bab yang sudah pernah dipakai di mapel
+   itu. Tanpa itu guru menulis Aljabar, aljabar, dan Bab Aljabar sebagai
+   tiga bab berbeda, dan perakitan paket otomatis jadi kacau.
+
+Menghapus satu baris pilihan menggeser nomor pilihan di bawahnya, jadi kunci
+jawaban ikut digeser di `hapusPilihan`. Tanpa itu kunci diam diam menunjuk
+pilihan lain dan guru tidak akan pernah sadar sampai nilai keluar salah. Yang sudah ada: penyaring bab, jenis, level, dan pencarian;
+unggah gambar yang dikecilkan ke lebar 800 piksel dan diubah ke WebP;
+penomoran versi soal yang sudah pernah diujikan; serta peringatan soal kembar
+lewat `sidik_teks`.
+
+**Gambar dikecilkan di browser guru sebelum dikirim** lewat
+`resources/js/gambar.js`, sejak 29 September 2026. Foto kamera HP sering
+melewati batas unggah PHP 2 MB dan dibuang sebelum aplikasi sempat
+melihatnya. Hasilnya WebP selebar 800 piksel dengan nama berkas asli, karena
+impor Excel mencocokkan kolom GAMBAR lewat nama. Jangan mengganti namanya.
+Ketiga pintu gambar (tulis soal, soal cerita, unggah template) wajib lewat
+sana. Folder `public/storage` dibuat lewat PowerShell seperti di `README.md`,
+bukan `artisan storage:link` yang di Windows mengaku berhasil padahal gagal.
+
+Satu utang kecil yang tercatat: gambar yang sudah diunggah tetapi pratinjau
+impornya ditinggalkan guru akan menetap di `storage/app/public/soal` tanpa
+pemilik. Belum ada pembersihnya.
+
+**Tahap dua selesai.** Guru merakit paket dari bank soal, otomatis lewat aturan
+bab dan level atau memilih sendiri, lalu mengajukannya. Panitia memeriksa,
+mengunci, atau mengembalikan. Panitia juga menjadwalkan sesi ruang, menempatkan
+peserta dari beberapa kelas dengan paket berbeda dalam satu ruang, dan memantau
+setoran soal lewat papan yang dihitung dari tabel `pengampu`.
+
+Dua keputusan pemilik produk tanggal 20 September 2026 sudah dikerjakan:
+
+1. **Catatan penolakan paket.** Kolom `paket_ujian.catatan_panitia` ditambah
+   lewat migrasi, dan `skema_database.sql` ikut diperbarui. Panitia menuliskan
+   apa yang harus diperbaiki, guru membacanya di layar perakitan, dan
+   catatannya hilang sendiri begitu paket diajukan ulang.
+2. **Pilihan ganda kompleks.** Sudah bisa diketik, diimpor lewat template
+   tersendiri dengan kunci ditulis `A,C,E`, dan dirakit ke paket. Penilaian
+   proporsionalnya tetap di tahap empat sesuai PRD bagian 7.7, dan layar
+   pengerjaan siswa di tahap tiga sudah harus menampung jawaban lebih dari satu.
+
+**Tahap tiga sebagian besar selesai.** Mesin ujian sudah jalan di kedua sisi.
+
+Sisi server: enam alamat sesuai PRD bagian 10, seluruhnya lewat satu middleware
+`PesertaUjianAktif` yang memeriksa kepemilikan, token sesi, status, dan waktu.
+Tidak ada satupun pemeriksaan yang diulang di dalam controller. Paket soal
+disusun satu pintu lewat `PaketSoalUntukPerangkat` yang tidak pernah memilih
+kolom `benar`. Mengumpulkan bersifat idempoten dan menilai pilihan ganda di
+server. Penilaian pilihan ganda kompleks dan esai menyusul di tahap empat.
+
+Sisi perangkat: IndexedDB lewat `resources/js/ujian/penyimpanan.js`, mesin
+sinkronisasi dengan jeda 20 detik dan mundur 5, 10, 20, 40 detik di
+`mesin.js`, hitung mundur memakai jam perangkat yang dikoreksi selisih jam
+server, dan service worker `public/pekerja-ujian.js` supaya halaman pengerjaan
+tetap terbuka saat jaringan mati.
+
+Pengawas: papan pantau menyegar tiap 30 detik dengan empat keadaan, tombol
+izinkan masuk ulang, dan buka kembali yang wewenangnya dipisah sesuai PRD
+bagian 7.6 beserta salinan beku jawaban dan catatan audit.
+
+**Dua bug waktu yang ditemukan dan diperbaiki di tahap ini.** Keduanya diam
+diam menggeser setiap titik waktu berjam jam:
+
+1. Zona waktu sambungan PostgreSQL berbeda dari aplikasi. Sekarang dipaksa
+   sama lewat `APP_TIMEZONE` di `config/database.php`, dan ada tesnya di
+   `tests/Feature/WaktuServerTest.php`.
+2. Aplikasi memakai UTC padahal sekolahnya WIB, jadi jam di layar operator dan
+   pengawas salah tujuh jam. `APP_TIMEZONE` sekarang `Asia/Jakarta`.
+
+**Mesin ujian punya tesnya sendiri.** Jalankan `npm test`. Vitest dipasang
+khusus untuk ini, karena mesin ujian seluruhnya berjalan di HP siswa dan tidak
+bisa dijaga `artisan test`. Yang diuji adalah antrian jawaban, sinkronisasi
+saat jaringan mati lalu pulih, hitung mundur, urutan saat mengumpulkan, dan
+larangan kata gagal di layar siswa.
+
+Tes itu langsung menemukan tiga bug yang sudah diperbaiki:
+
+1. `fetch` yang gagal karena jaringan mati melempar galat yang tidak
+   tertangkap, sehingga satu kedipan jaringan menghentikan mesin diam diam.
+2. Hitung mundur memakai jam dinding perangkat, jadi siswa yang memundurkan
+   jam HP mendapat tambahan waktu. Sekarang memakai jam monoton yang tidak
+   bisa disetel, dan disetel ulang setiap sinkronisasi yang berhasil.
+3. Selisih jam tidak ikut disimpan, jadi halaman yang dimuat ulang menghitung
+   sisa waktu dari waktu mulai, bukan dari sekarang.
+
+**Yang masih perlu dicoba manual di HP sungguhan** sebelum uji coba satu
+kelas: memuat ulang halaman saat jaringan benar benar mati, yang bergantung
+pada service worker dan tidak tercakup tes di atas. Sudah dicoba di Chromium
+pada 30 September 2026 dan menemukan bug, lihat bagian 30 September tentang
+ringan dan aman. HP Android murah sungguhan tetap belum.
+
+**Tahap empat sebagian besar selesai.**
+
+Penilaian: pilihan ganda otomatis, pilihan ganda kompleks proporsional, esai
+oleh guru. Nilai akhir memakai satu rumus yaitu total skor dibagi total bobot
+dikali seratus, dan ditahan selama masih ada esai yang belum dikoreksi supaya
+tidak ada nilai setengah jadi yang terlanjur dirilis.
+
+Koreksi esai per soal bukan per siswa, nama siswa disembunyikan, dan menekan
+angka di papan ketik langsung memberi skor lalu pindah ke jawaban berikutnya.
+
+Analisis butir soal lengkap dengan tingkat kesukaran, daya beda, dan
+efektivitas pengecoh. Setiap angka datang bersama label dan saran tindakannya,
+soal yang paling bermasalah naik ke atas, dan daya beda disembunyikan kalau
+peserta kurang dari tiga puluh. Kunci yang salah bisa diperbaiki dan nilai
+seluruh peserta dihitung ulang sekaligus dengan pencatatan di jejak audit.
+
+Dua hal yang perlu keputusan pemilik produk:
+
+1. **Rumus pilihan ganda kompleks.** PRD hanya menyebut proporsional. Yang
+   dipakai sekarang mengikuti pola AKM, yaitu bobot dikali
+   `(benar dipilih dikurangi salah dipilih) dibagi jumlah kunci`, tidak pernah
+   minus. Ada di `app/Support/PenilaiOtomatis.php`.
+2. **Berkas ekspor e-Rapor.** Belum dibuat. PRD bagian 7.8 menyebut bentuknya
+   harus persis mengikuti template impor e-Rapor yang dipakai sekolah, dan
+   template itu belum tersedia. Sementara ini yang bisa diunduh baru rekap
+   Excel biasa. Mintalah template itu ke bagian kurikulum.
+
+**Tahap lima dilewatkan** atas keputusan pemilik produk. Isinya uji coba
+lapangan dan pelatihan pengawas, bukan pekerjaan kode.
+
+**Sisa pekerjaan kode sudah ditutup semua.**
+
+- **Paket terkunci disegel.** Isi paket yang sudah dikunci tidak bisa dibaca
+  siapapun termasuk guru pembuatnya sampai jadwal ujiannya tiba, dan setiap
+  percobaan membuka halamannya tercatat sebagai `lihat_paket_terkunci`. Ini
+  melengkapi keempat kejadian wajib di `log_audit`, yang sebelumnya baru tiga.
+- **Nilai revisi.** Membuka kembali ujian yang nilainya sudah dirilis menyimpan
+  nilai lama di jejak audit beserta tanggalnya, mematikan penanda dirilis, dan
+  mengosongkan nilai supaya siswa tidak melihat angka yang sudah basi.
+- **Beranda guru** sekarang daftar pekerjaan sungguhan sesuai PRD bagian 11.5,
+  yaitu paket yang dikembalikan operator, esai yang menunggu koreksi, dan
+  tagihan setoran soal beserta sisa harinya. Bukan kartu statistik.
+- **Pembersih gambar yatim.** `php artisan ujian:bersihkan-gambar`, dengan
+  `--lihat-saja` untuk memeriksa dulu. Utang dari tahap satu sudah lunas.
+
+## Perubahan besar 20 September 2026: banyak sekolah
+
+Pemilik produk memutuskan aplikasi ini melayani lebih dari satu sekolah
+dalam satu pemasangan. PRD bagian 3 sudah diperbarui, dan skema ikut
+berubah. Ini bukan penambahan fitur biasa, jadi baca bagian ini sebelum
+menyentuh apapun yang berhubungan dengan peran atau sekolah.
+
+**Peran sekarang ada empat:** superadmin, operator, guru, siswa. Sejak 29
+September 2026 bertambah peran kelima, pengawas, yang hanya lahir dari link
+pengawas. Lihat bagian link pengawas di bawah.
+
+- `admin` dan `panitia` dilebur menjadi `operator`. Migrasi
+  `2026_09_20_000200_ubah_susunan_peran` mengubah tipe ENUM sekaligus
+  memindahkan baris lama, jadi tidak ada akun yang hilang.
+- Alamat `/admin` dan `/panitia` sekarang satu, yaitu `/operator`.
+  Controllernya di `app/Http/Controllers/Operator`, halamannya di
+  `resources/js/Pages/Operator`.
+- `superadmin` adalah pemilik sistem dan bukan warga sekolah manapun, jadi
+  `pengguna.sekolah_id` miliknya kosong. Keunikan identitasnya dijaga
+  indeks `superadmin_identitas`, karena UNIQUE biasa tidak menjaga NULL.
+
+**Yang hilang karena peleburan.** PRD bagian 7.6 semula punya tiga tingkat
+wewenang buka kembali yaitu pengawas, panitia, lalu admin untuk sesi yang
+sudah ditutup resmi. Sekarang tinggal dua. Yang tetap dijaga adalah batas
+terpenting, yaitu pengawas tidak pernah boleh menyentuh jawaban yang sudah
+dikumpulkan. Ada di `app/Support/WewenangPengawas.php` beserta alasannya.
+
+**Superadmin tidak punya jalan apapun ke soal, jawaban, atau nilai.** Ini
+disengaja dan jangan diubah. Pemilik aplikasi tidak boleh punya kemampuan
+mengubah nilai sekolah yang membayarnya.
+
+**Masuk sekarang menanyakan sekolah**, tetapi hanya kalau sekolah aktifnya
+lebih dari satu. Di sekolah tunggal layar masuk tidak berubah sedikitpun,
+karena menambah satu langkah di layar masuk siswa pada pagi hari ujian
+jauh lebih mahal daripada kelihatannya.
+
+**Langganan.** Kolom `sekolah.berlangganan_sampai` dan
+`sekolah.catatan_langganan` ditambah. Middleware `langganan` membuat layar
+operator dan guru hanya bisa dibaca ketika masa berlangganan habis.
+
+Dua hal yang tidak boleh dilupakan:
+
+1. Middleware itu tidak pernah dipasang di alamat siswa maupun mesin ujian.
+   Tanggal langganan bisa terlewat di tengah pekan ujian, dan mengunci
+   sekolah pada pagi hari ujian jauh lebih merugikan daripada kehilangan
+   bayaran beberapa hari. Ada tesnya di `BanyakSekolahTest`.
+2. Kolom kosong berarti belum ada batas, dan itu dianggap berlaku. Kalau
+   kosong diperlakukan sebagai habis, setiap sekolah yang tanggalnya belum
+   sempat diisi ikut terkunci.
+
+Pengelolaan langganan selengkapnya ada di bagian layar superadmin di bawah.
+
+## Layar superadmin
+
+Diperdalam atas permintaan pemilik produk. Lima layar, masing masing satu
+pekerjaan.
+
+| Layar | Isinya |
+| --- | --- |
+| Beranda | Sekolah yang perlu ditindaki di atas, sisanya di bawah, dengan tiga angka ringkasan |
+| Sekolah | Daftar, tambah sekolah beserta operator pertamanya, dan halaman rinci berisi empat tab |
+| Langganan | Yang jatuh tempo dan pemasukan dua belas bulan terakhir |
+| Paket | Harga, lama, dan batas tiap paket |
+| Pengaturan | Jati diri aplikasi, aturan langganan, pengumuman, mode perawatan |
+| Jejak | Catatan setiap tindakan superadmin, bisa disaring |
+
+**Empat tabel baru.** `paket_langganan`, `langganan`, `pengaturan`, dan
+`jejak_superadmin`. Alasan masing masing ada di komentar migrasi
+`2026_09_20_000300_tambah_langganan_dan_pengaturan` dan di
+`skema_database.sql` bagian 10.
+
+**Perpanjangan menyambung, tidak menimpa.** `App\Support\PerpanjangLangganan`
+adalah satu satunya pintu. Periode baru mulai sehari sesudah periode yang
+masih berjalan berakhir, jadi sekolah yang membayar lebih awal tidak
+kehilangan sisa hari yang sudah dibayarnya. Kalau sudah lewat, mulai hari
+ini, karena hari yang terlewat tidak perlu ikut dibayar.
+
+Kolom `sekolah.berlangganan_sampai` tetap dipakai sebagai tanggal berlaku
+yang sesungguhnya, karena middleware `langganan` membacanya di setiap
+permintaan dan tidak boleh menghitung ulang riwayat tiap kali.
+
+**Batas paket tidak pernah memblokir.** Sekolah yang melewati batas siswanya
+hanya ditandai di layar superadmin. Memblokir penambahan siswa di tengah
+tahun ajaran merugikan siswanya, bukan sekolahnya. Yang menagih tetap
+manusia.
+
+**Mode perawatan tidak pernah menyentuh siswa.** Middleware `perawatan`
+hanya dipasang di kelompok alamat operator dan guru. Superadmin juga
+dikecualikan, kalau tidak dia tidak bisa mematikannya kembali. Ada tesnya
+di `tests/Feature/Superadmin/PengaturanTest.php`.
+
+**Pengumuman juga tidak pernah sampai ke siswa.** Siswa yang membacanya di
+tengah ujian akan bertanya ke pengawas, dan satu ruangan ikut terganggu.
+
+**Jejak superadmin bukan log_audit.** PRD bagian 12 mengunci `log_audit`
+pada empat kejadian ujian dan tidak boleh bertambah. Tindakan superadmin
+masuk `jejak_superadmin` lewat `App\Support\JejakSuperadminPencatat`.
+Nama pelaku dan nama sekolah ikut disalin supaya jejaknya tetap terbaca
+setelah akun atau sekolahnya dihapus.
+
+**Berhenti berlangganan: operator mengunduh dulu, baru superadmin
+mengarsipkan.** Mengarsipkan tidak menghapus apapun, bisa dibatalkan, dan
+langsung mengeluarkan semua akun sekolah itu. `App\Support\EksporSekolah`
+membuat satu berkas Excel berisi siswa, guru, bank soal, paket ujian, dan
+nilai. Kata sandi tidak pernah ikut, termasuk kata sandi kartu siswa, karena
+berkas itu berpindah lewat surel dan akan tersebar selamanya.
+
+Sejak 30 September 2026 yang mengunduh adalah operator sekolah itu sendiri,
+lewat `/operator/unduh-data` di bawah halaman Tampilan sekolah. Dulu tombol
+ini milik superadmin, padahal berkasnya berisi teks soal dan nilai. Jangan
+mengembalikannya ke layar superadmin. Soal dari paket yang masih disegel
+dibuang dari berkas lewat `SegelPaket::tersegel`, karena operator pun tidak
+boleh membacanya.
+
+**Pembayarannya sendiri masih di luar aplikasi.** Yang dicatat baru tanggal,
+harga, cara bayar, dan catatan bebas. Belum ada sambungan ke penyedia
+pembayaran maupun tagihan otomatis, dan itu keputusan sadar.
+
+## Jangan menyimpan objek di cache
+
+Laravel 13 memasang `cache.serializable_classes` bernilai `false`, artinya
+tidak ada satupun kelas yang boleh dibuka kembali dari cache. Gunanya
+menutup serangan rantai objek kalau `APP_KEY` bocor. Jangan dilonggarkan.
+
+Akibatnya apapun yang disimpan ke cache harus berupa angka, teks, atau
+larik biasa. Objek yang disimpan akan kembali sebagai
+`__PHP_Incomplete_Class` dan meledak di tempat yang jauh dari sumbernya.
+
+**Ini pernah terjadi.** Jeda masuk berulang di `LoginController` menyimpan
+objek waktu ke cache. Tesnya hijau, tetapi layar masuk sungguhan melempar
+TypeError dari Carbon. Sekarang yang disimpan angka detik.
+
+Penyebab tesnya lolos: `phpunit.xml` memakai penyimpan cache `array`, yang
+menyimpan objek apa adanya tanpa pernah membuat berurutan. Sekarang
+`CACHE_STORE` di `phpunit.xml` adalah `database`, sama dengan yang dipakai
+sungguhan. Jangan dikembalikan ke `array`.
+
+**Yang tersisa dan bukan pekerjaan kode:**
+
+1. Konfirmasi rumus pilihan ganda kompleks di `app/Support/PenilaiOtomatis.php`.
+2. Template impor e-Rapor dari bagian kurikulum, sebelum ekspornya bisa dibuat.
+3. Mencoba memuat ulang halaman ujian di HP sungguhan saat jaringan mati.
+   Di Chromium sudah lulus sejak 30 September 2026.
+
+## Perubahan besar 21 September 2026: bank soal dihapus
+
+Pemilik produk memutuskan konsep bank soal yang dipakai ulang tidak jadi
+dipakai, karena membingungkan guru. Soal sekarang ditulis langsung di dalam
+satu paket ujian dan hidup di situ saja. PRD bagian 7.2 dan 7.3 sudah
+diperbarui.
+
+Bank soal kembali pada 29 September dalam bentuk lain yang tidak menyentuh
+cara menulis ini. Lihat bagian 29 September di bawah.
+
+**Yang hilang.** Layar `/guru/bank-soal` beserta seluruh alamatnya,
+`BankSoalController`, `BankSoal.vue`, `SoalFormulir.vue`, perakitan otomatis
+lewat aturan bab dan level, dan pemilihan soal lama ke dalam paket. Menu guru
+tinggal tiga yaitu Beranda, Paket ujian, Hasil.
+
+**Yang menggantikan.** Kartu `resources/js/Komponen/TulisSoal.vue` di halaman
+perakitan paket. Guru memilih jenis soal, kolom jawaban muncul menyesuaikan,
+dan begitu disimpan lembarnya kosong lagi dengan kursor kembali ke kotak
+pertanyaan. Logikanya ada di `resources/js/soal/lembar.js` dan diuji
+`tests/js/lembar.test.js`, bukan di dalam komponennya, karena kesalahan
+penggeseran kunci jawaban tidak kelihatan di layar dan baru ketahuan sesudah
+nilai keluar.
+
+Sisi server satu pintu lewat `App\Support\SoalDalamPaket`. Menulis soal dan
+memasukkannya ke paket adalah satu transaksi. Kalau dipisah, ada keadaan di
+mana soal sudah tersimpan tetapi belum masuk paket dan guru tidak punya cara
+melihatnya lagi.
+
+**Impor Excel ikut pindah ke dalam paket.** Alamatnya sekarang
+`/guru/paket/{paket}/unggah` dan `/guru/paket/{paket}/impor`. Mata pelajaran
+ikut paketnya jadi tidak ditanyakan lagi. Tiga langkah unggah, periksa, simpan
+tidak berubah.
+
+**Penjaga hak atas paket pindah ke trait** `MengampuMapel`, yaitu
+`pastikanBolehAtasPaket` dan `tolakKalauBukanDraf`. Layar perakitan dan layar
+impor memakai aturan yang sama persis, jadi paket yang sudah diajukan tidak
+bisa kedatangan soal lewat pintu belakang impor.
+
+**Satu bug lama ikut ketahuan.** `rapikanUrutan` mengurutkan lewat alias
+`pivot_urutan` padahal `pluck` tidak ikut memilih kolom pivot, jadi
+mengeluarkan soal dari paket selalu gagal. Sekarang memakai nama kolom
+aslinya dan ada tesnya. Sejak 30 September fungsinya pindah ke
+`UrutanSoal::rapikan`.
+
+## Perubahan besar 27 September 2026: operator yang membuat paket
+
+**Dibatalkan sebagian 3 Oktober 2026: guru yang membuat paket.** Lihat
+bagian 3 Oktober di bawah. `/operator/paket/baru` dan
+`Operator/PaketBaru.vue` sudah dihapus. Yang tetap berlaku dari bagian ini:
+aturan paket milik operator, diatur lewat `Komponen/AturanPaket.vue` di
+halaman periksa paket sampai paket dikunci, berisi durasi, soal ditulis guru
+(sekarang boleh kosong), soal dikerjakan siswa, acak soal, dan nilai
+terlihat.
+
+**Jenis ujian hanya UTS dan UAS.** TKA dihapus atas keputusan pemilik
+produk. Daftarnya satu di `PaketUjian::JENIS_UJIAN`, dipakai layar paket dan
+layar setoran soal.
+
+**Guru mengisi soal** di satu halaman lalu menekan Kirim. Wizard dua
+langkah Soal dan Ajukan dihapus 3 Oktober 2026. Guru tidak bisa mengubah bobot, durasi, atau mengatur acak.
+Papan nomor menyebut 12 dari 30 soal kalau operator memberi target, atau
+12 soal saja kalau targetnya kosong.
+
+**Soal pengacak.** Kedua jumlah soal menghitung semua jenis termasuk esai.
+Esai tidak pernah diundi, semua siswa mendapat semua esai. Yang diundi hanya
+soal non-esai, sekali saat siswa mulai, lewat `App\Support\PengundiSoal`, dan
+hasilnya disimpan di `peserta_ujian.soal_terpilih`.
+
+Jalan ke soal milik satu siswa hanya lewat `PesertaUjian::soalDikerjakan()`.
+Paket untuk perangkat, penerimaan jawaban, penilaian, dan analisis butir
+semuanya lewat sana. Kalau ada kode baru yang memakai `$peserta->paket->soal()`
+langsung, ia akan ikut menghitung soal pengacak yang tidak pernah diterima
+siswa itu, dan nilainya jadi salah diam diam. Peserta lama bernilai kosong
+dan dianggap menerima semua soal.
+
+**Bobot dihitung otomatis** oleh `App\Support\BobotOtomatis` saat operator
+mengunci. Skor esai tetap dari guru, sisanya dari 100 dibagi rata ke soal
+non-esai yang dikerjakan satu siswa, jadi total bobot tiap siswa tepat 100.
+Karena bisa pecahan, `paket_soal.bobot` sekarang `numeric(6,2)`. Pemeriksaan
+yang sama dipakai saat guru mengajukan, supaya paket tidak macet di meja
+operator.
+
+**Urutan pilihan selalu diacak** sesuai PRD bagian 16. Sakelarnya hilang dari
+layar, kolom `acak_pilihan` tetap ada tetapi tidak dibaca lagi.
+
+**Setoran soal dihitung per paket** dari target yang ditulis operator.
+Isian soal minimal di layar setoran dihapus. Tenggatnya tetap satu per jenis
+ujian.
+
+**Pilihan yang ditahan.** Guru menekan gembok di baris pilihan, dan pilihan
+itu tidak ikut diacak di layar siswa, disimpan di `pilihan_soal.tetap`.
+Pengacaknya di `PaketSoalUntukPerangkat::acakPilihan`, yang hanya menukar
+pilihan di antara tempat yang tidak ditahan. Penanda tetap tidak dikirim ke
+perangkat. Tanda gembok ikut bergeser saat pilihan di atasnya dihapus, lewat
+`hapusPilihan` di `lembar.js`, dan ada tesnya. Template Excel belum punya
+kolom untuk menahan pilihan.
+
+**Menghapus paket** lewat satu pintu `App\Support\HapusPaket`. Guru boleh
+menghapus paket draf, operator juga paket yang sudah diajukan. Paket
+terkunci atau yang sudah punya peserta tidak bisa dihapus siapapun, walaupun
+statusnya dikembalikan ke draf. Soal di dalamnya ikut terhapus, kecuali yang
+masih dipakai paket lain atau sudah pernah dijawab.
+
+**Soal cerita berkelompok.** Teks induknya di tabel `stimulus` milik satu
+paket, soalnya menunjuk lewat `soal.stimulus_id`. Di layar guru selalu
+disebut **cerita**. Sebutan "bacaan" sempat dipakai 3 Oktober 2026 lalu
+dibatalkan pemilik produk di hari yang sama, jadi jangan dipakai lagi.
+
+Sejak 3 Oktober 2026 cerita ditulis langsung di formulir tulis soal lewat
+sakelar Soal cerita, atas permintaan pemilik produk supaya guru tidak perlu
+tiga langkah. Cerita baru dikirim sebagai `cerita` dan `gambar_cerita`
+bersama soal pertamanya, dan `SoalDalamPaket::tulis` membuatnya dalam
+transaksi yang sama. Sesudah tersimpan ceritanya tetap menempel untuk soal
+berikutnya sampai guru menekan Selesai. Menambah soal ke cerita lama lewat
+tautan Tambah soal di judul cerita pada daftar soal, yang memanggil
+`pasangCerita` di `TulisSoal`. Alamat `POST /cerita` sudah dihapus, `DELETE`
+tetap.
+
+Template Excel punya kolom CERITA paling kanan. Baris yang ceritanya sama
+persis jadi satu cerita di `ImporSoalController::simpan`. Kolomnya sengaja
+paling kanan supaya berkas lama yang sudah diisi tetap terbaca.
+
+Tiga aturan yang dijaga tes di `tests/Feature/Api/SoalCeritaTest.php`:
+
+1. Soal cerita selalu ikut seperti esai. `PengundiSoal` hanya mengundi soal
+   lepas, jadi jumlah soal tiap siswa tetap sama.
+2. Soal satu cerita selalu berurutan. `PaketSoalUntukPerangkat::kelompokkan`
+   mengacak kelompoknya sebagai satu kesatuan, bukan soal satu per satu.
+3. `BobotOtomatis::periksa` menolak mengunci kalau esai dan soal cerita saja
+   sudah melebihi jumlah yang dikerjakan siswa.
+
+Bacaannya ikut dikirim di tiap soal kelompoknya sebagai `stimulus`. Tes
+penjaga isi paket di `MulaiUjianTest` sudah mengizinkan kunci itu, dan ia
+tidak pernah berisi apapun tentang jawaban benar.
+
+Urutan soal tersimpan sendiri begitu digeser. Tidak ada tombol simpan
+terpisah, karena dulu sering terlewat sebelum guru menekan Ajukan.
+
+Teks di layar guru dan operator sengaja dipangkas habis. Jangan menambah
+paragraf penjelasan di bawah isian. Kalau perlu penjelasan, cukup satu baris
+atau placeholder. Informasinya datang dari angka, centang, batang kemajuan,
+dan pratinjau, bukan dari kalimat.
+
+Empat hal di layar menulis soal yang gampang rusak kalau dirombak:
+
+1. Tombol simpan bertulisan **Soal selanjutnya** sejak 3 Oktober 2026, atas
+   permintaan pemilik produk. Hal pertama yang masih kurang, misalnya Pilih
+   jawaban benar, tampil sebagai tulisan kecil di dekatnya lewat
+   `yangKurang` di `soal/lembar.js`, bukan lagi sebagai tulisan tombol.
+   Jangan dihapus, karena tanpa itu guru tidak tahu kenapa tombolnya mati.
+   Ctrl+Enter menyimpan. Pemeriksaan di server tetap penjaga terakhir.
+2. `Komponen/PratinjauSiswa.vue` meniru `Pages/Siswa/Ujian.vue` dan sengaja
+   tidak menandai kunci, karena siswa memang tidak melihatnya. Kalau layar
+   siswa berubah, pratinjaunya ikut disesuaikan.
+3. Kabar berhasil melayang di tengah bawah lalu hilang sendiri, supaya simpan
+   otomatis tidak mendorong isi halaman. Pesan kuning sengaja tetap berupa
+   pita yang menetap karena isinya perintah.
+4. Layar perakitan mengirim pilihan beserta kuncinya supaya guru bisa
+   memeriksa soalnya sendiri. Ini layar guru pemilik paket, bukan perangkat
+   siswa, dan tetap kosong selama paketnya disegel.
+
+**Papan nomor soal** di kolom kanan di atas pratinjau, sejak 29 September
+2026, lewat `Komponen/NomorSoal.vue` dan `soal/nomor.js`. Hijau tersimpan,
+biru sedang ditulis, putih belum, sama artinya dengan papan nomor siswa.
+Kemajuan terhadap target ada di sini, bukan di bilah atas. Klik nomor tersimpan menampilkan soal itu di pratinjau lewat
+prop `lihat` di TulisSoal, dan begitu guru mengetik lagi pratinjaunya kembali
+ke isian formulir. Isian yang sedang diketik tidak pernah disentuh.
+
+**Daftar soal ringkas** di kolom kiri di bawah formulir, lewat
+`Komponen/DaftarSoal.vue` dan celah `daftar` di TulisSoal. Kolom kanan
+merentang dua baris grid supaya papan nomor dan pratinjau tetap menempel di
+samping daftar. Satu baris per soal dengan kuncinya langsung terbaca, misalnya
+"PG · Kunci: 56", karena dulu guru harus membuka soal satu per satu untuk
+memeriksanya. Klik baris sama dengan klik papan nomor. Tombol naik, turun,
+dan keluarkan berupa ikon, masing masing dengan `aria-label` dan `title`.
+
+**Yang belum dikerjakan dan perlu keputusan:**
+
+1. **Bab, level kognitif, dan tingkat.** Sudah tidak ditanyakan lagi di layar
+   manapun, tetapi kolomnya masih ada di tabel `soal` dan masih ikut terbaca
+   dari template Excel. Pembersihan kolom, template, dan `AnalisisButir::perBab`
+   belum dikerjakan. Jenjang sekarang dibaca dari `paket_ujian.tingkat`, jadi
+   `soal.tingkat` tetap tidak dipakai.
+2. **Menyunting soal yang sudah ditulis.** Belum ada. Guru hanya bisa
+   mengeluarkan soal dari paket lalu menulisnya ulang. Ini akibat langsung
+   hilangnya layar sunting bank soal dan perlu diputuskan apakah dibuatkan.
+## Perubahan 29 September 2026: bank soal otomatis dan jenjang paket
+
+Satu guru biasanya mengajar mapel yang sama di beberapa jenjang. Pemilik
+produk minta soal lama bisa dipakai lagi tanpa diketik ulang, tetapi tanpa
+mengembalikan gudang yang harus diisi lebih dulu. PRD bagian 7.2 dan 7.3
+sudah diperbarui.
+
+**Jenjang paket.** Kolom `paket_ujian.tingkat`. Sejak 3 Oktober 2026 diisi
+dari kelas tujuan yang dipilih guru saat membuat paket, bukan dipilih
+operator lagi. Tulisannya selalu lewat `PaketUjian::namaTingkat`, yaitu
+"Kelas X". Paket lama yang jenjangnya tidak bisa ditebak dibiarkan kosong
+dan hanya muncul di pil Semua.
+
+**Bank soal.** Guru tetap menulis soal di paket. Dari halaman paket ada
+tautan Ambil dari bank ke `/guru/paket/{paket}/bank`, layar
+`Pages/Guru/AmbilDariBank.vue`. Tidak ada menu terpisah, dan menu guru
+tetap tiga.
+
+Tiga aturan yang dijaga `tests/Feature/Guru/BankSoalTest.php`:
+
+1. **Soal disalin, bukan dipakai bersama**, lewat `SoalDalamPaket::salin`
+   yang memanggil `tulis` untuk tiap soal. `perbaikiKunci` di
+   `HasilController` mengubah baris pilihan langsung, jadi baris yang dipakai
+   dua paket diam diam mengubah kunci paket lain yang nilainya mungkin sudah
+   dirilis. Jangan mengganti salinan dengan `attach` soal yang sama.
+2. **Hanya soal sendiri**, keputusan pemilik produk. Bukan soal seluruh
+   guru mapel itu.
+3. **Paket tersegel dibuang** dari sumber lewat `SegelPaket::tersegel`,
+   kalau tidak bank jadi pintu belakang membaca paket terkunci.
+
+Ketiganya ditulis sekali di `App\Support\BankSoal::isi`, dipakai layar daftar
+dan dipakai ulang saat menyalin karena id yang dikirim layar tidak dipercaya.
+Cerita ikut disalin sekali per cerita, dan berkas gambar dipakai bersama
+karena tidak pernah dihapus bersama soalnya.
+
+## Perubahan 29 September 2026: pertolongan hari ujian
+
+Pemilik produk minta reset login, reset selesai, dan paksa selesai untuk
+siswa yang sedang ujian. PRD bagian 7.6.1 dan 11.4 sudah diperbarui.
+
+| Permintaan | Tombol di layar | Keterangan |
+| --- | --- | --- |
+| Reset login | Izinkan masuk ulang | Sudah ada. Sekarang juga muncul untuk siswa yang masih mengerjakan |
+| Reset selesai | Buka kembali | Sudah ada. **Tidak ada ulang dari nol**, alasannya di PRD 7.6 |
+| Paksa selesai | Kumpulkan sekarang | Baru, alamat ketujuh `/api/pengawas/peserta/{id}/kumpulkan` |
+
+Ketiganya ada di satu komponen `Komponen/BarisPeserta.vue`, dipakai papan
+pantau per ruang dan halaman baru `/pengawas/peserta` untuk operator yang
+mencari siswa lewat nama atau NISN di semua ruang. Pintunya kotak cari di
+beranda Papan pantau ruang, bukan butir menu, supaya menu operator tetap muat
+di tinggi 720 piksel. Baris keduanya disusun satu pintu
+`App\Support\KeadaanPeserta::daftar`.
+
+**Semuanya sengaja di luar middleware langganan dan perawatan.** Alamat
+`/operator` jadi hanya baca saat langganan habis, dan pertolongan pada pagi
+hari ujian tidak boleh ikut terkunci. Jangan memindahkan halaman cari ke
+kelompok `/operator`. Ada tesnya di `CariPesertaTest`.
+
+**Operator melihat semua ujian hari ini** sejak 1 Oktober 2026, atas
+permintaan pemilik produk. Beranda `/pengawas` untuk operator hanya berisi
+sesi yang `jadwal_mulai`-nya hari ini, semua ruang, dan tiap ruang membawa
+`ringkasan` angka keadaan. Tombol Semua siswa hari ini membuka papan gabungan
+`/pengawas/hari-ini` (`SesiController::hariIni`, `Pages/Pengawas/HariIni.vue`)
+berisi semua siswa hari ini dengan `BarisPeserta`, pil per sesi, dan cari di
+layar. Guru dan pengawas dari link tidak berubah, tetap hanya ruangnya
+sendiri. Tesnya di `HariIniTest`. Tiga hal yang gampang rusak:
+
+1. **Angka per ruang dan papan gabungan lewat `KeadaanPeserta::daftar`,**
+   satu panggilan untuk semua ruang. Jangan menghitung terputus dengan
+   aturan sendiri, nanti beranda dan papan pantau berbeda pendapat.
+2. **Menyegar tiap 30 detik lewat `router.reload`,** bukan alamat API baru,
+   karena alamat API dikunci tujuh.
+3. **Pil penyaring per sesi, bukan per nama ruangan,** karena satu ruang
+   bisa dipakai dua sesi di hari yang sama. Tulisannya "Ruang 1 · 07:30".
+
+Baris peserta membawa `sesi_dibuka`. Siswa di sesi yang belum dibuka disebut
+Belum masuk tanpa tombol Tandai hadir, karena daftar hadirnya belum diisi.
+Dulu halaman cari menyebut mereka Tidak hadir.
+
+**Satu pintu menutup pengerjaan:** `App\Support\KumpulkanPeserta::tutup`.
+Dipakai perangkat siswa, tombol Kumpulkan sekarang, dan Tutup sesi, supaya
+tidak ada jalan yang lupa memanggil `PenilaiOtomatis`.
+
+Tiga hal yang gampang rusak:
+
+1. **Pengumpul dicatat di `peserta_ujian.dikumpulkan_oleh_id`, bukan
+   `log_audit`**, karena log itu dikunci empat kejadian. Kosong berarti
+   perangkat sendiri atau waktu habis. Buka kembali mengosongkannya lagi.
+2. **Tutup sesi mengumpulkan siswa yang waktunya sudah lewat lebih dari
+   `PesertaUjianAktif::KELONGGARAN_DETIK`.** Tanpa kelonggaran itu kiriman
+   terakhir perangkat yang masih di jalan didahului penutupan dan jawabannya
+   hilang. Sebelum ini siswa yang HP-nya mati saat waktu habis tertahan di
+   `mengerjakan` tanpa nilai selamanya.
+3. **`sudah_dikumpulkan` termasuk `KODE_BERHENTI` di `ujian/mesin.js`.**
+   Tanpa itu perangkat yang ujiannya dikumpulkan pengawas terus mengirim
+   diam diam, dan siswa mengira jawabannya masih diterima.
+
+Konfirmasi Kumpulkan sekarang menyebut "38 dari 40 jawaban tersimpan",
+karena HP mengirim paling cepat tiap 20 detik dan jawaban yang belum sampai
+tidak ikut dinilai. Pengawas mencocokkan angka itu dengan siswanya dulu.
+
+**Satu bug lama ikut ketahuan.** Papan pantau memanggil `sortBy` dengan
+pembanding yang hanya membaca satu baris, padahal Laravel memanggilnya
+dengan dua baris `($a, $b)`. Akibatnya siswa yang terputus tidak pernah
+naik ke atas. Sekarang ada tesnya di `PengawasTest`.
+
+**Pindah perangkat melanjutkan jawaban dari server** sejak 29 September 2026,
+sesuai PRD 9.5 yang sebelumnya belum dikerjakan. `POST /api/ujian/mulai`
+sekarang ikut mengirim `jawaban` milik siswa itu sendiri beserta
+`versi_lokal`-nya, tanpa skor.
+
+Sebelum ini perangkat baru mulai dari versi satu. `PenerimaJawaban`
+mengabaikan versi yang lebih kecil tetapi tetap menyebutnya diterima, jadi
+titik status siswa hijau padahal jawaban yang diganti di HP baru tidak
+pernah tersimpan. Nilai jadi salah diam diam. Jangan menghapus nomor versi
+dari kiriman itu.
+
+`mesin.mulai` juga tidak lagi memanggil `bersihkan()`. Jawaban lokal yang
+belum terkirim digabung lewat `gabungkan`, dengan aturan versi lebih besar
+yang menang, lalu ditulis bersama paket dalam satu transaksi lewat
+`simpanPaket`. Jawaban milik peserta lain di perangkat yang sama, misalnya
+di PC lab, tetap dibuang. Tesnya di `PindahPerangkatTest` dan
+`tests/js/mesin.test.js`.
+
+Beranda siswa memilih tombol per ujian. Kalau ujiannya masih terbuka di
+perangkat ini tombolnya Lanjutkan ujian. Kalau terbuka di perangkat lain
+(`perlu_izin`), siswa diminta memanggil pengawas, bukan disuruh menunggu.
+
+## Perubahan 29 September 2026: daftar hadir sebelum token
+
+Token sudah per ruang sejak awal, karena sesi berarti satu ruang pada satu
+jam. Tapi token bukan bukti hadir. Siapapun di ruangan bisa memotret papan
+tulis dan mengirimnya ke teman di rumah yang punya kartu sendiri. PRD 7.1
+dan 7.4 sudah diperbarui.
+
+**Token terbit sesudah daftar hadir.** Papan pantau sesi yang belum dibuka
+menampilkan daftar nama yang semuanya tercentang. Pengawas menghapus centang
+yang tidak ada di ruangan, lalu `Pengawas\SesiController::buka` menerima
+`tidak_hadir` dan mengisi `peserta_ujian.hadir` bersama terbitnya token.
+Tombol Buka sesi di beranda pengawasan sengaja hanya tautan ke papan pantau,
+supaya tidak ada jalan membuka sesi tanpa melihat daftar itu.
+
+`PesertaUjianAktif` menolak siswa yang `hadir`-nya salah dengan kode
+`belum_hadir`, walaupun tokennya benar. Yang terlambat, atau ditambahkan
+operator sesudah sesi dibuka, ditandai lewat tombol Tandai hadir.
+
+**Tandai hadir sengaja memakai alamat izinkan masuk ulang.** Keduanya berarti
+hal yang sama, yaitu pengawas menjamin siswa ini boleh masuk sekarang dari
+perangkat yang dia pegang. Jadi alamat API tetap tujuh.
+
+**Bug token bentrok ikut ditutup.** Pintu masuk dulu mengambil sesi berjalan
+pertama yang tokennya cocok, tanpa melihat sekolah atau kepesertaan. Dua
+ruang yang kebetulan bertoken sama membuat siswa di salah satunya ditolak
+"belum terdaftar", dan dengan banyak sekolah peluangnya beberapa persen per
+jam ujian. Sekarang pencarian dimulai dari kepesertaan siswa itu. Tesnya di
+`KehadiranTest`.
+
+Bantuan tes `MembuatSesiUjian` membuat peserta bawaan sudah `hadir`, karena
+sesinya dibuat langsung dalam keadaan berjalan dengan token.
+
+**Daftar hadir bisa dicetak** sejak 30 September 2026 lewat
+`/pengawas/sesi/{sesi}/daftar-hadir`, dari papan pantau dan halaman rinci
+sesi operator. Bentuknya halaman Blade `daftar-hadir.blade.php` yang berdiri
+sendiri seperti kartu ujian. Wewenangnya `bolehMemantau`, jadi pengawas lewat
+link hanya bisa mencetak di jam tugasnya. Alamatnya sengaja di kelompok
+`/pengawas` supaya tetap bisa dicetak saat langganan habis. Sebelum sesi
+dibuka kolom kehadiran kosong untuk diisi tangan, sesudahnya yang tidak
+dicentang tertulis Tidak hadir.
+
+Kolomnya Nomor, Username, Nama, Kelas, Tanda tangan, Keterangan, tanpa mapel.
+Judul **Username** sengaja dipertahankan atas permintaan pemilik produk,
+walaupun menyimpang dari aturan bahasa PRD 11.1. Jangan diganti jadi "Nama
+pengguna" tanpa bertanya.
+
+## Perubahan 29 September 2026: link pengawas per ruang
+
+Pengawas bisa guru atau orang luar. Operator membuat satu link per ruang di
+halaman rinci sesi, menyalinnya, lalu mengirimnya sendiri. Pengawas membuka
+link, mengetik namanya, dan dibuatkan akun peran `pengawas` yang dipasang
+sebagai `sesi_ujian.pengawas_id`. PRD bagian 3 sudah diperbarui.
+
+Bentuk ini dipilih supaya semua wewenang tetap satu pintu di
+`WewenangPengawas` dan semua jejak (`buka_kembali.oleh_id`,
+`log_audit.aktor_id`, `dikumpulkan_oleh_id`) tercatat atas nama orangnya
+tanpa mengubah tabel jejak. Isian Pengawas yang dulu memilih guru dihapus,
+karena dua cara untuk hal yang sama membingungkan operator.
+
+Link berfungsi seperti kunci, jadi ada tiga pengaman di
+`Pengawas\LinkController` dan `WewenangPengawas::dalamJamTugas`:
+
+1. Hanya berlaku mulai 30 menit sebelum sesi sampai sesi selesai. Akun
+   pengawas di luar jam itu ditolak `bolehMemantau`.
+2. Terkunci di HP pertama lewat kuki `perangkat_pengawas`. Yang disimpan di
+   `sesi_ujian.perangkat_pengawas` hanya sidik SHA-256-nya.
+3. Mengganti link mengosongkan `pengawas_id`, jadi pengawas lama langsung
+   kena 403 tanpa perlu daftar hitam apapun.
+
+Tiga hal yang gampang rusak:
+
+1. **Operator yang membuka link tidak boleh mengklaimnya.** Kalau boleh,
+   operator yang mengecek linknya sendiri mengunci link itu ke laptopnya dan
+   pengawas aslinya ditolak.
+2. **`pengawas_id` tidak boleh ikut divalidasi di formulir jadwal**
+   `Operator\SesiUjianController::periksa`. Kalau ikut, menyimpan jadwal
+   mengosongkan pengawas yang sudah membuka link.
+3. **Alamat buat link ada di kelompok `/pengawas`, bukan `/operator`,**
+   supaya tidak ikut terkunci middleware langganan pada pagi ujian.
+
+Data awal sengaja tidak membuat akun pengawas, karena akun itu tidak punya
+kata sandi yang bisa diketik. `DataAwalTest` mengecualikannya.
+
+## Perubahan 30 September 2026: tampilan per sekolah
+
+Aplikasi dijual ke sekolah lain, jadi operator mengatur tampilan sekolahnya
+sendiri lewat menu Tampilan sekolah: logo, warna, nama aplikasi, sebutan
+UTS dan UAS, dan lima tempat pesan. PRD bagian 7.1 dan 7.10 sudah
+diperbarui.
+
+**Satu pintu `App\Support\TampilanSekolah`.** Nilai bawaan di `BAWAAN`,
+daftar warna di `WARNA`, lalu `merek`, `sebutan`, `tamu`, `alamatMasuk`,
+dan `simpanLogo`. Isinya di kolom `sekolah.tampilan` bertipe jsonb. Kunci
+yang tidak ada berarti bawaan, dan `TampilanController` tidak pernah
+menyimpan isian kosong, jadi mengosongkan isian berarti kembali ke bawaan.
+
+Hal yang gampang rusak:
+
+1. **Layar pengerjaan soal hanya ikut warnanya.** `Siswa/Ujian.vue` tidak
+   memakai logo, nama aplikasi, maupun pesan operator. Bagian atasnya
+   tetap tiga hal sesuai PRD 11.2.
+2. **Warna lewat `data-warna` di tag html.** Ditulis `app.blade.php` dari
+   `merek.warna`, supaya halaman ujian yang disimpan service worker ikut
+   membawanya, lalu dipasang lagi oleh `pasangMerek` di `resources/js/merek.js`
+   setiap pindah halaman karena masuk dan keluar tidak memuat ulang
+   halaman. Paletnya blok `[data-warna]` di `app.css`, sengaja di luar
+   `@layer`. Biru ditulis ulang sebagai blok walaupun sama dengan `@theme`,
+   karena pil warna dan pratinjau memasang `data-warna` pada dirinya
+   sendiri. `tests/Unit/WarnaSekolahTest.php` menjaga tiap warna di daftar
+   punya palet dan tulisannya terbaca.
+3. **Rute `{sekolahMasuk}` wajib paling akhir** di `routes/web.php`, supaya
+   `/masuk` dan `/siswa` selalu menang. `Route::bind` di atasnya mengikat
+   kode ke sekolah aktif dalam huruf kecil. Superadmin menolak kode yang
+   sama dengan awal alamat terdaftar, dihitung dari `Route::getRoutes()`.
+4. **Sekolah tamu hanya untuk yang belum masuk.** Superadmin tidak punya
+   sekolah, dan di pemasangan bersekolah tunggal dia pernah hampir
+   kebagian merek sekolah itu. Ada tesnya di `MerekBilahTest`.
+5. **Kata gagal dan error ditolak** di empat pesan yang dibaca siswa lewat
+   `TANPA_KATA_PANIK` di `TampilanController`. Pesan guru tidak.
+6. **Sebutan hanya untuk tulisan.** Layar memakai `sebutUjian` dari
+   `resources/js/sebutan.js`, Excel memakai `TampilanSekolah::sebutan`.
+   Yang dikirim ke server dan tersimpan tetap `UTS` dan `UAS`.
+7. **Prop halaman selesai bernama `pesanSelesai`, bukan `pesan`.** `pesan`
+   adalah prop bersama untuk pesan kuning dan akan muncul sebagai kartu
+   popup.
+8. **Isian di halaman Tampilan mulai kosong** kalau nilainya sama dengan
+   bawaan, dan kalimat bawaan hanya jadi placeholder. Kalau dijadikan isi
+   awal, menyimpan halaman itu membekukan kalimat bawaan sebagai kalimat
+   sekolah.
+9. **Logo** diperkecil sampai sisi terpanjang 256 piksel, jadi WebP dengan
+   latar transparan tetap transparan, ke folder `storage/app/public/logo`.
+   Nama berkasnya selalu baru supaya tembolok HP langsung berganti, dan
+   berkas lamanya dihapus. Di pita berwarna layar masuk logo duduk di ubin
+   putih, karena logo transparan yang gelap hilang di atas warna. Bilah
+   samping sengaja tanpa logo sejak 1 Oktober 2026, karena ubinnya
+   menghimpit nama sekolah.
+10. **`merek` dan `sebutan` dibungkus `fn () =>`** di `HandleInertiaRequests`,
+    karena `share` jalan juga di alamat API ujian yang dipanggil puluhan
+    kali per detik.
+
+Keluar sekarang kembali ke alamat masuk sekolahnya sendiri, karena PC lab
+dipakai bergantian oleh siswa sekolah yang sama.
+
+## Perubahan 30 September 2026: blok cerita dan soal yang ditahan
+
+Pemilik produk minta Grouping dan Lock N. Grouping ternyata sudah ada
+sebagai soal cerita, jadi yang dikerjakan hanya tampilannya. Lock N baru.
+PRD bagian 7.3 sudah diperbarui.
+
+**Satu pintu `App\Support\UrutanSoal`** untuk urutan soal dalam paket:
+`kelompokkan`, `urutkan`, `acak`, dan `rapikan`. Dipakai layar guru, layar
+operator, dan `PaketSoalUntukPerangkat`, supaya nomor yang dilihat guru
+sama dengan nomor yang dilihat siswa. Pasangannya di layar adalah
+`resources/js/soal/urutan.js`, diuji `tests/js/urutan.test.js`.
+
+**Blok cerita.** Soal satu cerita selalu bersebelahan di `paket_soal`.
+`UrutanSoal::rapikan` dipanggil setiap soal ditulis, disusun, atau
+dikeluarkan, jadi soal cerita baru masuk di akhir bloknya. Paket lama yang
+terpencar tetap tampil sebagai blok karena `lihat` membaca lewat `urutkan`.
+Di `DaftarSoal.vue` cerita punya baris judul, digeser utuh, dan anggotanya
+hanya bergeser di dalam ceritanya.
+
+**Soal yang ditahan** lewat kolom `paket_soal.tetap`, tersimpan lewat alamat
+`susun` yang sudah ada.
+
+**Sejak 3 Oktober 2026 guru mengaturnya di satu kartu modal,** bukan gembok
+kecil di tiap baris, atas permintaan pemilik produk supaya guru langsung
+paham. Tombol Pilih soal yang tidak diacak di `DaftarSoal.vue` membuka
+`Komponen/AturTidakDiacak.vue`, berbentuk tabel atas permintaan pemilik
+produk: kiri nomor urut sekarang dan teks soal (satu cerita satu baris),
+kanan isian Tampil di nomor. Isian yang diisi berarti soal itu tidak diacak,
+isian kosong bertulisan samar "Diacak" berarti diacak. Tidak ada kotak
+centang. Isiannya `type="text"` berpapan ketik angka, bukan `type="number"`,
+karena panah bawaan browser menutupi tulisan Diacak, dan selain angka
+dibuang. Fokus awal kartu di judul supaya papan ketik HP tidak langsung naik.
+Yang diubah hanya salinan sementara sampai Simpan ditekan, jadi daftar di
+belakangnya tidak bergerak. Di daftar soal, soal yang tidak diacak bernomor
+kuning.
+
+Satu pintunya `susunTetap` di `soal/urutan.js`, yang menyusun ulang seluruh
+paket sekaligus dari pasangan soal dan nomor tujuannya. Jangan diganti
+memindah satu per satu, karena memindah satu soal menggeser nomor soal yang
+sudah dipindah lebih dulu. Soal yang tidak dicentang mengisi nomor kosong,
+dan yang muat didahulukan supaya cerita panjang tidak menggeser nomor
+tujuan. Nomor yang tetap tidak bisa dipakai, misalnya dua soal minta nomor
+yang sama, bergeser ke nomor sesudahnya, dan kartu menuliskan "jadi nomor 9"
+sebelum disimpan. `KartuPopup.vue` membatasi tinggi isinya dan menggulirnya
+sendiri supaya tombol Simpan tidak keluar layar HP.
+
+Tidak ada kolom nomor tujuan. "Muncul di nomor 7" berarti soal itu ada di
+nomor 7 daftar guru dan bertanda `tetap`, karena `UrutanSoal::acak` menahan
+soal itu di tempatnya untuk semua siswa. Tanda `tetap` ikut berpindah bersama
+soalnya saat digeser. Sempat ada versi "Soal 1 sampai N" di hari yang sama,
+dan pemilik produk membatalkannya karena guru harus bisa memilih soal mana
+saja.
+
+Empat hal yang gampang rusak:
+
+1. **Pembatas, bukan slot.** `UrutanSoal::acak` memotong daftar di tiap
+   kelompok yang ditahan lalu mengacak tiap potongan sendiri. Jangan
+   diganti cara tukar tempat seperti gembok pilihan jawaban, karena blok
+   cerita yang panjangnya berbeda akan menggeser nomor soal yang ditahan.
+   Ada tesnya di `SoalBergembokTest`.
+2. **Ditahan berarti selalu ikut.** `PengundiSoal::selaluIkut` berisi esai,
+   soal cerita, dan soal yang ditahan, dipakai juga `BobotOtomatis`. Jangan
+   menulis ulang aturan itu di tempat lain.
+3. **Urutan pemakaian angka acak dijaga.** Pilihan diacak lebih dulu
+   menurut urutan guru, baru kelompok soal. Tanpa gembok, `acak` tetap satu
+   kali `shuffleArray`, jadi seed lama menghasilkan urutan yang sama.
+4. **Cerita ditahan kalau salah satu anggotanya ditahan,** di server dan di
+   layar (`ditahan` di `soal/urutan.js`). Layar menyetel semua anggota sekaligus, dan
+   soal baru yang ditulis ke cerita itu ikut tertahan tanpa disetel.
+
+Penanda `tetap` tidak dikirim ke perangkat. Bank soal tidak menyalinnya,
+karena salinan selalu masuk di akhir paket tujuan. Template Excel belum
+punya kolomnya.
+
+## Perubahan 30 September 2026: ringan dan aman untuk banyak sekolah
+
+Pemilik produk minta aplikasi ringan dan tanpa celah keamanan sebelum dipakai
+2 sampai 5 sekolah. Hostingnya sudah diputuskan di PRD bagian 5.2 dan 5.3,
+skripnya di folder `deploy/`, dan langkahnya di README bagian Memasang di
+server. Tidak ada aplikasi yang bisa dijamin tanpa celah. Yang dijaga adalah
+celah yang sudah diketahui ditutup dan ada tesnya.
+
+**Bug memuat ulang saat jaringan mati, ditemukan dan diperbaiki.** Tombol
+Mulai ujian di `Pages/Siswa/Beranda.vue` dulu memakai `router.visit`. Kunjungan
+Inertia hanya mengambil JSON, jadi service worker tidak pernah menyimpan
+halaman ujian, `app.js`, maupun CSS-nya. Di perangkat yang baru pertama kali
+dipakai, memuat ulang saat jaringan mati berakhir di halaman galat Chrome.
+Sudah dicoba di Chromium sebelum dan sesudah perbaikan. Sekarang tombol itu
+memakai `window.location.href`. Jangan dikembalikan ke `router.visit`.
+
+**Halaman dimuat per potongan.** `app.js` memakai `import.meta.glob` tanpa
+`eager`, jadi HP siswa tidak ikut mengunduh layar operator dan guru. Ukurannya
+turun dari 118 KB jadi 65 KB terkompresi. Potongan yang pernah dibuka disimpan
+service worker, dan itulah sebabnya perbaikan di atas wajib ada.
+
+Hal lain yang gampang rusak:
+
+1. **Pembatas di `api/ujian/mulai` wajib di depan middleware `peserta`.**
+   Token salah ditolak di sana lebih dulu, jadi kalau pembatasnya di
+   belakang, tebakan token tidak pernah terhitung. Dihitung per akun, bukan
+   per IP, karena satu sekolah keluar lewat satu IP. Balasan 429 diberi kode
+   `terlalu_sering` di `ujian/kirim.js` supaya layar siswa tidak menyebutnya
+   jaringan terputus.
+2. **`AkunMasihAktif` membandingkan tegas dengan `false`.** Model yang baru
+   dibuat tanpa mengisi `aktif` membawa null. Alamat JSON dibalas 401, bukan
+   dialihkan, karena `fetch` di HP mengikuti pengalihan dan menerima 200
+   berisi halaman masuk.
+3. **`KumpulkanPeserta::tutup` satu transaksi.** Dulu status dikumpulkan
+   tersimpan lebih dulu, dan kalau penilaian terputus siswa itu tertahan
+   tanpa nilai selamanya karena penjaga idempotennya tidak menilai ulang.
+4. **`PenerimaJawaban` memangkas soal yang diulang dalam satu kiriman,**
+   menyisakan yang versinya paling tinggi. Kiriman tidak ditolak, karena
+   perangkat yang ditolak akan mengulang selamanya.
+5. **Indeks `peserta_siswa`.** Setiap kiriman jawaban mencari kepesertaan
+   lewat `siswa_id`, dan tanpa indeks ini tabelnya dibaca utuh.
+6. **Semua pintu gambar memakai `GambarSoal::ATURAN`,** yaitu tulis soal,
+   soal cerita, unggah impor, dan logo. Nama gambar yang dikirim balik dari
+   layar pratinjau impor diperiksa `GambarSoal::sah`. Gambar pipih dijaga
+   supaya tingginya tidak jatuh ke nol saat dikecilkan.
+7. **Teks diawali tanda sama dengan ditulis sebagai teks** di
+   `EksporSekolah` dan `RekapNilaiExcel`, kalau tidak Excel menjalankannya
+   sebagai rumus.
+8. **`DatabaseSeeder` menolak jalan di produksi.** Superadmin pertama di
+   server dibuat lewat `php artisan ujian:buat-superadmin`, minimal 12 huruf.
+9. **Tajuk keamanan di `TajukKeamanan`,** dipasang untuk semua balasan. CSP
+   penuh untuk skrip belum, karena butuh nonce Vite. HSTS hanya lewat HTTPS
+   supaya laptop tetap bisa memakai HTTP.
+10. **`BersihkanGambarSoal` ikut menghitung gambar cerita** dan terjadwal
+    tiap Minggu pukul 02.00. Dulu ia menghapus gambar cerita sehari sesudah
+    diunggah.
+11. **`tests/Feature/IsolasiSekolahTest.php` adalah jaring pemisahan
+    sekolah.** Setiap alamat baru yang berparameter model wajib ditambahkan
+    satu baris di sana. Terbukti menangkap kebocoran saat satu penjaga
+    dimatikan sementara.
+12. **`APP_ENV=local` di server membuka devtools Inertia,** yang merekam isi
+    setiap halaman ke disk dan membukanya untuk siapapun. `deploy/pasang.sh`
+    menolak jalan kalau `.env` bukan produksi. Alamat `storage/{path}` bawaan
+    Laravel dimatikan di `config/filesystems.php` karena tidak dipakai.
+
+**Yang dicatat dan belum dikerjakan,** perlu keputusan pemilik produk:
+
+1. ~~Hak guru tidak dibatasi tahun ajaran.~~ Tertutup 3 Oktober 2026, karena
+   hak guru sekarang hanya atas paket buatannya sendiri.
+2. Operator bisa mereset kata sandi operator lain di sekolah yang sama.
+3. Halaman `/masuk` menampilkan daftar semua sekolah pelanggan.
+4. Superadmin belum memakai verifikasi dua langkah.
+5. Kalau kelak memakai Cloudflare, wajib menyetel trusted proxies. Tanpa itu
+   jeda masuk menghitung semua orang sebagai satu IP.
+
+## Perubahan 3 Oktober 2026: operator cukup mengisi data, guru membuat paket
+
+Pemilik produk ingin pekerjaan operator sesingkat mungkin dan guru gaptek
+tidak merasa ribet. Ini membatalkan dua keputusan lama: operator yang
+membuat paket (27 September) dan halaman Siapa mengajar apa (30 September).
+PRD 3, 7.1, 7.2, 7.3, 7.4, dan 15 sudah diperbarui. Migrasinya
+`2026_10_03_000100_guru_membuat_paket`.
+
+**Pekerjaan operator tinggal tiga:** template siswa (NISN, NAMA, KELAS,
+JURUSAN), template guru (NIP, NAMA), dan daftar mapel. Sesudah guru
+mengajukan, operator mengatur durasi dan jumlah soal lalu mengunci.
+
+**Username dibuat sistem** lewat `KataSandiKartu::usernameBaru`: empat huruf
+tanpa i, l, o, s, z, b lalu lima angka tanpa 0 dan 1, misalnya hkrt48297.
+Kolom `pengguna.identitas` tetap nama masuk. NISN dan NIP pindah ke kolom
+baru `pengguna.nomor_induk`.
+
+**Tidak ada yang masuk dengan NISN atau NIP**, keputusan pemilik produk di
+hari yang sama. Migrasi `2026_10_03_000200_username_untuk_akun_lama`
+memberi username baru ke siswa dan guru yang `identitas`-nya masih sama
+dengan `nomor_induk`. Kata sandinya tetap, tapi kartu siswa lama wajib
+dicetak ulang. Username guru tidak bisa diketik operator di rinci guru.
+Yang mengetik angka saja di layar masuk mendapat petunjuk memakai username,
+tanpa membaca database supaya tidak membocorkan NISN mana yang terdaftar.
+
+**Template siswa lima kolom.** Jenjang dibaca dari awal nama kelas lewat
+`ImporSiswa::tingkatDariNama` (X TKJ 1, XII-RPL, 7A), jadi kolom TINGKAT dan
+NO ABSEN dibuang. Kelas baru tanpa awalan jenjang ditolak di barisnya.
+JURUSAN mengisi `kelas.jurusan`, untuk kelas lama hanya kalau masih kosong.
+
+**Akun guru dan tabel akun guru.** `ImporGuru` dan `TemplateGuru` tinggal NIP
+dan NAMA. Kata sandi guru sekarang disimpan terkunci di `kata_sandi_kartu`
+seperti siswa, supaya tabel `/operator/staf/akun-guru` (`akun-guru.blade.php`)
+bisa dibuka kapan saja dan disimpan sebagai PDF lewat jendela cetak.
+**Ini keputusan sadar pemilik produk** walaupun siapapun yang memegang tabel
+itu bisa masuk sebagai guru dan membaca soalnya. Jangan dianggap kelalaian
+dan jangan dibalik tanpa bertanya. Akun operator tetap tidak disimpan apa
+adanya.
+
+Guru boleh mengganti kata sandinya di `/guru/akun` (`Guru\AkunController`),
+tidak wajib. Begitu diganti, `kata_sandi_kartu` dikosongkan dan tabel
+menulis Tidak tersimpan. Masuk sebagai guru memakai "ingat saya" lewat
+`pengguna.remember_token`, jadi kata sandi hanya diketik saat ganti HP.
+Siswa sengaja tidak diingat karena PC lab dipakai bergantian.
+
+Cara masuk lain yang sudah ditawarkan dan ditolak pemilik produk: nama saja
+atau nama dan kelas (bukan rahasia), nama dan PIN (harus diingat), link
+pribadi lewat WA atau kartu QR (ribet), dan masuk dengan Google.
+
+**Guru membuat paket** di `/guru/paket/baru` (`Pages/Guru/PaketBaru.vue`):
+mapel dari daftar operator, jenis ujian, dan kelas tujuan dari tabel baru
+`paket_kelas`. Semua kelas tujuan wajib satu jenjang, dan `paket_ujian.tingkat`
+diisi dari situ. Durasi kosong sampai operator mengaturnya, jadi
+`paket_ujian.durasi_menit` sekarang boleh NULL dan mengunci menolak paket
+tanpa durasi. Target soal ditulis juga boleh kosong.
+
+**Hak guru lewat pembuat paket, bukan mapel.** Trait `MengampuMapel` diganti
+`Guru\MemilikiPaket`, yang memeriksa `paket.dibuat_oleh`. Guru lain bermapel
+sama tidak bisa membuka paket itu. Tabel `pengampu` beserta
+`MengajarController`, `PembagianMengajar`, dan `Pengguna::mapelDiampu`
+sudah dihapus.
+
+Hal yang gampang rusak:
+
+1. **NISN dan NIP dibaca dari `nomor_induk`, nama masuk dari `identitas`.**
+   Kartu, ekspor, rekap nilai, dan pencarian pengawas sudah memisahkan
+   keduanya. Kode baru yang menyebut NISN wajib membaca `nomor_induk`.
+2. **`nomor_induk` unik per sekolah** lewat indeks bersyarat, jadi NIP guru
+   tidak boleh sama dengan NISN siswa di sekolah yang sama.
+3. **Jumlah soal dikerjakan yang kosong berarti semua soal,** sama seperti
+   di `BobotOtomatis`. Yang wajib sebelum mengunci hanya durasi.
+4. **Alamat `staf/akun-guru` dan `staf/impor` wajib di atas `staf/{staf}`**
+   di `routes/web.php`.
+
+Tesnya di `tests/Feature/Operator/ImporSiswaTest.php`, `ImporGuruTest.php`,
+`StafTest.php`, `AturanPaketTest.php`, `tests/Feature/Guru/PaketBaruTest.php`,
+dan `AkunTest.php`.

@@ -1,0 +1,118 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Jawaban;
+use App\Models\PesertaUjian;
+use App\Support\KumpulkanPeserta;
+use App\Support\PaketSoalUntukPerangkat;
+use App\Support\PenerimaJawaban;
+use App\Support\PengundiSoal;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+
+// Tiga alamat untuk mesin ujian. Seluruh pemeriksaan hak dan waktu sudah
+// dikerjakan middleware PesertaUjianAktif, jadi di sini tidak ada satupun
+// pemeriksaan yang diulang.
+class UjianController extends Controller
+{
+    public function mulai(Request $request): JsonResponse
+    {
+        $peserta = $this->peserta($request);
+
+        $peserta->forceFill([
+            'status' => 'mengerjakan',
+            'token_sesi' => Str::random(32),
+            'seed_acak' => $peserta->seed_acak ?? random_int(1, 2000000000),
+            'mulai_pada' => $peserta->mulai_pada ?? now(),
+            // Milik server dan tidak pernah dihitung ulang. Kalau dihitung
+            // ulang saat masuk kembali, siswa bisa memperpanjang waktunya
+            // sendiri cukup dengan memuat ulang halaman.
+            'waktu_selesai' => $peserta->waktu_selesai ?? now()->addMinutes($peserta->paket->durasi_menit),
+        ])->save();
+
+        PengundiSoal::tetapkan($peserta);
+
+        return response()->json([
+            ...$this->keadaan($peserta),
+            'peserta_id' => $peserta->id,
+            'token_sesi' => $peserta->token_sesi,
+            'soal' => PaketSoalUntukPerangkat::susun($peserta),
+            'jawaban' => $this->jawabanTersimpan($peserta),
+        ]);
+    }
+
+    // PRD bagian 9.5: perangkat baru melanjutkan dari jawaban terakhir di
+    // server. Nomor versinya ikut, kalau tidak perangkat mulai dari satu dan
+    // setiap jawaban yang diganti di sana kalah baru lalu diabaikan diam diam.
+    // Skor sengaja tidak ikut, karena membocorkan benar atau salahnya.
+    private function jawabanTersimpan(PesertaUjian $peserta): array
+    {
+        return $peserta->jawaban()
+            ->get(['soal_id', 'pilihan_ids', 'teks', 'ragu', 'versi_lokal'])
+            ->map(fn (Jawaban $satu) => [
+                'soal_id' => $satu->soal_id,
+                'pilihan_ids' => $satu->pilihan_ids ?? [],
+                'teks' => $satu->teks,
+                'ragu' => $satu->ragu,
+                'versi_lokal' => $satu->versi_lokal,
+            ])
+            ->all();
+    }
+
+    public function sinkron(Request $request): JsonResponse
+    {
+        $peserta = $this->peserta($request);
+
+        $diterima = PenerimaJawaban::terapkan($peserta, $this->perubahan($request));
+
+        // Dipakai papan pantau pengawas untuk menandai perangkat yang sudah
+        // lebih dari dua menit tidak terdengar kabarnya.
+        $peserta->forceFill(['terakhir_sinkron' => now()])->save();
+
+        return response()->json([...$this->keadaan($peserta), 'diterima' => $diterima]);
+    }
+
+    // Wajib idempoten. Perangkat yang konfirmasinya hilang di jalan akan
+    // mengirim ulang, dan kiriman kedua tidak boleh mengubah apapun.
+    public function kumpulkan(Request $request): JsonResponse
+    {
+        $peserta = $this->peserta($request);
+
+        if ($peserta->status === 'dikumpulkan') {
+            return response()->json([...$this->keadaan($peserta), 'diterima' => []]);
+        }
+
+        $diterima = PenerimaJawaban::terapkan($peserta, $this->perubahan($request));
+
+        KumpulkanPeserta::tutup($peserta);
+
+        return response()->json([...$this->keadaan($peserta->refresh()), 'diterima' => $diterima]);
+    }
+
+    private function peserta(Request $request): PesertaUjian
+    {
+        return $request->attributes->get('peserta');
+    }
+
+    private function perubahan(Request $request): array
+    {
+        $isi = $request->input('perubahan', []);
+
+        return is_array($isi) ? $isi : [];
+    }
+
+    // Waktu server dipakai perangkat menghitung ulang selisih jamnya, dan
+    // waktu selesai selalu ikut supaya perpanjangan dari pengawas terbawa
+    // sendiri tanpa alamat tersendiri.
+    private function keadaan(PesertaUjian $peserta): array
+    {
+        return [
+            'waktu_server' => now()->toIso8601String(),
+            'waktu_selesai' => $peserta->waktu_selesai?->toIso8601String(),
+            'status' => $peserta->status,
+        ];
+    }
+}

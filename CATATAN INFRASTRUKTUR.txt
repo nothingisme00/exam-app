@@ -1,0 +1,144 @@
+CATATAN INFRASTRUKTUR APLIKASI UJIAN
+Diputuskan 30 September 2026
+
+======================================================================
+1. RINGKASAN
+======================================================================
+
+Tempat      : VPS cloud penyedia lokal, pusat data di Jakarta
+Contoh      : IDCloudHost atau Biznet Gio
+Sistem      : Ubuntu 24.04 LTS
+Anggaran    : di bawah Rp300 ribu per bulan
+Pengelola   : sendiri, lewat skrip di folder deploy (tanpa panel berbayar)
+
+
+======================================================================
+2. UKURAN VPS
+======================================================================
+
+TAHUN PERTAMA (di bawah 500 siswa ujian bersamaan)
+
+  vCPU      : 2
+  RAM       : 4 GB
+  Disk      : 40 GB SSD
+  Dipakai   : sepanjang tahun, termasuk pekan ujian
+  Opsional  : naikkan ke 4 vCPU 8 GB selama pekan ujian kalau ingin
+              lebih tenang. Ini asuransi, bukan keharusan.
+
+KALAU SEKOLAH BERTAMBAH (2 sampai 5 sekolah, sampai 2.500 siswa)
+
+  Bulan biasa  : 2 vCPU, 4 GB RAM
+  Pekan ujian  : 8 vCPU, 16 GB RAM, dinaikkan H-2 lalu diturunkan lagi
+  Disk         : tetap, tidak ikut berubah
+
+Angka di atas masih hitungan. Angka pastinya ditentukan uji beban
+(lihat bagian 6) sebelum sekolah pertama masuk.
+
+
+======================================================================
+3. ARTI TIAP ANGKA
+======================================================================
+
+vCPU       Jumlah "otak" pemroses. Tiap siswa masuk, mengirim jawaban,
+           atau mengumpulkan, satu otak bekerja sebentar.
+
+RAM        Meja kerja. Makin banyak siswa dilayani bersamaan, makin
+           lebar meja yang dibutuhkan.
+
+Disk       Lemari arsip. Isinya database, gambar soal, dan logo.
+           Gambar sudah dikecilkan otomatis, jadi 40 GB cukup untuk
+           bertahun tahun. Wajib SSD, bukan HDD.
+
+Bandwidth  Lebar jalan data. Kiriman jawaban hanya beberapa ratus
+           byte. Yang terbesar paket soal di awal ujian, sekitar 50 MB
+           untuk 500 siswa. 100 Mbps sudah cukup.
+
+
+======================================================================
+4. HITUNGAN BEBAN 500 SISWA
+======================================================================
+
+Kiriman jawaban tiap 20 detik  : sekitar 25 per detik, kurang dari 1 vCPU
+Semua masuk jam 07.30          : kira kira setengah vCPU kalau tersebar
+                                 dalam 5 menit
+Semua mengumpulkan saat habis  : satu sampai dua vCPU selama semenit
+
+Titik paling berat adalah saat masuk. Kalau ratusan siswa menekan
+Masuk di detik yang sama, server lambat beberapa detik tetapi tetap
+jalan.
+
+
+======================================================================
+5. SYARAT SAAT MENDAFTAR VPS
+======================================================================
+
+[ ] Pusat data di Jakarta atau Indonesia
+    Dekat dengan HP siswa dan data anak tetap di dalam negeri (UU PDP)
+[ ] Tagihan per jam
+[ ] Bisa diperbesar dan diperkecil sendiri dari panel
+[ ] Pilihan Ubuntu 24.04 LTS
+[ ] Disk SSD
+[ ] Domain sendiri, diarahkan ke alamat IP VPS
+
+YANG TIDAK COCOK
+
+Hosting bersama bercPanel : proses PHP dibatasi, PostgreSQL jarang ada,
+                            berebut CPU dengan situs lain di pagi ujian
+AWS, GCP, cloud besar     : tagihan dolar dan jauh di atas anggaran
+
+
+======================================================================
+6. SEBELUM SEKOLAH PERTAMA MASUK
+======================================================================
+
+1. Jadikan proyek repositori git pribadi di GitHub
+2. Sewa VPS dan domain
+3. Pasang lewat README bagian "Memasang di server"
+4. Uji beban dari laptop sesuai jumlah siswa sungguhan:
+      $env:PERANGKAT = 500; k6 run tests/beban/ujian.js
+   Lulus kalau p95 di bawah 500 milidetik, tidak ada galat 5xx,
+   dan CPU server di bawah 70 persen
+5. Kosongkan database hasil uji beban
+6. Uji pulih cadangan sekali
+7. Coba memuat ulang halaman ujian saat jaringan mati di HP Android
+   murah sungguhan
+
+
+======================================================================
+7. CADANGAN
+======================================================================
+
+Jalan sendiri    : tiap pukul 01.00
+Manual           : sehari sebelum hari ujian
+Disimpan         : penyimpanan objek di penyedia lain, terenkripsi,
+                   14 hari terakhir
+Biaya            : di bawah Rp20 ribu per bulan
+
+WAJIB DISIMPAN DI PENGELOLA KATA SANDI, BUKAN DI SERVER
+  - Isi .env, terutama APP_KEY
+  - Kata sandi remote rclone "cadangan"
+Tanpa keduanya cadangan tidak bisa dibuka.
+
+
+======================================================================
+8. PEKAN UJIAN
+======================================================================
+
+H-2      : (hanya kalau sekolah sudah banyak) perbesar VPS. Server
+           menyala ulang beberapa menit, jangan di pagi hari ujian.
+           Cek https://DOMAIN/up, uji beban singkat, cadangan manual.
+Selama   : jangan memasang kode baru. pasang.sh menolak sendiri
+           kalau ada ruang ujian yang sedang berjalan.
+Sesudah  : cadangan manual, lalu perkecil lagi kalau tadi diperbesar.
+
+
+======================================================================
+9. PEMANTAUAN
+======================================================================
+
+UptimeRobot atau sejenisnya (gratis) ke https://DOMAIN/up
+dengan pemberitahuan ke HP.
+
+
+Rincian teknis: PRD bagian 5.2, 5.3, dan 12, README bagian
+"Memasang di server", dan komentar di dalam folder deploy.

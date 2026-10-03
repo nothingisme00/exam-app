@@ -1,0 +1,560 @@
+<script setup>
+import { Link, router, usePage } from '@inertiajs/vue3'
+import { computed, onMounted, onUnmounted, ref, useSlots, useTemplateRef, watch } from 'vue'
+import { bacaBilahTertutup, bacaPil, simpanBilahTertutup, simpanPil } from '../bilah.js'
+import { layarLg, layarSm } from '../layar.js'
+import { jawabPertanyaan, pertanyaan } from '../tanya.js'
+import Ikon from '../Komponen/Ikon.vue'
+import IkonMenu from '../Komponen/IkonMenu.vue'
+import KartuPopup from '../Komponen/KartuPopup.vue'
+
+// Tiga tingkat yang selalu sama di semua layar. Bilah samping untuk pindah
+// tempat, judul halaman sebagai tulisan terbesar, lalu isi.
+//
+// Kolom kanan lewat celah samping dipakai untuk kalender dan penjelasan
+// singkat. Ia selalu turun ke bawah isi utama di layar sempit, jadi tidak
+// pernah mendesak pekerjaan utama.
+//
+// Siswa tidak punya menu sama sekali, jadi bilah sampingnya tidak dibuat dan
+// halamannya kembali menjadi satu kolom di tengah.
+//
+// Judul duduk rata kanan di bilah atas putih. Celah pita memberi pita putih
+// kedua di bawahnya. Celah kaki memberi bilah bawah yang menempel, untuk
+// ringkasan dan tombol maju.
+const props = defineProps({
+    judul: { type: String, required: true },
+    keterangan: { type: String, default: '' },
+    lebar: { type: String, default: 'max-w-3xl' },
+})
+
+const slot = useSlots()
+const lebarIsi = () => (slot.samping ? 'max-w-7xl' : props.lebar)
+
+const halaman = usePage()
+const pengguna = computed(() => halaman.props.pengguna)
+const kelompok = computed(() => halaman.props.tautan ?? [])
+const adaMenu = computed(() => kelompok.value.length > 0)
+
+// Tiap butir diberi nomor urut di seluruh kelompok, untuk mencari butirnya
+// saat diklik supaya pil bisa langsung pindah ke sana.
+const menu = computed(() => {
+    let urut = 0
+
+    return kelompok.value.map((satu) => ({
+        ...satu,
+        butir: satu.butir.map((butir) => ({ ...butir, urut: urut++ })),
+    }))
+})
+
+// Nama dan logo di kepala bilah samping. Servernya yang memilih antara
+// nama sekolah dan nama aplikasi, karena superadmin tidak punya sekolah.
+const merek = computed(() => halaman.props.merek)
+
+// Bilah hanya melebar dan menyempit, keputusan pemilik produk 3 Oktober
+// 2026. Di layar lebar bilah yang tertutup tinggal deret ikon 64 piksel yang
+// tetap bisa dipakai, dan terbuka melebar jadi 288 piksel sambil mendorong
+// isi ke kanan. Di HP deret ikon memakan terlalu banyak layar, jadi bilah
+// tertutup hilang seluruhnya dan terbuka melebar dari nol menutupi halaman
+// dengan latar gelap di belakangnya. Keadaannya diingat per perangkat.
+const layarLebar = () => layarLg.value
+
+// Dibaca di sini, bukan di onMounted. Kalau dibaca sesudah halaman
+// tergambar, bilahnya sempat muncul lalu menutup sendiri, dan tiap pindah
+// halaman orang melihat animasi menutup yang tidak dia minta.
+const bilahTertutup = ref(bacaBilahTertutup(layarLebar()))
+
+function aturBilah(tertutup) {
+    bilahTertutup.value = tertutup
+    simpanBilahTertutup(tertutup)
+}
+
+// Membuka melambat di ujung seperti laci, menutup lebih cepat. Kelas
+// transisi ikut keadaan tujuan, jadi buka dan tutup memakai gerak masing
+// masing. Dipakai lebar bilah, latar gelap, dan isi halaman.
+const gerak = computed(() => (bilahTertutup.value
+    ? 'duration-200 ease-tarik motion-reduce:transition-none'
+    : 'duration-320 ease-laci motion-reduce:transition-none'))
+
+// Pil putih butir aktif adalah satu benda di belakang butir, supaya bisa
+// meluncur dari menu lama ke menu baru. Ia bergerak saat butir diklik,
+// sebelum halaman baru tiba, jadi di jaringan lambat orang langsung tahu
+// klik-nya diterima. Letaknya disimpan karena tiap halaman memasang ulang
+// tata letak ini, lalu halaman baru meluncurkannya dari letak lama kalau
+// butir aktifnya ternyata lain, misalnya pindah lewat tautan di isi.
+const daftarMenu = useTemplateRef('daftarMenu')
+const pil = ref(null)
+
+function taruhPil(butir, meluncur) {
+    if (! butir) {
+        pil.value = null
+
+        return
+    }
+
+    pil.value = { atas: butir.offsetTop, tinggi: butir.offsetHeight, meluncur }
+    simpanPil(butir.offsetTop)
+}
+
+const butirAktif = () => daftarMenu.value?.querySelector('[aria-current="page"]')
+
+// Tinggi butir berganti 44 ke 40 piksel di 1024, jadi letaknya dihitung ulang.
+const taruhUlang = () => taruhPil(butirAktif(), false)
+
+onMounted(() => {
+    const aktif = butirAktif()
+    const lama = bacaPil()
+
+    // Di HP bilah yang tertutup tidak terlihat, jadi pil langsung ditaruh.
+    // Deret ikon di layar lebar terlihat, jadi pilnya tetap meluncur.
+    if (! aktif || lama === null || lama === aktif.offsetTop || (bilahTertutup.value && ! layarLg.value)) {
+        taruhPil(aktif, false)
+    } else {
+        pil.value = { atas: lama, tinggi: aktif.offsetHeight, meluncur: false }
+        requestAnimationFrame(() => requestAnimationFrame(() => taruhPil(aktif, true)))
+    }
+
+    window.addEventListener('resize', taruhUlang)
+})
+
+onUnmounted(() => window.removeEventListener('resize', taruhUlang))
+
+// Di HP bilah bisa ditutup dengan menggeser ke kiri, dan bilahnya mengikuti
+// jari. Geseran baru dianggap mendatar sesudah 10 piksel, supaya menggulir
+// menu ke bawah tidak ikut menggeser bilah. Dilepas lewat sepertiga lebar
+// atau dengan sentakan cepat, bilahnya menutup. Membuka dari tepi layar
+// sengaja tidak ada, karena tepi kiri HP Android dipakai gerakan kembali.
+const geser = ref(null)
+let sentuh = null
+
+function mulaiSentuh(peristiwa) {
+    if (layarLebar() || bilahTertutup.value) {
+        return
+    }
+
+    const jari = peristiwa.touches[0]
+    sentuh = { x: jari.clientX, y: jari.clientY, waktu: peristiwa.timeStamp, mendatar: null }
+}
+
+function gerakSentuh(peristiwa) {
+    if (! sentuh) {
+        return
+    }
+
+    const jari = peristiwa.touches[0]
+    const dx = jari.clientX - sentuh.x
+    const dy = jari.clientY - sentuh.y
+
+    if (sentuh.mendatar === null) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) {
+            return
+        }
+
+        sentuh.mendatar = Math.abs(dx) > Math.abs(dy)
+    }
+
+    if (sentuh.mendatar) {
+        geser.value = Math.min(0, dx)
+    }
+}
+
+function akhirSentuh(peristiwa) {
+    if (! sentuh) {
+        return
+    }
+
+    const dx = geser.value ?? 0
+    const kecepatan = dx / Math.max(1, peristiwa.timeStamp - sentuh.waktu)
+
+    sentuh = null
+    geser.value = null
+
+    if (dx < -96 || (dx < -24 && kecepatan < -0.4)) {
+        aturBilah(true)
+    }
+}
+
+// Di HP tombol celah aksi pindah dari bilah atas ke baris pertama isi, yang
+// ikut tergulir. Dulu tombolnya turun ke baris kedua bilah atas yang
+// menempel dan memakan sampai 160 piksel layar HP. Layar siswa tidak berubah.
+const aksiDiAtas = layarSm
+
+// Di layar sempit bilah yang terbuka menutupi halaman tujuan, jadi ia
+// menutup begitu orang memilih menu. Di layar lebar ia tetap, karena tidak
+// menutupi apapun. Ditutup saat butir ditekan, bukan dengan mengawasi
+// alamat, karena tiap halaman Inertia memasang ulang tata letak ini dan
+// pengawas di tata letak yang baru tidak pernah melihat alamatnya berubah.
+function pilihMenu(peristiwa, urut = null) {
+    // Ctrl atau Shift membuka tab lain, jadi halaman ini tidak pindah.
+    const tabLain = peristiwa && (peristiwa.ctrlKey || peristiwa.metaKey || peristiwa.shiftKey || peristiwa.button !== 0)
+
+    if (urut !== null && ! tabLain) {
+        taruhPil(daftarMenu.value?.querySelector('[data-urut="' + urut + '"]'), true)
+    }
+
+    if (! tabLain && ! layarLebar()) {
+        aturBilah(true)
+    }
+}
+
+function keluar() {
+    router.post('/keluar')
+}
+
+// Kabar berhasil melayang di pojok lalu hilang sendiri, supaya simpan
+// otomatis tidak mendorong isi halaman turun naik. Objek props diganti di
+// setiap respons, jadi "Tersimpan." yang sama dua kali tetap muncul lagi.
+//
+// Pesan kuning sengaja tidak ikut melayang. Isinya perintah yang harus
+// dibaca, misalnya paket sudah dikunci, jadi muncul sebagai kartu yang baru
+// hilang setelah ditutup.
+const kabar = ref(null)
+const pesan = ref(null)
+let jedaKabar = null
+
+watch(() => halaman.props, (props) => {
+    if (props.pesan) {
+        pesan.value = props.pesan
+    }
+
+    if (! props.berhasil) {
+        return
+    }
+
+    kabar.value = props.berhasil
+    clearTimeout(jedaKabar)
+    // Pesan panjang seperti "Cetak ulang kartunya" butuh waktu dibaca.
+    jedaKabar = setTimeout(() => (kabar.value = null), Math.max(3000, props.berhasil.length * 80))
+}, { immediate: true })
+</script>
+
+<template>
+    <div class="min-h-screen">
+        <!-- Latar gelap hanya di layar sempit, tempat bilah menutupi halaman.
+             Menekannya sama dengan menekan tombol tiga garis. -->
+        <Transition
+            enter-from-class="opacity-0"
+            leave-to-class="opacity-0"
+            enter-active-class="transition-opacity duration-320 ease-laci motion-reduce:transition-none"
+            leave-active-class="transition-opacity duration-200 ease-tarik motion-reduce:transition-none"
+        >
+            <div
+                v-if="adaMenu && ! bilahTertutup"
+                class="fixed inset-0 z-30 bg-slate-900/40 lg:hidden"
+                :style="geser !== null ? { opacity: 1 + geser / 288, transition: 'none' } : null"
+                @click="aturBilah(true)"
+            />
+        </Transition>
+
+        <!-- Satu tombol tiga garis yang diam dan tetap tiga garis, keputusan
+             pemilik produk 3 Oktober 2026. Di layar lebar ia selalu di atas
+             deret ikon atau kepala bilah yang berwarna, jadi selalu putih.
+             Di HP saat tertutup ia di atas bilah putih. Letaknya sama dengan
+             pengganjal di kepala bilah dan di bilah atas. Paling depan di
+             urutan Tab. -->
+        <button
+            v-if="adaMenu"
+            type="button"
+            class="fixed top-4.5 left-2 z-45 flex h-11 w-12 items-center justify-center rounded-xl"
+            :class="bilahTertutup
+                ? 'text-slate-700 hover:bg-slate-100 lg:text-white/85 lg:hover:bg-white/10 lg:hover:text-white'
+                : 'text-white/85 hover:bg-white/10 hover:text-white'"
+            aria-controls="bilah-samping"
+            :aria-expanded="! bilahTertutup"
+            :aria-label="bilahTertutup ? 'Tampilkan menu' : 'Sembunyikan menu'"
+            :title="bilahTertutup ? 'Tampilkan menu' : 'Sembunyikan menu'"
+            @click="aturBilah(! bilahTertutup)"
+        >
+            <IkonMenu kelas="h-6 w-6" />
+        </button>
+
+        <!-- Hanya melebar dan menyempit: 64 ke 288 piksel di layar lebar, 0
+             ke 288 di HP. Tulisan memudar lewat teks-bilah selama ringkas,
+             dan tidak ada yang bergerak naik turun. Di HP yang tertutup ia
+             inert, jadi Tab tidak masuk ke tautan yang tidak terlihat. Deret
+             ikon di layar lebar tidak boleh inert, karena tetap dipakai.
+             Selama digeser jari, gaya sebaris mengalahkan kelas transisi
+             supaya bilah menempel di jari. -->
+        <aside
+            v-if="adaMenu"
+            id="bilah-samping"
+            class="bilah-warna fixed inset-y-0 left-0 z-40 flex touch-pan-y flex-col overflow-hidden transition-[width,transform]"
+            :class="[gerak, bilahTertutup ? 'bilah-ringkas w-0 lg:w-16' : 'w-72']"
+            :style="geser !== null ? { transform: 'translateX(' + geser + 'px)', transition: 'none' } : null"
+            :inert="bilahTertutup && ! layarLg"
+            @touchstart.passive="mulaiSentuh"
+            @touchmove.passive="gerakSentuh"
+            @touchend="akhirSentuh"
+            @touchcancel="akhirSentuh"
+        >
+            <!-- Nama sekolah dan peran hanya di sini, tidak di bilah atas,
+                 keputusan pemilik produk 1 Oktober 2026. Tingginya dipatok
+                 h-20, sama dengan bilah atas halaman, supaya keduanya segaris
+                 dan nama dua baris tidak rapat ke tepi atas layar. Jarak
+                 kelompok dan kaki bilah sengaja rapat supaya menu operator
+                 muat di tinggi 720. -->
+            <div class="flex h-20 shrink-0 items-center gap-3 border-b border-white/10 px-2">
+                <!-- Tempat tombol tiga garis yang melayang di atasnya. -->
+                <span class="h-11 w-12 shrink-0" aria-hidden="true" />
+
+                <!-- Sengaja tanpa logo, karena ubin logo menghimpit nama
+                     sekolah. Logo tetap tampil di layar masuk. Lebarnya
+                     dipatok supaya nama dua baris tidak terlipat ulang
+                     selama bilah melebar. -->
+                <div class="teks-bilah w-52 shrink-0">
+                    <p class="line-clamp-2 text-base leading-tight font-semibold text-white" :title="merek.nama">
+                        {{ merek.nama }}
+                    </p>
+                    <p class="mt-0.5 truncate text-sm leading-tight text-white/70" :title="pengguna.nama">
+                        {{ pengguna.nama }}
+                    </p>
+                </div>
+            </div>
+
+            <nav class="grow overflow-x-hidden overflow-y-auto px-2 pt-1 pb-2">
+                <div ref="daftarMenu" class="relative">
+                    <div
+                        v-if="pil"
+                        class="pointer-events-none absolute inset-x-0 top-0 rounded-xl bg-white"
+                        :class="pil.meluncur ? 'transition-transform duration-320 ease-laci motion-reduce:transition-none' : ''"
+                        :style="{ height: pil.tinggi + 'px', transform: 'translateY(' + pil.atas + 'px)' }"
+                        aria-hidden="true"
+                    />
+
+                    <div v-for="(satu, urutan) in menu" :key="urutan" :class="urutan > 0 ? 'mt-2' : ''">
+                        <!-- Tetap h-6 walau tak terlihat di deret ikon, supaya
+                             ikon tidak bergeser naik saat bilah menyempit. -->
+                        <p v-if="satu.judul" class="judul-kelompok-bilah teks-bilah flex h-6 items-center px-3 whitespace-nowrap">
+                            {{ satu.judul }}
+                        </p>
+
+                        <ul class="space-y-1">
+                            <li v-for="butir in satu.butir" :key="butir.alamat">
+                                <!-- 40 piksel di layar lebar supaya seluruh menu
+                                     operator muat di tinggi 720 piksel. Di layar
+                                     sempit tetap 44 karena dipakai jari.
+                                     Butir yang sedang dibuka duduk di atas pil
+                                     putih, supaya letak orang terbaca sekilas.
+                                     Pilnya satu benda di belakang semua butir,
+                                     jadi butir wajib relative supaya di atasnya. -->
+                                <Link
+                                    :href="butir.alamat"
+                                    class="butir-bilah relative flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-base whitespace-nowrap lg:min-h-10"
+                                    :class="butir.sedang
+                                        ? 'font-semibold text-merek-800'
+                                        : 'text-white/85 hover:bg-white/10 hover:text-white'"
+                                    :title="bilahTertutup ? butir.nama : undefined"
+                                    :data-urut="butir.urut"
+                                    :aria-current="butir.sedang ? 'page' : undefined"
+                                    @click="pilihMenu($event, butir.urut)"
+                                >
+                                    <Ikon
+                                        :nama="butir.ikon"
+                                        :kelas="butir.sedang ? 'h-6 w-6 shrink-0 text-merek-700' : 'h-6 w-6 shrink-0'"
+                                    />
+
+                                    <span
+                                        class="teks-bilah h-6 w-px shrink-0"
+                                        :class="butir.sedang ? 'bg-merek-800/15' : 'bg-white/20'"
+                                        aria-hidden="true"
+                                    />
+
+                                    <span class="teks-bilah shrink-0">{{ butir.nama }}</span>
+                                </Link>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </nav>
+
+            <div class="space-y-1 px-2 pt-1 pb-3">
+                <!-- Guru boleh mengganti kata sandi dari tabel akun guru.
+                     Sengaja di blok akun, bukan butir menu, supaya menu guru
+                     tetap tiga pintu sesuai PRD 11.5. -->
+                <Link
+                    v-if="pengguna.peran === 'guru'"
+                    href="/guru/akun"
+                    class="butir-bilah flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-base whitespace-nowrap lg:min-h-10"
+                    :class="halaman.url.startsWith('/guru/akun')
+                        ? 'bg-white font-semibold text-merek-800'
+                        : 'text-white/85 hover:bg-white/10 hover:text-white'"
+                    :title="bilahTertutup ? 'Akun saya' : undefined"
+                    @click="pilihMenu"
+                >
+                    <Ikon nama="guru" kelas="h-6 w-6 shrink-0" />
+                    <span class="teks-bilah shrink-0">Akun saya</span>
+                </Link>
+
+                <button
+                    type="button"
+                    class="butir-bilah flex min-h-11 w-full items-center gap-3 rounded-xl border border-white/10 bg-white/3 px-3 py-2 text-base font-medium whitespace-nowrap text-red-200 hover:border-red-200/40 hover:bg-red-500/15 hover:text-red-100"
+                    :title="bilahTertutup ? 'Keluar' : undefined"
+                    @click="keluar"
+                >
+                    <Ikon nama="keluar" kelas="h-6 w-6 shrink-0" />
+                    <span class="teks-bilah shrink-0">Keluar</span>
+                </button>
+            </div>
+        </aside>
+
+        <div
+            class="flex min-h-screen flex-col transition-[padding]"
+            :class="[gerak, adaMenu ? (bilahTertutup ? 'lg:pl-16' : 'lg:pl-72') : '']"
+        >
+            <!-- Bilah atas halaman, selalu tampil dan menempel di atas, atas
+                 permintaan pemilik produk 1 Oktober 2026. Untuk staf isinya
+                 tombol tiga garis selama bilah samping tertutup, lalu judul
+                 halaman di kanan, tanpa nama sekolah. Tingginya minimal h-20,
+                 sama dengan kepala bilah, supaya keduanya segaris. Siswa tidak
+                 punya menu, jadi untuknya tetap ada logo, nama sekolah, dan
+                 tombol Keluar. -->
+            <header class="kepala-halaman sticky top-0 z-20 border-b border-slate-200 bg-white">
+                <!-- 79 piksel ditambah garis bawah 1 piksel sama dengan 80
+                     piksel kepala bilah samping. Jarak antar isi dirapatkan di
+                     HP supaya tombol tiga garis, judul, dan satu tombol muat
+                     dalam satu baris. -->
+                <div class="flex min-h-[79px] flex-wrap items-center gap-x-2 gap-y-2 py-2 sm:gap-x-4" :class="adaMenu ? 'pr-4 pl-2 sm:pr-6' : 'px-4 sm:px-6'">
+                    <div v-if="! adaMenu || bilahTertutup" class="flex shrink-0 items-center gap-3" :class="{ 'lg:hidden': adaMenu }">
+                        <!-- Tempat tombol tiga garis yang melayang di atasnya,
+                             hanya di HP. Di layar lebar tombolnya duduk di
+                             deret ikon. -->
+                        <span v-if="adaMenu" class="h-11 w-12 shrink-0" aria-hidden="true" />
+
+                        <img v-if="merek.logo && ! adaMenu" :src="merek.logo" alt="" class="h-8 w-8 shrink-0 object-contain">
+
+                        <!-- Hanya siswa, dan hanya di layar lebar. Di HP
+                             tempatnya dipakai judul halaman. -->
+                        <div v-if="! adaMenu" class="hidden w-52 min-w-0 border-r border-slate-200 pr-4 sm:block">
+                            <p class="truncate text-base font-semibold" :title="merek.nama">{{ merek.nama }}</p>
+                            <p class="truncate text-sm text-slate-600">{{ pengguna.nama }} · {{ pengguna.sebutan }}</p>
+                        </div>
+                    </div>
+
+                    <!-- Judul rata kanan tanpa ubin ikon, keputusan pemilik
+                         produk 1 Oktober 2026. Ia mengalah dan terpotong kalau
+                         sempit, tetapi tidak di bawah 128 piksel. Kalau
+                         tombolnya lebih lebar, tombolnya yang turun ke baris
+                         kedua. Pil keadaan
+                         seperti tenggat duduk di samping judul. -->
+                    <div class="flex min-w-32 flex-1 justify-end">
+                        <div class="min-w-0 text-right">
+                            <div class="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-0.5">
+                                <h1 class="truncate text-lg leading-snug font-bold tracking-tight" :title="judul">{{ judul }}</h1>
+                                <slot name="status" />
+                            </div>
+                            <p v-if="keterangan" class="hidden truncate text-sm text-slate-600 sm:block" :title="keterangan">
+                                {{ keterangan }}
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Boleh pindah baris dan terlipat kalau tombolnya lebih
+                         lebar dari layar, kalau tidak halaman bisa digeser ke
+                         samping di HP. -->
+                    <div v-if="$slots.aksi && (aksiDiAtas || ! adaMenu)" class="flex max-w-full flex-wrap items-center gap-2">
+                        <slot name="aksi" />
+                    </div>
+
+                    <button
+                        v-if="! adaMenu"
+                        type="button"
+                        class="tombol tombol-sekunder tombol-kecil shrink-0"
+                        @click="keluar"
+                    >
+                        Keluar
+                    </button>
+                </div>
+            </header>
+
+            <div v-if="$slots.pita" class="border-b border-slate-200 bg-white">
+                <div class="mx-auto w-full px-4 py-3 sm:px-6 xl:px-10" :class="lebarIsi()">
+                    <slot name="pita" />
+                </div>
+            </div>
+
+            <main class="mx-auto w-full grow px-4 py-6 sm:px-6 lg:py-8 xl:px-10" :class="lebarIsi()">
+                <p
+                    v-if="halaman.props.pengumuman"
+                    class="mb-6 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-base text-blue-900"
+                >
+                    {{ halaman.props.pengumuman }}
+                </p>
+
+                <div v-if="$slots.aksi && ! aksiDiAtas && adaMenu" class="-mt-2 mb-4 flex flex-wrap items-center gap-2">
+                    <slot name="aksi" />
+                </div>
+
+                <div v-if="$slots.samping" class="gap-8 xl:flex xl:items-start xl:gap-12">
+                    <div class="min-w-0 grow">
+                        <slot />
+                    </div>
+
+                    <aside class="mt-8 shrink-0 space-y-6 xl:mt-0 xl:w-72 2xl:w-80">
+                        <slot name="samping" />
+                    </aside>
+                </div>
+
+                <slot v-else />
+            </main>
+
+            <!-- Bilah bawah yang menempel, untuk ringkasan dan tombol maju
+                 seperti Lanjut dan Ajukan. Jangan membuat bilah bawah fixed
+                 sendiri di halaman, pakai celah ini. -->
+            <div v-if="$slots.kaki" class="sticky bottom-0 z-20 border-t border-slate-200 bg-white shadow-[0_-8px_24px_-16px_rgb(15_23_42/0.3)]">
+                <div class="mx-auto w-full px-4 py-3 sm:px-6 xl:px-10" :class="lebarIsi()">
+                    <slot name="kaki" />
+                </div>
+            </div>
+        </div>
+
+        <!-- Di tengah bawah, karena tombol Lanjut dan Ajukan ada di kanan
+             bawah dan judul halaman di atas. -->
+        <div class="pointer-events-none fixed inset-x-4 bottom-6 z-50 flex justify-center" role="status">
+            <Transition
+                enter-from-class="translate-y-2 opacity-0"
+                leave-to-class="translate-y-2 opacity-0"
+                enter-active-class="transition duration-200 ease-out motion-reduce:transition-none"
+                leave-active-class="transition duration-300 ease-in motion-reduce:transition-none"
+            >
+                <p
+                    v-if="kabar"
+                    class="flex items-center gap-2 rounded-xl bg-emerald-800 px-4 py-3 text-base font-medium text-white shadow-lg"
+                >
+                    <svg class="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <path
+                            fill-rule="evenodd"
+                            d="M16.7 5.3a1 1 0 0 1 0 1.4l-7.5 7.5a1 1 0 0 1-1.4 0L3.3 9.7a1 1 0 1 1 1.4-1.4l3.8 3.8 6.8-6.8a1 1 0 0 1 1.4 0Z"
+                            clip-rule="evenodd"
+                        />
+                    </svg>
+                    {{ kabar }}
+                </p>
+            </Transition>
+        </div>
+
+        <KartuPopup v-if="pertanyaan" @tutup="jawabPertanyaan(false)">
+            <p class="text-base">{{ pertanyaan.isi }}</p>
+
+            <template #tombol>
+                <button type="button" class="tombol tombol-sekunder" @click="jawabPertanyaan(false)">Batal</button>
+                <button
+                    type="button"
+                    class="tombol"
+                    :class="pertanyaan.bahaya ? 'tombol-bahaya' : 'tombol-utama'"
+                    @click="jawabPertanyaan(true)"
+                >
+                    {{ pertanyaan.tombol }}
+                </button>
+            </template>
+        </KartuPopup>
+
+        <KartuPopup v-else-if="pesan" @tutup="pesan = null">
+            <p class="border-l-4 border-amber-400 pl-4 text-base text-slate-900">{{ pesan }}</p>
+
+            <template #tombol>
+                <button type="button" class="tombol tombol-utama" @click="pesan = null">
+                    Mengerti
+                </button>
+            </template>
+        </KartuPopup>
+    </div>
+</template>

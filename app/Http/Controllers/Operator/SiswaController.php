@@ -1,0 +1,173 @@
+<?php
+
+namespace App\Http\Controllers\Operator;
+
+use App\Enums\Peran;
+use App\Http\Controllers\Controller;
+use App\Models\Kelas;
+use App\Models\Pengguna;
+use App\Models\TahunAjaran;
+use App\Support\KataSandiKartu;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+// Siswa satu per satu. Impor seluruh sekolah ada di ImporSiswaController.
+// Username dan kata sandinya dibuat sistem. Kata sandi ikut disimpan di
+// kata_sandi_kartu supaya kartu ujian bisa dicetak ulang tanpa mengganti kata
+// sandi yang sudah dipegang siswa. NISN hanya data, bukan nama masuk.
+class SiswaController extends Controller
+{
+    public function index(Request $request): Response
+    {
+        $tahun = TahunAjaran::aktif($request->user()->sekolah_id);
+
+        $kelas = $tahun
+            ? Kelas::where('tahun_ajaran_id', $tahun->id)
+                ->withCount('siswa')
+                ->orderBy('tingkat')->orderBy('nama')
+                ->get()
+                ->map(fn (Kelas $satu) => [
+                    'id' => $satu->id,
+                    'nama' => $satu->nama,
+                    'jumlah_siswa' => $satu->siswa_count,
+                ])
+            : collect();
+
+        $terpilih = $kelas->firstWhere('id', (int) $request->query('kelas')) ?? $kelas->first();
+
+        return Inertia::render('Operator/Siswa', [
+            'tahunAjaran' => $tahun ? ['nama' => $tahun->nama, 'semester' => $tahun->semester] : null,
+            'kelas' => $kelas,
+            'kelasTerpilih' => $terpilih,
+            'siswa' => $terpilih ? $this->siswa($terpilih['id']) : [],
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $isian = $this->periksa($request);
+        $kelas = $this->kelas($request, $isian['kelas_id']);
+
+        DB::transaction(function () use ($request, $isian, $kelas) {
+            $kartu = KataSandiKartu::buat();
+
+            $siswa = Pengguna::create([
+                'sekolah_id' => $request->user()->sekolah_id,
+                'peran' => Peran::Siswa,
+                'nama' => $isian['nama'],
+                'identitas' => KataSandiKartu::usernameBaru($request->user()->sekolah_id),
+                'nomor_induk' => $isian['nomor_induk'],
+                'kata_sandi' => $kartu,
+                'kata_sandi_kartu' => $kartu,
+                'aktif' => true,
+            ]);
+
+            $kelas->siswa()->attach($siswa->id, ['nomor_absen' => $isian['nomor_absen'] ?? null]);
+        });
+
+        return back()->with('berhasil', "{$isian['nama']} sudah masuk daftar. Kata sandinya tercetak di kartu ujian.");
+    }
+
+    public function update(Request $request, Pengguna $siswa): RedirectResponse
+    {
+        $this->pastikanSiswa($request, $siswa);
+
+        $isian = $this->periksa($request, $siswa);
+        $kelas = $this->kelas($request, $isian['kelas_id']);
+
+        DB::transaction(function () use ($isian, $kelas, $siswa) {
+            $siswa->update(['nama' => $isian['nama'], 'nomor_induk' => $isian['nomor_induk']]);
+
+            $siswa->kelas()->sync([$kelas->id => ['nomor_absen' => $isian['nomor_absen'] ?? null]]);
+        });
+
+        return back()->with('berhasil', 'Data siswa sudah diperbarui.');
+    }
+
+    // Dipakai saat kartu hilang dan admin ingin kata sandi yang benar benar
+    // baru. Kalau kartunya hanya rusak, cukup cetak ulang tanpa menyentuh ini.
+    public function kataSandi(Request $request, Pengguna $siswa): RedirectResponse
+    {
+        $this->pastikanSiswa($request, $siswa);
+
+        $kartu = KataSandiKartu::buat();
+
+        $siswa->update(['kata_sandi' => $kartu, 'kata_sandi_kartu' => $kartu]);
+
+        return back()->with('berhasil', "Kata sandi {$siswa->nama} sudah diganti. Cetak ulang kartunya.");
+    }
+
+    public function destroy(Request $request, Pengguna $siswa): RedirectResponse
+    {
+        $this->pastikanSiswa($request, $siswa);
+
+        if ($siswa->pesertaUjian()->exists()) {
+            return back()->with('pesan', 'Siswa ini sudah pernah ikut ujian, jadi datanya tidak bisa dihapus.');
+        }
+
+        $siswa->delete();
+
+        return back()->with('berhasil', 'Siswa sudah dihapus.');
+    }
+
+    private function siswa(int $kelasId): array
+    {
+        return Kelas::find($kelasId)->siswa()
+            ->orderByRaw('anggota_kelas.nomor_absen nulls last')
+            ->orderBy('nama')
+            ->get(['pengguna.id', 'nama', 'identitas', 'nomor_induk', 'aktif'])
+            ->map(fn (Pengguna $siswa) => [
+                'id' => $siswa->id,
+                'nama' => $siswa->nama,
+                'identitas' => $siswa->identitas,
+                'nomor_induk' => $siswa->nomor_induk,
+                'nomor_absen' => $siswa->pivot->nomor_absen,
+            ])
+            ->all();
+    }
+
+    private function periksa(Request $request, ?Pengguna $kecuali = null): array
+    {
+        return $request->validate([
+            'nama' => ['required', 'string', 'max:150'],
+            'nomor_induk' => [
+                'required', 'string', 'max:50',
+                Rule::unique('pengguna', 'nomor_induk')
+                    ->where('sekolah_id', $request->user()->sekolah_id)
+                    ->ignore($kecuali),
+            ],
+            'kelas_id' => ['required', 'integer'],
+            'nomor_absen' => ['nullable', 'integer', 'between:1,99'],
+        ], [
+            'nomor_induk.unique' => 'NISN itu sudah terpakai. Periksa lagi, mungkin siswanya sudah pernah dimasukkan.',
+            'nomor_induk.required' => 'Tulis NISN siswa.',
+            'nama.required' => 'Tulis nama lengkap siswa.',
+            'kelas_id.required' => 'Pilih kelasnya.',
+        ], [
+            'nama' => 'nama',
+            'nomor_induk' => 'NISN',
+            'kelas_id' => 'kelas',
+            'nomor_absen' => 'nomor absen',
+        ]);
+    }
+
+    private function kelas(Request $request, int $kelasId): Kelas
+    {
+        $kelas = Kelas::findOrFail($kelasId);
+
+        $this->pastikanMilikSekolah($request, $kelas);
+
+        return $kelas;
+    }
+
+    private function pastikanSiswa(Request $request, Pengguna $siswa): void
+    {
+        $this->pastikanMilikSekolah($request, $siswa);
+
+        abort_unless($siswa->peran === Peran::Siswa, 404);
+    }
+}

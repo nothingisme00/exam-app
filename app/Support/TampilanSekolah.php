@@ -1,0 +1,139 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Sekolah;
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+
+// Tampilan satu sekolah yang diatur operatornya, keputusan pemilik produk
+// 30 September 2026. Nilai bawaan dan cara membacanya ada di satu tempat,
+// supaya tidak ada layar yang menebak sendiri arti isian yang kosong.
+class TampilanSekolah
+{
+    public const BAWAAN = [
+        'warna' => 'biru',
+        'logo' => null,
+        'nama_aplikasi' => '',
+        'sebutan_uts' => 'UTS',
+        'sebutan_uas' => 'UAS',
+        // Dua pesan ini tidak tampil sama sekali kalau kosong.
+        'tata_tertib' => '',
+        'pesan_guru' => '',
+        'pesan_selesai' => 'Terima kasih. Anda boleh meninggalkan ruangan setelah diizinkan pengawas.',
+        'pesan_masuk' => 'Siswa memakai username dan kata sandi yang tertulis di kartu ujian. Kartu hilang, mintalah kartu baru ke pengawas.',
+        'catatan_kartu' => 'Simpan kartu ini. Kartu hilang, mintalah kartu baru ke pengawas.',
+    ];
+
+    // Paletnya ada di resources/css/app.css. Hijau, merah, kuning, jingga,
+    // dan toska sengaja tidak ada, karena di layar ini artinya sudah dipakai:
+    // hijau tersimpan, merah bahaya dan terlambat, kuning ragu.
+    public const WARNA = [
+        'biru' => 'Biru',
+        'laut' => 'Biru tua',
+        'nila' => 'Nila',
+        'ungu' => 'Ungu',
+        'plum' => 'Plum',
+    ];
+
+    public static function isi(?Sekolah $sekolah): array
+    {
+        return [...self::BAWAAN, ...($sekolah?->tampilan ?? [])];
+    }
+
+    // Sekolah untuk layar yang dibuka sebelum masuk. Alamat seperti /gim
+    // sudah diikat ke sekolahnya di routes/web.php. Tanpa alamat itu, hanya
+    // pemasangan bersekolah tunggal yang pasti tahu sekolahnya.
+    public static function tamu(Request $request): ?Sekolah
+    {
+        if ($request->route('sekolahMasuk')) {
+            return $request->route('sekolahMasuk');
+        }
+
+        $aktif = Sekolah::where('aktif', true)->limit(2)->get();
+
+        return $aktif->count() === 1 ? $aktif->first() : null;
+    }
+
+    // Alamat yang dibagikan ke siswa. Sekolah yang belum diberi kode oleh
+    // superadmin memakai layar masuk biasa.
+    public static function alamatMasuk(Sekolah $sekolah): string
+    {
+        return url($sekolah->kode ?? 'masuk');
+    }
+
+    // Kepala bilah samping dan warna layar. Superadmin bukan warga sekolah
+    // manapun, jadi yang tampil untuknya nama aplikasi.
+    public static function merek(?Sekolah $sekolah): array
+    {
+        $isi = self::isi($sekolah);
+        $nama = $sekolah ? $sekolah->nama : Pengaturan::ambil('nama_aplikasi');
+
+        return [
+            'nama' => $nama,
+            'aplikasi' => $isi['nama_aplikasi'] ?: $nama,
+            'warna' => $isi['warna'],
+            'logo' => $isi['logo'] ? Storage::disk('public')->url($isi['logo']) : null,
+        ];
+    }
+
+    // Logo ikut terunduh oleh ratusan siswa di pagi hari ujian, jadi
+    // dikecilkan sampai sisi terpanjangnya 256 piksel dan diubah ke WebP,
+    // sama seperti gambar soal. Latar transparan dijaga, kalau tidak logo
+    // berlatar kosong jadi kotak hitam di bilah bertinta gelap.
+    public const SISI_LOGO = 256;
+
+    public static function simpanLogo(Sekolah $sekolah, UploadedFile $berkas): void
+    {
+        $sumber = imagecreatefromstring(file_get_contents($berkas->getRealPath()));
+
+        abort_if($sumber === false, 422, 'Gambar tidak terbaca.');
+
+        $skala = min(1, self::SISI_LOGO / max(imagesx($sumber), imagesy($sumber)));
+        // Paling kecil satu piksel. Logo pipih bisa jatuh ke nol saat dikecilkan.
+        $logo = imagecreatetruecolor(
+            max(1, (int) round(imagesx($sumber) * $skala)),
+            max(1, (int) round(imagesy($sumber) * $skala)),
+        );
+        imagealphablending($logo, false);
+        imagesavealpha($logo, true);
+        imagecopyresampled($logo, $sumber, 0, 0, 0, 0, imagesx($logo), imagesy($logo), imagesx($sumber), imagesy($sumber));
+
+        ob_start();
+        imagewebp($logo, null, 90);
+        $nama = 'logo/'.Str::ulid().'.webp';
+        Storage::disk('public')->put($nama, ob_get_clean());
+
+        // Nama berkas selalu baru, jadi HP yang menyimpan logo lama di
+        // tembolok langsung mengambil yang baru. Berkas lamanya dibuang.
+        $lama = $sekolah->tampilan['logo'] ?? null;
+        $sekolah->update(['tampilan' => [...$sekolah->tampilan, 'logo' => $nama]]);
+
+        if ($lama) {
+            Storage::disk('public')->delete($lama);
+        }
+    }
+
+    public static function hapusLogo(Sekolah $sekolah): void
+    {
+        $lama = $sekolah->tampilan['logo'] ?? null;
+        $sekolah->update(['tampilan' => Arr::except($sekolah->tampilan, 'logo')]);
+
+        if ($lama) {
+            Storage::disk('public')->delete($lama);
+        }
+    }
+
+    // Sekolah lain menyebut UTS dan UAS dengan nama lain, misalnya PTS dan
+    // PAS. Yang tersimpan di database tetap UTS dan UAS, jadi yang berganti
+    // hanya tulisannya di layar.
+    public static function sebutan(?Sekolah $sekolah): array
+    {
+        $isi = self::isi($sekolah);
+
+        return ['UTS' => $isi['sebutan_uts'], 'UAS' => $isi['sebutan_uas']];
+    }
+}

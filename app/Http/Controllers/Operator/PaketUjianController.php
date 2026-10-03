@@ -1,0 +1,235 @@
+<?php
+
+namespace App\Http\Controllers\Operator;
+
+use App\Http\Controllers\Controller;
+use App\Models\PaketUjian;
+use App\Models\Soal;
+use App\Models\TahunAjaran;
+use App\Support\BobotOtomatis;
+use App\Support\HapusPaket;
+use App\Support\SegelPaket;
+use App\Support\UrutanSoal;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+// Panitia memeriksa lalu mengunci paket. Mengunci adalah titik tidak bisa
+// kembali begitu ada satu siswa yang memakainya, karena mengubah isi paket di
+// tengah ujian membuat nilai siswa nomor satu dan nomor tiga puluh tidak lagi
+// sebanding.
+class PaketUjianController extends Controller
+{
+    public function index(Request $request): Response
+    {
+        $tahun = TahunAjaran::aktif($request->user()->sekolah_id);
+
+        $paket = $tahun
+            ? PaketUjian::where('tahun_ajaran_id', $tahun->id)
+                ->with(['mapel:id,nama', 'pembuat:id,nama', 'kelas:id,nama'])
+                ->withCount(['soal', 'peserta'])
+                ->orderByDesc('id')
+                ->get()
+            : collect();
+
+        return Inertia::render('Operator/PaketUjian', [
+            'tahunAjaran' => $tahun ? ['nama' => $tahun->nama, 'semester' => $tahun->semester] : null,
+            'menunggu' => $paket->where('status', 'diajukan')->map($this->ringkas(...))->values(),
+            'lainnya' => $paket->where('status', '!=', 'diajukan')->map($this->ringkas(...))->values(),
+        ]);
+    }
+
+    // Paket dibuat guru sejak 3 Oktober 2026. Operator mengatur durasi dan
+    // jumlah soalnya di sini, kapan saja selama belum dikunci, termasuk
+    // sebelum guru mengajukannya.
+    public function update(Request $request, PaketUjian $paket): RedirectResponse
+    {
+        $this->pastikanMilikSekolah($request, $paket);
+
+        if (! in_array($paket->status, ['draf', 'diajukan'], true)) {
+            return back()->with('pesan', 'Paket yang sudah dikunci tidak bisa diubah aturannya.');
+        }
+
+        $paket->update($request->validate($this->aturan($request), $this->pesanAturan()));
+
+        return back()->with('berhasil', 'Tersimpan.');
+    }
+
+    public function lihat(Request $request, PaketUjian $paket): Response
+    {
+        $this->pastikanMilikSekolah($request, $paket);
+
+        $tersegel = SegelPaket::tersegel($paket);
+
+        if ($tersegel) {
+            SegelPaket::catatPercobaan($request, $paket);
+        }
+
+        return Inertia::render('Operator/PeriksaPaket', [
+            'paket' => [
+                ...$this->ringkas($paket->loadCount(['soal', 'peserta'])->load(['mapel:id,nama', 'pembuat:id,nama', 'kelas:id,nama'])),
+                'durasi_menit' => $paket->durasi_menit,
+                'acak_soal' => $paket->acak_soal,
+                'tampilkan_nilai' => $paket->tampilkan_nilai,
+                'jumlah_soal_ditulis' => $paket->jumlah_soal_ditulis,
+                'jumlah_soal_dikerjakan' => $paket->jumlah_soal_dikerjakan,
+            ],
+            'jenisUjian' => PaketUjian::JENIS_UJIAN,
+            // Alasan paket belum bisa dikunci, supaya operator tahu sebelum
+            // menekan tombolnya.
+            'belumBisaDikunci' => $paket->status === 'diajukan' ? self::alasanBelumBisaDikunci($paket) : null,
+            'isiTersegel' => $tersegel,
+            'soal' => $tersegel ? [] : UrutanSoal::urutkan($paket->soal()->with(['pilihan', 'stimulus:id,teks'])->orderBy('pivot_urutan')->get())
+                ->map(fn (Soal $satu) => [
+                    'id' => $satu->id,
+                    'urutan' => $satu->pivot->urutan,
+                    'bobot' => $satu->pivot->bobot,
+                    'jenis' => $satu->jenis,
+                    'teks' => $satu->teks,
+                    'cerita' => $satu->stimulus?->teks,
+                    'bab' => $satu->bab,
+                    'level' => $satu->level,
+                    'pilihan' => $satu->pilihan->sortBy('urutan')->values()
+                        ->map(fn ($pilih) => ['teks' => $pilih->teks, 'benar' => $pilih->benar]),
+                ]),
+        ]);
+    }
+
+    public function kunci(Request $request, PaketUjian $paket): RedirectResponse
+    {
+        $this->pastikanMilikSekolah($request, $paket);
+
+        if ($paket->status !== 'diajukan') {
+            return back()->with('pesan', 'Hanya paket yang sudah diajukan guru yang bisa dikunci.');
+        }
+
+        if ($alasan = self::alasanBelumBisaDikunci($paket)) {
+            return back()->with('pesan', $alasan);
+        }
+
+        DB::transaction(function () use ($paket, $request) {
+            BobotOtomatis::terapkan($paket);
+
+            $paket->update([
+                'status' => 'terkunci',
+                'disetujui_oleh' => $request->user()->id,
+                'dikunci_pada' => now(),
+            ]);
+        });
+
+        return back()->with('berhasil', 'Paket sudah dikunci dan siap dijadwalkan.');
+    }
+
+    // Operator boleh menghapus paket draf maupun yang sudah diajukan, selama
+    // belum dikunci dan belum dipakai peserta.
+    public function destroy(Request $request, PaketUjian $paket): RedirectResponse
+    {
+        $this->pastikanMilikSekolah($request, $paket);
+
+        if ($alasan = HapusPaket::alasanTolak($paket, ['draf', 'diajukan'])) {
+            return back()->with('pesan', $alasan);
+        }
+
+        HapusPaket::hapus($paket);
+
+        return redirect('/operator/paket')->with('berhasil', 'Paket dihapus.');
+    }
+
+    // Dikembalikan ke guru untuk diperbaiki. Paket yang sudah dipakai peserta
+    // tidak boleh kembali dibuka, berapapun alasannya.
+    public function kembalikan(Request $request, PaketUjian $paket): RedirectResponse
+    {
+        $this->pastikanMilikSekolah($request, $paket);
+
+        if (! in_array($paket->status, ['diajukan', 'terkunci'], true)) {
+            return back()->with('pesan', 'Paket ini memang masih bisa diubah gurunya.');
+        }
+
+        if ($paket->peserta()->exists()) {
+            return back()->with('pesan', 'Paket ini sudah dipakai peserta ujian, jadi tidak bisa dibuka lagi.');
+        }
+
+        $isian = $request->validate([
+            'catatan_panitia' => ['nullable', 'string', 'max:2000'],
+        ], [], ['catatan_panitia' => 'catatan']);
+
+        $paket->update([
+            'status' => 'draf',
+            'disetujui_oleh' => null,
+            'dikunci_pada' => null,
+            'catatan_panitia' => $isian['catatan_panitia'] ?? null,
+        ]);
+
+        return back()->with('berhasil', 'Paket sudah dikembalikan ke guru untuk diperbaiki.');
+    }
+
+    // Paket buatan guru datang tanpa durasi, jadi itu diperiksa lebih dulu.
+    // Jumlah dikerjakan yang kosong berarti semua soal, sama seperti di
+    // BobotOtomatis.
+    private static function alasanBelumBisaDikunci(PaketUjian $paket): ?string
+    {
+        if ($paket->durasi_menit === null) {
+            return 'Atur durasi ujiannya dulu lewat Ubah aturan.';
+        }
+
+        if ($paket->soal()->count() === 0) {
+            return 'Paket ini masih kosong, jadi belum bisa dikunci.';
+        }
+
+        return BobotOtomatis::periksa($paket);
+    }
+
+    // Target soal ditulis boleh kosong. Kalau diisi, jumlah dikerjakan tidak
+    // boleh melebihinya.
+    private function aturan(Request $request): array
+    {
+        $dikerjakan = ['required', 'integer', 'min:1', 'max:300'];
+
+        if (filled($request->input('jumlah_soal_ditulis'))) {
+            $dikerjakan[] = 'lte:jumlah_soal_ditulis';
+        }
+
+        return [
+            'nama' => ['required', 'string', 'max:150'],
+            'jenis_ujian' => ['required', Rule::in(PaketUjian::JENIS_UJIAN)],
+            'durasi_menit' => ['required', 'integer', 'between:5,480'],
+            'jumlah_soal_ditulis' => ['nullable', 'integer', 'between:1,300'],
+            'jumlah_soal_dikerjakan' => $dikerjakan,
+            'acak_soal' => ['required', 'boolean'],
+            'tampilkan_nilai' => ['required', 'boolean'],
+        ];
+    }
+
+    private function pesanAturan(): array
+    {
+        return [
+            'nama.required' => 'Beri nama paketnya.',
+            'durasi_menit.required' => 'Isi durasi ujiannya.',
+            'durasi_menit.between' => 'Durasi antara 5 sampai 480 menit.',
+            'jumlah_soal_dikerjakan.required' => 'Isi berapa soal yang dikerjakan tiap siswa.',
+            'jumlah_soal_dikerjakan.lte' => 'Tidak boleh lebih dari target soal ditulis guru.',
+        ];
+    }
+
+    private function ringkas(PaketUjian $paket): array
+    {
+        return [
+            'id' => $paket->id,
+            'nama' => $paket->nama,
+            'mapel' => $paket->mapel->nama,
+            'kelas' => $paket->kelas->pluck('nama')->implode(', '),
+            'guru' => $paket->pembuat?->nama,
+            'jenis_ujian' => $paket->jenis_ujian,
+            'jenjang' => PaketUjian::namaTingkat($paket->tingkat),
+            'status' => $paket->status,
+            'jumlah_soal' => $paket->soal_count,
+            'target' => $paket->jumlah_soal_ditulis,
+            'jumlah_peserta' => $paket->peserta_count,
+            'catatan_panitia' => $paket->catatan_panitia,
+            'dikembalikan' => $paket->status === 'draf' && $paket->catatan_panitia !== null,
+        ];
+    }
+}

@@ -1,0 +1,263 @@
+<?php
+
+namespace Tests\Feature\Operator;
+
+use App\Enums\Peran;
+use App\Models\Kelas;
+use App\Models\Pengguna;
+use App\Models\Sekolah;
+use App\Models\TahunAjaran;
+use App\Support\ImporSiswa;
+use App\Support\TemplateSiswa;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
+use Inertia\Testing\AssertableInertia;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Tests\Concerns\MembuatAkun;
+use Tests\TestCase;
+
+class ImporSiswaTest extends TestCase
+{
+    use MembuatAkun;
+    use RefreshDatabase;
+
+    private Pengguna $operator;
+
+    private Kelas $kelas;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->operator = $this->buatAkun(Peran::Operator, 'operator');
+        $this->kelas = $this->buatKelas($this->operator->sekolah_id, 'X TKJ 1');
+    }
+
+    public function test_template_berisi_daftar_kelas_sekolah_itu_saja(): void
+    {
+        $this->buatKelas(Sekolah::create(['nama' => 'SMK Tetangga', 'aktif' => true])->id, 'X RPL 9');
+
+        $daftar = $this->unduhTemplate()->getSheetByName('Daftar kelas');
+
+        $this->assertSame('X TKJ 1', $daftar->getCell('A1')->getValue());
+        $this->assertSame(1, $daftar->getHighestDataRow());
+    }
+
+    public function test_template_hanya_lima_kolom_dan_bisa_diunduh_sebelum_ada_kelas(): void
+    {
+        $this->kelas->delete();
+
+        $buku = $this->unduhTemplate();
+        $kertas = $buku->getSheet(0);
+
+        $this->assertNull($buku->getSheetByName('Daftar kelas'));
+        $this->assertSame('JURUSAN (boleh kosong)', $kertas->getCell('E'.TemplateSiswa::BARIS_JUDUL)->getValue());
+        $this->assertNull($kertas->getCell('F'.TemplateSiswa::BARIS_JUDUL)->getValue());
+    }
+
+    public function test_berkas_yang_terlalu_besar_ditolak_sebelum_dibaca(): void
+    {
+        $berkas = UploadedFile::fake()->create('siswa.xlsx', 3000, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+
+        $this->actingAs($this->operator)
+            ->post('/operator/siswa/impor', ['berkas' => $berkas])
+            ->assertSessionHasErrors('berkas');
+    }
+
+    public function test_semua_kesalahan_tampil_sekaligus_dengan_nomor_baris(): void
+    {
+        $this->actingAs($this->operator)->post('/operator/siswa/impor', [
+            'berkas' => $this->berkas([
+                ['1', '0051234567', 'Siti Rahma', 'X TKJ 1', 'TKJ'],
+                ['2', '0051234568', '', 'x  tkj 1', ''],
+                ['3', '0051234569', 'Budi', 'TKJ 3', ''],
+                ['4', '0051234567', 'Siti Kembar', 'X TKJ 1', ''],
+                ['5', '0051234570', 'Dewi', 'X TKJ 1', 'DKV'],
+                ['6', '0051234571', 'Eka', 'XI TKJ 1', ''],
+            ]),
+        ])->assertInertia(fn (AssertableInertia $halaman) => $halaman
+            ->component('Operator/ImporSiswa')
+            ->where('hasil.kesalahan', [
+                ['baris' => 10, 'pesan' => 'kolom NAMA masih kosong'],
+                ['baris' => 11, 'pesan' => 'nama kelas TKJ 3 harus diawali jenjang, misalnya X TKJ 1 atau 7A'],
+                ['baris' => 12, 'pesan' => 'NISN 0051234567 sudah ada di baris 9'],
+                ['baris' => 13, 'pesan' => 'jurusan kelas X TKJ 1 ditulis DKV, di baris 9 ditulis TKJ'],
+            ])
+            ->where('hasil.siswa.1.kelas_id', $this->kelas->id)
+            ->where('hasil.siswa.5.kelas_baru', true)
+            ->where('hasil.siswa.5.tingkat', 11));
+
+        $this->assertSame(0, Pengguna::where('peran', Peran::Siswa)->count());
+    }
+
+    public function test_jenjang_dibaca_dari_awal_nama_kelas(): void
+    {
+        $contoh = [
+            'X TKJ 1' => 10, 'XI DKV 2' => 11, 'xii-rpl' => 12, 'XIII TKJ' => 13,
+            'VII A' => 7, 'VIII B' => 8, 'IX C' => 9, '7A' => 7, '10 TKJ 1' => 10,
+            'TKJ X' => null, 'XTKJ' => null, '6A' => null, '14 A' => null,
+        ];
+
+        foreach ($contoh as $nama => $tingkat) {
+            $this->assertSame($tingkat, ImporSiswa::tingkatDariNama($nama), $nama);
+        }
+    }
+
+    public function test_nisn_yang_terbaca_sebagai_angka_mendapat_nol_di_depan(): void
+    {
+        $lembar = TemplateSiswa::buat(collect(['X TKJ 1']));
+        $kertas = $lembar->getActiveSheet();
+        $kertas->setCellValueExplicit('B'.TemplateSiswa::BARIS_MULAI, 51234567, DataType::TYPE_NUMERIC);
+        $kertas->setCellValue('C'.TemplateSiswa::BARIS_MULAI, 'Siti Rahma');
+        $kertas->setCellValue('D'.TemplateSiswa::BARIS_MULAI, 'X TKJ 1');
+
+        $jalur = tempnam(sys_get_temp_dir(), 'uji').'.xlsx';
+        (new Xlsx($lembar))->save($jalur);
+
+        $this->assertSame('0051234567', ImporSiswa::baca($jalur)[0]['nisn']);
+    }
+
+    public function test_simpan_membuat_username_sendiri_dan_melewati_yang_sudah_terdaftar(): void
+    {
+        $this->actingAs($this->operator)->post('/operator/siswa', [
+            'nama' => 'Siti Rahma', 'nomor_induk' => '0051234567', 'kelas_id' => $this->kelas->id,
+        ]);
+
+        $this->simpan([
+            ['0051234567', 'Siti Rahma', 'X TKJ 1', ''],
+            ['0051234568', 'Budi Santoso', 'x tkj 1', ''],
+            ['0051234569', 'Citra Dewi', 'X TKJ 1', ''],
+        ])->assertRedirect('/operator/siswa')->assertSessionHas('berhasil');
+
+        $siswa = Pengguna::where('peran', Peran::Siswa)->get();
+        $budi = $siswa->firstWhere('nomor_induk', '0051234568');
+
+        $this->assertCount(3, $siswa);
+        $this->assertCount(3, $siswa->pluck('identitas')->unique());
+        $siswa->each(fn (Pengguna $satu) => $this->assertMatchesRegularExpression('/^[a-z]{4}[2-9]{5}$/', $satu->identitas));
+        $siswa->each(fn (Pengguna $satu) => $this->assertDoesNotMatchRegularExpression('/[ilosbz]/', $satu->identitas));
+        $this->assertTrue(Hash::check($budi->kata_sandi_kartu, $budi->kata_sandi));
+        $this->assertDatabaseHas('anggota_kelas', ['kelas_id' => $this->kelas->id, 'siswa_id' => $budi->id]);
+    }
+
+    public function test_siswa_baru_masuk_dengan_username_bukan_nisn(): void
+    {
+        $this->simpan([['0051234568', 'Budi Santoso', 'X TKJ 1', '']]);
+
+        $budi = Pengguna::where('nomor_induk', '0051234568')->sole();
+
+        auth()->logout();
+
+        $this->post('/masuk', ['identitas' => '0051234568', 'kata_sandi' => $budi->kata_sandi_kartu])
+            ->assertSessionHasErrors('identitas');
+
+        $this->post('/masuk', ['identitas' => $budi->identitas, 'kata_sandi' => $budi->kata_sandi_kartu])
+            ->assertRedirect();
+
+        $this->assertAuthenticatedAs($budi);
+    }
+
+    public function test_kelas_baru_dibuat_sekali_dengan_jenjang_dan_jurusannya(): void
+    {
+        $this->simpan([
+            ['0051234567', 'Siti Rahma', 'XI TKJ 3', ''],
+            ['0051234568', 'Budi Santoso', 'xi  tkj 3', 'Teknik Komputer dan Jaringan'],
+        ])->assertRedirect('/operator/siswa')->assertSessionHas('berhasil');
+
+        $baru = Kelas::where('nama', 'XI TKJ 3')->sole();
+
+        $this->assertSame($this->kelas->tahun_ajaran_id, $baru->tahun_ajaran_id);
+        $this->assertSame($this->operator->sekolah_id, $baru->sekolah_id);
+        $this->assertSame(11, $baru->tingkat);
+        $this->assertSame('Teknik Komputer dan Jaringan', $baru->jurusan);
+        $this->assertSame(2, $baru->siswa()->count());
+    }
+
+    public function test_jurusan_kelas_lama_hanya_diisi_kalau_masih_kosong(): void
+    {
+        $dkv = $this->buatKelas($this->operator->sekolah_id, 'X DKV 1');
+        $dkv->update(['jurusan' => 'Desain Komunikasi Visual']);
+
+        $this->simpan([
+            ['0051234567', 'Siti Rahma', 'X TKJ 1', 'TKJ'],
+            ['0051234568', 'Budi Santoso', 'X DKV 1', 'DKV'],
+        ])->assertSessionHas('berhasil');
+
+        $this->assertSame('TKJ', $this->kelas->fresh()->jurusan);
+        $this->assertSame('Desain Komunikasi Visual', $dkv->fresh()->jurusan);
+    }
+
+    public function test_nama_kelas_sekolah_lain_menjadi_kelas_baru_milik_sendiri(): void
+    {
+        $tetangga = $this->buatKelas(Sekolah::create(['nama' => 'SMK Tetangga', 'aktif' => true])->id, 'X RPL 9');
+
+        $this->simpan([['0051234567', 'Siti Rahma', 'X RPL 9', '']])->assertSessionHas('berhasil');
+
+        $this->assertSame(0, $tetangga->siswa()->count());
+        $this->assertSame(1, Kelas::where('sekolah_id', $this->operator->sekolah_id)->where('nama', 'X RPL 9')->count());
+    }
+
+    public function test_simpan_menolak_kiriman_yang_masih_salah(): void
+    {
+        $this->simpan([
+            ['0051234567', 'Siti Rahma', 'RPL 9', ''],
+            ['0051234568', 'Budi Santoso', 'X TKJ 1', ''],
+        ])->assertRedirect('/operator/siswa/impor')->assertSessionHas('pesan');
+
+        $this->assertSame(0, Pengguna::where('peran', Peran::Siswa)->count());
+        $this->assertSame(1, Kelas::count());
+    }
+
+    private function buatKelas(int $sekolahId, string $nama): Kelas
+    {
+        $tahun = TahunAjaran::firstOrCreate(
+            ['sekolah_id' => $sekolahId, 'aktif' => true],
+            ['nama' => '2026/2027', 'semester' => 1],
+        );
+
+        return Kelas::create([
+            'sekolah_id' => $sekolahId, 'tahun_ajaran_id' => $tahun->id, 'nama' => $nama, 'tingkat' => 10,
+        ]);
+    }
+
+    private function simpan(array $baris)
+    {
+        return $this->actingAs($this->operator)->post('/operator/siswa/impor/simpan', [
+            'siswa' => array_map(fn ($isi, $urut) => [
+                'baris' => TemplateSiswa::BARIS_MULAI + $urut,
+                'nisn' => $isi[0], 'nama' => $isi[1], 'kelas' => $isi[2], 'jurusan' => $isi[3],
+            ], $baris, array_keys($baris)),
+        ]);
+    }
+
+    private function unduhTemplate()
+    {
+        $balasan = $this->actingAs($this->operator)->get('/operator/siswa/impor/template');
+        $balasan->assertOk();
+
+        $jalur = tempnam(sys_get_temp_dir(), 'uji').'.xlsx';
+        file_put_contents($jalur, $balasan->streamedContent());
+
+        return IOFactory::load($jalur);
+    }
+
+    private function berkas(array $baris): UploadedFile
+    {
+        $lembar = TemplateSiswa::buat(collect(['X TKJ 1']));
+        $kertas = $lembar->getActiveSheet();
+
+        foreach ($baris as $urut => $isi) {
+            foreach ($isi as $kolom => $nilai) {
+                $kertas->setCellValueExplicit([$kolom + 1, TemplateSiswa::BARIS_MULAI + $urut], $nilai, DataType::TYPE_STRING);
+            }
+        }
+
+        $jalur = tempnam(sys_get_temp_dir(), 'uji').'.xlsx';
+        (new Xlsx($lembar))->save($jalur);
+
+        return new UploadedFile($jalur, 'Siswa.xlsx', null, null, true);
+    }
+}

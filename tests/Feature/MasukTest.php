@@ -1,0 +1,184 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\Peran;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia;
+use Tests\Concerns\MembuatAkun;
+use Tests\TestCase;
+
+class MasukTest extends TestCase
+{
+    use MembuatAkun;
+    use RefreshDatabase;
+
+    public function test_halaman_masuk_bisa_dibuka(): void
+    {
+        $this->get('/masuk')->assertOk();
+    }
+
+    public function test_halaman_masuk_memakai_komponen_masuk(): void
+    {
+        $this->get('/masuk')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->component('Masuk')
+        );
+    }
+
+    public function test_admin_sampai_ke_beranda_admin(): void
+    {
+        $this->buatAkun(Peran::Operator, 'admin');
+
+        $this->post('/masuk', [
+            'identitas' => 'admin',
+            'kata_sandi' => 'rahasia123',
+        ])->assertRedirect('/operator');
+
+        $this->assertAuthenticated();
+    }
+
+    public function test_panitia_sampai_ke_beranda_panitia(): void
+    {
+        $this->buatAkun(Peran::Operator, 'panitia');
+
+        $this->post('/masuk', [
+            'identitas' => 'panitia',
+            'kata_sandi' => 'rahasia123',
+        ])->assertRedirect('/operator');
+    }
+
+    public function test_guru_sampai_ke_beranda_guru(): void
+    {
+        $this->buatAkun(Peran::Guru, 'budi');
+
+        $this->post('/masuk', [
+            'identitas' => 'budi',
+            'kata_sandi' => 'rahasia123',
+        ])->assertRedirect('/guru');
+    }
+
+    public function test_siswa_sampai_ke_beranda_siswa(): void
+    {
+        $this->buatAkun(Peran::Siswa, 'kmnt23456');
+
+        $this->post('/masuk', [
+            'identitas' => 'kmnt23456',
+            'kata_sandi' => 'rahasia123',
+        ])->assertRedirect('/siswa');
+    }
+
+    public function test_mengetik_nisn_diberi_petunjuk_memakai_username(): void
+    {
+        $this->buatAkun(Peran::Siswa, 'kmnt23456')->update(['nomor_induk' => '0051234567']);
+
+        $this->from('/masuk')
+            ->post('/masuk', ['identitas' => '0051234567', 'kata_sandi' => 'rahasia123'])
+            ->assertSessionHasErrors(['identitas' => 'Masuk memakai username, misalnya hkrt48217. NISN dan NIP tidak dipakai untuk masuk.']);
+
+        $this->assertGuest();
+    }
+
+    public function test_kata_sandi_salah_tidak_bisa_masuk(): void
+    {
+        $this->buatAkun(Peran::Guru, 'budi');
+
+        $this->from('/masuk')
+            ->post('/masuk', [
+                'identitas' => 'budi',
+                'kata_sandi' => 'bukan kata sandinya',
+            ])
+            ->assertRedirect('/masuk')
+            ->assertSessionHasErrors('identitas');
+
+        $this->assertGuest();
+    }
+
+    public function test_isian_kosong_ditolak_sebelum_menyentuh_database(): void
+    {
+        $this->from('/masuk')
+            ->post('/masuk', ['identitas' => '', 'kata_sandi' => ''])
+            ->assertSessionHasErrors(['identitas', 'kata_sandi']);
+    }
+
+    public function test_gagal_berulang_membuat_percobaan_berikutnya_harus_menunggu(): void
+    {
+        $this->buatAkun(Peran::Guru, 'budi');
+
+        for ($i = 0; $i < 3; $i++) {
+            $this->from('/masuk')->post('/masuk', [
+                'identitas' => 'budi',
+                'kata_sandi' => 'bukan kata sandinya',
+            ]);
+        }
+
+        // Kata sandinya benar, tetapi jedanya belum lewat. Akun tidak dibekukan,
+        // hanya diminta menunggu.
+        $this->from('/masuk')
+            ->post('/masuk', [
+                'identitas' => 'budi',
+                'kata_sandi' => 'rahasia123',
+            ])
+            ->assertRedirect('/masuk')
+            ->assertSessionHasErrors('identitas');
+
+        $this->assertGuest();
+    }
+
+    public function test_waktu_masuk_terakhir_dicatat(): void
+    {
+        $guru = $this->buatAkun(Peran::Guru, 'budi');
+
+        $this->assertNull($guru->terakhir_masuk_pada);
+
+        $this->post('/masuk', [
+            'identitas' => 'budi',
+            'kata_sandi' => 'rahasia123',
+        ]);
+
+        $this->assertNotNull($guru->fresh()->terakhir_masuk_pada);
+    }
+
+    public function test_akun_yang_dinonaktifkan_tidak_bisa_masuk(): void
+    {
+        $guru = $this->buatAkun(Peran::Guru, 'budi');
+        $guru->update(['aktif' => false]);
+
+        $this->from('/masuk')
+            ->post('/masuk', [
+                'identitas' => 'budi',
+                'kata_sandi' => 'rahasia123',
+            ])
+            ->assertSessionHasErrors('identitas');
+
+        $this->assertGuest();
+    }
+
+    // Mematikan akun harus berlaku seketika, bukan menunggu sesinya habis.
+    public function test_akun_yang_dimatikan_sesudah_masuk_langsung_dikeluarkan(): void
+    {
+        $siswa = $this->buatAkun(Peran::Siswa, '0051234567');
+        $this->actingAs($siswa)->get('/siswa')->assertOk();
+
+        $siswa->update(['aktif' => false]);
+
+        $this->get('/siswa')->assertRedirect();
+        $this->assertGuest();
+    }
+
+    public function test_yang_sudah_masuk_tidak_melihat_halaman_masuk_lagi(): void
+    {
+        $guru = $this->buatAkun(Peran::Guru, 'budi');
+
+        // Halaman depan yang mengantar ke beranda peran masing masing.
+        $this->actingAs($guru)->get('/masuk')->assertRedirect('/');
+    }
+
+    public function test_keluar_mengakhiri_sesi_dan_kembali_ke_halaman_masuk(): void
+    {
+        $guru = $this->buatAkun(Peran::Guru, 'budi');
+
+        $this->actingAs($guru)->post('/keluar')->assertRedirect('/masuk');
+
+        $this->assertGuest();
+    }
+}

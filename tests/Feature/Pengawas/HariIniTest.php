@@ -1,0 +1,152 @@
+<?php
+
+namespace Tests\Feature\Pengawas;
+
+use App\Enums\Peran;
+use App\Models\Pengguna;
+use App\Models\Sekolah;
+use App\Models\SesiUjian;
+use App\Models\TahunAjaran;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Inertia\Testing\AssertableInertia;
+use Tests\Concerns\MembuatSesiUjian;
+use Tests\TestCase;
+
+// Operator melihat semua ruang yang ujian hari ini beserta angkanya, dan
+// satu papan berisi semua siswanya. Pengawas tetap hanya ruangnya sendiri.
+class HariIniTest extends TestCase
+{
+    use MembuatSesiUjian;
+    use RefreshDatabase;
+
+    private Pengguna $operator;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->siapkanSesi();
+        $this->operator = $this->buatAkun(Peran::Operator, 'operator');
+    }
+
+    public function test_beranda_operator_hanya_berisi_ruang_hari_ini_beserta_angkanya(): void
+    {
+        $this->buatSesi('Ruang 7', now()->subMinutes(5), 'Andi Saputra', '0057777777');
+        $this->buatSesi('Ruang 8', now()->addDay(), 'Besok Saja', '0058888881');
+        $this->buatSesi('Ruang 9', now()->subDay(), 'Kemarin Saja', '0059999991');
+
+        $this->mulaiUjian();
+
+        $this->actingAs($this->operator)->get('/pengawas')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->component('Pengawas/Beranda')
+                ->has('sesi', 2)
+                ->where('sesi.0.ruangan', 'Ruang 3')
+                ->where('sesi.0.ringkasan', ['mengerjakan' => 1])
+                ->where('sesi.1.ruangan', 'Ruang 7')
+                ->where('sesi.1.ringkasan', ['belum_masuk' => 1])
+        );
+    }
+
+    public function test_beranda_guru_tetap_hanya_sesi_yang_dia_awasi(): void
+    {
+        $this->buatSesi('Ruang 7', now()->subMinutes(5), 'Andi Saputra', '0057777777');
+
+        $this->actingAs($this->guru)->get('/pengawas')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->has('sesi', 1)
+                ->where('sesi.0.ruangan', 'Ruang 3')
+                ->where('sesi.0.ringkasan', [])
+        );
+    }
+
+    public function test_papan_gabungan_berisi_siswa_semua_ruang_hari_ini(): void
+    {
+        $ruang7 = $this->buatSesi('Ruang 7', now()->subMinutes(5), 'Andi Saputra', '0057777777');
+        $this->buatSesi('Ruang 8', now()->addDay(), 'Besok Saja', '0058888881');
+
+        $this->actingAs($this->operator)->get('/pengawas/hari-ini')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->component('Pengawas/HariIni')
+                ->has('sesi', 2)
+                ->where('sesi.1.id', $ruang7->id)
+                ->has('peserta', 2)
+                ->where('peserta.0.nama', 'Andi Saputra')
+                ->where('peserta.0.ruangan', 'Ruang 7')
+                ->where('peserta.0.sesi_dibuka', false)
+                ->where('peserta.1.nama', 'Siti Rahma')
+                ->where('peserta.1.sesi_dibuka', true)
+        );
+    }
+
+    public function test_siswa_sekolah_lain_tidak_ikut(): void
+    {
+        $sekolahLain = Sekolah::create(['nama' => 'SMK Tetangga', 'aktif' => true]);
+        $tahunLain = TahunAjaran::create([
+            'sekolah_id' => $sekolahLain->id,
+            'nama' => '2026/2027',
+            'semester' => 1,
+            'aktif' => true,
+        ]);
+
+        $this->buatSesi('Ruang 1', now()->subMinutes(5), 'Siti Tetangga', '0058888888', $tahunLain->id, $sekolahLain->id);
+
+        $this->actingAs($this->operator)->get('/pengawas/hari-ini')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->has('sesi', 1)
+                ->has('peserta', 1)
+                ->where('peserta.0.nama', 'Siti Rahma')
+        );
+
+        $this->actingAs($this->operator)->get('/pengawas')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->has('sesi', 1)
+        );
+    }
+
+    public function test_guru_tidak_membuka_papan_gabungan(): void
+    {
+        $this->actingAs($this->guru)->get('/pengawas/hari-ini')->assertForbidden();
+    }
+
+    // Tanggal langganan bisa terlewat di tengah pekan ujian.
+    public function test_langganan_habis_tidak_mengunci_papan_gabungan(): void
+    {
+        $this->guru->sekolah->update(['berlangganan_sampai' => now()->subMonth()]);
+
+        $this->actingAs($this->operator)->get('/pengawas/hari-ini')->assertOk();
+    }
+
+    private function buatSesi(
+        string $ruangan,
+        Carbon $mulai,
+        string $nama,
+        string $nisn,
+        ?int $tahunId = null,
+        ?int $sekolahId = null,
+    ): SesiUjian {
+        $sesi = SesiUjian::create([
+            'tahun_ajaran_id' => $tahunId ?? $this->tahun->id,
+            'nama' => 'UAS '.$ruangan,
+            'ruangan' => $ruangan,
+            'jadwal_mulai' => $mulai,
+            'jadwal_selesai' => $mulai->copy()->addHours(2),
+            'status' => 'terjadwal',
+        ]);
+
+        $siswa = Pengguna::create([
+            'sekolah_id' => $sekolahId ?? $this->guru->sekolah_id,
+            'peran' => Peran::Siswa,
+            'nama' => $nama,
+            'identitas' => $nisn,
+            'kata_sandi' => 'rahasia123',
+        ]);
+
+        $sesi->peserta()->create([
+            'siswa_id' => $siswa->id,
+            'paket_id' => $this->paket->id,
+            'status' => 'belum_masuk',
+        ]);
+
+        return $sesi;
+    }
+}

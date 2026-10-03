@@ -1,0 +1,34 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Pengguna;
+use App\Models\PesertaUjian;
+use Illuminate\Support\Facades\DB;
+
+// SATU PINTU menutup pengerjaan. Dipakai perangkat siswa saat menekan
+// Kumpulkan, pengawas atau operator yang mengumpulkan atas nama siswa, dan
+// Tutup sesi untuk siswa yang waktunya habis. Kalau penutupan ditulis di
+// tiap tempat, cepat atau lambat ada jalan yang lupa menilai.
+class KumpulkanPeserta
+{
+    public static function tutup(PesertaUjian $peserta, ?Pengguna $oleh = null): void
+    {
+        if ($peserta->status === 'dikumpulkan') {
+            return;
+        }
+
+        // Satu transaksi. Kalau penilaian terputus, status dikumpulkan ikut
+        // batal, karena penjaga di atas tidak akan pernah menilai ulang.
+        // Sekaligus puluhan commit per siswa jadi satu saat waktu habis.
+        DB::transaction(function () use ($peserta, $oleh) {
+            $peserta->forceFill([
+                'status' => 'dikumpulkan',
+                'dikumpulkan_pada' => now(),
+                'dikumpulkan_oleh_id' => $oleh?->id,
+            ])->save();
+
+            PenilaiOtomatis::hitung($peserta);
+        });
+    }
+}

@@ -1,0 +1,754 @@
+# PRD Aplikasi Ujian Sekolah
+
+Versi 1.0 · 19 September 2026
+Pemilik produk: Alfattah Atalarais, SMK Swasta Galang Insan Mandiri
+Target pemakaian pertama: UAS ganjil Desember 2026
+
+---
+
+## 1. Ringkasan
+
+Aplikasi ujian berbasis web untuk sekolah menengah, dipakai untuk UTS dan UAS. Siswa mengerjakan ujian lewat HP pribadi atau PC lab. Guru menulis soal langsung di dalam paket ujiannya, lewat aplikasi atau template Excel yang diisi offline. Panitia merakit jadwal dan merilis nilai.
+
+Masalah utama yang harus diselesaikan bukan fitur, melainkan keandalan. Lebih dari 500 siswa mengerjakan serentak di jaringan sekolah yang sering terputus. Seluruh rancangan di bawah tunduk pada kenyataan itu.
+
+---
+
+## 2. Konteks dan batasan
+
+| Hal | Nilai |
+| --- | --- |
+| Siswa serentak saat puncak | Lebih dari 500 |
+| Perangkat siswa | HP pribadi Android kelas bawah dan PC lab |
+| Kondisi jaringan | Internet sekolah sering terputus |
+| Jenis ujian | UTS dan UAS. Bukan ulangan harian, bukan TKA |
+| Frekuensi pemakaian | Tiga sampai empat kali setahun |
+| Cakupan awal | Satu sekolah, skema siap berkembang ke banyak sekolah |
+| Perawatan | Satu orang, sambil mengajar |
+
+Konsekuensi penting dari frekuensi pemakaian: guru pasti lupa caranya setiap kali. Aplikasi harus bisa dipakai orang yang terakhir menyentuhnya enam bulan lalu tanpa membaca panduan.
+
+---
+
+## 3. Peran pengguna
+
+Empat jenis akun. Susunan ini diubah pemilik produk pada 20 September 2026,
+ketika aplikasi ini diputuskan melayani lebih dari satu sekolah dalam satu
+pemasangan. Peran admin sekolah dan panitia dilebur menjadi operator, dan
+superadmin ditambah di atas keduanya.
+
+| Peran | Wewenang |
+| --- | --- |
+| Superadmin | Daftar sekolah, akun operator tiap sekolah, alamat masuk tiap sekolah, dan masa berlangganan. Tidak punya satupun jalan menuju soal, jawaban, atau nilai, termasuk lewat unduhan data sekolah |
+| Operator | Seluruh pekerjaan satu sekolah. Tahun ajaran, kelas, daftar mapel, akun guru, data siswa, mengatur aturan paket lalu mengunci, menjadwalkan sesi, menempatkan peserta, merilis nilai, memantau pengumpulan soal, membuka ujian yang sudah dikumpulkan, mengatur tampilan sekolah, mengunduh seluruh data sekolahnya |
+| Guru | Membuat paket sendiri dengan memilih mapel dan kelas tujuan, menulis soalnya, mengoreksi esai, melihat hasil paketnya |
+| Siswa | Mengerjakan ujian, melihat nilai setelah dirilis |
+| Pengawas | Memegang papan pantau satu ruang selama jam tugasnya. Akunnya dibuat sendiri lewat link dari operator |
+
+Superadmin adalah pemilik sistem, bukan warga sekolah manapun, jadi
+`pengguna.sekolah_id` miliknya kosong. Dia sengaja tidak diberi jalan ke
+soal, jawaban, maupun nilai, karena pemilik aplikasi tidak boleh punya
+kemampuan mengubah nilai sekolah yang membayarnya.
+
+Peleburan admin dan panitia menghilangkan satu hal dari bagian 7.6, yaitu
+tingkat wewenang paling atas untuk sesi yang sudah ditutup resmi. Sekarang
+tinggal dua tingkat, yaitu pengawas dan operator.
+
+Pengawas adalah penugasan pada satu sesi ujian, dan pengawasnya bisa guru sekolah itu maupun orang luar seperti staf TU atau pengawas silang dari sekolah lain. Keputusan pemilik produk 29 September 2026: operator membuat satu link per ruang lalu mengirimnya sendiri, misalnya lewat WhatsApp. Pengawas membuka link itu dan mengetik namanya, lalu dibuatkan akun peran pengawas yang hanya memegang ruang itu. Nama itu yang tercatat di setiap tindakannya. Akun ini tidak punya kata sandi yang bisa diketik, jadi hanya bisa masuk lewat link.
+
+Link berfungsi seperti kunci, karena pemegangnya bisa melihat token dan menandai hadir. Karena itu link hanya berlaku mulai 30 menit sebelum sesi sampai sesi selesai, terkunci di HP pertama yang membukanya, dan langsung mati begitu operator menggantinya. Operator yang membuka link sendiri tidak ikut mengunci link itu.
+
+---
+
+## 4. Alur utama
+
+```
+Persiapan (operator)
+  → Menyusun soal (guru)
+    → Merakit paket (guru)
+      → Persetujuan dan penguncian (operator)
+        → Penjadwalan sesi dan penempatan peserta (operator)
+          → Hari ujian (pengawas dan siswa)
+            → Koreksi dan rilis nilai (guru dan operator)
+```
+
+---
+
+## 5. Keputusan arsitektur
+
+### 5.1 Offline first
+
+Ujian berjalan sepenuhnya di perangkat siswa. Server hanya disentuh di tiga titik yaitu saat mulai, saat sinkronisasi berkala, dan saat mengumpulkan. Di antara ketiganya jaringan boleh mati selama apapun tanpa mengganggu pengerjaan.
+
+Alasannya: aplikasi yang meminta data ke server setiap kali siswa pindah soal menghasilkan 50 sampai 100 permintaan per siswa, dan setiap kedipan jaringan membuat layar seseorang nyangkut. Itu penyebab utama aplikasi ujian sekolah gagal di hari H.
+
+### 5.2 Penempatan
+
+Aplikasi ditaruh di VPS dengan lokasi Indonesia. Server lokal di sekolah ditolak karena membutuhkan 8 sampai 12 access point untuk 500 HP, membuat guru tidak bisa menyusun soal dari rumah, dan tidak bisa ditolong dari jauh kalau rusak di pagi hari ujian. Mode hybrid ditolak karena berarti membangun dua sistem lalu menyinkronkan keduanya dua arah.
+
+Keputusan pemilik produk 30 September 2026, setelah aplikasi melayani banyak sekolah: VPS cloud milik penyedia lokal dengan pusat data di Jakarta, bertagihan per jam, dan bisa diperbesar serta diperkecil sendiri. Contohnya IDCloudHost atau Biznet Gio. Anggarannya di bawah Rp300 ribu per bulan, dan server diurus sendiri lewat skrip di folder `deploy/` tanpa panel berbayar.
+
+Hosting bersama bercPanel ditolak karena jumlah proses PHP dibatasi, PostgreSQL jarang tersedia, dan tetangga server ikut berebut CPU pada pagi hari ujian. Cloud besar seperti AWS atau GCP ditolak karena tagihannya dalam dolar dan jauh di atas anggaran. Data siswa di bawah umur tetap di dalam negeri, sejalan dengan UU PDP.
+
+### 5.3 Beban yang diperhitungkan
+
+Lima ratus siswa, ujian 90 menit, sinkronisasi tiap 20 detik menghasilkan sekitar 25 permintaan per detik dengan ukuran beberapa ratus byte. Unduhan paket soal di awal totalnya di bawah 50 MB untuk 500 siswa. VPS 2 vCPU dan 4 GB RAM cukup.
+
+Sejak banyak sekolah, hitungan itu dikalikan jumlah sekolah yang ujian di jam yang sama, karena UTS dan UAS hampir selalu jatuh di minggu dan jam yang sama. Target tahun pertama 2 sampai 5 sekolah, jadi puncaknya sekitar 2.500 siswa dan 125 kiriman per detik. Ada dua lonjakan lain yang lebih berat dari kiriman biasa: 2.500 siswa masuk dalam beberapa menit dengan bcrypt di setiap masuk, dan 2.500 pengumpulan dalam satu menit saat waktu habis.
+
+Tahun pertama kemungkinan hanya di bawah 500 siswa serentak, jadi VPS 2 vCPU 4 GB dipakai sepanjang tahun termasuk pekan ujian. Begitu sekolahnya bertambah, VPS 2 vCPU 4 GB tetap dipakai di bulan biasa, lalu diperbesar ke 8 vCPU 16 GB dua hari sebelum pekan ujian dan diperkecil lagi sesudahnya. Angka ini diukur lewat uji beban di README bagian Uji beban sebelum sekolah pertama masuk, bukan ditebak. Kalau uji beban menunjukkan database yang jadi leher botol, sesi dan cache dipindah ke berkas lewat setelan, masih tanpa Redis.
+
+---
+
+## 6. Teknologi
+
+| Bagian | Pilihan |
+| --- | --- |
+| Backend | Laravel 13 |
+| Tampilan | Inertia dan Vue 3 dalam satu kode program |
+| Halaman ujian | Komponen Vue dengan IndexedDB dan service worker |
+| Database | PostgreSQL |
+| Web server | Nginx dengan PHP-FPM, HTTPS lewat Let's Encrypt |
+
+Halaman guru, operator, dan superadmin memakai Inertia sehingga datanya dikirim bersama halaman. Tidak ada API untuk halaman itu. API hanya untuk mesin ujian dan pengawas.
+
+Sengaja tidak dipakai: Redis, Laravel Octane, arsitektur microservice, antrian pesan, kontainer bertingkat. Antrian dan cache memakai driver database. Kalau pengukuran nanti menunjukkan perlu Redis, menambahkannya hanya soal mengubah satu pengaturan.
+
+---
+
+## 7. Spesifikasi fitur
+
+### 7.1 Akun dan cara masuk
+
+**Siswa** masuk memakai kartu ujian tercetak berisi username dan kata sandi unik hasil acak sistem. Token ruangan tidak dicetak di kartu. Token dipegang pengawas dan ditulis di papan tulis saat sesi dimulai.
+
+Pemisahan ini disengaja. Kalau token ikut tercetak, siswa bisa memotret kartunya dan mengirim ke orang lain untuk dikerjakan dari rumah.
+
+Token saja bukan bukti hadir, karena siapapun di ruangan bisa memotret papan tulis dan mengirim tokennya ke teman yang tidak datang. Yang membuktikan kehadiran adalah daftar hadir dari pengawas yang melihat siswanya langsung, keputusan pemilik produk 29 September 2026. Siswa yang belum ditandai hadir ditolak walaupun tokennya benar, dan tidak pernah melihat satu soal pun.
+
+Karena kata sandi dicetak dan dibagikan, sistem tidak punya fitur lupa kata sandi, ganti kata sandi, maupun reset akun siswa. Kartu hilang berarti pengawas mencetak ulang.
+
+**Staf** (operator, guru) masuk memakai identitas dan kata sandi biasa, dengan aturan panjang minimal dan pembatasan laju berupa jeda yang makin panjang. Jangan membekukan akun setelah beberapa kali salah, karena itu bisa dipakai menyabotase akun orang lain di pagi hari ujian.
+
+**Alamat masuk tiap sekolah** (keputusan pemilik produk 30 September 2026). Superadmin bisa memberi tiap sekolah alamat sendiri, misalnya namadomain.id/gim. Layar masuk dari alamat itu langsung memakai logo, warna, dan pesan sekolah tersebut, dan pilihan sekolah tidak muncul. Alamatnya ikut tercetak di kartu ujian. Sesudah keluar, orang kembali ke alamat sekolahnya sendiri, karena PC lab dipakai bergantian oleh siswa sekolah yang sama. Pemasangan bersekolah tunggal tidak butuh alamat ini, layar masuk biasa sudah memakai merek sekolahnya.
+
+**Username dibuat sistem** (keputusan pemilik produk 3 Oktober 2026). Empat huruf lalu lima angka, misalnya hkrt48217, tanpa simbol dan tanpa huruf yang mirip angka (i, l, o, s, z, b) maupun angka 0 dan 1. NISN siswa dan NIP guru tetap disimpan sebagai data, bukan nama masuk. Tidak ada akun yang masuk dengan NISN atau NIP. Siswa dan guru yang dibuat sebelum tanggal itu dibuatkan username baru di hari yang sama dengan kata sandi tetap, jadi kartu siswa lama wajib dicetak ulang. Yang mengetik angka saja di layar masuk diberi petunjuk memakai username.
+
+**Impor siswa** lewat satu berkas Excel berisi NISN, nama, kelas, dan jurusan. Sistem membuat akun otomatis beserta username dan kata sandi acak, lalu menyediakan cetak kartu ujian per kelas. Pekerjaan operator sengaja hanya ini, mapel, dan akun guru.
+
+**Akun guru** (keputusan pemilik produk 3 Oktober 2026) lewat satu berkas Excel berisi NIP dan nama saja, biasanya diisi TU atau operator Dapodik, atau satu per satu dari formulir. Username dan kata sandi dibuat sistem. Operator bisa membuka **tabel akun guru** kapan saja lalu menyimpannya sebagai PDF untuk dibagikan. Ini berarti kata sandi guru disimpan terkunci seperti kata sandi kartu siswa. Pemilik produk memilihnya dengan sadar walaupun siapapun yang memegang tabel itu bisa masuk sebagai guru dan membaca soalnya, jadi tabel itu diperlakukan sebagai dokumen rahasia.
+
+Guru boleh mengganti kata sandinya sendiri dari halaman Akun saya, tidak wajib. Begitu diganti, kata sandinya tidak lagi terbaca di tabel. HP guru diingat sesudah masuk pertama, jadi kata sandi hanya diketik lagi saat ganti perangkat. Siswa tidak diingat, karena PC lab dipakai bergantian.
+
+Masuk tanpa akun, misalnya hanya mengetik nama atau nama dan kelas, ditolak karena keduanya bukan rahasia dan siswa bisa membuka soal guru lewat situ.
+
+**Siapa mengajar apa dihapus** pada 3 Oktober 2026. Operator tidak lagi memasangkan guru, mapel, dan kelas. Guru memilih mapel dan kelas tujuan sendiri saat membuat paket, lihat bagian 7.3.
+
+### 7.2 Menulis soal
+
+**Soal ditulis langsung di dalam paket ujian.** Bank soal yang harus diisi lebih dulu baru dirakit jadi paket dihapus pada 21 September 2026 karena membingungkan guru.
+
+**Keputusan pemilik produk 29 September 2026: bank soal otomatis.** Satu guru biasanya mengajar mapel yang sama di beberapa jenjang, dan soal UAS kelas X tahun lalu tidak boleh harus diketik ulang. Guru tetap menulis di dalam paket. Dari paket yang masih draf, guru bisa menekan Ambil dari bank lalu memilih soalnya sendiri di paket lain bermapel sama, dipilah per jenjang. Guru tidak pernah wajib mengisi bank lebih dulu.
+
+Tiga aturan bank soal:
+
+1. **Soal disalin, bukan dipakai bersama.** Memperbaiki kunci yang salah mengubah baris soalnya langsung. Kalau satu baris dipakai dua paket, perbaikan di satu paket ikut mengubah kunci paket lain yang nilainya mungkin sudah dirilis.
+2. **Hanya soal sendiri.** Guru tidak melihat soal guru lain walaupun mapelnya sama.
+3. **Paket tersegel tidak pernah jadi sumber.** Isinya tidak boleh dibaca siapapun sampai ujiannya mulai, termasuk lewat bank.
+
+Soal tetap milik sekolah dan mapel, bukan milik pribadi guru, dengan catatan siapa pembuatnya. Sejak 3 Oktober 2026 guru hanya bisa menyentuh paket yang dia buat sendiri, lewat `paket_ujian.dibuat_oleh`. Guru lain yang mapelnya sama tidak bisa membuka maupun menyunting paket itu. Mata pelajaran soal ikut paketnya, jadi tidak ditanyakan lagi tiap butir.
+
+**Dua jalur input yang setara,** keduanya bermuara ke paket yang sama. Mengetik langsung di halaman paket, atau mengunduh template Excel, mengisinya di rumah tanpa internet, lalu mengunggahnya dari halaman paket itu juga. Jangan sembunyikan unggah template di dalam menu, karena justru itu jalur yang paling banyak dipakai.
+
+**Mengetik soal bentuknya seperti mengisi formulir.** Guru memilih jenis soalnya, dan kolom jawaban muncul menyesuaikan jenis itu. Sesudah satu soal disimpan, lembar berikutnya langsung kosong dan kursor kembali ke kotak pertanyaan, karena guru menulis puluhan soal berturut turut.
+
+**Tiga template terpisah** yaitu pilihan ganda, pilihan ganda kompleks, dan esai. Bukan tiga sheet dalam satu berkas, karena tab di bawah layar Excel adalah hal yang paling sering tidak disadari guru. Bentuk kolomnya ada di lampiran.
+
+**Impor selalu tiga langkah.** Guru mengunggah berkas, sistem menampilkan hasil bacaannya sebagai soal yang sudah jadi, guru memeriksa dan memperbaiki, baru menekan simpan. Impor yang langsung tersimpan diam diam adalah sumber bencana karena kesalahan baru ketahuan saat siswa sudah mengerjakan.
+
+**Pesan kesalahan menunjuk baris.** Bukan "berkas tidak valid" melainkan "baris 14 kunci jawabannya E tapi pilihan E kosong". Semua kesalahan ditampilkan sekaligus, bukan satu per satu.
+
+**Gambar.** Guru menulis nama berkas gambar di kolom GAMBAR lalu mengunggah kumpulan gambarnya sekaligus, dan sistem mencocokkan nama. Setiap gambar dikecilkan otomatis saat diunggah dengan lebar maksimal 800 piksel dan diubah ke format modern. Gambar besar menggemukkan paket soal yang diunduh siswa dan langsung menabrak masalah internet lemot.
+
+Rumus matematika ditempel sebagai gambar. Menuntut guru menulis LaTeX tidak akan berhasil.
+
+**Versi soal.** Soal yang sudah pernah diujikan tidak boleh ditimpa saat diedit. Sistem membuat baris soal baru yang menunjuk ke soal asalnya lewat `induk_id` dengan `versi` naik satu. Paket ujian lama tetap menunjuk ke baris versi lama. Karena soal dari bank selalu disalin, satu baris soal hanya hidup di satu paket. Satu satunya jalan soal berubah adalah lewat paket yang masih draf, dan paket draf belum pernah diujikan.
+
+Tanpa aturan ini, nilai ujian tahun lalu berubah artinya dan tidak bisa lagi dijelaskan.
+
+**Deteksi duplikat** sederhana berdasarkan hash teks ternormalisasi, disimpan di kolom `sidik_teks`. Saat guru menyimpan soal yang mirip dengan yang sudah ada, tampilkan peringatan tanpa memblokir.
+
+### 7.3 Paket ujian
+
+Paket adalah tempat soal ditulis. Bank soal hanya jalan pintas untuk menyalin soal lama ke dalamnya, bukan gudang yang harus diisi lebih dulu. Perakitan otomatis dengan aturan bab dan level tetap tidak ada.
+
+**Guru yang membuat paket** (keputusan pemilik produk 3 Oktober 2026, menggantikan keputusan 27 September bahwa operator yang membuat). Guru memilih mapel dari daftar operator, jenis ujian, dan kelas tujuan, lalu menulis soal dan mengajukan. Operator mengatur durasi dan jumlah soal saat memeriksa, kapan saja selama paket belum dikunci, lalu mengunci. Paket tanpa durasi tidak bisa dikunci. Target soal ditulis boleh kosong, artinya guru menulis sebanyak yang dia mau.
+
+**Kelas tujuan dan jenjang paket.** Satu paket boleh untuk beberapa kelas, asal satu jenjang, disimpan di tabel `paket_kelas`. Jenjang paket diisi dari kelas itu. Jenjang tampil di semua daftar paket supaya dua paket satu mapel tidak tertukar, dan bank soal memilah soal lama lewat jenjang paket asalnya.
+
+**Soal pengacak.** Operator menentukan dua angka: berapa soal ditulis guru dan berapa soal dikerjakan siswa, keduanya menghitung semua jenis soal. Kelebihannya jadi pengacak. Tiap siswa mendapat jumlah soal yang sama tetapi kumpulannya diundi sekali saat dia mulai, lalu disimpan di `peserta_ujian.soal_terpilih`. Esai tidak diundi, semua siswa mendapat semua esai.
+
+**Soal cerita berkelompok.** Guru menulis satu teks induk (bacaan, tabel, atau kasus) lalu menulis beberapa soal yang memakainya. Soal cerita selalu dikerjakan semua siswa seperti esai, tidak diundi, dan selalu tampil berurutan walaupun acak soal menyala. Bacaannya tampil di atas tiap soal kelompoknya.
+
+Sejak 3 Oktober 2026 (keputusan pemilik produk) cerita ditulis langsung di formulir tulis soal: guru menyalakan Soal cerita, menulis ceritanya di atas pertanyaan, lalu menyimpan. Cerita tersimpan bersama soal pertamanya dan tetap menempel untuk soal berikutnya sampai guru menekan Selesai. Soal untuk cerita lama ditambah lewat Tambah soal di judul cerita pada daftar soal. Di template Excel ada kolom CERITA, dan baris yang ceritanya sama persis jadi satu kelompok.
+
+Di daftar soal guru, soal satu cerita tampil sebagai satu blok di bawah judul ceritanya dan digeser utuh. Soal cerita yang baru ditulis masuk di akhir bloknya. Dengan begitu nomor yang dilihat guru selalu sama dengan nomor yang dilihat siswa.
+
+**Soal yang ditahan** (keputusan pemilik produk 30 September 2026, tampilannya diganti 3 Oktober 2026). Guru menekan Pilih soal yang tidak diacak di atas daftar soal. Sebuah kartu terbuka berisi tabel semua soal: kiri nomor urut sekarang dan teks soalnya, kanan kolom Tampil di nomor. Guru mengisi nomor tampil untuk soal yang tidak diacak dan membiarkan kosong soal yang boleh diacak, lalu menekan Simpan. Batal membuang semua perubahan. Satu cerita dicentang dan dipindah sebagai satu kesatuan. Kalau nomor yang diminta tidak bisa dipakai, misalnya dua soal minta nomor yang sama atau nomor itu terpotong cerita, kartu menuliskan nomor jadinya sebelum disimpan. Di daftar soal, soal yang tidak diacak bernomor kuning. Saat acak soal menyala, soal yang ditahan menjadi pembatas: soal lain hanya diacak di antara dua soal yang ditahan. Contoh soal nomor 1 dan 21 ditahan, maka nomor 2 sampai 20 diacak di antara mereka sendiri. Soal yang ditahan selalu dikerjakan semua siswa dan tidak ikut diundi. Kalau ada soal pengacak, soal yang ditahan di tengah bisa maju beberapa nomor sebanyak soal pengacak di atasnya yang tidak diterima siswa itu. Yang ditahan di paling atas dan paling bawah tetap persis.
+
+**Bobot dihitung otomatis** saat operator mengunci paket. Skor tertinggi esai tetap ditulis guru. Sisa dari 100 dibagi rata ke soal non-esai yang dikerjakan satu siswa. Contoh: satu esai skor 20 dan siswa mengerjakan 26 soal, jadi 25 soal non-esai masing masing bernilai 3,2. Paket tidak bisa dikunci kalau soalnya kurang dari yang dikerjakan siswa, atau skor esai sudah 100 atau lebih.
+
+Bobot disimpan di `paket_soal` dan tidak dibaca ulang dari baris soalnya. Mengubah bobot setelahnya tidak boleh mengubah nilai ujian yang sudah berjalan.
+
+**Menghapus paket.** Guru boleh menghapus paket draf, operator juga paket yang sudah diajukan. Paket terkunci atau yang sudah dipakai siswa tidak bisa dihapus siapapun. Soal di dalamnya ikut terhapus.
+
+**Status paket** yaitu draf, diajukan, terkunci, selesai. Guru membuat, mengisi, dan mengajukan, operator mengatur, memeriksa, lalu mengunci. Paket yang sudah dikunci dan sudah dipakai satu siswa tidak bisa diubah isinya sama sekali.
+
+Kalau guru boleh mengedit soal di tengah ujian, nilai siswa nomor satu dan siswa nomor tiga puluh tidak lagi sebanding dan seluruh hasil ujian kehilangan arti.
+
+**Aturan paket** diatur operator, yaitu durasi menit, soal ditulis guru, soal dikerjakan siswa, acak soal, dan apakah siswa boleh melihat nilai setelah dirilis. Urutan pilihan jawaban selalu diacak dan tidak bisa dimatikan, sesuai bagian 16. Guru bisa menahan pilihan tertentu di posisinya lewat tanda gembok, misalnya "Semua jawaban benar" tetap di E, dan pilihan lain tetap diacak di antara tempat yang tersisa.
+
+### 7.4 Sesi dan penempatan peserta
+
+Sesi ujian berarti **satu ruang pada satu waktu**, bukan satu kelas, karena ruang di sekolah ini diisi campuran dari beberapa kelas seperti pola UNBK.
+
+Karena itu paket ujian menempel di baris peserta, bukan di baris sesi. Siswa DKV dan TKJ bisa duduk di ruang yang sama mengerjakan paket jurusan masing masing, dengan satu token untuk seluruh ruang.
+
+Panitia menempatkan peserta secara massal, misalnya ambil 20 siswa pertama kelas XII DKV 1 lalu 15 siswa kelas XII TKJ, dan memilih paket untuk masing masing kelompok. Paket yang kelas tujuannya cocok naik ke atas. Paket untuk kelas lain hanya diperingatkan, bukan dilarang, karena ujian susulan dan kelas gabungan itu sah.
+
+Pengawas membuka sesi lewat daftar hadir. Semua nama sudah tercentang, pengawas menghapus centang yang tidak ada di ruangan, lalu sistem menerbitkan token enam digit. Daftar itu diisi sekali bersama terbitnya token. Siswa yang terlambat, atau yang ditambahkan operator sesudah sesi dibuka, ditandai hadir satu per satu dari papan pantau.
+
+Siswa dicari lewat kepesertaannya, bukan lewat token. Token hanya enam angka acak, dan dua ruang yang berjalan bersamaan di sekolah manapun bisa saja mendapat token yang sama.
+
+### 7.5 Mesin ujian
+
+Bagian tersulit dan paling menentukan. Rinciannya ada di bagian 9.
+
+### 7.6 Tombol buka kembali ujian
+
+Wajib ada, karena tanpanya satu perangkat rusak berarti satu siswa kehilangan ujiannya. Juga satu satunya fitur yang paling mungkin disalahgunakan, karena lewat sini nilai bisa diperbaiki diam diam.
+
+| Keadaan | Siapa yang berwenang |
+| --- | --- |
+| Belum mengumpulkan, waktu habis karena perangkat mati | Pengawas, selama sesi di ruangannya masih berjalan |
+| Sudah menekan kumpulkan | Operator, bukan pengawas |
+| Sesi ujian sudah ditutup resmi | Operator saja, dan muncul di laporan akhir |
+
+Pengawas tidak boleh membuka ujian yang sudah dikumpulkan. Pemisahan ini murah dibuat tetapi menutup celah terbesarnya, karena pengawas adalah orang yang paling dekat dengan siswa dan paling mudah ditekan untuk berbaik hati.
+
+**Wajib diisi sebelum tombol jalan:** alasan dipilih dari daftar tetap (perangkat rusak, listrik padam, jaringan bermasalah, salah tekan kumpulkan, lainnya dengan catatan wajib), dan tambahan waktu dalam menit yang tidak boleh kosong. Operator menetapkan batas maksimal sekali di awal, misalnya 30 menit.
+
+**Yang dicatat sistem:** siapa yang menekan, kapan persisnya, alasan, tambahan menit, dan salinan beku seluruh jawaban siswa pada detik sebelum dibuka. Salinan beku itu yang membuat sengketa bisa diselesaikan.
+
+**Di sisi teknis:** status kembali ke `mengerjakan`, `waktu_selesai` dimundurkan sesuai tambahan menit, dan `token_sesi` baru diterbitkan. Token baru wajib supaya perangkat lama yang mungkin masih terbuka di tempat lain tidak ikut hidup kembali.
+
+**Batas.** Lebih dari dua kali dalam satu ujian, sistem menolak dan meminta persetujuan operator. Siswa yang ujiannya pernah dibuka kembali diberi penanda kecil di rekap nilai. Kalau nilai sudah dirilis lalu ujian dibuka kembali, nilai lama tidak ditimpa melainkan disimpan, dan nilai baru tercatat sebagai revisi dengan tanggalnya.
+
+**Tidak ada ulang dari nol.** Keputusan pemilik produk 29 September 2026. Menghapus jawaban lalu memulai lagi memberi siswa kesempatan kedua atas soal yang sudah dia lihat, menjadi jalan memperbaiki nilai diam diam, dan menghapus bukti kalau terjadi sengketa. Kebutuhan siswa yang harus bisa lanjut sudah dijawab buka kembali.
+
+### 7.6.1 Kumpulkan atas nama siswa
+
+Keputusan pemilik produk 29 September 2026. Siswa yang sudah selesai menjawab tetapi terlempar dari halaman ujian sebelum menekan kumpulkan cukup bilang ke pengawas atau operator. Dia tidak perlu masuk lagi hanya untuk menekan satu tombol.
+
+| Keadaan | Siapa yang berwenang |
+| --- | --- |
+| Sesi masih berjalan | Pengawas ruang itu atau operator |
+| Sesi sudah ditutup | Operator saja |
+
+Yang dinilai hanya jawaban yang sudah sampai di server. Perangkat mengirim paling cepat tiap 20 detik, jadi sebelum tombol ditekan layar menyebut berapa jawaban yang sudah tersimpan dibanding jumlah soal milik siswa itu, supaya pengawas bisa mencocokkannya dengan siswanya dulu.
+
+Berbeda dengan buka kembali, tombol ini tidak pernah menguntungkan siswa, dan salah tekan bisa dibatalkan operator lewat buka kembali. Karena itu pengawas boleh memakainya. Siapa yang menekan dicatat di baris peserta dan tampil sebagai penanda di papan pantau dan rekap nilai. Sengaja tidak masuk jejak audit, karena jejak audit dikunci pada empat kejadian di bagian 12.
+
+**Tutup sesi mengumpulkan yang tertahan.** Siswa yang perangkatnya mati saat waktunya habis tidak bisa mengumpulkan sendiri lagi, dan tanpa aturan ini dia tertahan tanpa nilai selamanya. Saat sesi ditutup, setiap siswa yang masih mengerjakan dan waktunya sudah lewat lebih dari satu menit ikut dikumpulkan dan dinilai. Satu menit itu kelonggaran yang sama dengan bagian 9.2, supaya kiriman terakhir yang masih di jalan tidak didahului. Siswa yang masih punya sisa waktu, misalnya karena dibuka kembali, dibiarkan lanjut.
+
+### 7.7 Jenis soal dan penilaian
+
+| Jenis | Tahap | Cara menilai |
+| --- | --- | --- |
+| Pilihan ganda | 1 | Otomatis. Benar dapat bobot penuh, salah dan kosong dapat nol |
+| Esai | 1 | Guru pembuat soal memberi skor nol sampai skor maksimal |
+| Pilihan ganda kompleks | 2 | Proporsional. Benar berarti memilih yang benar dan tidak memilih yang salah |
+| Menjodohkan | Ditunda | Antarmuka geser di layar HP menyiksa |
+| Isian singkat | Ditunda | Pencocokan teks rawan sengketa |
+
+Tidak ada sistem nilai minus. Penalti untuk jawaban salah membingungkan siswa dan orang tua, dan manfaatnya tidak sepadan.
+
+**Nilai akhir** = (total skor diperoleh / total bobot maksimal) × 100. Satu rumus untuk semua ujian. Guru tidak diberi pengaturan untuk mengubahnya. Yang dihitung hanya soal yang benar benar diterima siswa itu, bukan seluruh soal paket termasuk pengacak.
+
+**Koreksi esai per soal, bukan per siswa.** Guru membuka soal nomor lima lalu melihat 200 jawaban berturut turut. Lebih cepat dan hasilnya lebih konsisten karena standar penilaian tidak bergeser di tengah jalan. Nama siswa disembunyikan saat koreksi untuk mengurangi bias.
+
+Karena yang mengoreksi adalah guru pembuat soalnya sendiri, tidak perlu kolom panduan jawaban di template maupun di aplikasi.
+
+**Rilis nilai.** Nilai tidak muncul otomatis ke siswa. Sebelum dirilis, siswa hanya melihat keterangan bahwa jawaban sudah tersimpan. Tombol rilis dipegang guru atau operator.
+
+### 7.8 Laporan
+
+**Siswa** hanya melihat nilainya sendiri beserta jumlah benar dari total. Peringkat kelas tidak ditampilkan.
+
+**Rekap nilai untuk guru** berupa tabel nama siswa, nilai akhir, jumlah benar, lama pengerjaan, dan penanda kalau ujiannya pernah dibuka kembali, ditambah tombol ekspor.
+
+Bentuk berkas ekspor harus persis mengikuti format impor e-Rapor Kemendikdasmen yang dipakai sekolah. Berkas templatenya belum tersedia dan harus diminta ke sekolah sebelum modul ini dikerjakan.
+
+**Analisis butir soal.**
+
+| Ukuran | Rumus | Tafsiran |
+| --- | --- | --- |
+| Tingkat kesukaran | Jumlah benar dibagi jumlah peserta | >0,70 mudah · 0,30–0,70 sedang · <0,30 sukar |
+| Daya beda | Proporsi benar 27% kelompok atas dikurangi proporsi benar 27% kelompok bawah | ≥0,40 sangat baik · 0,30–0,39 baik · 0,20–0,29 revisi · <0,20 buang |
+| Efektivitas pengecoh | Persentase pemilih tiap opsi | Pengecoh yang dipilih <5% peserta tidak berfungsi |
+
+Daya beda negatif adalah lampu merah. Artinya siswa yang menguasai materi justru lebih banyak salah, dan penyebabnya hampir selalu kunci jawaban salah atau soal ambigu.
+
+**Penyajian.** Jangan tampilkan angka mentah saja, karena guru bukan ahli statistik. Setiap baris soal menampilkan angkanya, labelnya, dan saran tindakannya berdampingan. Urutkan halaman dari soal yang paling bermasalah, bukan dari nomor satu.
+
+**Peringatan kunci salah otomatis.** Segera setelah ujian selesai dan sebelum nilai dirilis, sistem menandai soal yang daya bedanya negatif atau tingkat kesukarannya di bawah 0,15. Guru memeriksa apakah kuncinya salah ketik. Kalau memang salah, kunci diperbaiki lalu nilai dihitung ulang untuk semua siswa sekaligus dengan pencatatan di jejak audit.
+
+**Batas kepercayaan.** Daya beda butuh minimal sekitar 30 peserta. Di bawah itu sembunyikan daya beda dengan keterangan bahwa peserta belum cukup.
+
+**Rekap per bab** berupa tiga kolom yaitu nama bab, jumlah soal, rata rata benar dalam persen. Hanya muncul kalau guru mengisi kolom bab. Kalau kosong, sembunyikan laporannya, jangan tampilkan tabel kosong.
+
+**Untuk esai** cukup rata rata skor dan sebarannya per soal.
+
+Reliabilitas KR-20 dan Cronbach alpha tidak dibangun.
+
+### 7.9 Papan pantau pengumpulan soal
+
+Kebutuhan operator yang menggantikan tagihan lewat WhatsApp. Tabel guru dikali mapel dengan status sudah atau belum setor beserta tenggatnya.
+
+Satu baris per paket. Targetnya adalah jumlah soal ditulis guru yang diisi operator saat membuat paket (sejak 27 September 2026, menggantikan satu angka minimal untuk semua guru). Tenggatnya tetap satu untuk seluruh guru per jenis ujian lewat tabel `periode_setoran`.
+
+### 7.10 Tampilan sekolah
+
+Keputusan pemilik produk 30 September 2026. Aplikasi dijual ke sekolah lain, dan tiap sekolah ingin melihat jati dirinya sendiri. Operator mengaturnya lewat menu Tampilan sekolah, dan pengaturannya hanya berlaku untuk sekolahnya sendiri.
+
+| Yang diatur | Tampil di |
+| --- | --- |
+| Logo | Bilah samping staf, layar masuk, beranda siswa, kartu ujian, daftar hadir |
+| Warna | Semua layar, termasuk layar pengerjaan |
+| Nama aplikasi | Judul layar masuk dan tab browser. Kosong berarti nama sekolah |
+| Sebutan UTS dan UAS | Semua tempat yang menampilkan jenis ujian, misalnya PTS dan PAS |
+| Petunjuk layar masuk | Di bawah kotak isian layar masuk |
+| Tata tertib | Kotak token di beranda siswa, tepat sebelum mulai |
+| Pesan sesudah mengumpulkan | Layar selesai |
+| Catatan kartu ujian | Kaki tiap kartu |
+| Pesan untuk guru | Beranda guru |
+
+Yang sengaja tidak bisa diatur:
+
+- **Isi layar pengerjaan soal.** Layar itu hanya ikut warnanya. Bagian atasnya tetap tiga hal sesuai bagian 11.2, dan tidak ada pesan operator yang sampai ke sana.
+- **Warna bebas.** Operator memilih dari lima warna yaitu biru, biru tua, nila, ungu, dan plum, yang tulisannya sudah diperiksa terbaca. Hijau, merah, kuning, jingga, dan toska tidak ada karena artinya sudah dipakai: hijau tersimpan, merah bahaya dan terlambat, kuning ragu.
+- **Semua tulisan.** Hanya tempat pesan di atas. Mengganti tiap label berarti membongkar puluhan layar, dan membuka jalan merusak kalimat penenang di layar ujian.
+- **Jenis huruf, gambar latar, dan ikon tab.** Huruf harus ikut tersimpan di HP untuk layar ujian, dan gambar latar menambah unduhan ratusan siswa di pagi hari ujian.
+
+Empat pesan yang dibaca siswa menolak kata gagal dan error, sesuai bagian 9.7. Pesan untuk guru tidak.
+
+Logo diperkecil sampai sisi terpanjangnya 256 piksel dan disimpan sebagai WebP, dengan latar transparan tetap transparan. SVG tidak diterima karena bisa berisi kode.
+
+Isian yang dikosongkan kembali ke kalimat bawaan. Sebutan ujian hanya mengganti tulisan. Yang tersimpan tetap UTS dan UAS, dan nama paket yang sudah dibuat tidak ikut berubah.
+
+---
+
+## 8. Skema database
+
+Skema lengkap ada di `skema_database.sql`. Tujuh belas tabel.
+
+### Empat keputusan yang menentukan bentuknya
+
+**Pilihan jawaban disimpan sebagai baris di tabel tersendiri, bukan kolom A sampai E.** Jumlah pilihan jadi bebas, pilihan ganda kompleks tidak butuh struktur tambahan, pengacakan jadi sekadar mengurutkan baris, dan penanda jawaban benar berada di kolom yang bisa tidak diambil saat melayani siswa.
+
+**Jawaban siswa disimpan satu baris per soal, bukan satu gumpalan data per siswa.** Gumpalan membuat analisis butir soal mustahil dan sinkronisasi per perubahan tidak mungkin. Volumenya kecil yaitu 25.000 baris per ujian 500 siswa dan di bawah satu juta baris setahun.
+
+**Nomor sekolah ada di setiap tabel inti sejak hari pertama.** Menambahkannya nanti berarti membongkar setiap permintaan data di seluruh aplikasi.
+
+**Sesi adalah ruang, bukan kelas.** Paket ujian menempel di baris peserta.
+
+### Catatan kolom penting
+
+`peserta_ujian.waktu_selesai` disimpan sebagai titik waktu mutlak, bukan dihitung dari waktu mulai ditambah durasi. Kalau dihitung ulang setiap saat, tambahan waktu dari tombol buka kembali akan hilang.
+
+`peserta_ujian.seed_acak` adalah satu angka yang ditetapkan sekali saat siswa mulai. Dari angka itu urutan soal dan pilihan dihasilkan ulang dengan hasil persis sama, tanpa perlu menyimpan seluruh urutan untuk setiap siswa.
+
+`peserta_ujian.soal_terpilih` adalah daftar soal yang diterima siswa itu, juga ditetapkan sekali saat mulai. Berbeda dengan urutan, daftar ini disimpan, karena penilaian, penerimaan jawaban, dan analisis butir harus tahu persis soal mana yang dia terima. Kosong berarti semua soal paket.
+
+`peserta_ujian.token_sesi` membuat aturan satu sesi aktif per akun bekerja. Server menolak token yang bukan yang terbaru.
+
+`jawaban.versi_lokal` adalah penjaga idempoten. Server hanya menerima nilai yang lebih besar dari yang tersimpan.
+
+`jawaban.pilihan_ids` bertipe `bigint[]`. Untuk pilihan ganda isinya satu angka, untuk pilihan ganda kompleks beberapa. Butuh satu cast kecil di Laravel karena larik PostgreSQL tidak dikenali Eloquent secara bawaan.
+
+`created_at` dan `updated_at` sengaja tetap Bahasa Inggris karena itu konvensi Laravel, bukan data domain.
+
+### Indeks
+
+Hanya dua belas dan itu disengaja, karena setiap indeks memperlambat penulisan sedangkan penulisan justru padat saat ujian berlangsung.
+
+### Yang sengaja tidak ada
+
+Tabel sesi login (Laravel punya sendiri), tabel percobaan masuk (pembatasan laju hidup di cache), tabel riwayat kelas siswa (kelas sudah terikat tahun ajaran), tabel target setoran per guru (targetnya kolom di paket_ujian), tabel nilai terpisah (nilai adalah hasil hitung di baris peserta), dan penghapusan lunak di manapun kecuali status arsip pada soal.
+
+---
+
+## 9. Mesin ujian tahan putus
+
+### 9.1 Penyimpanan di perangkat
+
+IndexedDB, bukan localStorage. localStorage hanya muat sekitar 5 MB, menulis ke dalamnya membuat layar tersendat, dan isinya hanya bisa berupa teks sehingga gambar soal tidak bisa ikut.
+
+Yang disimpan: paket soal beserta gambarnya, jawaban siswa, antrian perubahan yang belum terkirim, waktu selesai, selisih jam, dan token sesi. Paket disimpan dalam urutan acak yang sudah ditetapkan untuk siswa itu.
+
+**Kunci jawaban tidak pernah dikirim ke perangkat.** Siswa bisa membuka penyimpanan browser dalam sepuluh detik. Seluruh penilaian hanya terjadi di server.
+
+### 9.2 Perhitungan waktu
+
+Server menetapkan `waktu_selesai` sebagai titik waktu mutlak lalu mengirimkannya bersama paket soal. Perangkat mencatat selisih antara jam server dan jam perangkat.
+
+Hitung mundur di layar memakai jam perangkat yang sudah dikoreksi selisih itu, jadi mengubah jam HP tidak berpengaruh. Setiap sinkronisasi yang berhasil menghitung ulang selisihnya.
+
+Server menolak jawaban yang stempel waktunya melewati `waktu_selesai`, dengan kelonggaran sekitar satu menit untuk keterlambatan jaringan.
+
+**Waktu tetap berjalan meskipun perangkat mati atau offline.** Kalau hitung mundur ikut berhenti saat offline, siswa bisa mematikan WiFi, mencari jawaban dengan santai, lalu menyalakannya lagi.
+
+### 9.3 Sinkronisasi
+
+Yang dikirim hanya perubahan sejak sinkronisasi terakhir yang berhasil. Setiap perubahan membawa `versi_lokal` yang selalu naik, dan server hanya menerima nomor yang lebih besar dari yang tersimpan. Dengan begitu paket yang terkirim dua kali tetap menghasilkan keadaan yang sama.
+
+Jadwalnya setiap 20 detik dan hanya jalan kalau ada perubahan tertunda. Kalau gagal, percobaan berikutnya diberi jeda 5, 10, 20, lalu 40 detik. Ini penting karena saat jaringan sekolah pulih, 500 perangkat akan mencoba mengirim pada detik yang sama.
+
+### 9.4 Aturan konflik
+
+Perangkat yang menang, kecuali dua hal yang selalu milik server yaitu `waktu_selesai` dan status `dikumpulkan`. Jawaban terbaru pasti berada di perangkat siswa.
+
+Begitu server mencatat status `dikumpulkan`, semua perubahan setelah itu ditolak. Tanpa aturan ini siswa bisa mengumpulkan, keluar, lalu membuka lagi dan mengubah jawaban.
+
+### 9.5 Pemulihan sesi
+
+| Keadaan | Penanganan |
+| --- | --- |
+| Halaman dimuat ulang di perangkat sama | Data ditemukan di IndexedDB dan langsung lanjut. Server tidak dihubungi |
+| Pindah perangkat karena HP rusak | Jawaban terakhir diambil dari server. Yang hilang paling banyak 20 detik terakhir |
+| Data browser terhapus | Sama seperti pindah perangkat |
+
+Untuk dua keadaan terakhir, siswa tidak boleh masuk sendiri. Pengawas harus menekan tombol izinkan masuk ulang.
+
+Kalau siswa memasukkan token lagi di perangkat yang sama, jawaban di perangkat yang belum sempat terkirim tidak dibuang. Untuk tiap soal dipakai yang nomor versinya lebih besar antara salinan di perangkat dan di server.
+
+### 9.6 Saat menekan kumpulkan
+
+Urutannya tidak boleh dibalik. Kirim seluruh jawaban ke server, tunggu konfirmasi berhasil, baru tampilkan layar selesai dan hapus data lokal.
+
+Kalau pengiriman gagal, yang muncul bukan pesan kesalahan melainkan keterangan bahwa jawaban sudah aman tersimpan dan sedang dikirim, dengan tombol coba lagi.
+
+### 9.7 Yang terlihat di layar
+
+Siswa hanya melihat satu titik kecil di pojok. Hijau berarti tersimpan dan sudah terkirim, kuning berarti menunggu giliran kirim. **Kata gagal dan kata error tidak boleh muncul di layar siswa selama ujian.**
+
+Pengawas melihat daftar siswa dengan empat status yaitu belum masuk, sedang mengerjakan, terputus lebih dari dua menit, dan selesai, ditambah jumlah soal terjawab.
+
+---
+
+## 10. Spesifikasi API
+
+Hanya tujuh alamat. Semuanya untuk mesin ujian dan pengawas.
+
+| Alamat | Fungsi |
+| --- | --- |
+| `POST /api/ujian/mulai` | Memeriksa token ruangan, jadwal, dan kepesertaan. Menerbitkan token sesi lalu mengirim paket soal. Alamat yang sama menangani masuk ulang tanpa menghitung ulang waktu selesai |
+| `POST /api/ujian/sinkron` | Menerima perubahan sejak sinkronisasi terakhir yang berhasil |
+| `POST /api/ujian/kumpulkan` | Menerima sisa perubahan, menutup pengerjaan, menghitung skor pilihan ganda. Wajib idempoten |
+| `GET /api/pengawas/sesi/{id}/pantau` | Papan pantau ruangan. Satu query agregat, dipanggil tiap 30 detik |
+| `POST /api/pengawas/peserta/{id}/izinkan-masuk-ulang` | Mengosongkan token sesi dan menandai hadir sehingga perangkat yang dipegang siswa boleh mulai. Dipakai juga sebagai Tandai hadir untuk siswa yang terlambat |
+| `POST /api/pengawas/peserta/{id}/buka-kembali` | Menerima alasan dan tambahan menit |
+| `POST /api/pengawas/peserta/{id}/kumpulkan` | Mengumpulkan atas nama siswa dan menilai jawaban yang sudah tersimpan di server. Wajib idempoten |
+
+Gambar soal tidak butuh alamat API. Gambar disajikan sebagai berkas biasa dengan nama acak yang tidak bisa ditebak.
+
+### 10.1 Cara perangkat membuktikan dirinya
+
+Identitas siswa dipegang sesi Laravel, tetapi identitas saja tidak cukup karena aturan satu perangkat aktif butuh sesuatu yang bisa dimatikan sepihak oleh server.
+
+Saat menekan mulai, server menerbitkan `token_sesi` dan perangkat mengirimkannya di header pada setiap permintaan berikutnya. Kalau siswa masuk dari perangkat lain, token baru diterbitkan dan token lama langsung tidak berlaku.
+
+### 10.2 Bentuk paket soal
+
+```json
+{
+  "peserta_id": 812,
+  "waktu_server": "2026-12-08T02:00:00Z",
+  "waktu_selesai": "2026-12-08T03:30:00Z",
+  "soal": [
+    {
+      "id": 4471,
+      "jenis": "pg",
+      "teks": "Jenis huruf yang memiliki kait di ujung batangnya disebut",
+      "gambar": null,
+      "bobot": 1,
+      "pilihan": [
+        { "id": 20113, "teks": "Script" },
+        { "id": 20110, "teks": "Serif" },
+        { "id": 20111, "teks": "Sans serif" }
+      ]
+    }
+  ],
+  "jawaban": [
+    { "soal_id": 4471, "pilihan_ids": [20110], "teks": null, "ragu": false, "versi_lokal": 7 }
+  ]
+}
+```
+
+`jawaban` berisi jawaban siswa itu sendiri yang sudah tersimpan di server, kosong saat mulai pertama kali. Isinya dipakai perangkat baru untuk melanjutkan, termasuk nomor versinya. Kalau perangkat baru mulai lagi dari versi satu, server akan mengabaikan setiap jawaban yang diganti di sana karena dianggap kalah baru. Skor tiap jawaban tidak pernah ikut karena membocorkan benar atau salahnya.
+
+Tiga hal yang mengikat bentuk ini. Tidak ada penanda jawaban benar di manapun, termasuk tidak ada urutan yang bisa dipakai menebak. Urutan soal dan pilihan sudah diacak di server sehingga perangkat tidak perlu tahu aturan pengacakan. Nomor id pilihan tetap nomor aslinya supaya jawaban yang dikirim balik bisa diperiksa keabsahannya.
+
+Responsnya dikompres gzip.
+
+### 10.3 Bentuk sinkronisasi
+
+Permintaan:
+
+```json
+{
+  "perubahan": [
+    { "soal_id": 4471, "pilihan_ids": [20113], "ragu": false, "versi_lokal": 7 },
+    { "soal_id": 4490, "teks": "Vektor tersusun dari jalur...", "ragu": true, "versi_lokal": 3 }
+  ]
+}
+```
+
+Balasan:
+
+```json
+{
+  "waktu_server": "2026-12-08T02:14:20Z",
+  "waktu_selesai": "2026-12-08T03:45:00Z",
+  "status": "mengerjakan",
+  "diterima": [4471, 4490]
+}
+```
+
+Waktu server dipakai perangkat untuk menghitung ulang selisih jam. Waktu selesai selalu ikut dikirim supaya perpanjangan waktu dari pengawas terbawa sendiri tanpa alamat tersendiri. Daftar diterima dipakai perangkat untuk mengosongkan antriannya.
+
+### 10.4 Kode penolakan
+
+`token_salah` · `sesi_belum_dibuka` · `di_luar_jadwal` · `bukan_peserta` · `belum_hadir` · `sesi_pindah` · `sudah_dikumpulkan` · `waktu_habis`
+
+Perangkat yang memetakan kode ke kalimat, bukan server, karena kalimat untuk siswa harus menenangkan sedangkan kode harus tepat. Untuk `sesi_pindah`, `waktu_habis`, dan `sudah_dikumpulkan` perangkat berhenti dengan layar khusus. Untuk lima sisanya jawaban tetap aman di perangkat dan siswa diarahkan memanggil pengawas.
+
+### 10.5 Pemeriksaan wajib
+
+Satu middleware memuat baris peserta berdasarkan siswa yang sedang masuk lalu memeriksa kepemilikan, token sesi, status, dan waktu. Semua alamat ujian melewatinya tanpa kecuali, dan tidak ada pemeriksaan yang ditulis ulang di dalam controller.
+
+Pembatasan laju untuk `sinkron` adalah sepuluh permintaan per menit per peserta.
+
+---
+
+## 11. Rancangan tampilan
+
+### 11.1 Prinsip
+
+Satu layar satu tugas utama. Halaman utama tiap peran menjawab satu pertanyaan saja yaitu apa yang harus saya kerjakan sekarang. Bukan menampilkan kartu statistik.
+
+Bahasa Indonesia penuh tanpa istilah teknis. Bukan sinkronisasi tapi tersimpan. Bukan submit tapi kumpulkan. Bukan login tapi masuk.
+
+Ukuran huruf minimal 16 piksel, karena di bawah itu browser HP memperbesar sendiri saat mengetik dan tata letak langsung kacau.
+
+### 11.2 Layar pengerjaan siswa
+
+Satu soal per layar, bukan gulir panjang berisi semua soal. Di layar enam inci, daftar panjang membuat siswa kehilangan posisi dan tidak sadar ada soal terlewat.
+
+Bagian atas menempel dan berisi tiga hal saja yaitu nomor soal keberapa dari berapa, sisa waktu, dan titik kecil status tersimpan. Bagian bawah menempel berisi tombol sebelumnya, tandai ragu, dan berikutnya.
+
+Pilihan jawaban dibuat sebagai tombol selebar layar dengan tinggi minimal 44 piksel, bukan lingkaran kecil di samping teks. Seluruh baris bisa ditekan.
+
+Gambar soal harus bisa diketuk untuk diperbesar. Ini wajib untuk jurusan DKV.
+
+Papan nomor soal dibuka lewat satu tombol dan muncul sebagai lembar yang naik dari bawah, dengan tiga warna yaitu terisi, kosong, dan ditandai ragu.
+
+### 11.3 Empat kesalahan yang harus dihindari
+
+1. Tombol kumpulkan dekat tombol berikutnya. Taruh di papan nomor soal dan di akhir soal terakhir saja, selalu lewat konfirmasi yang menyebut berapa soal belum terjawab
+2. Hitung mundur berkedip merah di menit terakhir. Cukup berubah warna sekali di lima menit terakhir tanpa animasi
+3. Konfirmasi setiap pindah soal. Siswa pindah soal ratusan kali
+4. Mematikan tombol kembali browser secara agresif. Tangani dengan benar yaitu tombol kembali memindahkan ke soal sebelumnya
+
+### 11.4 Layar pengawas
+
+Pengawas sampai di halaman ini lewat link dari operator, tanpa menu dan tanpa kata sandi. Satu halaman. Sebelum sesi dibuka, bagian atasnya daftar hadir dengan semua nama tercentang. Sesudah dibuka, bagian atas menampilkan token dalam ukuran sangat besar supaya bisa dibaca sambil menulis di papan. Siswa yang belum ditandai hadir berlencana Tidak hadir dengan satu tombol Tandai hadir.
+
+Pengawas dan operator bisa mencetak daftar hadir ruang untuk ditandatangani siswa dan pengawas, keputusan pemilik produk 30 September 2026. Isinya kop sekolah dan sesi, tabel peserta berkolom Nomor, Username, Nama, Kelas, Tanda tangan zig-zag, dan Keterangan, lalu jumlah hadir dan tanda tangan pengawas. Judul Username adalah permintaan pemilik produk dan sengaja menjadi pengecualian dari aturan bahasa di bagian 11.1. Isinya username siswa, yaitu yang diketik saat masuk. Dicetak sebelum sesi dibuka, kolom kehadirannya kosong untuk diisi tangan. Dicetak sesudahnya, siswa yang tidak dicentang sudah tertulis Tidak hadir dan jumlah hadirnya terisi dari aplikasi.
+
+Di bawahnya daftar siswa dengan yang bermasalah otomatis naik ke atas. Tiap baris berisi nama, status berwarna, dan jumlah jawaban tersimpan dibanding jumlah soal miliknya. Tombol aksi hanya muncul di baris yang membutuhkannya, yaitu izinkan masuk ulang, kumpulkan sekarang, dan buka kembali.
+
+Operator punya satu halaman tambahan untuk mencari siswa lewat nama atau NISN di semua ruang, dengan baris dan tombol yang sama. Siswa yang datang ke meja panitia tidak perlu ditanya duduk di ruang mana. Halaman ini dan seluruh tombolnya tidak ikut terkunci ketika masa berlangganan sekolah habis.
+
+Beranda pengawasan operator hanya berisi ruang yang ujian hari ini, semua ruang, dan tiap ruang langsung menyebut berapa siswanya terputus, belum masuk, mengerjakan, dan selesai. Dari sana operator membuka papan gabungan berisi semua siswa hari ini dari semua ruang, dengan baris dan tombol yang sama, penyaring per ruang, dan kotak cari. Keduanya menyegar sendiri tiap 30 detik. Pengawas tetap hanya melihat ruangnya sendiri. Siswa di ruang yang belum dibuka disebut belum masuk, bukan tidak hadir, karena daftar hadirnya belum diisi.
+
+### 11.5 Layar guru
+
+Halaman utamanya daftar pekerjaan, bukan statistik. Contohnya "soal UTS Matematika X belum dikumpulkan, batas 5 Oktober" dan "esai UAS DKV XII menunggu koreksi, 112 jawaban". Paket ujian dan hasil dicapai lewat menu. Di sampingnya kalender bulanan yang menandai batas pengumpulan soal dan jadwal ujian paket guru itu, keputusan pemilik produk 3 Oktober 2026 menggantikan dua pintu yang dulu mengulang menu.
+
+Layar koreksi esai dirancang untuk kecepatan. Soal menempel di atas, jawaban siswa muncul satu per satu dengan satu kotak skor dan tombol berikutnya, dan nama siswa tersembunyi.
+
+### 11.6 Layar operator
+
+Berandanya menjawab dua hal sekaligus. Persiapan sekolah yang belum selesai, dan pekerjaan yang sedang menunggu yaitu paket yang perlu diperiksa, tenggat pengumpulan soal, dan sesi yang sudah terjadwal. Selama persiapan belum beres, persiapan yang mendapat tombol utama.
+
+Menunya panjang karena operator memegang pekerjaan dua peran, jadi wajib dipilah menjadi ujian, data induk, dan orang.
+
+Tampilan sekolah duduk di paling bawah kelompok data induk, karena biasanya hanya dibuka sekali saat sekolah mulai berlangganan. Kalau menunya terpotong di layar laptop, butir inilah yang tertutup, bukan butir yang dipakai tiap minggu.
+
+---
+
+## 12. Keamanan
+
+Satu kalimat mengikat seluruh rancangan keamanan: **semua keputusan yang menentukan nilai terjadi di server, dan perangkat siswa hanya menampilkan soal serta mencatat pilihan.**
+
+| Ancaman | Penangkal |
+| --- | --- |
+| Soal bocor sebelum ujian, hampir selalu oleh orang dalam | Paket terkunci tidak bisa dibaca siapapun termasuk pembuatnya sampai waktu mulai. Setiap percobaan melihat tercatat |
+| Siswa melihat kunci di penyimpanan browser | Kunci tidak pernah dikirim ke perangkat. Urutan pilihan wajib teracak agar tidak membocorkan pola |
+| Satu akun dikerjakan dua orang | Token ruangan dari pengawas, satu sesi aktif per akun, percobaan masuk kedua langsung muncul di layar pengawas |
+| Siswa membuka aplikasi lain di HP | Hanya bisa dicatat dan ditampilkan ke pengawas. Tidak ada hukuman otomatis karena telepon masuk memicu kejadian yang sama |
+| Memalsukan jawaban lewat alat pengembang | Server menolak jawaban untuk soal yang tidak ada di paket siswa itu |
+| Mengakses data siswa lain lewat alamat API | Kepemilikan diperiksa di setiap permintaan tanpa pengecualian. Menyembunyikan nomor id bukan penangkal |
+| Akun guru dibobol | Pembatasan hak per mapel. Satu akun guru bobol tidak berarti seluruh soal sekolah bobol |
+| Percobaan kata sandi berulang | Jeda yang makin panjang, bukan pembekuan akun |
+| Unggahan berkas berbahaya | Jenis berkas diperiksa dari isinya, nama diganti sistem, gambar diproses ulang, disimpan di tempat yang tidak bisa dijalankan |
+| Kode berbahaya di teks soal atau jawaban esai | Semua teks ditampilkan sebagai teks murni. Layar paling berisiko adalah layar koreksi guru |
+| Kehilangan data | Cadangan harian ditambah cadangan sebelum tiap hari ujian, terenkripsi, disimpan di penyedia berbeda, diuji pulih sekali setahun |
+| Token ruang ditebak dari rumah | Pintu token dibatasi sepuluh percobaan per menit per akun, bukan per IP, karena satu sekolah keluar lewat satu IP |
+| Akun yang dimatikan masih memegang sesi | Setiap permintaan memeriksa akun dan sekolahnya masih aktif. Yang tidak aktif langsung dikeluarkan |
+| Operator sekolah lain menebak nomor di alamat | Kepemilikan diperiksa di setiap controller, dan satu tes menembak setiap alamat berparameter dengan data sekolah tetangga |
+| Layar staf dibingkai situs lain untuk menjebak klik | Tajuk yang melarang pembingkaian, dan alamat halaman tidak dikirim ke situs lain lewat Referer |
+| Isian berbentuk rumus di berkas Excel unduhan | Teks yang diawali tanda sama dengan ditulis sebagai teks, bukan rumus |
+| Server dipasang dengan setelan pengembangan | Skrip pemasangan menolak jalan kalau APP_ENV bukan production atau APP_DEBUG menyala. Data awal berkata sandi contoh menolak jalan di server |
+
+Cadangan yang belum pernah diuji pemulihannya secara praktis sama dengan tidak punya cadangan. Kunci aplikasi dan kata sandi cadangan disimpan di luar server, karena tanpa keduanya cadangan tidak bisa dibuka.
+
+### Jejak audit
+
+Empat hal saja yang dicatat permanen. Mencatat semuanya membuat catatan tidak terbaca saat benar benar dibutuhkan.
+
+1. Siapa mengakses isi paket soal terkunci
+2. Siapa membuka kembali ujian siswa
+3. Siapa mengubah nilai yang sudah dirilis
+4. Siapa masuk dari perangkat berbeda saat ujian berlangsung
+
+---
+
+## 13. Yang sengaja tidak dibangun
+
+**Pengenalan wajah dan perekaman kamera siswa.** Mahal, membebani perangkat, menyangkut data biometrik anak di bawah umur yang butuh persetujuan orang tua, dan tetap bisa diakali cukup dengan HP kedua di pangkuan.
+
+**Aplikasi pengunci layar khusus.** Harus dipasang di setiap HP siswa, tidak bekerja seragam di semua merek Android, dan tidak menyelesaikan masalah HP kedua.
+
+**Enkripsi rumit di sisi perangkat.** Perangkat dikuasai siswa, jadi apapun yang dikunci di sana kuncinya juga ada di sana.
+
+**Mode hybrid cloud dan server lokal.** Berarti membangun dua sistem lalu menyinkronkan keduanya dua arah.
+
+**Soal menjodohkan dan isian singkat.** Ditunda.
+
+**Template Word.** Ditunda sampai sistem inti berjalan. Pembacaan Word rapuh karena penomoran otomatis membuat nomor soal tidak ada di dalam teks, dan guru memakai tabel, kotak teks, gambar mengambang, serta campuran huruf.
+
+**Peringkat siswa antar kelas.** Secara teknis mudah tetapi dampaknya di sekolah biasanya negatif.
+
+**Reliabilitas KR-20 dan Cronbach alpha.**
+
+---
+
+## 14. Tahapan pengerjaan
+
+| Tahap | Isi | Perkiraan |
+| --- | --- | --- |
+| 0 | Kerangka Laravel, seluruh migrasi sekaligus, autentikasi empat peran, impor siswa dari Excel, kelas dan mapel dan pengampu | 2 minggu |
+| 1 | Menulis soal PG dan esai di dalam paket, unggah template dengan pratinjau, unggah gambar | 2 minggu |
+| 2 | Perakitan paket, alur persetujuan operator, penjadwalan sesi ruang, penempatan peserta, papan pantau setoran | 1 minggu |
+| 3 | Mesin ujian: layar siswa, IndexedDB, sinkronisasi, waktu, papan pantau pengawas, buka kembali | 3 minggu |
+| 4 | Koreksi otomatis, koreksi esai, rilis nilai, rekap dan ekspor, analisis butir soal | 1 minggu |
+| 5 | Uji coba satu kelas lalu serentak seratus siswa, pelatihan pengawas | 1 minggu |
+
+Migrasi ditulis sekaligus di tahap nol, tidak sepotong sepotong menyusul, karena mengubah skema setelah ada data jauh lebih mahal.
+
+Tahap satu punya nilai tersendiri. Begitu selesai, guru sudah bisa menulis soal sungguhan sementara sisanya dibangun. Itu memotong jalur kritis paling berbahaya yaitu menunggu guru mengumpulkan soal di minggu terakhir.
+
+### Kriteria selesai tiap tahap
+
+**Tahap 0 selesai kalau:** operator bisa membuat tahun ajaran, mengimpor satu berkas Excel berisi 30 siswa, mencetak kartu ujian, dan keempat peran bisa masuk ke halaman kosongnya masing masing. Seluruh tabel di `skema_database.sql` sudah ada di database lewat migrasi.
+
+**Tahap 1 selesai kalau:** seorang guru bisa mengunggah template berisi 50 soal sungguhan beserta gambarnya, memperbaiki dua kesalahan di layar pratinjau, menyimpan, lalu menemukan soal itu lewat penyaring bab.
+
+**Tahap 2 selesai kalau:** guru merakit paket 40 soal secara otomatis berdasarkan aturan bab, operator menyetujui dan mengunci, lalu menjadwalkan satu sesi ruang berisi 30 siswa dari dua kelas berbeda.
+
+**Tahap 3 selesai kalau:** 30 siswa bisa mengerjakan ujian sampai selesai, jaringan dimatikan di tengah selama lima menit tanpa ada jawaban yang hilang, satu HP dimatikan lalu dinyalakan dan melanjutkan dari jawaban terakhir dengan sisa waktu yang benar, dan pengawas berhasil membuka kembali ujian satu siswa.
+
+**Tahap 4 selesai kalau:** nilai pilihan ganda keluar otomatis, guru mengoreksi seluruh esai satu soal dalam satu layar, nilai dirilis, dan berkas ekspor berhasil diimpor ke e-Rapor tanpa penyuntingan manual.
+
+**Tahap 5 selesai kalau:** uji coba serentak seratus siswa berjalan tanpa siswa yang kehilangan jawaban, dan pengawas bisa menjalankan sesinya hanya berbekal satu lembar panduan.
+
+### Empat aturan selama pengerjaan
+
+1. Jangan pindah ke tahap berikutnya sebelum tahap sekarang jalan dari ujung ke ujung
+2. Pakai data nyata sejak tahap satu. Data karangan menyembunyikan hampir semua masalah
+3. Jangan menambah fitur di luar dokumen ini sampai tahap lima selesai. Catat idenya, kerjakan nanti
+4. Tanggal uji coba adalah tanggal mati di kalender. Kalau pengerjaan molor, yang dipotong adalah fitur bukan uji coba
+
+Di tahap tiga, uji di HP murah bukan di HP sendiri. Android kelas bawah dengan RAM 2 GB dan Chrome versi lama adalah patokan yang sebenarnya.
+
+### Risiko terbesar
+
+Risiko terbesar bukan teknis melainkan guru tidak mengumpulkan soal tepat waktu. Tetapkan tenggat pengumpulan dua minggu sebelum ujian, bukan satu minggu.
+
+Risiko kedua adalah pengerjaan sendirian sambil mengajar. Sepuluh minggu di atas hanya berlaku kalau tidak ada minggu yang hilang karena kegiatan sekolah. Sediakan cadangan dua minggu.
+
+---
+
+## 15. Lampiran: bentuk template Excel
+
+Tiga berkas terpisah, satu lembar per berkas, petunjuk enam baris di bagian atas lembar yang sama, satu baris contoh berwarna abu abu, lalu baris kosong berwarna kuning.
+
+Kolom berwarna biru muda di sebelah kanan boleh dikosongkan, dan berkasnya tetap sah.
+
+**Template pilihan ganda**
+
+`NO` · `SOAL` · `PILIHAN A` · `PILIHAN B` · `PILIHAN C` · `PILIHAN D` · `PILIHAN E` · `KUNCI` · `GAMBAR (boleh kosong)` · `MATERI (boleh kosong)` · `LEVEL (boleh kosong)` · `CERITA (boleh kosong)`
+
+Kolom KUNCI memakai daftar pilihan A sampai E. Kolom LEVEL memakai daftar Pengetahuan, Aplikasi, Penalaran. Baris yang kolom CERITA-nya sama persis jadi satu kelompok soal cerita.
+
+**Template pilihan ganda kompleks**
+
+Kolom sama, tetapi KUNCI diisi beberapa huruf dipisah koma, contoh `A,C,E`.
+
+**Template esai**
+
+`NO` · `SOAL` · `SKOR MAKSIMAL` · `GAMBAR (boleh kosong)` · `MATERI (boleh kosong)` · `LEVEL (boleh kosong)` · `CERITA (boleh kosong)`
+
+Tidak ada kolom kunci jawaban maupun pembahasan, karena esai dinilai guru pembuat soal setelah ujian.
+
+**Template siswa**
+
+Satu berkas untuk seluruh sekolah, dengan bentuk petunjuk, contoh, dan warna yang sama.
+
+`NO` · `NISN` · `NAMA` · `KELAS` · `JURUSAN (boleh kosong)`
+
+Sejak 3 Oktober 2026 hanya lima kolom, supaya TU atau operator Dapodik bisa mengisinya tanpa penjelasan. Kolom KELAS menawarkan daftar kelas tahun ajaran aktif sekolah itu, jadi templatenya dibuat ulang setiap diunduh. Daftarnya hanya saran. Kelas yang belum ada ikut dibuat saat impor, dan jenjangnya dibaca dari awal nama kelas, misalnya X TKJ 1, XI DKV 2, atau 7A. Kelas baru yang namanya tidak diawali jenjang ditolak di barisnya. JURUSAN cukup ditulis di salah satu baris kelas itu, dan untuk kelas lama hanya mengisi jurusan yang masih kosong. Kolom NISN berformat teks supaya nol di depan tidak hilang. NISN yang sudah terdaftar dilewati dan ditandai di layar periksa, sehingga berkas yang sama boleh diunggah ulang. Username dan kata sandi dibuat sistem.
+
+**Template guru**
+
+Satu berkas untuk seluruh sekolah, dengan bentuk petunjuk, contoh, dan warna yang sama.
+
+`NO` · `NIP (boleh kosong)` · `NAMA`
+
+Keputusan pemilik produk 3 Oktober 2026. Mapel dan kelas tidak ditanyakan, karena guru memilihnya sendiri saat membuat paket. NIP boleh kosong untuk guru honorer. NIP yang sudah terdaftar dilewati, jadi berkas yang sama boleh diunggah ulang. Guru tanpa NIP tidak bisa dikenali ulang, jadi nama yang sama persis dengan guru yang sudah ada ditandai di layar periksa. Username dan kata sandi dibuat sistem dan terbaca di tabel akun guru.
+
+**Yang tidak ada di dalam berkas soal**
+
+Nama guru, mata pelajaran, dan kelas tidak ditulis di template. Itu data satu berkas bukan data per soal, jadi ditanyakan aplikasi lewat pilihan dropdown saat mengunggah. Guru tidak perlu mengetiknya sama sekali.
+
+---
+
+## 16. Yang masih terbuka
+
+- [ ] Berkas template impor nilai e-Rapor dari sekolah, untuk menyamakan bentuk ekspor
+- [ ] Satu guru menyiapkan 50 soal sungguhan lengkap dengan gambar sebagai data uji
+- [ ] Pendaftaran VPS dan domain. Jenis VPS sudah diputuskan di bagian 5.2, tinggal memilih penyedia yang memenuhi tiga syaratnya
+- [ ] Uji beban 2.500 perangkat di server sebelum sekolah pertama masuk, lihat README bagian Uji beban
+- [ ] Batas maksimal tambahan waktu pada tombol buka kembali, usulan 30 menit

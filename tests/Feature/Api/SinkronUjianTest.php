@@ -1,0 +1,190 @@
+<?php
+
+namespace Tests\Feature\Api;
+
+use App\Models\Jawaban;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\Concerns\MembuatSesiUjian;
+use Tests\TestCase;
+
+// Sinkronisasi harus tahan dikirim dua kali, tahan urutan terbalik, dan tahan
+// perangkat yang mencoba menyelundupkan soal yang bukan miliknya.
+class SinkronUjianTest extends TestCase
+{
+    use MembuatSesiUjian;
+    use RefreshDatabase;
+
+    private string $tokenSesi;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->siapkanSesi();
+        $this->tokenSesi = $this->mulaiUjian()['token_sesi'];
+    }
+
+    public function test_perubahan_tersimpan_dan_nomornya_dikembalikan(): void
+    {
+        $soal = $this->soalPaket[0];
+
+        $balasan = $this->kirimSinkron($this->tokenSesi, [
+            [
+                'soal_id' => $soal->id,
+                'pilihan_ids' => [$this->pilihanBenar($soal)],
+                'ragu' => false,
+                'versi_lokal' => 1,
+            ],
+        ]);
+
+        $balasan->assertOk()
+            ->assertJsonPath('diterima', [$soal->id])
+            ->assertJsonPath('status', 'mengerjakan');
+
+        $this->assertNotEmpty($balasan->json('waktu_server'));
+        $this->assertNotEmpty($balasan->json('waktu_selesai'));
+
+        $jawaban = Jawaban::where('soal_id', $soal->id)->firstOrFail();
+
+        $this->assertSame([$this->pilihanBenar($soal)], $jawaban->pilihan_ids);
+        $this->assertSame(1, $jawaban->versi_lokal);
+        $this->assertNull($jawaban->skor, 'Penilaian hanya terjadi saat mengumpulkan.');
+    }
+
+    // Perangkat menyimpan jawaban per soal, jadi kiriman sah tidak pernah
+    // memuat satu soal dua kali. Kiriman buatan yang mengulang satu soal
+    // ratusan kali tidak boleh melipatgandakan kerja database.
+    public function test_soal_yang_diulang_dalam_satu_kiriman_hanya_ditulis_sekali(): void
+    {
+        $soal = $this->soalPaket[0];
+        $perubahan = array_map(fn (int $versi) => [
+            'soal_id' => $soal->id,
+            'pilihan_ids' => [$this->pilihanBenar($soal)],
+            'versi_lokal' => $versi,
+        ], range(1, 100));
+
+        $query = 0;
+        DB::listen(function () use (&$query) {
+            $query++;
+        });
+
+        $this->kirimSinkron($this->tokenSesi, $perubahan)->assertOk();
+
+        $this->assertLessThan(40, $query);
+        $this->assertSame(100, Jawaban::where('soal_id', $soal->id)->value('versi_lokal'));
+    }
+
+    // Dialihkan ke halaman masuk berarti fetch di HP menerima 200 berisi HTML,
+    // dan mesin bisa mengira kirimannya diterima. Jadi alamat JSON dibalas 401
+    // dan jawabannya tetap menunggu di perangkat.
+    public function test_siswa_yang_dimatikan_di_tengah_ujian_dibalas_tanpa_dialihkan(): void
+    {
+        $this->siswa->update(['aktif' => false]);
+
+        $this->kirimSinkron($this->tokenSesi, [])->assertStatus(401);
+    }
+
+    public function test_kiriman_yang_sama_dua_kali_menghasilkan_keadaan_yang_sama(): void
+    {
+        $soal = $this->soalPaket[0];
+        $perubahan = [[
+            'soal_id' => $soal->id,
+            'pilihan_ids' => [$this->pilihanBenar($soal)],
+            'ragu' => false,
+            'versi_lokal' => 3,
+        ]];
+
+        $this->kirimSinkron($this->tokenSesi, $perubahan)->assertOk();
+        $this->kirimSinkron($this->tokenSesi, $perubahan)->assertOk();
+
+        $this->assertSame(1, Jawaban::count());
+        $this->assertSame(3, Jawaban::first()->versi_lokal);
+    }
+
+    public function test_versi_lokal_yang_lebih_kecil_diabaikan(): void
+    {
+        $soal = $this->soalPaket[0];
+        $benar = $this->pilihanBenar($soal);
+        $salah = $this->pilihanSalah($soal);
+
+        $this->kirimSinkron($this->tokenSesi, [
+            ['soal_id' => $soal->id, 'pilihan_ids' => [$benar], 'ragu' => false, 'versi_lokal' => 5],
+        ]);
+
+        $balasan = $this->kirimSinkron($this->tokenSesi, [
+            ['soal_id' => $soal->id, 'pilihan_ids' => [$salah], 'ragu' => true, 'versi_lokal' => 2],
+        ]);
+
+        $balasan->assertOk()->assertJsonPath('diterima', [$soal->id]);
+
+        $jawaban = Jawaban::firstOrFail();
+
+        $this->assertSame([$benar], $jawaban->pilihan_ids, 'Kiriman lama tidak boleh menimpa yang baru.');
+        $this->assertSame(5, $jawaban->versi_lokal);
+    }
+
+    public function test_soal_di_luar_paket_siswa_ditolak(): void
+    {
+        [$asing] = $this->isiBankSoal(1, 'Bukan Paket Ini');
+
+        $balasan = $this->kirimSinkron($this->tokenSesi, [
+            ['soal_id' => $asing->id, 'pilihan_ids' => [], 'ragu' => false, 'versi_lokal' => 1],
+        ]);
+
+        $balasan->assertOk()->assertJsonPath('diterima', []);
+
+        $this->assertSame(0, Jawaban::count());
+    }
+
+    public function test_pilihan_yang_bukan_milik_soal_itu_dibuang(): void
+    {
+        $soal = $this->soalPaket[0];
+        $asing = $this->pilihanBenar($this->soalPaket[1]);
+
+        $this->kirimSinkron($this->tokenSesi, [
+            ['soal_id' => $soal->id, 'pilihan_ids' => [$asing], 'ragu' => false, 'versi_lokal' => 1],
+        ])->assertOk();
+
+        $this->assertSame([], Jawaban::firstOrFail()->pilihan_ids);
+    }
+
+    public function test_jawaban_esai_tersimpan_sebagai_teks(): void
+    {
+        $esai = $this->soalPaket[0];
+        $esai->update(['jenis' => 'esai']);
+        $esai->pilihan()->delete();
+
+        $this->kirimSinkron($this->tokenSesi, [
+            ['soal_id' => $esai->id, 'teks' => 'Karena sisi sisinya sama panjang.', 'ragu' => true, 'versi_lokal' => 1],
+        ])->assertOk();
+
+        $jawaban = Jawaban::firstOrFail();
+
+        $this->assertSame('Karena sisi sisinya sama panjang.', $jawaban->teks);
+        $this->assertTrue($jawaban->ragu);
+    }
+
+    public function test_sinkron_ditolak_setelah_waktu_habis(): void
+    {
+        $this->peserta->update(['waktu_selesai' => now()->subMinutes(5)]);
+
+        $this->kirimSinkron($this->tokenSesi, [])
+            ->assertStatus(422)
+            ->assertJson(['kode' => 'waktu_habis']);
+    }
+
+    public function test_kelonggaran_satu_menit_diberikan_untuk_keterlambatan_jaringan(): void
+    {
+        $this->peserta->update(['waktu_selesai' => now()->subSeconds(30)]);
+
+        $this->kirimSinkron($this->tokenSesi, [])->assertOk();
+    }
+
+    public function test_tanpa_token_sesi_ditolak(): void
+    {
+        $this->actingAs($this->siswa)
+            ->postJson('/api/ujian/sinkron', ['perubahan' => []])
+            ->assertStatus(422)
+            ->assertJson(['kode' => 'token_salah']);
+    }
+}

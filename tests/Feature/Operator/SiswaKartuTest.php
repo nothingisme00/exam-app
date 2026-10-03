@@ -1,0 +1,192 @@
+<?php
+
+namespace Tests\Feature\Operator;
+
+use App\Enums\Peran;
+use App\Models\Kelas;
+use App\Models\Pengguna;
+use App\Models\TahunAjaran;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Inertia\Testing\AssertableInertia;
+use Tests\Concerns\MembuatAkun;
+use Tests\TestCase;
+
+class SiswaKartuTest extends TestCase
+{
+    use MembuatAkun;
+    use RefreshDatabase;
+
+    public function test_siswa_baru_mendapat_kata_sandi_acak_yang_bisa_dicetak(): void
+    {
+        [$admin, $kelas] = $this->dataAwal();
+
+        $this->actingAs($admin)->post('/operator/siswa', [
+            'nama' => 'Siti Rahma',
+            'nomor_induk' => '0051234567',
+            'kelas_id' => $kelas->id,
+            'nomor_absen' => 1,
+        ])->assertSessionHas('berhasil');
+
+        $siswa = Pengguna::where('nomor_induk', '0051234567')->first();
+
+        $this->assertSame(Peran::Siswa, $siswa->peran);
+        $this->assertNotNull($siswa->kata_sandi_kartu);
+        $this->assertTrue(Hash::check($siswa->kata_sandi_kartu, $siswa->kata_sandi));
+        $this->assertDatabaseHas('anggota_kelas', [
+            'kelas_id' => $kelas->id,
+            'siswa_id' => $siswa->id,
+            'nomor_absen' => 1,
+        ]);
+    }
+
+    public function test_nisn_yang_sudah_terpakai_ditolak(): void
+    {
+        [$admin, $kelas] = $this->dataAwal();
+        $isian = ['nama' => 'Siti Rahma', 'nomor_induk' => '0051234567', 'kelas_id' => $kelas->id];
+
+        $this->actingAs($admin)->post('/operator/siswa', $isian);
+
+        $this->actingAs($admin)
+            ->post('/operator/siswa', [...$isian, 'nama' => 'Siti Rahmah'])
+            ->assertSessionHasErrors('nomor_induk');
+
+        $this->assertSame(1, Pengguna::where('peran', Peran::Siswa)->count());
+    }
+
+    public function test_daftar_siswa_urut_menurut_nomor_absen(): void
+    {
+        [$admin, $kelas] = $this->dataAwal();
+
+        $this->actingAs($admin)->post('/operator/siswa', [
+            'nama' => 'Yusuf Maulana', 'nomor_induk' => '0052', 'kelas_id' => $kelas->id, 'nomor_absen' => 2,
+        ]);
+
+        $this->actingAs($admin)->post('/operator/siswa', [
+            'nama' => 'Ahmad Fauzi', 'nomor_induk' => '0051', 'kelas_id' => $kelas->id, 'nomor_absen' => 1,
+        ]);
+
+        $this->actingAs($admin)->get('/operator/siswa')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->component('Operator/Siswa')
+                ->has('siswa', 2)
+                ->where('siswa.0.nama', 'Ahmad Fauzi')
+                ->where('siswa.1.nama', 'Yusuf Maulana')
+        );
+    }
+
+    public function test_kata_sandi_baru_mengganti_isi_kartu(): void
+    {
+        [$admin, $kelas] = $this->dataAwal();
+
+        $this->actingAs($admin)->post('/operator/siswa', [
+            'nama' => 'Siti Rahma', 'nomor_induk' => '0051234567', 'kelas_id' => $kelas->id,
+        ]);
+
+        $siswa = Pengguna::where('nomor_induk', '0051234567')->first();
+        $lama = $siswa->kata_sandi_kartu;
+
+        $this->actingAs($admin)->put("/operator/siswa/{$siswa->id}/kata-sandi");
+
+        $baru = $siswa->fresh();
+
+        $this->assertNotSame($lama, $baru->kata_sandi_kartu);
+        $this->assertTrue(Hash::check($baru->kata_sandi_kartu, $baru->kata_sandi));
+    }
+
+    public function test_kartu_ujian_memuat_username_nisn_dan_kata_sandi_tanpa_token(): void
+    {
+        [$admin, $kelas] = $this->dataAwal();
+
+        $this->actingAs($admin)->post('/operator/siswa', [
+            'nama' => 'Siti Rahma', 'nomor_induk' => '0051234567', 'kelas_id' => $kelas->id, 'nomor_absen' => 1,
+        ]);
+
+        $siswa = Pengguna::where('nomor_induk', '0051234567')->first();
+
+        $this->actingAs($admin)->get("/operator/kartu/{$kelas->id}")
+            ->assertOk()
+            ->assertSee('Siti Rahma')
+            ->assertSee('0051234567')
+            ->assertSee($siswa->identitas)
+            ->assertSee($siswa->kata_sandi_kartu)
+            ->assertDontSee('Token ruangan:');
+    }
+
+    public function test_kartu_ujian_memakai_catatan_sekolah(): void
+    {
+        [$admin, $kelas] = $this->dataAwal();
+        $admin->sekolah->update(['tampilan' => ['catatan_kartu' => 'Bawa kartu ini setiap hari ujian.']]);
+
+        $this->actingAs($admin)->post('/operator/siswa', [
+            'nama' => 'Siti Rahma', 'nomor_induk' => '0051234567', 'kelas_id' => $kelas->id,
+        ]);
+
+        $this->actingAs($admin)->get("/operator/kartu/{$kelas->id}")
+            ->assertOk()
+            ->assertSee('Bawa kartu ini setiap hari ujian.');
+    }
+
+    // Siswa perlu tahu alamat masuk sekolahnya, dan kartu adalah satu satunya
+    // kertas yang pasti dia pegang di pagi hari ujian.
+    public function test_kartu_ujian_mencetak_alamat_masuk_sekolah(): void
+    {
+        [$admin, $kelas] = $this->dataAwal();
+        $admin->sekolah->update(['kode' => 'uji']);
+
+        $this->actingAs($admin)->post('/operator/siswa', [
+            'nama' => 'Siti Rahma', 'nomor_induk' => '0051234567', 'kelas_id' => $kelas->id,
+        ]);
+
+        $this->actingAs($admin)->get("/operator/kartu/{$kelas->id}")
+            ->assertOk()
+            ->assertSee('Masuk lewat')
+            ->assertSee('/uji');
+    }
+
+    public function test_kartu_ujian_membawa_logo_sekolah(): void
+    {
+        [$admin, $kelas] = $this->dataAwal();
+        $admin->sekolah->update(['tampilan' => ['logo' => 'logo/lambang.webp']]);
+
+        $this->actingAs($admin)->post('/operator/siswa', [
+            'nama' => 'Siti Rahma', 'nomor_induk' => '0051234567', 'kelas_id' => $kelas->id,
+        ]);
+
+        $this->actingAs($admin)->get("/operator/kartu/{$kelas->id}")
+            ->assertOk()
+            ->assertSee('/storage/logo/lambang.webp');
+    }
+
+    public function test_kata_sandi_kartu_tersimpan_terkunci_di_database(): void
+    {
+        [$admin, $kelas] = $this->dataAwal();
+
+        $this->actingAs($admin)->post('/operator/siswa', [
+            'nama' => 'Siti Rahma', 'nomor_induk' => '0051234567', 'kelas_id' => $kelas->id,
+        ]);
+
+        $siswa = Pengguna::where('nomor_induk', '0051234567')->first();
+        $mentah = \DB::table('pengguna')->where('id', $siswa->id)->value('kata_sandi_kartu');
+
+        $this->assertNotSame($siswa->kata_sandi_kartu, $mentah);
+    }
+
+    private function dataAwal(): array
+    {
+        $admin = $this->buatAkun(Peran::Operator, 'admin');
+
+        $tahun = TahunAjaran::create([
+            'sekolah_id' => $admin->sekolah_id, 'nama' => '2026/2027', 'semester' => 1, 'aktif' => true,
+        ]);
+
+        $kelas = Kelas::create([
+            'sekolah_id' => $admin->sekolah_id,
+            'tahun_ajaran_id' => $tahun->id,
+            'nama' => 'XII DKV 1',
+            'tingkat' => 12,
+        ]);
+
+        return [$admin, $kelas];
+    }
+}

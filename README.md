@@ -1,0 +1,330 @@
+# Aplikasi Ujian Sekolah
+
+SMK Swasta Galang Insan Mandiri. Dipakai untuk UTS dan UAS.
+
+Sumber kebenaran ada di tiga berkas. `PRD.md` untuk keputusan produk,
+`skema_database.sql` untuk bentuk database, dan `DESIGN.md` untuk tampilan.
+Kalau kode dan ketiga berkas itu berbeda, yang salah adalah kodenya.
+
+Tahap pengerjaan ada di PRD bagian 14. Tahap nol sampai tahap empat sudah jalan,
+kecuali impor siswa dari Excel yang ditunda. Alasannya ada di `CLAUDE.md`.
+
+## Yang dibutuhkan di komputer ini
+
+PHP 8.4 dan PostgreSQL tidak dipasang lewat installer biasa, jadi keduanya tidak
+ikut ke PATH dan tidak ada di daftar layanan Windows.
+
+| Bagian | Letaknya |
+| --- | --- |
+| PHP 8.4.25 | `C:\php84\php.exe` |
+| Node 24 lewat nvm, tidak ada di PATH | `D:\nvm\nodejs` |
+| PostgreSQL 18 | `%USERPROFILE%\pgsql18\pgsql\bin` |
+| Data PostgreSQL | `%USERPROFILE%\pgsql18\data` |
+| Catatan server | `%USERPROFILE%\pgsql18\server.log` |
+
+PHP bawaan XAMPP di `C:\xampp2` masih 8.2 dan tidak disentuh. Laravel 13 butuh
+8.3 ke atas, jadi jangan memakai `php` yang ada di PATH.
+
+## Menjalankan sehari hari
+
+Klik dua kali `jalankan.bat` di folder ini. Berkas itu menyalakan database,
+Laravel, dan tampilan, lalu membuka browser sendiri. Dua jendela hitam yang
+muncul jangan ditutup selama aplikasi dipakai.
+
+Kalau sudah selesai, klik dua kali `matikan.bat`.
+
+Sisa bagian ini menjelaskan apa yang sebenarnya dikerjakan kedua berkas itu,
+untuk dipakai kalau ada yang tidak beres.
+
+Tiga langkah, dua jendela terminal. Semua dijalankan dari folder proyek.
+
+**Satu, nyalakan PostgreSQL.** Cukup sekali setiap kali komputer dihidupkan.
+Servernya memakai porta 5433, bukan 5432.
+
+```powershell
+& "$env:USERPROFILE\pgsql18\pgsql\bin\pg_ctl.exe" -D "$env:USERPROFILE\pgsql18\data" -l "$env:USERPROFILE\pgsql18\server.log" -o "-p 5433" start
+```
+
+Memastikan sudah hidup:
+
+```powershell
+& "$env:USERPROFILE\pgsql18\pgsql\bin\pg_ctl.exe" -D "$env:USERPROFILE\pgsql18\data" status
+```
+
+**Dua, jalankan Laravel** di jendela terminal pertama. Biarkan terbuka.
+
+```powershell
+C:\php84\php.exe artisan serve
+```
+
+**Tiga, jalankan Vite** di jendela terminal kedua. Biarkan terbuka juga.
+
+```powershell
+npm run dev
+```
+
+Lalu buka `http://127.0.0.1:8000`. Masuk dengan salah satu akun di bawah.
+
+Menutupnya cukup tekan Ctrl+C di kedua terminal. PostgreSQL boleh dibiarkan
+hidup, atau dimatikan dengan:
+
+```powershell
+& "$env:USERPROFILE\pgsql18\pgsql\bin\pg_ctl.exe" -D "$env:USERPROFILE\pgsql18\data" stop
+```
+
+## Menyiapkan dari nol
+
+Hanya perlu kalau proyeknya baru disalin ke komputer lain.
+
+```powershell
+composer install
+npm install
+copy .env.example .env
+C:\php84\php.exe artisan key:generate
+& "$env:USERPROFILE\pgsql18\pgsql\bin\createdb.exe" -p 5433 -U postgres ujian
+& "$env:USERPROFILE\pgsql18\pgsql\bin\createdb.exe" -p 5433 -U postgres ujian_test
+C:\php84\php.exe artisan migrate --seed
+New-Item -ItemType Junction -Path public\storage -Target "$PWD\storage\app\public"
+```
+
+Baris terakhir membuat gambar soal bisa dibuka. Tanpa itu gambarnya tersimpan
+tetapi tampil rusak di layar guru dan HP siswa. Jangan memakai
+`artisan storage:link`, di Windows ia mengaku berhasil padahal gagal.
+
+Gambar soal dikecilkan di browser guru lewat `resources/js/gambar.js` sebelum
+dikirim, jadi batas `upload_max_filesize` bawaan PHP sebesar 2 MB tidak perlu
+dinaikkan.
+
+## Perintah yang sering dipakai
+
+```powershell
+C:\php84\php.exe artisan migrate
+C:\php84\php.exe artisan migrate:fresh --seed --drop-types
+C:\php84\php.exe artisan test
+C:\php84\php.exe vendor\bin\pint
+npm test
+npm run build
+```
+
+`php artisan ujian:bersihkan-gambar` menghapus gambar soal yang tidak dipakai
+soal manapun dan sudah lebih dari sehari. Tambahkan `--lihat-saja` untuk
+memeriksa dulu tanpa menghapus.
+
+`npm test` menjalankan tes mesin ujian di sisi perangkat, yaitu antrian
+jawaban, sinkronisasi saat jaringan mati, dan hitung mundur. Bagian itu
+seluruhnya berjalan di HP siswa jadi tidak bisa dijaga `artisan test`.
+
+`--drop-types` wajib ikut setiap kali menyegarkan database, karena skema memakai
+tipe ENUM PostgreSQL dan menyegarkan tanpa itu hanya membuang tabelnya saja.
+
+## Kalau layarnya kosong putih
+
+Tiga penyebab yang sudah pernah terjadi, urut dari yang paling sering.
+
+**Vite belum jalan.** Jendela terminal kedua tertutup atau `npm run dev` belum
+dijalankan. Nyalakan lagi.
+
+**Berkas `public/hot` tertinggal.** Kalau `npm run dev` pernah mati mendadak,
+berkas itu masih menunjuk alamat Vite yang sudah tidak ada, jadi halamannya
+memuat berkas yang tidak pernah datang. Hapus `public/hot`, lalu jalankan
+`npm run dev` lagi atau `npm run build` kalau mau memakai berkas hasil bangun.
+
+**Blade lama masih tersimpan.** Sesudah menaikkan versi paket lewat Composer,
+jalankan `C:\php84\php.exe artisan view:clear`. Inertia versi 3 menulis data
+halaman dengan cara berbeda dari versi 2, dan Blade yang sudah dikompilasi
+masih memakai cara lama sampai dibersihkan.
+
+## Zona waktu
+
+Aplikasi memakai `Asia/Jakarta` lewat `APP_TIMEZONE` di `.env`, dan sambungan
+PostgreSQL dipaksa memakai zona yang sama di `config/database.php`.
+
+Keduanya wajib sama. Laravel menulis titik waktu tanpa menyebutkan zonanya dan
+PostgreSQL membacanya memakai zona sambungan, jadi kalau berbeda setiap
+`waktu_selesai` ujian bergeser berjam jam tanpa ada yang menyadarinya sampai
+hari H. `tests/Feature/WaktuServerTest.php` menjaga hal ini.
+
+## Database
+
+Dua database di server yang sama. `ujian` untuk bekerja, `ujian_test` dipakai
+`artisan test` dan isinya dihapus setiap kali tes berjalan.
+
+## Akun untuk mencoba
+
+Dibuat oleh `artisan db:seed` beserta satu tahun ajaran aktif, tiga mata
+pelajaran, dan satu kelas. Bukan data sungguhan.
+Di server dengan `APP_ENV=production` perintah itu menolak jalan, dan
+superadmin pertama dibuat lewat `php artisan ujian:buat-superadmin`.
+
+| Peran | Yang diketik saat masuk | Kata sandi |
+| --- | --- | --- |
+| Pemilik sistem | `superadmin` | `rahasia123` |
+| Operator sekolah | `operator` | `rahasia123` |
+| Guru | `budi` | `rahasia123` |
+| Siswa | `kmnt23456` | `rahasia123` |
+
+## Memasang di server
+
+Keputusan 30 September 2026, alasannya ada di PRD bagian 5.2 dan 5.3.
+
+| Hal | Pilihan |
+| --- | --- |
+| Tempat | VPS cloud penyedia lokal dengan pusat data di Jakarta, misalnya IDCloudHost atau Biznet Gio |
+| Syarat saat mendaftar | Tagihan per jam, bisa diperbesar dan diperkecil sendiri, pusat data di Indonesia |
+| Tahun pertama, di bawah 500 siswa serentak | 2 vCPU, 4 GB, 40 GB SSD sepanjang tahun |
+| Kalau sekolah bertambah, bulan biasa | 2 vCPU, 4 GB |
+| Kalau sekolah bertambah, pekan ujian | Diperbesar ke 8 vCPU, 16 GB, lalu diperkecil lagi |
+| Sistem | Ubuntu 24.04 LTS |
+| Cadangan | Penyimpanan objek di penyedia lain, terenkripsi |
+
+Semua skripnya ada di folder `deploy/`. Belum pernah dijalankan di server
+sungguhan, jadi pemasangan pertama perlu diawasi baris demi baris.
+
+### Pertama kali
+
+Siapkan dulu tiga hal: proyek ini sudah jadi repositori git pribadi di
+GitHub, domain sudah diarahkan ke alamat IP VPS, dan kunci SSH laptop sudah
+bisa dipakai masuk sebagai root (`ssh-copy-id root@ALAMAT_IP`).
+
+1. Dari laptop, salin folder `deploy` lalu jalankan penyiapan server:
+
+   ```bash
+   scp -r deploy root@ALAMAT_IP:/root/
+   ssh root@ALAMAT_IP
+   bash /root/deploy/siapkan-server.sh ujian.namadomain.id surel@namadomain.id
+   ```
+
+   Sesudah ini root tidak bisa masuk lagi. Masuk sebagai `pengelola`.
+
+2. Tempel kunci yang dicetak di akhir skrip ke GitHub, Settings, Deploy keys,
+   tanpa izin tulis.
+
+3. Ambil kodenya sebagai pengguna `ujian`, yaitu pemilik kode tanpa sudo:
+
+   ```bash
+   ssh pengelola@ujian.namadomain.id
+   sudo -iu ujian
+   git clone git@github.com:AKUN/REPO.git /var/www/ujian
+   cd /var/www/ujian
+   cp deploy/env-produksi.contoh .env
+   nano .env
+   composer install --no-dev --optimize-autoloader
+   php artisan key:generate
+   bash deploy/pasang.sh
+   php artisan ujian:buat-superadmin
+   ```
+
+   Di `.env` isi `APP_URL` dan `DB_PASSWORD`. Kata sandi database ada di
+   `~/sandi-database.txt`.
+
+4. Salin isi `.env` ke pengelola kata sandi. Yang paling penting adalah
+   `APP_KEY`, karena kata sandi kartu siswa terenkripsi dengan kunci itu dan
+   cadangan database tidak bisa dibaca tanpanya.
+
+5. Siapkan tujuan cadangan lewat `rclone config`, masih sebagai `ujian`.
+   Buat dua remote:
+   - Remote pertama jenis S3 ke penyimpanan objek di penyedia lain, misalnya
+     bernama `penyimpanan`.
+   - Remote kedua jenis crypt bernama `cadangan`, yang menunjuk
+     `penyimpanan:nama-bucket`.
+
+   Simpan kata sandi crypt-nya di pengelola kata sandi. Lalu jalankan
+   `bash deploy/cadangan.sh` sekali dan pastikan berkasnya muncul.
+
+6. Uji pulih sekali, caranya di bawah. Cadangan yang belum pernah dicoba
+   dipulihkan sama dengan tidak punya cadangan.
+
+7. Pasang pemantau gratis seperti UptimeRobot ke `https://DOMAIN/up`, dengan
+   pemberitahuan ke HP.
+
+8. Jalankan uji beban di bagian bawah sebelum data sungguhan masuk.
+
+### Memasang kode baru
+
+```bash
+ssh pengelola@ujian.namadomain.id
+sudo -iu ujian
+cd /var/www/ujian && bash deploy/pasang.sh
+```
+
+Skrip itu menolak jalan dalam tiga keadaan. Pertama kalau `.env` bukan
+produksi, karena `APP_ENV=local` membuka devtools Inertia yang merekam isi
+setiap halaman untuk siapapun. Kedua kalau `APP_DEBUG` menyala. Ketiga kalau
+ada ruang ujian yang sedang berjalan. Untuk perbaikan darurat di tengah ujian
+tambahkan `--paksa`, dan pahami bahwa HP siswa yang sedang ujian bisa
+kehilangan berkas tampilannya.
+
+### Pekan ujian
+
+**H-2.** Perbesar VPS ke 8 vCPU 16 GB dari panel penyedia. Biasanya server
+dinyalakan ulang beberapa menit, jadi jangan dilakukan pagi hari ujian.
+Sesudah hidup, periksa `https://DOMAIN/up`, jalankan uji beban singkat
+dengan `PERANGKAT=500`, lalu jalankan cadangan manual dan periksa
+`tail ~/cadangan.log`.
+
+**Selama pekan ujian** jangan memasang kode baru.
+
+**Sesudah ujian terakhir** dan nilai dirilis, jalankan cadangan manual lalu
+perkecil lagi ke 2 vCPU 4 GB.
+
+Setelan PHP-FPM sengaja tidak perlu diubah saat VPS diperbesar atau
+diperkecil. Alasannya ada di komentar `deploy/siapkan-server.sh`.
+
+### Memulihkan cadangan
+
+Uji pulih ke database terpisah, supaya database sungguhan tidak tersentuh:
+
+```bash
+sudo -u postgres createdb -O ujian ujian_pulih
+sudo -iu ujian
+rclone lsd cadangan:ujian
+rclone copy cadangan:ujian/TANGGAL ~/pulih
+pg_restore --no-owner -d ujian_pulih ~/pulih/ujian-TANGGAL.dump
+psql -d ujian_pulih -c "SELECT count(*) FROM pengguna"
+tar -tzf ~/pulih/berkas-TANGGAL.tar.gz | head
+```
+
+Kalau jumlah akunnya masuk akal, hapus lagi dengan
+`sudo -u postgres dropdb ujian_pulih` dan `rm -rf ~/pulih`.
+
+### Uji beban
+
+Dijalankan dari laptop terhadap server yang belum berisi data sungguhan,
+supaya angka di PRD bagian 5.3 diukur, bukan ditebak.
+
+Di server, sebagai `ujian`:
+
+```bash
+php artisan db:seed --class=UjiBebanSeeder --force
+```
+
+Seeder itu menolak jalan kalau sudah ada sekolah. Ia membuat lima sekolah
+berisi 500 siswa masing masing, satu paket 40 soal, dan ruang ruang yang
+sedang berjalan. Daftar akunnya ditulis ke
+`storage/app/private/uji-beban.json`. Salin berkas itu ke laptop:
+
+```bash
+scp pengelola@ujian.namadomain.id:/var/www/ujian/storage/app/private/uji-beban.json tests/beban/
+```
+
+Di laptop, pasang k6 sekali lewat `winget install k6`, lalu:
+
+```powershell
+$env:ALAMAT = "https://ujian.namadomain.id"; k6 run tests/beban/ujian.js
+```
+
+Lulus kalau `http_req_duration` p95 di bawah 500 milidetik, tidak ada balasan
+5xx, dan CPU server di bawah 70 persen menurut `htop` selama uji berjalan.
+Setiap perangkat maya memakai memori laptop. Kalau laptopnya tidak kuat,
+turunkan lewat `$env:PERANGKAT = 1000`.
+
+Kalau database yang jadi leher botol, ganti `SESSION_DRIVER` dan
+`CACHE_STORE` di `.env` server menjadi `file` lalu ulangi. Keduanya hanya
+setelan, tanpa kode.
+
+Sesudah selesai, kosongkan database sebelum data sungguhan masuk:
+
+```bash
+php artisan migrate:fresh --drop-types --force
+php artisan ujian:buat-superadmin
+```

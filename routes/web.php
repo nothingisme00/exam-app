@@ -1,0 +1,240 @@
+<?php
+
+use App\Http\Controllers\Api\PengawasController;
+use App\Http\Controllers\Api\UjianController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Guru\AkunController;
+use App\Http\Controllers\Guru\BankSoalController;
+use App\Http\Controllers\Guru\HasilController;
+use App\Http\Controllers\Guru\ImporSoalController;
+use App\Http\Controllers\Guru\PaketUjianController;
+use App\Http\Controllers\LoginController;
+use App\Http\Controllers\Operator\ImporGuruController;
+use App\Http\Controllers\Operator\ImporSiswaController;
+use App\Http\Controllers\Operator\KartuController;
+use App\Http\Controllers\Operator\KelasController;
+use App\Http\Controllers\Operator\MapelController;
+use App\Http\Controllers\Operator\PaketUjianController as OperatorPaketController;
+use App\Http\Controllers\Operator\PapanSetoranController;
+use App\Http\Controllers\Operator\SesiUjianController;
+use App\Http\Controllers\Operator\SiswaController;
+use App\Http\Controllers\Operator\StafController;
+use App\Http\Controllers\Operator\TahunAjaranController;
+use App\Http\Controllers\Operator\TampilanController;
+use App\Http\Controllers\Operator\UnduhDataController;
+use App\Http\Controllers\Pengawas\LinkController as PengawasLinkController;
+use App\Http\Controllers\Pengawas\SesiController as PengawasSesiController;
+use App\Http\Controllers\PerawatanController;
+use App\Http\Controllers\Siswa\UjianController as SiswaUjianController;
+use App\Http\Controllers\Superadmin\JejakController;
+use App\Http\Controllers\Superadmin\LanggananController;
+use App\Http\Controllers\Superadmin\PaketController;
+use App\Http\Controllers\Superadmin\PengaturanController;
+use App\Http\Controllers\Superadmin\SekolahController;
+use App\Models\Sekolah;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/', [DashboardController::class, 'index'])->name('mula');
+
+Route::middleware('guest')->group(function () {
+    Route::get('masuk', [LoginController::class, 'create'])->name('masuk');
+    Route::post('masuk', [LoginController::class, 'store']);
+});
+
+Route::middleware('auth')->group(function () {
+    Route::get('perawatan', PerawatanController::class);
+    Route::post('keluar', [LoginController::class, 'destroy'])->name('keluar');
+
+});
+
+Route::middleware(['auth', 'peran:siswa'])->prefix('siswa')->group(function () {
+    Route::get('/', [SiswaUjianController::class, 'beranda'])->name('siswa.beranda');
+    Route::get('ujian', [SiswaUjianController::class, 'ujian']);
+    Route::get('selesai', [SiswaUjianController::class, 'selesai']);
+});
+
+// Link pengawas dibuka orang yang belum masuk, jadi di luar kelompok auth.
+// Jam tugas, HP pertama, dan link yang sudah diganti diperiksa di dalamnya.
+Route::get('pengawas/masuk/{kunci}', [PengawasLinkController::class, 'buka']);
+Route::post('pengawas/masuk/{kunci}', [PengawasLinkController::class, 'klaim'])->middleware('throttle:10,1');
+
+// Pengawas adalah guru, operator, atau akun pengawas dari link. Kelompok ini
+// terbuka untuk semua yang sudah masuk dan penyaringnya ada di
+// WewenangPengawas.
+//
+// Sengaja tanpa middleware langganan dan perawatan, termasuk halaman cari
+// peserta milik operator. Pertolongan pada pagi hari ujian tidak boleh
+// terkunci hanya karena tanggal langganan terlewat.
+Route::middleware('auth')->prefix('pengawas')->group(function () {
+    Route::get('/', [PengawasSesiController::class, 'index'])->name('pengawas.beranda');
+    Route::get('peserta', [PengawasSesiController::class, 'cari']);
+    Route::get('hari-ini', [PengawasSesiController::class, 'hariIni']);
+    Route::get('sesi/{sesi}', [PengawasSesiController::class, 'lihat']);
+    Route::post('sesi/{sesi}/buka', [PengawasSesiController::class, 'buka']);
+    Route::post('sesi/{sesi}/tutup', [PengawasSesiController::class, 'tutup']);
+    Route::post('sesi/{sesi}/link', [PengawasSesiController::class, 'link']);
+    Route::get('sesi/{sesi}/daftar-hadir', [PengawasSesiController::class, 'daftarHadir']);
+});
+
+// Superadmin adalah pemilik sistem, bukan warga sekolah manapun. Dia tidak
+// punya satupun alamat yang menyentuh soal, jawaban, atau nilai.
+Route::middleware(['auth', 'peran:superadmin'])->prefix('superadmin')->group(function () {
+    Route::get('/', [DashboardController::class, 'superadmin'])->name('superadmin.beranda');
+
+    Route::get('paket', [PaketController::class, 'index']);
+    Route::post('paket', [PaketController::class, 'store']);
+    Route::put('paket/{paket}', [PaketController::class, 'update']);
+    Route::delete('paket/{paket}', [PaketController::class, 'destroy']);
+
+    Route::get('jejak', [JejakController::class, 'index']);
+    Route::get('pengaturan', [PengaturanController::class, 'index']);
+    Route::put('pengaturan', [PengaturanController::class, 'update']);
+
+    Route::get('langganan', [LanggananController::class, 'index']);
+
+    Route::get('sekolah', [SekolahController::class, 'index']);
+    Route::post('sekolah', [SekolahController::class, 'store']);
+    Route::get('sekolah/{sekolah}', [SekolahController::class, 'lihat']);
+    Route::put('sekolah/{sekolah}', [SekolahController::class, 'update']);
+    Route::put('sekolah/{sekolah}/arsip', [SekolahController::class, 'arsip']);
+    Route::post('sekolah/{sekolah}/langganan', [LanggananController::class, 'store']);
+    Route::delete('sekolah/{sekolah}/langganan/{langganan}', [LanggananController::class, 'destroy']);
+    Route::post('sekolah/{sekolah}/operator', [SekolahController::class, 'operatorBaru']);
+    Route::put('sekolah/{sekolah}/operator/{operator}/kata-sandi', [SekolahController::class, 'kataSandiOperator']);
+    Route::put('sekolah/{sekolah}/operator/{operator}/aktif', [SekolahController::class, 'matikanOperator']);
+});
+
+Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix('operator')->group(function () {
+    Route::get('/', [DashboardController::class, 'operator'])->name('operator.beranda');
+
+    Route::get('paket', [OperatorPaketController::class, 'index']);
+    Route::get('paket/{paket}', [OperatorPaketController::class, 'lihat']);
+    Route::put('paket/{paket}', [OperatorPaketController::class, 'update']);
+    Route::delete('paket/{paket}', [OperatorPaketController::class, 'destroy']);
+    Route::post('paket/{paket}/kunci', [OperatorPaketController::class, 'kunci']);
+    Route::post('paket/{paket}/kembalikan', [OperatorPaketController::class, 'kembalikan']);
+
+    Route::get('sesi', [SesiUjianController::class, 'index']);
+    Route::post('sesi', [SesiUjianController::class, 'store']);
+    Route::get('sesi/{sesi}', [SesiUjianController::class, 'lihat']);
+    Route::put('sesi/{sesi}', [SesiUjianController::class, 'update']);
+    Route::delete('sesi/{sesi}', [SesiUjianController::class, 'destroy']);
+    Route::post('sesi/{sesi}/peserta', [SesiUjianController::class, 'tambahPeserta']);
+    Route::delete('sesi/{sesi}/peserta/{peserta}', [SesiUjianController::class, 'hapusPeserta']);
+
+    Route::get('setoran', [PapanSetoranController::class, 'index']);
+    Route::post('setoran', [PapanSetoranController::class, 'simpan']);
+
+    Route::get('tahun-ajaran', [TahunAjaranController::class, 'index']);
+    Route::post('tahun-ajaran', [TahunAjaranController::class, 'store']);
+    Route::put('tahun-ajaran/{tahunAjaran}', [TahunAjaranController::class, 'update']);
+    Route::post('tahun-ajaran/{tahunAjaran}/aktifkan', [TahunAjaranController::class, 'aktifkan']);
+    Route::delete('tahun-ajaran/{tahunAjaran}', [TahunAjaranController::class, 'destroy']);
+
+    Route::get('mapel', [MapelController::class, 'index']);
+    Route::post('mapel', [MapelController::class, 'store']);
+    Route::put('mapel/{mapel}', [MapelController::class, 'update']);
+    Route::delete('mapel/{mapel}', [MapelController::class, 'destroy']);
+
+    Route::get('kelas', [KelasController::class, 'index']);
+    Route::post('kelas', [KelasController::class, 'store']);
+    Route::put('kelas/{kelas}', [KelasController::class, 'update']);
+    Route::delete('kelas/{kelas}', [KelasController::class, 'destroy']);
+
+    // Akun guru dan impor wajib di atas staf/{staf}, kalau tidak kata
+    // impor dibaca sebagai nomor akun.
+    Route::get('staf', [StafController::class, 'index']);
+    Route::post('staf', [StafController::class, 'store']);
+    Route::get('staf/akun-guru', [StafController::class, 'tabelAkun']);
+    Route::get('staf/impor', [ImporGuruController::class, 'formulir']);
+    Route::post('staf/impor', [ImporGuruController::class, 'baca']);
+    Route::post('staf/impor/simpan', [ImporGuruController::class, 'simpan']);
+    Route::get('staf/impor/template', [ImporGuruController::class, 'template']);
+    Route::get('staf/{staf}', [StafController::class, 'show']);
+    Route::put('staf/{staf}', [StafController::class, 'update']);
+    Route::put('staf/{staf}/kata-sandi', [StafController::class, 'kataSandi']);
+
+    Route::get('siswa', [SiswaController::class, 'index']);
+    Route::post('siswa', [SiswaController::class, 'store']);
+    Route::get('siswa/impor', [ImporSiswaController::class, 'formulir']);
+    Route::post('siswa/impor', [ImporSiswaController::class, 'baca']);
+    Route::post('siswa/impor/simpan', [ImporSiswaController::class, 'simpan']);
+    Route::get('siswa/impor/template', [ImporSiswaController::class, 'template']);
+    Route::put('siswa/{siswa}', [SiswaController::class, 'update']);
+    Route::put('siswa/{siswa}/kata-sandi', [SiswaController::class, 'kataSandi']);
+    Route::delete('siswa/{siswa}', [SiswaController::class, 'destroy']);
+
+    Route::get('kartu/{kelas}', [KartuController::class, 'cetak']);
+
+    Route::get('tampilan', [TampilanController::class, 'index']);
+    Route::put('tampilan', [TampilanController::class, 'update']);
+    Route::post('tampilan/logo', [TampilanController::class, 'logo']);
+    Route::delete('tampilan/logo', [TampilanController::class, 'hapusLogo']);
+
+    Route::get('unduh-data', UnduhDataController::class);
+});
+
+Route::middleware(['auth', 'peran:guru', 'langganan', 'perawatan'])->prefix('guru')->group(function () {
+    Route::get('/', [DashboardController::class, 'guru'])->name('guru.beranda');
+
+    Route::get('paket', [PaketUjianController::class, 'index']);
+    Route::get('paket/baru', [PaketUjianController::class, 'baru']);
+    Route::post('paket', [PaketUjianController::class, 'store']);
+    Route::get('paket/template/{jenis}', [ImporSoalController::class, 'template']);
+    Route::get('paket/{paket}', [PaketUjianController::class, 'lihat']);
+    Route::post('paket/{paket}/soal', [PaketUjianController::class, 'tulisSoal']);
+    Route::delete('paket/{paket}/soal/{soal}', [PaketUjianController::class, 'hapusSoal']);
+    Route::delete('paket/{paket}/cerita/{stimulus}', [PaketUjianController::class, 'hapusCerita']);
+    Route::get('paket/{paket}/unggah', [ImporSoalController::class, 'formulir']);
+    Route::post('paket/{paket}/unggah', [ImporSoalController::class, 'baca']);
+    Route::post('paket/{paket}/impor', [ImporSoalController::class, 'simpan']);
+    Route::get('paket/{paket}/bank', [BankSoalController::class, 'lihat']);
+    Route::post('paket/{paket}/bank', [BankSoalController::class, 'salin']);
+    Route::put('paket/{paket}/susun', [PaketUjianController::class, 'susun']);
+    Route::post('paket/{paket}/ajukan', [PaketUjianController::class, 'ajukan']);
+    Route::delete('paket/{paket}', [PaketUjianController::class, 'destroy']);
+
+    Route::get('akun', [AkunController::class, 'index']);
+    Route::put('akun/kata-sandi', [AkunController::class, 'kataSandi']);
+
+    Route::get('hasil', [HasilController::class, 'index']);
+    Route::get('hasil/{paket}/rekap', [HasilController::class, 'rekap']);
+    Route::get('hasil/{paket}/unduh', [HasilController::class, 'unduh']);
+    Route::post('hasil/{paket}/perbaiki-kunci', [HasilController::class, 'perbaikiKunci']);
+    Route::get('hasil/{paket}/koreksi/{soal}', [HasilController::class, 'koreksi']);
+    Route::post('hasil/{paket}/koreksi/{soal}', [HasilController::class, 'simpanSkor']);
+    Route::post('hasil/{paket}/rilis', [HasilController::class, 'rilis']);
+});
+
+// Tujuh alamat mesin ujian. Ditulis di berkas web supaya identitas siswa tetap
+// dipegang sesi Laravel beserta penangkal CSRF bawaannya, persis seperti
+// halaman lain. Yang membedakannya hanya balasan berupa JSON.
+Route::middleware('auth')->prefix('api')->group(function () {
+    // Pembatas di depan, supaya token salah yang ditolak middleware peserta
+    // tetap terhitung. Dihitung per akun, bukan per IP sekolah.
+    Route::post('ujian/mulai', [UjianController::class, 'mulai'])
+        ->middleware(['throttle:10,1', 'peserta:mulai']);
+
+    Route::post('ujian/sinkron', [UjianController::class, 'sinkron'])
+        ->middleware(['peserta:lanjut', 'throttle:10,1']);
+
+    Route::post('ujian/kumpulkan', [UjianController::class, 'kumpulkan'])
+        ->middleware('peserta:kumpulkan');
+
+    Route::get('pengawas/sesi/{sesi}/pantau', [PengawasController::class, 'pantau']);
+    Route::post('pengawas/peserta/{peserta}/izinkan-masuk-ulang', [PengawasController::class, 'izinkanMasukUlang']);
+    Route::post('pengawas/peserta/{peserta}/buka-kembali', [PengawasController::class, 'bukaKembali']);
+    Route::post('pengawas/peserta/{peserta}/kumpulkan', [PengawasController::class, 'kumpulkan']);
+});
+
+// Alamat masuk tiap sekolah, misalnya namadomain.id/gim. Wajib tetap paling
+// akhir, supaya alamat aplikasi seperti /masuk dan /siswa selalu menang.
+// Kode sekolah juga ditolak superadmin kalau sama dengan awal alamat yang
+// sudah ada. Huruf besar diterima karena siswa mengetiknya dari kartu.
+Route::bind('sekolahMasuk', fn (string $kode) => Sekolah::where('aktif', true)
+    ->where('kode', strtolower($kode))
+    ->firstOrFail());
+
+Route::get('{sekolahMasuk}', [LoginController::class, 'create'])
+    ->middleware('guest')
+    ->where('sekolahMasuk', '[A-Za-z0-9-]{2,30}');

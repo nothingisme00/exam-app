@@ -1,0 +1,255 @@
+<?php
+
+namespace Tests\Feature\Pengawas;
+
+use App\Enums\Peran;
+use App\Models\Pengguna;
+use App\Models\SesiUjian;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia;
+use Tests\Concerns\MembuatSesiUjian;
+use Tests\TestCase;
+
+// Pengawas ruang cukup membuka link dari operator lalu mengetik namanya.
+// Link itu berfungsi seperti kunci, karena pemegangnya bisa melihat token dan
+// menandai hadir. Karena itu ia hanya berlaku di jam tugas, terkunci di HP
+// pertama yang membukanya, dan bisa diganti operator kapan saja.
+class LinkPengawasTest extends TestCase
+{
+    use MembuatSesiUjian;
+    use RefreshDatabase;
+
+    private Pengguna $operator;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->siapkanSesi();
+        $this->operator = $this->buatAkun(Peran::Operator, 'operator');
+    }
+
+    public function test_operator_membuat_link_dan_guru_tidak_bisa(): void
+    {
+        $this->actingAs($this->operator)
+            ->post('/pengawas/sesi/'.$this->sesi->id.'/link')
+            ->assertSessionHas('berhasil');
+
+        $this->assertSame(32, strlen($this->sesi->fresh()->kunci_pengawas));
+
+        $this->actingAs($this->guru)->post('/pengawas/sesi/'.$this->sesi->id.'/link')->assertForbidden();
+    }
+
+    public function test_membuka_link_meminta_nama(): void
+    {
+        $this->get($this->alamat($this->pasangLink()))->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->component('Pengawas/Masuk')
+                ->where('keadaan', 'isi_nama')
+                ->where('sesi.ruangan', 'Ruang 3')
+        );
+    }
+
+    public function test_mengirim_nama_membuat_pengawas_lalu_masuk_ke_papan_pantau(): void
+    {
+        $this->klaim($this->pasangLink(), 'Pak Andi')->assertRedirect('/pengawas/sesi/'.$this->sesi->id);
+
+        $pengawas = Pengguna::where('peran', Peran::Pengawas)->firstOrFail();
+
+        $this->assertSame('Pak Andi', $pengawas->nama);
+        $this->assertSame($this->guru->sekolah_id, $pengawas->sekolah_id);
+        $this->assertAuthenticatedAs($pengawas);
+
+        $this->sesi->refresh();
+        $this->assertSame($pengawas->id, $this->sesi->pengawas_id);
+        $this->assertNotNull($this->sesi->perangkat_pengawas);
+
+        $this->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')->assertOk();
+    }
+
+    public function test_hp_lain_ditolak_sesudah_link_dibuka(): void
+    {
+        $kunci = $this->pasangLink();
+        $this->klaim($kunci, 'Pak Andi');
+        Auth::logout();
+
+        $this->get($this->alamat($kunci))->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('keadaan', 'hp_lain')
+        );
+
+        $this->klaim($kunci, 'Orang lain');
+
+        $this->assertGuest();
+        $this->assertSame(1, Pengguna::where('peran', Peran::Pengawas)->count());
+    }
+
+    public function test_hp_yang_sama_bisa_masuk_lagi(): void
+    {
+        $kunci = $this->pasangLink();
+        $perangkat = $this->klaim($kunci, 'Pak Andi')->getCookie('perangkat_pengawas', decrypt: true)->getValue();
+        $pengawas = Auth::user();
+        Auth::logout();
+
+        $this->withCookie('perangkat_pengawas', $perangkat)
+            ->get($this->alamat($kunci))
+            ->assertRedirect('/pengawas/sesi/'.$this->sesi->id);
+
+        $this->assertAuthenticatedAs($pengawas);
+    }
+
+    public function test_mengganti_link_mematikan_link_lama_dan_mengeluarkan_pengawasnya(): void
+    {
+        $lama = $this->pasangLink();
+        $this->klaim($lama, 'Pak Andi');
+        $pengawas = Auth::user();
+
+        $this->actingAs($this->operator)->post('/pengawas/sesi/'.$this->sesi->id.'/link');
+
+        $this->sesi->refresh();
+        $this->assertNotSame($lama, $this->sesi->kunci_pengawas);
+        $this->assertNull($this->sesi->pengawas_id);
+        $this->assertNull($this->sesi->perangkat_pengawas);
+
+        $this->actingAs($pengawas)->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')->assertForbidden();
+
+        Auth::logout();
+
+        $this->get($this->alamat($lama))->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('keadaan', 'mati')->where('sesi', null)
+        );
+    }
+
+    public function test_pengawas_lewat_link_menandai_hadir_dan_mengumpulkan_atas_namanya(): void
+    {
+        $this->klaim($this->pasangLink(), 'Pak Andi');
+        $pengawas = Auth::user();
+        $this->peserta->forceFill(['hadir' => false])->save();
+
+        $this->actingAs($pengawas)
+            ->postJson('/api/pengawas/peserta/'.$this->peserta->id.'/izinkan-masuk-ulang')
+            ->assertOk();
+
+        $this->mulaiUjian();
+
+        $this->actingAs($pengawas)
+            ->postJson('/api/pengawas/peserta/'.$this->peserta->id.'/kumpulkan')
+            ->assertOk();
+
+        $this->actingAs($pengawas)
+            ->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')
+            ->assertJsonPath('peserta.0.dikumpulkan_oleh', 'Pak Andi');
+    }
+
+    public function test_pengawas_lewat_link_hanya_memegang_ruangnya_sendiri(): void
+    {
+        $this->klaim($this->pasangLink(), 'Pak Andi');
+        $pengawas = Auth::user();
+
+        $ruangLain = SesiUjian::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'nama' => 'UAS Ganjil Sesi 1 Ruang 7',
+            'ruangan' => 'Ruang 7',
+            'jadwal_mulai' => now()->subMinutes(10),
+            'jadwal_selesai' => now()->addHours(2),
+            'status' => 'berjalan',
+            'token' => '111111',
+        ]);
+
+        $this->actingAs($pengawas)->getJson('/api/pengawas/sesi/'.$ruangLain->id.'/pantau')->assertForbidden();
+        $this->actingAs($pengawas)->get('/pengawas/peserta?cari=siti')->assertForbidden();
+        $this->actingAs($pengawas)->get('/operator')->assertRedirect(route('pengawas.beranda'));
+        $this->actingAs($pengawas)->get('/guru')->assertRedirect(route('pengawas.beranda'));
+    }
+
+    public function test_sesudah_jam_tugas_pengawas_kehilangan_akses(): void
+    {
+        $this->klaim($this->pasangLink(), 'Pak Andi');
+        $pengawas = Auth::user();
+
+        $this->travelTo($this->sesi->jadwal_selesai->copy()->addMinute());
+
+        $this->actingAs($pengawas)->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')->assertForbidden();
+    }
+
+    public function test_link_belum_bisa_dibuka_jauh_sebelum_jam_tugas(): void
+    {
+        $this->sesi->forceFill([
+            'status' => 'terjadwal',
+            'token' => null,
+            'jadwal_mulai' => now()->addHours(2),
+            'jadwal_selesai' => now()->addHours(4),
+        ])->save();
+        $kunci = $this->pasangLink();
+
+        $this->get($this->alamat($kunci))->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('keadaan', 'belum_jamnya')
+        );
+
+        $this->klaim($kunci, 'Pak Andi');
+
+        $this->assertGuest();
+        $this->assertSame(0, Pengguna::where('peran', Peran::Pengawas)->count());
+    }
+
+    public function test_link_sesi_yang_sudah_ditutup_tidak_berlaku(): void
+    {
+        $kunci = $this->pasangLink();
+        $this->sesi->forceFill(['status' => 'ditutup', 'token' => null])->save();
+
+        $this->get($this->alamat($kunci))->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('keadaan', 'selesai')
+        );
+    }
+
+    // Operator yang mengecek linknya sendiri tidak boleh mengunci link itu ke
+    // laptopnya, kalau tidak pengawas aslinya justru ditolak.
+    public function test_operator_yang_membuka_link_tidak_mengklaimnya(): void
+    {
+        $kunci = $this->pasangLink();
+
+        $this->actingAs($this->operator)
+            ->get($this->alamat($kunci))
+            ->assertRedirect('/pengawas/sesi/'.$this->sesi->id);
+
+        $this->assertNull($this->sesi->fresh()->perangkat_pengawas);
+        $this->assertAuthenticatedAs($this->operator);
+    }
+
+    public function test_langganan_habis_tidak_menghalangi_membuat_link(): void
+    {
+        $this->guru->sekolah->update(['berlangganan_sampai' => now()->subMonth()]);
+
+        $this->actingAs($this->operator)->post('/pengawas/sesi/'.$this->sesi->id.'/link');
+
+        $this->assertNotNull($this->sesi->fresh()->kunci_pengawas);
+    }
+
+    public function test_beranda_pengawas_lewat_link_menuju_pengawasan(): void
+    {
+        $this->klaim($this->pasangLink(), 'Pak Andi');
+
+        $this->get('/')->assertRedirect(route('pengawas.beranda'));
+        $this->get('/pengawas')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->has('sesi', 1)->where('bisaCari', false)
+        );
+    }
+
+    private function pasangLink(): string
+    {
+        $kunci = str_repeat('a', 16).bin2hex(random_bytes(8));
+        $this->sesi->forceFill(['kunci_pengawas' => $kunci])->save();
+
+        return $kunci;
+    }
+
+    private function alamat(string $kunci): string
+    {
+        return '/pengawas/masuk/'.$kunci;
+    }
+
+    private function klaim(string $kunci, string $nama): TestResponse
+    {
+        return $this->post($this->alamat($kunci), ['nama' => $nama]);
+    }
+}

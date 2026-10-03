@@ -1,0 +1,319 @@
+import { kirim } from './kirim.js'
+import {
+    bacaJawaban,
+    bacaSesi,
+    bacaSoal,
+    bersihkan,
+    perbaruiSesi,
+    simpanJawaban,
+    simpanPaket,
+    tandaiTerkirim,
+} from './penyimpanan.js'
+
+// Mesin ujian tahan putus. Seluruh pengerjaan berjalan di perangkat, dan
+// server hanya disentuh saat mulai, saat sinkronisasi berkala, dan saat
+// mengumpulkan. Di antara ketiganya jaringan boleh mati selama apapun.
+
+const JEDA_SINKRON_DETIK = 20
+const JEDA_GAGAL_DETIK = [5, 10, 20, 40]
+
+// Pengawas bisa mengumpulkan atas nama siswa. Tanpa sudah_dikumpulkan di
+// sini, perangkat yang masih terbuka terus mencoba kirim diam diam dan siswa
+// mengira jawabannya masih diterima.
+export const KODE_BERHENTI = ['sesi_pindah', 'waktu_habis', 'sudah_dikumpulkan']
+
+// Untuk tiap soal dipakai yang nomor versinya lebih besar. Jawaban dari
+// server sudah pasti terkirim, sedangkan jawaban lokal yang belum terkirim
+// tetap menunggu giliran kirim.
+function gabungkan(dariServer, lokal) {
+    const hasil = new Map(dariServer.map((satu) => [satu.soal_id, { ...satu, terkirim: satu.versi_lokal }]))
+
+    lokal.forEach((satu) => {
+        const diServer = hasil.get(satu.soal_id)
+
+        if (! diServer || satu.versi_lokal > diServer.versi_lokal) {
+            hasil.set(satu.soal_id, satu)
+        }
+    })
+
+    return [...hasil.values()]
+}
+
+export function buatMesin() {
+    const keadaan = {
+        sesi: null,
+        soal: [],
+        jawaban: new Map(),
+        selisihJam: 0,
+        tertunda: 0,
+        kodeBerhenti: null,
+    }
+
+    let pendengar = () => {}
+    let patokanMonoton = null
+    let sisaSaatPatokan = null
+    let denyut = null
+    let gagalBerturut = 0
+    let sedangKirim = false
+
+    function kabarkan() {
+        pendengar({ ...keadaan, jawaban: new Map(keadaan.jawaban) })
+    }
+
+    // Jam dinding perangkat bisa diubah siswa kapan saja. Karena itu hitung
+    // mundur berjalan di atas jam monoton yang tidak bisa disetel, dan jam
+    // dinding hanya dipakai sebagai titik awal saat halaman baru dimuat.
+    function jamMonoton() {
+        return typeof performance !== 'undefined' && performance.now
+            ? performance.now()
+            : Date.now()
+    }
+
+    function pasangJam(waktuServer) {
+        if (waktuServer) {
+            keadaan.selisihJam = Date.parse(waktuServer) - Date.now()
+        }
+    }
+
+    function setelPatokan(waktuServer) {
+        if (! keadaan.sesi?.waktu_selesai) {
+            return
+        }
+
+        const sekarangDiServer = waktuServer
+            ? Date.parse(waktuServer)
+            : Date.now() + keadaan.selisihJam
+
+        patokanMonoton = jamMonoton()
+        sisaSaatPatokan = Math.max(
+            0,
+            Math.round((Date.parse(keadaan.sesi.waktu_selesai) - sekarangDiServer) / 1000),
+        )
+    }
+
+    function hitungTertunda() {
+        keadaan.tertunda = [...keadaan.jawaban.values()]
+            .filter((satu) => satu.terkirim !== satu.versi_lokal).length
+    }
+
+    function sisaDetik() {
+        if (sisaSaatPatokan === null) {
+            return null
+        }
+
+        const lewat = Math.round((jamMonoton() - patokanMonoton) / 1000)
+
+        return Math.max(0, sisaSaatPatokan - lewat)
+    }
+
+    function antrian() {
+        return [...keadaan.jawaban.values()]
+            .filter((satu) => satu.terkirim !== satu.versi_lokal)
+            .map((satu) => ({
+                soal_id: satu.soal_id,
+                pilihan_ids: satu.pilihan_ids,
+                teks: satu.teks,
+                ragu: satu.ragu,
+                versi_lokal: satu.versi_lokal,
+            }))
+    }
+
+    async function terapkanBalasan(isi) {
+        pasangJam(isi.waktu_server)
+
+        if (isi.waktu_selesai && isi.waktu_selesai !== keadaan.sesi.waktu_selesai) {
+            keadaan.sesi.waktu_selesai = isi.waktu_selesai
+            await perbaruiSesi({ waktu_selesai: isi.waktu_selesai })
+        }
+
+        // Setiap sinkronisasi yang berhasil menyetel ulang patokannya, jadi
+        // selisih jam yang meleset terkoreksi sendiri paling lama 20 detik.
+        setelPatokan(isi.waktu_server)
+        await perbaruiSesi({ selisih_jam: keadaan.selisihJam })
+
+        if (isi.status && isi.status !== keadaan.sesi.status) {
+            keadaan.sesi.status = isi.status
+            await perbaruiSesi({ status: isi.status })
+        }
+
+        if (isi.diterima?.length) {
+            await tandaiTerkirim(isi.diterima)
+
+            isi.diterima.forEach((soalId) => {
+                const satu = keadaan.jawaban.get(soalId)
+
+                if (satu) {
+                    keadaan.jawaban.set(soalId, { ...satu, terkirim: satu.versi_lokal })
+                }
+            })
+        }
+    }
+
+    async function sinkron({ paksa = false } = {}) {
+        if (sedangKirim || keadaan.kodeBerhenti) {
+            return false
+        }
+
+        const perubahan = antrian()
+
+        if (perubahan.length === 0 && ! paksa) {
+            return true
+        }
+
+        sedangKirim = true
+
+        const hasil = await kirim('/api/ujian/sinkron', { perubahan }, {
+            'X-Token-Sesi': keadaan.sesi.token_sesi,
+        })
+
+        sedangKirim = false
+
+        if (! hasil.berhasil) {
+            gagalBerturut += 1
+
+            if (KODE_BERHENTI.includes(hasil.kode)) {
+                keadaan.kodeBerhenti = hasil.kode
+            }
+
+            hitungTertunda()
+            kabarkan()
+
+            return false
+        }
+
+        gagalBerturut = 0
+        await terapkanBalasan(hasil.isi)
+        hitungTertunda()
+        kabarkan()
+
+        return true
+    }
+
+    // Saat jaringan sekolah pulih, lima ratus perangkat mencoba mengirim pada
+    // detik yang sama. Jeda yang makin panjang menahan gelombang itu.
+    function jadwalkan() {
+        clearTimeout(denyut)
+
+        const jeda = gagalBerturut === 0
+            ? JEDA_SINKRON_DETIK
+            : JEDA_GAGAL_DETIK[Math.min(gagalBerturut - 1, JEDA_GAGAL_DETIK.length - 1)]
+
+        denyut = setTimeout(async () => {
+            await sinkron()
+            jadwalkan()
+        }, jeda * 1000)
+    }
+
+    return {
+        keadaan,
+        sisaDetik,
+
+        dengarkan(fungsi) {
+            pendengar = fungsi
+        },
+
+        async mulai(token) {
+            const hasil = await kirim('/api/ujian/mulai', { token })
+
+            if (! hasil.berhasil) {
+                return hasil
+            }
+
+            const { jawaban: dariServer = [], ...paket } = hasil.isi
+
+            // Masuk lagi lewat token di perangkat yang sama tidak boleh
+            // membuang jawaban yang belum sempat terkirim. Milik peserta lain,
+            // misalnya siswa sebelumnya di PC lab yang sama, tetap dibuang.
+            const lama = await bacaSesi().catch(() => null)
+            const lokal = lama?.peserta_id === paket.peserta_id ? await bacaJawaban() : []
+
+            // Selisih jam ikut disimpan sejak awal. Tanpa itu, halaman yang
+            // dimuat ulang tidak punya acuan jam server dan sisa waktunya
+            // akan dihitung dari waktu mulai, bukan dari sekarang.
+            await simpanPaket(
+                { ...paket, selisih_jam: Date.parse(paket.waktu_server) - Date.now() },
+                gabungkan(dariServer, lokal),
+            )
+
+            return hasil
+        },
+
+        async muatDariPerangkat() {
+            const sesi = await bacaSesi()
+
+            if (! sesi) {
+                return false
+            }
+
+            keadaan.sesi = sesi
+            keadaan.soal = await bacaSoal()
+            keadaan.jawaban = new Map((await bacaJawaban()).map((satu) => [satu.soal_id, satu]))
+
+            // Urutan acak sudah ditetapkan server dan disimpan apa adanya.
+            const urutan = new Map(sesi.soal.map((satu, nomor) => [satu.id, nomor]))
+            keadaan.soal.sort((a, b) => urutan.get(a.id) - urutan.get(b.id))
+
+            // Sesudah halaman dimuat ulang, jam monoton mulai lagi dari nol.
+            // Titik awalnya diambil dari jam dinding yang dikoreksi selisih
+            // terakhir yang tersimpan, lalu dipertajam sinkronisasi pertama.
+            keadaan.selisihJam = sesi.selisih_jam ?? 0
+            setelPatokan(null)
+            hitungTertunda()
+            kabarkan()
+
+            return true
+        },
+
+        async jawab(soalId, isi) {
+            const lama = keadaan.jawaban.get(soalId) ?? {
+                soal_id: soalId,
+                pilihan_ids: [],
+                teks: null,
+                ragu: false,
+                versi_lokal: 0,
+                terkirim: 0,
+            }
+
+            const baru = { ...lama, ...isi, versi_lokal: lama.versi_lokal + 1 }
+
+            keadaan.jawaban.set(soalId, baru)
+            hitungTertunda()
+            kabarkan()
+
+            await simpanJawaban(baru)
+        },
+
+        // Urutannya tidak boleh dibalik. Kirim dulu, tunggu konfirmasi, baru
+        // layar selesai muncul dan data lokal dihapus.
+        async kumpulkan() {
+            const hasil = await kirim('/api/ujian/kumpulkan', { perubahan: antrian() }, {
+                'X-Token-Sesi': keadaan.sesi.token_sesi,
+            })
+
+            if (! hasil.berhasil) {
+                if (KODE_BERHENTI.includes(hasil.kode)) {
+                    keadaan.kodeBerhenti = hasil.kode
+                    kabarkan()
+                }
+
+                return hasil
+            }
+
+            clearTimeout(denyut)
+            await bersihkan()
+
+            return hasil
+        },
+
+        nyalakan() {
+            jadwalkan()
+            sinkron()
+        },
+
+        matikan() {
+            clearTimeout(denyut)
+        },
+
+        sinkronSekarang: () => sinkron({ paksa: true }),
+    }
+}
