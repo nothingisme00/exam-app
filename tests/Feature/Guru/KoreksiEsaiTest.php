@@ -4,8 +4,10 @@ namespace Tests\Feature\Guru;
 
 use App\Enums\Peran;
 use App\Models\Jawaban;
+use App\Models\Pengguna;
 use App\Models\Soal;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\MembuatSesiUjian;
 use Tests\TestCase;
@@ -55,6 +57,53 @@ class KoreksiEsaiTest extends TestCase
                 ->has('paket', 1)
                 ->where('paket.0.nama', 'UAS Ganjil Matematika')
                 ->where('paket.0.esai_belum_dikoreksi', 1)
+        );
+    }
+
+    // Peserta yang tidak menulis apapun tetap mendapat baris esai untuk diberi
+    // nol secara sadar. Dulu baris itu dibuat satu query per peserta per soal
+    // esai setiap kali daftar Hasil dibuka, jadi satu angkatan 500 siswa
+    // dengan 5 esai berarti 2.500 query per paket.
+    public function test_baris_esai_kosong_dibuat_tanpa_query_per_peserta(): void
+    {
+        $query = 0;
+        DB::listen(function () use (&$query) {
+            $query++;
+        });
+
+        $buka = function () use (&$query): int {
+            $query = 0;
+            $this->actingAs($this->guru)->get('/guru/hasil')->assertOk();
+
+            return $query;
+        };
+
+        $sendiri = $buka();
+
+        foreach (range(1, 5) as $nomor) {
+            $siswa = Pengguna::create([
+                'sekolah_id' => $this->guru->sekolah_id,
+                'peran' => Peran::Siswa,
+                'nama' => 'Peserta Kosong '.$nomor,
+                'identitas' => 'kosong'.$nomor,
+                'kata_sandi' => 'rahasia123',
+            ]);
+
+            $this->sesi->peserta()->create([
+                'siswa_id' => $siswa->id,
+                'paket_id' => $this->paket->id,
+                'status' => 'dikumpulkan',
+                'hadir' => true,
+            ]);
+        }
+
+        $berenam = $buka();
+
+        $this->assertLessThanOrEqual($sendiri, $berenam);
+        $this->assertSame(6, Jawaban::where('soal_id', $this->esai->id)->count());
+
+        $this->actingAs($this->guru)->get('/guru/hasil')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('paket.0.esai_belum_dikoreksi', 6)
         );
     }
 

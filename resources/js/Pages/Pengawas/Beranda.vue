@@ -6,6 +6,7 @@ import Ikon from '../../Komponen/Ikon.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { muatUlang, segarBerkala } from '../../segar.js'
 
 // Operator melihat semua ruang hari ini beserta angka keadaannya. Guru dan
 // pengawas hanya melihat sesi yang dia awasi.
@@ -14,8 +15,6 @@ const props = defineProps({
     bisaCari: { type: Boolean, required: true },
     hariIni: { type: String, required: true },
 })
-
-const JEDA_SEGAR_DETIK = 30
 
 const kata = ref('')
 
@@ -46,15 +45,15 @@ function angka(ringkasan) {
 
 // Sama dengan jeda papan pantau. Lewat muat ulang Inertia, bukan alamat API
 // baru, karena alamat API dikunci tujuh.
-let denyut = null
+let hentikan = null
 
 onMounted(() => {
     if (props.bisaCari) {
-        denyut = setInterval(() => router.reload({ only: ['sesi'] }), JEDA_SEGAR_DETIK * 1000)
+        hentikan = segarBerkala(() => muatUlang(router, ['sesi']))
     }
 })
 
-onUnmounted(() => clearInterval(denyut))
+onUnmounted(() => hentikan?.())
 </script>
 
 <template>

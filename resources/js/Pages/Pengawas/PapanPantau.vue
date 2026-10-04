@@ -4,6 +4,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import BarisPeserta, { KEADAAN } from '../../Komponen/BarisPeserta.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { segarBerkala } from '../../segar.js'
 import { tanya } from '../../tanya.js'
 import { ambil } from '../../ujian/kirim.js'
 
@@ -12,8 +13,6 @@ const props = defineProps({
     alasanBukaKembali: { type: Array, required: true },
     batasTambahanMenit: { type: Number, required: true },
 })
-
-const JEDA_SEGAR_DETIK = 30
 
 const peserta = ref([])
 const ringkasan = ref({ terputus: 0, belum_masuk: 0, mengerjakan: 0, selesai: 0 })
@@ -29,7 +28,7 @@ const sedangMembuka = ref(false)
 const perluDaftarHadir = computed(() => ! token.value && props.sesi.status === 'terjadwal')
 const jumlahHadir = computed(() => peserta.value.filter((satu) => ! tidakHadir.value.includes(satu.id)).length)
 
-let denyut = null
+let hentikan = null
 
 async function segarkan() {
     const hasil = await ambil('/api/pengawas/sesi/' + props.sesi.id + '/pantau')
@@ -84,10 +83,10 @@ async function tutupSesi() {
 
 onMounted(() => {
     segarkan()
-    denyut = setInterval(segarkan, JEDA_SEGAR_DETIK * 1000)
+    hentikan = segarBerkala(segarkan)
 })
 
-onUnmounted(() => clearInterval(denyut))
+onUnmounted(() => hentikan?.())
 </script>
 
 <template>
