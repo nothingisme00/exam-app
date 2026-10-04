@@ -432,7 +432,8 @@ kiriman dari layar tidak dipercaya. Dua hal yang disengaja:
    sama aman diunggah ulang. NISN yang terbaca angka diberi nol di depan
    sampai sepuluh digit.
 
-Menyimpan 500 akun makan sekitar dua menit karena bcrypt, jadi
+Menyimpan 500 akun makan sekitar 30 detik karena bcrypt, dulu dua menit
+sebelum biayanya diturunkan ke 10 pada 4 Oktober 2026, jadi
 `set_time_limit(0)` di controllernya memang disengaja.
 
 **Tahap satu selesai.** Bank soal guru jalan lewat dua jalur. Mengetik di
@@ -1132,7 +1133,9 @@ Link berfungsi seperti kunci, jadi ada tiga pengaman di
 `Pengawas\LinkController` dan `WewenangPengawas::dalamJamTugas`:
 
 1. Hanya berlaku mulai 30 menit sebelum sesi sampai sesi selesai. Akun
-   pengawas di luar jam itu ditolak `bolehMemantau`.
+   pengawas di luar jam itu ditolak `bolehMemantau`. Sejak 4 Oktober 2026
+   akhirnya lewat `WewenangPengawas::akhirTugas`, yang mundur sampai siswa
+   terakhir di ruang itu selesai kalau ada yang waktunya melewati jam sesi.
 2. Terkunci di HP pertama lewat kuki `perangkat_pengawas`. Yang disimpan di
    `sesi_ujian.perangkat_pengawas` hanya sidik SHA-256-nya.
 3. Mengganti link mengosongkan `pengawas_id`, jadi pengawas lama langsung
@@ -1482,18 +1485,56 @@ Hal yang gampang rusak:
    ujian yang dibalas 5xx diganti salinan tersimpan. Dulu galat 502 atau
    gambar yang sempat gagal ikut tersimpan lalu disajikan terus.
 
-**Yang dicatat dan belum dikerjakan,** perlu keputusan pemilik produk:
+Empat hal yang sempat dicatat di sini sudah diputuskan pemilik produk di
+hari yang sama dan dikerjakan, lihat bagian berikutnya.
 
-1. Papan pantau menyebut siswa terputus kalau dua menit tanpa kiriman,
-   padahal perangkat hanya mengirim kalau ada jawaban berubah. Siswa yang
-   lama berpikir di satu soal ikut tertulis terputus.
-2. Siswa yang mulai terlambat bisa mendapat `waktu_selesai` sesudah
-   `jadwal_selesai` sesi. Sesudah jam sesi lewat, kiriman dan Kumpulkan
-   ditolak `di_luar_jadwal`, jadi jawaban terakhirnya tertahan di HP.
-3. Jeda mundur 5, 10, 20, 40 detik tanpa acakan, jadi perangkat yang
-   terputus bersamaan juga mencoba ulang bersamaan.
-4. `BCRYPT_ROUNDS=12` makan sekitar 220 ms CPU per masuk, sedangkan 10
-   sekitar 56 ms. Untuk 2.500 siswa yang masuk dalam beberapa menit itu
-   sekitar 9 menit CPU dibanding 2,3 menit. Kalau diturunkan, lakukan jauh
-   sebelum pekan ujian, karena kata sandi tiap akun diolah ulang saat
-   pertama kali masuk sesudahnya.
+## Perubahan 4 Oktober 2026: siswa terlambat, kabar saat diam, bcrypt
+
+PRD 3, 5.3, 7.4, 8, 9.2, 9.3, 10, dan 11.4 sudah diperbarui. Migrasinya
+`2026_10_04_000100_tambah_sampai_jam_sesi_ke_peserta_ujian`.
+
+**Siswa terlambat.** Yang hadir sejak sesi dibuka selalu mendapat waktu
+penuh walaupun mulainya terlambat. Yang datang terlambat ditandai hadir
+lewat tulisan "Tandai hadir, beri waktu:" dan dua tombol menit di
+`BarisPeserta.vue`, misalnya 60 menit sampai jam sesi atau 90 menit penuh.
+Pemilik produk memilih tombol berangka menit karena paling mudah dipahami
+pengawas. Pilihannya dikirim lewat alamat izinkan masuk ulang yang sudah
+ada, jadi alamat API tetap tujuh.
+
+**Kabar saat diam.** HP yang tidak punya jawaban untuk dikirim tetap
+mengirim kabar kosong sekitar semenit sekali (`KABAR_DIAM_DETIK`), supaya
+papan pantau tidak menyebut siswa yang lama berpikir sebagai terputus.
+
+**Acakan jeda.** Denyut 20 detik jadi 20 sampai 24 detik, jeda gagal
+ditambah paling banyak separuhnya. Tidak pernah dikurangi.
+
+**bcrypt 10,** bukan 12. Server sungguhan wajib mengubah `.env` sendiri.
+
+Hal yang gampang rusak:
+
+1. **Jam selesai sesi hanya menahan siswa yang belum mulai,** di
+   `PesertaUjianAktif::periksaKeadaan`. Sesudah mulai, yang menentukan
+   `waktu_selesai` miliknya beserta `KELONGGARAN_DETIK`. Jangan
+   mengembalikan pemeriksaan `jadwal_selesai` untuk siswa yang sudah mulai.
+   Tanpa ini siswa yang dipotong tepat di jam sesi kehilangan kelonggaran
+   satu menitnya, dan buka kembali sesudah jam sesi tidak berguna.
+2. **`peserta_ujian.sampai_jam_sesi` hanya diisi untuk siswa
+   `belum_masuk`** dan baru dibaca saat `mulai` menetapkan `waktu_selesai`.
+   Bawaannya false, artinya waktu penuh. Waktu siswa yang sudah mengerjakan
+   tidak pernah diubah dari tombol ini.
+3. **Dua tombol menit hanya muncul kalau `waktu_bisa_dipotong`,** yang
+   disusun `KeadaanPeserta`. Kalau durasi penuh masih muat sebelum jam
+   sesi, tetap satu tombol Tandai hadir.
+4. **`WewenangPengawas::akhirTugas`** dipakai `dalamJamTugas` dan
+   `LinkController::halangan`. Jangan membaca `jadwal_selesai` langsung
+   untuk jam tugas pengawas lagi.
+5. **`buatMesin` menerima `acak`** supaya tes bisa memastikan panjang
+   jeda. Tes jam palsu yang menunggu kabar diam wajib ikut memalsukan
+   `performance`, karena kabar itu diukur dengan jam monoton.
+6. **Hash ulang bcrypt saat masuk** menulis ke `kata_sandi` lewat cast
+   `hashed`. Ada tesnya di `MasukTest`, karena jalur itu belum pernah
+   berjalan sebelum biayanya diturunkan.
+
+Tesnya di `tests/Feature/Api/SiswaTerlambatTest.php`, `PengawasTest`,
+`LinkPengawasTest`, `SinkronUjianTest`, `MasukTest`, dan
+`tests/js/mesin.test.js`.
