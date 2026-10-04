@@ -333,6 +333,7 @@ CREATE TABLE peserta_ujian (
     dirilis             boolean NOT NULL DEFAULT false,
     jumlah_buka_kembali smallint NOT NULL DEFAULT 0,
     hadir               boolean NOT NULL DEFAULT false, -- ditandai pengawas. Token saja bukan bukti hadir
+    sampai_jam_sesi     boolean NOT NULL DEFAULT false, -- dipilih pengawas untuk siswa terlambat. Waktunya berakhir di jam selesai sesi
     soal_terpilih       jsonb,        -- soal yang diterima, diundi sekali saat mulai. Kosong berarti semua
     created_at          timestamptz NOT NULL DEFAULT now(),
     updated_at          timestamptz NOT NULL DEFAULT now(),

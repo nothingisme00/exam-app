@@ -140,12 +140,22 @@ class PesertaUjianAktif
 
         $sesi = $peserta->sesi;
 
-        if (now()->lt($sesi->jadwal_mulai) || now()->gt($sesi->jadwal_selesai)) {
+        if (now()->lt($sesi->jadwal_mulai)) {
             return 'di_luar_jadwal';
         }
 
-        $batas = $peserta->waktu_selesai?->copy()->addSeconds(self::KELONGGARAN_DETIK);
+        // Jam selesai sesi hanya menahan siswa yang belum mulai. Sesudah
+        // mulai, yang menentukan waktu miliknya sendiri. Dulu jam sesi ikut
+        // memotong, jadi siswa yang waktunya melewati jam sesi, termasuk yang
+        // dibuka kembali, ditolak saat mengirim dan mengumpulkan, dan jawaban
+        // terakhirnya tertahan di HP. Siswa yang waktunya berakhir tepat di
+        // jam sesi juga kehilangan kelonggaran satu menitnya.
+        if ($peserta->waktu_selesai === null) {
+            return now()->gt($sesi->jadwal_selesai) ? 'di_luar_jadwal' : null;
+        }
 
-        return $batas !== null && now()->gt($batas) ? 'waktu_habis' : null;
+        $batas = $peserta->waktu_selesai->copy()->addSeconds(self::KELONGGARAN_DETIK);
+
+        return now()->gt($batas) ? 'waktu_habis' : null;
     }
 }

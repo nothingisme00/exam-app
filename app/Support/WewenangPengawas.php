@@ -6,6 +6,7 @@ use App\Enums\Peran;
 use App\Models\Pengguna;
 use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
+use Illuminate\Support\Carbon;
 
 // Pengawas bukan jenis akun melainkan penugasan pada satu sesi. Wewenang buka
 // kembali sengaja dipisah, karena pengawas adalah orang yang paling dekat
@@ -65,8 +66,25 @@ class WewenangPengawas
         return $sesi->status !== 'ditutup'
             && now()->between(
                 $sesi->jadwal_mulai->copy()->subMinutes(self::JEDA_SEBELUM_MULAI_MENIT),
-                $sesi->jadwal_selesai,
+                self::akhirTugas($sesi),
             );
+    }
+
+    // Biasanya jam selesai sesi. Kalau masih ada siswa yang waktunya melewati
+    // jam itu, misalnya yang terlambat dan diberi waktu penuh atau yang dibuka
+    // kembali, pengawasnya tetap memegang ruang sampai siswa terakhir selesai.
+    // Query hanya jalan sesudah jam sesi lewat.
+    public static function akhirTugas(SesiUjian $sesi): Carbon
+    {
+        if (now()->lte($sesi->jadwal_selesai)) {
+            return $sesi->jadwal_selesai;
+        }
+
+        $terakhir = $sesi->peserta()->where('status', 'mengerjakan')->max('waktu_selesai');
+
+        return $terakhir === null
+            ? $sesi->jadwal_selesai
+            : $sesi->jadwal_selesai->copy()->max(Carbon::parse($terakhir));
     }
 
     public static function bolehBukaKembali(Pengguna $orang, PesertaUjian $peserta): bool

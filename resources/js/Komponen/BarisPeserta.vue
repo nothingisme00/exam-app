@@ -79,16 +79,29 @@ async function jalankan(alamat, isi = {}) {
 
 // Satu pintu untuk dua tombol. Izinkan masuk ulang dan Tandai hadir sama
 // sama berarti pengawas menjamin siswa ini boleh masuk sekarang.
-async function izinkan(pertanyaan, tombol) {
+async function izinkan(pertanyaan, tombol, isi = {}) {
     if (! await tanya(pertanyaan, { tombol })) {
         return
     }
 
-    const hasil = await jalankan('izinkan-masuk-ulang')
+    const hasil = await jalankan('izinkan-masuk-ulang', isi)
 
     if (! hasil.berhasil) {
         catatan.value = pesanDari(hasil)
     }
+}
+
+// Siswa yang datang terlambat. Pengawas memilih waktunya lewat dua tombol
+// menit, sampai jam selesai sesi atau penuh, keputusan pemilik produk 4
+// Oktober 2026. Yang hadir sejak awal selalu mendapat waktu penuh.
+function tandaiHadir(sampaiJamSesi) {
+    const { nama, menit_sampai_jam_sesi: menitSesi, durasi_menit: durasi, jam_selesai_sesi: jam } = props.orang
+
+    const pertanyaan = sampaiJamSesi
+        ? nama + ' hadir dan diberi waktu ' + menitSesi + ' menit, selesai pukul ' + jam + '.'
+        : nama + ' hadir dan diberi waktu ' + durasi + ' menit, dihitung sejak ia mulai.'
+
+    return izinkan(pertanyaan, 'Tandai hadir', { sampai_jam_sesi: sampaiJamSesi })
 }
 
 // HP siswa mengirim jawaban paling cepat tiap 20 detik. Angka tersimpan
@@ -134,6 +147,7 @@ async function bukaKembali() {
             <p class="text-base font-semibold">{{ orang.nama }}</p>
             <Lencana v-if="tidakHadir">Tidak hadir</Lencana>
             <Lencana v-else :warna="KEADAAN[orang.keadaan].warna">{{ KEADAAN[orang.keadaan].kata }}</Lencana>
+            <Lencana v-if="orang.sampai_jam_sesi">Sampai jam sesi</Lencana>
             <Lencana v-if="orang.pernah_dibuka_kembali" warna="kuning">Pernah dibuka kembali</Lencana>
             <Lencana v-if="orang.dikumpulkan_oleh">Dikumpulkan oleh {{ orang.dikumpulkan_oleh }}</Lencana>
         </div>
@@ -147,8 +161,17 @@ async function bukaKembali() {
         </p>
 
         <div v-if="ruang || tidakHadir || orang.keadaan !== 'belum_masuk'" class="mt-3 flex flex-wrap items-center gap-2">
+            <template v-if="tidakHadir && orang.waktu_bisa_dipotong">
+                <p class="w-full text-base font-medium">Tandai hadir, beri waktu:</p>
+                <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="tandaiHadir(true)">
+                    {{ orang.menit_sampai_jam_sesi }} menit
+                </button>
+                <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="tandaiHadir(false)">
+                    {{ orang.durasi_menit }} menit
+                </button>
+            </template>
             <button
-                v-if="tidakHadir"
+                v-else-if="tidakHadir"
                 type="button"
                 class="tombol tombol-sekunder tombol-kecil"
                 @click="izinkan('Tandai ' + orang.nama + ' hadir? Pastikan orangnya ada di ruangan.', 'Tandai hadir')"

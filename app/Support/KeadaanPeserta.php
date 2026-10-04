@@ -26,8 +26,8 @@ class KeadaanPeserta
         return $query
             ->with([
                 'siswa:id,nama,identitas,nomor_induk',
-                'paket' => fn ($isi) => $isi->select('id', 'nama')->withCount('soal'),
-                'sesi:id,ruangan,status',
+                'paket' => fn ($isi) => $isi->select('id', 'nama', 'durasi_menit')->withCount('soal'),
+                'sesi:id,ruangan,status,jadwal_selesai',
                 'dikumpulkanOleh:id,nama',
             ])
             ->withCount('jawaban')
@@ -56,6 +56,7 @@ class KeadaanPeserta
                     : null,
                 'pernah_dibuka_kembali' => $satu->jumlah_buka_kembali > 0,
                 'dikumpulkan_oleh' => $satu->dikumpulkanOleh?->nama,
+                ...self::waktuTerlambat($satu),
             ])
             // Pembanding sortBy dipanggil dengan dua baris sekaligus. Dulu
             // hanya membaca baris pertama, jadi yang terputus tidak naik.
@@ -64,6 +65,30 @@ class KeadaanPeserta
                 fn ($a, $b) => strcmp($a['nama'], $b['nama']),
             ])
             ->values();
+    }
+
+    // Siswa yang datang terlambat ditandai hadir lewat dua tombol menit,
+    // misalnya 60 menit sampai jam sesi atau 90 menit penuh, keputusan
+    // pemilik produk 4 Oktober 2026. Dua tombol itu hanya muncul kalau waktu
+    // penuhnya memang melewati jam selesai sesi.
+    private static function waktuTerlambat(PesertaUjian $peserta): array
+    {
+        $selesaiSesi = $peserta->sesi->jadwal_selesai;
+        $durasi = $peserta->paket->durasi_menit;
+        $menitSesi = max(0, (int) floor(now()->diffInMinutes($selesaiSesi, false)));
+
+        $tidakHadir = $peserta->sesi->status !== 'terjadwal'
+            && $peserta->status === 'belum_masuk'
+            && ! $peserta->hadir;
+
+        return [
+            'sampai_jam_sesi' => $peserta->sampai_jam_sesi,
+            'waktu_bisa_dipotong' => $tidakHadir && $durasi !== null && $menitSesi >= 1
+                && now()->addMinutes($durasi)->gt($selesaiSesi),
+            'menit_sampai_jam_sesi' => $menitSesi,
+            'durasi_menit' => $durasi,
+            'jam_selesai_sesi' => $selesaiSesi->format('H:i'),
+        ];
     }
 
     private static function keadaan(PesertaUjian $peserta, Carbon $batas): string

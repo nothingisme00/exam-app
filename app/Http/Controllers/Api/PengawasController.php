@@ -42,11 +42,24 @@ class PengawasController extends Controller
     // Pengawas menjamin siswa ini boleh masuk sekarang dari perangkat yang
     // dia pegang. Dipakai untuk HP yang rusak, dan juga sebagai Tandai hadir
     // untuk siswa yang terlambat atau ditambahkan sesudah sesi dibuka.
+    //
+    // Saat menandai hadir siswa terlambat, pengawas memilih waktu sampai jam
+    // selesai sesi atau waktu penuh. Pilihan itu hanya berlaku untuk siswa
+    // yang belum mulai. Waktu siswa yang sudah mengerjakan tidak pernah
+    // diubah dari sini.
     public function izinkanMasukUlang(Request $request, PesertaUjian $peserta): JsonResponse
     {
         abort_unless(WewenangPengawas::bolehMemantau($request->user(), $peserta->sesi), 403);
 
-        $peserta->forceFill(['token_sesi' => null, 'hadir' => true])->save();
+        $isian = $request->validate(['sampai_jam_sesi' => ['sometimes', 'boolean']]);
+
+        $peserta->forceFill([
+            'token_sesi' => null,
+            'hadir' => true,
+            ...($peserta->status === 'belum_masuk'
+                ? ['sampai_jam_sesi' => (bool) ($isian['sampai_jam_sesi'] ?? false)]
+                : []),
+        ])->save();
 
         return response()->json(['status' => $peserta->status]);
     }

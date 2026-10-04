@@ -11,6 +11,7 @@ use App\Support\PenerimaJawaban;
 use App\Support\PengundiSoal;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 // Tiga alamat untuk mesin ujian. Seluruh pemeriksaan hak dan waktu sudah
@@ -30,7 +31,7 @@ class UjianController extends Controller
             // Milik server dan tidak pernah dihitung ulang. Kalau dihitung
             // ulang saat masuk kembali, siswa bisa memperpanjang waktunya
             // sendiri cukup dengan memuat ulang halaman.
-            'waktu_selesai' => $peserta->waktu_selesai ?? now()->addMinutes($peserta->paket->durasi_menit),
+            'waktu_selesai' => $peserta->waktu_selesai ?? $this->waktuSelesaiBaru($peserta),
         ])->save();
 
         PengundiSoal::tetapkan($peserta);
@@ -42,6 +43,16 @@ class UjianController extends Controller
             'soal' => PaketSoalUntukPerangkat::susun($peserta),
             'jawaban' => $this->jawabanTersimpan($peserta),
         ]);
+    }
+
+    // Waktu penuh, kecuali siswa terlambat yang oleh pengawas diberi waktu
+    // sampai jam selesai sesi. Yang hadir sejak awal tetap penuh walaupun
+    // mulainya terlambat, keputusan pemilik produk 4 Oktober 2026.
+    private function waktuSelesaiBaru(PesertaUjian $peserta): Carbon
+    {
+        $penuh = now()->addMinutes($peserta->paket->durasi_menit);
+
+        return $peserta->sampai_jam_sesi ? $penuh->min($peserta->sesi->jadwal_selesai) : $penuh;
     }
 
     // PRD bagian 9.5: perangkat baru melanjutkan dari jawaban terakhir di
