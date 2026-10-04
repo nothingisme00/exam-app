@@ -19,7 +19,11 @@ APP_FAKER_LOCALE=id_ID
 
 APP_MAINTENANCE_DRIVER=file
 
-BCRYPT_ROUNDS=12
+# Biaya hitung kata sandi tiap kali orang masuk. 10 makan sekitar 56 ms CPU,
+# 12 sekitar 220 ms, jadi pagi ujian dengan 2.500 siswa masuk bersamaan
+# empat kali lebih ringan. Masih sesuai batas minimal OWASP. Setelah
+# diturunkan, tiap akun di-hash ulang saat pertama kali masuk sesudahnya.
+BCRYPT_ROUNDS=10
 
 LOG_CHANNEL=stack
 LOG_STACK=daily
