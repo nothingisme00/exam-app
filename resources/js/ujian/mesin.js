@@ -17,6 +17,17 @@ import {
 const JEDA_SINKRON_DETIK = 20
 const JEDA_GAGAL_DETIK = [5, 10, 20, 40]
 
+// Tiap jeda ditambah acakan, tidak pernah dikurangi. Saat jaringan sekolah
+// pulih, ratusan HP yang terputus bersamaan tidak mencoba ulang pada detik
+// yang sama, melainkan tersebar seperti antrean.
+const ACAKAN_SINKRON = 0.2
+const ACAKAN_GAGAL = 0.5
+
+// Kalau tidak ada jawaban yang berubah, HP tetap mengabari server sekali
+// tiap sekitar satu menit. Tanpa itu siswa yang lama berpikir di satu soal
+// tertulis terputus di papan pantau, yang batasnya dua menit.
+const KABAR_DIAM_DETIK = 60
+
 // Pengawas bisa mengumpulkan atas nama siswa. Tanpa sudah_dikumpulkan di
 // sini, perangkat yang masih terbuka terus mencoba kirim diam diam dan siswa
 // mengira jawabannya masih diterima.
@@ -39,7 +50,8 @@ function gabungkan(dariServer, lokal) {
     return [...hasil.values()]
 }
 
-export function buatMesin() {
+// acak disuntikkan supaya tes bisa memastikan panjang jedanya.
+export function buatMesin({ acak = Math.random } = {}) {
     const keadaan = {
         sesi: null,
         soal: [],
@@ -55,6 +67,7 @@ export function buatMesin() {
     let denyut = null
     let gagalBerturut = 0
     let sedangKirim = false
+    let kontakTerakhir = null
 
     function kabarkan() {
         pendengar({ ...keadaan, jawaban: new Map(keadaan.jawaban) })
@@ -89,6 +102,10 @@ export function buatMesin() {
             0,
             Math.round((Date.parse(keadaan.sesi.waktu_selesai) - sekarangDiServer) / 1000),
         )
+    }
+
+    function perluKabar() {
+        return kontakTerakhir === null || jamMonoton() - kontakTerakhir >= KABAR_DIAM_DETIK * 1000
     }
 
     function hitungTertunda() {
@@ -164,7 +181,7 @@ export function buatMesin() {
 
         const perubahan = antrian()
 
-        if (perubahan.length === 0 && ! paksa) {
+        if (perubahan.length === 0 && ! paksa && ! perluKabar()) {
             return true
         }
 
@@ -190,6 +207,7 @@ export function buatMesin() {
         }
 
         gagalBerturut = 0
+        kontakTerakhir = jamMonoton()
         await terapkanBalasan(hasil.isi ?? {}, perubahan)
         hitungTertunda()
         kabarkan()
@@ -202,9 +220,10 @@ export function buatMesin() {
     function jadwalkan() {
         clearTimeout(denyut)
 
-        const jeda = gagalBerturut === 0
+        const dasar = gagalBerturut === 0
             ? JEDA_SINKRON_DETIK
             : JEDA_GAGAL_DETIK[Math.min(gagalBerturut - 1, JEDA_GAGAL_DETIK.length - 1)]
+        const jeda = dasar * (1 + acak() * (gagalBerturut === 0 ? ACAKAN_SINKRON : ACAKAN_GAGAL))
 
         // Galat apapun di satu putaran, misalnya penyimpanan perangkat yang
         // menolak menulis, tidak boleh memutus denyut. Kalau putus, jawaban
@@ -269,6 +288,10 @@ export function buatMesin() {
             // terakhir yang tersimpan, lalu dipertajam sinkronisasi pertama.
             keadaan.selisihJam = sesi.selisih_jam ?? 0
             setelPatokan(null)
+
+            // Memuat ulang halaman tidak menghubungi server, PRD 9.5. Kabar
+            // pertama baru dikirim semenit kemudian kalau HP tetap diam.
+            kontakTerakhir = jamMonoton()
             hitungTertunda()
             kabarkan()
 

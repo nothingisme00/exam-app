@@ -18,15 +18,23 @@ async function siapkan() {
     buatMesin = (await import('../../resources/js/ujian/mesin.js')).buatMesin
 }
 
-async function mesinBerjalan() {
+async function mesinBerjalan(opsi = {}) {
     jaringan.aturBalasan('/api/ujian/mulai', PAKET)
 
-    const mesin = buatMesin()
+    const mesin = buatMesin(opsi)
 
     await mesin.mulai('482913')
     await mesin.muatDariPerangkat()
 
     return mesin
+}
+
+// IndexedDB tiruan memakai setImmediate sungguhan, jadi ditunggu di luar jam
+// palsu.
+async function tuntaskan() {
+    for (let i = 0; i < 50; i++) {
+        await new Promise((selesai) => setImmediate(selesai))
+    }
 }
 
 describe('mesin ujian', () => {
@@ -184,15 +192,7 @@ describe('mesin ujian', () => {
     // yang menolak menulis, tidak boleh menghentikan denyut. Kalau berhenti,
     // jawaban berikutnya tidak pernah terkirim dan tidak ada yang sadar.
     it('denyut tetap berjalan sesudah satu kiriman gagal diterapkan', async () => {
-        const mesin = await mesinBerjalan()
-
-        // IndexedDB tiruan memakai setImmediate sungguhan, jadi ditunggu di
-        // luar jam palsu.
-        const tuntaskan = async () => {
-            for (let i = 0; i < 50; i++) {
-                await new Promise((selesai) => setImmediate(selesai))
-            }
-        }
+        const mesin = await mesinBerjalan({ acak: () => 0 })
 
         await mesin.jawab(101, { pilihan_ids: [9011] })
         jaringan.aturBalasan('/api/ujian/sinkron', balasanSinkron('bukan daftar'))
@@ -212,6 +212,86 @@ describe('mesin ujian', () => {
             await tuntaskan()
 
             expect(mesin.keadaan.tertunda).toBe(0)
+        } finally {
+            mesin.matikan()
+            vi.useRealTimers()
+        }
+    })
+
+    // Perangkat hanya mengirim kalau ada jawaban berubah, padahal papan pantau
+    // menyebut siswa terputus sesudah dua menit tanpa kabar. Siswa yang lama
+    // berpikir di satu soal dulu ikut tertulis terputus.
+    it('mengabari server sekitar tiap semenit walau tidak ada jawaban yang berubah', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+
+        const mesin = await mesinBerjalan({ acak: () => 0 })
+        const kiriman = () => jaringan.panggilan.filter((satu) => satu.alamat === '/api/ujian/sinkron')
+
+        try {
+            jaringan.aturBalasan('/api/ujian/sinkron', balasanSinkron([]))
+            mesin.nyalakan()
+            await tuntaskan()
+
+            await vi.advanceTimersByTimeAsync(40000)
+            await tuntaskan()
+
+            expect(kiriman()).toHaveLength(0)
+
+            await vi.advanceTimersByTimeAsync(20000)
+            await tuntaskan()
+
+            expect(kiriman()).toHaveLength(1)
+            expect(kiriman()[0].isi.perubahan).toEqual([])
+
+            // Kabar berikutnya baru semenit sesudah kabar terakhir.
+            await vi.advanceTimersByTimeAsync(40000)
+            await tuntaskan()
+
+            expect(kiriman()).toHaveLength(1)
+        } finally {
+            mesin.matikan()
+            vi.useRealTimers()
+        }
+    })
+
+    // Saat jaringan sekolah pulih, ratusan HP yang terputus bersamaan dulu
+    // mencoba ulang pada detik yang sama. Acakan hanya menambah jeda, tidak
+    // pernah menguranginya.
+    it('jeda kirim dan coba ulang ditambah acakan', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+
+        const mesin = await mesinBerjalan({ acak: () => 1 })
+        const percobaan = () => globalThis.fetch.mock.calls
+            .filter(([alamat]) => alamat === '/api/ujian/sinkron').length
+
+        try {
+            mesin.nyalakan()
+            await tuntaskan()
+
+            jaringan.matikan()
+            await mesin.jawab(101, { pilihan_ids: [9011] })
+
+            // Denyut biasa 20 detik jadi paling lama 24 detik.
+            await vi.advanceTimersByTimeAsync(23900)
+            await tuntaskan()
+
+            expect(percobaan()).toBe(0)
+
+            await vi.advanceTimersByTimeAsync(100)
+            await tuntaskan()
+
+            expect(percobaan()).toBe(1)
+
+            // Coba ulang pertama 5 detik jadi paling lama 7,5 detik.
+            await vi.advanceTimersByTimeAsync(7400)
+            await tuntaskan()
+
+            expect(percobaan()).toBe(1)
+
+            await vi.advanceTimersByTimeAsync(100)
+            await tuntaskan()
+
+            expect(percobaan()).toBe(2)
         } finally {
             mesin.matikan()
             vi.useRealTimers()
