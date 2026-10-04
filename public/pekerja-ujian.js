@@ -28,12 +28,29 @@ function layakDisimpan(alamat) {
         || alamat.pathname.startsWith('/storage/soal/')
 }
 
-async function jaringanDuluBaruSimpanan(permintaan) {
-    try {
-        const balasan = await fetch(permintaan)
+// Hanya balasan yang berhasil. Galat 502 saat server sesak di pagi ujian,
+// atau pengalihan ke halaman masuk, tidak boleh menimpa halaman ujian yang
+// sudah tersimpan. Gambar yang sempat gagal juga tidak boleh tersimpan
+// sebagai galat lalu disajikan terus walaupun servernya sudah pulih.
+async function simpanKalauBerhasil(permintaan, balasan) {
+    if (balasan.ok) {
         const simpanan = await caches.open(SIMPANAN)
 
         simpanan.put(permintaan, balasan.clone())
+    }
+}
+
+async function jaringanDuluBaruSimpanan(permintaan) {
+    try {
+        const balasan = await fetch(permintaan)
+
+        await simpanKalauBerhasil(permintaan, balasan)
+
+        // Server yang sesak sama saja dengan jaringan mati bagi siswa.
+        // Halaman ujian yang tersimpan lebih berguna daripada halaman galat.
+        if (balasan.status >= 500) {
+            return (await caches.match(permintaan)) ?? balasan
+        }
 
         return balasan
     } catch (mati) {
@@ -55,9 +72,8 @@ async function simpananDuluBaruJaringan(permintaan) {
     }
 
     const balasan = await fetch(permintaan)
-    const simpanan = await caches.open(SIMPANAN)
 
-    simpanan.put(permintaan, balasan.clone())
+    await simpanKalauBerhasil(permintaan, balasan)
 
     return balasan
 }

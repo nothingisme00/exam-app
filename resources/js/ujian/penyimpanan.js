@@ -141,18 +141,22 @@ export function simpanJawaban(jawaban) {
 
 // Dipanggil hanya sesudah server memastikan jawabannya sudah diterima. Jawaban
 // lokal tidak pernah dihapus sebelum konfirmasi itu datang.
-export function tandaiTerkirim(soalIds) {
+//
+// Yang dicatat versi yang dikirim, bukan versi yang tersimpan sekarang.
+// Jawaban yang diganti selagi kiriman di jalan versinya sudah lebih besar,
+// jadi tetap terhitung belum terkirim.
+export function tandaiTerkirim(terkirim) {
     return jalankan(['jawaban'], 'readwrite', (urusan) => {
         const gudang = urusan.objectStore('jawaban')
 
-        soalIds.forEach((soalId) => {
+        terkirim.forEach(({ soal_id: soalId, versi_lokal: versi }) => {
             const permintaan = gudang.get(soalId)
 
             permintaan.onsuccess = () => {
                 const isi = permintaan.result
 
                 if (isi) {
-                    gudang.put({ ...isi, terkirim: isi.versi_lokal })
+                    gudang.put({ ...isi, terkirim: versi })
                 }
             }
         })

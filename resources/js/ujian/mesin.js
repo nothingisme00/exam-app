@@ -118,7 +118,7 @@ export function buatMesin() {
             }))
     }
 
-    async function terapkanBalasan(isi) {
+    async function terapkanBalasan(isi, dikirim) {
         pasangJam(isi.waktu_server)
 
         if (isi.waktu_selesai && isi.waktu_selesai !== keadaan.sesi.waktu_selesai) {
@@ -136,14 +136,22 @@ export function buatMesin() {
             await perbaruiSesi({ status: isi.status })
         }
 
-        if (isi.diterima?.length) {
-            await tandaiTerkirim(isi.diterima)
+        // Yang ditandai terkirim adalah versi yang benar benar dikirim, bukan
+        // versi sekarang. Jawaban yang diganti selagi kiriman masih di jalan
+        // sudah naik versinya dan harus menunggu giliran kirim berikutnya.
+        const versiDikirim = new Map(dikirim.map((satu) => [satu.soal_id, satu.versi_lokal]))
+        const diterima = (isi.diterima ?? [])
+            .filter((soalId) => versiDikirim.has(soalId))
+            .map((soalId) => ({ soal_id: soalId, versi_lokal: versiDikirim.get(soalId) }))
 
-            isi.diterima.forEach((soalId) => {
+        if (diterima.length) {
+            await tandaiTerkirim(diterima)
+
+            diterima.forEach(({ soal_id: soalId, versi_lokal: versi }) => {
                 const satu = keadaan.jawaban.get(soalId)
 
                 if (satu) {
-                    keadaan.jawaban.set(soalId, { ...satu, terkirim: satu.versi_lokal })
+                    keadaan.jawaban.set(soalId, { ...satu, terkirim: versi })
                 }
             })
         }
@@ -182,7 +190,7 @@ export function buatMesin() {
         }
 
         gagalBerturut = 0
-        await terapkanBalasan(hasil.isi)
+        await terapkanBalasan(hasil.isi ?? {}, perubahan)
         hitungTertunda()
         kabarkan()
 
@@ -198,8 +206,11 @@ export function buatMesin() {
             ? JEDA_SINKRON_DETIK
             : JEDA_GAGAL_DETIK[Math.min(gagalBerturut - 1, JEDA_GAGAL_DETIK.length - 1)]
 
+        // Galat apapun di satu putaran, misalnya penyimpanan perangkat yang
+        // menolak menulis, tidak boleh memutus denyut. Kalau putus, jawaban
+        // berikutnya tidak pernah terkirim dan tidak ada yang sadar.
         denyut = setTimeout(async () => {
-            await sinkron()
+            await sinkron().catch(() => false)
             jadwalkan()
         }, jeda * 1000)
     }
@@ -307,7 +318,7 @@ export function buatMesin() {
 
         nyalakan() {
             jadwalkan()
-            sinkron()
+            sinkron().catch(() => false)
         },
 
         matikan() {
