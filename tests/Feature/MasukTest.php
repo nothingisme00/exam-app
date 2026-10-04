@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\Peran;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\MembuatAkun;
 use Tests\TestCase;
@@ -65,6 +66,30 @@ class MasukTest extends TestCase
             'identitas' => 'kmnt23456',
             'kata_sandi' => 'rahasia123',
         ])->assertRedirect('/siswa');
+    }
+
+    // BCRYPT_ROUNDS diturunkan dari 12 ke 10 pada 4 Oktober 2026, jadi tiap
+    // akun di-hash ulang saat pertama kali masuk sesudahnya. Jalur itu
+    // menulis ke kolom kata_sandi lewat cast hashed, dan belum pernah
+    // berjalan sebelumnya karena semua hash sama dengan setelan.
+    public function test_hash_berbiaya_lama_diganti_ke_biaya_setelan_saat_masuk(): void
+    {
+        $siswa = $this->buatAkun(Peran::Siswa, 'kmnt23456');
+        $lebihMahal = (int) config('hashing.bcrypt.rounds') + 2;
+
+        DB::table('pengguna')->where('id', $siswa->id)->update([
+            'kata_sandi' => password_hash('rahasia123', PASSWORD_BCRYPT, ['cost' => $lebihMahal]),
+        ]);
+
+        $this->post('/masuk', [
+            'identitas' => 'kmnt23456',
+            'kata_sandi' => 'rahasia123',
+        ])->assertRedirect('/siswa');
+
+        $hash = DB::table('pengguna')->where('id', $siswa->id)->value('kata_sandi');
+
+        $this->assertSame((int) config('hashing.bcrypt.rounds'), password_get_info($hash)['options']['cost']);
+        $this->assertTrue(password_verify('rahasia123', $hash));
     }
 
     public function test_mengetik_nisn_diberi_petunjuk_memakai_username(): void

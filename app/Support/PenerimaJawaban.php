@@ -19,16 +19,22 @@ class PenerimaJawaban
 {
     public static function terapkan(PesertaUjian $peserta, array $perubahan): array
     {
-        $idSoal = $peserta->soalDikerjakan()->pluck('soal.id')->all();
-
         // Perangkat menyimpan jawaban per soal, jadi kiriman sah tidak pernah
         // mengulang satu soal. Kiriman buatan yang mengulangnya ratusan kali
         // dipangkas jadi satu per soal, yaitu yang versinya paling tinggi.
         $perubahan = collect($perubahan)
             ->filter(fn ($satu) => is_array($satu))
             ->sortBy(fn ($satu) => (int) ($satu['versi_lokal'] ?? 0))
-            ->keyBy(fn ($satu) => (int) ($satu['soal_id'] ?? 0))
-            ->filter(fn ($satu, int $soalId) => in_array($soalId, $idSoal, true));
+            ->keyBy(fn ($satu) => (int) ($satu['soal_id'] ?? 0));
+
+        // Kiriman kosong adalah kabar dari HP yang sedang diam, sekitar
+        // semenit sekali per siswa. Tidak perlu mencari soalnya.
+        if ($perubahan->isEmpty()) {
+            return [];
+        }
+
+        $idSoal = $peserta->soalDikerjakan()->pluck('soal.id')->all();
+        $perubahan = $perubahan->filter(fn ($satu, int $soalId) => in_array($soalId, $idSoal, true));
 
         if ($perubahan->isEmpty()) {
             return [];

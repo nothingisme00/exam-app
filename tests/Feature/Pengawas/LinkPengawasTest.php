@@ -172,6 +172,29 @@ class LinkPengawasTest extends TestCase
         $this->actingAs($pengawas)->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')->assertForbidden();
     }
 
+    // Siswa yang terlambat dan diberi waktu penuh, atau yang dibuka kembali,
+    // bisa masih mengerjakan sesudah jam sesi. Pengawasnya tetap memegang
+    // ruang sampai siswa terakhir selesai, lalu kehilangan akses.
+    public function test_pengawas_tetap_memegang_ruang_sampai_siswa_terakhir_selesai(): void
+    {
+        $this->klaim($this->pasangLink(), 'Pak Andi');
+        $pengawas = Auth::user();
+
+        $this->peserta->forceFill([
+            'status' => 'mengerjakan',
+            'mulai_pada' => now(),
+            'waktu_selesai' => $this->sesi->jadwal_selesai->copy()->addMinutes(30),
+        ])->save();
+
+        $this->travelTo($this->sesi->jadwal_selesai->copy()->addMinutes(10));
+
+        $this->actingAs($pengawas)->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')->assertOk();
+
+        $this->travelTo($this->sesi->jadwal_selesai->copy()->addMinutes(31));
+
+        $this->actingAs($pengawas)->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')->assertForbidden();
+    }
+
     public function test_link_belum_bisa_dibuka_jauh_sebelum_jam_tugas(): void
     {
         $this->sesi->forceFill([

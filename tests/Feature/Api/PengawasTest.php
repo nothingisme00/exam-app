@@ -41,6 +41,28 @@ class PengawasTest extends TestCase
         $this->assertNotEmpty($balasan->json('waktu_server'));
     }
 
+    // Siswa yang datang terlambat ditandai hadir lewat dua tombol menit,
+    // misalnya 30 menit sampai jam sesi atau 90 menit penuh. Dua tombol itu
+    // hanya muncul kalau waktu penuhnya memang melewati jam sesi.
+    public function test_siswa_terlambat_mendapat_dua_pilihan_menit(): void
+    {
+        $this->peserta->forceFill(['hadir' => false])->save();
+        $this->sesi->forceFill(['jadwal_selesai' => now()->addMinutes(30)->addSeconds(30)])->save();
+
+        $this->actingAs($this->guru)
+            ->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')
+            ->assertJsonPath('peserta.0.waktu_bisa_dipotong', true)
+            ->assertJsonPath('peserta.0.menit_sampai_jam_sesi', 30)
+            ->assertJsonPath('peserta.0.durasi_menit', 90)
+            ->assertJsonPath('peserta.0.jam_selesai_sesi', $this->sesi->jadwal_selesai->format('H:i'));
+
+        $this->sesi->forceFill(['jadwal_selesai' => now()->addHours(2)])->save();
+
+        $this->actingAs($this->guru)
+            ->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')
+            ->assertJsonPath('peserta.0.waktu_bisa_dipotong', false);
+    }
+
     public function test_perangkat_yang_lebih_dua_menit_diam_ditandai_terputus(): void
     {
         $this->mulaiUjian();

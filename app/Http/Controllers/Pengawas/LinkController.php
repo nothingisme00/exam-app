@@ -105,7 +105,7 @@ class LinkController extends Controller
             return 'mati';
         }
 
-        if ($sesi->status === 'ditutup' || now()->gt($sesi->jadwal_selesai)) {
+        if ($sesi->status === 'ditutup' || now()->gt(WewenangPengawas::akhirTugas($sesi))) {
             return 'selesai';
         }
 

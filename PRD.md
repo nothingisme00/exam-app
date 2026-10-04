@@ -56,7 +56,7 @@ tinggal dua tingkat, yaitu pengawas dan operator.
 
 Pengawas adalah penugasan pada satu sesi ujian, dan pengawasnya bisa guru sekolah itu maupun orang luar seperti staf TU atau pengawas silang dari sekolah lain. Keputusan pemilik produk 29 September 2026: operator membuat satu link per ruang lalu mengirimnya sendiri, misalnya lewat WhatsApp. Pengawas membuka link itu dan mengetik namanya, lalu dibuatkan akun peran pengawas yang hanya memegang ruang itu. Nama itu yang tercatat di setiap tindakannya. Akun ini tidak punya kata sandi yang bisa diketik, jadi hanya bisa masuk lewat link.
 
-Link berfungsi seperti kunci, karena pemegangnya bisa melihat token dan menandai hadir. Karena itu link hanya berlaku mulai 30 menit sebelum sesi sampai sesi selesai, terkunci di HP pertama yang membukanya, dan langsung mati begitu operator menggantinya. Operator yang membuka link sendiri tidak ikut mengunci link itu.
+Link berfungsi seperti kunci, karena pemegangnya bisa melihat token dan menandai hadir. Karena itu link hanya berlaku mulai 30 menit sebelum sesi sampai sesi selesai, atau sampai siswa terakhir di ruang itu selesai kalau ada yang waktunya melewati jam sesi, terkunci di HP pertama yang membukanya, dan langsung mati begitu operator menggantinya. Operator yang membuka link sendiri tidak ikut mengunci link itu.
 
 ---
 
@@ -94,7 +94,9 @@ Hosting bersama bercPanel ditolak karena jumlah proses PHP dibatasi, PostgreSQL 
 
 Lima ratus siswa, ujian 90 menit, sinkronisasi tiap 20 detik menghasilkan sekitar 25 permintaan per detik dengan ukuran beberapa ratus byte. Unduhan paket soal di awal totalnya di bawah 50 MB untuk 500 siswa. VPS 2 vCPU dan 4 GB RAM cukup.
 
-Sejak banyak sekolah, hitungan itu dikalikan jumlah sekolah yang ujian di jam yang sama, karena UTS dan UAS hampir selalu jatuh di minggu dan jam yang sama. Target tahun pertama 2 sampai 5 sekolah, jadi puncaknya sekitar 2.500 siswa dan 125 kiriman per detik. Ada dua lonjakan lain yang lebih berat dari kiriman biasa: 2.500 siswa masuk dalam beberapa menit dengan bcrypt di setiap masuk, dan 2.500 pengumpulan dalam satu menit saat waktu habis.
+Sejak banyak sekolah, hitungan itu dikalikan jumlah sekolah yang ujian di jam yang sama, karena UTS dan UAS hampir selalu jatuh di minggu dan jam yang sama. Target tahun pertama 2 sampai 5 sekolah, jadi puncaknya sekitar 2.500 siswa dan 125 kiriman per detik. Ada dua lonjakan lain yang lebih berat dari kiriman biasa: 2.500 siswa masuk dalam beberapa menit dengan bcrypt di setiap masuk, dan 2.500 pengumpulan dalam satu menit saat waktu habis. Keputusan pemilik produk 4 Oktober 2026: biaya bcrypt 10, bukan 12, sekitar 56 ms CPU per masuk dibanding 220 ms. Kata sandi siswa dan guru toh tersimpan terenkripsi untuk dicetak di kartu, jadi tambahan perlindungan dari biaya 12 kecil.
+
+Kalau tidak ada jawaban yang berubah, HP tetap mengabari server sekitar semenit sekali. Kabar itu tidak menambah puncak di atas, karena hanya dikirim saat HP tidak punya jawaban untuk dikirim.
 
 Tahun pertama kemungkinan hanya di bawah 500 siswa serentak, jadi VPS 2 vCPU 4 GB dipakai sepanjang tahun termasuk pekan ujian. Begitu sekolahnya bertambah, VPS 2 vCPU 4 GB tetap dipakai di bulan biasa, lalu diperbesar ke 8 vCPU 16 GB dua hari sebelum pekan ujian dan diperkecil lagi sesudahnya. Angka ini diukur lewat uji beban di README bagian Uji beban sebelum sekolah pertama masuk, bukan ditebak. Kalau uji beban menunjukkan database yang jadi leher botol, sesi dan cache dipindah ke berkas lewat setelan, masih tanpa Redis.
 
@@ -219,6 +221,8 @@ Panitia menempatkan peserta secara massal, misalnya ambil 20 siswa pertama kelas
 **Jalur utamanya Jadwalkan ujian,** keputusan pemilik produk 4 Oktober 2026. Sekolah berpikir per ujian, bukan per sesi, jadi operator memilih satu paket yang sudah dikunci, menulis tanggal, jam, dan ruangan, lalu siswa kelas tujuan paket itu sudah tercentang semuanya tinggal dikurangi. Aplikasi membuat sesinya sekaligus pesertanya. Jam selesai dihitung dari durasi paket, jadi tidak ditanyakan. Kalau ruang dan jamnya sudah dipakai sesi lain, pesertanya menumpang sesi itu, karena satu ruang hanya punya satu token. Siswa yang sudah dijadwalkan untuk paket yang sama ditandai dan tidak ikut tercentang, supaya kelas yang dibagi dua ruang tidak tergandakan. Membuat sesi kosong lalu memilih pesertanya sendiri tetap ada untuk ujian susulan dan ruang campuran.
 
 Pengawas membuka sesi lewat daftar hadir. Semua nama sudah tercentang, pengawas menghapus centang yang tidak ada di ruangan, lalu sistem menerbitkan token enam digit. Daftar itu diisi sekali bersama terbitnya token. Siswa yang terlambat, atau yang ditambahkan operator sesudah sesi dibuka, ditandai hadir satu per satu dari papan pantau.
+
+**Waktu siswa terlambat**, keputusan pemilik produk 4 Oktober 2026. Siswa yang hadir sejak sesi dibuka selalu mendapat durasi penuh, walaupun mulainya terlambat karena HP bermasalah. Siswa yang datang terlambat dipilihkan pengawas saat ditandai hadir, lewat dua tombol menit misalnya 60 menit sampai jam selesai sesi atau 90 menit penuh. Dua tombol itu hanya muncul kalau durasi penuhnya memang melewati jam sesi. Jam selesai sesi hanya menahan siswa yang belum mulai. Siswa yang sudah mulai tetap bisa mengirim jawaban dan mengumpulkan sampai waktunya sendiri habis, walaupun jam sesi sudah lewat.
 
 Siswa dicari lewat kepesertaannya, bukan lewat token. Token hanya enam angka acak, dan dua ruang yang berjalan bersamaan di sekolah manapun bisa saja mendapat token yang sama.
 
@@ -370,6 +374,8 @@ Skema lengkap ada di `skema_database.sql`. Tujuh belas tabel.
 
 `peserta_ujian.waktu_selesai` disimpan sebagai titik waktu mutlak, bukan dihitung dari waktu mulai ditambah durasi. Kalau dihitung ulang setiap saat, tambahan waktu dari tombol buka kembali akan hilang.
 
+`peserta_ujian.sampai_jam_sesi` menyimpan pilihan pengawas untuk siswa yang datang terlambat sampai siswanya mulai. Benar berarti `waktu_selesai` dipotong ke jam selesai sesi.
+
 `peserta_ujian.seed_acak` adalah satu angka yang ditetapkan sekali saat siswa mulai. Dari angka itu urutan soal dan pilihan dihasilkan ulang dengan hasil persis sama, tanpa perlu menyimpan seluruh urutan untuk setiap siswa.
 
 `peserta_ujian.soal_terpilih` adalah daftar soal yang diterima siswa itu, juga ditetapkan sekali saat mulai. Berbeda dengan urutan, daftar ini disimpan, karena penilaian, penerimaan jawaban, dan analisis butir harus tahu persis soal mana yang dia terima. Kosong berarti semua soal paket.
@@ -408,7 +414,7 @@ Server menetapkan `waktu_selesai` sebagai titik waktu mutlak lalu mengirimkannya
 
 Hitung mundur di layar memakai jam perangkat yang sudah dikoreksi selisih itu, jadi mengubah jam HP tidak berpengaruh. Setiap sinkronisasi yang berhasil menghitung ulang selisihnya.
 
-Server menolak jawaban yang stempel waktunya melewati `waktu_selesai`, dengan kelonggaran sekitar satu menit untuk keterlambatan jaringan.
+Server menolak jawaban yang stempel waktunya melewati `waktu_selesai`, dengan kelonggaran sekitar satu menit untuk keterlambatan jaringan. Sesudah siswa mulai, yang menentukan hanya `waktu_selesai` miliknya, bukan jam selesai sesi.
 
 **Waktu tetap berjalan meskipun perangkat mati atau offline.** Kalau hitung mundur ikut berhenti saat offline, siswa bisa mematikan WiFi, mencari jawaban dengan santai, lalu menyalakannya lagi.
 
@@ -417,6 +423,8 @@ Server menolak jawaban yang stempel waktunya melewati `waktu_selesai`, dengan ke
 Yang dikirim hanya perubahan sejak sinkronisasi terakhir yang berhasil. Setiap perubahan membawa `versi_lokal` yang selalu naik, dan server hanya menerima nomor yang lebih besar dari yang tersimpan. Dengan begitu paket yang terkirim dua kali tetap menghasilkan keadaan yang sama.
 
 Jadwalnya setiap 20 detik dan hanya jalan kalau ada perubahan tertunda. Kalau gagal, percobaan berikutnya diberi jeda 5, 10, 20, lalu 40 detik. Ini penting karena saat jaringan sekolah pulih, 500 perangkat akan mencoba mengirim pada detik yang sama.
+
+Keputusan pemilik produk 4 Oktober 2026: setiap jeda ditambah acakan kecil, tidak pernah dikurangi, supaya perangkat yang terputus bersamaan tidak mencoba ulang bersamaan. Denyut biasa jadi 20 sampai 24 detik, jeda gagal ditambah paling banyak separuhnya. Kalau tidak ada perubahan tertunda, perangkat tetap mengirim kabar kosong sekitar semenit sekali, supaya papan pantau bisa membedakan siswa yang sedang berpikir dari HP yang benar benar terputus.
 
 ### 9.4 Aturan konflik
 
@@ -460,7 +468,7 @@ Hanya tujuh alamat. Semuanya untuk mesin ujian dan pengawas.
 | `POST /api/ujian/sinkron` | Menerima perubahan sejak sinkronisasi terakhir yang berhasil |
 | `POST /api/ujian/kumpulkan` | Menerima sisa perubahan, menutup pengerjaan, menghitung skor pilihan ganda. Wajib idempoten |
 | `GET /api/pengawas/sesi/{id}/pantau` | Papan pantau ruangan. Satu query agregat, dipanggil tiap 30 detik |
-| `POST /api/pengawas/peserta/{id}/izinkan-masuk-ulang` | Mengosongkan token sesi dan menandai hadir sehingga perangkat yang dipegang siswa boleh mulai. Dipakai juga sebagai Tandai hadir untuk siswa yang terlambat |
+| `POST /api/pengawas/peserta/{id}/izinkan-masuk-ulang` | Mengosongkan token sesi dan menandai hadir sehingga perangkat yang dipegang siswa boleh mulai. Dipakai juga sebagai Tandai hadir untuk siswa yang terlambat, beserta pilihan pengawas antara waktu sampai jam sesi atau penuh |
 | `POST /api/pengawas/peserta/{id}/buka-kembali` | Menerima alasan dan tambahan menit |
 | `POST /api/pengawas/peserta/{id}/kumpulkan` | Mengumpulkan atas nama siswa dan menilai jawaban yang sudah tersimpan di server. Wajib idempoten |
 
@@ -576,7 +584,7 @@ Papan nomor soal dibuka lewat satu tombol dan muncul sebagai lembar yang naik da
 
 ### 11.4 Layar pengawas
 
-Pengawas sampai di halaman ini lewat link dari operator, tanpa menu dan tanpa kata sandi. Satu halaman. Sebelum sesi dibuka, bagian atasnya daftar hadir dengan semua nama tercentang. Sesudah dibuka, bagian atas menampilkan token dalam ukuran sangat besar supaya bisa dibaca sambil menulis di papan. Siswa yang belum ditandai hadir berlencana Tidak hadir dengan satu tombol Tandai hadir.
+Pengawas sampai di halaman ini lewat link dari operator, tanpa menu dan tanpa kata sandi. Satu halaman. Sebelum sesi dibuka, bagian atasnya daftar hadir dengan semua nama tercentang. Sesudah dibuka, bagian atas menampilkan token dalam ukuran sangat besar supaya bisa dibaca sambil menulis di papan. Siswa yang belum ditandai hadir berlencana Tidak hadir dengan satu tombol Tandai hadir. Kalau durasi penuhnya melewati jam sesi, tombol itu diganti tulisan "Tandai hadir, beri waktu:" dan dua tombol menit, misalnya 60 menit dan 90 menit.
 
 Pengawas dan operator bisa mencetak daftar hadir ruang untuk ditandatangani siswa dan pengawas, keputusan pemilik produk 30 September 2026. Isinya kop sekolah dan sesi, tabel peserta berkolom Nomor, Username, Nama, Kelas, Tanda tangan zig-zag, dan Keterangan, lalu jumlah hadir dan tanda tangan pengawas. Judul Username adalah permintaan pemilik produk dan sengaja menjadi pengecualian dari aturan bahasa di bagian 11.1. Isinya username siswa, yaitu yang diketik saat masuk. Dicetak sebelum sesi dibuka, kolom kehadirannya kosong untuk diisi tangan. Dicetak sesudahnya, siswa yang tidak dicentang sudah tertulis Tidak hadir dan jumlah hadirnya terisi dari aplikasi.
 

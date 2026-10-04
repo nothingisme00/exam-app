@@ -106,6 +106,24 @@ class SinkronUjianTest extends TestCase
         $this->assertSame(3, Jawaban::where('versi_lokal', 2)->count());
     }
 
+    // HP yang diam mengabari server sekitar semenit sekali tanpa membawa
+    // jawaban, supaya papan pantau tidak menyebutnya terputus. Kabar itu
+    // cukup memperbarui terakhir_sinkron tanpa mencari soal milik siswa.
+    public function test_kabar_tanpa_jawaban_memperbarui_terakhir_sinkron_tanpa_mencari_soal(): void
+    {
+        $this->peserta->forceFill(['terakhir_sinkron' => now()->subMinutes(5)])->save();
+
+        $sql = [];
+        DB::listen(function ($query) use (&$sql) {
+            $sql[] = $query->sql;
+        });
+
+        $this->kirimSinkron($this->tokenSesi, [])->assertOk()->assertJsonPath('diterima', []);
+
+        $this->assertTrue($this->peserta->fresh()->terakhir_sinkron->gt(now()->subMinute()));
+        $this->assertEmpty(array_filter($sql, fn (string $satu) => str_contains($satu, 'paket_soal')));
+    }
+
     // Dialihkan ke halaman masuk berarti fetch di HP menerima 200 berisi HTML,
     // dan mesin bisa mengira kirimannya diterima. Jadi alamat JSON dibalas 401
     // dan jawabannya tetap menunggu di perangkat.
