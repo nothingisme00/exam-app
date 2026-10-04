@@ -87,9 +87,11 @@ class UjianController extends Controller
 
         $diterima = PenerimaJawaban::terapkan($peserta, $this->perubahan($request));
 
+        // Status dan waktunya sudah diperbarui di model yang sama, jadi tidak
+        // perlu dibaca ulang dari database.
         KumpulkanPeserta::tutup($peserta);
 
-        return response()->json([...$this->keadaan($peserta->refresh()), 'diterima' => $diterima]);
+        return response()->json([...$this->keadaan($peserta), 'diterima' => $diterima]);
     }
 
     private function peserta(Request $request): PesertaUjian

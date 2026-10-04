@@ -22,6 +22,7 @@ class PenilaiOtomatis
         $totalBobot = 0;
         $totalSkor = 0.0;
         $adaEsaiBelumDinilai = false;
+        $skorBerubah = [];
 
         foreach ($soal as $satu) {
             $totalBobot += $satu->pivot->bobot;
@@ -38,8 +39,19 @@ class PenilaiOtomatis
             $dapat = self::skorPilihan($satu, $milik);
             $totalSkor += $dapat;
 
-            $milik?->forceFill(['skor' => $dapat])->save();
+            if ($milik !== null && ($milik->skor === null || (float) $milik->skor !== $dapat)) {
+                $skorBerubah[] = ['id' => $milik->id, 'skor' => $dapat];
+            }
         }
+
+        // Satu tulisan per nilai skor, bukan satu per soal. Skor pilihan
+        // hanya beberapa nilai, yaitu penuh, nol, dan pecahan PGK, jadi 40
+        // soal biasanya cukup dua atau tiga query. Saat waktu habis ribuan
+        // siswa dinilai dalam menit yang sama. Dikelompokkan lewat teks,
+        // karena kunci larik berupa pecahan dibulatkan PHP jadi bilangan bulat.
+        collect($skorBerubah)
+            ->groupBy(fn (array $satu) => (string) $satu['skor'])
+            ->each(fn ($baris, $skor) => Jawaban::whereKey($baris->pluck('id')->all())->update(['skor' => $skor]));
 
         $peserta->forceFill([
             'skor' => $totalSkor,

@@ -53,6 +53,24 @@ class MulaiUjianTest extends TestCase
             ->assertStatus(429);
     }
 
+    // PRD 10.5 dan 12 memberi pintu token dan kiriman jawaban batasnya
+    // masing masing. Dulu keduanya berbagi satu hitungan per akun, jadi siswa
+    // yang salah ketik token beberapa kali lalu berhasil masuk langsung
+    // ditolak saat mengirim jawaban pertamanya.
+    public function test_salah_ketik_token_tidak_memakan_jatah_kiriman_jawaban(): void
+    {
+        for ($coba = 1; $coba <= 9; $coba++) {
+            $this->actingAs($this->siswa)
+                ->postJson('/api/ujian/mulai', ['token' => '000000'])
+                ->assertJson(['kode' => 'token_salah']);
+        }
+
+        $tokenSesi = $this->mulaiUjian()['token_sesi'];
+
+        $this->kirimSinkron($tokenSesi, [])->assertOk();
+        $this->kirimSinkron($tokenSesi, [])->assertOk();
+    }
+
     public function test_paket_tidak_pernah_memuat_penanda_jawaban_benar(): void
     {
         $paket = $this->mulaiUjian();

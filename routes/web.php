@@ -212,11 +212,14 @@ Route::middleware(['auth', 'peran:guru', 'langganan', 'perawatan'])->prefix('gur
 Route::middleware('auth')->prefix('api')->group(function () {
     // Pembatas di depan, supaya token salah yang ditolak middleware peserta
     // tetap terhitung. Dihitung per akun, bukan per IP sekolah.
+    //
+    // Awalannya wajib beda. Pembatas Laravel tanpa awalan hanya memakai nomor
+    // akun sebagai kunci, jadi kedua alamat ini dulu berbagi satu hitungan.
     Route::post('ujian/mulai', [UjianController::class, 'mulai'])
-        ->middleware(['throttle:10,1', 'peserta:mulai']);
+        ->middleware(['throttle:10,1,mulai', 'peserta:mulai']);
 
     Route::post('ujian/sinkron', [UjianController::class, 'sinkron'])
-        ->middleware(['peserta:lanjut', 'throttle:10,1']);
+        ->middleware(['peserta:lanjut', 'throttle:10,1,sinkron']);
 
     Route::post('ujian/kumpulkan', [UjianController::class, 'kumpulkan'])
         ->middleware('peserta:kumpulkan');
