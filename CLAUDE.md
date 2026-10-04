@@ -1438,3 +1438,62 @@ Hal yang gampang rusak:
 Tesnya di `tests/Feature/Operator/ImporSiswaTest.php`, `ImporGuruTest.php`,
 `StafTest.php`, `AturanPaketTest.php`, `tests/Feature/Guru/PaketBaruTest.php`,
 dan `AkunTest.php`.
+
+## Perubahan 4 Oktober 2026: audit beban dan keandalan
+
+Pemilik produk minta aplikasi diperiksa supaya tidak ada kerja berulang yang
+membuat server sesak. Yang diukur jumlah query per alamat lewat tes, bukan
+ditebak. Kiriman jawaban tiga soal turun dari 20 jadi 15 query, enam di
+antaranya pembatas laju. Kumpulkan 40 soal turun dari 172 query dan 40
+commit terpisah jadi 15 query.
+
+Hal yang gampang rusak:
+
+1. **`tandaiTerkirim` mencatat versi yang dikirim, bukan versi sekarang.**
+   Dulu jawaban yang diganti selagi kiriman sebelumnya masih di jalan ikut
+   ditandai terkirim. Layar menyebut Tersimpan, padahal server menyimpan
+   jawaban lama dan nilainya dihitung dari situ. Tesnya di
+   `tests/js/mesin.test.js`.
+2. **Denyut sinkron di `mesin.js` menelan galat tiap putaran.** Tanpa itu
+   satu galat penyimpanan perangkat memutus denyut selamanya.
+3. **`PenerimaJawaban` menulis semua jawaban dalam satu `upsert`,** dan
+   pemeriksaan versinya ada di dalam pernyataan itu lewat `case when
+   excluded.versi_lokal >= jawaban.versi_lokal`. Jangan dikembalikan ke
+   `firstOrNew` per soal. Selain tiga query per jawaban, cara itu membiarkan
+   kiriman sinkron yang masih di jalan menimpa jawaban lebih baru yang
+   dibawa Kumpulkan.
+4. **Pembatas `mulai` dan `sinkron` wajib berawalan beda.** `throttle:10,1`
+   tanpa awalan hanya memakai nomor akun sebagai kunci, jadi keduanya dulu
+   berbagi satu hitungan dan siswa yang salah ketik token beberapa kali
+   ditolak saat mengirim jawaban pertamanya.
+5. **Baris esai kosong di `HasilController` dibuat satu pernyataan** lewat
+   `insertOrIgnoreUsing`. Dulu `firstOrCreate` per peserta per soal esai,
+   dipanggil per paket setiap daftar Hasil dibuka.
+6. **Layar pengawasan menyegar lewat `resources/js/segar.js`,** bukan
+   `setInterval`. Muat ulang Inertia berjalan async tanpa batas dan tidak
+   saling membatalkan, jadi server yang lambat dulu dibanjiri permintaan
+   yang menumpuk. Putaran berikutnya baru dijadwalkan sesudah yang
+   sebelumnya selesai, dan tab tersembunyi tidak menyegar.
+7. **Pembanding `sortBy` berisi larik selalu dua argumen,** `($a, $b)`.
+   Bug yang dulu ditemukan di `KeadaanPeserta` ternyata juga ada di
+   `AnalisisButir`, `BerandaOperator`, dan `SetoranSoal`, dan baru terlihat
+   di daftar yang lebih dari dua baris.
+8. **Service worker hanya menyimpan balasan yang berhasil,** dan halaman
+   ujian yang dibalas 5xx diganti salinan tersimpan. Dulu galat 502 atau
+   gambar yang sempat gagal ikut tersimpan lalu disajikan terus.
+
+**Yang dicatat dan belum dikerjakan,** perlu keputusan pemilik produk:
+
+1. Papan pantau menyebut siswa terputus kalau dua menit tanpa kiriman,
+   padahal perangkat hanya mengirim kalau ada jawaban berubah. Siswa yang
+   lama berpikir di satu soal ikut tertulis terputus.
+2. Siswa yang mulai terlambat bisa mendapat `waktu_selesai` sesudah
+   `jadwal_selesai` sesi. Sesudah jam sesi lewat, kiriman dan Kumpulkan
+   ditolak `di_luar_jadwal`, jadi jawaban terakhirnya tertahan di HP.
+3. Jeda mundur 5, 10, 20, 40 detik tanpa acakan, jadi perangkat yang
+   terputus bersamaan juga mencoba ulang bersamaan.
+4. `BCRYPT_ROUNDS=12` makan sekitar 220 ms CPU per masuk, sedangkan 10
+   sekitar 56 ms. Untuk 2.500 siswa yang masuk dalam beberapa menit itu
+   sekitar 9 menit CPU dibanding 2,3 menit. Kalau diturunkan, lakukan jauh
+   sebelum pekan ujian, karena kata sandi tiap akun diolah ulang saat
+   pertama kali masuk sesudahnya.
