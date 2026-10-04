@@ -4,6 +4,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import BarisPeserta, { KEADAAN } from '../../Komponen/BarisPeserta.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { muatUlang, segarBerkala } from '../../segar.js'
 
 // Semua siswa dari semua ruang hari ini dalam satu papan, untuk operator.
 // Barisnya sama dengan papan pantau satu ruang, jadi tombol pertolongannya
@@ -16,8 +17,6 @@ const props = defineProps({
     alasanBukaKembali: { type: Array, required: true },
     batasTambahanMenit: { type: Number, required: true },
 })
-
-const JEDA_SEGAR_DETIK = 30
 
 const pilihan = ref(null)
 const kata = ref('')
@@ -34,14 +33,14 @@ const ringkasan = computed(() => Object.fromEntries(
 ))
 
 function segarkan() {
-    router.reload({ only: ['peserta'] })
+    return muatUlang(router, ['peserta'])
 }
 
-let denyut = null
+let hentikan = null
 
-onMounted(() => (denyut = setInterval(segarkan, JEDA_SEGAR_DETIK * 1000)))
+onMounted(() => (hentikan = segarBerkala(segarkan)))
 
-onUnmounted(() => clearInterval(denyut))
+onUnmounted(() => hentikan?.())
 </script>
 
 <template>

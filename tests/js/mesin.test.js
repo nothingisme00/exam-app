@@ -140,6 +140,84 @@ describe('mesin ujian', () => {
         expect(mesin.keadaan.tertunda).toBe(0)
     })
 
+    // Siswa memilih A lalu cepat menggantinya ke B selagi kiriman A masih di
+    // jalan. Server hanya menerima A, jadi B wajib tetap menunggu giliran
+    // kirim. Dulu B ikut ditandai terkirim, layar menyebut Tersimpan, dan
+    // nilainya dihitung dari A tanpa ada yang sadar.
+    it('jawaban yang diganti selagi kiriman di jalan tetap menunggu giliran kirim', async () => {
+        const mesin = await mesinBerjalan()
+
+        await mesin.jawab(101, { pilihan_ids: [9011] })
+        jaringan.aturBalasan('/api/ujian/sinkron', balasanSinkron([101]))
+
+        const fetchAsli = globalThis.fetch
+        let lepaskan
+
+        globalThis.fetch = vi.fn((alamat, pengaturan) => new Promise((selesai) => {
+            lepaskan = () => selesai(fetchAsli(alamat, pengaturan))
+        }))
+
+        const kiriman = mesin.sinkronSekarang()
+
+        await mesin.jawab(101, { pilihan_ids: [9012] })
+        lepaskan()
+        await kiriman
+
+        globalThis.fetch = fetchAsli
+
+        expect(mesin.keadaan.tertunda).toBe(1)
+
+        const tersimpan = await penyimpanan.bacaJawaban()
+
+        expect(tersimpan[0].terkirim).toBe(1)
+        expect(tersimpan[0].versi_lokal).toBe(2)
+
+        await mesin.sinkronSekarang()
+
+        expect(jaringan.panggilan.at(-1).isi.perubahan).toEqual([
+            expect.objectContaining({ soal_id: 101, pilihan_ids: [9012], versi_lokal: 2 }),
+        ])
+        expect(mesin.keadaan.tertunda).toBe(0)
+    })
+
+    // Satu balasan yang tidak bisa diterapkan, misalnya penyimpanan perangkat
+    // yang menolak menulis, tidak boleh menghentikan denyut. Kalau berhenti,
+    // jawaban berikutnya tidak pernah terkirim dan tidak ada yang sadar.
+    it('denyut tetap berjalan sesudah satu kiriman gagal diterapkan', async () => {
+        const mesin = await mesinBerjalan()
+
+        // IndexedDB tiruan memakai setImmediate sungguhan, jadi ditunggu di
+        // luar jam palsu.
+        const tuntaskan = async () => {
+            for (let i = 0; i < 50; i++) {
+                await new Promise((selesai) => setImmediate(selesai))
+            }
+        }
+
+        await mesin.jawab(101, { pilihan_ids: [9011] })
+        jaringan.aturBalasan('/api/ujian/sinkron', balasanSinkron('bukan daftar'))
+
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+
+        try {
+            mesin.nyalakan()
+            await tuntaskan()
+
+            // Putaran denyut pertama melempar galat saat menerapkan balasan.
+            await vi.advanceTimersByTimeAsync(20000)
+            await tuntaskan()
+
+            jaringan.aturBalasan('/api/ujian/sinkron', balasanSinkron([101]))
+            await vi.advanceTimersByTimeAsync(20000)
+            await tuntaskan()
+
+            expect(mesin.keadaan.tertunda).toBe(0)
+        } finally {
+            mesin.matikan()
+            vi.useRealTimers()
+        }
+    })
+
     // PRD bagian 9.5. Perangkat baru melanjutkan jawaban dan nomor versinya
     // dari server. Kalau mulai lagi dari versi satu, server mengabaikan
     // setiap jawaban yang diganti di sana tanpa ada yang sadar.

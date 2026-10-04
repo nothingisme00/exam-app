@@ -36,9 +36,11 @@ class SetoranSoal
                 'kurang' => max(0, $paket->jumlah_soal_ditulis - $paket->soal_count),
                 'status' => self::status($paket->soal_count, $paket->jumlah_soal_ditulis),
             ])
+            // Pembanding sortBy menerima dua baris sekaligus. Yang hanya
+            // membaca satu baris mengacak urutannya, lihat KeadaanPeserta.
             ->sortBy([
-                fn ($satu) => self::URUTAN_STATUS[$satu['status']],
-                fn ($satu) => $satu['guru'],
+                fn ($a, $b) => self::URUTAN_STATUS[$a['status']] <=> self::URUTAN_STATUS[$b['status']],
+                fn ($a, $b) => strcmp($a['guru'], $b['guru']),
             ])
             ->values()
             ->all();

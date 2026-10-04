@@ -22,10 +22,13 @@ class BigintArray implements CastsAttributes
 
     public function set(Model $model, string $key, mixed $value, array $attributes): ?string
     {
-        if ($value === null) {
-            return null;
-        }
+        return $value === null ? null : self::teks((array) $value);
+    }
 
-        return '{'.implode(',', array_map('intval', (array) $value)).'}';
+    // Dipakai juga penulisan massal yang tidak lewat model, supaya bentuk
+    // teksnya tetap satu.
+    public static function teks(array $isi): string
+    {
+        return '{'.implode(',', array_map('intval', $isi)).'}';
     }
 }

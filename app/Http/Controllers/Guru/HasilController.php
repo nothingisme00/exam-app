@@ -27,7 +27,11 @@ class HasilController extends Controller
         $paket = PaketUjian::where('dibuat_oleh', $request->user()->id)
             ->whereIn('status', ['terkunci', 'selesai'])
             ->with('mapel:id,nama')
-            ->withCount('peserta')
+            ->withCount([
+                'peserta',
+                'peserta as sudah_mengumpulkan' => fn ($isi) => $isi->where('status', 'dikumpulkan'),
+                'peserta as sudah_dirilis' => fn ($isi) => $isi->where('dirilis', true),
+            ])
             ->orderByDesc('id')
             ->get()
             ->map(fn (PaketUjian $satu) => [
@@ -36,9 +40,9 @@ class HasilController extends Controller
                 'mapel' => $satu->mapel->nama,
                 'jenis_ujian' => $satu->jenis_ujian,
                 'jumlah_peserta' => $satu->peserta_count,
-                'sudah_mengumpulkan' => $satu->peserta()->where('status', 'dikumpulkan')->count(),
+                'sudah_mengumpulkan' => $satu->sudah_mengumpulkan,
                 'esai_belum_dikoreksi' => $this->esaiBelumDikoreksi($satu),
-                'dirilis' => $satu->peserta()->where('dirilis', true)->exists(),
+                'dirilis' => $satu->sudah_dirilis > 0,
             ]);
 
         return Inertia::render('Guru/Hasil', ['paket' => $paket]);
@@ -190,8 +194,10 @@ class HasilController extends Controller
             $soal->pilihan()->update(['benar' => false]);
             $soal->pilihan()->whereIn('id', $isian['pilihan_id'])->update(['benar' => true]);
 
+            // Paketnya sama untuk semua peserta, jadi tidak dimuat ulang per
+            // peserta.
             foreach ($paket->peserta()->where('status', 'dikumpulkan')->get() as $peserta) {
-                PenilaiOtomatis::hitung($peserta);
+                PenilaiOtomatis::hitung($peserta->setRelation('paket', $paket));
             }
 
             CatatanAudit::catat(
@@ -243,24 +249,22 @@ class HasilController extends Controller
 
     // Peserta yang mengumpulkan tanpa menulis apapun tetap perlu diberi nol
     // secara sadar oleh guru, jadi barisnya dibuatkan lebih dulu.
+    //
+    // Satu pernyataan untuk semua baris yang belum ada. Dulu satu query per
+    // peserta per soal esai, jadi 500 peserta dengan 5 esai berarti 2.500
+    // query setiap kali daftar Hasil dibuka, dikali jumlah paket guru itu.
     private function esaiBelumDikoreksi(PaketUjian $paket): int
     {
-        $idEsai = $paket->soal()->where('jenis', 'esai')->pluck('soal.id');
+        $idEsai = $paket->soal()->where('jenis', 'esai')->select('soal.id');
+        $peserta = $paket->peserta()->where('status', 'dikumpulkan')->select('id');
 
-        if ($idEsai->isEmpty()) {
-            return 0;
-        }
-
-        $peserta = $paket->peserta()->where('status', 'dikumpulkan')->pluck('id');
-
-        foreach ($peserta as $pesertaId) {
-            foreach ($idEsai as $soalId) {
-                Jawaban::firstOrCreate(
-                    ['peserta_id' => $pesertaId, 'soal_id' => $soalId],
-                    ['teks' => null, 'versi_lokal' => 0],
-                );
-            }
-        }
+        DB::table('jawaban')->insertOrIgnoreUsing(
+            ['peserta_id', 'soal_id'],
+            DB::query()
+                ->fromSub($peserta, 'peserta')
+                ->crossJoinSub($idEsai, 'esai')
+                ->select('peserta.id', 'esai.id'),
+        );
 
         return Jawaban::whereIn('soal_id', $idEsai)
             ->whereIn('peserta_id', $peserta)

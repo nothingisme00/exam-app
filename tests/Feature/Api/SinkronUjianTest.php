@@ -74,6 +74,38 @@ class SinkronUjianTest extends TestCase
         $this->assertSame(100, Jawaban::where('soal_id', $soal->id)->value('versi_lokal'));
     }
 
+    // Ribuan perangkat mengirim tiap 20 detik, dan saat waktu habis satu
+    // kiriman bisa membawa seluruh soal. Dulu tiap jawaban makan tiga query
+    // sendiri, jadi Kumpulkan 40 soal menjalankan lebih dari 170 query.
+    public function test_jumlah_query_tidak_ikut_naik_bersama_jumlah_jawaban(): void
+    {
+        $query = 0;
+        DB::listen(function () use (&$query) {
+            $query++;
+        });
+
+        $kirim = function (array $soal, int $versi) use (&$query): int {
+            $perubahan = array_map(fn ($satu) => [
+                'soal_id' => $satu->id,
+                'pilihan_ids' => [$this->pilihanBenar($satu)],
+                'versi_lokal' => $versi,
+            ], $soal);
+
+            $query = 0;
+            $this->kirimSinkron($this->tokenSesi, $perubahan)->assertOk();
+
+            return $query;
+        };
+
+        $satu = $kirim([$this->soalPaket[0]], 1);
+        $tiga = $kirim($this->soalPaket, 2);
+
+        // Boleh lebih sedikit, karena terakhir_sinkron yang masih di detik
+        // yang sama tidak ditulis ulang.
+        $this->assertLessThanOrEqual($satu, $tiga);
+        $this->assertSame(3, Jawaban::where('versi_lokal', 2)->count());
+    }
+
     // Dialihkan ke halaman masuk berarti fetch di HP menerima 200 berisi HTML,
     // dan mesin bisa mengira kirimannya diterima. Jadi alamat JSON dibalas 401
     // dan jawabannya tetap menunggu di perangkat.

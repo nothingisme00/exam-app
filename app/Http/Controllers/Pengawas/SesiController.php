@@ -243,6 +243,7 @@ class SesiController extends Controller
         $tertahan = $sesi->peserta()
             ->where('status', 'mengerjakan')
             ->where('waktu_selesai', '<', now()->subSeconds(PesertaUjianAktif::KELONGGARAN_DETIK))
+            ->with('paket')
             ->get()
             ->each(fn (PesertaUjian $satu) => KumpulkanPeserta::tutup($satu));
 

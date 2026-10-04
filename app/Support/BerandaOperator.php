@@ -46,9 +46,11 @@ class BerandaOperator
             ],
             'perluTindakan' => self::perluTindakan($paket, $sisaHari),
             'paket' => $paket
+                // Pembanding sortBy menerima dua baris sekaligus. Yang hanya
+                // membaca satu baris mengacak urutannya, lihat KeadaanPeserta.
                 ->sortBy([
-                    fn (array $satu) => self::URUTAN_PAKET[self::golongan($satu)],
-                    fn (array $satu) => $satu['nama'],
+                    fn (array $a, array $b) => self::URUTAN_PAKET[self::golongan($a)] <=> self::URUTAN_PAKET[self::golongan($b)],
+                    fn (array $a, array $b) => strcmp($a['nama'], $b['nama']),
                 ])
                 ->values()
                 ->all(),

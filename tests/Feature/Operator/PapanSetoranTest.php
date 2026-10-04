@@ -106,6 +106,24 @@ class PapanSetoranTest extends TestCase
         );
     }
 
+    // Dengan dua baris urutannya kebetulan benar. Pembanding yang hanya
+    // membaca satu baris baru ketahuan mengacak urutan di daftar yang lebih
+    // panjang, dan papan sungguhan berisi puluhan paket.
+    public function test_urutan_status_tetap_benar_di_daftar_panjang(): void
+    {
+        foreach ([2, 0, 1, 2, 0, 1] as $nomor => $jumlah) {
+            $this->isiPaket($this->paketDenganTarget('Paket '.$nomor, 2), $jumlah);
+        }
+
+        $this->actingAs($this->panitia)->get('/operator/setoran')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where(
+                'tagihan',
+                fn ($tagihan) => collect($tagihan)->pluck('status')->all()
+                    === ['belum', 'belum', 'sebagian', 'sebagian', 'sudah', 'sudah'],
+            )
+        );
+    }
+
     public function test_tanpa_tenggat_papan_tetap_terbuka_dengan_ajakan_menetapkan(): void
     {
         $this->actingAs($this->panitia)->get('/operator/setoran')->assertInertia(

@@ -2,74 +2,105 @@
 
 namespace App\Support;
 
-use App\Models\Jawaban;
+use App\Casts\BigintArray;
 use App\Models\PesertaUjian;
 use App\Models\PilihanSoal;
+use Illuminate\Support\Facades\DB;
 
 // Menerima perubahan dari perangkat. Perangkat yang menang, karena jawaban
 // terbaru pasti ada di sana, tetapi hanya untuk soal yang memang ada di paket
 // siswa itu dan hanya kalau nomor versinya lebih baru.
+//
+// Alamat ini dipanggil tiap 20 detik oleh ribuan perangkat, dan saat waktu
+// habis satu kiriman bisa membawa seluruh soal. Karena itu jumlah query tidak
+// boleh ikut naik bersama jumlah soal: satu query untuk pilihan yang sah dan
+// satu tulisan untuk semua jawaban.
 class PenerimaJawaban
 {
     public static function terapkan(PesertaUjian $peserta, array $perubahan): array
     {
         $idSoal = $peserta->soalDikerjakan()->pluck('soal.id')->all();
-        $diterima = [];
 
         // Perangkat menyimpan jawaban per soal, jadi kiriman sah tidak pernah
         // mengulang satu soal. Kiriman buatan yang mengulangnya ratusan kali
         // dipangkas jadi satu per soal, yaitu yang versinya paling tinggi.
         $perubahan = collect($perubahan)
+            ->filter(fn ($satu) => is_array($satu))
             ->sortBy(fn ($satu) => (int) ($satu['versi_lokal'] ?? 0))
-            ->keyBy(fn ($satu) => (int) ($satu['soal_id'] ?? 0));
+            ->keyBy(fn ($satu) => (int) ($satu['soal_id'] ?? 0))
+            ->filter(fn ($satu, int $soalId) => in_array($soalId, $idSoal, true));
 
-        foreach ($perubahan as $satu) {
-            $soalId = (int) ($satu['soal_id'] ?? 0);
-
-            if (! in_array($soalId, $idSoal, true)) {
-                continue;
-            }
-
-            self::tulis($peserta, $soalId, $satu);
-
-            // Ikut disebut diterima walaupun diabaikan karena kalah baru,
-            // supaya perangkat mengosongkan antriannya dan tidak mengirim
-            // ulang selamanya.
-            $diterima[] = $soalId;
+        if ($perubahan->isEmpty()) {
+            return [];
         }
 
-        return array_values(array_unique($diterima));
-    }
+        $pemilik = self::pemilikPilihan($perubahan->all());
+        $sekarang = now();
 
-    private static function tulis(PesertaUjian $peserta, int $soalId, array $satu): void
-    {
-        $versi = (int) ($satu['versi_lokal'] ?? 0);
-
-        $jawaban = Jawaban::firstOrNew(['peserta_id' => $peserta->id, 'soal_id' => $soalId]);
-
-        if ($jawaban->exists && $jawaban->versi_lokal > $versi) {
-            return;
-        }
-
-        $jawaban->fill([
-            'pilihan_ids' => self::pilihanSah($soalId, $satu['pilihan_ids'] ?? []),
+        $baris = $perubahan->map(fn (array $satu, int $soalId) => [
+            'peserta_id' => $peserta->id,
+            'soal_id' => $soalId,
+            'pilihan_ids' => BigintArray::teks(self::pilihanSah($soalId, $satu['pilihan_ids'] ?? [], $pemilik)),
             'teks' => isset($satu['teks']) ? (string) $satu['teks'] : null,
             'ragu' => (bool) ($satu['ragu'] ?? false),
-            'versi_lokal' => $versi,
-        ])->save();
+            'versi_lokal' => (int) ($satu['versi_lokal'] ?? 0),
+            'diperbarui_pada' => $sekarang,
+        ])->values()->all();
+
+        // Kiriman yang kalah baru diabaikan oleh database sendiri, di dalam
+        // satu pernyataan. Kalau diperiksa dulu lalu ditulis, kiriman sinkron
+        // yang masih di jalan bisa menimpa jawaban lebih baru yang baru saja
+        // dibawa Kumpulkan dari perangkat yang sama.
+        DB::table('jawaban')->upsert(
+            $baris,
+            ['peserta_id', 'soal_id'],
+            collect(['pilihan_ids', 'teks', 'ragu', 'versi_lokal', 'diperbarui_pada'])
+                ->mapWithKeys(fn (string $kolom) => [$kolom => DB::raw(
+                    "case when excluded.versi_lokal >= jawaban.versi_lokal then excluded.{$kolom} else jawaban.{$kolom} end"
+                )])
+                ->all(),
+        );
+
+        // Ikut disebut diterima walaupun diabaikan karena kalah baru, supaya
+        // perangkat mengosongkan antriannya dan tidak mengirim ulang
+        // selamanya.
+        return $perubahan->keys()->all();
+    }
+
+    // Nomor pilihan yang dikirim beserta soal pemiliknya, dalam satu query
+    // untuk seluruh kiriman.
+    private static function pemilikPilihan(array $perubahan): array
+    {
+        $dikirim = collect($perubahan)
+            ->flatMap(fn (array $satu) => is_array($satu['pilihan_ids'] ?? null) ? $satu['pilihan_ids'] : [])
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($dikirim === []) {
+            return [];
+        }
+
+        return PilihanSoal::whereIn('soal_id', array_keys($perubahan))
+            ->whereIn('id', $dikirim)
+            ->pluck('soal_id', 'id')
+            ->all();
     }
 
     // Penangkal pemalsuan lewat alat pengembang. Nomor pilihan yang bukan
     // milik soal itu dibuang tanpa ribut.
-    private static function pilihanSah(int $soalId, mixed $dikirim): array
+    private static function pilihanSah(int $soalId, mixed $dikirim, array $pemilik): array
     {
-        if (! is_array($dikirim) || $dikirim === []) {
+        if (! is_array($dikirim)) {
             return [];
         }
 
-        return PilihanSoal::where('soal_id', $soalId)
-            ->whereIn('id', array_map('intval', $dikirim))
-            ->pluck('id')
+        return collect($dikirim)
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn (int $id) => ($pemilik[$id] ?? null) === $soalId)
+            ->unique()
+            ->values()
             ->all();
     }
 }

@@ -53,10 +53,13 @@ class AnalisisButir
                     $cukup ? array_values(array_intersect($bawah, $idPenerima)) : null,
                 );
             })
+            // Pembanding sortBy menerima dua baris sekaligus. Yang hanya
+            // membaca satu baris mengacak urutannya, jadi soal bermasalah
+            // tidak selalu naik ke atas. Lihat KeadaanPeserta.
             ->sortBy([
-                fn (array $satu) => $satu['perlu_diperiksa'] ? 0 : 1,
-                fn (array $satu) => $satu['daya_beda'] ?? 1,
-                fn (array $satu) => $satu['kesukaran'],
+                fn (array $a, array $b) => ($a['perlu_diperiksa'] ? 0 : 1) <=> ($b['perlu_diperiksa'] ? 0 : 1),
+                fn (array $a, array $b) => ($a['daya_beda'] ?? 1) <=> ($b['daya_beda'] ?? 1),
+                fn (array $a, array $b) => $a['kesukaran'] <=> $b['kesukaran'],
             ])
             ->values()
             ->all();

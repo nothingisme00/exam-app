@@ -5,6 +5,7 @@ namespace Tests\Feature\Api;
 use App\Models\Jawaban;
 use App\Support\KumpulkanPeserta;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Tests\Concerns\MembuatSesiUjian;
 use Tests\TestCase;
@@ -71,7 +72,13 @@ class KumpulkanUjianTest extends TestCase
     {
         $this->kirimSinkron($this->tokenSesi, [$this->jawab(0, benar: true)])->assertOk();
 
-        Jawaban::updating(fn () => throw new RuntimeException('Sambungan database terputus.'));
+        // Diputus di tingkat query, karena skor ditulis massal tanpa lewat
+        // event model.
+        DB::listen(function ($query) {
+            if (str_contains($query->sql, '"jawaban"') && ! str_starts_with($query->sql, 'select')) {
+                throw new RuntimeException('Sambungan database terputus.');
+            }
+        });
 
         $this->assertThrows(fn () => KumpulkanPeserta::tutup($this->peserta->fresh()), RuntimeException::class);
 
