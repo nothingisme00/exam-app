@@ -15,6 +15,7 @@ const props = defineProps({
     pesertaMinimal: { type: Number, required: true },
     jumlahPerluDiperiksa: { type: Number, required: true },
     esaiBelumDikoreksi: { type: Number, required: true },
+    jawabanDibuang: { type: Boolean, default: false },
 })
 
 const HURUF = ['A', 'B', 'C', 'D', 'E']
@@ -104,7 +105,8 @@ function simpanKunci(satu) {
                             </Lencana>
                         </div>
                         <p class="mt-1 text-base text-slate-600">
-                            {{ satu.nomor_induk ?? satu.identitas }} · {{ satu.jumlah_benar }} soal benar
+                            {{ satu.nomor_induk ?? satu.identitas }}
+                            <template v-if="! jawabanDibuang"> · {{ satu.jumlah_benar }} soal benar</template>
                             <template v-if="satu.lama_menit !== null"> · {{ satu.lama_menit }} menit</template>
                         </p>
                     </div>
@@ -115,7 +117,7 @@ function simpanKunci(satu) {
                 </li>
             </ul>
 
-            <div v-if="perBab.length" class="kartu mt-4">
+            <div v-if="perBab.length && ! jawabanDibuang" class="kartu mt-4">
                 <h2 class="text-lg font-semibold">Rekap per bab</h2>
                 <ul class="mt-3 divide-y divide-slate-200">
                     <li v-for="satu in perBab" :key="satu.bab" class="flex items-center gap-4 py-2">
@@ -127,6 +129,13 @@ function simpanKunci(satu) {
                     </li>
                 </ul>
             </div>
+        </template>
+
+        <template v-else-if="jawabanDibuang">
+            <p class="kartu mt-4 text-base text-slate-600">
+                Jawaban mentah ujian ini sudah dibuang, jadi analisis butir soalnya tidak
+                bisa dihitung lagi. Nilai dan rekapnya tetap ada.
+            </p>
         </template>
 
         <template v-else>

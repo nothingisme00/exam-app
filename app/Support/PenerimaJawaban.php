@@ -17,6 +17,16 @@ use Illuminate\Support\Facades\DB;
 // satu tulisan untuk semua jawaban.
 class PenerimaJawaban
 {
+    // Satu jawaban esai yang diketik di HP realistisnya di bawah dua ribu
+    // huruf, jadi batas ini sangat longgar. Gunanya menahan kiriman buatan
+    // yang menempel berpuluh megabita, karena jawaban.teks di database tidak
+    // dibatasi apapun.
+    //
+    // Dipotong, bukan ditolak, mengikuti aturan yang sama dengan pilihan palsu
+    // di bawah. Perangkat yang ditolak akan mengulang selamanya, dan layar
+    // siswa dilarang menyebut kegagalan.
+    public const BATAS_TEKS = 5000;
+
     public static function terapkan(PesertaUjian $peserta, array $perubahan): array
     {
         // Perangkat menyimpan jawaban per soal, jadi kiriman sah tidak pernah
@@ -47,7 +57,7 @@ class PenerimaJawaban
             'peserta_id' => $peserta->id,
             'soal_id' => $soalId,
             'pilihan_ids' => BigintArray::teks(self::pilihanSah($soalId, $satu['pilihan_ids'] ?? [], $pemilik)),
-            'teks' => isset($satu['teks']) ? (string) $satu['teks'] : null,
+            'teks' => isset($satu['teks']) ? mb_substr((string) $satu['teks'], 0, self::BATAS_TEKS) : null,
             'ragu' => (bool) ($satu['ragu'] ?? false),
             'versi_lokal' => (int) ($satu['versi_lokal'] ?? 0),
             'diperbarui_pada' => $sekarang,

@@ -109,6 +109,17 @@ async function ubahArsip() {
         router.put('/superadmin/sekolah/' + props.sekolah.id + '/arsip', {}, { preserveScroll: true })
     }
 }
+
+// Satu satunya tindakan di seluruh aplikasi yang membuang data sekolah dan
+// tidak bisa dibatalkan, jadi konfirmasinya menyebut namanya.
+async function hapusSekolah() {
+    const pesan = 'Hapus ' + props.sekolah.nama + ' beserta seluruh siswa, soal, jawaban, '
+        + 'dan nilainya? Tidak bisa dibatalkan.'
+
+    if (await tanya(pesan, { tombol: 'Hapus permanen', bahaya: true })) {
+        router.delete('/superadmin/sekolah/' + props.sekolah.id)
+    }
+}
 </script>
 
 <template>
@@ -410,9 +421,24 @@ async function ubahArsip() {
                     baru arsipkan. Mengarsipkan tidak menghapus apapun dan bisa dibatalkan.
                 </p>
 
+                <p v-if="sekolah.diarsipkan" class="text-base text-slate-600">
+                    Menghapus membebaskan penyimpanan server, termasuk jawaban siswa dan gambar
+                    soalnya. Berkas Excel yang diunduh operator tidak memuat jawaban siswa, jadi
+                    bukan pengganti data yang terhapus.
+                </p>
+
                 <div class="flex flex-wrap gap-3">
                     <button type="button" class="tombol tombol-bahaya tombol-kecil" @click="ubahArsip">
                         {{ sekolah.diarsipkan ? 'Pulihkan dari arsip' : 'Arsipkan sekolah' }}
+                    </button>
+
+                    <button
+                        v-if="sekolah.diarsipkan"
+                        type="button"
+                        class="tombol tombol-bahaya tombol-kecil"
+                        @click="hapusSekolah"
+                    >
+                        Hapus sekolah dan semua datanya
                     </button>
                 </div>
             </div>

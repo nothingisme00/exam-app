@@ -69,6 +69,7 @@ class IsolasiSekolahTest extends TestCase
             ['delete', "/operator/paket/{$this->draf->id}"],
             ['post', "/operator/paket/{$this->draf->id}/kunci"],
             ['post', "/operator/paket/{$this->draf->id}/kembalikan"],
+            ['post', "/operator/paket/{$this->draf->id}/buang-jawaban"],
             ['get', "/operator/sesi/{$sesi}"],
             ['put', "/operator/sesi/{$sesi}"],
             ['delete', "/operator/sesi/{$sesi}"],

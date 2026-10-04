@@ -14,6 +14,7 @@ use App\Support\GambarSoal;
 use App\Support\HapusPaket;
 use App\Support\SegelPaket;
 use App\Support\SoalDalamPaket;
+use App\Support\SoalYatim;
 use App\Support\UrutanSoal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -210,7 +211,13 @@ class PaketUjianController extends Controller
         }
 
         $isian = SoalDalamPaket::periksa($request);
-        $isian['gambar_cerita'] = $request->hasFile('gambar_cerita') ? GambarSoal::simpan($request->file('gambar_cerita')) : null;
+
+        // Hanya disimpan kalau ceritanya memang baru. Soal yang menumpang
+        // cerita lama tidak pernah memakai gambar ini, dan dulu berkasnya
+        // tetap mendarat di cakram lalu yatim seketika.
+        $isian['gambar_cerita'] = SoalDalamPaket::ceritaBaru($isian) && $request->hasFile('gambar_cerita')
+            ? GambarSoal::simpan($request->file('gambar_cerita'))
+            : null;
 
         SoalDalamPaket::tulis(
             $paket,
@@ -258,8 +265,13 @@ class PaketUjianController extends Controller
             return $tolak;
         }
 
-        $paket->soal()->detach($soal->id);
-        UrutanSoal::rapikan($paket);
+        // Satu transaksi, kalau tidak soal yang sudah lepas dari paket tetapi
+        // gagal terhapus jadi yatim yang tidak terlihat layar manapun.
+        DB::transaction(function () use ($paket, $soal) {
+            $paket->soal()->detach($soal->id);
+            SoalYatim::bersihkan([$soal->id]);
+            UrutanSoal::rapikan($paket);
+        });
 
         return back()->with('berhasil', 'Soal dikeluarkan.');
     }

@@ -12,6 +12,8 @@ const props = defineProps({
     soal: { type: Array, required: true },
     jenisUjian: { type: Array, required: true },
     belumBisaDikunci: { type: String, default: null },
+    belumBisaBuangJawaban: { type: String, default: null },
+    jawabanDibuangPada: { type: String, default: null },
     isiTersegel: { type: Boolean, default: false },
 })
 
@@ -69,6 +71,17 @@ function kembalikan() {
         catatan_panitia: catatan.value.trim() || null,
     })
 }
+
+// Jawaban mentah dibuang sendiri sebulan sesudah ujian terakhir paket ini
+// selesai. Tombolnya untuk operator yang mau lebih awal.
+async function buangJawaban() {
+    const pesan = 'Buang jawaban mentah ' + props.paket.nama
+        + '? Nilai dan rekapnya tetap ada, tapi analisis butir soal dan jumlah benar hilang. Tidak bisa dibatalkan.'
+
+    if (await tanya(pesan, { tombol: 'Buang', bahaya: true })) {
+        router.post('/operator/paket/' + props.paket.id + '/buang-jawaban', {}, { preserveScroll: true })
+    }
+}
 </script>
 
 <template>
@@ -109,6 +122,16 @@ function kembalikan() {
                 >
                     Kembalikan
                 </button>
+
+                <button
+                    v-if="sudahDipakai && ! jawabanDibuangPada"
+                    type="button"
+                    class="tombol tombol-bahaya tombol-kecil"
+                    :disabled="Boolean(belumBisaBuangJawaban)"
+                    @click="buangJawaban"
+                >
+                    Buang jawaban
+                </button>
             </div>
 
             <p
@@ -116,6 +139,14 @@ function kembalikan() {
                 class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-base text-amber-900"
             >
                 {{ belumBisaDikunci }}
+            </p>
+
+            <p v-if="jawabanDibuangPada" class="mt-3 text-base text-slate-600">
+                Jawaban mentah sudah dibuang {{ jawabanDibuangPada }}. Nilai dan rekapnya tetap ada.
+            </p>
+
+            <p v-else-if="sudahDipakai && belumBisaBuangJawaban" class="mt-3 text-base text-slate-600">
+                {{ belumBisaBuangJawaban }}
             </p>
 
             <div class="mt-3 flex flex-wrap items-center gap-2">

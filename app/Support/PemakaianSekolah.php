@@ -7,7 +7,9 @@ use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\Sekolah;
 use App\Models\Soal;
+use App\Models\Stimulus;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 // Ringkasan pemakaian satu sekolah. Dipakai superadmin untuk menentukan
 // harga dan untuk tahu kapan servernya perlu ditambah.
@@ -58,21 +60,29 @@ class PemakaianSekolah
 
     // Dihitung dari berkas yang benar benar ada di cakram, bukan dari jumlah
     // baris, karena yang membebani server adalah berkasnya.
+    //
+    // Dihitung sekali per berkas, bukan sekali per baris soal. Satu berkas
+    // bisa dirujuk banyak soal, karena bank soal menyalin soalnya tetapi
+    // memakai gambar yang sama, dan sejak 4 Oktober 2026 nama berkas diambil
+    // dari sidik isinya sehingga gambar kembar memang jadi satu berkas.
+    //
+    // Gambar cerita ikut, karena kolomnya di tabel stimulus tetapi berkasnya
+    // di folder yang sama dan memakan cakram yang sama.
     private static function besarGambar(Sekolah $sekolah): float
     {
-        $berkas = Soal::where('sekolah_id', $sekolah->id)
+        $cakram = Storage::disk('public');
+
+        $jumlah = Soal::where('sekolah_id', $sekolah->id)
             ->whereNotNull('gambar')
-            ->pluck('gambar');
-
-        $jumlah = 0;
-
-        foreach ($berkas as $satu) {
-            $jalur = storage_path('app/public/'.$satu);
-
-            if (is_file($jalur)) {
-                $jumlah += filesize($jalur);
-            }
-        }
+            ->pluck('gambar')
+            ->merge(
+                Stimulus::whereNotNull('gambar')
+                    ->whereHas('paket', fn ($paket) => $paket->where('sekolah_id', $sekolah->id))
+                    ->pluck('gambar')
+            )
+            ->unique()
+            ->filter(fn (string $satu) => $cakram->exists($satu))
+            ->sum(fn (string $satu) => $cakram->size($satu));
 
         return round($jumlah / 1048576, 2);
     }

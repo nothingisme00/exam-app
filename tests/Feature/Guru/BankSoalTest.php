@@ -5,9 +5,13 @@ namespace Tests\Feature\Guru;
 use App\Enums\Peran;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
+use App\Models\SesiUjian;
 use App\Models\Soal;
+use App\Models\TahunAjaran;
+use App\Support\SegelPaket;
 use App\Support\SoalDalamPaket;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\MembuatBankSoal;
 use Tests\TestCase;
@@ -146,5 +150,154 @@ class BankSoalTest extends TestCase
     private function pilihanDari(Soal $soal): array
     {
         return $soal->pilihan()->orderBy('urutan')->get(['teks', 'benar', 'tetap'])->toArray();
+    }
+
+    // BankSoal dulu membaca seluruh riwayat guru tanpa batas tahun. Tahun
+    // kelima itu ribuan soal beserta pilihannya, semuanya masuk memori PHP
+    // lalu dikirim sekaligus ke HP guru dalam satu muatan halaman.
+    public function test_paket_di_luar_jendela_tahun_ajaran_tidak_tampil(): void
+    {
+        $this->soalDi($this->asal);
+
+        // Jendelanya empat semester. Tahun ajaran aktif dari siapkanGuru sudah
+        // satu, jadi tiga lagi mengisinya penuh dan yang kelima ini di luar.
+        foreach ([['2026/2027', 2], ['2025/2026', 2], ['2025/2026', 1]] as [$nama, $semester]) {
+            $this->tahunAjaranLain($nama, $semester);
+        }
+
+        $lama = $this->buatPaketDraf([
+            'nama' => 'UAS Matematika zaman dulu',
+            'tahun_ajaran_id' => $this->tahunAjaranLain('2019/2020', 1)->id,
+        ]);
+        $this->soalDi($lama, ganti: ['teks' => 'Soal dari lima tahun lalu']);
+
+        $this->bukaBank()->assertInertia(fn (AssertableInertia $halaman) => $halaman
+            ->has('asal', 1)
+            ->where('asal.0.id', $this->asal->id)
+        );
+    }
+
+    public function test_paket_di_dalam_jendela_tetap_tampil(): void
+    {
+        $this->soalDi($this->asal);
+
+        $tahunLalu = $this->buatPaketDraf([
+            'nama' => 'UAS Matematika tahun lalu',
+            'tahun_ajaran_id' => $this->tahunAjaranLain('2025/2026', 2)->id,
+        ]);
+        $this->soalDi($tahunLalu, ganti: ['teks' => 'Soal tahun lalu']);
+
+        $this->bukaBank()->assertInertia(fn (AssertableInertia $halaman) => $halaman->has('asal', 2));
+    }
+
+    // Paket lama yang baru disentuh lagi sekarang tetap melihat soal dari
+    // zamannya sendiri, walaupun tahun ajarannya sudah di luar jendela.
+    public function test_tahun_ajaran_paket_tujuan_selalu_ikut(): void
+    {
+        $tahunTua = $this->tahunAjaranLain('2019/2020', 1);
+
+        foreach ([['2026/2027', 2], ['2025/2026', 2], ['2025/2026', 1]] as [$nama, $semester]) {
+            $this->tahunAjaranLain($nama, $semester);
+        }
+
+        $asalTua = $this->buatPaketDraf(['nama' => 'Asal zaman dulu', 'tahun_ajaran_id' => $tahunTua->id]);
+        $this->soalDi($asalTua, ganti: ['teks' => 'Soal zaman dulu']);
+
+        $tujuanTua = $this->buatPaketDraf(['nama' => 'Tujuan zaman dulu', 'tahun_ajaran_id' => $tahunTua->id]);
+
+        $this->actingAs($this->guru)->get('/guru/paket/'.$tujuanTua->id.'/bank')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->has('asal', 1)
+                ->where('asal.0.id', $asalTua->id)
+        );
+    }
+
+    // Isi bank sesungguhnya adalah paket yang sudah diujikan, dan pemeriksaan
+    // segelnya dulu satu query per paket. Guru dengan riwayat panjang
+    // membuatnya tumbuh terus, padahal jawabannya sama untuk semuanya.
+    public function test_memeriksa_segel_banyak_paket_hanya_satu_query(): void
+    {
+        $paket = collect(range(1, 5))->map(fn (int $nomor) => $this->paketSudahDiujikan('Paket lampau '.$nomor));
+
+        $query = 0;
+        DB::listen(function () use (&$query) {
+            $query++;
+        });
+
+        $hasil = SegelPaket::tersegelBanyak($paket);
+
+        $this->assertSame(1, $query, 'Satu query untuk semua paket, bukan satu per paket.');
+        $this->assertSame([false, false, false, false, false], $hasil->values()->all());
+    }
+
+    public function test_jumlah_query_tidak_ikut_naik_bersama_jumlah_paket_asal(): void
+    {
+        $this->paketSudahDiujikan('Paket lampau pertama');
+
+        $hitung = function (): int {
+            $query = 0;
+            DB::listen(function () use (&$query) {
+                $query++;
+            });
+
+            $this->bukaBank()->assertOk();
+
+            return $query;
+        };
+
+        // Permintaan pertama ikut memuat sekolah dan pengaturan yang
+        // sesudahnya ditembolok, jadi dipanaskan dulu supaya yang dibandingkan
+        // dua permintaan yang sama sama hangat.
+        $hitung();
+
+        $satuPaket = $hitung();
+
+        foreach (range(2, 5) as $nomor) {
+            $this->paketSudahDiujikan('Paket lampau '.$nomor);
+        }
+
+        $limaPaket = $hitung();
+
+        $this->bukaBank()->assertInertia(fn (AssertableInertia $halaman) => $halaman->has('asal', 5));
+        $this->assertSame($satuPaket, $limaPaket, 'Jumlah query tidak boleh tumbuh bersama jumlah paket asal.');
+    }
+
+    // Paket terkunci yang ujiannya sudah lewat, jadi segelnya terbuka dan
+    // isinya boleh jadi sumber bank.
+    private function paketSudahDiujikan(string $nama): PaketUjian
+    {
+        $paket = $this->buatPaketDraf(['nama' => $nama, 'status' => 'selesai', 'dikunci_pada' => now()->subMonths(2)]);
+        $this->soalDi($paket, ganti: ['teks' => 'Soal dari '.$nama]);
+
+        // Ruangnya dibedakan per paket, karena satu ruang pada satu jam hanya
+        // boleh punya satu sesi.
+        $sesi = SesiUjian::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'nama' => $nama.' Ruang '.$paket->id,
+            'ruangan' => 'Ruang '.$paket->id,
+            'jadwal_mulai' => now()->subMonths(2),
+            'jadwal_selesai' => now()->subMonths(2)->addHours(2),
+            'status' => 'ditutup',
+            'token' => str_pad((string) $paket->id, 6, '0', STR_PAD_LEFT),
+        ]);
+
+        $sesi->peserta()->create([
+            'siswa_id' => $this->guru->id,
+            'paket_id' => $paket->id,
+            'status' => 'dikumpulkan',
+            'hadir' => true,
+        ]);
+
+        return $paket;
+    }
+
+    private function tahunAjaranLain(string $nama, int $semester): TahunAjaran
+    {
+        return TahunAjaran::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'nama' => $nama,
+            'semester' => $semester,
+            'aktif' => false,
+        ]);
     }
 }

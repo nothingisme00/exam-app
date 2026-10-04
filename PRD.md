@@ -100,6 +100,24 @@ Kalau tidak ada jawaban yang berubah, HP tetap mengabari server sekitar semenit 
 
 Tahun pertama kemungkinan hanya di bawah 500 siswa serentak, jadi VPS 2 vCPU 4 GB dipakai sepanjang tahun termasuk pekan ujian. Begitu sekolahnya bertambah, VPS 2 vCPU 4 GB tetap dipakai di bulan biasa, lalu diperbesar ke 8 vCPU 16 GB dua hari sebelum pekan ujian dan diperkecil lagi sesudahnya. Angka ini diukur lewat uji beban di README bagian Uji beban sebelum sekolah pertama masuk, bukan ditebak. Kalau uji beban menunjukkan database yang jadi leher botol, sesi dan cache dipindah ke berkas lewat setelan, masih tanpa Redis.
 
+### 5.4 Umur data
+
+Keputusan pemilik produk 4 Oktober 2026, karena aplikasi melayani banyak sekolah sedangkan disk VPS 40 GB dan tidak ada satupun data yang pernah dibuang. Dari lima sekolah, yang tumbuh paling cepat adalah tabel `jawaban`, sekitar 1,3 GB setahun, sedangkan gambar soal hanya sekitar 0,3 GB setahun.
+
+**Jawaban mentah siswa dibuang sebulan sesudah ujian terakhir satu paket selesai.** Operator boleh menekannya lebih awal dari halaman periksa paket, dan perintah terjadwal menjadi jaringnya supaya paket yang terlupakan tidak menumpuk. Satu pintunya `App\Support\BuangJawabanLama`.
+
+Jawaban mentah hanya dibaca empat hal, dan keempatnya terjadi di tahun yang sama: koreksi esai, sengketa nilai, memperbaiki kunci yang salah, dan analisis butir soal. Nilai dan skor tersimpan di `peserta_ujian`, bukan di `jawaban`, jadi rapor, rekap, dan ekspor tetap utuh.
+
+Dua penjaga yang tidak boleh dilepas. Pertama, jawaban tidak pernah dibuang selama masih ada esai yang belum dikoreksi guru, karena kehilangan jawaban siswa di tengah penilaian tidak bisa dibatalkan. Kedua, `peserta_ujian.soal_terpilih` tidak ikut dibuang, karena pengundi soal menolak mengundi ulang dan mengosongkannya membuat ujian yang dibuka kembali menyajikan soal yang berbeda.
+
+**Angka analisis butir soal sengaja tidak diselamatkan.** Pemilik produk ditawari menyimpan ringkasannya seharga sekitar 200 byte per soal dan memilih tidak. Akibat yang diterima sadar: analisis butir soal jadi jendela sebulan, dan kolom jumlah benar di rekap nilai tidak tersedia untuk ujian yang sudah lewat. Layar rekap mengatakannya dengan satu baris, bukan menampilkan tabel kosong.
+
+**Gambar soal dinamai dari sidik isinya,** bukan nama acak, jadi gambar yang isinya sama persis otomatis jadi satu berkas. Guru matematika menempel gambar rumus yang sama di banyak paket, dan nama acak membuat tiap unggahan jadi berkas baru yang ikut dicadangkan tiap malam. Penyimpanan objek terpisah ditolak karena ada tagihan per GB dan gambar soal bisa jadi kotak kosong di tengah ujian kalau layanannya terganggu.
+
+**Soal yang dikeluarkan dari paket benar benar dihapus,** lewat `App\Support\SoalYatim`. Dulu hanya kaitannya ke paket yang dilepas, dan baris soalnya tinggal selamanya tanpa terlihat layar manapun sekaligus menahan gambarnya supaya tidak pernah terbuang. Penyapu mingguan menyapu baris soal yatim lebih dulu, baru gambar, dan urutan itu wajib.
+
+**Sekolah yang berhenti berlangganan dihapus manual oleh superadmin,** tanpa tenggang otomatis. Mengarsipkan tetap tidak menghapus apapun dan tetap bisa dibatalkan. Operator sekolah itu sudah bisa mengunduh seluruh datanya sendiri lewat `/operator/unduh-data` sebelum itu, tetapi berkas Excel itu tidak memuat isi `jawaban`, jadi bukan pengganti data yang terhapus.
+
 ---
 
 ## 6. Teknologi

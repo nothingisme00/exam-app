@@ -98,6 +98,7 @@ Route::middleware(['auth', 'peran:superadmin'])->prefix('superadmin')->group(fun
     Route::get('sekolah/{sekolah}', [SekolahController::class, 'lihat']);
     Route::put('sekolah/{sekolah}', [SekolahController::class, 'update']);
     Route::put('sekolah/{sekolah}/arsip', [SekolahController::class, 'arsip']);
+    Route::delete('sekolah/{sekolah}', [SekolahController::class, 'destroy']);
     Route::post('sekolah/{sekolah}/langganan', [LanggananController::class, 'store']);
     Route::delete('sekolah/{sekolah}/langganan/{langganan}', [LanggananController::class, 'destroy']);
     Route::post('sekolah/{sekolah}/operator', [SekolahController::class, 'operatorBaru']);
@@ -114,6 +115,7 @@ Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix(
     Route::delete('paket/{paket}', [OperatorPaketController::class, 'destroy']);
     Route::post('paket/{paket}/kunci', [OperatorPaketController::class, 'kunci']);
     Route::post('paket/{paket}/kembalikan', [OperatorPaketController::class, 'kembalikan']);
+    Route::post('paket/{paket}/buang-jawaban', [OperatorPaketController::class, 'buangJawaban']);
 
     Route::get('sesi', [SesiUjianController::class, 'index']);
     Route::post('sesi', [SesiUjianController::class, 'store']);

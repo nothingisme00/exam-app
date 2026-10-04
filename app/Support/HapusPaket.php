@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Models\PaketUjian;
-use App\Models\Soal;
 use Illuminate\Support\Facades\DB;
 
 // Satu pintu menghapus paket ujian, dipakai guru dan operator. Keputusan
@@ -40,10 +39,7 @@ class HapusPaket
 
             $paket->soal()->detach();
 
-            Soal::whereIn('id', $idSoal)
-                ->whereDoesntHave('paketUjian')
-                ->whereDoesntHave('jawaban')
-                ->delete();
+            SoalYatim::bersihkan($idSoal);
 
             $paket->delete();
         });

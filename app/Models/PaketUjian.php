@@ -19,6 +19,7 @@ class PaketUjian extends Model
         'durasi_menit', 'acak_soal', 'acak_pilihan', 'tampilkan_nilai', 'status',
         'dibuat_oleh', 'disetujui_oleh', 'catatan_panitia', 'dikunci_pada',
         'jumlah_soal_ditulis', 'jumlah_soal_dikerjakan', 'tingkat',
+        'jawaban_dibuang_pada',
     ];
 
     // Ditulis seperti di sekolah, "Kelas X", bukan angka 10. Satu tempat
@@ -41,6 +42,7 @@ class PaketUjian extends Model
             'acak_pilihan' => 'boolean',
             'tampilkan_nilai' => 'boolean',
             'dikunci_pada' => 'datetime',
+            'jawaban_dibuang_pada' => 'datetime',
         ];
     }
 

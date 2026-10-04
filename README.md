@@ -274,18 +274,31 @@ diperkecil. Alasannya ada di komentar `deploy/siapkan-server.sh`.
 
 Uji pulih ke database terpisah, supaya database sungguhan tidak tersentuh:
 
+Tujuannya berisi dua awalan. `dump/TANGGAL/` untuk dump database, satu per
+malam dan disimpan dua pekan. `berkas/` untuk gambar soal dan logo, satu
+salinan yang terus ditambahi, bukan satu salinan per malam.
+
 ```bash
 sudo -u postgres createdb -O ujian ujian_pulih
 sudo -iu ujian
-rclone lsd cadangan:ujian
-rclone copy cadangan:ujian/TANGGAL ~/pulih
+rclone lsd cadangan:ujian/dump
+rclone copy cadangan:ujian/dump/TANGGAL ~/pulih
 pg_restore --no-owner -d ujian_pulih ~/pulih/ujian-TANGGAL.dump
 psql -d ujian_pulih -c "SELECT count(*) FROM pengguna"
-tar -tzf ~/pulih/berkas-TANGGAL.tar.gz | head
+rclone ls cadangan:ujian/berkas | head
 ```
 
 Kalau jumlah akunnya masuk akal, hapus lagi dengan
 `sudo -u postgres dropdb ujian_pulih` dan `rm -rf ~/pulih`.
+
+Memulihkan berkas unggahannya sendiri, kalau suatu saat perlu:
+
+```bash
+rclone copy cadangan:ujian/berkas /var/www/ujian/storage/app/public
+```
+
+Nama berkas gambar adalah sidik isinya, jadi memulihkan di atas berkas yang
+sudah ada aman dan tidak menggandakan apapun.
 
 ### Uji beban
 

@@ -51,10 +51,14 @@ class HasilController extends Controller
     // Koreksi per soal, bukan per siswa. Guru membuka soal nomor lima lalu
     // melihat dua ratus jawaban berturut turut, lebih cepat dan hasilnya lebih
     // konsisten karena standar penilaiannya tidak bergeser di tengah jalan.
-    public function koreksi(Request $request, PaketUjian $paket, Soal $soal): Response
+    public function koreksi(Request $request, PaketUjian $paket, Soal $soal): Response|RedirectResponse
     {
         $this->pastikanBolehAtasPaket($request, $paket);
         abort_unless($soal->jenis === 'esai' && $paket->soal()->whereKey($soal->id)->exists(), 404);
+
+        if ($paket->jawaban_dibuang_pada !== null) {
+            return redirect('/guru/hasil')->with('pesan', 'Jawaban mentah paket ini sudah dibuang, jadi tidak ada lagi yang bisa dikoreksi.');
+        }
 
         $jawaban = Jawaban::where('soal_id', $soal->id)
             ->whereIn('peserta_id', $paket->peserta()->select('id'))
@@ -166,6 +170,10 @@ class HasilController extends Controller
             'pesertaMinimal' => AnalisisButir::PESERTA_MINIMAL,
             'jumlahPerluDiperiksa' => collect($butir)->where('perlu_diperiksa', true)->count(),
             'esaiBelumDikoreksi' => $this->esaiBelumDikoreksi($paket),
+            // Analisis butir soal dan kolom jumlah benar dihitung dari jawaban
+            // mentah, jadi keduanya tidak tersedia lagi sesudah dibuang. Nilai
+            // dan skor tetap terbaca karena tersimpan di peserta_ujian.
+            'jawabanDibuang' => $paket->jawaban_dibuang_pada !== null,
         ]);
     }
 
@@ -235,6 +243,10 @@ class HasilController extends Controller
 
     private function daftarEsai(PaketUjian $paket): array
     {
+        if ($paket->jawaban_dibuang_pada !== null) {
+            return [];
+        }
+
         return $paket->soal()->where('jenis', 'esai')->orderBy('pivot_urutan')->get()
             ->map(fn (Soal $satu) => [
                 'id' => $satu->id,
@@ -255,6 +267,13 @@ class HasilController extends Controller
     // query setiap kali daftar Hasil dibuka, dikali jumlah paket guru itu.
     private function esaiBelumDikoreksi(PaketUjian $paket): int
     {
+        // Jawaban mentahnya sudah dibuang, jadi tidak ada lagi yang perlu
+        // dikoreksi. Tanpa penjaga ini baris esai kosong dibuat ulang tiap
+        // daftar Hasil dibuka, dan pembuangannya jadi tidak ada gunanya.
+        if ($paket->jawaban_dibuang_pada !== null) {
+            return 0;
+        }
+
         $idEsai = $paket->soal()->where('jenis', 'esai')->select('soal.id');
         $peserta = $paket->peserta()->where('status', 'dikumpulkan')->select('id');
 

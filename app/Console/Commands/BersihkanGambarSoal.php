@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Soal;
 use App\Models\Stimulus;
+use App\Support\SoalYatim;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
 
@@ -13,11 +14,16 @@ use Illuminate\Support\Facades\Storage;
 //
 // Diberi tenggang sehari supaya pratinjau yang masih dibuka guru tidak ikut
 // terbuang di tengah pekerjaannya.
+//
+// Baris soal yatim disapu lebih dulu, dan urutannya wajib begitu. Soal yang
+// sudah lepas dari paket manapun masih mencatat nama gambarnya, jadi selama
+// barisnya hidup gambarnya terhitung masih dipakai dan tidak akan pernah
+// terbuang.
 class BersihkanGambarSoal extends Command
 {
     protected $signature = 'ujian:bersihkan-gambar {--lihat-saja : Tampilkan saja tanpa menghapus}';
 
-    protected $description = 'Menghapus gambar soal yang tidak dipakai soal manapun';
+    protected $description = 'Menghapus soal dan gambar yang tidak dipakai paket manapun';
 
     private const FOLDER = 'soal';
 
@@ -25,6 +31,8 @@ class BersihkanGambarSoal extends Command
 
     public function handle(): int
     {
+        $this->sapuSoalYatim();
+
         $cakram = Storage::disk('public');
         // Gambar cerita ikut disimpan di folder yang sama lewat GambarSoal.
         $dipakai = Soal::whereNotNull('gambar')->pluck('gambar')
@@ -55,5 +63,18 @@ class BersihkanGambarSoal extends Command
         $this->info($yatim->count().' gambar tanpa pemilik sudah dihapus.');
 
         return self::SUCCESS;
+    }
+
+    private function sapuSoalYatim(): void
+    {
+        if ($this->option('lihat-saja')) {
+            $this->info(SoalYatim::jumlah().' soal tanpa paket ditemukan, tidak ada yang dihapus.');
+
+            return;
+        }
+
+        $jumlah = SoalYatim::bersihkanSemua();
+
+        $this->info($jumlah.' soal tanpa paket sudah dihapus.');
     }
 }

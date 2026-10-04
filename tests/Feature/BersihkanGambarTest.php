@@ -2,8 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Enums\Peran;
-use App\Models\Mapel;
 use App\Models\Soal;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -41,19 +39,22 @@ class BersihkanGambarTest extends TestCase
         Storage::disk('public')->put('soal/dipakai.webp', 'isi');
         touch(Storage::disk('public')->path('soal/dipakai.webp'), now()->subDays(3)->timestamp);
 
-        $guru = $this->buatAkun(Peran::Guru, 'budi');
-        $mapel = Mapel::create(['sekolah_id' => $guru->sekolah_id, 'kode' => 'MTK', 'nama' => 'Matematika']);
+        $this->siapkanGuru();
 
-        Soal::create([
-            'sekolah_id' => $guru->sekolah_id,
-            'mapel_id' => $mapel->id,
+        // Harus benar benar di dalam paket. Soal yang tidak dipakai paket
+        // manapun ikut disapu perintah ini, dan gambarnya menyusul.
+        $soal = Soal::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'mapel_id' => $this->mapel->id,
             'jenis' => 'pg',
             'teks' => 'Perhatikan gambar berikut.',
             'gambar' => 'soal/dipakai.webp',
             'bobot' => 1,
             'status' => 'aktif',
-            'pembuat_id' => $guru->id,
+            'pembuat_id' => $this->guru->id,
         ]);
+
+        $this->buatPaketDraf()->soal()->attach($soal->id, ['urutan' => 1, 'bobot' => 1]);
 
         $this->artisan('ujian:bersihkan-gambar')->assertSuccessful();
 

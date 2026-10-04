@@ -7,6 +7,7 @@ use App\Models\PaketUjian;
 use App\Models\Soal;
 use App\Models\TahunAjaran;
 use App\Support\BobotOtomatis;
+use App\Support\BuangJawabanLama;
 use App\Support\HapusPaket;
 use App\Support\SegelPaket;
 use App\Support\UrutanSoal;
@@ -81,6 +82,10 @@ class PaketUjianController extends Controller
             // Alasan paket belum bisa dikunci, supaya operator tahu sebelum
             // menekan tombolnya.
             'belumBisaDikunci' => $paket->status === 'diajukan' ? self::alasanBelumBisaDikunci($paket) : null,
+            // Alasan jawaban mentahnya belum bisa dibuang, supaya operator
+            // tahu kenapa tombolnya mati. Pola yang sama dengan di atas.
+            'belumBisaBuangJawaban' => BuangJawabanLama::alasanTolak($paket),
+            'jawabanDibuangPada' => $paket->jawaban_dibuang_pada?->translatedFormat('j F Y'),
             'isiTersegel' => $tersegel,
             'soal' => $tersegel ? [] : UrutanSoal::urutkan($paket->soal()->with(['pilihan', 'stimulus:id,teks'])->orderBy('pivot_urutan')->get())
                 ->map(fn (Soal $satu) => [
@@ -121,6 +126,25 @@ class PaketUjianController extends Controller
         });
 
         return back()->with('berhasil', 'Paket sudah dikunci dan siap dijadwalkan.');
+    }
+
+    // Jawaban mentah siswa dibuang sebulan sesudah ujian terakhir paket ini
+    // selesai, dan operator boleh menekannya lebih awal. Nilai, skor, dan
+    // rekap tidak ikut terbuang karena tersimpan di peserta_ujian.
+    //
+    // Yang hilang adalah analisis butir soal dan kolom jumlah benar di rekap,
+    // konsekuensi yang dipilih sadar pemilik produk 4 Oktober 2026.
+    public function buangJawaban(Request $request, PaketUjian $paket): RedirectResponse
+    {
+        $this->pastikanMilikSekolah($request, $paket);
+
+        if ($alasan = BuangJawabanLama::alasanTolak($paket)) {
+            return back()->with('pesan', $alasan);
+        }
+
+        $jumlah = BuangJawabanLama::buang($paket);
+
+        return back()->with('berhasil', $jumlah.' jawaban dibuang. Nilai dan rekapnya tetap ada.');
     }
 
     // Operator boleh menghapus paket draf maupun yang sudah diajukan, selama

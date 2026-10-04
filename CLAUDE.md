@@ -1652,3 +1652,114 @@ Hal yang gampang rusak:
 Tesnya di `tests/Feature/Api/SiswaTerlambatTest.php`, `PengawasTest`,
 `LinkPengawasTest`, `SinkronUjianTest`, `MasukTest`, dan
 `tests/js/mesin.test.js`.
+
+## Perubahan 4 Oktober 2026: umur data dan penyimpanan server
+
+Pemilik produk khawatir penyimpanan membengkak begitu banyak sekolah memakai
+aplikasi. Yang diukur lewat kode, bukan ditebak: dari lima sekolah tabel
+`jawaban` tumbuh sekitar 1,3 GB setahun sedangkan gambar soal hanya sekitar
+0,3 GB, dan tidak ada satupun data yang pernah dibuang. Disk VPS 40 GB.
+
+**Bank soal bukan penyebabnya.** Soal itu teks dan menyalinnya murah, dan
+berkas gambar sudah dipakai bersama antar salinan. Yang bank soal rusak justru
+kecepatan, lihat butir jendela tahun ajaran di bawah. PRD bagian 5.4 sudah
+diperbarui, migrasinya `2026_10_04_000200_tambah_jawaban_dibuang_pada_ke_paket_ujian`.
+
+**Jawaban mentah dibuang sebulan sesudah ujian terakhir satu paket selesai.**
+Satu pintunya `App\Support\BuangJawabanLama`, dipakai perintah terjadwal
+`ujian:buang-jawaban-lama` dan tombol operator di halaman periksa paket.
+Operator boleh menekan lebih awal, karena datanya milik sekolah. Hal yang
+gampang rusak:
+
+1. **`alasanTolak` berlaku di kedua jalur, `bolehDibuang` hanya jalur
+   terjadwal.** Yang kedua menambahkan tenggang sebulan. Jangan menyatukan
+   keduanya, nanti tombol operator ikut menunggu sebulan.
+2. **Tenggangnya dihitung dari `max(sesi_ujian.jadwal_selesai)`,** bukan sesi
+   pertama, supaya ujian susulan ikut terhitung.
+3. **Tidak pernah dibuang selama masih ada esai yang `skor`-nya kosong.**
+   Guru yang lambat mengoreksi tidak boleh kehilangan jawaban siswanya.
+4. **`peserta_ujian.soal_terpilih` tidak ikut dibuang.** `PengundiSoal`
+   menolak mengundi ulang, jadi mengosongkannya membuat ujian yang dibuka
+   kembali menyajikan soal berbeda. Ukurannya cuma sekitar 220 byte.
+5. **`HasilController::esaiBelumDikoreksi` wajib berhenti untuk paket yang
+   sudah dibuang.** Fungsi itu membuat baris esai kosong tiap daftar Hasil
+   dibuka, jadi tanpa penjaganya barisnya tumbuh kembali dan pembuangannya
+   tidak ada gunanya. Ini ditemukan lewat tes, bukan lewat layar.
+6. **Angka analisis butir soal sengaja tidak diselamatkan,** keputusan pemilik
+   produk sesudah ditawari menyimpan ringkasannya seharga 200 byte per soal.
+   Jadi analisis butir jadi jendela sebulan dan kolom jumlah benar di rekap
+   hilang untuk ujian lama. Layar rekap mengatakannya satu baris lewat prop
+   `jawabanDibuang`, bukan menampilkan tabel kosong. Jangan membuatkan
+   ringkasannya tanpa bertanya.
+
+**Nama berkas gambar adalah sidik `sha256` isinya** sejak sekarang, bukan ULID
+acak, jadi gambar yang isinya sama persis otomatis jadi satu berkas. Polanya
+sama dengan `sidik_teks` untuk soal kembar. **`GambarSoal::sah` wajib menerima
+dua bentuk nama sekaligus,** sidik baru dan ULID lama, kalau tidak seluruh
+gambar soal yang sudah tersimpan dianggap tidak sah dan hilang dari layar.
+Penyimpanan objek terpisah ditolak pemilik produk karena ada tagihan per GB
+dan gambar bisa jadi kotak kosong di tengah ujian.
+
+**Soal yang dikeluarkan dari paket benar benar dihapus** lewat
+`App\Support\SoalYatim`, dipakai `hapusSoal` dan `HapusPaket`. Dulu hanya
+kaitannya yang dilepas, dan barisnya tinggal selamanya tanpa terlihat layar
+manapun, bahkan tidak di bank soal yang membaca lewat paket. Lebih buruk,
+baris yatim itu masih mencatat nama gambarnya jadi `BersihkanGambarSoal`
+menyangka gambarnya masih dipakai. Saat perbaikan ini dibuat, 9 dari 12 baris
+soal di database dev adalah yatim beserta 30 baris pilihan jawaban.
+
+**Penyapu mingguan menyapu baris soal yatim dulu, baru gambar,** dan urutan itu
+wajib. Gambar baru bebas sesudah baris pemiliknya hilang.
+
+**Jawaban esai dipotong di `PenerimaJawaban::BATAS_TEKS`,** bukan ditolak,
+mengikuti aturan yang sama dengan pilihan palsu. Perangkat yang ditolak akan
+mengulang selamanya dan layar siswa dilarang menyebut kegagalan. `maxlength`
+di `Siswa/Ujian.vue` wajib sama angkanya, supaya siswa jujur tidak pernah
+kehilangan tulisan yang sempat dia ketik.
+
+**Bank soal dibatasi empat semester terakhir** lewat `BankSoal::JENDELA_SEMESTER`.
+Dulu ia membaca seluruh riwayat guru tanpa batas dan tanpa paginasi, lengkap
+pilihan dan ceritanya, lalu dijalankan dua kali tiap pengambilan. Tahun kelima
+itu ribuan soal masuk memori PHP lalu dikirim sekaligus ke HP guru. Tiga hal
+yang menyertainya:
+
+1. **Dua jalur baca yang berbeda bebannya.** `isi` untuk layar daftar tanpa
+   pilihan jawaban, `untukSalin` dengan pilihan dan cerita. Layar daftar hanya
+   menampilkan teks, jenis, gambar, dan penanda cerita.
+2. **Tahun ajaran paket tujuan selalu ikut,** supaya paket lama yang baru
+   disentuh lagi tetap melihat soal dari zamannya.
+3. **`SegelPaket::tersegelBanyak` satu query untuk semua paket,** dan
+   `tersegel` memakainya juga supaya aturannya hanya ada satu implementasi.
+   Dulu satu query per paket kandidat.
+
+**Cadangan tidak lagi mengirim ulang semuanya tiap malam.** `deploy/cadangan.sh`
+memisahkan dua awalan: `dump/TANGGAL/` untuk dump database yang tetap utuh tiap
+malam dan disimpan dua pekan, dan `berkas/` untuk unggahan yang hanya
+ditambahi. Dua hal yang gampang rusak:
+
+1. **`rclone copy`, bukan `sync`.** `sync` menghapus di tujuan apa yang sudah
+   tidak ada di sumber, jadi satu kecelakaan di server ikut menghapus
+   cadangannya.
+2. **Pembuangan umur dibatasi ke awalan `dump` saja.** Kalau menyasar seluruh
+   tujuan, gambar yang masih dipakai ikut terhapus karena umur berkasnya
+   memang tua.
+
+**Sekolah yang berhenti berlangganan dihapus manual superadmin,** tanpa
+tenggang otomatis, lewat `App\Support\HapusSekolah` dan hanya untuk sekolah
+yang sudah diarsipkan. Mengarsipkan tetap tidak menghapus apapun. **Urutan
+hapusnya yang penting:** peserta ujian, sesi ujian, paket ujian, soal, baru
+sekolahnya. Delapan kunci asing memakai `RESTRICT`, jadi rantai CASCADE dari
+`sekolah` akan ditolak database begitu sekolah itu pernah menggelar satu ujian.
+Jejaknya dicatat sebelum barisnya hilang supaya nomor sekolahnya masih sah, dan
+FK `jejak_superadmin` yang SET NULL mengosongkannya sendiri sesudahnya.
+
+Alamat hapus sekolah sengaja tidak ditambahkan ke `IsolasiSekolahTest`, karena
+jaring itu khusus kebocoran antar sekolah lewat alamat guru, operator, dan
+pengawas, sedangkan superadmin memang berwenang atas semua sekolah. Penjaga
+perannya diuji di `HapusSekolahTest`.
+
+Tesnya di `tests/Feature/BuangJawabanLamaTest.php`,
+`tests/Feature/Guru/SoalYatimTest.php`,
+`tests/Feature/Superadmin/HapusSekolahTest.php`, `BersihkanGambarTest`,
+`GambarSoalTest`, `BankSoalTest`, `SoalCeritaTest`, `SinkronUjianTest`, dan
+`PemakaianTest`.

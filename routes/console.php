@@ -10,3 +10,8 @@ Artisan::command('inspire', function () {
 
 // Minggu dini hari, jauh dari jam ujian dan jam guru menulis soal.
 Schedule::command('ujian:bersihkan-gambar')->weeklyOn(0, '02:00');
+
+// Sejam sesudah pembersih gambar, masih Minggu dini hari dan masih jauh dari
+// jam ujian. Dipisah supaya kalau salah satu lama, yang lain tidak ikut
+// tertahan di belakangnya.
+Schedule::command('ujian:buang-jawaban-lama')->weeklyOn(0, '03:00');

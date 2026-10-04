@@ -65,6 +65,14 @@ class SoalDalamPaket
         return $pemeriksa->validate();
     }
 
+    // Satu tempat saja, karena pemanggilnya ikut memakainya untuk memutuskan
+    // apakah gambar cerita perlu disimpan ke cakram. Dua syarat yang terpisah
+    // akan menyimpang dan gambar yatim kembali menumpuk.
+    public static function ceritaBaru(array $isian): bool
+    {
+        return empty($isian['stimulus_id']) && trim($isian['cerita'] ?? '') !== '';
+    }
+
     public static function tulis(PaketUjian $paket, Pengguna $guru, array $isian, ?string $gambar = null): Soal
     {
         // Cerita milik paket lain tidak boleh dipakai, kalau tidak soal di paket
@@ -77,7 +85,7 @@ class SoalDalamPaket
             // Cerita baru ditulis bersama soal pertamanya dalam satu
             // transaksi, jadi soal yang ditolak tidak meninggalkan cerita
             // tanpa soal.
-            if (empty($isian['stimulus_id']) && trim($isian['cerita'] ?? '') !== '') {
+            if (self::ceritaBaru($isian)) {
                 $isian['stimulus_id'] = $paket->stimulus()->create([
                     'teks' => trim($isian['cerita']),
                     'gambar' => $isian['gambar_cerita'] ?? null,
@@ -118,7 +126,7 @@ class SoalDalamPaket
     {
         $idSoal = array_unique(array_map('intval', $idSoal));
 
-        $sumber = BankSoal::isi($guru, $tujuan)
+        $sumber = BankSoal::untukSalin($guru, $tujuan)
             ->flatMap(fn (PaketUjian $paket) => $paket->soal)
             ->unique('id')
             ->whereIn('id', $idSoal)

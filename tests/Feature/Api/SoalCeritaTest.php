@@ -167,4 +167,49 @@ class SoalCeritaTest extends TestCase
         $this->assertNull($this->soalPaket[1]->fresh()->stimulus_id);
         $this->assertSame(6, $this->paket->soal()->count());
     }
+
+    // Gambar cerita dulu selalu mendarat di cakram, padahal hanya dipakai saat
+    // cerita baru dibuat. Soal yang menumpang cerita lama meninggalkan berkas
+    // yatim seketika, dan karena tidak ada baris yang mencatatnya ia baru
+    // tersapu paling cepat delapan hari kemudian.
+    public function test_gambar_cerita_tidak_tersimpan_kalau_ceritanya_sudah_ada(): void
+    {
+        Storage::fake('public');
+
+        $paket = $this->buatPaketDraf(['nama' => 'Paket cerita lama']);
+        $cerita = $paket->stimulus()->create(['teks' => 'Bacalah tabel penjualan berikut.']);
+
+        $this->actingAs($this->guru)->post('/guru/paket/'.$paket->id.'/soal', [
+            'jenis' => 'pg',
+            'teks' => 'Apa isi tabel itu?',
+            'pilihan' => ['Satu', 'Dua'],
+            'kunci' => 0,
+            'stimulus_id' => $cerita->id,
+            'gambar_cerita' => UploadedFile::fake()->image('peta.png', 400, 300),
+        ])->assertSessionHas('berhasil');
+
+        $this->assertSame([], Storage::disk('public')->files('soal'), 'Gambar cerita yang tidak dipakai tidak boleh mendarat di cakram.');
+        $this->assertNull($cerita->fresh()->gambar, 'Cerita lama tidak boleh ikut berganti gambar.');
+    }
+
+    public function test_gambar_cerita_tetap_tersimpan_kalau_ceritanya_baru(): void
+    {
+        Storage::fake('public');
+
+        $paket = $this->buatPaketDraf(['nama' => 'Paket cerita bergambar']);
+
+        $this->actingAs($this->guru)->post('/guru/paket/'.$paket->id.'/soal', [
+            'jenis' => 'pg',
+            'teks' => 'Apa isi peta itu?',
+            'pilihan' => ['Satu', 'Dua'],
+            'kunci' => 0,
+            'cerita' => 'Perhatikan peta berikut.',
+            'gambar_cerita' => UploadedFile::fake()->image('peta.png', 400, 300),
+        ])->assertSessionHas('berhasil');
+
+        $gambar = $paket->stimulus()->sole()->gambar;
+
+        $this->assertNotNull($gambar);
+        Storage::disk('public')->assertExists($gambar);
+    }
 }

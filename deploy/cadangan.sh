@@ -18,13 +18,28 @@ TANGGAL=$(date +%Y-%m-%d-%H%M)
 SEMENTARA=$(mktemp -d)
 trap 'rm -rf "$SEMENTARA"' EXIT
 
+# Database didump utuh tiap malam, karena isinya berubah terus.
 pg_dump -Fc -d ujian -f "$SEMENTARA/ujian-$TANGGAL.dump"
-tar -czf "$SEMENTARA/berkas-$TANGGAL.tar.gz" -C /var/www/ujian/storage/app public
+rclone copy "$SEMENTARA" "$TUJUAN/dump/$TANGGAL"
 
-rclone copy "$SEMENTARA" "$TUJUAN/$TANGGAL"
+# Berkas unggahan dikirim apa adanya, tidak dimampatkan ulang tiap malam.
+# Nama berkas gambar adalah sidik isinya sejak 4 Oktober 2026, jadi berkasnya
+# tidak pernah berubah dan yang terkirim hanya yang baru.
+#
+# Dulu seluruh folder di-tar ke mktemp dulu, jadi malam cadangan butuh ruang
+# kosong sebesar seluruh unggahan di disk yang sama, dan tiap malam mengirim
+# ulang semuanya lalu menyimpan empat belas salinannya.
+#
+# copy, bukan sync, dan itu disengaja. sync menghapus di tujuan apa yang sudah
+# tidak ada di sumber, jadi satu kecelakaan di server ikut menghapus
+# cadangannya. Gambar yang sudah disapu pembersih mingguan memang menetap di
+# cadangan, dan itu harga yang murah.
+rclone copy /var/www/ujian/storage/app/public "$TUJUAN/berkas"
 
-# Cadangan yang lebih tua dari dua pekan dibuang.
-rclone delete --min-age "${SIMPAN_HARI}d" "$TUJUAN"
-rclone rmdirs --leave-root "$TUJUAN"
+# Dump yang lebih tua dari dua pekan dibuang. Dibatasi ke awalan dump saja.
+# Kalau menyasar seluruh tujuan, gambar yang masih dipakai ikut terhapus,
+# karena umur berkasnya memang tua.
+rclone delete --min-age "${SIMPAN_HARI}d" "$TUJUAN/dump"
+rclone rmdirs --leave-root "$TUJUAN/dump"
 
 echo "$(date '+%F %T') cadangan $TANGGAL terkirim."

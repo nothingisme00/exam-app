@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api;
 
 use App\Models\Jawaban;
+use App\Support\PenerimaJawaban;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\MembuatSesiUjian;
@@ -236,5 +237,40 @@ class SinkronUjianTest extends TestCase
             ->postJson('/api/ujian/sinkron', ['perubahan' => []])
             ->assertStatus(422)
             ->assertJson(['kode' => 'token_salah']);
+    }
+
+    // jawaban.teks tidak dibatasi apapun di database, jadi satu kiriman buatan
+    // bisa menempel berpuluh megabita dan tidak ada yang menghalanginya.
+    // Dipotong, bukan ditolak, karena perangkat yang ditolak akan mengulang
+    // selamanya dan layar siswa dilarang menyebut kegagalan.
+    public function test_jawaban_esai_yang_kepanjangan_dipotong_bukan_ditolak(): void
+    {
+        $esai = $this->soalPaket[0];
+        $esai->update(['jenis' => 'esai']);
+        $esai->pilihan()->delete();
+
+        $panjang = str_repeat('a', PenerimaJawaban::BATAS_TEKS + 5000);
+
+        $balasan = $this->kirimSinkron($this->tokenSesi, [
+            ['soal_id' => $esai->id, 'teks' => $panjang, 'versi_lokal' => 1],
+        ])->assertOk();
+
+        $this->assertSame([$esai->id], $balasan->json('diterima'), 'Tetap disebut diterima supaya antrian perangkat kosong.');
+        $this->assertSame(PenerimaJawaban::BATAS_TEKS, mb_strlen(Jawaban::firstOrFail()->teks));
+    }
+
+    public function test_jawaban_esai_sepanjang_batas_tidak_dipotong(): void
+    {
+        $esai = $this->soalPaket[0];
+        $esai->update(['jenis' => 'esai']);
+        $esai->pilihan()->delete();
+
+        $pas = str_repeat('b', PenerimaJawaban::BATAS_TEKS);
+
+        $this->kirimSinkron($this->tokenSesi, [
+            ['soal_id' => $esai->id, 'teks' => $pas, 'versi_lokal' => 1],
+        ])->assertOk();
+
+        $this->assertSame($pas, Jawaban::firstOrFail()->teks);
     }
 }

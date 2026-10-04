@@ -9,6 +9,7 @@ use App\Models\PaketLangganan;
 use App\Models\Pengguna;
 use App\Models\Sekolah;
 use App\Support\DaftarSekolah;
+use App\Support\HapusSekolah;
 use App\Support\JejakSuperadminPencatat;
 use App\Support\PemakaianSekolah;
 use App\Support\Pengaturan;
@@ -255,6 +256,36 @@ class SekolahController extends Controller
         return back()->with('berhasil', $diarsipkan
             ? 'Sekolah sudah diarsipkan. Datanya tetap utuh dan bisa dipulihkan.'
             : 'Sekolah sudah dipulihkan.');
+    }
+
+    // Menghapus sekolah yang sudah berhenti berlangganan, keputusan pemilik
+    // produk 4 Oktober 2026. Satu satunya tuas yang membebaskan disk dalam
+    // jumlah besar, dan satu satunya yang tidak bisa dibatalkan.
+    //
+    // Jejaknya dicatat sebelum barisnya hilang, supaya nomor sekolahnya masih
+    // sah saat ditulis. Sesudah sekolahnya terhapus, FK jejak yang SET NULL
+    // mengosongkan nomor itu sendiri dan nama sekolahnya tetap terbaca.
+    public function destroy(Request $request, Sekolah $sekolah): RedirectResponse
+    {
+        if ($alasan = HapusSekolah::alasanTolak($sekolah)) {
+            return back()->with('pesan', $alasan);
+        }
+
+        $nama = $sekolah->nama;
+
+        DB::transaction(function () use ($request, $sekolah) {
+            JejakSuperadminPencatat::catat(
+                $request,
+                'hapus_sekolah',
+                'Sekolah dan seluruh datanya dihapus permanen.',
+                $sekolah,
+            );
+
+            HapusSekolah::hapus($sekolah);
+        });
+
+        return redirect('/superadmin/sekolah')
+            ->with('berhasil', $nama.' beserta seluruh datanya sudah dihapus.');
     }
 
     private function pastikanOperator(Sekolah $sekolah, Pengguna $operator): void

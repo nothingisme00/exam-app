@@ -117,4 +117,72 @@ class GambarSoalTest extends TestCase
             $this->isianPilihanGanda($ganti),
         );
     }
+
+    // Guru matematika menempel gambar rumus yang sama di banyak paket, dan
+    // nama acak membuat tiap unggahan jadi berkas baru. Namanya sekarang
+    // diambil dari sidik isi gambarnya, jadi yang kembar menyatu sendiri.
+    public function test_gambar_yang_isinya_sama_jadi_satu_berkas(): void
+    {
+        $this->tulis(['gambar' => $this->berkasTetap('rumus.png')])->assertSessionHasNoErrors();
+        $this->tulis(['gambar' => $this->berkasTetap('rumus-salinan.png')])->assertSessionHasNoErrors();
+
+        $soal = $this->paket->soal()->orderBy('soal.id')->get();
+
+        $this->assertCount(2, $soal, 'Dua soal tetap dua baris soal.');
+        $this->assertSame($soal[0]->gambar, $soal[1]->gambar, 'Keduanya menunjuk berkas yang sama.');
+        $this->assertCount(1, Storage::disk('public')->files('soal'), 'Berkasnya hanya satu.');
+    }
+
+    public function test_gambar_yang_isinya_beda_tetap_dua_berkas(): void
+    {
+        $this->tulis(['gambar' => $this->berkasTetap('satu.png', 400)]);
+        $this->tulis(['gambar' => $this->berkasTetap('dua.png', 401)]);
+
+        $this->assertCount(2, Storage::disk('public')->files('soal'));
+    }
+
+    // Nama yang dikirim balik dari layar pratinjau impor tidak dipercaya, tapi
+    // gambar yang sudah tersimpan sebelum penamaan ini berubah wajib tetap
+    // sah. Kalau tidak, seluruh soal lama kehilangan gambarnya.
+    public function test_nama_berkas_lama_tetap_dianggap_sah(): void
+    {
+        $lama = 'soal/01JBQF8X2N4VQ7K3RMWZH5PTCD.webp';
+        Storage::disk('public')->put($lama, 'isi');
+
+        $this->assertTrue(GambarSoal::sah($lama));
+    }
+
+    public function test_nama_berkas_sidik_baru_dianggap_sah(): void
+    {
+        $baru = 'soal/'.hash('sha256', 'isi').'.webp';
+        Storage::disk('public')->put($baru, 'isi');
+
+        $this->assertTrue(GambarSoal::sah($baru));
+    }
+
+    public function test_nama_berkas_yang_dikarang_ditolak(): void
+    {
+        Storage::disk('public')->put('soal/sembarang.webp', 'isi');
+
+        $this->assertFalse(GambarSoal::sah('soal/sembarang.webp'));
+        $this->assertFalse(GambarSoal::sah('logo/01JBQF8X2N4VQ7K3RMWZH5PTCD.webp'));
+    }
+
+    // Dibuat sendiri dengan GD supaya isinya sama persis di dua unggahan, tidak
+    // bergantung pada cara Laravel mengarang gambar palsu.
+    private function berkasTetap(string $nama, int $lebar = 400): UploadedFile
+    {
+        $gambar = imagecreatetruecolor($lebar, 300);
+        imagefill($gambar, 0, 0, imagecolorallocate($gambar, 10, 20, 30));
+
+        ob_start();
+        imagepng($gambar);
+        $isi = ob_get_clean();
+        imagedestroy($gambar);
+
+        $jalur = tempnam(sys_get_temp_dir(), 'uji');
+        file_put_contents($jalur, $isi);
+
+        return new UploadedFile($jalur, $nama, 'image/png', null, true);
+    }
 }

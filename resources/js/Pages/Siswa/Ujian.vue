@@ -241,9 +241,13 @@ onUnmounted(() => {
 
                 <div v-if="soalSekarang.jenis === 'esai'" class="mt-6">
                     <label for="esai" class="block text-base font-medium">Jawaban Anda</label>
+                    <!-- Sama dengan PenerimaJawaban::BATAS_TEKS. Server memotong
+                         di angka yang sama, jadi siswa tidak pernah kehilangan
+                         tulisan yang sempat dia ketik di sini. -->
                     <textarea
                         id="esai"
                         rows="8"
+                        maxlength="5000"
                         class="isian mt-2 text-lg leading-relaxed"
                         :value="jawabanDari(soalSekarang.id).teks ?? ''"
                         @input="tulisEsai(soalSekarang, $event.target.value)"

@@ -240,6 +240,11 @@ CREATE TABLE paket_ujian (
     disetujui_oleh  bigint REFERENCES pengguna (id) ON DELETE SET NULL,
     catatan_panitia text,                      -- alasan paket dikembalikan ke guru
     dikunci_pada    timestamptz,
+    -- Jawaban mentah siswa dibuang sebulan sesudah ujian terakhir paket ini
+    -- selesai. Penandanya di sini supaya layar Hasil bisa membedakan tidak ada
+    -- yang menjawab dari jawabannya sudah dibuang. Nilai dan skor tidak ikut
+    -- terbuang karena tersimpan di peserta_ujian.
+    jawaban_dibuang_pada timestamptz,
     created_at      timestamptz NOT NULL DEFAULT now(),
     updated_at      timestamptz NOT NULL DEFAULT now()
 );
