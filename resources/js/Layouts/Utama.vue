@@ -46,6 +46,34 @@ const menu = computed(() => {
     }))
 })
 
+// Butir mana yang berwarna aktif, dipisahkan dari butir mana yang halamannya
+// sedang dibuka. Server baru menjawab sesudah halaman tiba, sedangkan pil
+// putihnya sudah pindah sejak diklik. Tanpa pemisahan ini butir yang diklik
+// bertulisan putih di atas pil putih, dan butir lama bertulisan merek-800 di
+// atas latar bilah merek-800. Keduanya hilang selama menunggu server.
+//
+// Warnanya berganti seketika saat diklik, keputusan pemilik produk 3 Oktober
+// 2026. Versi yang menunggu 320 ms sampai pil tiba sudah dibuat di hari yang
+// sama lalu dibatalkan, jadi jangan dipasang kembali tanpa bertanya. Harganya
+// disadari: selama pil masih meluncur, tulisan merek-800 butir tujuan duduk
+// di latar merek-800 dan tidak terbaca.
+//
+// Dibaca di setup, bukan onMounted. Kalau dibaca sesudah halaman tergambar,
+// tiap kali pindah halaman butir aktifnya sempat putih lalu berganti sendiri.
+const urutSedang = computed(() => {
+    for (const satu of menu.value) {
+        for (const butir of satu.butir) {
+            if (butir.sedang) {
+                return butir.urut
+            }
+        }
+    }
+
+    return null
+})
+
+const urutWarna = ref(urutSedang.value)
+
 // Nama dan logo di kepala bilah samping. Servernya yang memilih antara
 // nama sekolah dan nama aplikasi, karena superadmin tidak punya sekolah.
 const merek = computed(() => halaman.props.merek)
@@ -188,7 +216,14 @@ function pilihMenu(peristiwa, urut = null) {
     const tabLain = peristiwa && (peristiwa.ctrlKey || peristiwa.metaKey || peristiwa.shiftKey || peristiwa.button !== 0)
 
     if (urut !== null && ! tabLain) {
+        urutWarna.value = urut
         taruhPil(daftarMenu.value?.querySelector('[data-urut="' + urut + '"]'), true)
+    } else if (! tabLain) {
+        // Akun saya di blok bawah beralas bg-white sendiri, bukan pil. Tanpa
+        // ini pil tertinggal di butir menu lama dan ada dua benda putih
+        // sekaligus selama halaman berjalan.
+        urutWarna.value = null
+        taruhPil(null)
     }
 
     if (! tabLain && ! layarLebar()) {
@@ -335,11 +370,16 @@ watch(() => halaman.props, (props) => {
                                      Butir yang sedang dibuka duduk di atas pil
                                      putih, supaya letak orang terbaca sekilas.
                                      Pilnya satu benda di belakang semua butir,
-                                     jadi butir wajib relative supaya di atasnya. -->
+                                     jadi butir wajib relative supaya di atasnya.
+                                     Warnanya dari urutWarna supaya berganti
+                                     seketika saat diklik, tetapi aria-current tetap
+                                     dari server karena itu halaman yang sungguhan
+                                     dibuka, dan butirAktif mencarinya untuk
+                                     menaruh pil. -->
                                 <Link
                                     :href="butir.alamat"
                                     class="butir-bilah relative flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-base whitespace-nowrap lg:min-h-10"
-                                    :class="butir.sedang
+                                    :class="butir.urut === urutWarna
                                         ? 'font-semibold text-merek-800'
                                         : 'text-white/85 hover:bg-white/10 hover:text-white'"
                                     :title="bilahTertutup ? butir.nama : undefined"
@@ -349,12 +389,12 @@ watch(() => halaman.props, (props) => {
                                 >
                                     <Ikon
                                         :nama="butir.ikon"
-                                        :kelas="butir.sedang ? 'h-6 w-6 shrink-0 text-merek-700' : 'h-6 w-6 shrink-0'"
+                                        :kelas="butir.urut === urutWarna ? 'h-6 w-6 shrink-0 text-merek-700' : 'h-6 w-6 shrink-0'"
                                     />
 
                                     <span
                                         class="teks-bilah h-6 w-px shrink-0"
-                                        :class="butir.sedang ? 'bg-merek-800/15' : 'bg-white/20'"
+                                        :class="butir.urut === urutWarna ? 'bg-merek-800/15' : 'bg-white/20'"
                                         aria-hidden="true"
                                     />
 

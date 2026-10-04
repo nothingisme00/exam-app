@@ -20,6 +20,18 @@ const kotakNama = ref(null)
 
 const isian = useForm({ nama: '', nomor_induk: '', kelas_id: null, nomor_absen: null })
 
+// Kelas tidak punya menu sendiri lagi sejak 4 Oktober 2026, karena kelas ikut
+// dibuat sendiri saat berkas siswa diimpor dan yang tersisa hanya pekerjaan
+// memperbaiki. Jadi pintunya dua tautan kecil di samping pemilih kelas.
+const suntingKelas = ref(null)
+const terbukaKelas = ref(false)
+
+const isianKelas = useForm({ nama: '', tingkat: 10, jurusan: '' })
+
+// Tujuh karena KelasController sudah mengizinkan 7 sampai 13, dan aplikasinya
+// dipakai sekolah lain yang bisa jadi SMP.
+const TINGKAT = [7, 8, 9, 10, 11, 12, 13]
+
 const absenBerikutnya = computed(() => {
     const dipakai = props.siswa.map((satu) => satu.nomor_absen ?? 0)
 
@@ -31,6 +43,7 @@ function pindahKelas(id) {
 }
 
 function tambah() {
+    tutupKelas()
     sunting.value = null
     isian.clearErrors()
     isian.nama = ''
@@ -42,6 +55,7 @@ function tambah() {
 }
 
 function ubah(satu) {
+    tutupKelas()
     sunting.value = satu
     isian.clearErrors()
     isian.nama = satu.nama
@@ -57,6 +71,65 @@ function tutup() {
     sunting.value = null
     isian.reset()
     isian.clearErrors()
+}
+
+function tambahKelas() {
+    tutup()
+    suntingKelas.value = null
+    isianKelas.reset()
+    isianKelas.clearErrors()
+    terbukaKelas.value = true
+}
+
+function ubahKelas() {
+    tutup()
+    suntingKelas.value = props.kelasTerpilih
+    isianKelas.clearErrors()
+    isianKelas.nama = props.kelasTerpilih.nama
+    isianKelas.tingkat = props.kelasTerpilih.tingkat
+    isianKelas.jurusan = props.kelasTerpilih.jurusan ?? ''
+    terbukaKelas.value = true
+}
+
+function tutupKelas() {
+    terbukaKelas.value = false
+    suntingKelas.value = null
+    isianKelas.reset()
+    isianKelas.clearErrors()
+}
+
+// Kelas baru langsung dipilih, supaya siswanya bisa ditambahkan tanpa mencari
+// namanya lagi di pemilih kelas. Kelas pertama di sekolah yang masih kosong
+// sudah terpilih sendiri oleh server, jadi yang dicari di sini hanya kelas
+// kedua dan seterusnya.
+function simpanKelas() {
+    if (suntingKelas.value) {
+        isianKelas.put('/operator/kelas/' + suntingKelas.value.id, { onSuccess: tutupKelas })
+
+        return
+    }
+
+    const nama = isianKelas.nama
+
+    isianKelas.post('/operator/kelas', {
+        onSuccess: () => {
+            tutupKelas()
+
+            const baru = props.kelas.find((satu) => satu.nama === nama)
+
+            if (baru && baru.id !== props.kelasTerpilih?.id) {
+                pindahKelas(baru.id)
+            }
+        },
+    })
+}
+
+async function hapusKelas() {
+    const kelas = suntingKelas.value
+
+    if (await tanya('Hapus kelas ' + kelas.nama + '?', { tombol: 'Hapus', bahaya: true })) {
+        router.delete('/operator/kelas/' + kelas.id, { onSuccess: tutupKelas })
+    }
 }
 
 // Admin memasukkan satu kelas sekaligus, jadi sesudah tersimpan formulirnya
@@ -102,21 +175,83 @@ async function hapus(satu) {
             Tetapkan tahun ajaran dan buat kelasnya dulu.
 
             <template #aksi>
-                <Link href="/operator/tahun-ajaran" class="tombol tombol-utama">Buka tahun ajaran</Link>
+                <Link href="/operator/pengaturan" class="tombol tombol-utama">Buka tahun ajaran</Link>
             </template>
         </Kosong>
 
-        <Kosong v-else-if="kelas.length === 0" judul="Belum ada kelas" ikon="kelas">
+        <!-- Formulir kelas sengaja di luar rangkaian di bawahnya, supaya tetap
+             bisa dibuka waktu sekolahnya belum punya satu kelas pun. -->
+        <form v-if="terbukaKelas" class="kartu mb-4 space-y-4" @submit.prevent="simpanKelas">
+            <h2 class="text-lg font-semibold">{{ suntingKelas ? 'Ubah kelas' : 'Kelas baru' }}</h2>
+
+            <Isian
+                v-model="isianKelas.nama"
+                label="Nama kelas"
+                keterangan="Tulis seperti yang dipakai sehari hari, contohnya XII DKV 1."
+                :kesalahan="isianKelas.errors.nama"
+            />
+
+            <div class="grid gap-4 sm:grid-cols-2">
+                <Isian
+                    v-slot="{ id, salah }"
+                    v-model="isianKelas.tingkat"
+                    label="Tingkat"
+                    :kesalahan="isianKelas.errors.tingkat"
+                >
+                    <select
+                        :id="id"
+                        v-model="isianKelas.tingkat"
+                        class="isian mt-2"
+                        :class="{ 'isian-salah': salah }"
+                    >
+                        <option v-for="angka in TINGKAT" :key="angka" :value="angka">Kelas {{ angka }}</option>
+                    </select>
+                </Isian>
+
+                <Isian
+                    v-model="isianKelas.jurusan"
+                    label="Jurusan"
+                    keterangan="Boleh dikosongkan."
+                    :kesalahan="isianKelas.errors.jurusan"
+                />
+            </div>
+
+            <div class="flex flex-col gap-2 sm:flex-row">
+                <button type="submit" class="tombol tombol-utama" :disabled="isianKelas.processing">
+                    Simpan
+                </button>
+                <button type="button" class="tombol tombol-sekunder" @click="tutupKelas">Batal</button>
+            </div>
+
+            <div v-if="suntingKelas" class="border-t border-slate-200 pt-2">
+                <button type="button" class="tautan text-red-700" @click="hapusKelas">Hapus kelas</button>
+            </div>
+        </form>
+
+        <Kosong v-if="tahunAjaran && kelas.length === 0" judul="Belum ada kelas" ikon="kelas">
             Siswa selalu masuk ke sebuah kelas, jadi kelasnya dibuat lebih dulu.
 
             <template #aksi>
-                <Link href="/operator/kelas" class="tombol tombol-utama">Buka kelas</Link>
+                <button type="button" class="tombol tombol-utama" @click="tambahKelas">
+                    <Ikon nama="tambah" kelas="h-5 w-5" />
+                    Tambah kelas
+                </button>
             </template>
         </Kosong>
 
-        <template v-else>
+        <template v-if="tahunAjaran && kelas.length">
             <div class="kartu">
-                <label for="pilih-kelas" class="block text-base font-medium">Kelas</label>
+                <!-- Mengurus kelas jarang dilakukan, jadi tautan kecil, bukan
+                     tombol berbingkai yang menambah deretan di bawah. -->
+                <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                    <label for="pilih-kelas" class="text-base font-medium">Kelas</label>
+
+                    <div class="flex flex-wrap gap-x-4">
+                        <button type="button" class="tautan" @click="ubahKelas">Ubah kelas</button>
+                        <button type="button" class="tautan" @click="tambahKelas">Tambah kelas</button>
+                    </div>
+                </div>
+
                 <select
                     id="pilih-kelas"
                     class="isian mt-2"
@@ -237,7 +372,10 @@ async function hapus(satu) {
                         </span>
                         <div class="min-w-0">
                             <p class="truncate text-base font-semibold">{{ satu.nama }}</p>
-                            <p class="text-base text-slate-600">Username {{ satu.identitas }}<template v-if="satu.nomor_induk"> · NISN {{ satu.nomor_induk }}</template></p>
+                            <p class="meta">
+                                <span>Username {{ satu.identitas }}</span>
+                                <span v-if="satu.nomor_induk">NISN {{ satu.nomor_induk }}</span>
+                            </p>
                         </div>
                     </div>
 

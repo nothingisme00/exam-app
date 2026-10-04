@@ -734,8 +734,8 @@
                     "state": "passed"
                 },
                 {
-                    "name": "test_tampilan_sekolah_butir_terakhir_data_induk_operator",
-                    "fullName": "Tests\\Feature\\BerandaTest::test_tampilan_sekolah_butir_terakhir_data_induk_operator",
+                    "name": "test_pengaturan_butir_terakhir_data_induk_operator",
+                    "fullName": "Tests\\Feature\\BerandaTest::test_pengaturan_butir_terakhir_data_induk_operator",
                     "state": "passed"
                 },
                 {
@@ -1534,8 +1534,8 @@
             "moduleId": "tests/Feature/Operator/ImporGuruTest.php",
             "tests": [
                 {
-                    "name": "test_template_hanya_nip_dan_nama",
-                    "fullName": "Tests\\Feature\\Operator\\ImporGuruTest::test_template_hanya_nip_dan_nama",
+                    "name": "test_template_hanya_nomor_dan_nama",
+                    "fullName": "Tests\\Feature\\Operator\\ImporGuruTest::test_template_hanya_nomor_dan_nama",
                     "state": "passed"
                 },
                 {
@@ -1556,6 +1556,16 @@
                 {
                     "name": "test_unggah_ulang_tidak_membuat_guru_kembar",
                     "fullName": "Tests\\Feature\\Operator\\ImporGuruTest::test_unggah_ulang_tidak_membuat_guru_kembar",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_nama_kembar_dalam_satu_berkas_hanya_dibuat_sekali",
+                    "fullName": "Tests\\Feature\\Operator\\ImporGuruTest::test_nama_kembar_dalam_satu_berkas_hanya_dibuat_sekali",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_layar_periksa_menandai_baris_yang_dilewati",
+                    "fullName": "Tests\\Feature\\Operator\\ImporGuruTest::test_layar_periksa_menandai_baris_yang_dilewati",
                     "state": "passed"
                 },
                 {
@@ -1697,6 +1707,16 @@
                     "name": "test_tanpa_tenggat_papan_tetap_terbuka_dengan_ajakan_menetapkan",
                     "fullName": "Tests\\Feature\\Operator\\PapanSetoranTest::test_tanpa_tenggat_papan_tetap_terbuka_dengan_ajakan_menetapkan",
                     "state": "passed"
+                },
+                {
+                    "name": "test_dua_tenggat_berbeda_jenis_ujian_keduanya_sampai_ke_layar",
+                    "fullName": "Tests\\Feature\\Operator\\PapanSetoranTest::test_dua_tenggat_berbeda_jenis_ujian_keduanya_sampai_ke_layar",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_angka_ringkasan_menghitung_guru_sekali_walaupun_paketnya_dua",
+                    "fullName": "Tests\\Feature\\Operator\\PapanSetoranTest::test_angka_ringkasan_menghitung_guru_sekali_walaupun_paketnya_dua",
+                    "state": "passed"
                 }
             ]
         },
@@ -1807,6 +1827,26 @@
                     "name": "test_peserta_bisa_dikeluarkan_selama_belum_mengerjakan",
                     "fullName": "Tests\\Feature\\Operator\\SesiUjianTest::test_peserta_bisa_dikeluarkan_selama_belum_mengerjakan",
                     "state": "passed"
+                },
+                {
+                    "name": "test_jadwalkan_ujian_membuat_sesi_beserta_pesertanya",
+                    "fullName": "Tests\\Feature\\Operator\\SesiUjianTest::test_jadwalkan_ujian_membuat_sesi_beserta_pesertanya",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_jadwalkan_di_ruang_dan_jam_yang_sama_menumpang_sesi_yang_ada",
+                    "fullName": "Tests\\Feature\\Operator\\SesiUjianTest::test_jadwalkan_di_ruang_dan_jam_yang_sama_menumpang_sesi_yang_ada",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_paket_yang_belum_terkunci_tidak_bisa_dijadwalkan",
+                    "fullName": "Tests\\Feature\\Operator\\SesiUjianTest::test_paket_yang_belum_terkunci_tidak_bisa_dijadwalkan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_layar_jadwalkan_membawa_kelas_tujuan_dan_siswa_yang_sudah_dijadwalkan",
+                    "fullName": "Tests\\Feature\\Operator\\SesiUjianTest::test_layar_jadwalkan_membawa_kelas_tujuan_dan_siswa_yang_sudah_dijadwalkan",
+                    "state": "passed"
                 }
             ]
         },
@@ -1856,6 +1896,11 @@
                 {
                     "name": "test_kata_sandi_kartu_tersimpan_terkunci_di_database",
                     "fullName": "Tests\\Feature\\Operator\\SiswaKartuTest::test_kata_sandi_kartu_tersimpan_terkunci_di_database",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_daftar_kelas_membawa_tingkat_dan_jurusan",
+                    "fullName": "Tests\\Feature\\Operator\\SiswaKartuTest::test_daftar_kelas_membawa_tingkat_dan_jurusan",
                     "state": "passed"
                 }
             ]
@@ -1926,6 +1971,11 @@
                 {
                     "name": "test_tahun_ajaran_yang_masih_punya_kelas_tidak_bisa_dihapus",
                     "fullName": "Tests\\Feature\\Operator\\TahunAjaranTest::test_tahun_ajaran_yang_masih_punya_kelas_tidak_bisa_dihapus",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_halaman_pengaturan_membawa_daftar_tahun_ajaran",
+                    "fullName": "Tests\\Feature\\Operator\\TahunAjaranTest::test_halaman_pengaturan_membawa_daftar_tahun_ajaran",
                     "state": "passed"
                 },
                 {
@@ -2341,6 +2391,11 @@
                 {
                     "name": "test_beranda_pengawas_lewat_link_menuju_pengawasan",
                     "fullName": "Tests\\Feature\\Pengawas\\LinkPengawasTest::test_beranda_pengawas_lewat_link_menuju_pengawasan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_pengawas_lewat_link_tidak_mendapat_menu",
+                    "fullName": "Tests\\Feature\\Pengawas\\LinkPengawasTest::test_pengawas_lewat_link_tidak_mendapat_menu",
                     "state": "passed"
                 }
             ]

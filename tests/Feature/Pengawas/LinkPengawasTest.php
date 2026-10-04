@@ -235,6 +235,21 @@ class LinkPengawasTest extends TestCase
         );
     }
 
+    // PRD bagian 11.4: pengawas lewat link sengaja tanpa menu dan satu halaman
+    // saja, karena pekerjaannya hanya memantau ruangnya sendiri dan mencetak
+    // daftar hadir. Menu kosong itulah yang membuat Utama.vue tidak menggambar
+    // bilah samping sama sekali. Jangan memberinya menu tanpa bertanya.
+    public function test_pengawas_lewat_link_tidak_mendapat_menu(): void
+    {
+        $this->klaim($this->pasangLink(), 'Pak Andi');
+
+        $this->get('/pengawas/sesi/'.$this->sesi->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->component('Pengawas/PapanPantau')
+                ->has('tautan', 0)
+        );
+    }
+
     private function pasangLink(): string
     {
         $kunci = str_repeat('a', 16).bin2hex(random_bytes(8));

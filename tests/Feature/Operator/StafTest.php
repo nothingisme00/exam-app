@@ -31,13 +31,11 @@ class StafTest extends TestCase
         $this->actingAs($this->operator)->post('/operator/staf', [
             'nama' => 'Budi Santoso',
             'peran' => 'guru',
-            'nomor_induk' => '198701012010011001',
         ])->assertRedirect('/operator/staf')->assertSessionHas('berhasil');
 
         $guru = Pengguna::where('peran', Peran::Guru)->sole();
 
         $this->assertMatchesRegularExpression('/^[a-z]{4}[2-9]{5}$/', $guru->identitas);
-        $this->assertSame('198701012010011001', $guru->nomor_induk);
         $this->assertTrue(Hash::check($guru->kata_sandi_kartu, $guru->kata_sandi));
     }
 
@@ -60,18 +58,20 @@ class StafTest extends TestCase
         ])->assertSessionHasErrors('kata_sandi');
     }
 
+    // Urutan kolomnya Nomor, Nama, Username, Kata sandi. Tidak ada kolom NIP
+    // sejak 3 Oktober 2026.
     public function test_tabel_akun_guru_memuat_kata_sandi_kecuali_yang_tidak_tersimpan(): void
     {
-        $budi = $this->guru('Budi Santoso', 'hkrt48217', 'sandibudi');
+        $this->guru('Budi Santoso', 'hkrt48217', 'sandibudi');
         $this->guru('Sari Honorer', 'pqmn23456', null);
         $this->guru('Guru Pindah', 'wxyz34567', 'sandilama')->update(['aktif' => false]);
 
         $this->actingAs($this->operator)->get('/operator/staf/akun-guru')
             ->assertOk()
+            ->assertSeeInOrder(['Nomor', 'Nama', 'Username', 'Kata sandi'])
             ->assertSeeInOrder(['Budi Santoso', 'hkrt48217', 'sandibudi', 'Sari Honorer', 'pqmn23456', 'Tidak tersimpan'])
+            ->assertDontSee('NIP')
             ->assertDontSee('Guru Pindah');
-
-        $this->assertSame('198701012010011001', $budi->nomor_induk);
     }
 
     public function test_tabel_akun_guru_hanya_untuk_operator(): void
@@ -102,7 +102,6 @@ class StafTest extends TestCase
         $this->actingAs($this->operator)->put("/operator/staf/{$guru->id}", [
             'nama' => 'Budi Santoso',
             'identitas' => '198701012010011001',
-            'nomor_induk' => '198701012010011001',
             'aktif' => true,
         ])->assertSessionHas('berhasil');
 
@@ -117,7 +116,6 @@ class StafTest extends TestCase
             fn (AssertableInertia $halaman) => $halaman
                 ->component('Operator/Staf')
                 ->where('daftar.0.nama', 'Budi Santoso')
-                ->where('daftar.0.nomor_induk', '198701012010011001')
                 ->where('daftar.0.jumlah_paket', 0)
         );
     }
@@ -136,7 +134,6 @@ class StafTest extends TestCase
             'peran' => Peran::Guru,
             'nama' => $nama,
             'identitas' => $username,
-            'nomor_induk' => $nama === 'Budi Santoso' ? '198701012010011001' : null,
             'kata_sandi' => $kataSandi ?? 'sandisendiri',
             'kata_sandi_kartu' => $kataSandi,
         ]);

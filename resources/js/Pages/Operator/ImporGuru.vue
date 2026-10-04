@@ -16,8 +16,12 @@ const props = defineProps({
 const isian = useForm({ berkas: null })
 const menyimpan = ref(false)
 
-const baru = computed(() => props.hasil?.guru.filter((satu) => ! satu.terdaftar && ! satu.salah) ?? [])
-const terdaftar = computed(() => props.hasil?.guru.filter((satu) => satu.terdaftar).length ?? 0)
+// Tanpa NIP, nama yang sudah terdaftar dan nama yang diulang di dalam berkas
+// sama sama dilewati, supaya berkas yang sama aman diunggah ulang.
+const dilewati = (satu) => Boolean(satu.terdaftar || satu.kembar)
+
+const baru = computed(() => props.hasil?.guru.filter((satu) => ! dilewati(satu) && ! satu.salah) ?? [])
+const terdaftar = computed(() => props.hasil?.guru.filter(dilewati).length ?? 0)
 const jumlahKesalahan = computed(() => props.hasil?.kesalahan.length ?? 0)
 
 function kirim() {
@@ -26,7 +30,7 @@ function kirim() {
 
 function simpan() {
     router.post('/operator/staf/impor/simpan', {
-        guru: props.hasil.guru.map(({ baris, nip, nama }) => ({ baris, nip, nama })),
+        guru: props.hasil.guru.map(({ baris, nama }) => ({ baris, nama })),
     }, {
         onStart: () => (menyimpan.value = true),
         onFinish: () => (menyimpan.value = false),
@@ -35,7 +39,7 @@ function simpan() {
 </script>
 
 <template>
-    <Utama judul="Impor guru" keterangan="NIP dan nama saja. Username dan kata sandi dibuat sistem." lebar="max-w-4xl">
+    <Utama judul="Impor guru" keterangan="Nama guru saja. Username dan kata sandi dibuat sistem." lebar="max-w-4xl">
         <template #aksi>
             <Link href="/operator/staf" class="tombol tombol-sekunder tombol-kecil">Kembali</Link>
         </template>
@@ -77,7 +81,7 @@ function simpan() {
                     <span class="font-semibold">{{ namaBerkas }}</span>
                     <span class="text-slate-600">
                         · {{ baru.length }} guru baru
-                        <template v-if="terdaftar"> · {{ terdaftar }} sudah terdaftar</template>
+                        <template v-if="terdaftar"> · {{ terdaftar }} dilewati</template>
                     </span>
                 </p>
 
@@ -95,7 +99,6 @@ function simpan() {
                         <thead>
                             <tr class="kepala-tabel">
                                 <th class="w-16">Baris</th>
-                                <th class="w-56">NIP</th>
                                 <th>Nama</th>
                                 <th class="w-px"><span class="sr-only">Keterangan</span></th>
                             </tr>
@@ -105,15 +108,14 @@ function simpan() {
                                 v-for="satu in hasil.guru"
                                 :key="satu.baris"
                                 class="[&>td]:px-3 [&>td]:py-2.5 [&>td:first-child]:pl-5 [&>td:last-child]:pr-5"
-                                :class="{ 'bg-red-50/60': satu.salah, 'text-slate-400': satu.terdaftar && ! satu.salah }"
+                                :class="{ 'bg-red-50/60': satu.salah, 'text-slate-400': dilewati(satu) && ! satu.salah }"
                             >
                                 <td class="tabular-nums text-slate-400" data-label="Baris">{{ satu.baris }}</td>
-                                <td class="tabular-nums whitespace-nowrap" data-label="NIP">{{ satu.nip || '-' }}</td>
                                 <td class="max-sm:order-first max-sm:font-semibold">{{ satu.nama || '-' }}</td>
                                 <td class="whitespace-nowrap text-right">
                                     <Lencana v-if="satu.salah" warna="merah">Perbaiki</Lencana>
-                                    <span v-else-if="satu.terdaftar" class="text-sm">Sudah terdaftar</span>
-                                    <Lencana v-else-if="satu.nama_sama" warna="kuning">Nama ini sudah ada</Lencana>
+                                    <span v-else-if="satu.terdaftar" class="text-sm">Sudah terdaftar, dilewati</span>
+                                    <span v-else-if="satu.kembar" class="text-sm">Sama dengan baris {{ satu.kembar }}, dilewati</span>
                                 </td>
                             </tr>
                         </tbody>

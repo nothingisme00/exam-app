@@ -200,6 +200,103 @@ class SesiUjianTest extends TestCase
         $this->assertSame(0, $sesi->peserta()->count());
     }
 
+    // Jalur pendek sejak 4 Oktober 2026. Sekolah berpikir per ujian, bukan per
+    // sesi, jadi satu kiriman membuat sesinya sekaligus pesertanya.
+    public function test_jadwalkan_ujian_membuat_sesi_beserta_pesertanya(): void
+    {
+        $paket = $this->paketTerkunci('UAS Matematika');
+        $paket->kelas()->attach($this->kelas->id);
+        $siswa = $this->isiKelas($this->kelas, ['Ahmad Fauzi', 'Siti Rahma']);
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/jadwalkan', [
+            'paket_id' => $paket->id,
+            'ruangan' => 'Ruang 1',
+            'jadwal_mulai' => '2026-12-01 07:30',
+            'siswa_id' => collect($siswa)->pluck('id')->all(),
+        ])->assertSessionHas('berhasil');
+
+        $sesi = SesiUjian::firstOrFail();
+
+        $this->assertSame('Ruang 1', $sesi->ruangan);
+        $this->assertSame(2, $sesi->peserta()->count());
+        // Jam selesai dari durasi paket, 90 menit, bukan diisi operator.
+        $this->assertSame('2026-12-01 09:00', $sesi->jadwal_selesai->format('Y-m-d H:i'));
+    }
+
+    // Satu ruang hanya punya satu token, jadi paket kedua di ruang dan jam yang
+    // sama menumpang sesi yang sudah ada.
+    public function test_jadwalkan_di_ruang_dan_jam_yang_sama_menumpang_sesi_yang_ada(): void
+    {
+        $dkv = $this->paketTerkunci('Paket DKV');
+        $tkj = $this->paketTerkunci('Paket TKJ');
+
+        $kelasTkj = $this->buatKelas('XII TKJ 1');
+        $dkv->kelas()->attach($this->kelas->id);
+        $tkj->kelas()->attach($kelasTkj->id);
+
+        $isian = ['ruangan' => 'Ruang 1', 'jadwal_mulai' => '2026-12-01 07:30'];
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/jadwalkan', [
+            ...$isian,
+            'paket_id' => $dkv->id,
+            'siswa_id' => collect($this->isiKelas($this->kelas, ['Ahmad Fauzi', 'Siti Rahma']))->pluck('id')->all(),
+        ]);
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/jadwalkan', [
+            ...$isian,
+            'paket_id' => $tkj->id,
+            'siswa_id' => collect($this->isiKelas($kelasTkj, ['Budi Pratama']))->pluck('id')->all(),
+        ])->assertSessionHas('berhasil');
+
+        $this->assertSame(1, SesiUjian::count());
+
+        $sesi = SesiUjian::firstOrFail();
+
+        $this->assertSame(3, $sesi->peserta()->count());
+        $this->assertSame(2, $sesi->peserta()->where('paket_id', $dkv->id)->count());
+    }
+
+    public function test_paket_yang_belum_terkunci_tidak_bisa_dijadwalkan(): void
+    {
+        $paket = $this->buatPaketDraf(['nama' => 'Masih draf']);
+        $siswa = $this->isiKelas($this->kelas, ['Ahmad Fauzi']);
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/jadwalkan', [
+            'paket_id' => $paket->id,
+            'ruangan' => 'Ruang 1',
+            'jadwal_mulai' => '2026-12-01 07:30',
+            'siswa_id' => [$siswa[0]->id],
+        ])->assertSessionHasErrors('paket_id');
+
+        $this->assertSame(0, SesiUjian::count());
+    }
+
+    // Kelas yang dibagi dua ruang tidak boleh tergandakan, jadi layarnya tahu
+    // siapa yang sudah dijadwalkan untuk paket itu.
+    public function test_layar_jadwalkan_membawa_kelas_tujuan_dan_siswa_yang_sudah_dijadwalkan(): void
+    {
+        $paket = $this->paketTerkunci('UAS Matematika');
+        $paket->kelas()->attach($this->kelas->id);
+        $siswa = $this->isiKelas($this->kelas, ['Ahmad Fauzi', 'Siti Rahma']);
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/jadwalkan', [
+            'paket_id' => $paket->id,
+            'ruangan' => 'Ruang 1',
+            'jadwal_mulai' => '2026-12-01 07:30',
+            'siswa_id' => [$siswa[0]->id],
+        ]);
+
+        $this->actingAs($this->panitia)->get('/operator/sesi/jadwalkan')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->component('Operator/JadwalkanUjian')
+                ->where('paket.0.durasi_menit', 90)
+                ->has('paket.0.kelas.0.siswa', 2)
+                ->has('paket.0.sudah_dijadwalkan', 1)
+                ->where('paket.0.sudah_dijadwalkan.0', $siswa[0]->id)
+                ->where('ruangan.0', 'Ruang 1')
+        );
+    }
+
     private function buatSesi(): SesiUjian
     {
         return SesiUjian::create([

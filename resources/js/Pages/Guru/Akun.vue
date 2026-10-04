@@ -26,10 +26,6 @@ function simpan() {
                     <dt class="label-kecil">Username</dt>
                     <dd class="mt-1 font-mono text-base font-semibold">{{ akun.username }}</dd>
                 </div>
-                <div>
-                    <dt class="label-kecil">NIP</dt>
-                    <dd class="mt-1 text-base">{{ akun.nip ?? '-' }}</dd>
-                </div>
             </dl>
         </div>
 

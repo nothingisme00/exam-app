@@ -8,28 +8,11 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
-use Inertia\Inertia;
-use Inertia\Response;
 
+// Layarnya ada di PengaturanController sejak 4 Oktober 2026, jadi di sini
+// tinggal yang menyimpan.
 class TahunAjaranController extends Controller
 {
-    public function index(Request $request): Response
-    {
-        $daftar = TahunAjaran::where('sekolah_id', $request->user()->sekolah_id)
-            ->withCount('kelas')
-            ->orderByDesc('nama')->orderByDesc('semester')
-            ->get()
-            ->map(fn (TahunAjaran $tahun) => [
-                'id' => $tahun->id,
-                'nama' => $tahun->nama,
-                'semester' => $tahun->semester,
-                'aktif' => $tahun->aktif,
-                'jumlah_kelas' => $tahun->kelas_count,
-            ]);
-
-        return Inertia::render('Operator/TahunAjaran', ['daftar' => $daftar]);
-    }
-
     public function store(Request $request): RedirectResponse
     {
         $isian = $this->periksa($request);

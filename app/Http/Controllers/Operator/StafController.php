@@ -34,7 +34,6 @@ class StafController extends Controller
                 'id' => $staf->id,
                 'nama' => $staf->nama,
                 'identitas' => $staf->identitas,
-                'nomor_induk' => $staf->nomor_induk,
                 'peran' => $staf->peran->value,
                 'sebutan' => $staf->peran->label(),
                 'aktif' => $staf->aktif,
@@ -53,7 +52,6 @@ class StafController extends Controller
                 'id' => $staf->id,
                 'nama' => $staf->nama,
                 'identitas' => $staf->identitas,
-                'nomor_induk' => $staf->nomor_induk,
                 'email' => $staf->email,
                 'peran' => $staf->peran->value,
                 'sebutan' => $staf->peran->label(),
@@ -95,8 +93,8 @@ class StafController extends Controller
 
         $isian = $request->validate([
             ...$this->aturan($request, $staf),
-            // Username guru dibuat sistem, jadi operator tidak bisa menggantinya
-            // dengan NIP atau nama.
+            // Username guru dibuat sistem, jadi operator tidak bisa
+            // menggantinya dengan namanya.
             'identitas' => [Rule::excludeIf($staf->peran === Peran::Guru), 'required', ...$this->aturanIdentitas($request, $staf)],
             'aktif' => ['required', 'boolean'],
         ], $this->pesan(), $this->sebutan());
@@ -143,7 +141,7 @@ class StafController extends Controller
                 ->where('peran', Peran::Guru)
                 ->where('aktif', true)
                 ->orderBy('nama')
-                ->get(['nama', 'nomor_induk', 'identitas', 'kata_sandi_kartu']),
+                ->get(['nama', 'identitas', 'kata_sandi_kartu']),
         ]);
     }
 
@@ -151,12 +149,6 @@ class StafController extends Controller
     {
         return [
             'nama' => ['required', 'string', 'max:150'],
-            'nomor_induk' => [
-                'nullable', 'string', 'max:50',
-                Rule::unique('pengguna', 'nomor_induk')
-                    ->where('sekolah_id', $request->user()->sekolah_id)
-                    ->ignore($kecuali),
-            ],
             'email' => ['nullable', 'email', 'max:150'],
         ];
     }
@@ -176,7 +168,6 @@ class StafController extends Controller
         return [
             'identitas.unique' => 'Username itu sudah dipakai. Pilih yang lain.',
             'identitas.required' => 'Tulis username untuk masuk.',
-            'nomor_induk.unique' => 'NIP itu sudah dipakai akun lain.',
             'nama.required' => 'Tulis nama lengkapnya.',
             'kata_sandi.required' => 'Tulis kata sandi awalnya.',
             'kata_sandi.min' => 'Kata sandi paling pendek delapan huruf.',
@@ -188,7 +179,6 @@ class StafController extends Controller
         return [
             'nama' => 'nama',
             'identitas' => 'username',
-            'nomor_induk' => 'NIP',
             'email' => 'email',
             'peran' => 'peran',
             'kata_sandi' => 'kata sandi',

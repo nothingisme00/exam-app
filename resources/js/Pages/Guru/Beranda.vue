@@ -60,7 +60,7 @@ const jumlah = computed(() => props.pekerjaan.length)
             <li
                 v-for="(satu, urut) in pekerjaan"
                 :key="urut"
-                class="rounded-2xl border p-4 shadow-kartu sm:p-5"
+                class="rounded-2xl border p-4 sm:p-5"
                 :class="urut === 0
                     ? 'border-merek-200 bg-merek-50'
                     : 'border-slate-200/80 bg-white'"

@@ -1,4 +1,5 @@
 <script setup>
+import { ref } from 'vue'
 import { useForm, usePage } from '@inertiajs/vue3'
 import Ikon from '../Komponen/Ikon.vue'
 import Isian from '../Komponen/Isian.vue'
@@ -12,12 +13,23 @@ import Tamu from '../Layouts/Tamu.vue'
 const props = defineProps({
     sekolah: { type: Array, default: () => [] },
     sekolahId: { type: Number, default: null },
+    // Pesan operator dari halaman Tampilan sekolah. Sejak 3 Oktober 2026
+    // tidak digambar di layar ini, atas permintaan pemilik produk yang
+    // menggantinya dengan nama aplikasi di bawah. Isiannya sengaja tetap ada
+    // di halaman Tampilan sekolah, jadi propnya dibiarkan sampai ada
+    // keputusan memakainya lagi atau membuangnya sekalian.
     petunjuk: { type: String, required: true },
 })
 
 // Logo, nama, dan warna sekolah dipilih server lewat alamat masuknya.
 // Tanpa alamat itu yang tampil nama aplikasi.
 const merek = usePage().props.merek
+
+const lihatSandi = ref(false)
+
+// Tahun dari jam perangkat. Ini hanya tulisan di kaki halaman, bukan waktu
+// ujian, jadi tidak perlu dikoreksi ke jam server seperti hitung mundur.
+const tahun = new Date().getFullYear()
 
 const isian = useForm({
     identitas: '',
@@ -68,19 +80,40 @@ function kirim() {
                     >
                 </Isian>
 
+                <!-- Kata sandi bisa dilihat, karena siswa menyalinnya dari
+                     kartu ujian dan guru dari tabel akun. Keduanya huruf dan
+                     angka acak yang gampang salah ketik di papan ketik HP,
+                     dan salah masuk pada pagi ujian berarti memanggil
+                     pengawas. -->
                 <Isian
                     v-slot="{ id }"
                     v-model="isian.kata_sandi"
                     label="Kata sandi"
                     :kesalahan="isian.errors.kata_sandi"
                 >
-                    <input
-                        :id="id"
-                        v-model="isian.kata_sandi"
-                        type="password"
-                        autocomplete="current-password"
-                        class="isian mt-2"
-                    >
+                    <div class="relative mt-2">
+                        <input
+                            :id="id"
+                            v-model="isian.kata_sandi"
+                            :type="lihatSandi ? 'text' : 'password'"
+                            autocomplete="current-password"
+                            autocapitalize="off"
+                            class="isian pr-14"
+                        >
+
+                        <button
+                            type="button"
+                            class="absolute inset-y-0 right-0 flex w-14 items-center justify-center rounded-r-xl text-slate-500 hover:text-merek-700"
+                            :aria-label="lihatSandi ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'"
+                            @click="lihatSandi = ! lihatSandi"
+                        >
+                            <!-- Ikonnya menggambarkan keadaan sekarang, bukan
+                                 tindakan tombolnya. Mata dicoret berarti kata
+                                 sandi sedang tersembunyi. Tulisan aria-label
+                                 yang menyebut tindakannya. -->
+                            <Ikon :nama="lihatSandi ? 'pantau' : 'sembunyi'" kelas="h-5 w-5" />
+                        </button>
+                    </div>
                 </Isian>
 
                 <button
@@ -93,10 +126,6 @@ function kirim() {
             </form>
         </div>
 
-        <!-- Pesan ini diatur operator di halaman Tampilan sekolah. -->
-        <p class="mt-4 flex gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-base text-slate-700">
-            <Ikon nama="kartu" kelas="mt-0.5 h-5 w-5 shrink-0 text-merek-700" />
-            <span class="whitespace-pre-line">{{ petunjuk }}</span>
-        </p>
+        <p class="mt-5 text-center text-base text-slate-500">{{ merek.aplikasi }} &middot; {{ tahun }}</p>
     </Tamu>
 </template>

@@ -54,10 +54,7 @@ async function hapus(mapel) {
 </script>
 
 <template>
-    <Utama
-        judul="Mata pelajaran"
-        keterangan="Soal dimiliki mata pelajaran, bukan guru. Daftar ini menentukan paket ujian mata pelajaran mana yang bisa dibuat guru."
-    >
+    <Utama judul="Mata pelajaran" keterangan="Daftar mapel yang bisa dipilih guru.">
         <template #aksi>
             <button type="button" class="tombol tombol-utama tombol-kecil" @click="tambah">
                 <Ikon nama="tambah" kelas="h-5 w-5" />
@@ -65,7 +62,7 @@ async function hapus(mapel) {
             </button>
         </template>
 
-        <form v-if="terbuka" class="kartu mb-4 space-y-4" @submit.prevent="simpan">
+        <form v-if="terbuka" class="kartu mb-8 space-y-4" @submit.prevent="simpan">
             <h2 class="text-lg font-semibold">
                 {{ sunting ? 'Ubah mata pelajaran' : 'Mata pelajaran baru' }}
             </h2>
@@ -104,9 +101,10 @@ async function hapus(mapel) {
             <li v-for="mapel in daftar" :key="mapel.id" class="flex items-center gap-3 p-4">
                 <div class="min-w-0 grow">
                     <p class="text-base font-semibold">{{ mapel.nama }}</p>
-                    <p class="mt-1 text-base text-slate-600">
-                        Kode {{ mapel.kode }} · {{ mapel.jumlah_soal }} soal ·
-                        {{ mapel.jumlah_paket }} paket tahun ini
+                    <p class="meta mt-1">
+                        <span>Kode {{ mapel.kode }}</span>
+                        <span>{{ mapel.jumlah_soal }} soal</span>
+                        <span>{{ mapel.jumlah_paket }} paket tahun ini</span>
                     </p>
                 </div>
 

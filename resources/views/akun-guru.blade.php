@@ -89,7 +89,6 @@
                 <tr>
                     <th class="no">Nomor</th>
                     <th>Nama</th>
-                    <th>NIP</th>
                     <th>Username</th>
                     <th>Kata sandi</th>
                 </tr>
@@ -99,7 +98,6 @@
                     <tr>
                         <td class="no">{{ $loop->iteration }}</td>
                         <td>{{ $satu->nama }}</td>
-                        <td>{{ $satu->nomor_induk ?? '-' }}</td>
                         <td class="kode">{{ $satu->identitas }}</td>
                         @if ($satu->kata_sandi_kartu)
                             <td class="kode">{{ $satu->kata_sandi_kartu }}</td>

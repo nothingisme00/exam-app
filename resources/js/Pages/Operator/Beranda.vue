@@ -44,32 +44,33 @@ const keteranganTenggat = computed(() => {
             <Link v-else href="/operator/setoran" class="pil bg-amber-50 text-amber-900">Tetapkan tenggat</Link>
         </template>
 
-        <p
-            v-if="kurangDataInduk"
-            class="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-base text-amber-900"
-        >
-            {{ kurangDataInduk }}
-            <Link href="/operator/tahun-ajaran" class="font-semibold underline underline-offset-4">Atur data induk</Link>
-        </p>
+        <div class="bagian">
+            <p
+                v-if="kurangDataInduk"
+                class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-base text-amber-900"
+            >
+                {{ kurangDataInduk }}
+                <Link href="/operator/pengaturan" class="font-semibold underline underline-offset-4">Atur data induk</Link>
+            </p>
 
-        <Kosong v-if="! paket.length" judul="Belum ada paket" ikon="paket">
-            Paket dibuat guru sendiri. Bagikan tabel akun guru supaya guru bisa masuk.
+            <Kosong v-if="! paket.length" judul="Belum ada paket" ikon="paket">
+                Paket dibuat guru sendiri. Bagikan tabel akun guru supaya guru bisa masuk.
 
-            <template #aksi>
-                <Link href="/operator/staf" class="tombol tombol-utama">Buka daftar guru</Link>
-            </template>
-        </Kosong>
+                <template #aksi>
+                    <Link href="/operator/staf" class="tombol tombol-utama">Buka daftar guru</Link>
+                </template>
+            </Kosong>
 
-        <template v-else>
             <!-- Satu baris kemajuan seluruh paket. Kalau semua paket belum
-                 bertarget, cukup jumlah paketnya. -->
-            <div class="kartu mb-6 sm:flex sm:items-center sm:gap-6">
+                 bertarget, cukup jumlah paketnya. Pemisah titiknya ikut di
+                 dalam v-if, kalau tidak barisnya berawalan titik menggantung. -->
+            <div v-if="paket.length" class="kartu sm:flex sm:items-center sm:gap-6">
                 <p class="shrink-0 text-base">
                     <template v-if="ringkasan.target">
-                        <span class="text-2xl font-semibold tabular-nums">{{ ringkasan.terkumpul }}</span>
-                        <span class="text-slate-600"> dari {{ ringkasan.target }} soal terkumpul</span>
+                        <span class="angka-besar">{{ ringkasan.terkumpul }}</span>
+                        <span class="text-slate-600"> dari {{ ringkasan.target }} soal terkumpul · </span>
                     </template>
-                    <span class="text-slate-600"> · {{ ringkasan.jumlah_paket }} paket</span>
+                    <span class="text-slate-600">{{ ringkasan.jumlah_paket }} paket</span>
                 </p>
                 <div v-if="ringkasan.target" class="mt-3 flex grow items-center gap-3 sm:mt-0">
                     <div
@@ -86,7 +87,7 @@ const keteranganTenggat = computed(() => {
                 </div>
             </div>
 
-            <section>
+            <section v-if="paket.length">
                 <h2 class="judul-kelompok">Perlu tindakan</h2>
 
                 <Kosong v-if="! perluTindakan.length" class="mt-3" judul="Tidak ada yang perlu ditindak" beres />
@@ -95,7 +96,10 @@ const keteranganTenggat = computed(() => {
                     <li v-for="satu in perluTindakan" :key="satu.id" class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
                         <div class="min-w-0 grow">
                             <p class="text-base font-semibold">{{ satu.nama }}</p>
-                            <p class="text-base text-slate-600">{{ satu.mapel }}<template v-if="satu.guru"> · {{ satu.guru }}</template></p>
+                            <p class="meta">
+                                <span>{{ satu.mapel }}</span>
+                                <span v-if="satu.guru">{{ satu.guru }}</span>
+                            </p>
                         </div>
                         <span class="text-base text-amber-900">{{ satu.alasan }}</span>
                         <Link
@@ -109,8 +113,8 @@ const keteranganTenggat = computed(() => {
                 </ul>
             </section>
 
-            <section class="mt-8">
-                <div class="flex items-baseline justify-between">
+            <section v-if="paket.length">
+                <div class="flex items-baseline justify-between gap-3">
                     <h2 class="judul-kelompok">Semua paket</h2>
                     <Link href="/operator/paket" class="tautan">
                         Daftar lengkap
@@ -119,6 +123,6 @@ const keteranganTenggat = computed(() => {
 
                 <TabelPaket :paket="paket" class="mt-3" />
             </section>
-        </template>
+        </div>
     </Utama>
 </template>

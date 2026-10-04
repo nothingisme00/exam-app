@@ -6,6 +6,7 @@ use App\Enums\Peran;
 use App\Models\Kelas;
 use App\Models\TahunAjaran;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\MembuatAkun;
 use Tests\TestCase;
 
@@ -81,10 +82,38 @@ class TahunAjaranTest extends TestCase
         $this->assertDatabaseCount('tahun_ajaran', 1);
     }
 
+    // Tahun ajaran dan tampilan sekolah berbagi satu layar sejak 4 Oktober
+    // 2026, jadi daftar tahun ajaran datang bersama prop tampilan.
+    public function test_halaman_pengaturan_membawa_daftar_tahun_ajaran(): void
+    {
+        $admin = $this->buatAkun(Peran::Operator, 'admin');
+
+        $tahun = TahunAjaran::create([
+            'sekolah_id' => $admin->sekolah_id, 'nama' => '2026/2027', 'semester' => 1, 'aktif' => true,
+        ]);
+
+        Kelas::create([
+            'sekolah_id' => $admin->sekolah_id,
+            'tahun_ajaran_id' => $tahun->id,
+            'nama' => 'XII DKV 1',
+            'tingkat' => 12,
+        ]);
+
+        $this->actingAs($admin)->get('/operator/pengaturan')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->component('Operator/Pengaturan')
+                ->has('tahunAjaran', 1)
+                ->where('tahunAjaran.0.nama', '2026/2027')
+                ->where('tahunAjaran.0.aktif', true)
+                ->where('tahunAjaran.0.jumlah_kelas', 1)
+                ->has('pilihanWarna')
+        );
+    }
+
     public function test_guru_tidak_bisa_membuka_halaman_admin(): void
     {
         $guru = $this->buatAkun(Peran::Guru, 'budi');
 
-        $this->actingAs($guru)->get('/operator/tahun-ajaran')->assertRedirect('/guru');
+        $this->actingAs($guru)->get('/operator/pengaturan')->assertRedirect('/guru');
     }
 }

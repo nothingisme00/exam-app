@@ -13,7 +13,6 @@ const guru = props.staf.peran === 'guru'
 const akun = useForm({
     nama: props.staf.nama,
     identitas: props.staf.identitas,
-    nomor_induk: props.staf.nomor_induk ?? '',
     email: props.staf.email ?? '',
     aktif: props.staf.aktif,
 })
@@ -66,22 +65,6 @@ async function sandiGuruBaru() {
                     >
                 </Isian>
 
-                <Isian
-                    v-if="guru"
-                    v-slot="{ id, salah }"
-                    v-model="akun.nomor_induk"
-                    label="NIP (boleh kosong)"
-                    :kesalahan="akun.errors.nomor_induk"
-                >
-                    <input
-                        :id="id"
-                        v-model="akun.nomor_induk"
-                        type="text"
-                        inputmode="numeric"
-                        class="isian mt-2"
-                        :class="{ 'isian-salah': salah }"
-                    >
-                </Isian>
             </div>
 
             <Isian

@@ -4,11 +4,11 @@ namespace App\Support;
 
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
-use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-// Template akun guru, hanya NIP dan nama atas keputusan pemilik produk
-// 3 Oktober 2026. Mapel dan kelas dipilih guru sendiri saat membuat paket.
+// Template akun guru, hanya nama. Mapel dan kelas dipilih guru sendiri saat
+// membuat paket, dan kolom NIP dibuang 3 Oktober 2026 atas keputusan pemilik
+// produk karena guru sekolah swasta kebanyakan tidak punya NIP.
 class TemplateGuru
 {
     public const BARIS_JUDUL = 7;
@@ -19,11 +19,9 @@ class TemplateGuru
 
     public const NAMA_BERKAS = 'Template_Guru.xlsx';
 
-    private const BATAS_BARIS = 1500;
+    private const KOLOM = ['NO', 'NAMA'];
 
-    private const KOLOM = ['NO', 'NIP (boleh kosong)', 'NAMA'];
-
-    private const LEBAR = [6, 24, 40];
+    private const LEBAR = [6, 40];
 
     public static function buat(): Spreadsheet
     {
@@ -34,7 +32,7 @@ class TemplateGuru
         $petunjuk = [
             'TEMPLATE AKUN GURU',
             'Isi mulai baris '.self::BARIS_MULAI.'. Baris '.self::BARIS_CONTOH.' hanya contoh, boleh dibiarkan.',
-            'Satu baris untuk satu guru. Kolom NAMA wajib, NIP boleh kosong untuk guru honorer.',
+            'Satu baris untuk satu guru. Kolom NAMA wajib dan harus lengkap, karena hanya nama itu yang membedakan guru satu dengan yang lain.',
             'Username dan kata sandi dibuat sistem. Mapel dan kelas dipilih guru sendiri saat membuat soal.',
             'Jangan menambah, memindahkan, atau mengganti nama kolom di baris '.self::BARIS_JUDUL.'.',
         ];
@@ -48,17 +46,13 @@ class TemplateGuru
 
         self::tulisJudul($kertas);
 
-        $kertas->fromArray(['1', '198701012010011001', 'Budi Santoso'], null, 'A'.self::BARIS_CONTOH);
-        $contoh = $kertas->getStyle('A'.self::BARIS_CONTOH.':C'.self::BARIS_CONTOH);
+        $kertas->fromArray(['1', 'Budi Santoso'], null, 'A'.self::BARIS_CONTOH);
+        $contoh = $kertas->getStyle('A'.self::BARIS_CONTOH.':B'.self::BARIS_CONTOH);
         $contoh->getFont()->setItalic(true)->getColor()->setRGB('64748B');
         $contoh->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F1F5F9');
 
-        $kertas->getStyle('A'.self::BARIS_MULAI.':C'.self::BARIS_MULAI)
+        $kertas->getStyle('A'.self::BARIS_MULAI.':B'.self::BARIS_MULAI)
             ->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FEF9C3');
-
-        // NIP diformat teks supaya delapan belas angkanya tidak dibulatkan Excel.
-        $kertas->getStyle('B'.self::BARIS_CONTOH.':B'.self::BATAS_BARIS)
-            ->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
 
         $kertas->setSelectedCell('A'.self::BARIS_MULAI);
 
@@ -72,12 +66,9 @@ class TemplateGuru
             $kertas->getColumnDimensionByColumn($nomor + 1)->setWidth(self::LEBAR[$nomor]);
         }
 
-        $judul = $kertas->getStyle('A'.self::BARIS_JUDUL.':C'.self::BARIS_JUDUL);
+        $judul = $kertas->getStyle('A'.self::BARIS_JUDUL.':B'.self::BARIS_JUDUL);
         $judul->getFont()->setBold(true);
         $judul->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('E2E8F0');
-
-        $kertas->getStyle('B'.self::BARIS_JUDUL)
-            ->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('DBEAFE');
 
         $kertas->freezePane('A'.self::BARIS_CONTOH);
     }

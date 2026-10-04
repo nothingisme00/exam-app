@@ -172,6 +172,21 @@ class SiswaKartuTest extends TestCase
         $this->assertNotSame($siswa->kata_sandi_kartu, $mentah);
     }
 
+    // Kelas diurus dari layar ini sejak 4 Oktober 2026, jadi formulir Ubah
+    // kelas butuh tingkat dan jurusannya ikut terkirim bersama daftar kelas.
+    public function test_daftar_kelas_membawa_tingkat_dan_jurusan(): void
+    {
+        [$admin, $kelas] = $this->dataAwal();
+        $kelas->update(['jurusan' => 'Desain Komunikasi Visual']);
+
+        $this->actingAs($admin)->get('/operator/siswa')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('kelas.0.nama', 'XII DKV 1')
+                ->where('kelas.0.tingkat', 12)
+                ->where('kelas.0.jurusan', 'Desain Komunikasi Visual')
+        );
+    }
+
     private function dataAwal(): array
     {
         $admin = $this->buatAkun(Peran::Operator, 'admin');

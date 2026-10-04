@@ -104,9 +104,9 @@ class TampilanTest extends TestCase
         $operator = $this->buatAkun(Peran::Operator, 'operator');
         $operator->sekolah->update(['tampilan' => ['sebutan_uas' => 'PAS']]);
 
-        $this->actingAs($operator)->get('/operator/tampilan')->assertInertia(
+        $this->actingAs($operator)->get('/operator/pengaturan')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman
-                ->component('Operator/Tampilan')
+                ->component('Operator/Pengaturan')
                 ->where('nilai.sebutan_uas', 'PAS')
                 ->where('nilai.warna', 'biru')
                 ->where('pilihanWarna.ungu', 'Ungu')
@@ -120,7 +120,7 @@ class TampilanTest extends TestCase
     {
         $operator = $this->buatAkun(Peran::Operator, 'operator');
 
-        $this->actingAs($operator)->get('/operator/tampilan')->assertInertia(
+        $this->actingAs($operator)->get('/operator/pengaturan')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman
                 ->has('bawaan.pesan_masuk')
                 ->has('bawaan.pesan_selesai')
@@ -135,7 +135,7 @@ class TampilanTest extends TestCase
         $operator = $this->buatAkun(Peran::Operator, 'operator');
         $operator->sekolah->update(['kode' => 'uji']);
 
-        $this->actingAs($operator)->get('/operator/tampilan')->assertInertia(
+        $this->actingAs($operator)->get('/operator/pengaturan')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman->where(
                 'alamatMasuk',
                 fn (string $alamat) => str_ends_with($alamat, '/uji'),

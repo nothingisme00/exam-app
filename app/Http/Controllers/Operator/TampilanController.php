@@ -9,30 +9,17 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
-use Inertia\Inertia;
-use Inertia\Response;
 
 // Operator mengatur tampilan sekolahnya sendiri, keputusan pemilik produk
 // 30 September 2026. Ada di kelompok /operator, jadi ikut hanya bisa dibaca
-// saat masa berlangganan sekolah habis.
+// saat masa berlangganan sekolah habis. Layarnya ada di PengaturanController
+// sejak 4 Oktober 2026, jadi di sini tinggal yang menyimpan.
 class TampilanController extends Controller
 {
     // Aturan 6: kata gagal dan error tidak boleh muncul di layar siswa. Satu
     // siswa yang membacanya membuat satu ruangan ikut panik, siapapun yang
     // menulisnya. Kegagalan dan digagalkan ikut tertolak dengan sengaja.
     private const TANPA_KATA_PANIK = 'not_regex:/gagal|error/i';
-
-    public function index(Request $request): Response
-    {
-        $sekolah = $request->user()->sekolah;
-
-        return Inertia::render('Operator/Tampilan', [
-            'nilai' => TampilanSekolah::isi($sekolah),
-            'bawaan' => TampilanSekolah::BAWAAN,
-            'pilihanWarna' => TampilanSekolah::WARNA,
-            'alamatMasuk' => TampilanSekolah::alamatMasuk($sekolah),
-        ]);
-    }
 
     public function update(Request $request): RedirectResponse
     {

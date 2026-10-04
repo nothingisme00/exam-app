@@ -24,11 +24,16 @@ class SetoranSoal
             ->withCount('soal')
             ->get()
             ->map(fn (PaketUjian $paket) => [
+                'id' => $paket->id,
+                'guru_id' => $paket->dibuat_oleh,
                 'guru' => $paket->pembuat?->nama ?? 'Guru sudah dihapus',
                 'mapel' => $paket->mapel->nama,
                 'paket' => $paket->nama,
+                'jenis_ujian' => $paket->jenis_ujian,
+                'tingkat' => PaketUjian::namaTingkat($paket->tingkat),
                 'jumlah_soal' => $paket->soal_count,
                 'minimal' => $paket->jumlah_soal_ditulis,
+                'kurang' => max(0, $paket->jumlah_soal_ditulis - $paket->soal_count),
                 'status' => self::status($paket->soal_count, $paket->jumlah_soal_ditulis),
             ])
             ->sortBy([

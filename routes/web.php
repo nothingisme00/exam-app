@@ -16,6 +16,7 @@ use App\Http\Controllers\Operator\KelasController;
 use App\Http\Controllers\Operator\MapelController;
 use App\Http\Controllers\Operator\PaketUjianController as OperatorPaketController;
 use App\Http\Controllers\Operator\PapanSetoranController;
+use App\Http\Controllers\Operator\PengaturanController as OperatorPengaturanController;
 use App\Http\Controllers\Operator\SesiUjianController;
 use App\Http\Controllers\Operator\SiswaController;
 use App\Http\Controllers\Operator\StafController;
@@ -116,6 +117,12 @@ Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix(
 
     Route::get('sesi', [SesiUjianController::class, 'index']);
     Route::post('sesi', [SesiUjianController::class, 'store']);
+
+    // Wajib di atas sesi/{sesi}, kalau tidak kata jadwalkan dibaca sebagai
+    // nomor sesi.
+    Route::get('sesi/jadwalkan', [SesiUjianController::class, 'jadwalkan']);
+    Route::post('sesi/jadwalkan', [SesiUjianController::class, 'simpanJadwal']);
+
     Route::get('sesi/{sesi}', [SesiUjianController::class, 'lihat']);
     Route::put('sesi/{sesi}', [SesiUjianController::class, 'update']);
     Route::delete('sesi/{sesi}', [SesiUjianController::class, 'destroy']);
@@ -125,7 +132,10 @@ Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix(
     Route::get('setoran', [PapanSetoranController::class, 'index']);
     Route::post('setoran', [PapanSetoranController::class, 'simpan']);
 
-    Route::get('tahun-ajaran', [TahunAjaranController::class, 'index']);
+    // Tahun ajaran dan tampilan sekolah berbagi satu layar Pengaturan sejak
+    // 4 Oktober 2026, jadi keduanya tidak punya GET sendiri lagi.
+    Route::get('pengaturan', [OperatorPengaturanController::class, 'index']);
+
     Route::post('tahun-ajaran', [TahunAjaranController::class, 'store']);
     Route::put('tahun-ajaran/{tahunAjaran}', [TahunAjaranController::class, 'update']);
     Route::post('tahun-ajaran/{tahunAjaran}/aktifkan', [TahunAjaranController::class, 'aktifkan']);
@@ -136,7 +146,8 @@ Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix(
     Route::put('mapel/{mapel}', [MapelController::class, 'update']);
     Route::delete('mapel/{mapel}', [MapelController::class, 'destroy']);
 
-    Route::get('kelas', [KelasController::class, 'index']);
+    // Kelas tidak punya layarnya sendiri sejak 4 Oktober 2026, jadi di sini
+    // tidak ada GET. Daftar dan ketiga tombolnya ada di layar Siswa.
     Route::post('kelas', [KelasController::class, 'store']);
     Route::put('kelas/{kelas}', [KelasController::class, 'update']);
     Route::delete('kelas/{kelas}', [KelasController::class, 'destroy']);
@@ -166,7 +177,6 @@ Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix(
 
     Route::get('kartu/{kelas}', [KartuController::class, 'cetak']);
 
-    Route::get('tampilan', [TampilanController::class, 'index']);
     Route::put('tampilan', [TampilanController::class, 'update']);
     Route::post('tampilan/logo', [TampilanController::class, 'logo']);
     Route::delete('tampilan/logo', [TampilanController::class, 'hapusLogo']);

@@ -25,7 +25,7 @@ const merek = usePage().props.merek
                      hilang di atas warna. Aturan yang sama dipakai bilah samping. -->
                 <div
                     v-if="merek.logo"
-                    class="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-2xl bg-white p-2 shadow-sm"
+                    class="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-2xl bg-white p-2"
                 >
                     <img :src="merek.logo" alt="" class="h-full w-full object-contain">
                 </div>

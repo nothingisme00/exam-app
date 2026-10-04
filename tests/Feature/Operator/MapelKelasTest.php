@@ -49,6 +49,9 @@ class MapelKelasTest extends TestCase
             'sekolah_id' => $admin->sekolah_id, 'nama' => '2026/2027', 'semester' => 1, 'aktif' => true,
         ]);
 
+        // Wali kelas tidak lagi diisi dari layar sejak 4 Oktober 2026, karena
+        // tidak ada satupun layar yang membacanya. Kolomnya masih ada, tetapi
+        // kiriman untuk kolom itu diabaikan.
         $this->actingAs($admin)->post('/operator/kelas', [
             'nama' => 'XII DKV 1',
             'tingkat' => 12,
@@ -59,7 +62,7 @@ class MapelKelasTest extends TestCase
         $this->assertDatabaseHas('kelas', [
             'nama' => 'XII DKV 1',
             'tahun_ajaran_id' => $tahun->id,
-            'wali_kelas_id' => $guru->id,
+            'wali_kelas_id' => null,
         ]);
     }
 

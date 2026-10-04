@@ -48,11 +48,6 @@
        pita judul berwarna sekolah. */
     --color-latar: #f3f5f9;
 
-    /* Bayangan tipis untuk kartu dan daftar, sejak Gaya Berwarna 30 September
-       2026. Cukup untuk memisahkan kartu dari latar tanpa terlihat melayang.
-       Jangan dipertebal, di layar HP murah bayangan tebal terlihat kotor. */
-    --shadow-kartu: 0 1px 2px rgb(15 23 42 / 0.04), 0 10px 30px -18px rgb(15 23 42 / 0.18);
-
     /* Gerak bilah samping sejak 3 Oktober 2026, karena satu kurva 300 ms
        untuk buka dan tutup dinilai pemilik produk kaku. Laci melambat di
        ujung seperti ditarik keluar, tarik dipakai saat menutup supaya cepat
@@ -233,9 +228,16 @@ body {
 
     /* Jarak dalam 16 piksel di HP, supaya isian di layar 320 piksel tidak
        terhimpit. Sejak 3 Oktober 2026 layar staf dirancang untuk HP sama
-       pentingnya dengan laptop. */
+       pentingnya dengan laptop.
+
+       Rata tanpa bayangan sejak 3 Oktober 2026, atas penilaian pemilik produk
+       bahwa kartu berbayangan terlihat melayang. Yang memisahkannya dari latar
+       tinggal garis tepi dan beda warna, karena latar halaman abu kebiruan
+       muda sedangkan kartunya putih. Alasan yang sama dengan tombol rata.
+       Yang masih berbayangan hanya yang memang berada di atas halaman, yaitu
+       kartu popup, kabar hijau, dan bilah tombol bawah yang menempel. */
     .kartu {
-        @apply rounded-2xl border border-slate-200/80 bg-white p-4 shadow-kartu sm:p-6;
+        @apply rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-6;
     }
 
     /* Wadah daftar putih bergaris antar baris, misalnya daftar siswa atau
@@ -246,11 +248,11 @@ body {
        digeser 466 piksel ke samping gara gara satu tulisan Tindakan di
        kepala tabel. */
     .daftar {
-        @apply relative divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-kartu;
+        @apply relative divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-white;
     }
 
     .wadah-tabel {
-        @apply relative overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-kartu;
+        @apply relative overflow-x-auto rounded-2xl border border-slate-200/80 bg-white;
     }
 
     /* Tabel yang di HP ditumpuk jadi kartu per baris, karena tabel yang harus
@@ -296,6 +298,35 @@ body {
        layar siswa, di sana huruf minimal 16 piksel. */
     .label-kecil {
         @apply text-sm font-semibold text-slate-600;
+    }
+
+    /* Keterangan di bawah judul baris daftar, misalnya ruangan, jam, dan
+       jumlah peserta satu sesi. Tiap potongan ditulis sebagai span sendiri,
+       jadi kalimatnya terlipat di antara potongan dan bukan di tengah frasa
+       seperti "pengawas Pak Rudi". Pemisah titiknya digambar CSS, supaya
+       potongan yang disembunyikan tidak meninggalkan titik menggantung.
+       Empat belas piksel dengan sengaja, supaya judul barisnya menonjol.
+       Jangan dipakai di layar siswa. */
+    .meta {
+        @apply flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-slate-600;
+    }
+
+    .meta > * + *::before {
+        content: '·';
+        @apply mr-3 text-slate-300;
+    }
+
+    /* Angka utama di kartu ringkasan, misalnya berapa guru belum setor.
+       Warna merek inilah yang memberi tekanan, karena kartu dan tombol
+       sengaja tidak berbayangan sejak 3 Oktober 2026. */
+    .angka-besar {
+        @apply text-2xl font-bold tabular-nums text-merek-800;
+    }
+
+    /* Jarak antar bagian halaman staf. Satu nilai untuk semua halaman, supaya
+       tidak ada lagi mb-5 di satu halaman dan mt-8 di halaman lain. */
+    .bagian {
+        @apply space-y-8;
     }
 
     /* Titik di depan hanya hiasan. Keadaannya tetap ditulis sebagai kata,

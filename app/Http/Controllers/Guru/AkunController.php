@@ -21,7 +21,6 @@ class AkunController extends Controller
             'akun' => [
                 'nama' => $guru->nama,
                 'username' => $guru->identitas,
-                'nip' => $guru->nomor_induk,
                 'sandi_sendiri' => $guru->kata_sandi_kartu === null,
             ],
         ]);

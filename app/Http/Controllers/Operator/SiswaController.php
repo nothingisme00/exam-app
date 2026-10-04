@@ -15,7 +15,8 @@ use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
-// Siswa satu per satu. Impor seluruh sekolah ada di ImporSiswaController.
+// Siswa satu per satu. Impor seluruh sekolah ada di ImporSiswaController, dan
+// kelasnya diurus dari layar ini juga lewat KelasController.
 // Username dan kata sandinya dibuat sistem. Kata sandi ikut disimpan di
 // kata_sandi_kartu supaya kartu ujian bisa dicetak ulang tanpa mengganti kata
 // sandi yang sudah dipegang siswa. NISN hanya data, bukan nama masuk.
@@ -30,9 +31,13 @@ class SiswaController extends Controller
                 ->withCount('siswa')
                 ->orderBy('tingkat')->orderBy('nama')
                 ->get()
+                // Tingkat dan jurusan ikut karena kelas diurus dari layar ini
+                // juga, lewat formulir Tambah dan Ubah kelas.
                 ->map(fn (Kelas $satu) => [
                     'id' => $satu->id,
                     'nama' => $satu->nama,
+                    'tingkat' => $satu->tingkat,
+                    'jurusan' => $satu->jurusan,
                     'jumlah_siswa' => $satu->siswa_count,
                 ])
             : collect();

@@ -83,17 +83,19 @@ class BerandaTest extends TestCase
 
     // Paling bawah karena paling jarang dibuka, biasanya sekali saat sekolah
     // mulai berlangganan. Kalau menunya terpotong di layar laptop, butir
-    // inilah yang tertutup, bukan butir yang dipakai tiap minggu.
-    public function test_tampilan_sekolah_butir_terakhir_data_induk_operator(): void
+    // inilah yang tertutup, bukan butir yang dipakai tiap minggu. Isinya tahun
+    // ajaran dan tampilan sekolah sejak 4 Oktober 2026.
+    public function test_pengaturan_butir_terakhir_data_induk_operator(): void
     {
         $operator = $this->buatAkun(Peran::Operator, 'operator');
 
         $this->actingAs($operator)->get('/operator')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman
                 ->where('tautan.2.judul', 'Data induk')
-                ->where('tautan.2.butir.5.nama', 'Tampilan sekolah')
-                ->where('tautan.2.butir.5.alamat', '/operator/tampilan')
-                ->where('tautan.2.butir.5.ikon', 'tampilan')
+                ->has('tautan.2.butir', 4)
+                ->where('tautan.2.butir.3.nama', 'Pengaturan')
+                ->where('tautan.2.butir.3.alamat', '/operator/pengaturan')
+                ->where('tautan.2.butir.3.ikon', 'pengaturan')
         );
     }
 

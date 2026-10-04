@@ -1,12 +1,13 @@
 <script setup>
 import { router, useForm, usePage } from '@inertiajs/vue3'
 import { computed } from 'vue'
-import Ikon from '../../Komponen/Ikon.vue'
-import Isian from '../../Komponen/Isian.vue'
-import Utama from '../../Layouts/Utama.vue'
-import { kecilkanGambar } from '../../gambar.js'
-import { tanya } from '../../tanya.js'
+import Ikon from './Ikon.vue'
+import Isian from './Isian.vue'
+import { kecilkanGambar } from '../gambar.js'
+import { tanya } from '../tanya.js'
 
+// Satu bagian di halaman Pengaturan, bukan halaman sendiri, sejak 4 Oktober
+// 2026. Alamat simpannya tidak berubah.
 const props = defineProps({
     nilai: { type: Object, required: true },
     bawaan: { type: Object, required: true },
@@ -17,6 +18,7 @@ const props = defineProps({
 const halaman = usePage()
 const namaSekolah = computed(() => halaman.props.merek.nama)
 const logo = computed(() => halaman.props.merek.logo)
+const tahun = new Date().getFullYear()
 
 // Isian yang dikosongkan kembali ke bawaan, jadi kalimat bawaan hanya jadi
 // placeholder. Kalau dijadikan isi awal, menyimpan halaman ini membekukannya
@@ -63,10 +65,16 @@ async function hapusLogo() {
 </script>
 
 <template>
-    <Utama judul="Tampilan sekolah" lebar="max-w-3xl">
-        <form class="space-y-6" @submit.prevent="simpan">
+    <section>
+        <h2 class="text-lg font-bold">Tampilan sekolah</h2>
+
+        <p class="mt-1 text-base text-slate-600">
+            Logo, warna, dan kalimat yang dibaca siswa dan guru di sekolah Anda.
+        </p>
+
+        <form class="mt-4 space-y-6" @submit.prevent="simpan">
             <section class="kartu space-y-4">
-                <h2 class="text-lg font-semibold">Jati diri</h2>
+                <h3 class="text-lg font-semibold">Jati diri</h3>
 
                 <div>
                     <p class="text-base font-medium">Logo</p>
@@ -142,8 +150,44 @@ async function hapusLogo() {
                 </fieldset>
             </section>
 
+            <!-- Ikut berubah saat operator mengetik dan memilih warna, sebelum
+                 disimpan. Hanya gambaran, jadi disembunyikan dari pembaca
+                 layar. Dulu di kolom kanan halaman, dan sejak tampilan sekolah
+                 jadi satu bagian di Pengaturan ia duduk di bawah Jati diri
+                 dengan lebar dipatok supaya tidak melar selebar halaman. -->
+            <section class="kartu max-w-sm" :data-warna="isian.warna">
+                <h3 class="judul-kelompok">Pratinjau layar masuk</h3>
+
+                <!-- Tiruan kecil Layouts/Tamu.vue dan Pages/Masuk.vue. Kalau
+                     layar masuk berubah, tiruan ini ikut disesuaikan. -->
+                <div class="mt-4 overflow-hidden rounded-xl bg-latar" aria-hidden="true">
+                    <div class="pita-bulatan px-4 pt-6 pb-14 text-center">
+                        <div v-if="logo" class="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-white p-1.5">
+                            <img :src="logo" alt="" class="h-full w-full object-contain">
+                        </div>
+                        <div
+                            v-else
+                            class="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/30 ring-inset"
+                        >
+                            <Ikon nama="sekolah" kelas="h-6 w-6" />
+                        </div>
+                        <p class="mt-3 text-lg font-bold">{{ isian.nama_aplikasi || namaSekolah }}</p>
+                        <p v-if="isian.nama_aplikasi" class="text-base text-white/90">{{ namaSekolah }}</p>
+                    </div>
+
+                    <div class="-mt-10 px-4 pb-4">
+                        <div class="rounded-2xl border border-slate-200/80 bg-white p-4">
+                            <span class="tombol tombol-utama w-full">Masuk</span>
+                        </div>
+                        <p class="mt-3 text-center text-base text-slate-500">
+                            {{ isian.nama_aplikasi || namaSekolah }} &middot; {{ tahun }}
+                        </p>
+                    </div>
+                </div>
+            </section>
+
             <section class="kartu space-y-4">
-                <h2 class="text-lg font-semibold">Sebutan ujian</h2>
+                <h3 class="text-lg font-semibold">Sebutan ujian</h3>
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <Isian v-slot="{ id }" label="Pengganti UTS" :kesalahan="isian.errors.sebutan_uts">
@@ -159,9 +203,14 @@ async function hapusLogo() {
             <!-- Keempatnya dibaca siswa, jadi kata gagal dan error ditolak
                  server. Tidak ada satupun yang sampai ke layar pengerjaan. -->
             <section class="kartu space-y-4">
-                <h2 class="text-lg font-semibold">Pesan untuk siswa</h2>
+                <h3 class="text-lg font-semibold">Pesan untuk siswa</h3>
 
-                <Isian v-slot="{ id }" label="Di layar masuk" :kesalahan="isian.errors.pesan_masuk">
+                <Isian
+                    v-slot="{ id }"
+                    label="Di layar masuk"
+                    keterangan="Tersimpan, tetapi sekarang tidak ditampilkan di layar masuk."
+                    :kesalahan="isian.errors.pesan_masuk"
+                >
                     <textarea
                         :id="id"
                         v-model="isian.pesan_masuk"
@@ -207,7 +256,7 @@ async function hapusLogo() {
             </section>
 
             <section class="kartu space-y-4">
-                <h2 class="text-lg font-semibold">Pesan untuk guru</h2>
+                <h3 class="text-lg font-semibold">Pesan untuk guru</h3>
 
                 <Isian v-slot="{ id }" label="Pesan di beranda guru" :kesalahan="isian.errors.pesan_guru">
                     <textarea
@@ -232,40 +281,5 @@ async function hapusLogo() {
             <a href="/operator/unduh-data" class="tautan">Unduh seluruh data sekolah</a>
             berisi siswa, guru, soal, paket, dan nilai dalam satu berkas Excel.
         </p>
-
-        <!-- Ikut berubah saat operator mengetik dan memilih warna, sebelum
-             disimpan. Hanya gambaran, jadi disembunyikan dari pembaca layar. -->
-        <template #samping>
-            <section :data-warna="isian.warna" class="kartu">
-                <p class="judul-kelompok">Pratinjau layar masuk</p>
-
-                <!-- Tiruan kecil Layouts/Tamu.vue dan Pages/Masuk.vue. Kalau
-                     layar masuk berubah, tiruan ini ikut disesuaikan. -->
-                <div class="mt-4 overflow-hidden rounded-xl bg-latar" aria-hidden="true">
-                    <div class="pita-bulatan px-4 pt-6 pb-14 text-center">
-                        <div v-if="logo" class="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-white p-1.5">
-                            <img :src="logo" alt="" class="h-full w-full object-contain">
-                        </div>
-                        <div
-                            v-else
-                            class="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/30 ring-inset"
-                        >
-                            <Ikon nama="sekolah" kelas="h-6 w-6" />
-                        </div>
-                        <p class="mt-3 text-lg font-bold">{{ isian.nama_aplikasi || namaSekolah }}</p>
-                        <p v-if="isian.nama_aplikasi" class="text-base text-white/90">{{ namaSekolah }}</p>
-                    </div>
-
-                    <div class="-mt-10 px-4 pb-4">
-                        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-kartu">
-                            <span class="tombol tombol-utama w-full">Masuk</span>
-                        </div>
-                        <p class="mt-3 rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-left text-base whitespace-pre-line text-slate-700">
-                            {{ isian.pesan_masuk || bawaan.pesan_masuk }}
-                        </p>
-                    </div>
-                </div>
-            </section>
-        </template>
-    </Utama>
+    </section>
 </template>

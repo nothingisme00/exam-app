@@ -136,10 +136,12 @@ Bentuk dan jarak:
 - Label dan judul bagian ditulis huruf biasa, bukan huruf kapital, sejak 30
   September 2026. Huruf kapital kecil abu abu membuat halaman terasa seperti
   formulir kantor.
-- Garis tepi tetap dipakai. Bayangan tipis boleh, tetapi hanya shadow-kartu
-  untuk kartu, daftar, dan tabel. Jangan lebih tebal, di layar murah
-  bayangan tebal terlihat kotor. Tombol rata tanpa bayangan sejak 3 Oktober
-  2026, karena pemilik produk menilai tombol berbayangan terlihat melayang.
+- Garis tepi yang memisahkan, bukan bayangan. Kartu, daftar, tabel, dan
+  tombol semuanya rata tanpa bayangan sejak 3 Oktober 2026, karena pemilik
+  produk menilai benda berbayangan terlihat melayang. Token shadow-kartu
+  sudah dihapus. Bayangan hanya untuk yang memang berada di atas halaman,
+  yaitu kartu popup, kabar hijau berhasil, dan bilah tombol bawah yang
+  menempel.
 - Tombol turun satu piksel saat ditekan dan warnanya berganti halus dalam
   150 milidetik. Semua gerak mati kalau perangkat minta gerakan dikurangi.
 - Layar pengerjaan soal siswa tidak mendapat pita, motif, maupun gerak baru.
@@ -243,8 +245,8 @@ Komponen:
 - Kotak isian: border border-slate-300 rounded-xl px-4 py-3 text-base, saat
   fokus bergaris merek-600 dengan cincin merek-100. Label di atas, bukan
   placeholder. Placeholder tidak boleh menggantikan label.
-- Kartu: bg-white border border-slate-200/80 rounded-2xl shadow-kartu p-5,
-  p-6 di layar besar.
+- Kartu: bg-white border border-slate-200/80 rounded-2xl p-5, p-6 di layar
+  besar. Tanpa bayangan.
 - Sakelar: satu pengaturan nyala mati, misalnya Acak urutan soal atau Akun
   masih aktif, memakai kelas sakelar pada input checkbox dengan
   role="switch". Menyala merek-700, mati slate-300. Memilih dari daftar dan

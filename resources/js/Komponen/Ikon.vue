@@ -1,4 +1,6 @@
 <script setup>
+import { computed } from 'vue'
+
 // Kumpulan ikon, digambar langsung sebagai SVG. Tidak memakai pustaka ikon,
 // karena satu berkas tambahan yang harus diunduh di jaringan sekolah yang
 // lemah tidak sebanding dengan belasan bentuk sederhana. Ikon menu sekaligus
@@ -110,6 +112,15 @@ const BENTUK = {
         'M7 14h3',
         'M16.5 12.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6z',
     ],
+
+    // Mata pantau yang dicoret, artinya sesuatu sedang tersembunyi, misalnya
+    // kata sandi di layar masuk. Coretannya garis ketiga, bukan bentuk
+    // sendiri, supaya kedua keadaan tombol terlihat jelas satu pasangan.
+    sembunyi: [
+        'M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z',
+        'M12 14.2a2.2 2.2 0 100-4.4 2.2 2.2 0 000 4.4z',
+        'M4 20L20 4',
+    ],
 }
 
 const props = defineProps({
@@ -118,8 +129,10 @@ const props = defineProps({
 })
 
 // Nama yang belum punya gambar tidak boleh membuat halaman berhenti, jadi
-// jatuh ke bentuk beranda.
-const jalur = BENTUK[props.nama] ?? BENTUK.beranda
+// jatuh ke bentuk beranda. Computed, bukan dibaca sekali, karena ada tombol
+// yang berganti ikon tanpa dipasang ulang, misalnya lihat dan sembunyikan
+// kata sandi di layar masuk.
+const jalur = computed(() => BENTUK[props.nama] ?? BENTUK.beranda)
 </script>
 
 <template>

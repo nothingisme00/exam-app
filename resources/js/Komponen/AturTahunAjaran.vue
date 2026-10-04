@@ -1,13 +1,14 @@
 <script setup>
 import { router, useForm } from '@inertiajs/vue3'
 import { ref } from 'vue'
-import Ikon from '../../Komponen/Ikon.vue'
-import Isian from '../../Komponen/Isian.vue'
-import Kosong from '../../Komponen/Kosong.vue'
-import Lencana from '../../Komponen/Lencana.vue'
-import Utama from '../../Layouts/Utama.vue'
-import { tanya } from '../../tanya.js'
+import Ikon from './Ikon.vue'
+import Isian from './Isian.vue'
+import Kosong from './Kosong.vue'
+import Lencana from './Lencana.vue'
+import { tanya } from '../tanya.js'
 
+// Satu bagian di halaman Pengaturan, bukan halaman sendiri, sejak 4 Oktober
+// 2026. Alamat simpannya tidak berubah.
 defineProps({
     daftar: { type: Array, required: true },
 })
@@ -40,7 +41,7 @@ function tutup() {
 }
 
 function simpan() {
-    const sesudah = { onSuccess: tutup }
+    const sesudah = { onSuccess: tutup, preserveScroll: true }
 
     sunting.value
         ? isian.put(`/operator/tahun-ajaran/${sunting.value.id}`, sesudah)
@@ -48,32 +49,35 @@ function simpan() {
 }
 
 function aktifkan(tahun) {
-    router.post(`/operator/tahun-ajaran/${tahun.id}/aktifkan`)
+    router.post(`/operator/tahun-ajaran/${tahun.id}/aktifkan`, {}, { preserveScroll: true })
 }
 
 async function hapus(tahun) {
     if (await tanya(`Hapus tahun ajaran ${tahun.nama} semester ${tahun.semester}?`, { tombol: 'Hapus', bahaya: true })) {
-        router.delete(`/operator/tahun-ajaran/${tahun.id}`, { onSuccess: tutup })
+        router.delete(`/operator/tahun-ajaran/${tahun.id}`, { onSuccess: tutup, preserveScroll: true })
     }
 }
 </script>
 
 <template>
-    <Utama
-        judul="Tahun ajaran"
-        keterangan="Kelas, paket ujian, dan jadwal selalu terikat pada tahun ajaran yang sedang dipakai."
-    >
-        <template #aksi>
+    <section>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-lg font-bold">Tahun ajaran</h2>
+
             <button type="button" class="tombol tombol-utama tombol-kecil" @click="tambah">
                 <Ikon nama="tambah" kelas="h-5 w-5" />
                 Tambah tahun ajaran
             </button>
-        </template>
+        </div>
 
-        <form v-if="terbuka" class="kartu mb-4 space-y-4" @submit.prevent="simpan">
-            <h2 class="text-lg font-semibold">
+        <p class="mt-1 text-sm text-slate-600">
+            Kelas, paket ujian, dan jadwal selalu terikat pada tahun ajaran yang sedang dipakai.
+        </p>
+
+        <form v-if="terbuka" class="kartu mt-4 space-y-4" @submit.prevent="simpan">
+            <h3 class="text-lg font-semibold">
                 {{ sunting ? 'Ubah tahun ajaran' : 'Tahun ajaran baru' }}
-            </h2>
+            </h3>
 
             <Isian
                 v-slot="{ id, salah }"
@@ -116,11 +120,11 @@ async function hapus(tahun) {
             </div>
         </form>
 
-        <Kosong v-if="daftar.length === 0" judul="Belum ada tahun ajaran" ikon="tahun">
+        <Kosong v-if="daftar.length === 0" class="mt-4" judul="Belum ada tahun ajaran" ikon="tahun">
             Tambahkan tahun ajaran yang sedang berjalan, lalu jadikan yang dipakai.
         </Kosong>
 
-        <ul v-else class="daftar">
+        <ul v-else class="daftar mt-4">
             <li v-for="tahun in daftar" :key="tahun.id" class="p-4">
                 <div class="sm:flex sm:items-center sm:gap-4">
                     <div class="grow">
@@ -149,5 +153,5 @@ async function hapus(tahun) {
                 </div>
             </li>
         </ul>
-    </Utama>
+    </section>
 </template>

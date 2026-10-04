@@ -31,6 +31,14 @@ Menu staf berupa bilah samping. Isinya datang dari satu tempat saja yaitu
 `HandleInertiaRequests`, dalam bentuk kelompok berjudul. Siswa tidak punya
 menu, jadi halamannya tetap satu kolom tanpa bilah.
 
+Pengawas dari link juga tidak punya bilah samping, sesuai PRD bagian 11.4 yang
+menyebutnya satu halaman tanpa menu. Pekerjaannya hanya memantau ruangnya
+sendiri dan mencetak daftar hadir, dan cetak daftar hadir sudah berupa tombol di
+papan pantau. Jadi peran `pengawas` yang jatuh ke menu kosong di
+`HandleInertiaRequests` itu disengaja, bukan peran yang terlewat. Ditanyakan
+lagi 4 Oktober 2026 dan pemilik produk tetap memilih tanpa menu. Jangan
+membuatkan menunya tanpa bertanya. Ada tesnya di `LinkPengawasTest`.
+
 Tombol buka tutupnya memakai ikon tiga garis dari `Komponen/IkonMenu.vue`,
 SVG yang digambar langsung tanpa pustaka ikon. Satu ikon tidak sebanding
 dengan berkas tambahan yang harus diunduh di jaringan sekolah yang lemah.
@@ -160,11 +168,19 @@ halaman sungguhan. Isinya:
 
 1. Warna sekolah ada di bilah samping. Judul halaman duduk di bilah atas
    putih, lihat bagian bilah atas di bawah.
-2. Kartu, daftar, dan tabel berbayangan tipis `shadow-kartu`. Tombol
+2. **Kartu, daftar, dan tabel rata tanpa bayangan** sejak 3 Oktober 2026,
+   karena pemilik produk menilai kartu berbayangan terlihat melayang. Token
+   `shadow-kartu` sudah dihapus. Yang memisahkan kartu dari latar tinggal
+   garis tepi `slate-200/80` dan beda warna, karena latar halaman abu
+   kebiruan muda sedangkan kartunya putih. Yang masih berbayangan hanya tiga
+   benda yang memang berada di atas halaman: kartu popup `KartuPopup.vue`,
+   kabar hijau berhasil, dan bilah tombol bawah yang menempel, yang
+   bayangannya mengarah ke atas untuk memberi tahu isi halaman tergulir di
+   bawahnya. Tombol
    `rounded-xl` dan turun satu piksel saat ditekan. **Tombol rata tanpa
-   bayangan** sejak 3 Oktober 2026, termasuk butir menu aktif, karena
-   pemilik produk menilai tombol berbayangan terlihat melayang. Jangan
-   mengembalikan bayangan ke tombol tanpa bertanya. Sejak 1 Oktober 2026
+   bayangan** sejak 3 Oktober 2026, termasuk butir menu aktif, dengan alasan
+   yang sama. Jangan
+   mengembalikan bayangan ke kartu maupun tombol tanpa bertanya. Sejak 1 Oktober 2026
    sudutnya agak tegas lewat token radius di `@theme`: `rounded-lg` dan
    `rounded-xl` jadi 6 piksel, `rounded-2xl` jadi 8 piksel. Pil pilihan,
    lencana, dan pil keadaan `rounded-md`. `rounded-full` sengaja tidak
@@ -197,7 +213,7 @@ Hal yang gampang rusak:
    tanda fokus.
 4. **Layar pengerjaan soal siswa tidak mendapat pita, motif, maupun gerak
    baru.** Pilihan jawabannya hanya berganti warna halus.
-5. **Pratinjau layar masuk di `Operator/Tampilan.vue` meniru `Tamu.vue`.**
+5. **Pratinjau layar masuk di `Komponen/AturTampilanSekolah.vue` meniru `Tamu.vue`.**
    Kalau layar masuk berubah, tiruannya ikut disesuaikan.
 
 **Judul halaman menyatu dengan bilah atas putih** sejak 1 Oktober 2026,
@@ -315,9 +331,9 @@ lengkapnya di `DESIGN.md` bagian beranda staf. Yang gampang rusak:
    tautan: Tahan atau hapus pilihan di `TulisSoal.vue`, Atur urutan di
    `DaftarSoal.vue`. Gembok pilihan yang sedang terkunci tetap tampil,
    supaya guru tahu pilihan itu tidak diacak.
-3. **Satu tombol Ubah per baris** di Siswa, Kelas, Mapel, dan Tahun
-   ajaran, di HP maupun laptop. Hapus dan Kata sandi baru ada di dalam
-   formulir Ubah, keputusan pemilik produk 3 Oktober 2026.
+3. **Satu tombol Ubah per baris** di Siswa, Mapel, dan Tahun ajaran, di HP
+   maupun laptop. Hapus dan Kata sandi baru ada di dalam formulir Ubah,
+   keputusan pemilik produk 3 Oktober 2026.
 4. **Ketuk soal di daftar soal HP menggulir ke papan nomor dan
    pratinjau,** karena di bawah 1280 piksel keduanya tidak di samping
    daftar. Tanpa itu ketukannya seperti tidak berbuat apa apa.
@@ -348,8 +364,55 @@ piksel karena dipakai dengan jari.
 Menu operator dipilah dua kelompok saja yaitu Ujian dan Data induk. Guru
 dan siswa ikut Data induk. Kelompok ketiga membuat menunya melebihi
 tinggi layar laptop dan butir terakhir tertutup blok akun di bawah.
-Tampilan sekolah sengaja paling bawah Data induk, karena paling jarang
-dibuka. Kalau menunya terpotong, butir itulah yang tertutup.
+Pengaturan sengaja paling bawah Data induk, karena paling jarang dibuka.
+Kalau menunya terpotong, butir itulah yang tertutup.
+
+**Tahun ajaran dan Tampilan sekolah jadi satu butir Pengaturan sejak 4
+Oktober 2026,** atas permintaan pemilik produk. Keduanya sama sama dibuka
+sekali di awal tahun atau saat sekolah mulai berlangganan, jadi ditumpuk di
+satu halaman yang tergulir, bukan tab. Halamannya `Pages/Operator/Pengaturan.vue`
+yang tipis, isinya `Komponen/AturTahunAjaran.vue` dan
+`Komponen/AturTampilanSekolah.vue`. Hal yang gampang rusak:
+
+1. **Yang menyimpan tetap `TahunAjaranController` dan `TampilanController`,**
+   beserta seluruh alamatnya. Yang pindah hanya pembacaan layar, ke
+   `Operator\PengaturanController`. `GET /operator/tahun-ajaran` dan
+   `GET /operator/tampilan` sudah tidak ada.
+2. **Semua pengiriman memakai `preserveScroll`,** karena halamannya panjang
+   dan tanpa itu menyimpan tampilan melempar operator kembali ke atas.
+3. **Pratinjau layar masuk duduk di bawah kartu Jati diri,** bukan di kolom
+   kanan lewat celah `samping` seperti dulu, dan lebarnya dipatok `max-w-sm`
+   supaya tidak melar selebar halaman.
+4. **Judul bagian `h2`, judul kartu di dalamnya `h3`,** karena judul halaman
+   sekarang Pengaturan.
+
+**Kelas tidak punya butir menu sendiri sejak 4 Oktober 2026,** jadi Data
+induk berkurang satu butir. Kelas ikut dibuat sendiri dari kolom KELAS saat
+berkas siswa diimpor, dan PRD baris 137 menyebut pekerjaan operator sengaja
+hanya impor siswa, mapel, dan akun guru. Yang tersisa untuk kelas hanya
+pekerjaan memperbaiki yaitu ganti nama yang salah ketik, betulkan jenjang
+dan jurusan, buat kelas kosong, dan hapus kelas kosong. Semuanya pindah ke
+layar Siswa yang memang sudah berbentuk satu halaman per kelas, sebagai dua
+`tautan` Ubah kelas dan Tambah kelas di samping pemilih kelas. Digabung ke
+Siswa, bukan ke Kelas, supaya tidak ada ketukan tambahan di depan pekerjaan
+yang paling sering dibuka yaitu impor siswa dan cetak kartu ujian.
+`Operator/Kelas.vue` beserta `GET /operator/kelas` sudah dihapus, tiga
+alamat lainnya tetap. Hal yang gampang rusak:
+
+1. **Formulir kelas digambar di luar rangkaian keadaan kosong,** supaya
+   tetap bisa dibuka waktu sekolahnya belum punya satu kelas pun. Keadaan
+   kosong Belum ada kelas membuka formulir itu di tempat, bukan menautkan ke
+   halaman lain.
+2. **Membuka salah satu formulir menutup yang lain.** Formulir siswa dan
+   formulir kelas duduk di halaman yang sama, dan dua formulir terbuka
+   sekaligus membingungkan.
+3. **Wali kelas sudah tidak diisi dari layar,** karena tidak ada satupun
+   layar yang membacanya. Kolom `kelas.wali_kelas_id` dan relasi modelnya
+   dibiarkan, dan `KelasController::periksa` tidak lagi memvalidasinya, jadi
+   nilai yang sudah tersimpan tidak ikut terhapus saat kelas diubah. Ada
+   tesnya di `MapelKelasTest`.
+4. **Pilihan tingkat 7 sampai 13,** sama dengan yang sudah diizinkan
+   validasinya, supaya pelanggan SMP atau MTs bisa memakainya.
 
 Butir 40 piksel itu lewat `lg:min-h-10` di `Utama.vue`. Sampai 30
 September 2026 kodenya masih 44 piksel di semua layar, dan baru
@@ -364,10 +427,11 @@ Kepala bilah dan bilah atas sama sama 80 piksel dengan isi di tengah, jadi
 tombol tiga garis tidak terlihat bergeser saat bilah dibuka tutup. Dulu 72
 piksel, dan pemilik produk menilai nama sekolah dua baris terlalu rapat ke
 tepi atas layar. Delapan piksel tambahannya diambil dari jarak atas menu
-(`pt-1`) dan jarak antar kelompok (`mt-2`). Di 1366x720 menu operator
-sekarang pas 580 dari 580 piksel tanpa gulir, jadi tidak ada sisa sama
-sekali. Kalau menambah butir menu operator atau jarak apapun, ukur ulang
-dulu.
+(`pt-1`) dan jarak antar kelompok (`mt-2`). Di 1366x720 menu operator dulu
+pas 580 dari 580 piksel tanpa sisa sama sekali. Sejak butir Kelas dihapus
+dan Tahun ajaran dilebur ke Pengaturan pada 4 Oktober 2026, ada sisa dua
+butir yaitu 80 piksel. Kalau menambah butir menu operator atau jarak
+apapun, ukur ulang dulu.
 
 **Beranda operator berupa papan paket** sejak 27 September 2026, disusun
 `App\Support\BerandaOperator`. Menggantikan tahapan berurutan atas
@@ -393,13 +457,57 @@ dipilih guru di tabel `paket_kelas`. Paket yang cocok naik ke atas dan langsung
 terpilih kalau hanya satu. Ini sengaja hanya peringatan, bukan larangan,
 karena ujian susulan dan kelas gabungan itu sah.
 
+**Jalur utama menjadwalkan ujian adalah Jadwalkan ujian** sejak 4 Oktober
+2026, atas permintaan pemilik produk yang menilai alur lama terbalik dari cara
+sekolah berpikir. Menunya ikut berganti nama jadi Jadwal ujian. Operator
+memilih satu paket terkunci, menulis tanggal, jam, dan ruangan, lalu siswa
+kelas tujuan paket itu sudah tercentang. Layarnya
+`Pages/Operator/JadwalkanUjian.vue`, servernya `jadwalkan` dan `simpanJadwal`
+di `Operator\SesiUjianController`. Hal yang gampang rusak:
+
+1. **Alamat `sesi/jadwalkan` wajib di atas `sesi/{sesi}`** di `routes/web.php`,
+   sama seperti `staf/akun-guru`.
+2. **Jam selesai dihitung dari `paket.durasi_menit`,** tidak ditanyakan.
+   Mengunci paket sudah menolak paket tanpa durasi, jadi angkanya pasti ada.
+3. **Ruang dan jam yang sudah dipakai ditumpangi, bukan dibuatkan sesi
+   kedua.** Satu ruang hanya punya satu token, dan `periksa` memang sudah
+   menolak dua sesi di satu ruang pada jam yang sama. Sesi yang sudah dibuka
+   ditolak, karena tokennya sudah terbit.
+4. **Siswa yang sudah dijadwalkan untuk paket yang sama tidak ikut
+   tercentang,** supaya kelas yang dibagi dua ruang tidak tergandakan.
+   Daftarnya dibaca dari `peserta_ujian` dan dikirim sebagai
+   `sudah_dijadwalkan`.
+5. **Tombol Jadwalkan duduk di celah `kaki`,** di luar `<form>`, jadi
+   formulirnya diberi id dan tombolnya memakai atribut `form`.
+6. **Membuat sesi kosong tetap ada** di halaman Jadwal ujian sebagai tautan,
+   untuk ujian susulan dan ruang campuran. Jangan dihapus.
+
+**Papan setoran soal berbentuk papan analitik** sejak 4 Oktober 2026, atas
+permintaan pemilik produk. Empat angka di atas lalu tabel yang bisa diurutkan
+dan disaring. Pemilik produk sempat ditawari menghapus menunya karena beranda
+operator menampilkan baris yang sama, dan memilih mempertahankannya. Hal yang
+gampang rusak:
+
+1. **Tiap angka di atas menyaring tabelnya saat diklik,** aturan yang sama
+   dengan beranda operator. Jangan menambah angka yang tidak bisa
+   ditindaklanjuti.
+2. **Tenggat dibaca semua, bukan `->first()`.** `periode_setoran` berisi satu
+   baris per jenis ujian, dan layar yang hanya membaca baris pertama membuat
+   sekolah yang mengisi UTS dan UAS kehilangan salah satunya. Beranda operator
+   masih membaca yang pertama saja.
+3. **Urutan dan penyaring ada di `resources/js/setoran.js`,** bukan di dalam
+   komponennya, dan diuji `tests/js/setoran.test.js`. Keadaan diurutkan
+   menurut artinya yaitu belum, sebagian, sudah, bukan abjad.
+4. **Di HP kepala tabel `sr-only`,** jadi pengurutan lewat judul kolom hanya
+   ada di layar lebar. Penyaring pil dan kotak cari tetap jalan di HP.
+
 Guru dan superadmin memakai daftar pekerjaan dengan gaya kartu. Guru
 mengampu beberapa mata pelajaran yang keadaannya berbeda beda, dan
 pekerjaan superadmin berulang tiap bulan.
 
-**Logo sekolah diunggah operator** lewat halaman Tampilan sekolah sejak 30
-September 2026. Lambang huruf awal lewat `App\Support\Inisial` yang dulu
-tercatat di sini sudah tidak ada di kode.
+**Logo sekolah diunggah operator** lewat bagian Tampilan sekolah di halaman
+Pengaturan sejak 30 September 2026. Lambang huruf awal lewat
+`App\Support\Inisial` yang dulu tercatat di sini sudah tidak ada di kode.
 
 Nama, logo, nama aplikasi, dan warna datang dari satu prop `merek`. Kepala
 bilah samping memakai nama dan warnanya, layar siswa juga logonya. Prop
@@ -719,7 +827,7 @@ nilai. Kata sandi tidak pernah ikut, termasuk kata sandi kartu siswa, karena
 berkas itu berpindah lewat surel dan akan tersebar selamanya.
 
 Sejak 30 September 2026 yang mengunduh adalah operator sekolah itu sendiri,
-lewat `/operator/unduh-data` di bawah halaman Tampilan sekolah. Dulu tombol
+lewat `/operator/unduh-data` di bawah bagian Tampilan sekolah. Dulu tombol
 ini milik superadmin, padahal berkasnya berisi teks soal dan nilai. Jangan
 mengembalikannya ke layar superadmin. Soal dari paket yang masih disegel
 dibuang dari berkas lewat `SegelPaket::tersegel`, karena operator pun tidak
@@ -1155,9 +1263,9 @@ kata sandi yang bisa diketik. `DataAwalTest` mengecualikannya.
 ## Perubahan 30 September 2026: tampilan per sekolah
 
 Aplikasi dijual ke sekolah lain, jadi operator mengatur tampilan sekolahnya
-sendiri lewat menu Tampilan sekolah: logo, warna, nama aplikasi, sebutan
-UTS dan UAS, dan lima tempat pesan. PRD bagian 7.1 dan 7.10 sudah
-diperbarui.
+sendiri lewat bagian Tampilan sekolah di menu Pengaturan: logo, warna, nama
+aplikasi, sebutan UTS dan UAS, dan lima tempat pesan. PRD bagian 7.1 dan
+7.10 sudah diperbarui.
 
 **Satu pintu `App\Support\TampilanSekolah`.** Nilai bawaan di `BAWAAN`,
 daftar warna di `WARNA`, lalu `merek`, `sebutan`, `tamu`, `alamatMasuk`,
@@ -1370,15 +1478,16 @@ PRD 3, 7.1, 7.2, 7.3, 7.4, dan 15 sudah diperbarui. Migrasinya
 `2026_10_03_000100_guru_membuat_paket`.
 
 **Pekerjaan operator tinggal tiga:** template siswa (NISN, NAMA, KELAS,
-JURUSAN), template guru (NIP, NAMA), dan daftar mapel. Sesudah guru
+JURUSAN), template guru (NAMA), dan daftar mapel. Sesudah guru
 mengajukan, operator mengatur durasi dan jumlah soal lalu mengunci.
 
 **Username dibuat sistem** lewat `KataSandiKartu::usernameBaru`: empat huruf
 tanpa i, l, o, s, z, b lalu lima angka tanpa 0 dan 1, misalnya hkrt48297.
-Kolom `pengguna.identitas` tetap nama masuk. NISN dan NIP pindah ke kolom
-baru `pengguna.nomor_induk`.
+Kolom `pengguna.identitas` tetap nama masuk. NISN pindah ke kolom baru
+`pengguna.nomor_induk`. Guru tidak punya nomor induk sejak kolom NIP dibuang
+di hari yang sama, karena guru sekolah swasta kebanyakan tidak punya NIP.
 
-**Tidak ada yang masuk dengan NISN atau NIP**, keputusan pemilik produk di
+**Tidak ada yang masuk dengan NISN**, keputusan pemilik produk di
 hari yang sama. Migrasi `2026_10_03_000200_username_untuk_akun_lama`
 memberi username baru ke siswa dan guru yang `identitas`-nya masih sama
 dengan `nomor_induk`. Kata sandinya tetap, tapi kartu siswa lama wajib
@@ -1391,8 +1500,12 @@ tanpa membaca database supaya tidak membocorkan NISN mana yang terdaftar.
 NO ABSEN dibuang. Kelas baru tanpa awalan jenjang ditolak di barisnya.
 JURUSAN mengisi `kelas.jurusan`, untuk kelas lama hanya kalau masih kosong.
 
-**Akun guru dan tabel akun guru.** `ImporGuru` dan `TemplateGuru` tinggal NIP
-dan NAMA. Kata sandi guru sekarang disimpan terkunci di `kata_sandi_kartu`
+**Akun guru dan tabel akun guru.** `ImporGuru` dan `TemplateGuru` tinggal
+NAMA, dan tabelnya berkolom Nomor, Nama, Username, Kata sandi. Tanpa NIP,
+satu satunya tanda pengenal guru tinggal namanya, jadi nama yang sudah
+terdaftar dan nama yang diulang di dalam satu berkas sama sama dilewati
+supaya berkas yang sama aman diunggah ulang. Dua guru bernama sama persis
+jadi satu akun, dan layar periksa menandainya sebelum disimpan. Kata sandi guru sekarang disimpan terkunci di `kata_sandi_kartu`
 seperti siswa, supaya tabel `/operator/staf/akun-guru` (`akun-guru.blade.php`)
 bisa dibuka kapan saja dan disimpan sebagai PDF lewat jendela cetak.
 **Ini keputusan sadar pemilik produk** walaupun siapapun yang memegang tabel
@@ -1425,14 +1538,15 @@ sudah dihapus.
 
 Hal yang gampang rusak:
 
-1. **NISN dan NIP dibaca dari `nomor_induk`, nama masuk dari `identitas`.**
+1. **NISN dibaca dari `nomor_induk`, nama masuk dari `identitas`.**
    Kartu, ekspor, rekap nilai, dan pencarian pengawas sudah memisahkan
    keduanya. Kode baru yang menyebut NISN wajib membaca `nomor_induk`.
-2. **`nomor_induk` unik per sekolah** lewat indeks bersyarat, jadi NIP guru
-   tidak boleh sama dengan NISN siswa di sekolah yang sama.
-3. **Jumlah soal dikerjakan yang kosong berarti semua soal,** sama seperti
+   Kolomnya tetap ada dan tetap unik per sekolah lewat indeks bersyarat,
+   sekarang hanya dipakai siswa. NIP guru yang terlanjur tersimpan tidak
+   dihapus, hanya berhenti dibaca dan berhenti diisi.
+2. **Jumlah soal dikerjakan yang kosong berarti semua soal,** sama seperti
    di `BobotOtomatis`. Yang wajib sebelum mengunci hanya durasi.
-4. **Alamat `staf/akun-guru` dan `staf/impor` wajib di atas `staf/{staf}`**
+3. **Alamat `staf/akun-guru` dan `staf/impor` wajib di atas `staf/{staf}`**
    di `routes/web.php`.
 
 Tesnya di `tests/Feature/Operator/ImporSiswaTest.php`, `ImporGuruTest.php`,

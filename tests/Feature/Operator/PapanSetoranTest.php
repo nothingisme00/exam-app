@@ -111,7 +111,44 @@ class PapanSetoranTest extends TestCase
         $this->actingAs($this->panitia)->get('/operator/setoran')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman
                 ->component('Operator/PapanSetoran')
-                ->where('periode', null)
+                ->has('periode', 0)
+        );
+    }
+
+    // Tenggatnya satu baris per jenis ujian. Dulu layar hanya menerima yang
+    // pertama, jadi sekolah yang mengisi UTS dan UAS kehilangan salah satunya.
+    public function test_dua_tenggat_berbeda_jenis_ujian_keduanya_sampai_ke_layar(): void
+    {
+        $this->actingAs($this->panitia)->post('/operator/setoran', ['jenis_ujian' => 'UTS', 'tenggat' => '2026-10-01']);
+        $this->actingAs($this->panitia)->post('/operator/setoran', ['jenis_ujian' => 'UAS', 'tenggat' => '2026-12-01']);
+
+        $this->actingAs($this->panitia)->get('/operator/setoran')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->has('periode', 2)
+                ->where('periode.0.jenis_ujian', 'UAS')
+                ->where('periode.1.jenis_ujian', 'UTS')
+                ->where('periode.1.tenggat', '2026-10-01')
+        );
+    }
+
+    // Angka di atas tabel dihitung per orang, bukan per paket, karena yang
+    // ditagih operator adalah gurunya.
+    public function test_angka_ringkasan_menghitung_guru_sekali_walaupun_paketnya_dua(): void
+    {
+        $this->isiPaket($this->paketDenganTarget('UTS Matematika', 5), 5);
+        $this->paketDenganTarget('UAS Matematika', 5);
+        $this->paketDenganTarget('UAS Matematika Susulan', 10);
+
+        $this->actingAs($this->panitia)->get('/operator/setoran')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('ringkasan.guru_belum', 1)
+                ->where('ringkasan.sudah', 1)
+                ->where('ringkasan.semua', 3)
+                ->where('ringkasan.soal_terkumpul', 5)
+                ->where('ringkasan.soal_target', 20)
+                ->has('ringkasan.per_jenis', 1)
+                ->where('ringkasan.per_jenis.0.jenis_ujian', 'UAS')
+                ->where('ringkasan.per_jenis.0.sudah', 1)
         );
     }
 

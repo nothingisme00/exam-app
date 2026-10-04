@@ -35,7 +35,7 @@ class EksporSekolah
         $lembar->removeSheetByIndex(0);
 
         self::tulis($lembar, 'Siswa', ['NISN', 'USERNAME', 'NAMA', 'KELAS'], self::siswa($sekolah));
-        self::tulis($lembar, 'Guru', ['NIP', 'USERNAME', 'NAMA', 'PERAN', 'AKTIF'], self::staf($sekolah));
+        self::tulis($lembar, 'Guru', ['USERNAME', 'NAMA', 'PERAN', 'AKTIF'], self::staf($sekolah));
         self::tulis($lembar, 'Bank Soal', ['ID', 'MAPEL', 'JENIS', 'BAB', 'LEVEL', 'SOAL'], self::soal($sekolah));
         self::tulis($lembar, 'Paket Ujian', ['NAMA', 'MAPEL', 'JENIS', 'STATUS', 'JUMLAH SOAL'], self::paket($sekolah));
         self::tulis($lembar, 'Nilai', ['PAKET', 'NISN', 'NAMA', 'NILAI', 'STATUS'], self::nilai($sekolah));
@@ -96,7 +96,6 @@ class EksporSekolah
             ->orderBy('nama')
             ->get()
             ->map(fn (Pengguna $satu) => [
-                $satu->nomor_induk,
                 $satu->identitas,
                 $satu->nama,
                 $satu->peran->label(),

@@ -43,8 +43,13 @@ function warnaBatang(satu) {
                     <p class="min-w-0 text-base font-semibold">{{ satu.nama }}</p>
                     <Lencana class="shrink-0" :warna="status(satu).warna">{{ status(satu).nama }}</Lencana>
                 </div>
-                <p class="mt-1 text-base text-slate-600">
-                    {{ [satu.mapel, satu.jenjang, sebutUjian(satu.jenis_ujian), satu.guru].filter(Boolean).join(' · ') }}
+                <p class="meta mt-1">
+                    <span
+                        v-for="isi in [satu.mapel, satu.jenjang, sebutUjian(satu.jenis_ujian), satu.guru].filter(Boolean)"
+                        :key="isi"
+                    >
+                        {{ isi }}
+                    </span>
                 </p>
                 <div class="mt-2 flex items-center gap-3 text-base tabular-nums">
                     <div v-if="satu.target" class="h-1.5 grow overflow-hidden rounded-full bg-slate-100">

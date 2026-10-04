@@ -21,25 +21,61 @@ class PapanSetoranController extends Controller
     public function index(Request $request): Response
     {
         $tahun = TahunAjaran::aktif($request->user()->sekolah_id);
-        $periode = $tahun ? PeriodeSetoran::where('tahun_ajaran_id', $tahun->id)->first() : null;
         $tagihan = $tahun ? SetoranSoal::tagihan($tahun) : [];
+
+        // Semua tenggat, bukan yang pertama saja. Tabelnya menyimpan satu baris
+        // per jenis ujian, dan sekolah yang mengisi UTS dan UAS dulu hanya
+        // melihat salah satunya.
+        $periode = $tahun
+            ? PeriodeSetoran::where('tahun_ajaran_id', $tahun->id)
+                ->orderBy('jenis_ujian')
+                ->get()
+                ->map(fn (PeriodeSetoran $satu) => [
+                    'jenis_ujian' => $satu->jenis_ujian,
+                    'tenggat' => $satu->tenggat->format('Y-m-d'),
+                    'tenggat_terbaca' => $satu->tenggat->translatedFormat('j F Y'),
+                    'sisa_hari' => (int) now()->startOfDay()->diffInDays($satu->tenggat, false),
+                ])
+                ->all()
+            : [];
 
         return Inertia::render('Operator/PapanSetoran', [
             'tahunAjaran' => $tahun ? ['nama' => $tahun->nama, 'semester' => $tahun->semester] : null,
-            'periode' => $periode ? [
-                'id' => $periode->id,
-                'jenis_ujian' => $periode->jenis_ujian,
-                'tenggat' => $periode->tenggat->format('Y-m-d'),
-                'tenggat_terbaca' => $periode->tenggat->translatedFormat('j F Y'),
-                'sisa_hari' => (int) now()->startOfDay()->diffInDays($periode->tenggat, false),
-            ] : null,
+            'periode' => $periode,
             'jenisUjian' => PaketUjian::JENIS_UJIAN,
             'tagihan' => $tagihan,
-            'ringkasan' => [
-                'sudah' => count(array_filter($tagihan, fn ($satu) => $satu['status'] === 'sudah')),
-                'semua' => count($tagihan),
-            ],
+            'ringkasan' => self::ringkasan($tagihan),
         ]);
+    }
+
+    // Angka yang duduk di atas tabel. Semuanya bisa ditindaklanjuti dari
+    // barisnya sendiri, jadi tiap angka ikut menyaring tabel saat diklik.
+    private static function ringkasan(array $tagihan): array
+    {
+        $belum = array_filter($tagihan, fn ($satu) => $satu['status'] !== 'sudah');
+
+        $perJenis = [];
+
+        foreach ($tagihan as $satu) {
+            $jenis = $satu['jenis_ujian'];
+            $perJenis[$jenis] ??= ['jenis_ujian' => $jenis, 'sudah' => 0, 'semua' => 0];
+            $perJenis[$jenis]['semua']++;
+            $perJenis[$jenis]['sudah'] += $satu['status'] === 'sudah' ? 1 : 0;
+        }
+
+        ksort($perJenis);
+
+        return [
+            'sudah' => count($tagihan) - count($belum),
+            'semua' => count($tagihan),
+            'guru_belum' => count(array_unique(array_column($belum, 'guru_id'))),
+            'soal_terkumpul' => array_sum(array_map(
+                fn ($satu) => min($satu['jumlah_soal'], $satu['minimal']),
+                $tagihan,
+            )),
+            'soal_target' => array_sum(array_column($tagihan, 'minimal')),
+            'per_jenis' => array_values($perJenis),
+        ];
     }
 
     public function simpan(Request $request): RedirectResponse

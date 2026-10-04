@@ -36,25 +36,30 @@ function simpan() {
 </script>
 
 <template>
-    <Utama
-        judul="Sesi ujian"
-        keterangan="Satu sesi berarti satu ruang pada satu waktu. Satu ruang boleh diisi beberapa kelas dengan paket berbeda."
-        lebar="max-w-4xl"
-    >
+    <Utama judul="Jadwal ujian" keterangan="Satu sesi berarti satu ruang pada satu jam." lebar="max-w-4xl">
         <template v-if="tahunAjaran" #aksi>
-            <button type="button" class="tombol tombol-utama tombol-kecil" @click="terbuka = ! terbuka">
+            <Link href="/operator/sesi/jadwalkan" class="tombol tombol-utama tombol-kecil">
                 <Ikon nama="tambah" kelas="h-5 w-5" />
-                Sesi baru
-            </button>
+                Jadwalkan ujian
+            </Link>
         </template>
 
         <Kosong v-if="! tahunAjaran" judul="Belum ada tahun ajaran yang dipakai" ikon="tahun">
             Operator perlu menetapkannya dulu.
         </Kosong>
 
-        <template v-else>
-            <form v-if="terbuka" class="kartu mb-4 space-y-4" @submit.prevent="simpan">
-                <h2 class="text-lg font-semibold">Sesi baru</h2>
+        <div v-else class="bagian">
+            <!-- Jalur kedua. Jalur utamanya Jadwalkan ujian, yang membuat sesi
+                 beserta pesertanya sekaligus dari satu paket. Yang ini untuk
+                 ruang campuran dan ujian susulan, yang pesertanya dipilih
+                 sendiri. -->
+            <form v-if="terbuka" class="kartu space-y-4" @submit.prevent="simpan">
+                <h2 class="text-lg font-semibold">Sesi kosong</h2>
+
+                <p class="text-sm text-slate-600">
+                    Untuk ujian susulan dan ruang campuran, yang pesertanya dipilih sendiri.
+                    Satu ruang boleh diisi beberapa kelas dengan paket berbeda.
+                </p>
 
                 <Isian
                     v-model="isian.nama"
@@ -83,32 +88,47 @@ function simpan() {
                 </div>
             </form>
 
-            <Kosong v-if="daftar.length === 0" judul="Belum ada sesi ujian" ikon="sesi">
-                Buat satu sesi per ruang per jam, lalu tempatkan pesertanya.
-            </Kosong>
+            <section>
+                <div class="flex items-baseline justify-between gap-3">
+                    <h2 class="judul-kelompok">Ujian terjadwal</h2>
 
-            <ul v-else class="daftar">
-                <li v-for="sesi in daftar" :key="sesi.id" class="p-4 sm:flex sm:items-center sm:gap-4">
-                    <div class="min-w-0 grow">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <p class="text-base font-semibold">{{ sesi.nama }}</p>
-                            <Lencana :warna="LENCANA[sesi.status].warna">{{ LENCANA[sesi.status].kata }}</Lencana>
+                    <button v-if="! terbuka" type="button" class="tautan" @click="terbuka = true">
+                        Buat sesi kosong
+                    </button>
+                </div>
+
+                <Kosong v-if="daftar.length === 0" class="mt-3" judul="Belum ada ujian terjadwal" ikon="sesi">
+                    Mulai dari Jadwalkan ujian, lalu pilih paket yang sudah dikunci.
+
+                    <template #aksi>
+                        <Link href="/operator/sesi/jadwalkan" class="tombol tombol-utama">Jadwalkan ujian</Link>
+                    </template>
+                </Kosong>
+
+                <ul v-else class="daftar mt-3">
+                    <li v-for="sesi in daftar" :key="sesi.id" class="p-4 sm:flex sm:items-center sm:gap-4">
+                        <div class="min-w-0 grow">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <p class="text-base font-semibold">{{ sesi.nama }}</p>
+                                <Lencana :warna="LENCANA[sesi.status].warna">{{ LENCANA[sesi.status].kata }}</Lencana>
+                            </div>
+                            <p class="meta mt-1">
+                                <span>{{ sesi.ruangan }}</span>
+                                <span>{{ sesi.mulai }} sampai {{ sesi.selesai }}</span>
+                                <span>{{ sesi.jumlah_peserta }} peserta</span>
+                                <span>Pengawas {{ sesi.pengawas ?? 'belum ditentukan' }}</span>
+                            </p>
                         </div>
-                        <p class="mt-1 text-base text-slate-600">
-                            {{ sesi.ruangan }} · {{ sesi.mulai }} sampai {{ sesi.selesai }} ·
-                            {{ sesi.jumlah_peserta }} peserta ·
-                            pengawas {{ sesi.pengawas ?? 'belum ditentukan' }}
-                        </p>
-                    </div>
 
-                    <Link
-                        :href="'/operator/sesi/' + sesi.id"
-                        class="tombol tombol-sekunder tombol-kecil mt-3 sm:mt-0 sm:shrink-0"
-                    >
-                        Buka
-                    </Link>
-                </li>
-            </ul>
-        </template>
+                        <Link
+                            :href="'/operator/sesi/' + sesi.id"
+                            class="tombol tombol-sekunder tombol-kecil mt-3 sm:mt-0 sm:shrink-0"
+                        >
+                            Buka
+                        </Link>
+                    </li>
+                </ul>
+            </section>
+        </div>
     </Utama>
 </template>

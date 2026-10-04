@@ -47,21 +47,22 @@ class HandleInertiaRequests extends Middleware
             // harus mengetik alamatnya sendiri, dan itu tidak mungkin terjadi.
             ['Papan pantau ruang', '/pengawas', 'pengawas*', 'pantau'],
             ['Paket ujian', '/operator/paket', 'operator/paket*', 'paket'],
-            ['Sesi ujian', '/operator/sesi', 'operator/sesi*', 'sesi'],
+            ['Jadwal ujian', '/operator/sesi', 'operator/sesi*', 'sesi'],
             ['Setoran soal', '/operator/setoran', 'operator/setoran*', 'setoran'],
         ]],
         // Guru dan siswa ikut data induk, bukan kelompok sendiri. Tiga
         // kelompok membuat menunya melebihi tinggi layar laptop 768 piksel
         // dan butir terakhir tertutup blok akun di bawah.
         ['Data induk', [
-            ['Tahun ajaran', '/operator/tahun-ajaran', 'operator/tahun-ajaran*', 'tahun'],
             ['Mata pelajaran', '/operator/mapel', 'operator/mapel*', 'mapel'],
-            ['Kelas', '/operator/kelas', 'operator/kelas*', 'kelas'],
             ['Guru', '/operator/staf', 'operator/staf*', 'guru'],
+            // Kelas ikut di sini sejak 4 Oktober 2026. Butir Kelas tersendiri
+            // dihapus karena kelas ikut dibuat saat berkas siswa diimpor.
             ['Siswa', '/operator/siswa', 'operator/siswa*', 'siswa'],
-            // Paling bawah karena paling jarang dibuka. Kalau menunya
-            // terpotong di layar laptop, butir ini yang tertutup.
-            ['Tampilan sekolah', '/operator/tampilan', 'operator/tampilan*', 'tampilan'],
+            // Tahun ajaran dan tampilan sekolah berbagi satu layar di sini
+            // sejak 4 Oktober 2026. Paling bawah karena paling jarang dibuka.
+            // Kalau menunya terpotong di layar laptop, butir ini yang tertutup.
+            ['Pengaturan', '/operator/pengaturan', 'operator/pengaturan*', 'pengaturan'],
         ]],
     ];
 

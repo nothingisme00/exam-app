@@ -70,7 +70,7 @@ function simpan() {
             Siswa dan kelas dari berkas dimasukkan ke tahun ajaran aktif.
 
             <template #aksi>
-                <Link href="/operator/tahun-ajaran" class="tombol tombol-utama">Buka tahun ajaran</Link>
+                <Link href="/operator/pengaturan" class="tombol tombol-utama">Buka tahun ajaran</Link>
             </template>
         </Kosong>
 

@@ -132,11 +132,11 @@ Karena kata sandi dicetak dan dibagikan, sistem tidak punya fitur lupa kata sand
 
 **Alamat masuk tiap sekolah** (keputusan pemilik produk 30 September 2026). Superadmin bisa memberi tiap sekolah alamat sendiri, misalnya namadomain.id/gim. Layar masuk dari alamat itu langsung memakai logo, warna, dan pesan sekolah tersebut, dan pilihan sekolah tidak muncul. Alamatnya ikut tercetak di kartu ujian. Sesudah keluar, orang kembali ke alamat sekolahnya sendiri, karena PC lab dipakai bergantian oleh siswa sekolah yang sama. Pemasangan bersekolah tunggal tidak butuh alamat ini, layar masuk biasa sudah memakai merek sekolahnya.
 
-**Username dibuat sistem** (keputusan pemilik produk 3 Oktober 2026). Empat huruf lalu lima angka, misalnya hkrt48217, tanpa simbol dan tanpa huruf yang mirip angka (i, l, o, s, z, b) maupun angka 0 dan 1. NISN siswa dan NIP guru tetap disimpan sebagai data, bukan nama masuk. Tidak ada akun yang masuk dengan NISN atau NIP. Siswa dan guru yang dibuat sebelum tanggal itu dibuatkan username baru di hari yang sama dengan kata sandi tetap, jadi kartu siswa lama wajib dicetak ulang. Yang mengetik angka saja di layar masuk diberi petunjuk memakai username.
+**Username dibuat sistem** (keputusan pemilik produk 3 Oktober 2026). Empat huruf lalu lima angka, misalnya hkrt48217, tanpa simbol dan tanpa huruf yang mirip angka (i, l, o, s, z, b) maupun angka 0 dan 1. NISN siswa tetap disimpan sebagai data, bukan nama masuk. Guru tidak punya nomor induk sejak kolom NIP dibuang di hari yang sama. Tidak ada akun yang masuk dengan NISN. Siswa dan guru yang dibuat sebelum tanggal itu dibuatkan username baru di hari yang sama dengan kata sandi tetap, jadi kartu siswa lama wajib dicetak ulang. Yang mengetik angka saja di layar masuk diberi petunjuk memakai username.
 
 **Impor siswa** lewat satu berkas Excel berisi NISN, nama, kelas, dan jurusan. Sistem membuat akun otomatis beserta username dan kata sandi acak, lalu menyediakan cetak kartu ujian per kelas. Pekerjaan operator sengaja hanya ini, mapel, dan akun guru.
 
-**Akun guru** (keputusan pemilik produk 3 Oktober 2026) lewat satu berkas Excel berisi NIP dan nama saja, biasanya diisi TU atau operator Dapodik, atau satu per satu dari formulir. Username dan kata sandi dibuat sistem. Operator bisa membuka **tabel akun guru** kapan saja lalu menyimpannya sebagai PDF untuk dibagikan. Ini berarti kata sandi guru disimpan terkunci seperti kata sandi kartu siswa. Pemilik produk memilihnya dengan sadar walaupun siapapun yang memegang tabel itu bisa masuk sebagai guru dan membaca soalnya, jadi tabel itu diperlakukan sebagai dokumen rahasia.
+**Akun guru** (keputusan pemilik produk 3 Oktober 2026) lewat satu berkas Excel berisi nama guru saja, biasanya diisi TU atau operator Dapodik, atau satu per satu dari formulir. Username dan kata sandi dibuat sistem. Operator bisa membuka **tabel akun guru** kapan saja lalu menyimpannya sebagai PDF untuk dibagikan. Ini berarti kata sandi guru disimpan terkunci seperti kata sandi kartu siswa. Pemilik produk memilihnya dengan sadar walaupun siapapun yang memegang tabel itu bisa masuk sebagai guru dan membaca soalnya, jadi tabel itu diperlakukan sebagai dokumen rahasia.
 
 Guru boleh mengganti kata sandinya sendiri dari halaman Akun saya, tidak wajib. Begitu diganti, kata sandinya tidak lagi terbaca di tabel. HP guru diingat sesudah masuk pertama, jadi kata sandi hanya diketik lagi saat ganti perangkat. Siswa tidak diingat, karena PC lab dipakai bergantian.
 
@@ -215,6 +215,8 @@ Sesi ujian berarti **satu ruang pada satu waktu**, bukan satu kelas, karena ruan
 Karena itu paket ujian menempel di baris peserta, bukan di baris sesi. Siswa DKV dan TKJ bisa duduk di ruang yang sama mengerjakan paket jurusan masing masing, dengan satu token untuk seluruh ruang.
 
 Panitia menempatkan peserta secara massal, misalnya ambil 20 siswa pertama kelas XII DKV 1 lalu 15 siswa kelas XII TKJ, dan memilih paket untuk masing masing kelompok. Paket yang kelas tujuannya cocok naik ke atas. Paket untuk kelas lain hanya diperingatkan, bukan dilarang, karena ujian susulan dan kelas gabungan itu sah.
+
+**Jalur utamanya Jadwalkan ujian,** keputusan pemilik produk 4 Oktober 2026. Sekolah berpikir per ujian, bukan per sesi, jadi operator memilih satu paket yang sudah dikunci, menulis tanggal, jam, dan ruangan, lalu siswa kelas tujuan paket itu sudah tercentang semuanya tinggal dikurangi. Aplikasi membuat sesinya sekaligus pesertanya. Jam selesai dihitung dari durasi paket, jadi tidak ditanyakan. Kalau ruang dan jamnya sudah dipakai sesi lain, pesertanya menumpang sesi itu, karena satu ruang hanya punya satu token. Siswa yang sudah dijadwalkan untuk paket yang sama ditandai dan tidak ikut tercentang, supaya kelas yang dibagi dua ruang tidak tergandakan. Membuat sesi kosong lalu memilih pesertanya sendiri tetap ada untuk ujian susulan dan ruang campuran.
 
 Pengawas membuka sesi lewat daftar hadir. Semua nama sudah tercentang, pengawas menghapus centang yang tidak ada di ruangan, lalu sistem menerbitkan token enam digit. Daftar itu diisi sekali bersama terbitnya token. Siswa yang terlambat, atau yang ditambahkan operator sesudah sesi dibuka, ditandai hadir satu per satu dari papan pantau.
 
@@ -315,7 +317,9 @@ Reliabilitas KR-20 dan Cronbach alpha tidak dibangun.
 
 Kebutuhan operator yang menggantikan tagihan lewat WhatsApp. Tabel guru dikali mapel dengan status sudah atau belum setor beserta tenggatnya.
 
-Satu baris per paket. Targetnya adalah jumlah soal ditulis guru yang diisi operator saat membuat paket (sejak 27 September 2026, menggantikan satu angka minimal untuk semua guru). Tenggatnya tetap satu untuk seluruh guru per jenis ujian lewat tabel `periode_setoran`.
+Satu baris per paket. Targetnya adalah jumlah soal ditulis guru yang diisi operator saat membuat paket (sejak 27 September 2026, menggantikan satu angka minimal untuk semua guru). Tenggatnya tetap satu untuk seluruh guru per jenis ujian lewat tabel `periode_setoran`, dan semua tenggat yang terisi tampil, bukan yang pertama saja.
+
+**Bentuknya papan analitik,** keputusan pemilik produk 4 Oktober 2026. Di atas empat angka yaitu tenggat tiap jenis ujian, berapa guru yang belum selesai, soal terkumpul dibanding target, dan paket lengkap per jenis ujian. Tiap angka ikut menyaring tabel di bawahnya saat diklik, jadi tidak ada angka yang berhenti jadi hiasan. Di bawahnya tabel berkolom guru, mapel, paket, jenis, jenjang, soal, target, kurang, dan keadaan, yang bisa diurutkan lewat judul kolom dan disaring lewat pil keadaan, pil jenis ujian, dan kotak cari. Di HP tabelnya menumpuk jadi kartu per baris.
 
 ### 7.10 Tampilan sekolah
 
@@ -592,9 +596,11 @@ Layar koreksi esai dirancang untuk kecepatan. Soal menempel di atas, jawaban sis
 
 Berandanya menjawab dua hal sekaligus. Persiapan sekolah yang belum selesai, dan pekerjaan yang sedang menunggu yaitu paket yang perlu diperiksa, tenggat pengumpulan soal, dan sesi yang sudah terjadwal. Selama persiapan belum beres, persiapan yang mendapat tombol utama.
 
-Menunya panjang karena operator memegang pekerjaan dua peran, jadi wajib dipilah menjadi ujian, data induk, dan orang.
+Menunya panjang karena operator memegang pekerjaan dua peran, jadi wajib dipilah menjadi ujian dan data induk.
 
-Tampilan sekolah duduk di paling bawah kelompok data induk, karena biasanya hanya dibuka sekali saat sekolah mulai berlangganan. Kalau menunya terpotong di layar laptop, butir inilah yang tertutup, bukan butir yang dipakai tiap minggu.
+Pengaturan duduk di paling bawah kelompok data induk, karena biasanya hanya dibuka sekali di awal tahun atau saat sekolah mulai berlangganan. Kalau menunya terpotong di layar laptop, butir inilah yang tertutup, bukan butir yang dipakai tiap minggu.
+
+Isinya tahun ajaran dan tampilan sekolah dalam satu halaman yang tergulir, keputusan pemilik produk 4 Oktober 2026 menggantikan dua butir menu terpisah. Kelas tidak punya butir sendiri sejak hari yang sama, karena kelas ikut dibuat saat berkas siswa diimpor dan sisanya hanya pekerjaan memperbaiki, yang pintunya ada di layar siswa.
 
 ---
 
@@ -735,9 +741,11 @@ Sejak 3 Oktober 2026 hanya lima kolom, supaya TU atau operator Dapodik bisa meng
 
 Satu berkas untuk seluruh sekolah, dengan bentuk petunjuk, contoh, dan warna yang sama.
 
-`NO` · `NIP (boleh kosong)` · `NAMA`
+`NO` · `NAMA`
 
-Keputusan pemilik produk 3 Oktober 2026. Mapel dan kelas tidak ditanyakan, karena guru memilihnya sendiri saat membuat paket. NIP boleh kosong untuk guru honorer. NIP yang sudah terdaftar dilewati, jadi berkas yang sama boleh diunggah ulang. Guru tanpa NIP tidak bisa dikenali ulang, jadi nama yang sama persis dengan guru yang sudah ada ditandai di layar periksa. Username dan kata sandi dibuat sistem dan terbaca di tabel akun guru.
+Keputusan pemilik produk 3 Oktober 2026. Mapel dan kelas tidak ditanyakan, karena guru memilihnya sendiri saat membuat paket. Kolom NIP dibuang di hari yang sama, karena guru sekolah swasta kebanyakan tidak punya NIP dan kolomnya hampir selalu kosong.
+
+Akibatnya satu satunya tanda pengenal guru tinggal namanya. Nama yang sudah terdaftar dilewati, begitu juga nama yang diulang di dalam satu berkas, jadi berkas yang sama tetap boleh diunggah ulang. Harganya dua guru yang namanya sama persis dianggap satu orang, dan layar periksa menandai baris yang dilewati supaya operator melihatnya sebelum menyimpan. Username dan kata sandi dibuat sistem dan terbaca di tabel akun guru.
 
 **Yang tidak ada di dalam berkas soal**
 
