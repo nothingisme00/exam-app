@@ -33,7 +33,10 @@ async function rilis(satu) {
                     <div class="min-w-0 grow">
                         <div class="flex flex-wrap items-center gap-2">
                             <p class="text-base font-semibold">{{ satu.nama }}</p>
-                            <Lencana v-if="satu.dirilis" warna="hijau">Nilai sudah dirilis</Lencana>
+                            <!-- Rekap memuat semua soal beserta kuncinya, jadi ikut
+                                 disegel sampai ujiannya mulai. -->
+                            <Lencana v-if="satu.tersegel">Disegel sampai ujian dimulai</Lencana>
+                            <Lencana v-else-if="satu.dirilis" warna="hijau">Nilai sudah dirilis</Lencana>
                             <Lencana v-else-if="satu.esai_belum_dikoreksi > 0" warna="kuning">
                                 {{ satu.esai_belum_dikoreksi }} esai menunggu koreksi
                             </Lencana>
@@ -44,7 +47,7 @@ async function rilis(satu) {
                         </p>
                     </div>
 
-                    <div class="mt-3 flex flex-wrap gap-2 sm:mt-0 sm:shrink-0">
+                    <div v-if="! satu.tersegel" class="mt-3 flex flex-wrap gap-2 sm:mt-0 sm:shrink-0">
                         <Link
                             :href="'/guru/hasil/' + satu.id + '/rekap'"
                             class="tombol tombol-sekunder tombol-kecil"

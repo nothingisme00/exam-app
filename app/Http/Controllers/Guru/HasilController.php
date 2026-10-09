@@ -10,6 +10,7 @@ use App\Support\AnalisisButir;
 use App\Support\CatatanAudit;
 use App\Support\PenilaiOtomatis;
 use App\Support\RekapNilaiExcel;
+use App\Support\SegelPaket;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -33,8 +34,12 @@ class HasilController extends Controller
                 'peserta as sudah_dirilis' => fn ($isi) => $isi->where('dirilis', true),
             ])
             ->orderByDesc('id')
-            ->get()
-            ->map(fn (PaketUjian $satu) => [
+            ->get();
+
+        $tersegel = SegelPaket::tersegelBanyak($paket);
+
+        return Inertia::render('Guru/Hasil', [
+            'paket' => $paket->map(fn (PaketUjian $satu) => [
                 'id' => $satu->id,
                 'nama' => $satu->nama,
                 'mapel' => $satu->mapel->nama,
@@ -46,9 +51,10 @@ class HasilController extends Controller
                 // Supaya konfirmasi Rilis tidak menjanjikan siswa melihat
                 // nilainya kalau operator tidak mengizinkan.
                 'tampilkan_nilai' => $satu->tampilkan_nilai,
-            ]);
-
-        return Inertia::render('Guru/Hasil', ['paket' => $paket]);
+                // Rekap dan rilis disembunyikan sampai ujiannya mulai.
+                'tersegel' => $tersegel->get($satu->id, false),
+            ]),
+        ]);
     }
 
     // Koreksi per soal, bukan per siswa. Guru membuka soal nomor lima lalu
@@ -58,6 +64,10 @@ class HasilController extends Controller
     {
         $this->pastikanBolehAtasPaket($request, $paket);
         abort_unless($soal->jenis === 'esai' && $paket->soal()->whereKey($soal->id)->exists(), 404);
+
+        if ($tolak = $this->tolakKalauTersegel($request, $paket)) {
+            return $tolak;
+        }
 
         if ($paket->jawaban_dibuang_pada !== null) {
             return redirect('/guru/hasil')->with('pesan', 'Jawaban mentah paket ini sudah dibuang, jadi tidak ada lagi yang bisa dikoreksi.');
@@ -92,6 +102,10 @@ class HasilController extends Controller
     {
         $this->pastikanBolehAtasPaket($request, $paket);
         abort_unless($soal->jenis === 'esai', 404);
+
+        if ($tolak = $this->tolakKalauTersegel($request, $paket)) {
+            return $tolak;
+        }
 
         $bobot = $paket->soal()->whereKey($soal->id)->firstOrFail()->pivot->bobot;
 
@@ -136,6 +150,10 @@ class HasilController extends Controller
     {
         $this->pastikanBolehAtasPaket($request, $paket);
 
+        if ($tolak = $this->tolakKalauTersegel($request, $paket)) {
+            return $tolak;
+        }
+
         if ($this->esaiBelumDikoreksi($paket) > 0) {
             return back()->with('pesan', 'Masih ada jawaban esai yang belum diberi skor. Selesaikan koreksinya dulu.');
         }
@@ -145,9 +163,13 @@ class HasilController extends Controller
         return back()->with('berhasil', 'Nilai '.$jumlah.' siswa sudah dirilis.');
     }
 
-    public function rekap(Request $request, PaketUjian $paket): Response
+    public function rekap(Request $request, PaketUjian $paket): Response|RedirectResponse
     {
         $this->pastikanBolehAtasPaket($request, $paket);
+
+        if ($tolak = $this->tolakKalauTersegel($request, $paket)) {
+            return $tolak;
+        }
 
         $butir = AnalisisButir::hitung($paket);
         $rekap = AnalisisButir::rekap($paket);
@@ -186,6 +208,10 @@ class HasilController extends Controller
     public function perbaikiKunci(Request $request, PaketUjian $paket): RedirectResponse
     {
         $this->pastikanBolehAtasPaket($request, $paket);
+
+        if ($tolak = $this->tolakKalauTersegel($request, $paket)) {
+            return $tolak;
+        }
 
         $isian = $request->validate([
             'soal_id' => ['required', 'integer'],
@@ -231,9 +257,13 @@ class HasilController extends Controller
         );
     }
 
-    public function unduh(Request $request, PaketUjian $paket): StreamedResponse
+    public function unduh(Request $request, PaketUjian $paket): StreamedResponse|RedirectResponse
     {
         $this->pastikanBolehAtasPaket($request, $paket);
+
+        if ($tolak = $this->tolakKalauTersegel($request, $paket)) {
+            return $tolak;
+        }
 
         $lembar = RekapNilaiExcel::buat($paket, AnalisisButir::rekap($paket));
 
@@ -242,6 +272,21 @@ class HasilController extends Controller
             RekapNilaiExcel::namaBerkas($paket),
             ['content-type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
         );
+    }
+
+    // Analisis butir menampilkan semua soal beserta kuncinya, jadi layar Hasil
+    // ikut disegel sampai ujiannya mulai, sama dengan layar paket. Dulu segel
+    // tembus lewat sini tanpa tercatat, audit 9 Oktober 2026. Percobaannya
+    // dicatat seperti di layar paket.
+    private function tolakKalauTersegel(Request $request, PaketUjian $paket): ?RedirectResponse
+    {
+        if (! SegelPaket::tersegel($paket)) {
+            return null;
+        }
+
+        SegelPaket::catatPercobaan($request, $paket);
+
+        return redirect('/guru/hasil')->with('pesan', 'Paket ini masih disegel sampai ujiannya dimulai.');
     }
 
     private function daftarEsai(PaketUjian $paket): array

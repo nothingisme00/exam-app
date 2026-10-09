@@ -676,7 +676,7 @@ Satu kalimat mengikat seluruh rancangan keamanan: **semua keputusan yang menentu
 
 | Ancaman | Penangkal |
 | --- | --- |
-| Soal bocor sebelum ujian, hampir selalu oleh orang dalam | Paket terkunci tidak bisa dibaca siapapun termasuk pembuatnya sampai waktu mulai. Setiap percobaan melihat tercatat |
+| Soal bocor sebelum ujian, hampir selalu oleh orang dalam | Paket terkunci tidak bisa dibaca siapapun termasuk pembuatnya sampai waktu mulai, termasuk lewat rekap nilai, analisis butir, dan koreksi esai di layar Hasil guru. Kuncinya juga tidak bisa diubah dari layar itu sebelum ujian. Setiap percobaan melihat tercatat |
 | Siswa melihat kunci di penyimpanan browser | Kunci tidak pernah dikirim ke perangkat. Urutan pilihan wajib teracak agar tidak membocorkan pola |
 | Satu akun dikerjakan dua orang | Token ruangan dari pengawas, satu sesi aktif per akun, percobaan masuk kedua langsung muncul di layar pengawas |
 | Siswa membuka aplikasi lain di HP | Dicatat sebagai jumlah keluar halaman lalu ditampilkan di papan pantau dan rekap nilai. Tidak ada hukuman otomatis karena telepon masuk dan layar yang mati sendiri memicu kejadian yang sama |

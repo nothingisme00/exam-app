@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Enums\Peran;
 use App\Models\LogAudit;
 use App\Models\Pengguna;
+use App\Models\PilihanSoal;
+use App\Models\Soal;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\MembuatSesiUjian;
@@ -90,6 +92,70 @@ class PaketTerkunciTest extends TestCase
 
         $this->actingAs($this->guru)->get('/guru/paket/'.$this->paket->id)->assertInertia(
             fn (AssertableInertia $halaman) => $halaman->where('isiTersegel', true)
+        );
+    }
+
+    // Segel pernah tembus lewat layar Hasil, audit 9 Oktober 2026. Analisis
+    // butir di rekap menampilkan semua soal beserta kuncinya, jadi guru
+    // pembuat bisa membacanya sebelum ujian tanpa tercatat.
+    public function test_rekap_paket_tersegel_tidak_membuka_isinya(): void
+    {
+        $this->actingAs($this->guru)
+            ->get('/guru/hasil/'.$this->paket->id.'/rekap')
+            ->assertRedirect('/guru/hasil')
+            ->assertSessionHas('pesan', 'Paket ini masih disegel sampai ujiannya dimulai.');
+
+        $this->assertSame(1, LogAudit::where('aksi', 'lihat_paket_terkunci')->count());
+    }
+
+    public function test_koreksi_dan_unduh_paket_tersegel_ditolak(): void
+    {
+        $esai = Soal::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'mapel_id' => $this->mapel->id,
+            'jenis' => 'esai',
+            'teks' => 'Jelaskan cara mencari luas segitiga.',
+            'bobot' => 5,
+            'status' => 'aktif',
+            'pembuat_id' => $this->guru->id,
+        ]);
+        $this->paket->soal()->attach($esai->id, ['urutan' => 9, 'bobot' => 5]);
+
+        $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/koreksi/'.$esai->id)->assertRedirect('/guru/hasil');
+        $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/unduh')->assertRedirect('/guru/hasil');
+    }
+
+    // Kunci yang sudah diperiksa operator saat mengunci tidak boleh berubah
+    // diam diam sebelum ujian.
+    public function test_kunci_paket_tersegel_tidak_bisa_diubah_dari_hasil(): void
+    {
+        $soal = $this->soalPaket[0];
+        $salah = $this->pilihanSalah($soal);
+
+        $this->actingAs($this->guru)
+            ->post('/guru/hasil/'.$this->paket->id.'/perbaiki-kunci', ['soal_id' => $soal->id, 'pilihan_id' => [$salah]])
+            ->assertRedirect('/guru/hasil');
+
+        $this->assertFalse(PilihanSoal::find($salah)->benar);
+    }
+
+    public function test_daftar_hasil_menandai_paket_tersegel(): void
+    {
+        $this->actingAs($this->guru)->get('/guru/hasil')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('paket.0.tersegel', true)
+        );
+    }
+
+    public function test_rekap_terbuka_begitu_ujiannya_mulai(): void
+    {
+        $this->sesi->forceFill(['jadwal_mulai' => now()->subMinutes(5)])->save();
+
+        $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/rekap')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->component('Guru/RekapNilai')->has('butir', 3)
+        );
+
+        $this->actingAs($this->guru)->get('/guru/hasil')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('paket.0.tersegel', false)
         );
     }
 }

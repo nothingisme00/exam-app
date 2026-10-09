@@ -2572,3 +2572,27 @@ guru pengawasnya kembali bisa menekan Buka kembali sesuai aturan biasa.
 
 Tesnya di `tests/Feature/Pengawas/BukaSesiTest.php`,
 `tests/Feature/TutupSesiLewatTest.php`, dan `LinkPengawasTest`.
+
+## Perubahan 9 Oktober 2026: audit keamanan kedua
+
+Pemilik produk minta seluruh aplikasi diperiksa lagi sesudah perubahan hak
+operator. Pemeriksaannya membaca semua alamat, middleware, controller, mesin
+ujian di HP, dan service worker. Yang ditemukan dan diperbaiki dicatat di
+bawah per temuan. PRD bagian 12 ikut diperbarui.
+
+**1. Segel paket tembus lewat layar Hasil.** Daftar Hasil guru menampilkan
+semua paket terkunci, termasuk yang belum diujikan, dengan tombol Rekap nilai.
+Tab Analisis butir di sana menampilkan semua soal, pilihan, dan jawaban
+benarnya, tanpa tercatat. Koreksi esai menampilkan teks soal esai, dan
+Perbaiki kunci bisa mengubah kunci paket yang sudah diperiksa operator. Hal
+yang gampang rusak:
+
+1. **Semua alamat `/guru/hasil/{paket}/...` lewat `tolakKalauTersegel`** di
+   `Guru/HasilController`, sesudah `pastikanBolehAtasPaket`. Percobaannya
+   tercatat `lihat_paket_terkunci` seperti di layar paket. Alamat baru di
+   layar Hasil wajib ikut memanggilnya.
+2. **Daftar Hasil membawa `tersegel`** dari `SegelPaket::tersegelBanyak`, satu
+   query untuk semua paket. `Guru/Hasil.vue` menulis Disegel sampai ujian
+   dimulai dan tidak menggambar Rekap nilai maupun Rilis nilai.
+
+Tesnya di `tests/Feature/PaketTerkunciTest.php`.
