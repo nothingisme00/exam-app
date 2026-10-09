@@ -200,6 +200,17 @@ body {
        memakai tombol tombol-sekunder tombol-kecil, yang menghapus memakai
        tombol tombol-bahaya tombol-kecil. Jangan membuat gaya tautan lagi. */
 
+    /* Satu tindakan di lembar Bantu papan pantau: ubin ikon, nama tindakan,
+       lalu satu baris akibatnya, supaya pengawas tahu apa yang terjadi
+       sebelum menekan. Lebih besar dari tombol kecil karena dua baris. */
+    .pilihan-tindakan {
+        @apply flex min-h-16 w-full items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-base transition-colors duration-150 hover:border-merek-200 hover:bg-merek-50 motion-reduce:transition-none;
+    }
+
+    .ubin-tindakan {
+        @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-lg;
+    }
+
     .isian {
         @apply min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base transition-[border-color,box-shadow] duration-150 focus:border-merek-600 focus:ring-4 focus:ring-merek-100 focus:outline-none motion-reduce:transition-none;
     }

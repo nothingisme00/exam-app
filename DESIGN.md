@@ -428,10 +428,12 @@ Buatkan layar pantau ruangan untuk pengawas ujian. Dibuka di HP atau laptop.
 
 Bagian atas:
 - Nama sesi "UAS Ganjil Sesi 1 · Ruang 3" dan waktunya
-- Token ujian dalam ukuran SANGAT BESAR, angka enam digit, mudah dibaca dari
-  jarak dua meter sambil menulis di papan tulis
-- Tombol penyaring berangka: "Semua 30", "Terputus 1", "Belum masuk 1",
-  "Mengerjakan 27", "Selesai 1". Menekannya menyaring daftar
+- Token ujian enam digit yang selalu muat di HP 360 piksel, dengan tombol
+  "Perbesar" yang menampilkannya selebar layar, mudah dibaca dari jarak dua
+  meter sambil menulis di papan tulis
+- Empat kotak angka keadaan: "Terputus 1", "Belum masuk 1", "Mengerjakan 27",
+  "Selesai 1", 2x2 di HP. Menekannya menyaring daftar, menekan lagi kembali
+  ke semua. Terputus berwarna merah muda kalau isinya lebih dari nol
   (sejak 9 Oktober 2026, menggantikan baris ringkasan)
 
 Daftar peserta di bawahnya, 30 baris. Yang bermasalah otomatis berada di atas.
@@ -441,18 +443,20 @@ Setiap baris berisi:
   merah, "Belum masuk" abu, "Selesai" biru
 - Jumlah soal terjawab, tulis "32/40"
 - Tombol aksi HANYA pada baris yang membutuhkannya. Baris terputus langsung
-  menampilkan "Izinkan masuk ulang", "Kumpulkan sekarang", dan "Buka kembali".
-  Baris lain yang bisa ditolong hanya punya satu tombol kecil "Bantu" di
-  samping nama, yang membuka ketiganya (keputusan 9 Oktober 2026). Baris
-  selesai tidak punya tombol apapun bagi pengawas.
+  menampilkan "Izinkan masuk ulang" dan tombol tiga titik, baris tidak hadir
+  langsung menampilkan "Tandai hadir". Baris lain yang bisa ditolong
+  seluruhnya bisa diketuk dan membuka lembar Bantu dari bawah layar HP, berisi
+  "Izinkan masuk ulang", "Kumpulkan sekarang", dan "Buka kembali", masing
+  masing dengan satu baris akibatnya (keputusan 9 Oktober 2026). Jangan ada
+  tombol kecil di samping nama, karena menghimpit nama di HP.
 
 Sertakan juga dialog "Buka kembali ujian" yang muncul saat pengawas menekan
 tombolnya, berisi:
 - Nama siswa
-- Pilihan alasan berupa daftar: perangkat rusak, listrik padam, jaringan
+- Pilihan alasan berupa tombol pil: perangkat rusak, listrik padam, jaringan
   bermasalah, salah tekan kumpulkan, lainnya
 - Kotak catatan yang wajib diisi kalau memilih lainnya
-- Isian tambahan waktu dalam menit, maksimal 30
+- Tambahan waktu berupa tombol pil 5, 10, 15, 30 menit, maksimal 30
 - Peringatan kecil "Tercatat atas nama Anda."
 - Tombol "Buka kembali ujian" dan "Batal"
 

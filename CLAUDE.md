@@ -2324,20 +2324,28 @@ hurufnya.
 ## Perubahan 9 Oktober 2026: layar pengawas ringkas dan daftar hadir
 
 Pemilik produk minta layar pengawas sederhana, setiap tombolnya bisa dipakai,
-dan tanpa kalimat panjang. Aturan wewenang tidak berubah, yang berubah tampilan
-dan kalimatnya. PRD 11.4 sudah diperbarui. Tidak ada migrasi.
+dan tanpa kalimat panjang. Di hari yang sama papan pantau satu ruang
+dirancang ulang untuk HP 360 piksel, karena siswa pertama baru muncul sekitar
+570 piksel dari atas: token mono terpotong, Cetak daftar hadir menebalkan
+bilah atas yang menempel, pil penyaring terlipat empat baris, dan tombol Bantu
+di samping nama menghimpit nama jadi dua baris. Pemilik produk memilih
+rancangan ulang itu sebagai dasar saat kedua pekerjaan digabung. Aturan
+wewenang tidak berubah. PRD 11.4 sudah diperbarui. Tidak ada migrasi.
 
-**Baris Terputus langsung bertombol, baris lain lewat Bantu,** pilihan pemilik
-produk dari tiga pratinjau. Dulu tiap siswa yang mengerjakan membawa tiga
-tombol, jadi ruang 30 siswa berisi 90 tombol. Siswa tidak hadir tetap langsung
-bertombol Tandai hadir. Hal yang gampang rusak di `Komponen/BarisPeserta.vue`:
+Isi papan pantau dari atas: kartu token dengan tombol Perbesar ke layar penuh
+dan tombol Cetak daftar hadir, empat kotak angka keadaan yang sekaligus
+penyaring (2×2 di HP, sejajar mulai `md`, satu kolom di kolom kiri mulai
+`xl`), lalu daftar siswa. Mulai 1280 piksel token, penyaring, dan Tutup sesi
+menempel di kolom kiri.
 
-1. **Tombol pertolongan dibaca dari keadaan tiap penyegaran,** lewat
-   `tampilPertolongan`, bukan disalin sekali. Siswa yang tersambung lagi
-   kembali tenang. Bantu yang dibuka pengawas tetap terbuka sesudah
-   penyegaran 30 detik karena barisnya ber-`key` id. Membuka panel Buka
-   kembali ikut membuka Bantu, supaya isian alasan tidak hilang kalau siswanya
-   tersambung lagi di tengah pengisian.
+**Baris Terputus dan Tidak hadir langsung bertombol, baris lain lewat lembar
+Bantu.** Dulu tiap siswa yang mengerjakan membawa tiga tombol, jadi ruang 30
+siswa berisi 90 tombol. Hal yang gampang rusak di `Komponen/BarisPeserta.vue`:
+
+1. **Tombol dibaca dari keadaan tiap penyegaran,** lewat `tindakanLangsung`
+   dan `adaLembar`, bukan disalin sekali. Siswa yang tersambung lagi kembali
+   tenang. Baris tanpa tombol langsung seluruhnya satu tombol yang membuka
+   lembar Bantu. Jangan menaruh tombol kecil di samping nama lagi.
 2. **Tombol yang ditolak server atau tidak berguna tidak digambar.** Izinkan
    masuk ulang dan Tandai hadir tidak ada di sesi yang ditutup, karena siswa
    tidak bisa masuk ke sesi yang tidak `berjalan`. Kumpulkan mengikuti
@@ -2347,18 +2355,38 @@ bertombol Tandai hadir. Hal yang gampang rusak di `Komponen/BarisPeserta.vue`:
    dipakai `bolehBukaKembali`. Jangan menulis ulang aturan itu di layar.
 3. **Angka 38 dari 40 tetap ada di konfirmasi Kumpulkan,** karena pengawas
    wajib mencocokkannya dengan siswanya dulu.
+4. **Lembar Bantu memakai `KartuPopup` dengan prop `lembar`,** yang menempel
+   di bawah layar HP dan kembali ke tengah mulai 640 piksel. Tombolnya
+   menutup lembar dulu sebelum `tanya`, supaya tidak ada dua kartu bertumpuk.
+5. **Susunan baris diukur dari lebar barisnya lewat `@container`, bukan
+   lebar layar,** karena papan pantau menaruh daftar di kolom kanan sedangkan
+   Cari peserta dan Semua siswa hari ini selebar halaman. Mulai baris 768
+   piksel (`@3xl`) keempat bagiannya berjajar seperti tabel. Chrome lama tanpa
+   container query tetap mendapat susunan HP.
+6. **Tambahan menit buka kembali berupa pil 5, 10, 15, dan 30,** dibatasi
+   `batasTambahanMenit`. Kalau batasnya bukan salah satu angka itu, batasnya
+   ikut jadi pil.
+7. **`diam_menit` hanya terisi untuk siswa yang terputus,** dibaca dari kabar
+   terakhir yang sama dengan penentu keadaan terputus di `KeadaanPeserta`.
 
-**Empat kotak angka besar diganti tombol penyaring berangka**
+Hal yang gampang rusak di `Pages/Pengawas/PapanPantau.vue`:
+
+1. **Token memakai Inter `tabular-nums`, bukan `font-mono`.** Mono
+   `text-6xl` selebar 330 piksel, dan angka terakhirnya terpotong di HP.
+2. **Pembungkus kolom kiri bernilai `contents` di bawah `xl`,** supaya
+   `order` menaruh Tutup sesi di paling bawah halaman HP tanpa digambar dua
+   kali.
+3. **Kembali lewat celah `aksi` hanya untuk yang bukan pengawas,** karena
+   PRD 11.4 menyebut pengawas dari link satu halaman, dan celah itu menebalkan
+   bilah atas yang menempel di HP pengawas.
+
+**`HariIni.vue` tetap memakai tombol penyaring berangka**
 `Komponen/SaringKeadaan.vue`, pola yang sama dengan tombol keadaan Setoran
-soal, di papan pantau dan Semua siswa hari ini. Keempatnya selalu tampil
-walaupun nol supaya letaknya tidak melompat. Di `HariIni.vue` angkanya
-dihitung **sebelum** saringan keadaan, kalau tidak memilih Terputus membuat
-angka tombol lain jadi nol. Pilihan ruang di halaman itu jadi kotak pilihan
-di samping kotak cari, karena dua kelompok pil bertumpuk terbaca satu
-kelompok.
-
-Tombol Kembali di papan pantau disembunyikan untuk peran `pengawas`, karena
-PRD 11.4 menyebut pengawas dari link satu halaman.
+soal. Keempatnya selalu tampil walaupun nol supaya letaknya tidak melompat,
+dan angkanya dihitung **sebelum** saringan keadaan, kalau tidak memilih
+Terputus membuat angka tombol lain jadi nol. Pilihan ruang di halaman itu
+jadi kotak pilihan di samping kotak cari, karena dua kelompok pil bertumpuk
+terbaca satu kelompok.
 
 **Cetak daftar hadir** atas permintaan pemilik produk di hari yang sama:
 

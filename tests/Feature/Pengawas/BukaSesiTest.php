@@ -77,6 +77,7 @@ class BukaSesiTest extends TestCase
 
         $this->actingAs($this->guru)->get('/pengawas/sesi/'.$this->sesi->id)->assertInertia(
             fn (AssertableInertia $halaman) => $halaman->component('Pengawas/PapanPantau')
+                ->where('sesi.jam_mulai', $this->sesi->jadwal_mulai->format('H:i'))
         );
 
         $this->actingAs($lain)->get('/pengawas/sesi/'.$this->sesi->id)->assertForbidden();
