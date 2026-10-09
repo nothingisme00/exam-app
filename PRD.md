@@ -564,7 +564,7 @@ Saat menekan mulai, server menerbitkan `token_sesi` dan perangkat mengirimkannya
 
 `jawaban` berisi jawaban siswa itu sendiri yang sudah tersimpan di server, kosong saat mulai pertama kali. Isinya dipakai perangkat baru untuk melanjutkan, termasuk nomor versinya. Kalau perangkat baru mulai lagi dari versi satu, server akan mengabaikan setiap jawaban yang diganti di sana karena dianggap kalah baru. Skor tiap jawaban tidak pernah ikut karena membocorkan benar atau salahnya.
 
-Tiga hal yang mengikat bentuk ini. Tidak ada penanda jawaban benar di manapun, termasuk tidak ada urutan yang bisa dipakai menebak. Urutan soal dan pilihan sudah diacak di server sehingga perangkat tidak perlu tahu aturan pengacakan. Nomor id pilihan tetap nomor aslinya supaya jawaban yang dikirim balik bisa diperiksa keabsahannya.
+Tiga hal yang mengikat bentuk ini. Tidak ada penanda jawaban benar di manapun, termasuk tidak ada urutan yang bisa dipakai menebak. Urutan soal dan pilihan sudah diacak di server sehingga perangkat tidak perlu tahu aturan pengacakan. Nomor id pilihan tetap nomor aslinya supaya jawaban yang dikirim balik bisa diperiksa keabsahannya, dan karena itu pilihan disimpan ke database dalam urutan acak. Kalau nomornya berurutan sesuai tulisan guru, mengurutkan nomor itu mengembalikan urutan asli, dan kunci ketahuan kalau guru terbiasa menaruh jawaban benar di A (keputusan audit 9 Oktober 2026).
 
 Responsnya dikompres gzip.
 
@@ -679,7 +679,7 @@ Satu kalimat mengikat seluruh rancangan keamanan: **semua keputusan yang menentu
 | Ancaman | Penangkal |
 | --- | --- |
 | Soal bocor sebelum ujian, hampir selalu oleh orang dalam | Paket terkunci tidak bisa dibaca siapapun termasuk pembuatnya sampai waktu mulai, termasuk lewat rekap nilai, analisis butir, dan koreksi esai di layar Hasil guru. Kuncinya juga tidak bisa diubah dari layar itu sebelum ujian. Setiap percobaan melihat tercatat |
-| Siswa melihat kunci di penyimpanan browser | Kunci tidak pernah dikirim ke perangkat. Urutan pilihan wajib teracak agar tidak membocorkan pola |
+| Siswa melihat kunci di penyimpanan browser | Kunci tidak pernah dikirim ke perangkat. Urutan pilihan wajib teracak agar tidak membocorkan pola, dan nomor pilihan yang ikut terkirim juga tidak berurutan sesuai tulisan guru |
 | Satu akun dikerjakan dua orang | Token ruangan dari pengawas, satu sesi aktif per akun, percobaan masuk kedua langsung muncul di layar pengawas |
 | Siswa membuka aplikasi lain di HP | Dicatat sebagai jumlah keluar halaman lalu ditampilkan di papan pantau dan rekap nilai. Tidak ada hukuman otomatis karena telepon masuk dan layar yang mati sendiri memicu kejadian yang sama |
 | Siswa yang mengerjakan dari rumah dibantu orang lain, membuka buku, atau memakai HP kedua | Tidak ada penangkal, diterima dengan sadar oleh pemilik produk. Izinnya hanya dari operator sesudah pengawas menghapus centangnya, dan nilainya bertanda Dari rumah |

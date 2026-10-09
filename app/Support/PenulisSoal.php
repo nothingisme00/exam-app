@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Soal;
+use Random\Randomizer;
 
 // Satu tempat menulis soal beserta pilihannya, dipakai baik oleh guru yang
 // mengetik satu soal maupun oleh impor template. Dua jalur input yang setara
@@ -43,7 +44,7 @@ class PenulisSoal
     {
         $kunci = array_map('intval', $kunci);
         $tetap = array_map('intval', $tetap);
-        $urutan = 0;
+        $baris = [];
 
         foreach ($pilihan as $nomor => $teks) {
             $teks = trim((string) $teks);
@@ -52,14 +53,20 @@ class PenulisSoal
                 continue;
             }
 
-            $soal->pilihan()->create([
-                'urutan' => $urutan,
+            $baris[] = [
+                'urutan' => count($baris),
                 'teks' => $teks,
                 'benar' => in_array((int) $nomor, $kunci, true),
                 'tetap' => in_array((int) $nomor, $tetap, true),
-            ]);
+            ];
+        }
 
-            $urutan++;
+        // Disimpan dalam urutan acak. Nomor barisnya ikut terkirim ke HP siswa,
+        // dan kalau berurutan sesuai tulisan guru, siswa yang membuka alat
+        // pengembang bisa tahu mana pilihan A asli. Huruf A sampai E tetap dari
+        // kolom urutan. Audit 9 Oktober 2026.
+        foreach ((new Randomizer)->shuffleArray($baris) as $satu) {
+            $soal->pilihan()->create($satu);
         }
     }
 }

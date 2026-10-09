@@ -2653,3 +2653,26 @@ sandinya atau operator menekan Kata sandi baru. Hal yang gampang rusak:
    masuk berikutnya, jadi perangkat lain akun itu keluar sekali. Itu wajar.
 
 Tesnya di `tests/Feature/SesiSesudahGantiKataSandiTest.php`.
+
+**4. Nomor pilihan membocorkan urutan tulisan guru.** Nomor baris pilihan ikut
+terkirim ke HP siswa, dan dulu berurutan sesuai urutan guru menulisnya. Siswa
+yang membuka alat pengembang bisa mengurutkannya lalu tahu mana pilihan A asli,
+jadi kunci ketahuan kalau guru terbiasa menaruh jawaban benar di A karena tahu
+pilihan selalu diacak. Ini melanggar aturan 1 tentang penanda tersembunyi. Hal
+yang gampang rusak:
+
+1. **`PenulisSoal::tulisPilihan` menyimpan pilihan dalam urutan acak** lewat
+   `Random\Randomizer`. Huruf A sampai E tetap dari kolom `urutan`. Jangan
+   pernah mengurutkan pilihan lewat nomor baris, termasuk lewat relasi
+   `pilihan` tanpa `orderBy('urutan')` atau `sortBy('urutan')`, karena relasi
+   itu tidak berurutan.
+2. **Migrasi `2026_10_09_000200_acak_nomor_pilihan_soal` menyusul pilihan
+   lama,** hanya untuk soal yang belum diunduh siswa manapun. HP yang sudah
+   memegang paket mengirim jawaban dengan nomor lama, dan server membuang
+   nomor yang tidak dikenal sebagai pilihan palsu. Jalankan di luar jam ujian.
+   Turunnya sengaja kosong.
+3. **Tesnya menghitung dua puluh soal** karena pengacakannya sungguhan.
+   Peluang lebih dari lima yang kebetulan tetap berurutan jauh di bawah satu
+   per sejuta.
+
+Tesnya di `tests/Feature/Guru/NomorPilihanTest.php`.
