@@ -3044,6 +3044,11 @@
                     "state": "passed"
                 },
                 {
+                    "name": "test_pengawas_yang_menutup_ruangnya_diantar_ke_halaman_selesai",
+                    "fullName": "Tests\\Feature\\Pengawas\\LinkPengawasTest::test_pengawas_yang_menutup_ruangnya_diantar_ke_halaman_selesai",
+                    "state": "passed"
+                },
+                {
                     "name": "test_operator_yang_membuka_link_tidak_mengklaimnya",
                     "fullName": "Tests\\Feature\\Pengawas\\LinkPengawasTest::test_operator_yang_membuka_link_tidak_mengklaimnya",
                     "state": "passed"
