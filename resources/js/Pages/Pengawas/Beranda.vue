@@ -7,6 +7,7 @@ import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { muatUlang, segarBerkala } from '../../segar.js'
+import { tanya } from '../../tanya.js'
 
 // Operator melihat semua ruang hari ini beserta angka keadaannya. Guru dan
 // pengawas hanya melihat sesi yang dia awasi.
@@ -23,6 +24,14 @@ const kata = ref('')
 
 function cari() {
     router.get('/pengawas/peserta', { cari: kata.value })
+}
+
+// Operator membuka dari kantor tanpa daftar hadir, misalnya pengawasnya belum
+// datang. Hak operator sejak 9 Oktober 2026.
+async function bukaLangsung(satu) {
+    if (await tanya('Buka ' + satu.ruangan + ' tanpa daftar hadir? Semua ' + satu.jumlah_peserta + ' siswa dianggap hadir.', { tombol: 'Buka sesi' })) {
+        router.post('/pengawas/sesi/' + satu.id + '/buka', {}, { preserveScroll: true })
+    }
 }
 
 const LENCANA = {
@@ -112,6 +121,9 @@ onUnmounted(() => hentikan?.())
                             {{ satu.ruangan }} · {{ satu.mulai }} sampai {{ satu.selesai }} ·
                             {{ satu.jumlah_peserta }} peserta
                         </p>
+                        <p v-if="satu.token" class="mt-1 text-base">
+                            Token <span class="font-semibold tabular-nums">{{ satu.token }}</span>
+                        </p>
                         <p v-if="bisaCari && angka(satu.ringkasan).length" class="mt-1 text-base">
                             <template v-for="(isi, urut) in angka(satu.ringkasan)" :key="isi.nama">
                                 <span v-if="urut > 0" class="text-slate-400"> · </span>
@@ -120,9 +132,15 @@ onUnmounted(() => hentikan?.())
                         </p>
                     </div>
 
-                    <!-- Membuka sesi selalu lewat daftar hadir di papan pantau. -->
+                    <!-- Pengawas membuka lewat daftar hadir di papan pantau.
+                         Operator juga boleh membuka langsung dari sini. -->
                     <div class="mt-3 flex flex-wrap gap-2 sm:mt-0 sm:shrink-0">
+                        <template v-if="bisaCari && satu.status === 'terjadwal'">
+                            <button type="button" class="tombol tombol-utama tombol-kecil" @click="bukaLangsung(satu)">Buka sesi</button>
+                            <Link :href="'/pengawas/sesi/' + satu.id" class="tombol tombol-sekunder tombol-kecil">Daftar hadir</Link>
+                        </template>
                         <Link
+                            v-else
                             :href="'/pengawas/sesi/' + satu.id"
                             class="tombol tombol-kecil"
                             :class="satu.status === 'ditutup' ? 'tombol-sekunder' : 'tombol-utama'"

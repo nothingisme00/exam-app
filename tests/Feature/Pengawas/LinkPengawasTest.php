@@ -195,6 +195,32 @@ class LinkPengawasTest extends TestCase
         $this->actingAs($pengawas)->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')->assertForbidden();
     }
 
+    // Operator membuka lagi ruang yang jamnya sudah lewat, lalu mengirim link
+    // baru. Pengawasnya memegang ruang itu sejam sejak dibuka lagi. Dulu link
+    // itu langsung ditolak sebagai sudah selesai.
+    public function test_link_ruang_yang_dibuka_lagi_berlaku_sejam_sejak_dibuka(): void
+    {
+        $this->sesi->forceFill([
+            'jadwal_mulai' => now()->subHours(8),
+            'jadwal_selesai' => now()->subHours(7),
+            'token_dibuka_pada' => now(),
+        ])->save();
+        $kunci = $this->pasangLink();
+
+        $this->get($this->alamat($kunci))->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('keadaan', 'isi_nama')
+        );
+
+        $this->klaim($kunci, 'Pak Andi')->assertRedirect('/pengawas/sesi/'.$this->sesi->id);
+        $pengawas = Auth::user();
+
+        $this->actingAs($pengawas)->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')->assertOk();
+
+        $this->travel(61)->minutes();
+
+        $this->actingAs($pengawas)->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')->assertForbidden();
+    }
+
     public function test_link_belum_bisa_dibuka_jauh_sebelum_jam_tugas(): void
     {
         $this->sesi->forceFill([

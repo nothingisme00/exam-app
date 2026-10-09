@@ -389,7 +389,7 @@ CREATE TABLE buka_kembali (
     oleh_id            bigint REFERENCES pengguna (id) ON DELETE SET NULL,
     alasan             varchar(30) NOT NULL,
     catatan            text,
-    tambahan_menit     smallint NOT NULL CHECK (tambahan_menit BETWEEN 1 AND 120),
+    tambahan_menit     smallint NOT NULL CHECK (tambahan_menit BETWEEN 1 AND 480),  -- sisa waktu saat HP terakhir mengirim
     jawaban_beku       jsonb NOT NULL,   -- salinan jawaban sebelum dibuka, untuk sengketa
     waktu_selesai_lama timestamptz,
     created_at         timestamptz NOT NULL DEFAULT now()

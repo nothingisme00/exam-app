@@ -246,6 +246,11 @@ Panitia menempatkan peserta secara massal, misalnya ambil 20 siswa pertama kelas
 
 Pengawas membuka sesi lewat daftar hadir. Semua nama sudah tercentang, pengawas menghapus centang yang tidak ada di ruangan, lalu sistem menerbitkan token enam digit. Daftar itu diisi sekali bersama terbitnya token. Siswa yang terlambat, atau yang ditambahkan operator sesudah sesi dibuka, ditandai hadir satu per satu dari papan pantau.
 
+**Hak operator membuka dan menutup ruang** (keputusan pemilik produk 9 Oktober 2026). Pengawas tetap bisa membuka dan menutup ruangnya seperti biasa. Operator mendapat dua hak tambahan:
+
+1. **Membuka langsung tanpa daftar hadir**, dari beranda Pengawasan, misalnya pengawas Ruang 3 belum datang pukul 07.30. Semua siswanya dianggap hadir. Yang diterima dengan sadar: ruang itu kehilangan bukti hadir, jadi teman di rumah yang menerima foto token bisa ikut masuk. Pengawas yang masih mencentang saat operator membuka diberi tahu centangnya tidak dipakai.
+2. **Membuka lagi ruang yang sudah ditutup**, dari papan pantau ruang itu. Contohnya Ruang 3 ditutup pukul 09.30, HP Budi mati dan dia baru datang ke meja operator pukul 09.45. Operator menekan Buka lagi, token baru terbit, Budi dibuka kembali lalu lanjut. Daftar hadir yang lama tetap dipakai, jadi siswa yang tidak dicentang tetap tidak bisa masuk. Kalau jam ruangnya sudah selesai, link pengawas ruang itu berlaku lagi sejam sejak dibuka lagi, lebih lama kalau ada siswa yang waktunya masih berjalan. Pengawas tidak punya tombol ini, sama dengan buka kembali sesudah ruang ditutup di bagian 7.6. Sesudah jam selesai ruang, yang tertolong hanya siswa yang sudah pernah mulai, karena jam ruang tetap menahan siswa yang belum mulai. Untuk mereka tetap jadwal susulan.
+
 **Waktu siswa terlambat**, keputusan pemilik produk 4 Oktober 2026. Siswa yang hadir sejak sesi dibuka selalu mendapat durasi penuh, walaupun mulainya terlambat karena HP bermasalah. Siswa yang datang terlambat dipilihkan pengawas saat ditandai hadir, lewat dua tombol menit misalnya 60 menit sampai jam selesai sesi atau 90 menit penuh. Dua tombol itu hanya muncul kalau durasi penuhnya memang melewati jam sesi. Jam selesai sesi hanya menahan siswa yang belum mulai. Siswa yang sudah mulai tetap bisa mengirim jawaban dan mengumpulkan sampai waktunya sendiri habis, walaupun jam sesi sudah lewat.
 
 **Mengerjakan dari rumah** (keputusan pemilik produk 5 Oktober 2026, alurnya direvisi sore hari yang sama). Yang pertama tahu kursi seorang siswa kosong adalah pengawas ruangnya, bukan operator. Laporannya cukup centang yang dihapus di daftar hadir, tanpa tombol tambahan. Di layar Pengawasan operator lalu muncul pita kuning satu baris, misalnya "1 siswa tidak hadir di ruangnya hari ini", dengan tombol Lihat yang membuka Semua siswa hari ini tersaring ke siswa tidak hadir. Operator memastikan siswa itu memang sakit, lalu menekan Izinkan dari rumah di barisnya. Pengawas yang menekan tombol itu sendiri sudah ditawarkan dan tidak dipilih, karena pengawas tidak tahu siswa itu sakit atau membolos.
@@ -278,11 +283,15 @@ Wajib ada, karena tanpanya satu perangkat rusak berarti satu siswa kehilangan uj
 
 Pengawas tidak boleh membuka ujian yang sudah dikumpulkan. Pemisahan ini murah dibuat tetapi menutup celah terbesarnya, karena pengawas adalah orang yang paling dekat dengan siswa dan paling mudah ditekan untuk berbaik hati.
 
-**Wajib diisi sebelum tombol jalan:** alasan dipilih dari daftar tetap (perangkat rusak, listrik padam, jaringan bermasalah, salah tekan kumpulkan, lainnya dengan catatan wajib), dan tambahan waktu dalam menit yang tidak boleh kosong. Operator menetapkan batas maksimal sekali di awal, misalnya 30 menit.
+**Wajib diisi sebelum tombol jalan:** alasan dipilih dari daftar tetap (perangkat rusak, listrik padam, jaringan bermasalah, salah tekan kumpulkan, lainnya dengan catatan wajib).
 
-**Yang dicatat sistem:** siapa yang menekan, kapan persisnya, alasan, tambahan menit, dan salinan beku seluruh jawaban siswa pada detik sebelum dibuka. Salinan beku itu yang membuat sengketa bisa diselesaikan.
+**Waktu yang diberikan** (keputusan pemilik produk 9 Oktober 2026, menggantikan pilihan tambahan menit oleh pengawas). Siswa mendapat lagi sisa waktunya saat HP-nya terakhir mengirim jawaban, dihitung dari jam tombol ditekan. HP Budi mati pukul 08.50, waktunya habis 09.00, pengawas membuka pukul 09.05, jadi Budi lanjut sampai 09.15. Siswa yang salah tekan kumpulkan dengan sisa 20 menit mendapat 20 menit lagi. Paling sedikit satu menit. Dulu menit pilihan pengawas ditambahkan ke jam habis yang lama, jadi siswa yang dibuka lima menit sesudah waktunya habis kehilangan lima menit itu.
 
-**Di sisi teknis:** status kembali ke `mengerjakan`, `waktu_selesai` dimundurkan sesuai tambahan menit, dan `token_sesi` baru diterbitkan. Token baru wajib supaya perangkat lama yang mungkin masih terbuka di tempat lain tidak ikut hidup kembali.
+**Hanya untuk siswa yang selesai atau terputus.** Siswa yang HP-nya masih mengirim cukup memakai izinkan masuk ulang. Dulu tombol ini dipakai untuk menambah waktu siswa yang masih mengerjakan, dan HP-nya terputus diam diam tanpa jamnya ikut bertambah.
+
+**Yang dicatat sistem:** siapa yang menekan, kapan persisnya, alasan, menit yang diberikan, dan salinan beku seluruh jawaban siswa pada detik sebelum dibuka. Salinan beku itu yang membuat sengketa bisa diselesaikan.
+
+**Di sisi teknis:** status kembali ke `mengerjakan`, `waktu_selesai` jadi jam sekarang ditambah sisa waktu tadi, dan `token_sesi` baru diterbitkan. Token baru wajib supaya perangkat lama yang mungkin masih terbuka di tempat lain tidak ikut hidup kembali.
 
 **Batas.** Lebih dari dua kali dalam satu ujian, sistem menolak dan meminta persetujuan operator. Siswa yang ujiannya pernah dibuka kembali diberi penanda kecil di rekap nilai. Kalau nilai sudah dirilis lalu ujian dibuka kembali, nilai lama tidak ditimpa melainkan disimpan, dan nilai baru tercatat sebagai revisi dengan tanggalnya.
 
@@ -303,7 +312,7 @@ Berbeda dengan buka kembali, tombol ini tidak pernah menguntungkan siswa, dan sa
 
 **Tutup sesi mengumpulkan yang tertahan.** Siswa yang perangkatnya mati saat waktunya habis tidak bisa mengumpulkan sendiri lagi, dan tanpa aturan ini dia tertahan tanpa nilai selamanya. Saat sesi ditutup, setiap siswa yang masih mengerjakan dan waktunya sudah lewat lebih dari satu menit ikut dikumpulkan dan dinilai. Satu menit itu kelonggaran yang sama dengan bagian 9.2, supaya kiriman terakhir yang masih di jalan tidak didahului. Siswa yang masih punya sisa waktu, misalnya karena dibuka kembali, dibiarkan lanjut.
 
-**Sesi yang lupa ditutup ditutup sendiri** (keputusan pemilik produk 5 Oktober 2026). Sejam sesudah akhir tugas ruang itu lewat, yaitu jam selesai sesi atau waktu siswa terakhirnya kalau ada yang melewati jam sesi, sesi yang masih berjalan ditutup dengan aturan yang sama persis dengan tombol Tutup sesi. Jeda sejam memberi pengawas kesempatan menekan buka kembali, karena sesudah sesi ditutup wewenang itu tinggal milik operator. Sesi yang tidak pernah dibuka tidak disentuh. Tanpa ini siswa yang perangkatnya mati tertahan tanpa nilai selamanya kalau pengawas lupa, dan sesinya tidak terlihat lagi di beranda papan pantau begitu harinya lewat. Operator tetap bisa membuka papan pantau sesi manapun dari halaman rinci sesi.
+**Sesi yang lupa ditutup ditutup sendiri** (keputusan pemilik produk 5 Oktober 2026). Sejam sesudah akhir tugas ruang itu lewat, yaitu jam selesai sesi atau waktu siswa terakhirnya kalau ada yang melewati jam sesi, sesi yang masih berjalan ditutup dengan aturan yang sama persis dengan tombol Tutup sesi. Jeda sejam memberi pengawas kesempatan menekan buka kembali, karena sesudah sesi ditutup wewenang itu tinggal milik operator. Sesi yang tidak pernah dibuka tidak disentuh. Tanpa ini siswa yang perangkatnya mati tertahan tanpa nilai selamanya kalau pengawas lupa, dan sesinya tidak terlihat lagi di beranda papan pantau begitu harinya lewat. Operator tetap bisa membuka papan pantau sesi manapun dari halaman rinci sesi. Ruang yang dibuka lagi operator sesudah jam sesi dipegang pengawasnya sejam sejak dibuka lagi, lalu mendapat jeda sejam yang sama sebelum ditutup sendiri.
 
 ### 7.7 Jenis soal dan penilaian
 
@@ -513,7 +522,7 @@ Hanya tujuh alamat. Semuanya untuk mesin ujian dan pengawas.
 | `POST /api/ujian/kumpulkan` | Menerima sisa perubahan, menutup pengerjaan, menghitung skor pilihan ganda. Wajib idempoten |
 | `GET /api/pengawas/sesi/{id}/pantau` | Papan pantau ruangan. Satu query agregat, dipanggil tiap 30 detik |
 | `POST /api/pengawas/peserta/{id}/izinkan-masuk-ulang` | Mengosongkan token sesi dan menandai hadir sehingga perangkat yang dipegang siswa boleh mulai. Dipakai juga sebagai Tandai hadir untuk siswa yang terlambat, beserta pilihan pengawas antara waktu sampai jam sesi atau penuh |
-| `POST /api/pengawas/peserta/{id}/buka-kembali` | Menerima alasan dan tambahan menit |
+| `POST /api/pengawas/peserta/{id}/buka-kembali` | Menerima alasan. Menitnya dihitung server dari sisa waktu saat HP terakhir mengirim |
 | `POST /api/pengawas/peserta/{id}/kumpulkan` | Mengumpulkan atas nama siswa dan menilai jawaban yang sudah tersimpan di server. Wajib idempoten |
 
 Gambar soal tidak butuh alamat API. Gambar disajikan sebagai berkas biasa dengan nama acak yang tidak bisa ditebak.
@@ -641,7 +650,7 @@ Siswa yang diizinkan mengerjakan dari rumah berlencana Dari rumah. Baris yang ha
 
 Operator punya satu halaman tambahan untuk mencari siswa lewat nama atau NISN di semua ruang, dengan baris dan tombol yang sama. Siswa yang datang ke meja panitia tidak perlu ditanya duduk di ruang mana. Halaman ini dan seluruh tombolnya tidak ikut terkunci ketika masa berlangganan sekolah habis.
 
-Beranda pengawasan operator hanya berisi ruang yang ujian hari ini, semua ruang, dan tiap ruang langsung menyebut berapa siswanya terputus, belum masuk, mengerjakan, dan selesai. Dari sana operator membuka papan gabungan berisi semua siswa hari ini dari semua ruang, dengan baris dan tombol yang sama, penyaring per ruang, dan kotak cari. Keduanya menyegar sendiri tiap 30 detik. Pengawas tetap hanya melihat ruangnya sendiri. Siswa di ruang yang belum dibuka disebut belum masuk, bukan tidak hadir, karena daftar hadirnya belum diisi.
+Beranda pengawasan operator hanya berisi ruang yang ujian hari ini, semua ruang, dan tiap ruang langsung menyebut berapa siswanya terputus, belum masuk, mengerjakan, dan selesai. Dari sana operator membuka papan gabungan berisi semua siswa hari ini dari semua ruang, dengan baris dan tombol yang sama, penyaring per ruang, dan kotak cari. Keduanya menyegar sendiri tiap 30 detik. Pengawas tetap hanya melihat ruangnya sendiri. Siswa di ruang yang belum dibuka disebut belum masuk, bukan tidak hadir, karena daftar hadirnya belum diisi. Ruang yang belum dibuka punya tombol Buka sesi untuk membuka langsung tanpa daftar hadir, dan tombol Daftar hadir ke papan pantau. Ruang yang sedang berjalan menyebut tokennya. Ruang yang sudah ditutup bisa dibuka lagi dari papan pantaunya, lihat bagian 7.4.
 
 ### 11.5 Layar guru
 
@@ -818,4 +827,5 @@ Nama guru, mata pelajaran, dan kelas tidak ditulis di template. Itu data satu be
 - [ ] Satu guru menyiapkan 50 soal sungguhan lengkap dengan gambar sebagai data uji
 - [ ] Pendaftaran VPS dan domain. Jenis VPS sudah diputuskan di bagian 5.2, tinggal memilih penyedia yang memenuhi tiga syaratnya
 - [ ] Uji beban 2.500 perangkat di server sebelum sekolah pertama masuk, lihat README bagian Uji beban
-- [ ] Batas maksimal tambahan waktu pada tombol buka kembali, usulan 30 menit
+- [x] ~~Batas maksimal tambahan waktu pada tombol buka kembali, usulan 30 menit~~. Diputuskan 9 Oktober 2026 tanpa pilihan menit, lihat bagian 7.6
+- [ ] Buka kembali sesudah ruang ditutup. Siswanya tidak bisa masuk karena token ruang sudah dihapus, dan tertahan mengerjakan sampai operator menekan kumpulkan sekarang

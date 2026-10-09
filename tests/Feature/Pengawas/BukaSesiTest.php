@@ -96,4 +96,74 @@ class BukaSesiTest extends TestCase
         $this->assertSame('ditutup', $this->sesi->status);
         $this->assertNull($this->sesi->token);
     }
+
+    // Hak operator 9 Oktober 2026: HP Budi mati, dia baru datang sesudah
+    // ruangnya ditutup, dan tanpa ruang yang berjalan dia tidak bisa masuk
+    // walaupun sudah dibuka kembali.
+    public function test_operator_membuka_lagi_sesi_yang_ditutup_dengan_daftar_hadir_lama(): void
+    {
+        $this->actingAs($this->guru)->post('/pengawas/sesi/'.$this->sesi->id.'/buka', ['tidak_hadir' => [$this->peserta->id]]);
+        $this->actingAs($this->guru)->post('/pengawas/sesi/'.$this->sesi->id.'/tutup');
+
+        $this->actingAs($this->buatAkun(Peran::Operator, 'operator'))
+            ->post('/pengawas/sesi/'.$this->sesi->id.'/buka')
+            ->assertSessionHas('berhasil', 'Sesi dibuka lagi. Tulis token barunya di papan tulis.');
+
+        $this->sesi->refresh();
+
+        $this->assertSame('berjalan', $this->sesi->status);
+        $this->assertMatchesRegularExpression('/^\d{6}$/', $this->sesi->token);
+        $this->assertFalse($this->peserta->fresh()->hadir, 'Siswa yang tidak datang tetap tidak bisa masuk lewat token baru.');
+    }
+
+    public function test_pengawas_tidak_bisa_membuka_lagi_sesi_yang_ditutup(): void
+    {
+        $this->sesi->forceFill(['status' => 'ditutup', 'token_dibuka_pada' => now()->subHour()])->save();
+
+        $this->actingAs($this->guru)->post('/pengawas/sesi/'.$this->sesi->id.'/buka')->assertForbidden();
+
+        $this->assertSame('ditutup', $this->sesi->fresh()->status);
+        $this->assertNull($this->sesi->fresh()->token);
+    }
+
+    // Tombol Buka sesi di beranda operator, misalnya pengawasnya belum datang.
+    public function test_operator_membuka_tanpa_daftar_hadir_semua_siswa_dianggap_hadir(): void
+    {
+        $this->peserta->update(['hadir' => false]);
+
+        $this->actingAs($this->buatAkun(Peran::Operator, 'operator'))
+            ->post('/pengawas/sesi/'.$this->sesi->id.'/buka')
+            ->assertSessionHas('berhasil');
+
+        $this->assertSame('berjalan', $this->sesi->fresh()->status);
+        $this->assertTrue($this->peserta->fresh()->hadir);
+    }
+
+    // Pengawas yang sedang mencentang tidak tahu operator sudah membuka dari
+    // kantor, jadi dia wajib diberi tahu centangnya tidak dipakai.
+    public function test_membuka_sesi_yang_sudah_dibuka_memberi_tahu_daftar_hadir_tidak_dipakai(): void
+    {
+        $this->actingAs($this->buatAkun(Peran::Operator, 'operator'))->post('/pengawas/sesi/'.$this->sesi->id.'/buka');
+        $token = $this->sesi->fresh()->token;
+
+        $this->actingAs($this->guru)
+            ->post('/pengawas/sesi/'.$this->sesi->id.'/buka', ['tidak_hadir' => [$this->peserta->id]])
+            ->assertSessionHas('pesan');
+
+        $this->assertTrue($this->peserta->fresh()->hadir);
+        $this->assertSame($token, $this->sesi->fresh()->token);
+    }
+
+    // Tidak membaca status, karena papan pantau menyegarkan statusnya sendiri
+    // dan ruangnya bisa ditutup orang lain selagi halaman operator terbuka.
+    public function test_tombol_buka_lagi_hanya_untuk_operator(): void
+    {
+        $alamat = '/pengawas/sesi/'.$this->sesi->id;
+
+        $this->actingAs($this->buatAkun(Peran::Operator, 'operator'))->get($alamat)
+            ->assertInertia(fn (AssertableInertia $halaman) => $halaman->where('bisaBukaLagi', true));
+
+        $this->actingAs($this->guru)->get($alamat)
+            ->assertInertia(fn (AssertableInertia $halaman) => $halaman->where('bisaBukaLagi', false));
+    }
 }

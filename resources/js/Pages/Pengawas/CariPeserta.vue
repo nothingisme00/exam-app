@@ -2,13 +2,13 @@
 import { Link, router } from '@inertiajs/vue3'
 import { onMounted, ref } from 'vue'
 import BarisPeserta from '../../Komponen/BarisPeserta.vue'
+import KepalaDaftarPeserta from '../../Komponen/KepalaDaftarPeserta.vue'
 import Utama from '../../Layouts/Utama.vue'
 
 const props = defineProps({
     cari: { type: String, required: true },
     peserta: { type: Array, required: true },
     alasanBukaKembali: { type: Array, required: true },
-    batasTambahanMenit: { type: Number, required: true },
 })
 
 const BATAS_HASIL = 20
@@ -24,7 +24,7 @@ onMounted(() => kotak.value?.focus())
 </script>
 
 <template>
-    <Utama judul="Cari peserta" keterangan="Semua ruang, sejak kemarin" lebar="max-w-4xl">
+    <Utama judul="Cari peserta" keterangan="Semua ruang, sejak kemarin" lebar="max-w-5xl">
         <template #aksi>
             <Link href="/pengawas" class="tombol tombol-sekunder tombol-kecil">Kembali</Link>
         </template>
@@ -43,13 +43,13 @@ onMounted(() => kotak.value?.focus())
 
         <p v-if="cari.length >= 2 && peserta.length === 0" class="mt-4 text-base text-slate-600">Tidak ditemukan.</p>
 
-        <ul v-if="peserta.length" class="daftar mt-4">
+        <ul v-if="peserta.length" class="mt-4 space-y-2 @container">
+            <KepalaDaftarPeserta />
             <BarisPeserta
                 v-for="orang in peserta"
                 :key="orang.id"
                 :orang="orang"
                 :alasan="alasanBukaKembali"
-                :batas-menit="batasTambahanMenit"
                 ruang
                 @berubah="router.reload({ only: ['peserta'] })"
             />

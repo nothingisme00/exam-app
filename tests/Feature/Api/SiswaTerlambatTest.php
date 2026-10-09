@@ -121,7 +121,6 @@ class SiswaTerlambatTest extends TestCase
 
         $this->actingAs($this->guru)->postJson('/api/pengawas/peserta/'.$this->peserta->id.'/buka-kembali', [
             'alasan' => 'perangkat_rusak',
-            'tambahan_menit' => 10,
         ])->assertOk();
 
         $token = $this->mulaiUjian()['token_sesi'];

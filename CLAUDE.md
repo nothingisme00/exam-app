@@ -1302,8 +1302,10 @@ dan 7.4 sudah diperbarui.
 menampilkan daftar nama yang semuanya tercentang. Pengawas menghapus centang
 yang tidak ada di ruangan, lalu `Pengawas\SesiController::buka` menerima
 `tidak_hadir` dan mengisi `peserta_ujian.hadir` bersama terbitnya token.
-Tombol Buka sesi di beranda pengawasan sengaja hanya tautan ke papan pantau,
-supaya tidak ada jalan membuka sesi tanpa melihat daftar itu.
+Untuk pengawas, tombol Buka sesi di beranda pengawasan sengaja hanya tautan
+ke papan pantau, supaya tidak ada jalan membuka sesi tanpa melihat daftar itu.
+Operator boleh membuka langsung tanpa daftar hadir sejak 9 Oktober 2026, lihat
+bagian hak operator membuka dan menutup ruang di bawah.
 
 `PesertaUjianAktif` menolak siswa yang `hadir`-nya salah dengan kode
 `belum_hadir`, walaupun tokennya benar. Yang terlambat, atau ditambahkan
@@ -2332,11 +2334,16 @@ di samping nama menghimpit nama jadi dua baris. Pemilik produk memilih
 rancangan ulang itu sebagai dasar saat kedua pekerjaan digabung. Aturan
 wewenang tidak berubah. PRD 11.4 sudah diperbarui. Tidak ada migrasi.
 
-Isi papan pantau dari atas: kartu token dengan tombol Perbesar ke layar penuh
-dan tombol Cetak daftar hadir, empat kotak angka keadaan yang sekaligus
-penyaring (2×2 di HP, sejajar mulai `md`, satu kolom di kolom kiri mulai
-`xl`), lalu daftar siswa. Mulai 1280 piksel token, penyaring, dan Tutup sesi
-menempel di kolom kiri.
+**Papan pantau berupa empat bagian berjudul** sejak sore hari yang sama,
+pilihan pemilik produk dari dua pratinjau karena susunan sebelumnya dinilai
+sangat berantakan dan sulit dibedakan antarbagian. Dari atas: **Token**
+(judul dengan tombol Perbesar ke layar penuh, kartu berisi token, ruang, dan
+jam), **Keadaan siswa** (empat kotak angka yang sekaligus penyaring, dalam
+satu kartu supaya terbaca satu kelompok, 2×2 di HP, sejajar mulai `md`, satu
+kolom mulai `xl`), **Daftar siswa** beserta jumlahnya, lalu **Akhiri ujian**
+berisi Cetak daftar hadir dan Tutup sesi. Mulai 1280 piksel dua bagian
+pertama menempel di kolom kiri, dan dua bagian terakhir di kolom kanan, jadi
+Tutup sesi selalu di bawah daftar, jauh dari tombol penyaring.
 
 **Baris Terputus dan Tidak hadir langsung bertombol, baris lain lewat lembar
 Bantu.** Dulu tiap siswa yang mengerjakan membawa tiga tombol, jadi ruang 30
@@ -2346,6 +2353,27 @@ siswa berisi 90 tombol. Hal yang gampang rusak di `Komponen/BarisPeserta.vue`:
    dan `adaLembar`, bukan disalin sekali. Siswa yang tersambung lagi kembali
    tenang. Baris tanpa tombol langsung seluruhnya satu tombol yang membuka
    lembar Bantu. Jangan menaruh tombol kecil di samping nama lagi.
+   **Semua baris satu kerangka:** nama dan lencana, username, lalu jawaban
+   dan sisa menit sebaris dengan batang kemajuan, lalu peringatan satu per
+   baris, lalu baris tombol yang selalu paling bawah. **Tombol pembuka lembar
+   selalu bernama Bantu** dan duduk di ujung kanan, bukan ikon "···" atau
+   Tindakan lain.
+   **Tiap siswa satu kartu terpisah** berjarak `space-y-2`, permintaan pemilik
+   produk di hari yang sama, karena baris yang hanya dipisah garis tipis
+   terbaca satu blok. Jadi daftar siswa di layar pengawas tidak memakai
+   `.daftar`, termasuk daftar hadir bercentang sebelum sesi dibuka.
+   **Warna kartu mengikuti lencana keadaan** lewat `WARNA_KARTU`, pilihan
+   pemilik produk dari contoh yang ditempel di browser, supaya keadaan seisi
+   ruang terbaca dari warna kartu saja: Terputus merah muda, Belum masuk
+   kuning muda, Mengerjakan hijau muda, Selesai biru muda, Tidak hadir abu
+   muda. Satu tingkat lebih pucat dari lencana (`-50` dan bingkai `-200`)
+   supaya lencananya tetap terlihat. Selesai memakai biru umum, bukan
+   `merek`, karena lencananya juga biru umum. **Jangan menambah garis kiri
+   atau bingkai warna sekolah,** keduanya sudah dicoba di hari yang sama dan
+   ditolak. Daftar hadir bercentang sebelum sesi dibuka tetap netral, karena
+   semua siswanya belum masuk.
+   **Jangan memakai `.meta` di baris siswa,** karena titik pemisahnya pindah
+   ke awal baris begitu keterangannya terlipat di HP.
 2. **Tombol yang ditolak server atau tidak berguna tidak digambar.** Izinkan
    masuk ulang dan Tandai hadir tidak ada di sesi yang ditutup, karena siswa
    tidak bisa masuk ke sesi yang tidak `berjalan`. Kumpulkan mengikuti
@@ -2360,12 +2388,21 @@ siswa berisi 90 tombol. Hal yang gampang rusak di `Komponen/BarisPeserta.vue`:
    menutup lembar dulu sebelum `tanya`, supaya tidak ada dua kartu bertumpuk.
 5. **Susunan baris diukur dari lebar barisnya lewat `@container`, bukan
    lebar layar,** karena papan pantau menaruh daftar di kolom kanan sedangkan
-   Cari peserta dan Semua siswa hari ini selebar halaman. Mulai baris 768
-   piksel (`@3xl`) keempat bagiannya berjajar seperti tabel. Chrome lama tanpa
-   container query tetap mendapat susunan HP.
-6. **Tambahan menit buka kembali berupa pil 5, 10, 15, dan 30,** dibatasi
-   `batasTambahanMenit`. Kalau batasnya bukan salah satu angka itu, batasnya
-   ikut jadi pil.
+   Cari peserta dan Semua siswa hari ini selebar halaman. Mulai baris 832
+   piksel (`@min-[52rem]`) keempat bagiannya berjajar seperti tabel dengan
+   kolom `minmax(0,1fr)_9rem_11rem_18rem`, sehingga Izinkan masuk ulang dan
+   Bantu muat sebaris. Angka itu dipilih supaya laptop 1366 dengan menu
+   samping tetap mendapat tabel, dan karena itu Semua siswa hari ini dan Cari
+   peserta selebar `max-w-5xl`. Di `max-w-4xl` daftarnya hanya 816 piksel dan
+   jatuh ke susunan HP. Chrome lama tanpa container query tetap mendapat
+   susunan HP.
+   **Judul kolom lewat `Komponen/KepalaDaftarPeserta.vue`,** tulisan tanpa
+   latar di `li` pertama daftar yang wajib `@container`, berbingkai
+   transparan 2 piksel menyamai bingkai kartu. Templat kolomnya kembar dengan
+   `BarisPeserta`, jadi kalau satu diubah ubah yang lain.
+6. **Buka kembali tidak punya pilihan menit** sejak sore hari yang sama,
+   lihat bagian Buka kembali 9 Oktober di bawah. Pil 5, 10, 15, dan 30
+   beserta `batasTambahanMenit` sudah dibuang.
 7. **`diam_menit` hanya terisi untuk siswa yang terputus,** dibaca dari kabar
    terakhir yang sama dengan penentu keadaan terputus di `KeadaanPeserta`.
 
@@ -2373,9 +2410,10 @@ Hal yang gampang rusak di `Pages/Pengawas/PapanPantau.vue`:
 
 1. **Token memakai Inter `tabular-nums`, bukan `font-mono`.** Mono
    `text-6xl` selebar 330 piksel, dan angka terakhirnya terpotong di HP.
-2. **Pembungkus kolom kiri bernilai `contents` di bawah `xl`,** supaya
-   `order` menaruh Tutup sesi di paling bawah halaman HP tanpa digambar dua
-   kali.
+2. **Urutan DOM sama dengan urutan di HP:** kolom kiri berisi Token dan
+   Keadaan siswa, kolom kanan berisi Daftar siswa dan Akhiri ujian. Di bawah
+   `xl` keduanya menumpuk. Trik `contents` dan `order` yang dulu menaruh
+   Tutup sesi di bawah sudah tidak dipakai.
 3. **Kembali lewat celah `aksi` hanya untuk yang bukan pengawas,** karena
    PRD 11.4 menyebut pengawas dari link satu halaman, dan celah itu menebalkan
    bilah atas yang menempel di HP pengawas.
@@ -2420,3 +2458,110 @@ terbaca satu kelompok.
 
 Tesnya di `tests/Feature/Api/PengawasTest.php` dan
 `tests/Feature/Pengawas/DaftarHadirTest.php`.
+
+## Perubahan 9 Oktober 2026: Buka kembali memberi lagi sisa waktu
+
+Pemilik produk bertanya cara kerja Buka kembali, lalu memutuskan tombol itu
+sama dengan reset login tanpa pilihan menit. **Siswa mendapat lagi sisa
+waktunya saat HP-nya terakhir mengirim, dihitung dari jam tombol ditekan.**
+HP Budi mati 08.50, waktunya habis 09.00, dibuka 09.05, Budi lanjut sampai
+09.15. Pilihan yang ditawarkan dan tidak dipilih: tidak bisa dibuka kalau
+waktunya habis, dan pengawas tetap memilih menit dari jam sekarang. PRD 7.6, 10,
+dan 16 sudah diperbarui. Migrasinya
+`2026_10_09_000100_longgarkan_tambahan_menit_buka_kembali`.
+
+Dua bug lama ikut tertutup. Menit pilihan pengawas dulu ditambahkan ke jam
+habis yang lama, jadi siswa yang dibuka lima menit sesudah waktunya habis
+kehilangan lima menit, dan yang dibuka lebih lama dari tambahannya tidak bisa
+masuk sama sekali. Tombol ini juga dipakai menambah waktu siswa yang masih
+mengerjakan, dan karena `token_sesi` dikosongkan HP-nya menerima
+`token_salah`, yang bukan `KODE_BERHENTI`, jadi layar terus menulis sedang
+dikirim tanpa jamnya bertambah.
+
+Hal yang gampang rusak:
+
+1. **Satu aturan di `KeadaanPeserta::menitBukaKembali`,** dipakai papan pantau
+   lewat kunci `menit_buka_kembali` dan `Api\PengawasController::bukaKembali`.
+   `null` berarti tidak bisa dibuka, yaitu siswa yang belum masuk atau yang
+   HP-nya masih mengirim. `BarisPeserta.vue` membaca kunci itu, jangan
+   menghitung ulang di layar. Wewenang siapa yang boleh tetap di
+   `WewenangPengawas` dan tidak berubah.
+2. **`terakhir_sinkron` dipindah ke jam tombol ditekan** saat dibuka. Tanpa
+   itu membuka sekali lagi sebelum siswanya sempat masuk menghitung ulang dari
+   jam HP-nya mati, dan menitnya bertambah tiap tombol ditekan. Akibatnya baris
+   itu tertulis Mengerjakan sampai dua menit sesudah dibuka, lalu Terputus kalau
+   siswanya belum masuk.
+3. **Paling sedikit satu menit,** karena kiriman terakhir bisa jatuh di
+   kelonggaran sesudah waktu habis, dan kolomnya CHECK minimal 1.
+4. **CHECK `buka_kembali.tambahan_menit` sekarang 1 sampai 480,** sama dengan
+   batas `durasi_menit`. Salah tekan Kumpulkan di awal ujian panjang bisa
+   punya sisa lebih dari 120 menit, dan dulu simpanannya ditolak database.
+   Sudah dibuktikan dengan menjalankan tesnya tanpa migrasi itu.
+
+Buka kembali sesudah ruang ditutup sempat tercatat belum dikerjakan, karena
+pintu masuk siswa hanya untuk ruang `berjalan` dan siswanya tertahan
+Mengerjakan. Sudah diputuskan di hari yang sama: operator membuka lagi
+ruangnya dulu, lihat bagian berikutnya.
+
+Tesnya di `tests/Feature/Api/PengawasTest.php`.
+
+## Perubahan 9 Oktober 2026: hak operator membuka dan menutup ruang
+
+Pemilik produk minta operator diberi hak khusus atas buka dan tutup ruang.
+Ditawari tiga bentuk dan memilih ketiganya, lalu membetulkan yang ketiga:
+pengawas **tetap** bisa membuka dan menutup ruangnya seperti biasa ("bisa
+operator bisa juga pengawas"). Yang bertambah hanya dua hak operator. PRD 7.4,
+7.6.1, dan 11.4 sudah diperbarui. Tidak ada migrasi dan tidak ada alamat baru.
+
+1. **Buka sesi langsung dari kartu ruang di beranda Pengawasan,** tanpa daftar
+   hadir, misalnya pengawasnya belum datang. Semua siswa dianggap hadir. Yang
+   diterima dengan sadar: ruang itu kehilangan bukti hadir PRD 7.1. Tombol
+   Daftar hadir di sebelahnya tetap menuju papan pantau. Kartu ruang yang
+   berjalan sekarang menyebut tokennya, karena operator yang membuka dari
+   kantor perlu menyampaikannya ke ruang.
+2. **Buka lagi ruang yang sudah ditutup,** di kartu Sesi sudah ditutup pada
+   papan pantau. Untuk siswa yang HP-nya mati dan baru datang sesudah ruangnya
+   ditutup: operator menekan Buka lagi, lalu Buka kembali di baris siswanya.
+
+Hal yang gampang rusak:
+
+1. **Daftar hadir hanya diisi saat ruangnya masih `terjadwal`,** di
+   `Pengawas\SesiController::buka`. Membuka lagi ruang yang `ditutup` memakai
+   daftar lama, kalau tidak siswa yang tidak datang ikut tercentang dan bisa
+   masuk dari rumah lewat token baru. `token_dibuka_pada` diisi ulang tiap kali
+   dibuka. Membuka ulang jadwal yang ditutup lewat formulir jadwal tetap jalan
+   seperti dulu, karena jadwalnya kembali `terjadwal` dan itu jadwal baru.
+2. **Ruang yang ditutup hanya bisa dibuka lagi lewat
+   `WewenangPengawas::bolehBukaLagi`.** Dulu `buka` tidak memeriksa status,
+   jadi guru pengawas bisa membuka lagi ruang yang ditutup lewat kiriman
+   langsung, padahal PRD 7.6 menyebut ruang yang ditutup urusan operator.
+3. **Menekan Buka sesi di ruang yang sudah dibuka membalas `pesan` kuning,**
+   bukan hijau. Pengawas yang masih mencentang saat operator membuka dari
+   kantor wajib tahu centangnya tidak dipakai, karena sesudah dibuka tidak ada
+   jalan menghapus hadir.
+4. **Ruang yang dibuka sesudah jamnya selesai dipegang pengawas sejam sejak
+   dibuka,** lewat `WewenangPengawas::akhirTugas` yang membaca
+   `token_dibuka_pada` kalau lebih akhir dari `jadwal_selesai`
+   (`TUGAS_SESUDAH_DIBUKA_LAGI_MENIT`). Pintu link pengawas, papan pantau,
+   kartu Link pengawas di rinci jadwal, dan `TutupSesi::sudahLewat` semuanya
+   membaca dari sana. Ditemukan pemilik produk di hari yang sama: link
+   pengawas baru untuk ruang yang dibuka lagi langsung ditolak sebagai sudah
+   selesai, dan penutup tiap jam akan langsung menutup lagi ruangnya sebelum
+   siswanya sempat dibuka kembali. Ruang yang dibuka sebelum jam selesainya
+   tidak berubah. Helper `sesiBerakhir` di `TutupSesiLewatTest` ikut mengisi
+   `token_dibuka_pada`, karena `MembuatSesiUjian` mengisinya lima menit lalu.
+5. **Status dan token di `PapanPantau.vue` ikut penyegaran berkala** dari
+   `hasil.isi.sesi`, dan ikut props lewat `watch` sesudah tombol di halaman itu
+   ditekan. Dulu dibaca dari props sekali, jadi pengawas yang halamannya
+   terbuka saat operator membuka dari kantor melihat token tanpa tombol Tutup
+   sesi sampai memuat ulang.
+6. **Prop `bisaBukaLagi` tidak membaca status sesi,** hanya perannya, karena
+   ruangnya bisa ditutup orang lain selagi halaman operator terbuka.
+
+Sesudah jam selesai ruang, Buka lagi hanya menolong siswa yang sudah pernah
+mulai, karena `PesertaUjianAktif` tetap menahan yang belum mulai. Untuk mereka
+tetap jadwal susulan. Sesudah dibuka lagi, ruangnya tidak lagi ditutup, jadi
+guru pengawasnya kembali bisa menekan Buka kembali sesuai aturan biasa.
+
+Tesnya di `tests/Feature/Pengawas/BukaSesiTest.php`,
+`tests/Feature/TutupSesiLewatTest.php`, dan `LinkPengawasTest`.

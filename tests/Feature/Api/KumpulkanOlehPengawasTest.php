@@ -120,7 +120,7 @@ class KumpulkanOlehPengawasTest extends TestCase
 
         $this->actingAs($this->operator)->postJson(
             '/api/pengawas/peserta/'.$this->peserta->id.'/buka-kembali',
-            ['alasan' => 'salah_tekan_kumpulkan', 'tambahan_menit' => 10],
+            ['alasan' => 'salah_tekan_kumpulkan'],
         )->assertOk();
 
         $this->assertNull($this->peserta->fresh()->dikumpulkan_oleh_id);

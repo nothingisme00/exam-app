@@ -61,6 +61,7 @@ class KeadaanPeserta
                     : null,
                 'pernah_dibuka_kembali' => $satu->jumlah_buka_kembali > 0,
                 'pengawas_boleh_buka_kembali' => WewenangPengawas::pengawasBolehBukaKembali($satu),
+                'menit_buka_kembali' => self::menitBukaKembali($satu),
                 'dikumpulkan_oleh' => $satu->dikumpulkanOleh?->nama,
                 'dari_rumah' => $satu->dari_rumah,
                 // PRD 12: hanya ditampilkan, tanpa hukuman otomatis, karena
@@ -106,6 +107,25 @@ class KeadaanPeserta
             'durasi_menit' => $durasi,
             'jam_selesai_sesi' => $selesaiSesi->format('H:i'),
         ];
+    }
+
+    // Buka kembali memberi lagi sisa waktu siswa saat HP-nya terakhir
+    // mengirim, dihitung dari jam tombol ditekan, keputusan pemilik produk 9
+    // Oktober 2026. Siswa yang HP-nya masih mengirim cukup diizinkan masuk
+    // ulang, jadi hanya yang selesai dan yang terputus. Paling sedikit satu
+    // menit, karena kiriman terakhir bisa jatuh di kelonggaran sesudah waktu
+    // habis.
+    public static function menitBukaKembali(PesertaUjian $peserta): ?int
+    {
+        $keadaan = self::keadaan($peserta, now()->subMinutes(self::DIAM_DIANGGAP_TERPUTUS_MENIT));
+
+        if (! in_array($keadaan, ['selesai', 'terputus'], true)) {
+            return null;
+        }
+
+        $sisa = self::kabarTerakhir($peserta)->diffInSeconds($peserta->waktu_selesai, false);
+
+        return max(1, (int) ceil($sisa / 60));
     }
 
     private static function keadaan(PesertaUjian $peserta, Carbon $batas): string

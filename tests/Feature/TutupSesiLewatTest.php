@@ -116,6 +116,19 @@ class TutupSesiLewatTest extends TestCase
         $this->assertSame(now()->subHours(3)->format('Y-m-d H'), $lain->dikumpulkan_pada->format('Y-m-d H'));
     }
 
+    // Operator membuka lagi ruang yang jam sesinya sudah lewat jauh, supaya
+    // siswa yang HP-nya mati bisa dibuka kembali. Penutup tiap jam tidak boleh
+    // langsung menutupnya lagi sebelum siswanya sempat masuk.
+    public function test_sesi_yang_baru_dibuka_lagi_operator_dibiarkan(): void
+    {
+        $this->sesiBerakhir(now()->subHours(3));
+        $this->sesi->update(['token_dibuka_pada' => now()->subMinutes(5)]);
+
+        $this->artisan('ujian:tutup-sesi-lewat')->assertSuccessful();
+
+        $this->assertSame('berjalan', $this->sesi->fresh()->status);
+    }
+
     public function test_perintahnya_terjadwal_tiap_jam(): void
     {
         $tugas = collect(app(Schedule::class)->events())
@@ -125,11 +138,13 @@ class TutupSesiLewatTest extends TestCase
         $this->assertSame('0 * * * *', $tugas->expression);
     }
 
+    // Ruangnya dibuka di jam mulai, seperti sungguhan.
     private function sesiBerakhir($selesai): void
     {
         $this->sesi->update([
             'jadwal_mulai' => $selesai->copy()->subHours(2),
             'jadwal_selesai' => $selesai,
+            'token_dibuka_pada' => $selesai->copy()->subHours(2),
         ]);
     }
 }

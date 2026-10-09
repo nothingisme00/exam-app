@@ -426,29 +426,39 @@ Tombol batal harus lebih mudah dijangkau ibu jari daripada tombol kumpulkan.
 ```
 Buatkan layar pantau ruangan untuk pengawas ujian. Dibuka di HP atau laptop.
 
-Bagian atas:
-- Nama sesi "UAS Ganjil Sesi 1 · Ruang 3" dan waktunya
-- Token ujian enam digit yang selalu muat di HP 360 piksel, dengan tombol
-  "Perbesar" yang menampilkannya selebar layar, mudah dibaca dari jarak dua
-  meter sambil menulis di papan tulis
-- Empat kotak angka keadaan: "Terputus 1", "Belum masuk 1", "Mengerjakan 27",
-  "Selesai 1", 2x2 di HP. Menekannya menyaring daftar, menekan lagi kembali
-  ke semua. Terputus berwarna merah muda kalau isinya lebih dari nol
-  (sejak 9 Oktober 2026, menggantikan baris ringkasan)
+Empat bagian, masing masing dengan judul sendiri (keputusan 9 Oktober 2026):
 
-Daftar peserta di bawahnya, 30 baris. Yang bermasalah otomatis berada di atas.
-Setiap baris berisi:
-- Nama siswa dan kelasnya dalam teks kecil di bawahnya
-- Lencana status berwarna dengan teks: "Mengerjakan" hijau, "Terputus 4 menit"
-  merah, "Belum masuk" abu, "Selesai" biru
-- Jumlah soal terjawab, tulis "32/40"
-- Tombol aksi HANYA pada baris yang membutuhkannya. Baris terputus langsung
-  menampilkan "Izinkan masuk ulang" dan tombol tiga titik, baris tidak hadir
-  langsung menampilkan "Tandai hadir". Baris lain yang bisa ditolong
-  seluruhnya bisa diketuk dan membuka lembar Bantu dari bawah layar HP, berisi
-  "Izinkan masuk ulang", "Kumpulkan sekarang", dan "Buka kembali", masing
-  masing dengan satu baris akibatnya (keputusan 9 Oktober 2026). Jangan ada
-  tombol kecil di samping nama, karena menghimpit nama di HP.
+1. Token: token enam digit yang selalu muat di HP 360 piksel, dengan tombol
+   "Perbesar" di samping judul yang menampilkannya selebar layar, mudah
+   dibaca dari jarak dua meter sambil menulis di papan tulis. Di bawahnya
+   nama ruang dan jam, masing masing satu baris.
+2. Keadaan siswa: empat kotak angka "Terputus 1", "Belum masuk 1",
+   "Mengerjakan 27", "Selesai 1" dalam satu kartu, 2x2 di HP. Menekannya
+   menyaring daftar, menekan lagi kembali ke semua. Terputus berwarna merah
+   muda kalau isinya lebih dari nol.
+3. Daftar siswa beserta jumlahnya, 30 baris. Yang bermasalah otomatis
+   berada di atas.
+4. Akhiri ujian: "Cetak daftar hadir" lalu "Tutup sesi", di bawah daftar dan
+   jauh dari tombol penyaring.
+
+Setiap siswa satu kartu terpisah dengan jarak di antaranya, bukan baris dalam
+satu kotak, dan semua kartu memakai kerangka yang sama, dari atas:
+- Nama siswa tebal dengan lencana keadaan di kanan: "Mengerjakan" hijau,
+  "Terputus" merah, "Belum masuk" kuning, "Selesai" biru. Username kecil di
+  bawah nama
+- "32/40 jawaban" dan "sisa 25 menit" sebaris, lalu batang kemajuan
+- Peringatan satu per baris, misalnya "Tanpa kabar 4 menit" dan "Keluar
+  halaman 2 kali"
+- Tombol selalu paling bawah. Baris terputus langsung menampilkan "Izinkan
+  masuk ulang", baris tidak hadir langsung menampilkan "Tandai hadir". Tombol
+  "Bantu" selalu di ujung kanan dan selalu bernama Bantu, membuka lembar dari
+  bawah layar HP berisi "Izinkan masuk ulang", "Kumpulkan sekarang", dan
+  "Buka kembali", masing masing dengan satu baris akibatnya. Baris yang hanya
+  punya Bantu seluruhnya bisa diketuk. Jangan ada tombol kecil di samping
+  nama, karena menghimpit nama di HP.
+- Warna kartu mengikuti warna lencana keadaannya, satu tingkat lebih pucat:
+  Terputus merah muda, Belum masuk kuning muda, Mengerjakan hijau muda,
+  Selesai biru muda, Tidak hadir abu muda. Tanpa garis kiri.
 
 Sertakan juga dialog "Buka kembali ujian" yang muncul saat pengawas menekan
 tombolnya, berisi:
@@ -456,11 +466,14 @@ tombolnya, berisi:
 - Pilihan alasan berupa tombol pil: perangkat rusak, listrik padam, jaringan
   bermasalah, salah tekan kumpulkan, lainnya
 - Kotak catatan yang wajib diisi kalau memilih lainnya
-- Tambahan waktu berupa tombol pil 5, 10, 15, 30 menit, maksimal 30
+- Satu baris "Lanjut 10 menit lagi", yaitu sisa waktu siswa saat HP-nya
+  terakhir mengirim. Tidak ada pilihan menit sejak 9 Oktober 2026
 - Peringatan kecil "Tercatat atas nama Anda."
 - Tombol "Buka kembali ujian" dan "Batal"
 
-Sertakan tampilan untuk layar lebar juga, di mana daftar peserta jadi tabel.
+Sertakan tampilan untuk layar lebar juga, di mana daftar peserta jadi tabel
+berjudul kolom Siswa, Keadaan, Jawaban, Tindakan, dengan Token dan Keadaan
+siswa di kolom kiri.
 ```
 
 ### Layar 4 — Beranda guru

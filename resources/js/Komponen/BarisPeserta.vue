@@ -22,7 +22,6 @@ import Lencana from './Lencana.vue'
 const props = defineProps({
     orang: { type: Object, required: true },
     alasan: { type: Array, required: true },
-    batasMenit: { type: Number, required: true },
     ruang: { type: Boolean, default: false },
 })
 
@@ -38,7 +37,7 @@ const SEBUTAN_ALASAN = {
 
 const lembar = ref(false)
 const langkah = ref('pilih')
-const isian = ref({ alasan: 'perangkat_rusak', catatan: '', tambahan_menit: 10 })
+const isian = ref({ alasan: 'perangkat_rusak', catatan: '' })
 const salahIsi = ref('')
 const catatan = ref('')
 
@@ -59,11 +58,13 @@ const bolehDariRumah = computed(() => operator.value && tidakHadir.value && ! pr
 
 // Tombol yang ditolak server atau tidak ada gunanya tidak digambar. Siswa
 // tidak bisa masuk ke sesi yang sudah ditutup, dan Buka kembali milik
-// pengawas mengikuti WewenangPengawas::pengawasBolehBukaKembali.
+// pengawas mengikuti WewenangPengawas::pengawasBolehBukaKembali. Menitnya
+// dari KeadaanPeserta::menitBukaKembali, kosong untuk siswa yang HP-nya
+// masih mengirim karena cukup diizinkan masuk ulang.
 const bisaTandaiHadir = computed(() => tidakHadir.value && ! props.orang.sesi_ditutup)
 const bisaMasukUlang = computed(() => berjalan.value && ! props.orang.sesi_ditutup)
 const bisaKumpulkan = computed(() => berjalan.value && (operator.value || ! props.orang.sesi_ditutup))
-const bisaBukaKembali = computed(() => props.orang.keadaan !== 'belum_masuk'
+const bisaBukaKembali = computed(() => props.orang.menit_buka_kembali !== null
     && (operator.value || props.orang.pengawas_boleh_buka_kembali))
 
 // Siswa terputus dan siswa tidak hadir hampir pasti butuh pertolongan, jadi
@@ -80,6 +81,14 @@ const tindakanLangsung = computed(() => {
 
 const adaLembar = computed(() => bisaMasukUlang.value || bisaKumpulkan.value || bisaBukaKembali.value || props.ruang)
 
+// Kolom jawaban hanya digambar di HP kalau ada isinya. Di layar lebar ia
+// tetap ada walaupun kosong, supaya kolom Tindakan tidak bergeser.
+const adaRincian = computed(() => props.orang.keadaan !== 'belum_masuk'
+    || props.orang.jumlah_keluar
+    || props.orang.pernah_dibuka_kembali
+    || props.orang.sampai_jam_sesi
+    || props.orang.dikumpulkan_oleh)
+
 // Baris tanpa tombol langsung menjadi satu tombol besar yang membuka lembar
 // Bantu. Tombol kecil di samping nama dulu menghimpit nama siswa di HP.
 const seluruhnyaTombol = computed(() => ! tindakanLangsung.value && adaLembar.value)
@@ -88,6 +97,17 @@ const lencana = computed(() => (tidakHadir.value
     ? { warna: 'netral', kata: 'Tidak hadir' }
     : KEADAAN[props.orang.keadaan]))
 
+// Warna kartu mengikuti lencana keadaan, pilihan pemilik produk 9 Oktober
+// 2026, supaya keadaan seisi ruang terbaca dari warna kartu saja. Satu
+// tingkat lebih pucat dari lencana supaya lencananya tetap terlihat.
+const WARNA_KARTU = {
+    merah: 'border-red-200 bg-red-50',
+    kuning: 'border-amber-200 bg-amber-50',
+    hijau: 'border-emerald-200 bg-emerald-50',
+    biru: 'border-blue-200 bg-blue-50',
+    netral: 'border-slate-300 bg-slate-50',
+}
+
 const persen = computed(() => (props.orang.jumlah_soal
     ? Math.min(100, Math.round(props.orang.terjawab / props.orang.jumlah_soal * 100))
     : 0))
@@ -95,13 +115,6 @@ const persen = computed(() => (props.orang.jumlah_soal
 const sisaMenit = computed(() => (berjalan.value && props.orang.sisa_detik !== null
     ? Math.floor(props.orang.sisa_detik / 60)
     : null))
-
-// Pilihan menit buka kembali, dibatasi wewenang pengawas di server.
-const pilihanMenit = computed(() => {
-    const pilihan = [5, 10, 15, 30].filter((menit) => menit <= props.batasMenit)
-
-    return pilihan.includes(props.batasMenit) ? pilihan : [...pilihan, props.batasMenit]
-})
 
 function pesanDari(hasil) {
     if (hasil.status === 403) {
@@ -118,7 +131,7 @@ function pesanDari(hasil) {
 function bukaLembar() {
     lembar.value = true
     langkah.value = 'pilih'
-    isian.value = { alasan: 'perangkat_rusak', catatan: '', tambahan_menit: Math.min(10, props.batasMenit) }
+    isian.value = { alasan: 'perangkat_rusak', catatan: '' }
     salahIsi.value = ''
 }
 
@@ -214,46 +227,58 @@ async function bukaKembali() {
 </script>
 
 <template>
-    <!-- Satu susunan untuk HP dan layar lebar. Di HP isinya bertumpuk, dan
-         begitu barisnya selebar 768 piksel keempat bagiannya berjajar seperti
-         tabel. Diukur dari lebar baris, bukan layar, karena papan pantau
-         menaruh daftar di kolom kanan sedangkan halaman cari selebar halaman.
-         Chrome lama yang belum mengenal @container tetap mendapat susunan HP. -->
-    <li class="@container" :class="{ 'bg-red-50': orang.keadaan === 'terputus' }">
+    <!-- Satu kerangka untuk semua baris, keputusan pemilik produk 9 Oktober
+         2026: siswa, keadaan, jawaban, lalu tombol selalu paling bawah. Di HP
+         isinya bertumpuk, dan begitu barisnya selebar 832 piksel keempat
+         bagiannya berjajar seperti tabel. Diukur dari lebar baris, bukan
+         layar, karena papan pantau menaruh daftar di kolom kanan sedangkan
+         halaman cari selebar halaman. 832 piksel dipilih supaya laptop 1366
+         dengan menu samping dan halaman selebar max-w-4xl tetap mendapat
+         tabel, sementara Tindakan cukup lebar untuk Izinkan masuk ulang dan
+         Bantu sebaris. Chrome lama yang belum mengenal @container tetap
+         mendapat susunan HP.
+
+         Templat kolom kembar dengan KepalaDaftarPeserta.vue. Kalau satu
+         diubah, ubah yang lain. Tidak memakai .meta, karena titik pemisahnya
+         pindah ke awal baris begitu keterangannya terlipat di HP. -->
+    <!-- Tiap siswa satu kartu terpisah, permintaan pemilik produk 9 Oktober
+         2026, karena baris yang hanya dipisah garis tipis terbaca satu blok.
+         Warnanya mengikuti lencana keadaan lewat WARNA_KARTU. Bingkai dan
+         garis kiri biru warna sekolah sempat dicoba dan ditolak, jadi jangan
+         menambah garis kiri lagi. -->
+    <li class="@container overflow-hidden rounded-2xl border-2" :class="WARNA_KARTU[lencana.warna]">
         <component
             :is="seluruhnyaTombol ? 'button' : 'div'"
             :type="seluruhnyaTombol ? 'button' : undefined"
-            class="grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-4 py-3.5 text-left @3xl:grid-cols-[minmax(0,1fr)_9rem_10rem_15rem] @3xl:items-center @3xl:gap-x-4"
-            :class="{ 'transition-colors hover:bg-slate-50': seluruhnyaTombol }"
+            class="grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2.5 px-4 py-3.5 text-left @min-[52rem]:grid-cols-[minmax(0,1fr)_9rem_11rem_18rem] @min-[52rem]:items-center @min-[52rem]:gap-x-4"
+            :class="{ 'transition-colors hover:bg-slate-900/3': seluruhnyaTombol }"
             @click="seluruhnyaTombol && bukaLembar()"
         >
             <span class="block min-w-0">
-                <span class="block truncate text-base font-semibold @3xl:whitespace-normal">{{ orang.nama }}</span>
-                <span class="meta mt-0.5">
-                    <span>{{ orang.identitas }}</span>
-                    <span v-if="ruang">{{ orang.ruangan }}</span>
-                </span>
+                <span class="block truncate text-base font-semibold @min-[52rem]:whitespace-normal">{{ orang.nama }}</span>
+                <span class="mt-0.5 block text-sm text-slate-600">{{ orang.identitas }}</span>
+                <span v-if="ruang" class="block text-sm text-slate-600">{{ orang.ruangan }}</span>
             </span>
 
-            <span class="flex flex-col items-end gap-1 @3xl:items-start">
+            <span class="flex flex-col items-end gap-1 @min-[52rem]:items-start">
                 <Lencana :warna="lencana.warna">{{ lencana.kata }}</Lencana>
                 <Lencana v-if="orang.dari_rumah">Dari rumah</Lencana>
             </span>
 
-            <!-- Di baris Bantu, tombol Bantu duduk di samping jawaban, jadi
-                 barisnya tidak bertambah tinggi di HP. -->
-            <span class="block @3xl:col-span-1" :class="{ 'col-span-2': ! seluruhnyaTombol }">
-                <span v-if="orang.keadaan === 'belum_masuk'" class="block text-sm text-slate-600">Belum mulai</span>
-                <template v-else>
-                    <span class="meta">
-                        <span class="font-semibold text-slate-900 tabular-nums">{{ orang.terjawab }}/{{ orang.jumlah_soal }} tersimpan</span>
-                        <span v-if="sisaMenit !== null">sisa {{ sisaMenit }} menit</span>
-                        <span v-if="orang.diam_menit">tanpa kabar {{ orang.diam_menit }} menit</span>
+            <span class="col-span-2 @min-[52rem]:col-span-1" :class="adaRincian ? 'block' : 'hidden @min-[52rem]:block'">
+                <template v-if="orang.keadaan !== 'belum_masuk'">
+                    <span class="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+                        <span class="font-semibold text-slate-900 tabular-nums">{{ orang.terjawab }}/{{ orang.jumlah_soal }} jawaban</span>
+                        <span v-if="sisaMenit !== null" class="text-slate-600 tabular-nums">sisa {{ sisaMenit }} menit</span>
                     </span>
-                    <span class="mt-2 block h-1 rounded-full bg-slate-200" aria-hidden="true">
+                    <span class="mt-1.5 block h-1 rounded-full bg-slate-200" aria-hidden="true">
                         <span class="block h-1 rounded-full bg-emerald-600" :style="{ width: persen + '%' }" />
                     </span>
                 </template>
+                <span v-if="orang.diam_menit" class="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-red-700">
+                    <Ikon nama="peringatan" kelas="h-4 w-4 shrink-0" />
+                    Tanpa kabar {{ orang.diam_menit }} menit
+                </span>
                 <!-- PRD 12: hanya ditampilkan, tanpa hukuman otomatis, karena
                      telepon masuk dan layar yang mati sendiri ikut terhitung. -->
                 <span v-if="orang.jumlah_keluar" class="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-amber-800">
@@ -272,55 +297,57 @@ async function bukaKembali() {
                 </span>
             </span>
 
-            <span v-if="seluruhnyaTombol" class="self-end justify-self-end @3xl:self-center">
+            <!-- Baris yang seluruhnya tombol tidak boleh berisi tombol lagi,
+                 jadi Bantu di sini hanya gambar tombolnya. -->
+            <span v-if="seluruhnyaTombol" class="col-span-2 flex justify-end @min-[52rem]:col-span-1">
                 <span class="tombol tombol-sekunder tombol-kecil" aria-hidden="true">Bantu</span>
             </span>
 
-            <div v-else-if="tindakanLangsung" class="col-span-2 space-y-2 @3xl:col-span-1">
-                <div v-if="tindakanLangsung === 'izinkan'" class="flex gap-2">
-                    <button type="button" class="tombol tombol-utama tombol-kecil grow" @click="izinkanMasukUlang">
+            <div v-else-if="tindakanLangsung" class="col-span-2 space-y-2 @min-[52rem]:col-span-1">
+                <div v-if="bisaTandaiHadir && orang.waktu_bisa_dipotong">
+                    <p class="mb-2 text-base font-medium @min-[52rem]:text-sm @min-[52rem]:font-semibold">Tandai hadir, beri waktu:</p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" class="tombol tombol-sekunder tombol-kecil flex-col gap-0 px-2 py-1.5" @click="tandaiHadir(true)">
+                            <span>{{ orang.menit_sampai_jam_sesi }} menit</span>
+                            <span class="text-sm font-normal text-slate-600">sampai {{ orang.jam_selesai_sesi }}</span>
+                        </button>
+                        <button type="button" class="tombol tombol-sekunder tombol-kecil flex-col gap-0 px-2 py-1.5" @click="tandaiHadir(false)">
+                            <span>{{ orang.durasi_menit }} menit</span>
+                            <span class="text-sm font-normal text-slate-600">waktu penuh</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tindakan langsung lebih dulu, Bantu selalu di ujung kanan
+                     dan selalu bernama Bantu di semua baris. -->
+                <div
+                    v-if="tindakanLangsung === 'izinkan' || (bisaTandaiHadir && ! orang.waktu_bisa_dipotong) || bolehDariRumah || adaLembar"
+                    class="flex flex-wrap items-center gap-2 @min-[52rem]:justify-end"
+                >
+                    <button v-if="tindakanLangsung === 'izinkan'" type="button" class="tombol tombol-utama tombol-kecil" @click="izinkanMasukUlang">
                         Izinkan masuk ulang
                     </button>
                     <button
+                        v-if="bisaTandaiHadir && ! orang.waktu_bisa_dipotong"
                         type="button"
-                        class="tombol tombol-sekunder tombol-kecil w-11 shrink-0 px-0"
-                        :aria-label="'Tindakan lain untuk ' + orang.nama"
-                        title="Tindakan lain"
-                        @click="bukaLembar"
-                    >
-                        <Ikon nama="lainnya" kelas="h-5 w-5" />
-                    </button>
-                </div>
-
-                <template v-else>
-                    <div v-if="bisaTandaiHadir && orang.waktu_bisa_dipotong">
-                        <p class="mb-2 text-base font-medium @3xl:text-sm @3xl:font-semibold">Tandai hadir, beri waktu:</p>
-                        <div class="grid grid-cols-2 gap-2">
-                            <button type="button" class="tombol tombol-sekunder tombol-kecil flex-col gap-0 px-2 py-1.5" @click="tandaiHadir(true)">
-                                <span>{{ orang.menit_sampai_jam_sesi }} menit</span>
-                                <span class="text-sm font-normal text-slate-600">sampai {{ orang.jam_selesai_sesi }}</span>
-                            </button>
-                            <button type="button" class="tombol tombol-sekunder tombol-kecil flex-col gap-0 px-2 py-1.5" @click="tandaiHadir(false)">
-                                <span>{{ orang.durasi_menit }} menit</span>
-                                <span class="text-sm font-normal text-slate-600">waktu penuh</span>
-                            </button>
-                        </div>
-                    </div>
-                    <button
-                        v-else-if="bisaTandaiHadir"
-                        type="button"
-                        class="tombol tombol-sekunder tombol-kecil w-full"
+                        class="tombol tombol-sekunder tombol-kecil"
                         @click="izinkan('Tandai ' + orang.nama + ' hadir? Pastikan orangnya ada di ruangan.', 'Tandai hadir')"
                     >
                         Tandai hadir
                     </button>
-                    <button v-if="bolehDariRumah" type="button" class="tombol tombol-sekunder tombol-kecil w-full" @click="izinkanDariRumah">
+                    <button v-if="bolehDariRumah" type="button" class="tombol tombol-sekunder tombol-kecil" @click="izinkanDariRumah">
                         Izinkan dari rumah
                     </button>
-                    <button v-if="adaLembar" type="button" class="tombol tombol-sekunder tombol-kecil w-full" @click="bukaLembar">
-                        Tindakan lain
+                    <button
+                        v-if="adaLembar"
+                        type="button"
+                        class="tombol tombol-sekunder tombol-kecil ml-auto @min-[52rem]:ml-0"
+                        :aria-label="'Bantu ' + orang.nama"
+                        @click="bukaLembar"
+                    >
+                        Bantu
                     </button>
-                </template>
+                </div>
             </div>
         </component>
 
@@ -333,10 +360,10 @@ async function bukaKembali() {
                         <h2 class="text-lg font-bold tracking-tight">{{ orang.nama }}</h2>
                         <div class="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
                             <Lencana :warna="lencana.warna">{{ lencana.kata }}</Lencana>
-                            <span class="meta">
-                                <span v-if="orang.keadaan !== 'belum_masuk'">{{ orang.terjawab }} dari {{ orang.jumlah_soal }} tersimpan</span>
-                                <span v-if="sisaMenit !== null">sisa {{ sisaMenit }} menit</span>
+                            <span v-if="orang.keadaan !== 'belum_masuk'" class="text-sm text-slate-600 tabular-nums">
+                                {{ orang.terjawab }}/{{ orang.jumlah_soal }} jawaban
                             </span>
+                            <span v-if="sisaMenit !== null" class="text-sm text-slate-600 tabular-nums">sisa {{ sisaMenit }} menit</span>
                         </div>
                     </div>
                     <button
@@ -375,7 +402,7 @@ async function bukaKembali() {
                     <span class="block min-w-0 grow">
                         <span class="block font-semibold">Buka kembali</span>
                         <span class="block text-sm text-slate-600">
-                            {{ berjalan ? 'Tambah waktu' : 'Ujian dibuka lagi' }}, tercatat atas nama Anda
+                            Lanjut {{ orang.menit_buka_kembali }} menit lagi, tercatat atas nama Anda
                         </span>
                     </span>
                     <Ikon nama="panah" kelas="h-5 w-5 shrink-0 text-slate-500" />
@@ -409,22 +436,9 @@ async function bukaKembali() {
                     </div>
                 </fieldset>
 
-                <fieldset class="mt-4">
-                    <legend class="text-base font-semibold">Tambahan waktu, menit</legend>
-                    <div class="mt-2 grid grid-cols-4 gap-2">
-                        <button
-                            v-for="menit in pilihanMenit"
-                            :key="menit"
-                            type="button"
-                            class="tombol tombol-kecil tombol-pil px-1 tabular-nums"
-                            :class="isian.tambahan_menit === menit ? 'tombol-utama' : 'tombol-sekunder'"
-                            :aria-pressed="isian.tambahan_menit === menit"
-                            @click="isian.tambahan_menit = menit"
-                        >
-                            {{ menit }}
-                        </button>
-                    </div>
-                </fieldset>
+                <p class="mt-4 text-base">
+                    Lanjut <span class="font-semibold tabular-nums">{{ orang.menit_buka_kembali }} menit</span> lagi
+                </p>
 
                 <label v-if="isian.alasan === 'lainnya'" class="mt-4 block">
                     <span class="block text-base font-semibold">Catatan</span>

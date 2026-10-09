@@ -122,21 +122,24 @@ class PengawasController extends Controller
         $isian = $request->validate([
             'alasan' => ['required', Rule::in(WewenangPengawas::ALASAN)],
             'catatan' => ['required_if:alasan,lainnya', 'nullable', 'string', 'max:500'],
-            'tambahan_menit' => ['required', 'integer', 'between:1,'.WewenangPengawas::BATAS_TAMBAHAN_MENIT],
         ], [
             'catatan.required_if' => 'Alasan lainnya wajib disertai catatan.',
-            'tambahan_menit.required' => 'Isi tambahan waktunya dalam menit.',
-            'tambahan_menit.between' => 'Tambahan waktu paling banyak '.WewenangPengawas::BATAS_TAMBAHAN_MENIT.' menit.',
         ]);
 
-        DB::transaction(function () use ($request, $peserta, $isian) {
+        $menit = KeadaanPeserta::menitBukaKembali($peserta);
+
+        if ($menit === null) {
+            return response()->json(['message' => 'Siswa ini masih mengerjakan.'], 422);
+        }
+
+        DB::transaction(function () use ($request, $peserta, $isian, $menit) {
             $lama = $peserta->waktu_selesai;
 
             $peserta->bukaKembali()->create([
                 'oleh_id' => $request->user()->id,
                 'alasan' => $isian['alasan'],
                 'catatan' => $isian['catatan'] ?? null,
-                'tambahan_menit' => $isian['tambahan_menit'],
+                'tambahan_menit' => $menit,
                 // Salinan beku inilah yang membuat sengketa bisa diselesaikan.
                 'jawaban_beku' => $this->bekukan($peserta),
                 'waktu_selesai_lama' => $lama,
@@ -169,7 +172,12 @@ class PengawasController extends Controller
                 // Token baru wajib supaya perangkat lama yang mungkin masih
                 // terbuka di tempat lain tidak ikut hidup kembali.
                 'token_sesi' => null,
-                'waktu_selesai' => ($lama ?? now())->copy()->addMinutes($isian['tambahan_menit']),
+                'waktu_selesai' => now()->addMinutes($menit),
+                // Sisa waktu dihitung dari kabar terakhir, jadi kabarnya
+                // dipindah ke saat dibuka. Tanpa itu membuka sekali lagi
+                // sebelum siswanya sempat masuk menghitung ulang dari jam
+                // HP-nya mati, dan menitnya bertambah tiap tombol ditekan.
+                'terakhir_sinkron' => now(),
                 'jumlah_buka_kembali' => $peserta->jumlah_buka_kembali + 1,
             ])->save();
 
@@ -181,7 +189,7 @@ class PengawasController extends Controller
                 $peserta->paket->sekolah_id,
                 [
                     'alasan' => $isian['alasan'],
-                    'tambahan_menit' => $isian['tambahan_menit'],
+                    'tambahan_menit' => $menit,
                     'waktu_selesai_lama' => $lama?->toIso8601String(),
                 ],
             );

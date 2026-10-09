@@ -2,6 +2,7 @@
 import { Link, router } from '@inertiajs/vue3'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import BarisPeserta, { KEADAAN } from '../../Komponen/BarisPeserta.vue'
+import KepalaDaftarPeserta from '../../Komponen/KepalaDaftarPeserta.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import SaringKeadaan from '../../Komponen/SaringKeadaan.vue'
 import Utama from '../../Layouts/Utama.vue'
@@ -17,7 +18,6 @@ const props = defineProps({
     peserta: { type: Array, required: true },
     hanyaTidakHadir: { type: Boolean, default: false },
     alasanBukaKembali: { type: Array, required: true },
-    batasTambahanMenit: { type: Number, required: true },
 })
 
 const pilihan = ref(null)
@@ -61,7 +61,7 @@ onUnmounted(() => hentikan?.())
 </script>
 
 <template>
-    <Utama judul="Semua siswa hari ini" :keterangan="hariIni" lebar="max-w-4xl">
+    <Utama judul="Semua siswa hari ini" :keterangan="hariIni" lebar="max-w-5xl">
         <template #aksi>
             <Link href="/pengawas" class="tombol tombol-sekunder tombol-kecil">Kembali</Link>
         </template>
@@ -101,13 +101,13 @@ onUnmounted(() => hentikan?.())
 
             <p v-if="tampil.length === 0" class="mt-4 text-base text-slate-600">Tidak ada siswa.</p>
 
-            <ul v-else class="daftar mt-4">
+            <ul v-else class="mt-4 space-y-2 @container">
+                <KepalaDaftarPeserta />
                 <BarisPeserta
                     v-for="orang in tampil"
                     :key="orang.id"
                     :orang="orang"
                     :alasan="alasanBukaKembali"
-                    :batas-menit="batasTambahanMenit"
                     ruang
                     @berubah="segarkan"
                 />

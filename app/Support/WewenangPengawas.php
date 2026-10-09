@@ -31,15 +31,13 @@ class WewenangPengawas
         'lainnya',
     ];
 
-    // Usulan PRD bagian 16 yang belum diputuskan pemilik produk. Ditaruh di
-    // sini sebagai satu angka supaya gampang diubah kalau nanti diputuskan.
-    public const BATAS_TAMBAHAN_MENIT = 30;
-
     public const BATAS_BUKA_KEMBALI = 2;
 
     // Pengawas lewat link sudah bisa masuk sedikit lebih awal untuk mengisi
     // daftar hadir sebelum siswa datang.
     public const JEDA_SEBELUM_MULAI_MENIT = 30;
+
+    public const TUGAS_SESUDAH_DIBUKA_LAGI_MENIT = 60;
 
     public static function bolehMemantau(Pengguna $orang, SesiUjian $sesi): bool
     {
@@ -74,17 +72,23 @@ class WewenangPengawas
     // jam itu, misalnya yang terlambat dan diberi waktu penuh atau yang dibuka
     // kembali, pengawasnya tetap memegang ruang sampai siswa terakhir selesai.
     // Query hanya jalan sesudah jam sesi lewat.
+    //
+    // Ruang yang dibuka sesudah jamnya selesai, yaitu dibuka lagi operator,
+    // dipegang pengawasnya sejam sejak dibuka. Tanpa itu link pengawas baru
+    // untuk ruang itu langsung ditolak sebagai sudah selesai.
     public static function akhirTugas(SesiUjian $sesi): Carbon
     {
-        if (now()->lte($sesi->jadwal_selesai)) {
-            return $sesi->jadwal_selesai;
+        $akhir = $sesi->token_dibuka_pada?->gt($sesi->jadwal_selesai)
+            ? $sesi->token_dibuka_pada->copy()->addMinutes(self::TUGAS_SESUDAH_DIBUKA_LAGI_MENIT)
+            : $sesi->jadwal_selesai;
+
+        if (now()->lte($akhir)) {
+            return $akhir;
         }
 
         $terakhir = $sesi->peserta()->where('status', 'mengerjakan')->max('waktu_selesai');
 
-        return $terakhir === null
-            ? $sesi->jadwal_selesai
-            : $sesi->jadwal_selesai->copy()->max(Carbon::parse($terakhir));
+        return $terakhir === null ? $akhir : $akhir->copy()->max(Carbon::parse($terakhir));
     }
 
     public static function bolehBukaKembali(Pengguna $orang, PesertaUjian $peserta): bool
@@ -109,6 +113,14 @@ class WewenangPengawas
         return $peserta->jumlah_buka_kembali < self::BATAS_BUKA_KEMBALI
             && $peserta->sesi->status !== 'ditutup'
             && $peserta->status !== 'dikumpulkan';
+    }
+
+    // Membuka lagi ruang yang sudah ditutup, misalnya untuk siswa yang HP-nya
+    // mati dan baru datang sesudahnya. Sama dengan buka kembali sesudah ruang
+    // ditutup, ini hak operator saja.
+    public static function bolehBukaLagi(Pengguna $orang, SesiUjian $sesi): bool
+    {
+        return $orang->peran === Peran::Operator && self::bolehMemantau($orang, $sesi);
     }
 
     // Mengerjakan dari rumah berarti tanpa pengawas sama sekali. Pengawas ruang

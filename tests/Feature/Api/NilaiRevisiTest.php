@@ -36,14 +36,14 @@ class NilaiRevisiTest extends TestCase
 
         $this->actingAs($this->guru)->postJson(
             '/api/pengawas/peserta/'.$this->peserta->id.'/buka-kembali',
-            ['alasan' => 'salah_tekan_kumpulkan', 'tambahan_menit' => 10],
+            ['alasan' => 'salah_tekan_kumpulkan'],
         )->assertForbidden();
 
         $panitia = $this->buatAkun(Peran::Operator, 'panitia');
 
         $this->actingAs($panitia)->postJson(
             '/api/pengawas/peserta/'.$this->peserta->id.'/buka-kembali',
-            ['alasan' => 'salah_tekan_kumpulkan', 'tambahan_menit' => 10],
+            ['alasan' => 'salah_tekan_kumpulkan'],
         )->assertOk();
 
         $catatan = LogAudit::where('aksi', 'ubah_nilai')->firstOrFail();
@@ -70,7 +70,7 @@ class NilaiRevisiTest extends TestCase
 
         $this->actingAs($panitia)->postJson(
             '/api/pengawas/peserta/'.$this->peserta->id.'/buka-kembali',
-            ['alasan' => 'perangkat_rusak', 'tambahan_menit' => 10],
+            ['alasan' => 'perangkat_rusak'],
         )->assertOk();
 
         $this->assertSame(0, LogAudit::where('aksi', 'ubah_nilai')->count());
@@ -91,7 +91,7 @@ class NilaiRevisiTest extends TestCase
 
         $this->actingAs($panitia)->postJson(
             '/api/pengawas/peserta/'.$this->peserta->id.'/buka-kembali',
-            ['alasan' => 'salah_tekan_kumpulkan', 'tambahan_menit' => 10],
+            ['alasan' => 'salah_tekan_kumpulkan'],
         );
 
         $this->peserta->refresh();

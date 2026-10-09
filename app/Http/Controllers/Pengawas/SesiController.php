@@ -99,7 +99,6 @@ class SesiController extends Controller
             // Dari tombol Lihat di pita siswa tidak hadir di beranda.
             'hanyaTidakHadir' => $request->boolean('tidak-hadir'),
             'alasanBukaKembali' => WewenangPengawas::ALASAN,
-            'batasTambahanMenit' => WewenangPengawas::BATAS_TAMBAHAN_MENIT,
         ]);
     }
 
@@ -126,13 +125,14 @@ class SesiController extends Controller
                     ->limit(20)
             ),
             'alasanBukaKembali' => WewenangPengawas::ALASAN,
-            'batasTambahanMenit' => WewenangPengawas::BATAS_TAMBAHAN_MENIT,
         ]);
     }
 
     public function lihat(Request $request, SesiUjian $sesi): Response
     {
-        abort_unless(WewenangPengawas::bolehMemantau($request->user(), $sesi), 403);
+        $orang = $request->user();
+
+        abort_unless(WewenangPengawas::bolehMemantau($orang, $sesi), 403);
 
         return Inertia::render('Pengawas/PapanPantau', [
             'sesi' => [
@@ -147,38 +147,56 @@ class SesiController extends Controller
                 'jam_mulai' => $sesi->jadwal_mulai->format('H:i'),
                 'selesai' => $sesi->jadwal_selesai->translatedFormat('H:i'),
             ],
+            // Tanpa status sesi, karena layar menyegarkan statusnya sendiri.
+            'bisaBukaLagi' => WewenangPengawas::bolehBukaLagi($orang, $sesi),
             'alasanBukaKembali' => WewenangPengawas::ALASAN,
-            'batasTambahanMenit' => WewenangPengawas::BATAS_TAMBAHAN_MENIT,
         ]);
     }
 
-    // Token ditulis pengawas di papan tulis, jadi sekali terbit tidak boleh
-    // berubah walaupun tombolnya tertekan dua kali.
+    // Pengawas membuka lewat daftar hadir di papan pantau. Operator juga boleh
+    // membuka langsung dari beranda tanpa daftar hadir, dan membuka lagi ruang
+    // yang sudah ditutup, keputusan pemilik produk 9 Oktober 2026.
     public function buka(Request $request, SesiUjian $sesi): RedirectResponse
     {
-        abort_unless(WewenangPengawas::bolehMemantau($request->user(), $sesi), 403);
+        $orang = $request->user();
 
-        // Daftar hadir diisi sekali bersama terbitnya token, dan menekan dua
-        // kali tidak mengubahnya. Yang terlambat ditandai dari papan pantau.
-        // Siswa yang sudah mulai tidak disentuh.
-        if ($sesi->token === null) {
-            $tidakHadir = array_map('intval', (array) $request->input('tidak_hadir', []));
+        abort_unless(WewenangPengawas::bolehMemantau($orang, $sesi), 403);
 
-            DB::transaction(function () use ($sesi, $tidakHadir) {
+        $bukaLagi = $sesi->status === 'ditutup';
+
+        abort_if($bukaLagi && ! WewenangPengawas::bolehBukaLagi($orang, $sesi), 403);
+
+        // Token ditulis di papan tulis, jadi sekali terbit tidak boleh berubah.
+        // Pengawas yang masih mencentang saat operator membuka dari kantor
+        // wajib tahu centangnya tidak dipakai.
+        if ($sesi->token !== null) {
+            return back()->with('pesan', 'Ruang ini sudah dibuka lebih dulu. Centang daftar hadir Anda tidak dipakai.');
+        }
+
+        // Daftar hadir hanya diisi saat pertama kali dibuka. Ruang yang dibuka
+        // lagi memakai daftar lama, supaya siswa yang tidak datang tetap tidak
+        // bisa masuk lewat token baru. Yang terlambat ditandai dari papan
+        // pantau, dan siswa yang sudah mulai tidak disentuh.
+        $tidakHadir = array_map('intval', (array) $request->input('tidak_hadir', []));
+
+        DB::transaction(function () use ($sesi, $tidakHadir, $bukaLagi) {
+            if (! $bukaLagi) {
                 $belumMasuk = fn () => $sesi->peserta()->where('status', 'belum_masuk');
 
                 $belumMasuk()->whereNotIn('id', $tidakHadir)->update(['hadir' => true]);
                 $belumMasuk()->whereIn('id', $tidakHadir)->update(['hadir' => false]);
+            }
 
-                $sesi->forceFill([
-                    'status' => 'berjalan',
-                    'token' => str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT),
-                    'token_dibuka_pada' => now(),
-                ])->save();
-            });
-        }
+            $sesi->forceFill([
+                'status' => 'berjalan',
+                'token' => str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT),
+                'token_dibuka_pada' => now(),
+            ])->save();
+        });
 
-        return back()->with('berhasil', 'Sesi dibuka. Tulis tokennya di papan tulis.');
+        return back()->with('berhasil', $bukaLagi
+            ? 'Sesi dibuka lagi. Tulis token barunya di papan tulis.'
+            : 'Sesi dibuka. Tulis tokennya di papan tulis.');
     }
 
     // Satu aksi untuk membuat dan mengganti link pengawas. Pengawas lama

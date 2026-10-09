@@ -6,6 +6,7 @@ use App\Enums\Peran;
 use App\Models\BukaKembali;
 use App\Models\Pengguna;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use Tests\Concerns\MembuatSesiUjian;
 use Tests\TestCase;
 
@@ -152,26 +153,45 @@ class PengawasTest extends TestCase
         $this->kirimSinkron($token, [])->assertStatus(422)->assertJson(['kode' => 'token_salah']);
     }
 
+    private function bukaKembali(Pengguna $oleh, array $isian = ['alasan' => 'perangkat_rusak']): TestResponse
+    {
+        return $this->actingAs($oleh)
+            ->postJson('/api/pengawas/peserta/'.$this->peserta->id.'/buka-kembali', $isian);
+    }
+
+    // HP siswa berhenti mengirim sekian menit sebelum waktunya habis.
+    private function hpBerhenti(int $menitSebelumHabis): void
+    {
+        $this->peserta->refresh();
+        $this->peserta->forceFill([
+            'terakhir_sinkron' => $this->peserta->waktu_selesai->copy()->subMinutes($menitSebelumHabis),
+        ])->save();
+    }
+
+    // Keputusan pemilik produk 9 Oktober 2026: yang diberikan lagi adalah sisa
+    // waktu saat HP terakhir mengirim, dihitung dari jam tombol ditekan. Dulu
+    // menitnya ditambahkan ke jam habis lama, jadi siswa yang dibuka lima
+    // menit sesudah waktunya habis kehilangan lima menit.
     public function test_pengawas_membuka_kembali_ujian_yang_belum_dikumpulkan(): void
     {
+        $this->freezeTime();
         $this->mulaiUjian();
-        $lama = $this->peserta->fresh()->waktu_selesai;
+        $this->hpBerhenti(10);
+        $this->travelTo($this->peserta->waktu_selesai->copy()->addMinutes(5));
 
-        $this->actingAs($this->guru)->postJson(
-            '/api/pengawas/peserta/'.$this->peserta->id.'/buka-kembali',
-            ['alasan' => 'perangkat_rusak', 'tambahan_menit' => 15],
-        )->assertOk();
+        $this->bukaKembali($this->guru)->assertOk();
 
         $this->peserta->refresh();
 
         $this->assertSame('mengerjakan', $this->peserta->status);
         $this->assertSame(1, $this->peserta->jumlah_buka_kembali);
         $this->assertNull($this->peserta->token_sesi, 'Token baru wajib supaya perangkat lama mati.');
-        $this->assertEqualsWithDelta(15 * 60, $lama->diffInSeconds($this->peserta->waktu_selesai), 5);
+        $this->assertEqualsWithDelta(10 * 60, now()->diffInSeconds($this->peserta->waktu_selesai), 1);
 
         $catatan = BukaKembali::firstOrFail();
 
         $this->assertSame('perangkat_rusak', $catatan->alasan);
+        $this->assertSame(10, $catatan->tambahan_menit);
         $this->assertSame($this->guru->id, $catatan->oleh_id);
         $this->assertIsArray($catatan->jawaban_beku);
 
@@ -181,15 +201,96 @@ class PengawasTest extends TestCase
         ]);
     }
 
+    public function test_salah_tekan_kumpulkan_mendapat_lagi_sisa_waktunya(): void
+    {
+        $this->freezeTime();
+        $this->mulaiUjian();
+        $this->hpBerhenti(20);
+        $this->peserta->forceFill(['status' => 'dikumpulkan', 'dikumpulkan_pada' => now()])->save();
+        $this->travel(5)->minutes();
+
+        $this->bukaKembali($this->panitia, ['alasan' => 'salah_tekan_kumpulkan'])->assertOk();
+
+        $this->assertEqualsWithDelta(20 * 60, now()->diffInSeconds($this->peserta->fresh()->waktu_selesai), 1);
+    }
+
+    // Sisa waktunya bisa sepanjang durasi ujian, bukan lagi paling banyak 30
+    // menit pilihan pengawas.
+    public function test_sisa_waktu_ujian_panjang_tersimpan_utuh(): void
+    {
+        $this->freezeTime();
+        $this->mulaiUjian();
+        $this->peserta->forceFill([
+            'waktu_selesai' => now()->addMinutes(150),
+            'terakhir_sinkron' => now(),
+            'status' => 'dikumpulkan',
+            'dikumpulkan_pada' => now(),
+        ])->save();
+
+        $this->bukaKembali($this->panitia, ['alasan' => 'salah_tekan_kumpulkan'])->assertOk();
+
+        $this->assertSame(150, BukaKembali::firstOrFail()->tambahan_menit);
+    }
+
+    // Membuka dua kali sebelum siswanya sempat masuk lagi tidak boleh
+    // menghitung ulang dari jam HP-nya mati, kalau tidak menitnya bertambah
+    // setiap tombol ditekan.
+    public function test_dibuka_dua_kali_sebelum_masuk_tidak_menambah_menit(): void
+    {
+        $this->freezeTime();
+        $this->mulaiUjian();
+        $this->hpBerhenti(10);
+        $this->travelTo($this->peserta->waktu_selesai->copy()->addMinutes(5));
+
+        $this->bukaKembali($this->guru)->assertOk();
+        $this->travel(15)->minutes();
+        $this->bukaKembali($this->guru)->assertOk();
+
+        $this->assertEqualsWithDelta(10 * 60, now()->diffInSeconds($this->peserta->fresh()->waktu_selesai), 1);
+    }
+
+    // Siswa yang HP-nya masih mengirim cukup memakai Izinkan masuk ulang. Dulu
+    // tombol ini memutus HP-nya diam diam dan jamnya tidak ikut bertambah.
+    public function test_siswa_yang_masih_mengirim_tidak_bisa_dibuka_kembali(): void
+    {
+        $this->mulaiUjian();
+
+        $this->bukaKembali($this->panitia)->assertStatus(422);
+
+        $this->assertSame(0, BukaKembali::count());
+        $this->assertNotNull($this->peserta->fresh()->token_sesi);
+    }
+
+    public function test_siswa_yang_belum_masuk_tidak_bisa_dibuka_kembali(): void
+    {
+        $this->bukaKembali($this->panitia)->assertStatus(422);
+
+        $this->assertSame('belum_masuk', $this->peserta->fresh()->status);
+    }
+
+    public function test_menit_buka_kembali_tampil_di_papan_pantau(): void
+    {
+        $this->freezeTime();
+        $this->mulaiUjian();
+
+        $menit = fn () => $this->actingAs($this->guru)
+            ->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')
+            ->json('peserta.0.menit_buka_kembali');
+
+        $this->assertNull($menit());
+
+        $this->hpBerhenti(30);
+        $this->travelTo($this->peserta->waktu_selesai->copy()->subMinutes(25));
+
+        $this->assertSame(30, $menit());
+    }
+
     public function test_pengawas_tidak_boleh_membuka_ujian_yang_sudah_dikumpulkan(): void
     {
         $this->mulaiUjian();
         $this->peserta->forceFill(['status' => 'dikumpulkan', 'dikumpulkan_pada' => now()])->save();
 
-        $this->actingAs($this->guru)->postJson(
-            '/api/pengawas/peserta/'.$this->peserta->id.'/buka-kembali',
-            ['alasan' => 'salah_tekan_kumpulkan', 'tambahan_menit' => 10],
-        )->assertForbidden();
+        $this->bukaKembali($this->guru, ['alasan' => 'salah_tekan_kumpulkan'])->assertForbidden();
 
         $this->assertSame('dikumpulkan', $this->peserta->fresh()->status);
     }
@@ -199,10 +300,7 @@ class PengawasTest extends TestCase
         $this->mulaiUjian();
         $this->peserta->forceFill(['status' => 'dikumpulkan', 'dikumpulkan_pada' => now()])->save();
 
-        $this->actingAs($this->panitia)->postJson(
-            '/api/pengawas/peserta/'.$this->peserta->id.'/buka-kembali',
-            ['alasan' => 'salah_tekan_kumpulkan', 'tambahan_menit' => 10],
-        )->assertOk();
+        $this->bukaKembali($this->panitia, ['alasan' => 'salah_tekan_kumpulkan'])->assertOk();
 
         $this->assertSame('mengerjakan', $this->peserta->fresh()->status);
     }
@@ -210,41 +308,35 @@ class PengawasTest extends TestCase
     public function test_alasan_lainnya_wajib_disertai_catatan(): void
     {
         $this->mulaiUjian();
+        $this->hpBerhenti(10);
+        $this->travelTo($this->peserta->waktu_selesai);
 
-        $this->actingAs($this->guru)->postJson(
-            '/api/pengawas/peserta/'.$this->peserta->id.'/buka-kembali',
-            ['alasan' => 'lainnya', 'tambahan_menit' => 10],
-        )->assertStatus(422);
+        $this->bukaKembali($this->guru, ['alasan' => 'lainnya'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('catatan');
 
         $this->assertSame(0, BukaKembali::count());
     }
 
-    public function test_tambahan_menit_wajib_diisi_dan_ada_batasnya(): void
-    {
-        $this->mulaiUjian();
-        $alamat = '/api/pengawas/peserta/'.$this->peserta->id.'/buka-kembali';
-
-        $this->actingAs($this->guru)->postJson($alamat, ['alasan' => 'listrik_padam'])->assertStatus(422);
-        $this->actingAs($this->guru)
-            ->postJson($alamat, ['alasan' => 'listrik_padam', 'tambahan_menit' => 90])
-            ->assertStatus(422);
-    }
-
     public function test_lebih_dari_dua_kali_ditolak_dan_meminta_admin(): void
     {
+        $this->freezeTime();
         $this->mulaiUjian();
-        $alamat = '/api/pengawas/peserta/'.$this->peserta->id.'/buka-kembali';
-        $isian = ['alasan' => 'jaringan_bermasalah', 'tambahan_menit' => 5];
+        $this->hpBerhenti(10);
+        $this->travelTo($this->peserta->waktu_selesai->copy()->addMinutes(5));
+        $isian = ['alasan' => 'jaringan_bermasalah'];
 
-        $this->actingAs($this->guru)->postJson($alamat, $isian)->assertOk();
-        $this->actingAs($this->guru)->postJson($alamat, $isian)->assertOk();
-        $this->actingAs($this->guru)->postJson($alamat, $isian)->assertForbidden();
+        $this->bukaKembali($this->guru, $isian)->assertOk();
+        $this->travel(3)->minutes();
+        $this->bukaKembali($this->guru, $isian)->assertOk();
+        $this->travel(3)->minutes();
+        $this->bukaKembali($this->guru, $isian)->assertForbidden();
 
         $this->assertSame(2, BukaKembali::count());
 
         $admin = $this->buatAkun(Peran::Operator, 'admin');
 
-        $this->actingAs($admin)->postJson($alamat, $isian)->assertOk();
+        $this->bukaKembali($admin, $isian)->assertOk();
         $this->assertSame(3, $this->peserta->fresh()->jumlah_buka_kembali);
     }
 
@@ -260,10 +352,9 @@ class PengawasTest extends TestCase
             'versi_lokal' => 1,
         ]]);
 
-        $this->actingAs($this->guru)->postJson(
-            '/api/pengawas/peserta/'.$this->peserta->id.'/buka-kembali',
-            ['alasan' => 'perangkat_rusak', 'tambahan_menit' => 5],
-        )->assertOk();
+        $this->travel(3)->minutes();
+
+        $this->bukaKembali($this->guru)->assertOk();
 
         $beku = BukaKembali::firstOrFail()->jawaban_beku;
 

@@ -7,9 +7,10 @@ use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
 use Illuminate\Support\Collection;
 
-// Satu pintu menutup sesi ujian, dipakai tombol Tutup sesi dan penutup otomatis
-// ujian:tutup-sesi-lewat. Dua jalan yang menulis sendiri siapa yang ikut
-// dikumpulkan pasti berbeda pendapat suatu hari.
+// Satu pintu menutup sesi ujian, dipakai tombol Tutup sesi milik pengawas dan
+// operator, dan penutup otomatis ujian:tutup-sesi-lewat. Dua jalan yang
+// menulis sendiri siapa yang ikut dikumpulkan pasti berbeda pendapat suatu
+// hari.
 class TutupSesi
 {
     // Jeda sesudah akhir tugas sebelum sesi ditutup sendiri, supaya pengawas
@@ -35,7 +36,8 @@ class TutupSesi
     }
 
     // Akhir tugas, bukan jam selesai sesi, karena siswa yang dibuka kembali
-    // boleh mengerjakan melewati jam sesi.
+    // boleh mengerjakan melewati jam sesi, dan ruang yang dibuka lagi operator
+    // sesudah jamnya selesai dihitung dari saat dibuka lagi.
     public static function sudahLewat(SesiUjian $sesi): bool
     {
         return now()->gt(WewenangPengawas::akhirTugas($sesi)->copy()->addMinutes(self::JEDA_MENIT));
