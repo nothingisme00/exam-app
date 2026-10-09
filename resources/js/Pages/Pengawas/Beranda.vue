@@ -14,6 +14,9 @@ const props = defineProps({
     sesi: { type: Array, required: true },
     bisaCari: { type: Boolean, required: true },
     hariIni: { type: String, required: true },
+    // Siswa yang tidak dicentang pengawas di ruang yang belum ditutup. Ini
+    // laporan pengawas, operator yang memutuskan boleh dari rumah atau tidak.
+    tidakHadir: { type: Number, default: 0 },
 })
 
 const kata = ref('')
@@ -49,7 +52,7 @@ let hentikan = null
 
 onMounted(() => {
     if (props.bisaCari) {
-        hentikan = segarBerkala(() => muatUlang(router, ['sesi']))
+        hentikan = segarBerkala(() => muatUlang(router, ['sesi', 'tidakHadir']))
     }
 })
 
@@ -59,7 +62,7 @@ onUnmounted(() => hentikan?.())
 <template>
     <Utama
         judul="Pengawasan"
-        :keterangan="bisaCari ? 'Semua ruang hari ini · ' + hariIni : 'Sesi yang Anda awasi. Token terbit sesudah daftar hadir diisi.'"
+        :keterangan="bisaCari ? 'Semua ruang hari ini · ' + hariIni : 'Sesi yang Anda awasi'"
         lebar="max-w-3xl"
     >
         <template v-if="bisaCari && sesi.length" #aksi>
@@ -75,21 +78,27 @@ onUnmounted(() => hentikan?.())
                 v-model="kata"
                 type="search"
                 class="isian"
-                placeholder="Cari siswa lewat nama, username, atau NISN"
-                aria-label="Cari siswa lewat nama, username, atau NISN"
+                placeholder="Nama, username, atau NISN"
+                aria-label="Cari nama, username, atau NISN"
             >
             <button type="submit" class="tombol tombol-sekunder shrink-0">Cari</button>
         </form>
 
+        <p
+            v-if="tidakHadir"
+            class="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-base text-amber-900"
+        >
+            {{ tidakHadir }} siswa tidak hadir hari ini.
+            <Link href="/pengawas/hari-ini?tidak-hadir=1" class="tombol tombol-sekunder tombol-kecil">Lihat</Link>
+        </p>
+
         <Kosong v-if="sesi.length === 0 && bisaCari" judul="Tidak ada ujian hari ini" ikon="pantau">
             <template #aksi>
-                <Link href="/operator/sesi" class="tombol tombol-sekunder tombol-kecil">Lihat jadwal sesi</Link>
+                <Link href="/operator/sesi" class="tombol tombol-sekunder tombol-kecil">Lihat jadwal ujian</Link>
             </template>
         </Kosong>
 
-        <Kosong v-else-if="sesi.length === 0" judul="Tidak ada sesi yang Anda awasi" ikon="pantau">
-            Panitia yang menentukan siapa mengawas ruang mana.
-        </Kosong>
+        <Kosong v-else-if="sesi.length === 0" judul="Tidak ada sesi yang Anda awasi" ikon="pantau" />
 
         <ul v-else class="space-y-3">
             <li v-for="satu in sesi" :key="satu.id" class="kartu">

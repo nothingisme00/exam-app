@@ -13,6 +13,7 @@ const props = defineProps({
     jenisUjian: { type: Array, required: true },
     belumBisaDikunci: { type: String, default: null },
     belumBisaBuangJawaban: { type: String, default: null },
+    belumBisaHapus: { type: String, default: null },
     jawabanDibuangPada: { type: String, default: null },
     isiTersegel: { type: Boolean, default: false },
 })
@@ -49,6 +50,24 @@ const angka = (nilai) => Number(nilai).toLocaleString('id-ID', { maximumFraction
 const totalBobot = computed(() => angka(props.soal.reduce((jumlah, satu) => jumlah + Number(satu.bobot), 0)))
 const sudahDipakai = computed(() => props.paket.jumlah_peserta > 0)
 
+// Paket yang sudah dikunci atau sudah diujikan dihapus dari baris bawah
+// bersama Buang jawaban, bukan dari bilah judul, karena akibatnya besar dan
+// kalimat akibatnya perlu duduk di sebelahnya. Tombol merah yang membawa nilai
+// siswa di bilah judul tiap paket terlalu gampang tersenggol.
+const hapusBerat = computed(() => ! bisaDiatur.value || sudahDipakai.value)
+
+// Alasan Hapus paket yang perlu ditulis. Kalau kalimatnya sama persis dengan
+// alasan Buang jawaban yang sudah tampil, misalnya karena masih ada siswa yang
+// mengerjakan, cukup ditulis sekali. Dua kalimat kembar bertumpuk pernah
+// terlihat di layar sungguhan.
+const alasanHapus = computed(() => {
+    if (! hapusBerat.value || ! props.belumBisaHapus) return null
+
+    const alasanBuang = sudahDipakai.value && ! props.jawabanDibuangPada ? props.belumBisaBuangJawaban : null
+
+    return props.belumBisaHapus === alasanBuang ? null : props.belumBisaHapus
+})
+
 async function kunci() {
     if (await tanya('Kunci paket ini? Isinya tidak bisa diubah lagi.', { tombol: 'Kunci' })) {
         router.post('/operator/paket/' + props.paket.id + '/kunci')
@@ -58,10 +77,17 @@ async function kunci() {
 const panelKembali = ref(false)
 const catatan = ref(props.paket.catatan_panitia ?? '')
 
+// Konfirmasinya menyebut angkanya, supaya operator tahu persis apa yang hilang.
+// Jumlah soal dibaca dari paket, bukan dari daftar soal, karena daftar itu
+// kosong selama paketnya disegel.
 async function hapusPaket() {
-    const jumlah = props.soal.length
+    const ikut = [
+        props.paket.jumlah_soal ? props.paket.jumlah_soal + ' soal' : null,
+        props.paket.jumlah_peserta ? props.paket.jumlah_peserta + ' peserta' : null,
+    ].filter(Boolean).join(' dan ')
+    const akibat = props.paket.jumlah_peserta ? ' Jawaban dan nilai siswanya ikut hilang.' : ''
 
-    if (await tanya('Hapus ' + props.paket.nama + (jumlah ? ' beserta ' + jumlah + ' soalnya' : '') + '? Tidak bisa dibatalkan.', { tombol: 'Hapus', bahaya: true })) {
+    if (await tanya('Hapus ' + props.paket.nama + (ikut ? ' beserta ' + ikut : '') + '?' + akibat + ' Tidak bisa dibatalkan.', { tombol: 'Hapus', bahaya: true })) {
         router.delete('/operator/paket/' + props.paket.id)
     }
 }
@@ -91,7 +117,7 @@ async function buangJawaban() {
         lebar="max-w-4xl"
     >
         <template #aksi>
-            <button v-if="bisaDiatur && ! sudahDipakai" type="button" class="tombol tombol-bahaya tombol-kecil" @click="hapusPaket">
+            <button v-if="! hapusBerat" type="button" class="tombol tombol-bahaya tombol-kecil" @click="hapusPaket">
                 Hapus paket
             </button>
             <Link href="/operator/paket" class="tombol tombol-sekunder tombol-kecil">Daftar paket</Link>
@@ -132,6 +158,16 @@ async function buangJawaban() {
                 >
                     Buang jawaban
                 </button>
+
+                <button
+                    v-if="hapusBerat"
+                    type="button"
+                    class="tombol tombol-bahaya tombol-kecil"
+                    :disabled="Boolean(belumBisaHapus)"
+                    @click="hapusPaket"
+                >
+                    Hapus paket
+                </button>
             </div>
 
             <p
@@ -149,6 +185,10 @@ async function buangJawaban() {
                 {{ belumBisaBuangJawaban }}
             </p>
 
+            <p v-if="alasanHapus" class="mt-3 text-base text-slate-600">
+                {{ alasanHapus }}
+            </p>
+
             <div class="mt-3 flex flex-wrap items-center gap-2">
                 <Lencana v-if="paket.jumlah_soal_dikerjakan" warna="biru">
                     Tiap siswa mengerjakan {{ paket.jumlah_soal_dikerjakan }} soal
@@ -162,7 +202,7 @@ async function buangJawaban() {
                 <button
                     v-if="bisaDiatur"
                     type="button"
-                    class="tautan"
+                    class="tombol tombol-sekunder tombol-kecil"
                     :aria-expanded="aturanTerbuka"
                     @click="aturanTerbuka = ! aturanTerbuka"
                 >

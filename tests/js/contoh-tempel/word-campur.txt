@@ -1,0 +1,8 @@
+Tentukan akar dari x^2-5x+6=0 dengan cara memfaktorkan.
+Hasil dari (x+1)/(x-2) untuk x = 3 adalah
+Nilai √(x+1) dan ∛8 adalah
+Hitung ∫_0^2▒〖x^2 dx〗 dan ∑_(i=1)^n▒i
+Akar akarnya x_1+x_2=-b/a dan sudut sin⁡θ=1/2
+Ion SO_4^(2-) dan Fe^(3+)
+Matriks A=[■(1&2@3&4)]
+Rumus air H2O dan ion SO42- serta x2 + yn+1

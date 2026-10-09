@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Kelas;
 use App\Models\Mapel;
 use App\Models\PaketUjian;
+use App\Models\PeriodeSetoran;
 use App\Models\Soal;
 use App\Models\Stimulus;
 use App\Models\TahunAjaran;
@@ -62,8 +63,9 @@ class PaketUjianController extends Controller
     }
 
     // Mapel dari daftar operator, kelas dari tahun ajaran aktif dipilah per
-    // jenjang. Durasi dan jumlah soal sengaja tidak ditanyakan, itu diatur
-    // operator saat memeriksa.
+    // jenjang. Durasi dan jumlah soal tidak ditanyakan di sini, keduanya
+    // diwarisi dari ketentuan jenis ujian dan hanya ditampilkan supaya guru
+    // tahu targetnya sebelum menekan Buat paket.
     public function baru(Request $request): Response
     {
         $sekolahId = $request->user()->sekolah_id;
@@ -73,6 +75,10 @@ class PaketUjianController extends Controller
             'adaTahunAjaran' => $tahun !== null,
             'mapel' => Mapel::where('sekolah_id', $sekolahId)->orderBy('nama')->get(['id', 'nama']),
             'jenisUjian' => PaketUjian::JENIS_UJIAN,
+            // Ketentuan tiap jenis ujian tahun ini, hanya untuk diberitahukan
+            // ke guru. Jenis yang belum ditetapkan operator tidak ada di sini.
+            'ketentuan' => $tahun ? PeriodeSetoran::where('tahun_ajaran_id', $tahun->id)
+                ->get(['jenis_ujian', 'jumlah_soal_ditulis', 'jumlah_soal_dikerjakan', 'durasi_menit']) : [],
             'jenjang' => $tahun ? Kelas::where('tahun_ajaran_id', $tahun->id)
                 ->orderBy('tingkat')->orderBy('nama')
                 ->get(['id', 'nama', 'tingkat'])
@@ -117,7 +123,15 @@ class PaketUjianController extends Controller
             throw ValidationException::withMessages(['kelas_ids' => 'Pilih kelas dari satu jenjang saja. Buat paket lain untuk jenjang berikutnya.']);
         }
 
-        $paket = DB::transaction(function () use ($request, $isian, $sekolahId, $tahun, $tingkat) {
+        // Aturan paketnya datang dari ketentuan jenis ujian yang ditetapkan
+        // operator di awal tahun, jadi guru langsung tahu berapa soal yang
+        // diminta. Angka yang belum ditetapkan tetap kosong, dan operator
+        // masih bisa mengubah semuanya sampai paket dikunci.
+        $ketentuan = PeriodeSetoran::where('tahun_ajaran_id', $tahun->id)
+            ->where('jenis_ujian', $isian['jenis_ujian'])
+            ->first();
+
+        $paket = DB::transaction(function () use ($request, $isian, $sekolahId, $tahun, $tingkat, $ketentuan) {
             $paket = PaketUjian::create([
                 'sekolah_id' => $sekolahId,
                 'tahun_ajaran_id' => $tahun->id,
@@ -125,6 +139,9 @@ class PaketUjianController extends Controller
                 'nama' => $isian['nama'],
                 'jenis_ujian' => $isian['jenis_ujian'],
                 'tingkat' => $tingkat->first(),
+                'durasi_menit' => $ketentuan?->durasi_menit,
+                'jumlah_soal_ditulis' => $ketentuan?->jumlah_soal_ditulis,
+                'jumlah_soal_dikerjakan' => $ketentuan?->jumlah_soal_dikerjakan,
                 'dibuat_oleh' => $request->user()->id,
                 'status' => 'draf',
             ]);
@@ -250,7 +267,7 @@ class PaketUjianController extends Controller
     {
         $this->pastikanBolehAtasPaket($request, $paket);
 
-        if ($alasan = HapusPaket::alasanTolak($paket, ['draf'])) {
+        if ($alasan = HapusPaket::alasanTolakGuru($paket)) {
             return back()->with('pesan', $alasan);
         }
 

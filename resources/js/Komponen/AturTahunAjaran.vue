@@ -70,10 +70,6 @@ async function hapus(tahun) {
             </button>
         </div>
 
-        <p class="mt-1 text-sm text-slate-600">
-            Kelas, paket ujian, dan jadwal selalu terikat pada tahun ajaran yang sedang dipakai.
-        </p>
-
         <form v-if="terbuka" class="kartu mt-4 space-y-4" @submit.prevent="simpan">
             <h3 class="text-lg font-semibold">
                 {{ sunting ? 'Ubah tahun ajaran' : 'Tahun ajaran baru' }}
@@ -83,7 +79,6 @@ async function hapus(tahun) {
                 v-slot="{ id, salah }"
                 v-model="isian.nama"
                 label="Tahun ajaran"
-                keterangan="Contohnya 2026/2027."
                 :kesalahan="isian.errors.nama"
             >
                 <input
@@ -91,6 +86,7 @@ async function hapus(tahun) {
                     v-model="isian.nama"
                     type="text"
                     inputmode="numeric"
+                    placeholder="2026/2027"
                     class="isian mt-2"
                     :class="{ 'isian-salah': salah }"
                 >
@@ -116,13 +112,11 @@ async function hapus(tahun) {
             </div>
 
             <div v-if="sunting && ! sunting.aktif" class="border-t border-slate-200 pt-2">
-                <button type="button" class="tautan text-red-700" @click="hapus(sunting)">Hapus tahun ajaran</button>
+                <button type="button" class="tombol tombol-bahaya tombol-kecil" @click="hapus(sunting)">Hapus tahun ajaran</button>
             </div>
         </form>
 
-        <Kosong v-if="daftar.length === 0" class="mt-4" judul="Belum ada tahun ajaran" ikon="tahun">
-            Tambahkan tahun ajaran yang sedang berjalan, lalu jadikan yang dipakai.
-        </Kosong>
+        <Kosong v-if="daftar.length === 0" class="mt-4" judul="Belum ada tahun ajaran" ikon="tahun" />
 
         <ul v-else class="daftar mt-4">
             <li v-for="tahun in daftar" :key="tahun.id" class="p-4">

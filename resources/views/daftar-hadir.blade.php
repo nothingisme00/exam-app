@@ -6,7 +6,8 @@
     <title>Daftar hadir {{ $sesi->ruangan }}</title>
     {{-- Halaman cetak berdiri sendiri tanpa Tailwind, sama seperti kartu
          ujian, supaya hasil di kertas tidak berubah kalau kelas tampilan
-         aplikasi berubah. --}}
+         aplikasi berubah. Ukuran lembar ditulis dalam milimeter karena
+         tinggi baris dihitung controller supaya satu ruang muat selembar A4. --}}
     <style>
         * { box-sizing: border-box; }
 
@@ -15,8 +16,10 @@
             padding: 16px;
             background: #f8fafc;
             color: #0f172a;
-            font-family: ui-sans-serif, system-ui, sans-serif;
-            font-size: 14px;
+            /* Arial atas pilihan pemilik produk 9 Oktober 2026, supaya hasil
+               cetak sama di komputer manapun yang mencetaknya. */
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 13px;
         }
 
         .atas { max-width: 800px; margin: 0 auto 16px; }
@@ -44,35 +47,53 @@
             background: #fff;
         }
 
-        .kop { margin-bottom: 12px; padding-bottom: 8px; border-bottom: 2px solid #0f172a; text-align: center; }
-        .kop p { margin: 0; }
-        .kop img { display: block; width: 56px; height: 56px; margin: 0 auto 6px; object-fit: contain; }
-        .kop .sekolah { font-size: 16px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-        .kop .judul { margin: 4px 0; font-size: 18px; font-weight: 700; }
+        p { margin: 0; }
+
+        /* Logo di kiri supaya kop pendek. Pengimbang selebar logo di kanan
+           menjaga tulisan tetap di tengah lembar. */
+        .kop { display: flex; align-items: center; gap: 4mm; margin-bottom: 3mm; padding-bottom: 2mm; border-bottom: 2px solid #0f172a; }
+        .kop img, .kop .pengimbang { flex: none; width: 14mm; height: 14mm; object-fit: contain; }
+        .kop .teks { flex: 1; text-align: center; }
+        .kop .sekolah { font-size: 14px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+        .kop .judul { font-size: 16px; font-weight: 700; }
 
         table { width: 100%; border-collapse: collapse; }
-        th, td { border: 1px solid #0f172a; padding: 6px 8px; vertical-align: top; }
-        th { background: #f1f5f9; font-size: 13px; text-align: left; }
+
+        .info { margin-bottom: 3mm; }
+        .info td { padding: .3mm 0; vertical-align: top; }
+        .info .label { width: 30mm; }
+        .info .label-kanan { width: 14mm; }
+        .info .isi-kanan { width: 36mm; }
+
+        .daftar { font-size: 12px; }
+        .daftar th, .daftar td { border: 1px solid #0f172a; padding: .5mm 1.5mm; vertical-align: middle; }
+        .daftar th { height: 7mm; background: #dbeafe; text-align: center; }
+        /* Jarak baris dan sel dirapatkan supaya tulisan tidak memaksa baris
+           lebih tinggi dari 5 mm. Tanpa ini ruang 38 siswa melempar blok
+           tanda tangan pengawas sendirian ke lembar kedua. */
+        .daftar td { height: var(--tinggi-baris); padding-top: .2mm; padding-bottom: .2mm; line-height: 1.2; }
         tr { break-inside: avoid; }
 
-        .no { width: 56px; text-align: center; }
-        .identitas { width: 110px; }
-        td.identitas { font-family: ui-monospace, monospace; }
+        .no { width: 14mm; text-align: center; }
+        .identitas { width: 22mm; }
+        .kelas { width: 22mm; }
 
         /* Tanda tangan zig-zag. Nomor ganjil di separuh kiri dan genap di
            separuh kanan, supaya tanda tangan siswa yang berurutan tidak
-           saling menimpa. */
-        .ttd { width: 80px; height: 40px; font-size: 12px; }
+           saling menimpa walaupun barisnya rapat. */
+        .daftar .ttd { width: 24mm; font-size: 10px; vertical-align: top; }
         .ttd-kiri { border-right: 0; }
         .ttd-kanan { border-left: 0; }
-        .ket { width: 100px; }
+        .ket { width: 24mm; }
 
-        /* Ruang berisi 30 siswa lanjut ke lembar kedua. Blok jumlah dan tanda
-           tangan pengawas tidak boleh terbelah di pergantian lembar. */
-        .bawah { display: flex; justify-content: space-between; gap: 24px; margin-top: 16px; break-inside: avoid; }
-        .isian { display: inline-block; min-width: 48px; border-bottom: 1px solid #0f172a; text-align: center; }
-        .tanda-tangan { width: 220px; text-align: center; }
-        .tanda-tangan .ruang { height: 64px; }
+        /* Ruang yang terlalu besar untuk selembar lanjut ke lembar kedua.
+           Blok jumlah dan tanda tangan pengawas tidak boleh terbelah. */
+        .bawah { display: flex; justify-content: space-between; gap: 8mm; margin-top: 4mm; break-inside: avoid; }
+        .jumlah { width: auto; }
+        .jumlah td { padding: .3mm 1mm .3mm 0; }
+        .isian { display: inline-block; min-width: 12mm; border-bottom: 1px solid #0f172a; text-align: center; }
+        .tanda-tangan { width: 60mm; text-align: center; }
+        .tanda-tangan .ruang { height: 14mm; }
 
         @media print {
             body { background: #fff; padding: 0; }
@@ -81,7 +102,7 @@
             th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
 
-        @page { size: A4 portrait; margin: 12mm; }
+        @page { size: A4 portrait; margin: 10mm; }
     </style>
 </head>
 <body>
@@ -94,22 +115,40 @@
     <div class="lembar">
         <div class="kop">
             @if ($logo)<img src="{{ $logo }}" alt="">@endif
-            <p class="sekolah">{{ $sekolah }}</p>
-            <p class="judul">DAFTAR HADIR PESERTA UJIAN</p>
-            <p>{{ $sesi->nama }} · {{ $sesi->ruangan }}</p>
-            <p>
-                {{ $sesi->jadwal_mulai->translatedFormat('l, j F Y') }} ·
-                {{ $sesi->jadwal_mulai->format('H:i') }} sampai {{ $sesi->jadwal_selesai->format('H:i') }}
-            </p>
+            <div class="teks">
+                <p class="sekolah">{{ $sekolah }}</p>
+                <p class="judul">DAFTAR HADIR PESERTA UJIAN</p>
+                <p>{{ $sesi->nama }}</p>
+            </div>
+            @if ($logo)<div class="pengimbang"></div>@endif
         </div>
 
-        <table>
+        <table class="info">
+            <tr>
+                <td class="label">Mata pelajaran</td>
+                <td>: {{ $mapel }}</td>
+                <td class="label-kanan">Ruang</td>
+                <td class="isi-kanan">: {{ $sesi->ruangan }}</td>
+            </tr>
+            <tr>
+                <td class="label">Hari, tanggal</td>
+                <td>: {{ $sesi->jadwal_mulai->translatedFormat('l, j F Y') }}</td>
+                <td class="label-kanan">Sesi</td>
+                <td class="isi-kanan">: {{ $nomorSesi }}</td>
+            </tr>
+            <tr>
+                <td class="label">Pukul</td>
+                <td colspan="3">: {{ $sesi->jadwal_mulai->format('H:i') }} sampai {{ $sesi->jadwal_selesai->format('H:i') }}</td>
+            </tr>
+        </table>
+
+        <table class="daftar" style="--tinggi-baris: {{ $tinggiBaris }}mm">
             <thead>
                 <tr>
                     <th class="no">Nomor</th>
                     <th class="identitas">Username</th>
                     <th>Nama</th>
-                    <th>Kelas</th>
+                    <th class="kelas">Kelas</th>
                     <th colspan="2">Tanda tangan</th>
                     <th class="ket">Keterangan</th>
                 </tr>
@@ -120,10 +159,10 @@
                         <td class="no">{{ $loop->iteration }}</td>
                         <td class="identitas">{{ $satu['identitas'] }}</td>
                         <td>{{ $satu['nama'] }}</td>
-                        <td>{{ $satu['kelas'] }}</td>
+                        <td class="kelas">{{ $satu['kelas'] }}</td>
                         <td class="ttd ttd-kiri">{{ $loop->odd ? $loop->iteration.'.' : '' }}</td>
                         <td class="ttd ttd-kanan">{{ $loop->even ? $loop->iteration.'.' : '' }}</td>
-                        <td class="ket">{{ $satu['tidak_hadir'] ? 'Tidak hadir' : '' }}</td>
+                        <td class="ket">{{ $satu['dari_rumah'] ? 'Dari rumah' : ($satu['tidak_hadir'] ? 'Tidak hadir' : '') }}</td>
                     </tr>
                 @endforeach
             </tbody>
@@ -131,11 +170,23 @@
 
         {{-- Selama sesi belum dibuka, jumlah hadir diisi tangan oleh pengawas. --}}
         <div class="bawah">
-            <p>
-                Jumlah peserta {{ $jumlah }} ·
-                Hadir <span class="isian">{{ $hadir ?? '' }}</span> ·
-                Tidak hadir <span class="isian">{{ $tidakHadir ?? '' }}</span>
-            </p>
+            <div>
+                <p>Keterangan:</p>
+                <table class="jumlah">
+                    <tr>
+                        <td>1. Jumlah peserta yang seharusnya hadir</td>
+                        <td>: <span class="isian">{{ $jumlah }}</span> orang</td>
+                    </tr>
+                    <tr>
+                        <td>2. Jumlah peserta yang tidak hadir</td>
+                        <td>: <span class="isian">{{ $tidakHadir ?? '' }}</span> orang</td>
+                    </tr>
+                    <tr>
+                        <td>3. Jumlah peserta hadir</td>
+                        <td>: <span class="isian">{{ $hadir ?? '' }}</span> orang</td>
+                    </tr>
+                </table>
+            </div>
 
             <div class="tanda-tangan">
                 <p>Pengawas</p>

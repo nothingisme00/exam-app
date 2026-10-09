@@ -53,26 +53,31 @@ const pengacak = computed(() => {
             <Isian
                 v-slot="{ id }"
                 v-model="isian.jumlah_soal_ditulis"
-                label="Target soal ditulis guru (boleh kosong)"
+                label="Target soal"
                 :kesalahan="isian.errors.jumlah_soal_ditulis"
             >
-                <input :id="id" v-model="isian.jumlah_soal_ditulis" type="number" min="1" max="300" class="isian mt-2">
+                <input
+                    :id="id"
+                    v-model="isian.jumlah_soal_ditulis"
+                    type="number"
+                    min="1"
+                    max="300"
+                    placeholder="Tidak wajib"
+                    class="isian mt-2"
+                >
             </Isian>
 
             <Isian
                 v-slot="{ id }"
                 v-model="isian.jumlah_soal_dikerjakan"
-                label="Soal dikerjakan siswa"
+                label="Dikerjakan siswa"
                 :kesalahan="isian.errors.jumlah_soal_dikerjakan"
             >
                 <input :id="id" v-model="isian.jumlah_soal_dikerjakan" type="number" min="1" max="300" class="isian mt-2">
             </Isian>
         </div>
 
-        <p class="text-base text-slate-600">
-            <template v-if="pengacak">{{ pengacak }} soal jadi pengacak. Esai selalu dikerjakan semua siswa.</template>
-            <template v-else>Semua siswa mengerjakan soal yang sama.</template>
-        </p>
+        <p v-if="pengacak" class="text-base text-slate-600">{{ pengacak }} soal jadi pengacak.</p>
 
         <div class="space-y-3">
             <label class="flex min-h-11 cursor-pointer items-center gap-3">
@@ -83,7 +88,6 @@ const pengacak = computed(() => {
                 <input v-model="isian.tampilkan_nilai" type="checkbox" role="switch" class="sakelar">
                 <span class="text-base">Siswa boleh melihat nilai</span>
             </label>
-            <p class="text-sm text-slate-500">Urutan pilihan jawaban selalu diacak.</p>
         </div>
     </div>
 </template>

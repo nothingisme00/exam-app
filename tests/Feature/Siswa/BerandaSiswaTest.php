@@ -3,6 +3,7 @@
 namespace Tests\Feature\Siswa;
 
 use App\Enums\Peran;
+use App\Models\TahunAjaran;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\MembuatSesiUjian;
@@ -86,5 +87,110 @@ class BerandaSiswaTest extends TestCase
         $this->actingAs($this->siswa)->get('/siswa/ujian')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman->component('Siswa/Ujian')
         );
+    }
+
+    // PRD 7.3: operator yang menentukan apakah siswa boleh melihat nilai
+    // sesudah dirilis. Dulu sakelarnya tidak dibaca di mana pun, jadi nilai
+    // selalu tampil begitu dirilis. Angkanya tidak dikirim sama sekali, bukan
+    // sekadar disembunyikan layar.
+    public function test_nilai_tidak_terkirim_kalau_operator_tidak_mengizinkan(): void
+    {
+        $this->paket->update(['tampilkan_nilai' => false]);
+        $this->nilaiDirilis(85);
+
+        $this->actingAs($this->siswa)->get('/siswa')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('ujian.0.nilai_terlihat', false)
+                ->where('ujian.0.nilai', null)
+                ->where('ujian.0.jumlah_benar', null)
+                ->where('ujian.0.nilai_menyusul', false)
+        );
+    }
+
+    public function test_nilai_terlihat_kalau_dirilis_dan_diizinkan(): void
+    {
+        $this->paket->update(['tampilkan_nilai' => true]);
+        $this->nilaiDirilis(85);
+
+        $this->actingAs($this->siswa)->get('/siswa')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('ujian.0.nilai_terlihat', true)
+                ->where('ujian.0.nilai', 85)
+        );
+    }
+
+    // Beranda hanya berisi ujian mulai kemarin, jadi nilai yang dirilis
+    // beberapa hari sesudah ujian dulu tidak pernah terlihat siswa.
+    public function test_nilai_ujian_lama_muncul_di_daftar_sebelumnya(): void
+    {
+        $this->paket->update(['tampilkan_nilai' => true]);
+        $this->nilaiDirilis(85);
+        $this->ujianBerlaluHariLalu(5);
+
+        $this->actingAs($this->siswa)->get('/siswa')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->has('ujian', 0)
+                ->has('nilaiLalu', 1)
+                ->where('nilaiLalu.0.mapel', 'Matematika')
+                ->where('nilaiLalu.0.nilai', 85)
+        );
+    }
+
+    public function test_nilai_lama_yang_belum_dirilis_atau_tidak_diizinkan_tidak_muncul(): void
+    {
+        $this->ujianBerlaluHariLalu(5);
+        $this->peserta->forceFill(['status' => 'dikumpulkan', 'nilai' => 85, 'dirilis' => false])->save();
+        $this->paket->update(['tampilkan_nilai' => true]);
+
+        $this->actingAs($this->siswa)->get('/siswa')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->has('nilaiLalu', 0)
+        );
+
+        $this->peserta->forceFill(['dirilis' => true])->save();
+        $this->paket->update(['tampilkan_nilai' => false]);
+
+        $this->actingAs($this->siswa)->get('/siswa')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->has('nilaiLalu', 0)
+        );
+    }
+
+    // Dibatasi tahun ajaran aktif, supaya daftarnya tidak tumbuh selamanya.
+    public function test_nilai_dari_tahun_ajaran_lain_tidak_muncul(): void
+    {
+        $this->paket->update(['tampilkan_nilai' => true]);
+        $this->nilaiDirilis(85);
+        $this->ujianBerlaluHariLalu(200);
+
+        $lalu = TahunAjaran::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'nama' => '2025/2026',
+            'semester' => 2,
+            'aktif' => false,
+        ]);
+        $this->sesi->update(['tahun_ajaran_id' => $lalu->id]);
+
+        $this->actingAs($this->siswa)->get('/siswa')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->has('nilaiLalu', 0)
+        );
+    }
+
+    private function nilaiDirilis(float $nilai): void
+    {
+        $this->peserta->forceFill([
+            'status' => 'dikumpulkan',
+            'dikumpulkan_pada' => now(),
+            'nilai' => $nilai,
+            'dirilis' => true,
+        ])->save();
+    }
+
+    private function ujianBerlaluHariLalu(int $hari): void
+    {
+        $this->sesi->update([
+            'status' => 'ditutup',
+            'token' => null,
+            'jadwal_mulai' => now()->subDays($hari),
+            'jadwal_selesai' => now()->subDays($hari)->addHours(2),
+        ]);
     }
 }

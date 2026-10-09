@@ -54,7 +54,7 @@ async function hapus(mapel) {
 </script>
 
 <template>
-    <Utama judul="Mata pelajaran" keterangan="Daftar mapel yang bisa dipilih guru.">
+    <Utama judul="Mata pelajaran">
         <template #aksi>
             <button type="button" class="tombol tombol-utama tombol-kecil" @click="tambah">
                 <Ikon nama="tambah" kelas="h-5 w-5" />
@@ -70,14 +70,14 @@ async function hapus(mapel) {
             <Isian
                 v-model="isian.nama"
                 label="Nama mata pelajaran"
-                keterangan="Contohnya Matematika."
+                placeholder="Matematika"
                 :kesalahan="isian.errors.nama"
             />
 
             <Isian
                 v-model="isian.kode"
                 label="Kode"
-                keterangan="Singkatan yang dipakai di daftar dan laporan, contohnya MTK."
+                placeholder="MTK"
                 :kesalahan="isian.errors.kode"
             />
 
@@ -89,13 +89,11 @@ async function hapus(mapel) {
             </div>
 
             <div v-if="sunting" class="border-t border-slate-200 pt-2">
-                <button type="button" class="tautan text-red-700" @click="hapus(sunting)">Hapus mata pelajaran</button>
+                <button type="button" class="tombol tombol-bahaya tombol-kecil" @click="hapus(sunting)">Hapus mata pelajaran</button>
             </div>
         </form>
 
-        <Kosong v-if="daftar.length === 0" judul="Belum ada mata pelajaran" ikon="mapel">
-            Guru memilih mapel dari daftar ini saat membuat paket soal.
-        </Kosong>
+        <Kosong v-if="daftar.length === 0" judul="Belum ada mata pelajaran" ikon="mapel" />
 
         <ul v-else class="daftar">
             <li v-for="mapel in daftar" :key="mapel.id" class="flex items-center gap-3 p-4">

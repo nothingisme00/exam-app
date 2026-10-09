@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Siswa;
 
 use App\Http\Controllers\Controller;
+use App\Models\Pengguna;
 use App\Models\PesertaUjian;
+use App\Models\TahunAjaran;
 use App\Support\TampilanSekolah;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -18,36 +20,85 @@ class UjianController extends Controller
             ->whereHas('sesi', fn ($isi) => $isi->whereDate('jadwal_mulai', '>=', now()->subDay()))
             ->get()
             ->sortBy(fn (PesertaUjian $satu) => $satu->sesi->jadwal_mulai)
-            ->map(fn (PesertaUjian $satu) => [
-                'id' => $satu->id,
-                'nama' => $satu->sesi->nama,
-                'ruangan' => $satu->sesi->ruangan,
-                'mapel' => $satu->paket->mapel->nama,
-                'mulai' => $satu->sesi->jadwal_mulai->translatedFormat('j F Y, H:i'),
-                'selesai' => $satu->sesi->jadwal_selesai->translatedFormat('H:i'),
-                'durasi_menit' => $satu->paket->durasi_menit,
-                'status' => $satu->status,
-                'dirilis' => $satu->dirilis,
-                'nilai' => $satu->dirilis && $satu->nilai !== null ? (float) $satu->nilai : null,
-                // Jumlah benar dari total, tanpa peringkat kelas.
-                'jumlah_benar' => $satu->dirilis ? $this->jumlahBenar($satu) : null,
-                'jumlah_soal' => $satu->dirilis ? $satu->soalDikerjakan()->count() : null,
-                // Siswa yang sudah mengerjakan di perangkat lain tidak boleh
-                // masuk sendiri. Pengawas dulu yang menekan tombol izinkan.
-                'bisa_mulai' => $satu->sesi->status === 'berjalan'
-                    && $satu->status !== 'dikumpulkan'
-                    && $satu->token_sesi === null,
-                'perlu_izin' => $satu->sesi->status === 'berjalan'
-                    && $satu->status === 'mengerjakan'
-                    && $satu->token_sesi !== null,
-            ])
+            ->map(function (PesertaUjian $satu) {
+                // PRD 7.3: operator yang menentukan apakah siswa boleh melihat
+                // nilai sesudah dirilis. Kalau tidak boleh, angkanya tidak
+                // dikirim sama sekali, bukan sekadar disembunyikan layar.
+                $terlihat = $satu->dirilis && $satu->paket->tampilkan_nilai;
+
+                return [
+                    'id' => $satu->id,
+                    'nama' => $satu->sesi->nama,
+                    'ruangan' => $satu->sesi->ruangan,
+                    'mapel' => $satu->paket->mapel->nama,
+                    'mulai' => $satu->sesi->jadwal_mulai->translatedFormat('j F Y, H:i'),
+                    'selesai' => $satu->sesi->jadwal_selesai->translatedFormat('H:i'),
+                    'durasi_menit' => $satu->paket->durasi_menit,
+                    'status' => $satu->status,
+                    // Tanpa kotak token, karena papan tulisnya tidak terlihat.
+                    'dari_rumah' => $satu->dari_rumah,
+                    'nilai_terlihat' => $terlihat,
+                    // Supaya layar tidak menjanjikan nilai yang tidak akan muncul.
+                    'nilai_menyusul' => $satu->paket->tampilkan_nilai,
+                    'nilai' => $terlihat && $satu->nilai !== null ? (float) $satu->nilai : null,
+                    // Jumlah benar dari total, tanpa peringkat kelas.
+                    'jumlah_benar' => $terlihat ? $this->jumlahBenar($satu) : null,
+                    'jumlah_soal' => $terlihat ? $satu->soalDikerjakan()->count() : null,
+                    // Siswa yang sudah mengerjakan di perangkat lain tidak boleh
+                    // masuk sendiri. Pengawas dulu yang menekan tombol izinkan.
+                    'bisa_mulai' => $satu->sesi->status === 'berjalan'
+                        && $satu->status !== 'dikumpulkan'
+                        && $satu->token_sesi === null,
+                    'perlu_izin' => $satu->sesi->status === 'berjalan'
+                        && $satu->status === 'mengerjakan'
+                        && $satu->token_sesi !== null,
+                ];
+            })
             ->values();
 
         return Inertia::render('Siswa/Beranda', [
             'ujian' => $ujian,
+            'nilaiLalu' => $this->nilaiLalu($request->user()),
             // Tampil di kotak token, tepat sebelum siswa mulai mengerjakan.
             'tataTertib' => TampilanSekolah::isi($request->user()->sekolah)['tata_tertib'],
         ]);
+    }
+
+    // Nilai dari ujian sebelum kemarin, kebalikan persis dari batas daftar
+    // ujian di atas. Dulu nilai yang dirilis beberapa hari sesudah ujian tidak
+    // pernah terlihat siswa, karena daftar di atas hanya sampai kemarin.
+    //
+    // Dibatasi tahun ajaran aktif supaya tidak tumbuh selamanya. Hanya nilainya,
+    // tanpa jumlah benar, karena jawaban mentah dibuang sebulan sesudah ujian
+    // dan menghitungnya butuh satu query per ujian saat ratusan siswa membuka
+    // beranda bersamaan di pagi hari ujian.
+    private function nilaiLalu(Pengguna $siswa): array
+    {
+        $tahun = TahunAjaran::aktif($siswa->sekolah_id);
+
+        if ($tahun === null) {
+            return [];
+        }
+
+        return PesertaUjian::where('siswa_id', $siswa->id)
+            ->where('dirilis', true)
+            ->whereNotNull('nilai')
+            ->whereHas('paket', fn ($isi) => $isi->where('tampilkan_nilai', true))
+            ->whereHas('sesi', fn ($isi) => $isi
+                ->where('tahun_ajaran_id', $tahun->id)
+                ->whereDate('jadwal_mulai', '<', now()->subDay()))
+            ->with(['sesi', 'paket.mapel:id,nama'])
+            ->get()
+            ->sortByDesc(fn (PesertaUjian $satu) => $satu->sesi->jadwal_mulai)
+            ->map(fn (PesertaUjian $satu) => [
+                'id' => $satu->id,
+                'nama' => $satu->sesi->nama,
+                'mapel' => $satu->paket->mapel->nama,
+                'tanggal' => $satu->sesi->jadwal_mulai->translatedFormat('j F Y'),
+                'nilai' => (float) $satu->nilai,
+            ])
+            ->values()
+            ->all();
     }
 
     private function jumlahBenar(PesertaUjian $peserta): int

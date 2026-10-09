@@ -120,6 +120,14 @@ function detik() {
     }
 }
 
+// PRD 12: halaman ujian yang ditinggalkan, misalnya pindah ke aplikasi lain,
+// dicatat untuk pengawas. Tidak ada akibat apapun di layar ini.
+function saatTersembunyi() {
+    if (document.visibilityState === 'hidden') {
+        mesin.catatKeluar().catch(() => {})
+    }
+}
+
 onMounted(async () => {
     mesin.dengarkan((keadaan) => {
         isi.value = keadaan
@@ -140,12 +148,14 @@ onMounted(async () => {
 
     history.replaceState({ nomor: 0 }, '')
     window.addEventListener('popstate', tanganiKembali)
+    document.addEventListener('visibilitychange', saatTersembunyi)
 })
 
 onUnmounted(() => {
     clearInterval(detak)
     mesin.matikan()
     window.removeEventListener('popstate', tanganiKembali)
+    document.removeEventListener('visibilitychange', saatTersembunyi)
 })
 </script>
 

@@ -216,13 +216,25 @@ class SesiUjianController extends Controller
                 'jadwal_selesai' => $sesi->jadwal_selesai->format('Y-m-d\TH:i'),
                 'status' => $sesi->status,
             ],
+            // Bagian Peserta, hanya selama jadwalnya belum pernah dibuka.
             'bisaDiubah' => $sesi->status === 'terjadwal',
+            // Formulir jadwal. Lebih longgar dari bagian Peserta, supaya jadwal
+            // yang tertinggal sesudah paketnya dihapus bisa dipakai lagi.
+            'jadwalBisaDiubah' => $this->alasanJadwalTerkunci($sesi) === null,
+            // Tombol Hapus jadwal tidak disembunyikan, alasannya ditulis.
+            'belumBisaHapus' => $this->alasanTidakBisaDihapus($sesi),
             'linkPengawas' => [
                 'alamat' => $sesi->kunci_pengawas ? url('/pengawas/masuk/'.$sesi->kunci_pengawas) : null,
                 'pemegang' => $sesi->pengawas?->nama,
                 'bisa_dibuka' => $sesi->jadwal_mulai->copy()
                     ->subMinutes(WewenangPengawas::JEDA_SEBELUM_MULAI_MENIT)
                     ->translatedFormat('j F Y, H:i'),
+                // Jam yang sama persis dengan pintu link di LinkController.
+                // Dulu kartunya selalu menulis "bisa dibuka mulai" walaupun
+                // jam itu sudah lewat, jadi linknya dikira belum aktif.
+                'sudah_bisa_dibuka' => WewenangPengawas::dalamJamTugas($sesi),
+                'berlaku_sampai' => WewenangPengawas::akhirTugas($sesi)->translatedFormat('j F Y, H:i'),
+                'lewat' => now()->gt(WewenangPengawas::akhirTugas($sesi)),
             ],
             'kelompok' => $this->kelompokPeserta($sesi),
             'paket' => PaketUjian::where('tahun_ajaran_id', $tahun)
@@ -255,26 +267,53 @@ class SesiUjianController extends Controller
         ]);
     }
 
+    // Jadwal yang sudah ditutup tanpa pernah dikerjakan siswa boleh diubah,
+    // keputusan pemilik produk 5 Oktober 2026. Paket yang dihapus operator
+    // meninggalkan jadwalnya, dan tanpa ini jadwal itu tidak bisa dipakai lagi.
+    // Menyimpannya membukanya lagi sebagai jadwal baru.
     public function update(Request $request, SesiUjian $sesi): RedirectResponse
     {
         $this->pastikanBoleh($request, $sesi);
 
-        $sesi->update($this->periksa($request, $sesi->tahunAjaran, $sesi));
+        if ($alasan = $this->alasanJadwalTerkunci($sesi)) {
+            return back()->with('pesan', $alasan);
+        }
+
+        $isian = $this->periksa($request, $sesi->tahunAjaran, $sesi);
+
+        DB::transaction(function () use ($sesi, $isian) {
+            if ($sesi->status === 'ditutup') {
+                // Pengawas membukanya lagi seperti jadwal baru, jadi daftar
+                // hadir diisi ulang dan token baru terbit saat itu.
+                $sesi->forceFill(['status' => 'terjadwal', 'token' => null, 'token_dibuka_pada' => null]);
+
+                // Tanda terlambat dari jadwal lama tidak boleh terbawa, kalau
+                // tidak waktu siswa itu dipotong ke jam sesi yang baru. Izin
+                // dari rumah juga, karena diberikan untuk tanggal yang lama.
+                $sesi->peserta()->update(['sampai_jam_sesi' => false, 'dari_rumah' => false]);
+            }
+
+            $sesi->fill($isian)->save();
+        });
 
         return back()->with('berhasil', 'Sesi sudah diperbarui.');
     }
 
+    // Jadwal boleh dihapus operator, keputusan pemilik produk 5 Oktober 2026.
+    // Siswa yang belum masuk ikut keluar dari jadwal lewat ON DELETE CASCADE,
+    // akunnya tetap ada. Tidak ada nilai yang ikut hilang, karena jadwal yang
+    // sudah dikerjakan ditolak.
     public function destroy(Request $request, SesiUjian $sesi): RedirectResponse
     {
         $this->pastikanBoleh($request, $sesi);
 
-        if ($sesi->peserta()->where('status', '!=', 'belum_masuk')->exists()) {
-            return back()->with('pesan', 'Sesi ini sudah dikerjakan siswa, jadi tidak bisa dihapus.');
+        if ($alasan = $this->alasanTidakBisaDihapus($sesi)) {
+            return back()->with('pesan', $alasan);
         }
 
         $sesi->delete();
 
-        return redirect('/operator/sesi')->with('berhasil', 'Sesi sudah dihapus.');
+        return redirect('/operator/sesi')->with('berhasil', 'Jadwal sudah dihapus.');
     }
 
     // Penempatan massal. Panitia memilih kelas, paket, lalu mencentang siswa.
@@ -404,6 +443,48 @@ class SesiUjianController extends Controller
         abort_if($tahun === null, 409, 'Belum ada tahun ajaran yang dipakai.');
 
         return $tahun;
+    }
+
+    // Kalimat yang menjelaskan kenapa jadwalnya tidak bisa diubah, atau null.
+    // Dulu penjaganya hanya di layar, jadi jadwal yang sudah dikerjakan siswa
+    // bisa diubah lewat kiriman langsung.
+    private function alasanJadwalTerkunci(SesiUjian $sesi): ?string
+    {
+        if ($this->sudahDikerjakan($sesi)) {
+            return 'Jadwal ini sudah dikerjakan siswa, jadi tidak bisa diubah.';
+        }
+
+        // Tokennya sudah ditulis di papan tulis. Jadwal berjalan yang kosong
+        // ditutup sendiri oleh ujian:tutup-sesi-lewat, dan sesudah itu bisa
+        // diubah.
+        if ($sesi->status === 'berjalan') {
+            return 'Jadwal ini sedang berjalan. Ubah sesudah sesinya ditutup.';
+        }
+
+        return null;
+    }
+
+    // Pasangan alasanJadwalTerkunci untuk menghapus. Dipisah, bukan satu method
+    // berparameter kata kerja, karena kalimatnya berbeda.
+    private function alasanTidakBisaDihapus(SesiUjian $sesi): ?string
+    {
+        if ($this->sudahDikerjakan($sesi)) {
+            return 'Jadwal ini sudah dikerjakan siswa, jadi tidak bisa dihapus.';
+        }
+
+        // Tokennya sudah ditulis di papan tulis, walaupun belum ada yang mulai.
+        if ($sesi->status === 'berjalan') {
+            return 'Jadwal ini sedang berjalan. Hapus sesudah sesinya ditutup.';
+        }
+
+        return null;
+    }
+
+    // Nilai siswa tercatat di jadwal itu, jadi tanggal dan ruangnya tidak
+    // boleh berubah dan jadwalnya tidak boleh dihapus.
+    private function sudahDikerjakan(SesiUjian $sesi): bool
+    {
+        return $sesi->peserta()->where('status', '!=', 'belum_masuk')->exists();
     }
 
     private function pastikanBoleh(Request $request, SesiUjian $sesi): void

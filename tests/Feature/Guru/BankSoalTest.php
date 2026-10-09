@@ -69,6 +69,30 @@ class BankSoalTest extends TestCase
         $this->assertSame(0, $this->tujuan->soal()->count());
     }
 
+    // Dulu layar bank menulis "Belum ada soal Anda di paket lain" padahal
+    // soalnya ada dan hanya disegel, dan guru mengira soalnya hilang. Yang
+    // dikirim hanya jumlahnya, isinya tetap tidak.
+    public function test_soal_tersegel_dihitung_supaya_guru_tahu_soalnya_tidak_hilang(): void
+    {
+        $this->soalDi($this->asal, ganti: ['teks' => 'Soal tersegel pertama']);
+        $this->soalDi($this->asal, ganti: ['teks' => 'Soal tersegel kedua']);
+        $this->asal->update(['status' => 'terkunci']);
+        $lampau = $this->paketSudahDiujikan('UTS Matematika lampau');
+
+        $this->bukaBank()->assertInertia(fn (AssertableInertia $halaman) => $halaman
+            ->has('asal', 1)
+            ->where('asal.0.id', $lampau->id)
+            ->where('tersegel', 2)
+        );
+    }
+
+    public function test_tanpa_soal_tersegel_jumlahnya_nol(): void
+    {
+        $this->soalDi($this->asal);
+
+        $this->bukaBank()->assertInertia(fn (AssertableInertia $halaman) => $halaman->where('tersegel', 0));
+    }
+
     public function test_mengambil_membuat_baris_baru_yang_sama_persis(): void
     {
         $sumber = $this->soalDi($this->asal, ganti: ['tetap' => [3]]);

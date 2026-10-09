@@ -127,12 +127,15 @@ Bentuk dan jarak:
 - Celah kaki, untuk ringkasan dan tombol maju seperti Lanjut dan Ajukan,
   menempel di bawah layar. Jangan membuat bilah bawah fixed sendiri di
   halaman.
-- Tindakan pendamping yang tidak boleh berebut perhatian memakai kelas
-  tautan, bukan tombol berbingkai. Tindakan berbahaya yang jarang dipakai
-  berupa tautan merah di bawah halaman. Pengecualian sejak 3 Oktober 2026
-  atas permintaan pemilik produk: di halaman paket guru, Ambil dari bank
-  dan Unggah Excel tombol sekunder, Hapus paket tombol bahaya dengan
-  konfirmasi.
+- Tidak ada teks bergaya tautan, yaitu tulisan biru yang bergaris bawah saat
+  disentuh, sejak 5 Oktober 2026 atas permintaan pemilik produk. Kelas
+  tautan sudah dihapus. Tindakan pendamping yang tidak boleh berebut
+  perhatian memakai tombol sekunder kecil (tombol tombol-sekunder
+  tombol-kecil), dan tindakan yang menghapus atau membatalkan memakai
+  tombol bahaya kecil (tombol tombol-bahaya tombol-kecil). Satu
+  pengecualian: judul kolom tabel yang bisa diurutkan, di halaman Setoran
+  soal, tidak berbingkai dan hanya berlatar abu tipis saat disentuh, karena
+  kepala tabel berisi deretan kotak sulit dibaca.
 - Label dan judul bagian ditulis huruf biasa, bukan huruf kapital, sejak 30
   September 2026. Huruf kapital kecil abu abu membuat halaman terasa seperti
   formulir kantor.
@@ -214,12 +217,12 @@ Beranda staf:
   - Tabel yang harus digeser ke samping jadi kartu per baris, lewat kartu
     khusus seperti di TabelPaket atau kelas tabel-hp dengan data-label.
   - Tombol yang jarang dipakai di tiap baris, misalnya gembok pilihan
-    jawaban dan tombol geser soal, baru muncul lewat tautan Atur.
+    jawaban dan tombol geser soal, baru muncul lewat tombol Atur.
   - Tiap baris daftar cukup satu tombol Ubah. Hapus dan tindakan jarang
     lainnya ada di dalam formulir Ubah, di HP maupun laptop.
   - Tidak ada daftar yang digulir di dalam halaman yang juga digulir.
-  - Semua yang bisa diketuk minimal 44 piksel, termasuk tautan (kelas
-    tautan) dan papan nomor soal.
+  - Semua yang bisa diketuk minimal 44 piksel, termasuk tombol kecil
+    (kelas tombol-kecil) dan papan nomor soal.
   - Pilih berkas lewat Komponen/PilihBerkas.vue, bukan kotak bawaan
     browser.
 - Patokan laptop adalah 1366 kali 768, bukan monitor besar.
@@ -245,8 +248,10 @@ Komponen:
 - Kotak isian: border border-slate-300 rounded-xl px-4 py-3 text-base, saat
   fokus bergaris merek-600 dengan cincin merek-100. Label di atas, bukan
   placeholder. Placeholder tidak boleh menggantikan label.
-- Kartu: bg-white border border-slate-200/80 rounded-2xl p-5, p-6 di layar
-  besar. Tanpa bayangan.
+- Kartu: bg-white border-2 border-slate-200/80 rounded-2xl p-5, p-6 di layar
+  besar. Tanpa bayangan. Bingkai luar 2 piksel sejak 5 Oktober 2026, sama
+  untuk daftar dan tabel, karena 1 piksel dinilai pemilik produk terlalu
+  tipis. Garis antar baris di dalamnya tetap 1 piksel.
 - Sakelar: satu pengaturan nyala mati, misalnya Acak urutan soal atau Akun
   masih aktif, memakai kelas sakelar pada input checkbox dengan
   role="switch". Menyala merek-700, mati slate-300. Memilih dari daftar dan
@@ -306,7 +311,9 @@ Aturan ini bukan selera. Melanggarnya menimbulkan masalah nyata di hari ujian.
 Mockup yang hanya menampilkan keadaan ideal tidak berguna, karena justru keadaan tidak ideal yang paling sering terjadi. Untuk setiap layar, minta juga keadaan berikut bila relevan.
 
 - Kosong, misalnya bank soal yang belum berisi apapun
-- Sedang memuat
+- Sedang memuat. Pindah halaman dan menyimpan sudah diurus pop up Mohon tunggu
+  untuk seluruh aplikasi, lihat CLAUDE.md bagian Tampilan. Layar hanya perlu
+  keadaan sendiri kalau ia mengambil isi sesudah tampil, seperti papan pantau.
 - Jaringan terputus
 - Isian yang salah beserta pesannya
 - Daftar yang sangat panjang, misalnya 200 siswa
@@ -421,9 +428,13 @@ Buatkan layar pantau ruangan untuk pengawas ujian. Dibuka di HP atau laptop.
 
 Bagian atas:
 - Nama sesi "UAS Ganjil Sesi 1 · Ruang 3" dan waktunya
-- Token ujian dalam ukuran SANGAT BESAR, angka enam digit, mudah dibaca dari
-  jarak dua meter sambil menulis di papan tulis
-- Satu baris ringkasan: "28 mengerjakan · 1 terputus · 1 belum masuk"
+- Token ujian enam digit yang selalu muat di HP 360 piksel, dengan tombol
+  "Perbesar" yang menampilkannya selebar layar, mudah dibaca dari jarak dua
+  meter sambil menulis di papan tulis
+- Empat kotak angka keadaan: "Terputus 1", "Belum masuk 1", "Mengerjakan 27",
+  "Selesai 1", 2x2 di HP. Menekannya menyaring daftar, menekan lagi kembali
+  ke semua. Terputus berwarna merah muda kalau isinya lebih dari nol
+  (sejak 9 Oktober 2026, menggantikan baris ringkasan)
 
 Daftar peserta di bawahnya, 30 baris. Yang bermasalah otomatis berada di atas.
 Setiap baris berisi:
@@ -431,17 +442,22 @@ Setiap baris berisi:
 - Lencana status berwarna dengan teks: "Mengerjakan" hijau, "Terputus 4 menit"
   merah, "Belum masuk" abu, "Selesai" biru
 - Jumlah soal terjawab, tulis "32/40"
-- Tombol aksi HANYA pada baris yang membutuhkannya. Baris terputus punya tombol
-  kecil "Izinkan masuk ulang". Baris selesai tidak punya tombol apapun.
+- Tombol aksi HANYA pada baris yang membutuhkannya. Baris terputus langsung
+  menampilkan "Izinkan masuk ulang" dan tombol tiga titik, baris tidak hadir
+  langsung menampilkan "Tandai hadir". Baris lain yang bisa ditolong
+  seluruhnya bisa diketuk dan membuka lembar Bantu dari bawah layar HP, berisi
+  "Izinkan masuk ulang", "Kumpulkan sekarang", dan "Buka kembali", masing
+  masing dengan satu baris akibatnya (keputusan 9 Oktober 2026). Jangan ada
+  tombol kecil di samping nama, karena menghimpit nama di HP.
 
 Sertakan juga dialog "Buka kembali ujian" yang muncul saat pengawas menekan
 tombolnya, berisi:
 - Nama siswa
-- Pilihan alasan berupa daftar: perangkat rusak, listrik padam, jaringan
+- Pilihan alasan berupa tombol pil: perangkat rusak, listrik padam, jaringan
   bermasalah, salah tekan kumpulkan, lainnya
 - Kotak catatan yang wajib diisi kalau memilih lainnya
-- Isian tambahan waktu dalam menit, maksimal 30
-- Peringatan kecil "Tindakan ini tercatat beserta nama Anda"
+- Tambahan waktu berupa tombol pil 5, 10, 15, 30 menit, maksimal 30
+- Peringatan kecil "Tercatat atas nama Anda."
 - Tombol "Buka kembali ujian" dan "Batal"
 
 Sertakan tampilan untuk layar lebar juga, di mana daftar peserta jadi tabel.

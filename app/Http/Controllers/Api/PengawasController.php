@@ -51,7 +51,14 @@ class PengawasController extends Controller
     {
         abort_unless(WewenangPengawas::bolehMemantau($request->user(), $peserta->sesi), 403);
 
-        $isian = $request->validate(['sampai_jam_sesi' => ['sometimes', 'boolean']]);
+        $isian = $request->validate([
+            'sampai_jam_sesi' => ['sometimes', 'boolean'],
+            'dari_rumah' => ['sometimes', 'boolean'],
+        ]);
+
+        if ($isian['dari_rumah'] ?? false) {
+            return $this->izinkanDariRumah($request, $peserta);
+        }
 
         $peserta->forceFill([
             'token_sesi' => null,
@@ -60,6 +67,32 @@ class PengawasController extends Controller
                 ? ['sampai_jam_sesi' => (bool) ($isian['sampai_jam_sesi'] ?? false)]
                 : []),
         ])->save();
+
+        return response()->json(['status' => $peserta->status]);
+    }
+
+    // Siswa yang sakit atau berhalangan, keputusan pemilik produk 5 Oktober
+    // 2026. Menumpang alamat ini karena artinya sama, yaitu menjamin siswa ini
+    // boleh masuk sekarang, jadi alamat API tetap tujuh. Siswanya tetap di
+    // ruang ini dengan paket yang sama, dan waktunya selalu penuh.
+    //
+    // Yang pertama tahu kursinya kosong adalah pengawas, jadi hanya siswa yang
+    // tidak dicentang di daftar hadir yang bisa diizinkan.
+    private function izinkanDariRumah(Request $request, PesertaUjian $peserta): JsonResponse
+    {
+        abort_unless(WewenangPengawas::bolehIzinkanDariRumah($request->user(), $peserta->sesi), 403);
+
+        if (! KeadaanPeserta::tidakHadir($peserta)) {
+            return response()->json([
+                'message' => 'Hanya siswa yang tidak dicentang hadir oleh pengawas yang bisa diizinkan dari rumah.',
+            ], 422);
+        }
+
+        if ($peserta->sesi->status === 'ditutup') {
+            return response()->json(['message' => 'Ujian di ruang ini sudah ditutup.'], 422);
+        }
+
+        $peserta->forceFill(['dari_rumah' => true, 'hadir' => true, 'sampai_jam_sesi' => false])->save();
 
         return response()->json(['status' => $peserta->status]);
     }

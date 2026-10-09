@@ -4,12 +4,11 @@ namespace App\Http\Controllers\Pengawas;
 
 use App\Enums\Peran;
 use App\Http\Controllers\Controller;
-use App\Http\Middleware\PesertaUjianAktif;
 use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
 use App\Support\KeadaanPeserta;
-use App\Support\KumpulkanPeserta;
 use App\Support\TampilanSekolah;
+use App\Support\TutupSesi;
 use App\Support\WewenangPengawas;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -23,6 +22,11 @@ use Inertia\Response;
 // untuk staf manapun dan yang menyaring adalah penugasan pada sesinya.
 class SesiController extends Controller
 {
+    // Tinggi lembar A4 yang tersisa untuk baris siswa sesudah kop, keterangan
+    // ujian, kepala tabel, dan blok jumlah. Ditakar dengan mencetak ke PDF
+    // lewat Chrome: ruang sampai 40 siswa muat selembar.
+    private const RUANG_BARIS_MM = 200;
+
     // Operator melihat semua ruang yang ujian hari ini beserta angka keadaan
     // tiap ruang, supaya tidak perlu membuka papan pantau satu per satu.
     // Guru dan pengawas hanya melihat sesi yang dia awasi.
@@ -43,11 +47,11 @@ class SesiController extends Controller
 
         // Satu panggilan untuk semua ruang, lewat pintu yang sama dengan
         // papan pantau, supaya terputus di sini berarti terputus di sana.
-        $ringkasan = $operator
+        $semua = $operator
             ? KeadaanPeserta::daftar(PesertaUjian::whereIn('sesi_id', $sesi->pluck('id')))
-                ->groupBy('sesi_id')
-                ->map(fn ($baris) => $baris->countBy('keadaan')->all())
             : collect();
+
+        $ringkasan = $semua->groupBy('sesi_id')->map(fn ($baris) => $baris->countBy('keadaan')->all());
 
         return Inertia::render('Pengawas/Beranda', [
             'sesi' => $sesi->map(fn (SesiUjian $satu) => [
@@ -63,6 +67,9 @@ class SesiController extends Controller
             ]),
             'bisaCari' => $operator,
             'hariIni' => today()->translatedFormat('l, j F Y'),
+            // Laporan pengawas untuk operator, yang memutuskan boleh tidaknya
+            // mengerjakan dari rumah. Ruang yang ditutup tidak bisa ditolong.
+            'tidakHadir' => $semua->where('tidak_hadir', true)->where('sesi_ditutup', false)->count(),
         ]);
     }
 
@@ -89,6 +96,8 @@ class SesiController extends Controller
             'peserta' => KeadaanPeserta::daftar(
                 PesertaUjian::whereIn('sesi_id', (clone $sesiHariIni)->select('id'))
             ),
+            // Dari tombol Lihat di pita siswa tidak hadir di beranda.
+            'hanyaTidakHadir' => $request->boolean('tidak-hadir'),
             'alasanBukaKembali' => WewenangPengawas::ALASAN,
             'batasTambahanMenit' => WewenangPengawas::BATAS_TAMBAHAN_MENIT,
         ]);
@@ -204,17 +213,22 @@ class SesiController extends Controller
 
         $dibuka = $sesi->status !== 'terjadwal';
 
-        $peserta = $sesi->peserta()
+        $semua = $sesi->peserta()
             ->with([
                 'siswa:id,nama,identitas',
                 'siswa.kelas' => fn ($kelas) => $kelas->where('tahun_ajaran_id', $sesi->tahun_ajaran_id),
+                'paket:id,mapel_id',
+                'paket.mapel:id,nama',
             ])
-            ->get()
+            ->get();
+
+        $peserta = $semua
             ->map(fn (PesertaUjian $satu) => [
                 'identitas' => $satu->siswa->identitas,
                 'nama' => $satu->siswa->nama,
                 'kelas' => $satu->siswa->kelas->first()?->nama ?? '',
                 'tidak_hadir' => $dibuka && ! $satu->hadir,
+                'dari_rumah' => $satu->dari_rumah,
             ])
             ->sortBy([['kelas', 'asc'], ['nama', 'asc']])
             ->values();
@@ -225,30 +239,38 @@ class SesiController extends Controller
             'sekolah' => $request->user()->sekolah->nama,
             'logo' => TampilanSekolah::merek($request->user()->sekolah)['logo'],
             'sesi' => $sesi,
+            // Satu ruang boleh berisi beberapa paket, jadi mapelnya bisa lebih
+            // dari satu.
+            'mapel' => $semua->pluck('paket.mapel.nama')->unique()->sort()->join(', '),
+            'nomorSesi' => $this->nomorSesi($sesi),
             'peserta' => $peserta,
             'jumlah' => $peserta->count(),
             'hadir' => $hadir,
             'tidakHadir' => $dibuka ? $peserta->count() - $hadir : null,
             'pengawas' => $sesi->pengawas?->nama,
+            // Baris dibagi rata supaya satu ruang muat selembar A4. Di bawah
+            // 5 mm tanda tangan tidak muat lagi, jadi ruang yang lebih besar
+            // lanjut ke lembar kedua.
+            'tinggiBaris' => max(5, min(9, floor(self::RUANG_BARIS_MM / max(1, $peserta->count()) * 10) / 10)),
         ]);
+    }
+
+    // Semua ruang yang mulai pukul 07:30 jadi Sesi 1, yang mulai 10:00 jadi
+    // Sesi 2. Satu tahun ajaran hanya milik satu sekolah.
+    private function nomorSesi(SesiUjian $sesi): int
+    {
+        return SesiUjian::where('tahun_ajaran_id', $sesi->tahun_ajaran_id)
+            ->whereDate('jadwal_mulai', $sesi->jadwal_mulai)
+            ->where('jadwal_mulai', '<', $sesi->jadwal_mulai)
+            ->distinct()
+            ->count('jadwal_mulai') + 1;
     }
 
     public function tutup(Request $request, SesiUjian $sesi): RedirectResponse
     {
         abort_unless(WewenangPengawas::bolehMemantau($request->user(), $sesi), 403);
 
-        $sesi->forceFill(['status' => 'ditutup', 'token' => null])->save();
-
-        // Siswa yang HP-nya mati saat waktunya habis tidak bisa mengumpulkan
-        // sendiri lagi, jadi tanpa ini dia tertahan tanpa nilai selamanya.
-        // Pengumpulnya sengaja kosong, karena ini persis yang akan dilakukan
-        // perangkatnya sendiri begitu waktunya habis.
-        $tertahan = $sesi->peserta()
-            ->where('status', 'mengerjakan')
-            ->where('waktu_selesai', '<', now()->subSeconds(PesertaUjianAktif::KELONGGARAN_DETIK))
-            ->with('paket')
-            ->get()
-            ->each(fn (PesertaUjian $satu) => KumpulkanPeserta::tutup($satu));
+        $tertahan = TutupSesi::tutup($sesi);
 
         return back()->with('berhasil', $tertahan->isEmpty()
             ? 'Sesi ditutup. Token sudah tidak berlaku.'

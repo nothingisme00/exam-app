@@ -9,6 +9,9 @@ import { terjemahkan } from '../../ujian/pesan.js'
 
 const props = defineProps({
     ujian: { type: Array, required: true },
+    // Nilai dari ujian sebelum kemarin di tahun ajaran ini, terbaru di atas.
+    // Hanya yang sudah dirilis dan diizinkan operator.
+    nilaiLalu: { type: Array, default: () => [] },
     tataTertib: { type: String, default: '' },
 })
 
@@ -90,7 +93,7 @@ async function mulai() {
                 </div>
 
                 <p class="mt-1 text-base text-slate-600">
-                    {{ satu.ruangan }} · {{ satu.mulai }} · {{ satu.durasi_menit }} menit
+                    {{ satu.dari_rumah ? 'Dari rumah' : satu.ruangan }} · {{ satu.mulai }} · {{ satu.durasi_menit }} menit
                 </p>
 
                 <a v-if="lanjutDiSini(satu)" href="/siswa/ujian" class="tombol tombol-utama mt-3 w-full">
@@ -106,7 +109,7 @@ async function mulai() {
                     Mulai ujian
                 </button>
 
-                <div v-else-if="satu.dirilis" class="mt-3 rounded-xl bg-emerald-50 p-4 text-center">
+                <div v-else-if="satu.nilai_terlihat" class="mt-3 rounded-xl bg-emerald-50 p-4 text-center">
                     <p class="text-base text-emerald-900">Nilai Anda</p>
                     <p class="text-4xl font-bold tabular-nums text-emerald-900">{{ satu.nilai ?? '-' }}</p>
                     <p class="mt-1 text-base text-emerald-900">
@@ -115,11 +118,14 @@ async function mulai() {
                 </div>
 
                 <p v-else-if="satu.status === 'dikumpulkan'" class="mt-3 text-base text-slate-600">
-                    Jawaban Anda sudah tersimpan. Nilai muncul setelah guru merilisnya.
+                    Jawaban Anda sudah tersimpan.<template v-if="satu.nilai_menyusul"> Nilai muncul setelah guru merilisnya.</template>
                 </p>
 
                 <p v-else-if="satu.perlu_izin" class="mt-3 text-base text-slate-600">
-                    Ujian ini sedang terbuka di perangkat lain. Panggil pengawas untuk melanjutkan di sini.
+                    Ujian ini sedang terbuka di perangkat lain.
+                    {{ satu.dari_rumah
+                        ? 'Hubungi wali kelas atau operator untuk melanjutkan di sini.'
+                        : 'Panggil pengawas untuk melanjutkan di sini.' }}
                 </p>
 
                 <p v-else class="mt-3 text-base text-slate-600">
@@ -134,7 +140,13 @@ async function mulai() {
                         {{ tataTertib }}
                     </p>
 
-                    <label class="block">
+                    <!-- Diizinkan operator mengerjakan dari rumah. Papan tulis
+                         ruangnya tidak terlihat, jadi tanpa token. -->
+                    <p v-if="satu.dari_rumah" class="text-base text-slate-600">
+                        Anda mengerjakan dari rumah, jadi tidak perlu token.
+                    </p>
+
+                    <label v-else class="block">
                         <span class="block text-base font-medium">Token ruangan</span>
                         <span class="block text-base text-slate-600">Enam angka yang ditulis pengawas di papan tulis.</span>
                         <input
@@ -152,7 +164,7 @@ async function mulai() {
                     <button
                         type="button"
                         class="tombol tombol-utama w-full"
-                        :disabled="token.length !== 6 || sedangMulai"
+                        :disabled="(! satu.dari_rumah && token.length !== 6) || sedangMulai"
                         @click="mulai"
                     >
                         {{ sedangMulai ? 'Sedang menyiapkan soal' : 'Masuk dan mulai mengerjakan' }}
@@ -160,5 +172,22 @@ async function mulai() {
                 </div>
             </li>
         </ul>
+
+        <!-- Di bawah, terpisah dari ujian hari ini, supaya layar pagi hari
+             ujian tidak tergeser. Hanya nilainya, tanpa jumlah benar, karena
+             jawaban mentah ujian lama sudah dibuang. -->
+        <section v-if="nilaiLalu.length" class="mt-8">
+            <h2 class="text-lg font-semibold">Nilai ujian sebelumnya</h2>
+
+            <ul class="daftar mt-3">
+                <li v-for="satu in nilaiLalu" :key="satu.id" class="flex items-center gap-3 p-4">
+                    <div class="min-w-0 grow">
+                        <p class="text-base font-semibold">{{ satu.mapel }}</p>
+                        <p class="text-base text-slate-600">{{ satu.nama }} · {{ satu.tanggal }}</p>
+                    </div>
+                    <p class="shrink-0 text-3xl font-bold tabular-nums text-emerald-900">{{ satu.nilai }}</p>
+                </li>
+            </ul>
+        </section>
     </Utama>
 </template>

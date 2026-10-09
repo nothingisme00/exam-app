@@ -97,15 +97,26 @@ class WewenangPengawas
             return true;
         }
 
-        // Sisanya pengawas ruangan. Lebih dari dua kali, sesi yang sudah
-        // ditutup resmi, dan jawaban yang sudah dikumpulkan bukan urusannya.
-        if ($peserta->jumlah_buka_kembali >= self::BATAS_BUKA_KEMBALI
-            || $peserta->sesi->status === 'ditutup'
-            || $peserta->status === 'dikumpulkan') {
-            return false;
-        }
+        return self::pengawasBolehBukaKembali($peserta)
+            && $peserta->sesi->pengawas_id === $orang->id;
+    }
 
-        return $peserta->sesi->pengawas_id === $orang->id;
+    // Sisanya pengawas ruangan. Lebih dari dua kali, sesi yang sudah ditutup
+    // resmi, dan jawaban yang sudah dikumpulkan bukan urusannya. Dipakai juga
+    // papan pantau supaya tombol yang pasti ditolak tidak digambar.
+    public static function pengawasBolehBukaKembali(PesertaUjian $peserta): bool
+    {
+        return $peserta->jumlah_buka_kembali < self::BATAS_BUKA_KEMBALI
+            && $peserta->sesi->status !== 'ditutup'
+            && $peserta->status !== 'dikumpulkan';
+    }
+
+    // Mengerjakan dari rumah berarti tanpa pengawas sama sekali. Pengawas ruang
+    // tidak tahu siswa yang tidak datang itu sakit atau membolos, yang tahu
+    // sekolah lewat surat orang tua, jadi hanya operator.
+    public static function bolehIzinkanDariRumah(Pengguna $orang, SesiUjian $sesi): bool
+    {
+        return $orang->peran === Peran::Operator && self::bolehMemantau($orang, $sesi);
     }
 
     // Mengumpulkan atas nama siswa yang sudah selesai tapi terlempar dari

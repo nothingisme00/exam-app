@@ -6,6 +6,7 @@ use App\Enums\Peran;
 use App\Models\Kelas;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
+use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
@@ -297,6 +298,202 @@ class SesiUjianTest extends TestCase
         );
     }
 
+    // Paket yang dihapus meninggalkan jadwalnya, dan jadwal itu biasanya sudah
+    // ditutup. Keputusan pemilik produk 5 Oktober 2026: jadwal itu tetap ada
+    // dan bisa dipakai lagi, tanpa tombol hapus.
+    public function test_jadwal_yang_ditutup_tanpa_siswa_bisa_diubah_dan_kembali_terjadwal(): void
+    {
+        $sesi = $this->sesiDitutup();
+
+        $this->actingAs($this->panitia)
+            ->put('/operator/sesi/'.$sesi->id, $this->isianJadwal($sesi))
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('berhasil');
+
+        $sesi->refresh();
+        $this->assertSame('terjadwal', $sesi->status, 'Pengawas membukanya lagi seperti jadwal baru.');
+        $this->assertNull($sesi->token);
+        $this->assertNull($sesi->token_dibuka_pada);
+        $this->assertSame('2026-12-10 07:30', $sesi->jadwal_mulai->format('Y-m-d H:i'));
+    }
+
+    // Nilai siswa tercatat di jadwal itu, jadi tanggal dan ruangnya tidak
+    // boleh berubah. Dulu penjaganya hanya di layar.
+    public function test_jadwal_yang_sudah_dikerjakan_siswa_tidak_bisa_diubah(): void
+    {
+        $sesi = $this->sesiDitutup();
+        $this->pesertaDi($sesi, 'dikumpulkan');
+
+        $this->actingAs($this->panitia)
+            ->put('/operator/sesi/'.$sesi->id, $this->isianJadwal($sesi))
+            ->assertSessionHas('pesan', 'Jadwal ini sudah dikerjakan siswa, jadi tidak bisa diubah.');
+
+        $sesi->refresh();
+        $this->assertSame('ditutup', $sesi->status);
+        $this->assertNotSame('2026-12-10 07:30', $sesi->jadwal_mulai->format('Y-m-d H:i'));
+    }
+
+    // Tokennya sudah ditulis di papan tulis.
+    public function test_jadwal_yang_sedang_berjalan_tidak_bisa_diubah(): void
+    {
+        $sesi = $this->buatSesi();
+        $sesi->forceFill(['status' => 'berjalan', 'token' => '482913', 'token_dibuka_pada' => now()])->save();
+
+        $this->actingAs($this->panitia)
+            ->put('/operator/sesi/'.$sesi->id, $this->isianJadwal($sesi))
+            ->assertSessionHas('pesan', 'Jadwal ini sedang berjalan. Ubah sesudah sesinya ditutup.');
+
+        $this->assertSame('482913', $sesi->fresh()->token);
+    }
+
+    // Tanpa ini siswa yang dulu ditandai terlambat dipotong waktunya ke jam
+    // sesi yang baru saat dia mulai. Izin dari rumah juga tidak boleh terbawa
+    // ke tanggal baru tanpa ada yang memutuskan lagi.
+    public function test_tanda_terlambat_dan_izin_dari_rumah_dari_jadwal_lama_tidak_terbawa(): void
+    {
+        $sesi = $this->sesiDitutup();
+        $peserta = $this->pesertaDi($sesi, 'belum_masuk');
+        $peserta->forceFill(['sampai_jam_sesi' => true, 'dari_rumah' => true])->save();
+
+        $this->actingAs($this->panitia)
+            ->put('/operator/sesi/'.$sesi->id, $this->isianJadwal($sesi))
+            ->assertSessionHasNoErrors();
+
+        $this->assertFalse($peserta->fresh()->sampai_jam_sesi);
+        $this->assertFalse($peserta->fresh()->dari_rumah);
+    }
+
+    // Formulir jadwal dan bagian Peserta memakai dua tanda berbeda. Siswa baru
+    // bisa ditambah sesudah jadwalnya disimpan dan kembali terjadwal.
+    public function test_layar_rinci_menyebut_jadwal_bisa_diubah(): void
+    {
+        $sesi = $this->sesiDitutup();
+
+        $this->actingAs($this->panitia)->get('/operator/sesi/'.$sesi->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('jadwalBisaDiubah', true)
+                ->where('bisaDiubah', false)
+        );
+
+        $this->pesertaDi($sesi, 'dikumpulkan');
+
+        $this->actingAs($this->panitia)->get('/operator/sesi/'.$sesi->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('jadwalBisaDiubah', false)
+        );
+    }
+
+    // Pemilik produk 5 Oktober 2026, beberapa jam sesudah memilih jadwal hanya
+    // bisa diubah: jadwal juga boleh dihapus operator. Dulu rutenya sudah ada
+    // tetapi tidak punya tombol dan tidak punya tes.
+    public function test_jadwal_kosong_yang_sudah_ditutup_bisa_dihapus(): void
+    {
+        $sesi = $this->sesiDitutup();
+
+        $this->actingAs($this->panitia)->delete('/operator/sesi/'.$sesi->id)
+            ->assertRedirect('/operator/sesi')
+            ->assertSessionHas('berhasil', 'Jadwal sudah dihapus.');
+
+        $this->assertNull(SesiUjian::find($sesi->id));
+    }
+
+    public function test_menghapus_jadwal_mengeluarkan_siswa_yang_belum_masuk_tanpa_menghapus_akunnya(): void
+    {
+        $sesi = $this->buatSesi();
+        $peserta = $this->pesertaDi($sesi, 'belum_masuk');
+
+        $this->actingAs($this->panitia)->delete('/operator/sesi/'.$sesi->id)
+            ->assertRedirect('/operator/sesi');
+
+        $this->assertNull(PesertaUjian::find($peserta->id));
+        $this->assertNotNull(Pengguna::find($peserta->siswa_id));
+    }
+
+    // Nilai siswa ikut hilang kalau jadwalnya dihapus. Yang ingin membuangnya
+    // menghapus paketnya dulu, lalu jadwal yang jadi kosong itu bisa dihapus.
+    public function test_jadwal_yang_sudah_dikerjakan_siswa_tidak_bisa_dihapus(): void
+    {
+        $sesi = $this->sesiDitutup();
+        $peserta = $this->pesertaDi($sesi, 'dikumpulkan');
+
+        $this->actingAs($this->panitia)->delete('/operator/sesi/'.$sesi->id)
+            ->assertSessionHas('pesan', 'Jadwal ini sudah dikerjakan siswa, jadi tidak bisa dihapus.');
+
+        $this->assertNotNull(SesiUjian::find($sesi->id));
+        $this->assertNotNull(PesertaUjian::find($peserta->id));
+    }
+
+    // Tokennya sudah ditulis di papan tulis, walaupun belum ada yang mulai.
+    // Dulu penjaganya hanya sudah dikerjakan, jadi jadwal ini lolos.
+    public function test_jadwal_yang_sedang_berjalan_tidak_bisa_dihapus(): void
+    {
+        $sesi = $this->buatSesi();
+        $sesi->forceFill(['status' => 'berjalan', 'token' => '482913', 'token_dibuka_pada' => now()])->save();
+        $this->pesertaDi($sesi, 'belum_masuk');
+
+        $this->actingAs($this->panitia)->delete('/operator/sesi/'.$sesi->id)
+            ->assertSessionHas('pesan', 'Jadwal ini sedang berjalan. Hapus sesudah sesinya ditutup.');
+
+        $this->assertNotNull(SesiUjian::find($sesi->id));
+    }
+
+    // Tombolnya tidak disembunyikan. Tombol yang hilang tanpa kalimat pernah
+    // membuat operator mengira ada aturan tersembunyi.
+    public function test_layar_rinci_menyebut_alasan_jadwal_tidak_bisa_dihapus(): void
+    {
+        $sesi = $this->sesiDitutup();
+
+        $this->actingAs($this->panitia)->get('/operator/sesi/'.$sesi->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('belumBisaHapus', null)
+        );
+
+        $this->pesertaDi($sesi, 'dikumpulkan');
+
+        $this->actingAs($this->panitia)->get('/operator/sesi/'.$sesi->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('belumBisaHapus', 'Jadwal ini sudah dikerjakan siswa, jadi tidak bisa dihapus.')
+        );
+    }
+
+    // Kartu Link pengawas memakai jam yang sama dengan pintu link itu sendiri,
+    // yaitu WewenangPengawas::dalamJamTugas dan akhirTugas. Dulu kartunya
+    // selalu menulis "bisa dibuka mulai" walaupun jam itu sudah lewat, dan
+    // tulisan "Belum dibuka" dikira linknya belum aktif.
+    public function test_kartu_link_pengawas_belum_bisa_dibuka_sebelum_jamnya(): void
+    {
+        $sesi = $this->buatSesi();
+
+        $this->actingAs($this->panitia)->get('/operator/sesi/'.$sesi->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('linkPengawas.sudah_bisa_dibuka', false)
+                ->where('linkPengawas.lewat', false)
+        );
+    }
+
+    public function test_kartu_link_pengawas_sudah_bisa_dibuka_tiga_puluh_menit_sebelum_mulai(): void
+    {
+        $sesi = $this->buatSesi();
+        $sesi->update(['jadwal_mulai' => now()->addMinutes(10), 'jadwal_selesai' => now()->addHours(2)]);
+
+        $this->actingAs($this->panitia)->get('/operator/sesi/'.$sesi->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('linkPengawas.sudah_bisa_dibuka', true)
+                ->where('linkPengawas.lewat', false)
+                ->where('linkPengawas.berlaku_sampai', $sesi->fresh()->jadwal_selesai->translatedFormat('j F Y, H:i'))
+        );
+    }
+
+    public function test_kartu_link_pengawas_menyebut_jam_tugasnya_sudah_lewat(): void
+    {
+        $sesi = $this->buatSesi();
+        $sesi->update(['jadwal_mulai' => now()->subHours(3), 'jadwal_selesai' => now()->subHour()]);
+
+        $this->actingAs($this->panitia)->get('/operator/sesi/'.$sesi->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('linkPengawas.sudah_bisa_dibuka', false)
+                ->where('linkPengawas.lewat', true)
+        );
+    }
+
     private function buatSesi(): SesiUjian
     {
         return SesiUjian::create([
@@ -320,6 +517,47 @@ class SesiUjianTest extends TestCase
         $paket->soal()->attach($soal->id, ['urutan' => 1, 'bobot' => 1]);
 
         return $paket;
+    }
+
+    private function sesiDitutup(): SesiUjian
+    {
+        $sesi = $this->buatSesi();
+        $sesi->forceFill([
+            'status' => 'ditutup',
+            'token' => null,
+            'token_dibuka_pada' => now()->subDays(2),
+            'jadwal_mulai' => now()->subDays(2),
+            'jadwal_selesai' => now()->subDays(2)->addHours(2),
+        ])->save();
+
+        return $sesi;
+    }
+
+    private function pesertaDi(SesiUjian $sesi, string $status): PesertaUjian
+    {
+        $siswa = Pengguna::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'peran' => Peran::Siswa,
+            'nama' => 'Siti Rahma',
+            'identitas' => 'njxq82742',
+            'kata_sandi' => 'rahasia123',
+        ]);
+
+        return $sesi->peserta()->create([
+            'siswa_id' => $siswa->id,
+            'paket_id' => $this->paketTerkunci('UAS Matematika')->id,
+            'status' => $status,
+        ]);
+    }
+
+    private function isianJadwal(SesiUjian $sesi): array
+    {
+        return [
+            'nama' => $sesi->nama,
+            'ruangan' => $sesi->ruangan,
+            'jadwal_mulai' => '2026-12-10 07:30',
+            'jadwal_selesai' => '2026-12-10 09:00',
+        ];
     }
 
     private function buatKelas(string $nama): Kelas

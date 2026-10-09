@@ -3,6 +3,7 @@ import { Link, router } from '@inertiajs/vue3'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import BarisPeserta, { KEADAAN } from '../../Komponen/BarisPeserta.vue'
 import Kosong from '../../Komponen/Kosong.vue'
+import SaringKeadaan from '../../Komponen/SaringKeadaan.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { muatUlang, segarBerkala } from '../../segar.js'
 
@@ -14,6 +15,7 @@ const props = defineProps({
     hariIni: { type: String, required: true },
     sesi: { type: Array, required: true },
     peserta: { type: Array, required: true },
+    hanyaTidakHadir: { type: Boolean, default: false },
     alasanBukaKembali: { type: Array, required: true },
     batasTambahanMenit: { type: Number, required: true },
 })
@@ -21,16 +23,31 @@ const props = defineProps({
 const pilihan = ref(null)
 const kata = ref('')
 
-const tampil = computed(() => {
+// Laporan pengawas: siswa yang tidak dicentang di ruang yang belum ditutup.
+// Operator memutuskan dari sini boleh tidaknya mengerjakan dari rumah.
+const perluKeputusan = (orang) => orang.tidak_hadir && ! orang.sesi_ditutup
+const tidakHadirSaja = ref(props.hanyaTidakHadir)
+const jumlahTidakHadir = computed(() => props.peserta.filter(perluKeputusan).length)
+
+const saring = ref('semua')
+
+const dasar = computed(() => {
     const cari = kata.value.trim().toLowerCase()
 
     return props.peserta.filter((orang) => (pilihan.value === null || orang.sesi_id === pilihan.value)
+        && (! tidakHadirSaja.value || perluKeputusan(orang))
         && (cari === '' || orang.nama.toLowerCase().includes(cari) || orang.identitas.startsWith(cari) || orang.nomor_induk?.startsWith(cari)))
 })
 
+// Dihitung sebelum saringan keadaan. Kalau sesudahnya, memilih Terputus
+// membuat angka di tombol lain jadi nol.
 const ringkasan = computed(() => Object.fromEntries(
-    Object.keys(KEADAAN).map((nama) => [nama, tampil.value.filter((orang) => orang.keadaan === nama).length]),
+    Object.keys(KEADAAN).map((nama) => [nama, dasar.value.filter((orang) => orang.keadaan === nama).length]),
 ))
+
+const tampil = computed(() => (saring.value === 'semua'
+    ? dasar.value
+    : dasar.value.filter((orang) => orang.keadaan === saring.value)))
 
 function segarkan() {
     return muatUlang(router, ['peserta'])
@@ -52,49 +69,37 @@ onUnmounted(() => hentikan?.())
         <Kosong v-if="sesi.length === 0" judul="Tidak ada ujian hari ini" ikon="pantau" />
 
         <template v-else>
-            <div class="flex flex-wrap gap-2">
-                <button
-                    type="button"
-                    class="tombol tombol-kecil tombol-pil"
-                    :class="pilihan === null ? 'tombol-utama' : 'tombol-sekunder'"
-                    @click="pilihan = null"
-                >
-                    Semua ruang
-                </button>
-                <button
-                    v-for="satu in sesi"
-                    :key="satu.id"
-                    type="button"
-                    class="tombol tombol-kecil tombol-pil"
-                    :class="pilihan === satu.id ? 'tombol-utama' : 'tombol-sekunder'"
-                    @click="pilihan = satu.id"
-                >
-                    {{ satu.nama }}
-                </button>
-            </div>
-
-            <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div
-                    v-for="(kabar, nama) in KEADAAN"
-                    :key="nama"
-                    class="rounded-xl border border-slate-200 bg-white p-4 text-center"
-                >
-                    <p class="text-2xl font-semibold tabular-nums">{{ ringkasan[nama] }}</p>
-                    <p class="text-base text-slate-600">{{ kabar.kata }}</p>
-                </div>
-            </div>
-
-            <input
-                v-model="kata"
-                type="search"
-                class="isian mt-4"
-                placeholder="Cari nama, username, atau NISN"
-                aria-label="Cari nama, username, atau NISN"
+            <p
+                v-if="jumlahTidakHadir || tidakHadirSaja"
+                class="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-base text-amber-900"
             >
-
-            <p v-if="tampil.length === 0" class="mt-4 text-base text-slate-600">
-                Tidak ada siswa yang cocok.
+                {{ jumlahTidakHadir }} siswa tidak hadir.
+                <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="tidakHadirSaja = ! tidakHadirSaja">
+                    {{ tidakHadirSaja ? 'Tampilkan semua' : 'Lihat' }}
+                </button>
             </p>
+
+            <!-- Ruang berupa kotak pilihan, bukan pil, supaya tidak terbaca satu
+                 kelompok dengan tombol keadaan di bawahnya, dan tetap rapi
+                 kalau ruangnya banyak. -->
+            <div class="flex flex-col gap-2 sm:flex-row">
+                <select v-model="pilihan" class="isian sm:w-56" aria-label="Ruang">
+                    <option :value="null">Semua ruang</option>
+                    <option v-for="satu in sesi" :key="satu.id" :value="satu.id">{{ satu.nama }}</option>
+                </select>
+
+                <input
+                    v-model="kata"
+                    type="search"
+                    class="isian"
+                    placeholder="Nama, username, atau NISN"
+                    aria-label="Cari nama, username, atau NISN"
+                >
+            </div>
+
+            <SaringKeadaan v-model="saring" :ringkasan="ringkasan" class="mt-4" />
+
+            <p v-if="tampil.length === 0" class="mt-4 text-base text-slate-600">Tidak ada siswa.</p>
 
             <ul v-else class="daftar mt-4">
                 <BarisPeserta

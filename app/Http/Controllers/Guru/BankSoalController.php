@@ -53,6 +53,7 @@ class BankSoalController extends Controller
                     'sudah_ada' => $soal->sidik_teks !== null && $sudahAda->has($soal->sidik_teks),
                 ])->all(),
             ])->all(),
+            'tersegel' => BankSoal::jumlahTersegel($request->user(), $paket),
         ]);
     }
 

@@ -1,5 +1,5 @@
 <script setup>
-import { router } from '@inertiajs/vue3'
+import { Link, router, usePage } from '@inertiajs/vue3'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import BarisPeserta, { KEADAAN } from '../../Komponen/BarisPeserta.vue'
 import Ikon from '../../Komponen/Ikon.vue'
@@ -56,6 +56,9 @@ function kelasSaring(nama) {
 // Token layar penuh untuk disalin ke papan tulis dari depan kelas.
 const layarToken = ref(null)
 
+// PRD 11.4: pengawas dari link hanya punya satu halaman ini.
+const dariLink = usePage().props.pengguna?.peran === 'pengawas'
+
 let hentikan = null
 
 async function segarkan() {
@@ -67,8 +70,8 @@ async function segarkan() {
     // tugasnya lewat. Itu bukan soal jaringan, jadi kalimatnya dibedakan.
     if (! hasil.berhasil) {
         catatanGagal.value = hasil.status === 403
-            ? 'Akses Anda ke ruang ini sudah berakhir. Mintalah link baru ke operator.'
-            : 'Papan pantau belum bisa disegarkan. Periksa jaringan lalu tunggu sebentar.'
+            ? 'Link Anda sudah tidak berlaku. Minta link baru ke operator.'
+            : 'Belum tersambung. Periksa jaringan.'
 
         return
     }
@@ -101,10 +104,9 @@ function bukaSesi() {
 }
 
 async function tutupSesi() {
-    const isi = 'Tutup sesi ini? Token langsung tidak berlaku dan siswa tidak bisa masuk lagi. '
-        + 'Siswa yang waktunya sudah habis ikut dikumpulkan.'
-
-    if (await tanya(isi, { tombol: 'Tutup sesi', bahaya: true })) {
+    // Siswa yang waktunya habis dan ikut dikumpulkan sudah disebut pesan
+    // hijau sesudahnya, jadi tidak diulang di sini.
+    if (await tanya('Tutup sesi ini? Siswa tidak bisa masuk lagi.', { tombol: 'Tutup sesi', bahaya: true })) {
         router.post('/pengawas/sesi/' + props.sesi.id + '/tutup')
     }
 }
@@ -118,10 +120,14 @@ onUnmounted(() => hentikan?.())
 </script>
 
 <template>
-    <!-- Tanpa celah aksi. Pengawas dari link tidak punya menu, jadi di HP
+    <!-- Pengawas dari link tanpa celah aksi. Ia tidak punya menu, jadi di HP
          celah itu tetap di bilah atas yang menempel dan dulu membuatnya
          setinggi 140 piksel. Cetak daftar hadir pindah ke kartu token. -->
     <Utama :judul="sesi.nama" :keterangan="sesi.ruangan + ' · ' + jadwal" lebar="max-w-7xl">
+        <template v-if="! dariLink" #aksi>
+            <Link href="/pengawas" class="tombol tombol-sekunder tombol-kecil">Kembali</Link>
+        </template>
+
         <p
             v-if="catatanGagal"
             class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-base text-amber-900"
@@ -133,7 +139,7 @@ onUnmounted(() => hentikan?.())
             <section class="kartu" aria-labelledby="judul-hadir">
                 <h2 id="judul-hadir" class="judul-kelompok">Daftar hadir</h2>
                 <p class="mt-1 text-base text-slate-600">
-                    Hapus centang siswa yang tidak ada di ruangan. Token terbit sesudah ini.
+                    Hapus centang siswa yang tidak datang. Token terbit sesudah ini.
                 </p>
 
                 <div class="mt-4 grid grid-cols-2 gap-2">
@@ -153,13 +159,13 @@ onUnmounted(() => hentikan?.())
                 </div>
 
                 <!-- Tautan biasa, karena tujuannya halaman cetak di luar Inertia. -->
-                <a :href="alamatCetak" target="_blank" class="tautan mt-1 gap-2">
+                <a :href="alamatCetak" target="_blank" class="tombol tombol-sekunder tombol-kecil mt-3">
                     <Ikon nama="cetak" kelas="h-5 w-5" />
                     Cetak daftar hadir
                 </a>
             </section>
 
-            <p v-if="memuat" class="mt-4 text-base text-slate-600">Sedang mengambil daftar peserta.</p>
+            <p v-if="memuat" class="mt-4 text-base text-slate-600">Memuat daftar siswa.</p>
 
             <ul v-else class="daftar mt-4">
                 <li v-for="orang in peserta" :key="orang.id">
@@ -207,7 +213,7 @@ onUnmounted(() => hentikan?.())
                     </div>
 
                     <div class="mt-3 border-t border-slate-100 pt-1">
-                        <a :href="alamatCetak" target="_blank" class="tautan gap-2">
+                        <a :href="alamatCetak" target="_blank" class="tombol tombol-sekunder tombol-kecil">
                             <Ikon nama="cetak" kelas="h-5 w-5" />
                             Cetak daftar hadir
                         </a>
@@ -216,7 +222,7 @@ onUnmounted(() => hentikan?.())
 
                 <Kosong v-else class="order-1" judul="Sesi sudah ditutup" ikon="sesi">
                     <template #aksi>
-                        <a :href="alamatCetak" target="_blank" class="tautan gap-2">
+                        <a :href="alamatCetak" target="_blank" class="tombol tombol-sekunder tombol-kecil">
                             <Ikon nama="cetak" kelas="h-5 w-5" />
                             Cetak daftar hadir
                         </a>
@@ -253,13 +259,13 @@ onUnmounted(() => hentikan?.())
                         {{ saring ? KEADAAN[saring].kata : 'Semua siswa' }}
                         <span class="font-medium text-slate-600 tabular-nums">{{ tampil.length }}</span>
                     </h2>
-                    <button v-if="saring" type="button" class="tautan" @click="saring = null">Tampilkan semua</button>
+                    <button v-if="saring" type="button" class="tombol tombol-sekunder tombol-kecil" @click="saring = null">Tampilkan semua</button>
                 </div>
 
-                <p v-if="memuat" class="mt-2 text-base text-slate-600">Sedang mengambil keadaan ruangan.</p>
+                <p v-if="memuat" class="mt-2 text-base text-slate-600">Memuat daftar siswa.</p>
 
                 <p v-else-if="tampil.length === 0" class="mt-2 text-base text-slate-600">
-                    {{ saring ? 'Tidak ada siswa ' + KEADAAN[saring].kata.toLowerCase() + '.' : 'Belum ada siswa di ruang ini.' }}
+                    {{ saring ? 'Tidak ada siswa ' + KEADAAN[saring].kata.toLowerCase() + '.' : 'Tidak ada siswa.' }}
                 </p>
 
                 <ul v-else class="daftar mt-2">

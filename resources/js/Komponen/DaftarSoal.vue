@@ -124,7 +124,7 @@ function diUjung(urut, arah) {
                 </button>
                 <template v-else>Daftar soal <span class="text-slate-500">({{ soal.length }})</span></template>
             </h2>
-            <button v-if="daftarTampil" type="button" class="tautan sm:hidden" :aria-pressed="atur" @click="atur = ! atur">
+            <button v-if="daftarTampil" type="button" class="tombol tombol-sekunder tombol-kecil sm:hidden" :aria-pressed="atur" @click="atur = ! atur">
                 {{ atur ? 'Selesai' : 'Atur urutan' }}
             </button>
         </div>
@@ -164,7 +164,7 @@ function diUjung(urut, arah) {
                         <div class="flex shrink-0 items-center">
                             <button
                                 type="button"
-                                class="tautan mr-2 text-sm"
+                                class="tombol tombol-sekunder tombol-kecil mr-2"
                                 @click="emit('tambahKeCerita', satu.stimulus_id)"
                             >
                                 Tambah soal

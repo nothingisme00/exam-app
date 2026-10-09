@@ -5,6 +5,7 @@ namespace Tests\Feature\Pengawas;
 use App\Enums\Peran;
 use App\Models\Pengguna;
 use App\Models\PesertaUjian;
+use App\Models\SesiUjian;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\MembuatSesiUjian;
 use Tests\TestCase;
@@ -32,16 +33,41 @@ class DaftarHadirTest extends TestCase
     }
 
     // Kolomnya keputusan pemilik produk 30 September 2026: Nomor, Username,
-    // Nama, Kelas, Tanda tangan, Keterangan. Mapel sengaja tidak ada.
+    // Nama, Kelas, Tanda tangan, Keterangan. Mapel dan sesi ditulis sekali di
+    // atas tabel sejak 9 Oktober 2026, bukan kolom.
     public function test_daftar_hadir_memuat_siswa_ruang_itu(): void
     {
         $this->actingAs($this->operator)->get($this->alamat())
             ->assertOk()
             ->assertSee('DAFTAR HADIR PESERTA UJIAN')
-            ->assertSee('Ruang 3')
+            ->assertSeeInOrder(['Mata pelajaran', 'Matematika', 'Ruang 3', 'Sesi', 'Pukul'])
             ->assertSeeInOrder(['Nomor', 'Username', 'Nama', 'Kelas', 'Tanda tangan', 'Keterangan'])
-            ->assertSeeInOrder(['0051234567', 'Siti Rahma', 'XII DKV 1'])
-            ->assertDontSee('Matematika');
+            ->assertSeeInOrder(['0051234567', 'Siti Rahma', 'XII DKV 1']);
+    }
+
+    // Sesi 1 untuk semua ruang yang mulai pukul 07:30, Sesi 2 untuk yang
+    // mulai pukul 10:00. Ruang lain di jam yang sama tidak menambah nomor.
+    public function test_nomor_sesi_mengikuti_urutan_jam_mulai_hari_itu(): void
+    {
+        $pagi = today()->setTime(7, 30);
+        $this->sesi->forceFill(['jadwal_mulai' => $pagi, 'jadwal_selesai' => $pagi->copy()->addMinutes(90)])->save();
+
+        $buat = fn (string $ruang, $mulai) => SesiUjian::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'nama' => 'UAS · '.$ruang,
+            'ruangan' => $ruang,
+            'jadwal_mulai' => $mulai,
+            'jadwal_selesai' => $mulai->copy()->addMinutes(90),
+        ]);
+
+        $sebelah = $buat('Ruang 4', $pagi->copy());
+        $siang = $buat('Ruang 5', today()->setTime(10, 0));
+
+        foreach ([[$this->sesi, 1], [$sebelah, 1], [$siang, 2]] as [$sesi, $nomor]) {
+            $this->actingAs($this->operator)->get('/pengawas/sesi/'.$sesi->id.'/daftar-hadir')
+                ->assertOk()
+                ->assertViewHas('nomorSesi', $nomor);
+        }
     }
 
     public function test_kop_daftar_hadir_membawa_logo_sekolah(): void
@@ -73,6 +99,11 @@ class DaftarHadirTest extends TestCase
         $this->actingAs($this->operator)->get($this->alamat())
             ->assertOk()
             ->assertSeeInOrder(['Andi Saputra', 'Tidak hadir'])
+            ->assertSeeTextInOrder([
+                'Jumlah peserta yang seharusnya hadir', '2 orang',
+                'Jumlah peserta yang tidak hadir', '1 orang',
+                'Jumlah peserta hadir', '1 orang',
+            ])
             ->assertViewHas('jumlah', 2)
             ->assertViewHas('hadir', 1)
             ->assertViewHas('tidakHadir', 1);

@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { tempelTeks } from '../../soal/tempel.js'
 
 const props = defineProps({
     paket: { type: Object, required: true },
@@ -135,7 +136,7 @@ function simpan() {
 
 <template>
     <Utama judul="Periksa soal" :keterangan="namaBerkas + ' · ' + daftar.length + ' soal'" lebar="max-w-4xl">
-        <Link :href="'/guru/paket/' + paket.id" class="tautan -mt-2 mb-2">Batal</Link>
+        <Link :href="'/guru/paket/' + paket.id" class="tombol tombol-sekunder tombol-kecil mb-2">Batal</Link>
 
         <div
             v-if="kesalahanSekarang.length"
@@ -144,11 +145,13 @@ function simpan() {
             <p class="text-base font-semibold text-amber-900">
                 {{ kesalahanSekarang.length }} hal perlu diperbaiki
             </p>
-            <ul class="mt-2 space-y-1">
+            <!-- Tombol, bukan tulisan bergaris bawah, sejak 5 Oktober 2026.
+                 Mengetuknya melompat ke baris yang salah. -->
+            <ul class="mt-2 space-y-2">
                 <li v-for="(satu, nomor) in kesalahanSekarang" :key="nomor">
                     <button
                         type="button"
-                        class="text-left text-base text-amber-900 underline"
+                        class="tombol tombol-sekunder tombol-kecil w-full justify-start text-left"
                         @click="lompat(satu.baris)"
                     >
                         Baris {{ satu.baris }} · {{ satu.pesan }}
@@ -168,7 +171,9 @@ function simpan() {
             Pastikan isinya dimulai di baris 9 dan kolomnya tidak dipindah.
         </Kosong>
 
-        <ul class="space-y-3">
+        <!-- Rumus yang ditempel dari Word saat memperbaiki soal ikut
+             diterjemahkan, sama dengan halaman tulis soal. -->
+        <ul class="space-y-3" @paste="tempelTeks">
             <template v-for="(satu, nomor) in daftar" :key="satu.baris">
             <li v-if="awalCerita(nomor)" class="rounded-xl border border-merek-200 bg-merek-50 p-4">
                 <p class="text-base font-semibold text-merek-800">{{ namaCerita(satu) }}</p>

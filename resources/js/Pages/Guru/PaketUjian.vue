@@ -30,8 +30,6 @@ defineProps({
         </Kosong>
 
         <Kosong v-else-if="daftar.length === 0" judul="Belum ada paket" ikon="paket">
-            Pilih mapel dan kelasnya, lalu mulai menulis soal.
-
             <template #aksi>
                 <Link href="/guru/paket/baru" class="tombol tombol-utama">
                     <Ikon nama="tambah" kelas="h-5 w-5" />

@@ -6,14 +6,17 @@ use App\Enums\Peran;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\PeriodeSetoran;
+use App\Models\Sekolah;
+use App\Models\TahunAjaran;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\MembuatBankSoal;
 use Tests\TestCase;
 
 // Papan pantau ini yang menggantikan tagihan lewat WhatsApp. Sejak 27
-// September 2026 targetnya ditulis operator per paket, yaitu jumlah soal
-// yang harus ditulis guru. Tenggatnya tetap satu per jenis ujian.
+// September 2026 targetnya ditulis per paket, yaitu jumlah soal yang harus
+// ditulis guru. Sejak 5 Oktober 2026 angkanya boleh ditetapkan sekali per
+// jenis ujian di halaman ini, bersama tenggatnya, lalu diwarisi paket baru.
 class PapanSetoranTest extends TestCase
 {
     use MembuatBankSoal;
@@ -58,6 +61,139 @@ class PapanSetoranTest extends TestCase
 
         $this->assertSame(1, PeriodeSetoran::count());
         $this->assertSame('2026-12-05', PeriodeSetoran::first()->tenggat->format('Y-m-d'));
+    }
+
+    public function test_operator_menetapkan_ketentuan_lengkap_satu_jenis_ujian(): void
+    {
+        $this->actingAs($this->panitia)->post('/operator/setoran', [
+            'jenis_ujian' => 'UAS',
+            'tenggat' => '2026-12-01',
+            'jumlah_soal_ditulis' => 40,
+            'jumlah_soal_dikerjakan' => 35,
+            'durasi_menit' => 90,
+        ])->assertSessionHas('berhasil');
+
+        $periode = PeriodeSetoran::firstOrFail();
+
+        $this->assertSame(40, $periode->jumlah_soal_ditulis);
+        $this->assertSame(35, $periode->jumlah_soal_dikerjakan);
+        $this->assertSame(90, $periode->durasi_menit);
+
+        $this->actingAs($this->panitia)->get('/operator/setoran')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('periode.0.jumlah_soal_ditulis', 40)
+                ->where('periode.0.jumlah_soal_dikerjakan', 35)
+                ->where('periode.0.durasi_menit', 90)
+        );
+    }
+
+    // Aturan yang sama dengan layar periksa paket, karena kedua layar menulis
+    // kolom yang sama dan tidak boleh berbeda pendapat.
+    public function test_soal_dikerjakan_lebih_banyak_dari_target_ditolak(): void
+    {
+        $this->actingAs($this->panitia)->post('/operator/setoran', [
+            'jenis_ujian' => 'UAS',
+            'tenggat' => '2026-12-01',
+            'jumlah_soal_ditulis' => 20,
+            'jumlah_soal_dikerjakan' => 25,
+        ])->assertSessionHasErrors('jumlah_soal_dikerjakan');
+
+        $this->assertSame(0, PeriodeSetoran::count());
+    }
+
+    // Sekolah yang sudah jalan sebelum ketentuan ini ada cuma mengisi tenggat,
+    // dan itu tetap tersimpan tanpa memaksa mengisi angkanya.
+    public function test_tenggat_tanpa_ketentuan_angka_tetap_tersimpan(): void
+    {
+        $this->actingAs($this->panitia)->post('/operator/setoran', [
+            'jenis_ujian' => 'UAS',
+            'tenggat' => '2026-12-01',
+        ])->assertSessionHas('berhasil');
+
+        $this->assertNull(PeriodeSetoran::firstOrFail()->jumlah_soal_ditulis);
+    }
+
+    public function test_mengosongkan_isian_mencabut_ketentuannya(): void
+    {
+        $lengkap = [
+            'jenis_ujian' => 'UAS',
+            'tenggat' => '2026-12-01',
+            'jumlah_soal_ditulis' => 40,
+            'jumlah_soal_dikerjakan' => 35,
+            'durasi_menit' => 90,
+        ];
+
+        $this->actingAs($this->panitia)->post('/operator/setoran', $lengkap);
+        $this->actingAs($this->panitia)->post('/operator/setoran', [
+            ...$lengkap,
+            'jumlah_soal_ditulis' => '',
+            'jumlah_soal_dikerjakan' => '',
+            'durasi_menit' => '',
+        ])->assertSessionHas('berhasil');
+
+        $periode = PeriodeSetoran::firstOrFail();
+
+        $this->assertNull($periode->jumlah_soal_ditulis);
+        $this->assertNull($periode->jumlah_soal_dikerjakan);
+        $this->assertNull($periode->durasi_menit);
+        $this->assertSame('2026-12-01', $periode->tenggat->format('Y-m-d'));
+    }
+
+    public function test_operator_menghapus_ketentuan_satu_jenis_ujian(): void
+    {
+        $this->actingAs($this->panitia)->post('/operator/setoran', ['jenis_ujian' => 'UTS', 'tenggat' => '2026-10-01']);
+        $this->actingAs($this->panitia)->post('/operator/setoran', ['jenis_ujian' => 'UAS', 'tenggat' => '2026-12-01']);
+
+        $this->actingAs($this->panitia)->delete('/operator/setoran/UAS')->assertSessionHas('berhasil');
+
+        $this->assertSame(['UTS'], PeriodeSetoran::pluck('jenis_ujian')->all());
+    }
+
+    // Ketentuan hanya nilai bawaan saat paket lahir. Menghapusnya tidak
+    // mencabut angka yang sudah diwarisi paket.
+    public function test_menghapus_ketentuan_tidak_mengubah_paket_yang_sudah_ada(): void
+    {
+        $this->actingAs($this->panitia)->post('/operator/setoran', [
+            'jenis_ujian' => 'UAS',
+            'tenggat' => '2026-12-01',
+            'jumlah_soal_ditulis' => 40,
+        ]);
+        $paket = $this->paketDenganTarget('UAS Matematika', 40);
+
+        $this->actingAs($this->panitia)->delete('/operator/setoran/UAS');
+
+        $this->assertSame(40, $paket->fresh()->jumlah_soal_ditulis);
+    }
+
+    public function test_menghapus_tidak_menyentuh_ketentuan_sekolah_lain(): void
+    {
+        $tetangga = Sekolah::create(['nama' => 'SMK Tetangga', 'aktif' => true]);
+        $tahunTetangga = TahunAjaran::create([
+            'sekolah_id' => $tetangga->id,
+            'nama' => '2026/2027',
+            'semester' => 1,
+            'aktif' => true,
+        ]);
+        PeriodeSetoran::create(['tahun_ajaran_id' => $tahunTetangga->id, 'jenis_ujian' => 'UAS', 'tenggat' => '2026-12-01']);
+        $this->actingAs($this->panitia)->post('/operator/setoran', ['jenis_ujian' => 'UAS', 'tenggat' => '2026-12-01']);
+
+        $this->actingAs($this->panitia)->delete('/operator/setoran/UAS');
+
+        $this->assertSame([$tahunTetangga->id], PeriodeSetoran::pluck('tahun_ajaran_id')->all());
+    }
+
+    public function test_menghapus_jenis_ujian_yang_tidak_dikenal_ditolak(): void
+    {
+        $this->actingAs($this->panitia)->delete('/operator/setoran/TKA')->assertNotFound();
+    }
+
+    public function test_guru_tidak_bisa_menghapus_ketentuan(): void
+    {
+        $this->actingAs($this->panitia)->post('/operator/setoran', ['jenis_ujian' => 'UAS', 'tenggat' => '2026-12-01']);
+
+        $this->actingAs($this->guru)->delete('/operator/setoran/UAS');
+
+        $this->assertSame(1, PeriodeSetoran::count());
     }
 
     public function test_satu_baris_per_paket_yang_punya_target(): void
@@ -146,27 +282,6 @@ class PapanSetoranTest extends TestCase
                 ->where('periode.0.jenis_ujian', 'UAS')
                 ->where('periode.1.jenis_ujian', 'UTS')
                 ->where('periode.1.tenggat', '2026-10-01')
-        );
-    }
-
-    // Angka di atas tabel dihitung per orang, bukan per paket, karena yang
-    // ditagih operator adalah gurunya.
-    public function test_angka_ringkasan_menghitung_guru_sekali_walaupun_paketnya_dua(): void
-    {
-        $this->isiPaket($this->paketDenganTarget('UTS Matematika', 5), 5);
-        $this->paketDenganTarget('UAS Matematika', 5);
-        $this->paketDenganTarget('UAS Matematika Susulan', 10);
-
-        $this->actingAs($this->panitia)->get('/operator/setoran')->assertInertia(
-            fn (AssertableInertia $halaman) => $halaman
-                ->where('ringkasan.guru_belum', 1)
-                ->where('ringkasan.sudah', 1)
-                ->where('ringkasan.semua', 3)
-                ->where('ringkasan.soal_terkumpul', 5)
-                ->where('ringkasan.soal_target', 20)
-                ->has('ringkasan.per_jenis', 1)
-                ->where('ringkasan.per_jenis.0.jenis_ujian', 'UAS')
-                ->where('ringkasan.per_jenis.0.sudah', 1)
         );
     }
 

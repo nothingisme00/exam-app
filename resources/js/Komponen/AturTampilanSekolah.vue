@@ -68,10 +68,6 @@ async function hapusLogo() {
     <section>
         <h2 class="text-lg font-bold">Tampilan sekolah</h2>
 
-        <p class="mt-1 text-base text-slate-600">
-            Logo, warna, dan kalimat yang dibaca siswa dan guru di sekolah Anda.
-        </p>
-
         <form class="mt-4 space-y-6" @submit.prevent="simpan">
             <section class="kartu space-y-4">
                 <h3 class="text-lg font-semibold">Jati diri</h3>
@@ -97,7 +93,7 @@ async function hapusLogo() {
                                 >
                             </label>
 
-                            <button v-if="logo" type="button" class="tautan text-red-700" @click="hapusLogo">
+                            <button v-if="logo" type="button" class="tombol tombol-bahaya tombol-kecil" @click="hapusLogo">
                                 Hapus logo
                             </button>
                         </div>
@@ -176,7 +172,7 @@ async function hapusLogo() {
                     </div>
 
                     <div class="-mt-10 px-4 pb-4">
-                        <div class="rounded-2xl border border-slate-200/80 bg-white p-4">
+                        <div class="rounded-2xl border-2 border-slate-200/80 bg-white p-4">
                             <span class="tombol tombol-utama w-full">Masuk</span>
                         </div>
                         <p class="mt-3 text-center text-base text-slate-500">
@@ -278,7 +274,7 @@ async function hapusLogo() {
         <!-- Biasanya dipakai sekali, sebelum sekolah berhenti berlangganan.
              Berupa tautan biasa karena balasannya berkas, bukan halaman. -->
         <p class="mt-8 text-base text-slate-600">
-            <a href="/operator/unduh-data" class="tautan">Unduh seluruh data sekolah</a>
+            <a href="/operator/unduh-data" class="tombol tombol-sekunder tombol-kecil">Unduh seluruh data sekolah</a>
             berisi siswa, guru, soal, paket, dan nilai dalam satu berkas Excel.
         </p>
     </section>

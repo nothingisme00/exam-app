@@ -50,7 +50,7 @@ function kirim() {
 
 <template>
     <Utama judul="Unggah Excel" :keterangan="paket.nama" lebar="max-w-3xl">
-        <Link :href="'/guru/paket/' + paket.id" class="tautan -mt-2 mb-2">Kembali ke soal</Link>
+        <Link :href="'/guru/paket/' + paket.id" class="tombol tombol-sekunder tombol-kecil mb-2">Kembali ke soal</Link>
 
         <!-- Tiap jenis soal memakai templatenya sendiri. Jenis yang dipilih di
              sini menentukan template yang diunduh dan cara berkasnya dibaca. -->

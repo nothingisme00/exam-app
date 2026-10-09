@@ -42,6 +42,8 @@ class UjianController extends Controller
             'token_sesi' => $peserta->token_sesi,
             'soal' => PaketSoalUntukPerangkat::susun($peserta),
             'jawaban' => $this->jawabanTersimpan($peserta),
+            // Perangkat baru melanjutkan hitungan, bukan mulai dari nol.
+            'jumlah_keluar' => $peserta->jumlah_keluar,
         ]);
     }
 
@@ -81,7 +83,10 @@ class UjianController extends Controller
 
         // Dipakai papan pantau pengawas untuk menandai perangkat yang sudah
         // lebih dari dua menit tidak terdengar kabarnya.
-        $peserta->forceFill(['terakhir_sinkron' => now()])->save();
+        $peserta->forceFill([
+            'terakhir_sinkron' => now(),
+            'jumlah_keluar' => $this->jumlahKeluar($request, $peserta),
+        ])->save();
 
         return response()->json([...$this->keadaan($peserta), 'diterima' => $diterima]);
     }
@@ -97,6 +102,9 @@ class UjianController extends Controller
         }
 
         $diterima = PenerimaJawaban::terapkan($peserta, $this->perubahan($request));
+
+        // Ikut tersimpan bersama status dikumpulkan, tanpa query sendiri.
+        $peserta->jumlah_keluar = $this->jumlahKeluar($request, $peserta);
 
         // Status dan waktunya sudah diperbarui di model yang sama, jadi tidak
         // perlu dibaca ulang dari database.
@@ -115,6 +123,14 @@ class UjianController extends Controller
         $isi = $request->input('perubahan', []);
 
         return is_array($isi) ? $isi : [];
+    }
+
+    // PRD 12: berapa kali halaman ujian ditinggalkan, dihitung perangkat.
+    // Selalu diambil yang terbesar, karena kiriman bisa diulang atau tiba
+    // tidak berurutan. Dibatasi supaya angka buatan tidak meluap dari kolom.
+    private function jumlahKeluar(Request $request, PesertaUjian $peserta): int
+    {
+        return max($peserta->jumlah_keluar, min((int) $request->input('keluar', 0), 999));
     }
 
     // Waktu server dipakai perangkat menghitung ulang selisih jamnya, dan

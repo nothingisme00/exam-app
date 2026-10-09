@@ -36,7 +36,7 @@ function simpan() {
 </script>
 
 <template>
-    <Utama judul="Jadwal ujian" keterangan="Satu sesi berarti satu ruang pada satu jam." lebar="max-w-4xl">
+    <Utama judul="Jadwal ujian" lebar="max-w-4xl">
         <template v-if="tahunAjaran" #aksi>
             <Link href="/operator/sesi/jadwalkan" class="tombol tombol-utama tombol-kecil">
                 <Ikon nama="tambah" kelas="h-5 w-5" />
@@ -45,7 +45,9 @@ function simpan() {
         </template>
 
         <Kosong v-if="! tahunAjaran" judul="Belum ada tahun ajaran yang dipakai" ikon="tahun">
-            Operator perlu menetapkannya dulu.
+            <template #aksi>
+                <Link href="/operator/pengaturan" class="tombol tombol-utama">Buka tahun ajaran</Link>
+            </template>
         </Kosong>
 
         <div v-else class="bagian">
@@ -56,15 +58,12 @@ function simpan() {
             <form v-if="terbuka" class="kartu space-y-4" @submit.prevent="simpan">
                 <h2 class="text-lg font-semibold">Sesi kosong</h2>
 
-                <p class="text-sm text-slate-600">
-                    Untuk ujian susulan dan ruang campuran, yang pesertanya dipilih sendiri.
-                    Satu ruang boleh diisi beberapa kelas dengan paket berbeda.
-                </p>
+                <p class="text-sm text-slate-600">Untuk ujian susulan atau ruang campuran.</p>
 
                 <Isian
                     v-model="isian.nama"
                     label="Nama sesi"
-                    :keterangan="'Contohnya ' + sebutUjian('UAS') + ' Ganjil Sesi 1 Ruang 3.'"
+                    :placeholder="sebutUjian('UAS') + ' Ganjil Sesi 1 Ruang 3'"
                     :kesalahan="isian.errors.nama"
                 />
 
@@ -92,14 +91,12 @@ function simpan() {
                 <div class="flex items-baseline justify-between gap-3">
                     <h2 class="judul-kelompok">Ujian terjadwal</h2>
 
-                    <button v-if="! terbuka" type="button" class="tautan" @click="terbuka = true">
+                    <button v-if="! terbuka" type="button" class="tombol tombol-sekunder tombol-kecil" @click="terbuka = true">
                         Buat sesi kosong
                     </button>
                 </div>
 
                 <Kosong v-if="daftar.length === 0" class="mt-3" judul="Belum ada ujian terjadwal" ikon="sesi">
-                    Mulai dari Jadwalkan ujian, lalu pilih paket yang sudah dikunci.
-
                     <template #aksi>
                         <Link href="/operator/sesi/jadwalkan" class="tombol tombol-utama">Jadwalkan ujian</Link>
                     </template>

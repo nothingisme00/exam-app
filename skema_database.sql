@@ -5,6 +5,12 @@
 -- migrasi Laravel.
 --
 -- Perubahan setelah versi 1:
+-- 5 Oktober 2026, ketentuan paket per jenis ujian.
+-- periode_setoran.jumlah_soal_min berganti nama jadi jumlah_soal_ditulis dan
+-- boleh kosong, lalu jumlah_soal_dikerjakan dan durasi_menit ditambah di
+-- sebelahnya. Paket yang dibuat guru mewarisi ketiganya, jadi guru tahu
+-- targetnya sejak paketnya lahir. Definisinya di migrasi 2026_10_05_000100.
+--
 -- 3 Oktober 2026, guru yang membuat paket dan memilih kelas tujuannya.
 -- Tabel pengampu dihapus, diganti paket_kelas. Hak guru sekarang lewat
 -- paket_ujian.dibuat_oleh. Username dibuat sistem, jadi NISN siswa dan NIP
@@ -339,6 +345,8 @@ CREATE TABLE peserta_ujian (
     jumlah_buka_kembali smallint NOT NULL DEFAULT 0,
     hadir               boolean NOT NULL DEFAULT false, -- ditandai pengawas. Token saja bukan bukti hadir
     sampai_jam_sesi     boolean NOT NULL DEFAULT false, -- dipilih pengawas untuk siswa terlambat. Waktunya berakhir di jam selesai sesi
+    dari_rumah          boolean NOT NULL DEFAULT false, -- diizinkan operator mengerjakan dari rumah, tanpa token dan tanpa centang pengawas
+    jumlah_keluar       smallint NOT NULL DEFAULT 0,    -- berapa kali halaman ujian ditinggalkan, dihitung perangkat
     soal_terpilih       jsonb,        -- soal yang diterima, diundi sekali saat mulai. Kosong berarti semua
     created_at          timestamptz NOT NULL DEFAULT now(),
     updated_at          timestamptz NOT NULL DEFAULT now(),
@@ -404,17 +412,28 @@ CREATE TABLE log_audit (
 CREATE INDEX log_audit_telusur ON log_audit (sekolah_id, created_at DESC);
 
 
--- ---------- 8. Papan pantau pengumpulan soal ----------
+-- ---------- 8. Ketentuan dan papan pantau pengumpulan soal ----------
 
--- Satu tenggat untuk seluruh guru per jenis ujian. Daftar yang
--- ditagih dihitung dari tabel pengampu, jadi panitia tidak perlu
--- memasukkan target satu per satu.
+-- Satu baris per jenis ujian per tahun ajaran, berisi ketentuan yang berlaku
+-- untuk seluruh guru, yaitu tenggat setoran dan tiga angka aturan paket.
+-- Paket yang dibuat guru lahir mewarisi ketiga angka itu, jadi guru langsung
+-- tahu berapa soal yang diminta dan operator tidak perlu mengisi apapun
+-- sebelum mengunci. Ketentuan angkanya ditambah 5 Oktober 2026.
+--
+-- Ketiganya boleh kosong, artinya sekolah itu belum menetapkan ketentuannya
+-- dan paketnya lahir kosong seperti sebelumnya. Mengubah ketentuan tidak
+-- menyentuh paket yang sudah ada, karena ini nilai bawaan, bukan aturan yang
+-- hidup terus.
 CREATE TABLE periode_setoran (
     id              bigserial PRIMARY KEY,
     tahun_ajaran_id bigint NOT NULL REFERENCES tahun_ajaran (id) ON DELETE CASCADE,
     jenis_ujian     varchar(20) NOT NULL,
     tenggat         date NOT NULL,
-    jumlah_soal_min smallint NOT NULL DEFAULT 0,
+    -- Senama dengan kolom di paket_ujian, karena nilainya memang disalin ke
+    -- sana saat guru membuat paket. Dulu bernama jumlah_soal_min.
+    jumlah_soal_ditulis    smallint CHECK (jumlah_soal_ditulis > 0),
+    jumlah_soal_dikerjakan smallint CHECK (jumlah_soal_dikerjakan > 0),
+    durasi_menit           smallint CHECK (durasi_menit BETWEEN 5 AND 480),
     created_at      timestamptz NOT NULL DEFAULT now(),
     updated_at      timestamptz NOT NULL DEFAULT now(),
     UNIQUE (tahun_ajaran_id, jenis_ujian)

@@ -8,7 +8,14 @@ import { tanya } from '../../tanya.js'
 
 const props = defineProps({
     sesi: { type: Object, required: true },
+    // Bagian Peserta, hanya selama jadwalnya belum pernah dibuka.
     bisaDiubah: { type: Boolean, required: true },
+    // Formulir jadwal. Jadwal yang sudah ditutup tanpa pernah dikerjakan
+    // siswa juga boleh diubah, dan menyimpannya membukanya lagi sebagai jadwal
+    // baru. Keputusan pemilik produk 5 Oktober 2026.
+    jadwalBisaDiubah: { type: Boolean, required: true },
+    // Alasan jadwal ini belum bisa dihapus, atau null.
+    belumBisaHapus: { type: String, default: null },
     linkPengawas: { type: Object, required: true },
     kelompok: { type: Array, required: true },
     paket: { type: Array, required: true },
@@ -90,6 +97,25 @@ function tempatkan() {
 const kotakLink = ref(null)
 const tersalin = ref(false)
 
+// Keadaan link ditulis lengkap. Dulu tertulis "Belum dibuka · bisa dibuka
+// mulai 08:05" walaupun jam itu sudah lewat, dan pemilik produk mengira
+// linknya belum aktif. Padahal maksudnya belum ada pengawas yang membukanya.
+const keadaanLink = computed(() => {
+    const link = props.linkPengawas
+
+    if (link.lewat) {
+        return 'Jam tugas pengawas sudah lewat, link ini tidak bisa dibuka lagi.'
+    }
+
+    if (link.pemegang) {
+        return 'Dipegang ' + link.pemegang + ' di HP-nya, berlaku sampai ' + link.berlaku_sampai + '.'
+    }
+
+    return 'Belum ada pengawas yang membuka link ini. ' + (link.sudah_bisa_dibuka
+        ? 'Sudah bisa dibuka sekarang sampai ' + link.berlaku_sampai + ', di satu HP.'
+        : 'Bisa dibuka mulai ' + link.bisa_dibuka + ', di satu HP.')
+})
+
 // Link dibuat dan diganti lewat alamat yang sama. Mengganti membuat link lama
 // langsung mati dan pengawas yang memegangnya keluar dari papan pantau.
 function buatLink() {
@@ -123,6 +149,18 @@ async function keluarkan(orang) {
         router.delete('/operator/sesi/' + props.sesi.id + '/peserta/' + orang.id, { preserveScroll: true })
     }
 }
+
+// Siswa di jadwal ini hanya keluar dari jadwalnya, akunnya tetap ada.
+// Konfirmasinya menyebut jumlahnya supaya operator tahu siapa yang ikut keluar.
+async function hapusJadwal() {
+    const jumlah = props.kelompok.reduce((total, satu) => total + satu.peserta.length, 0)
+    const isi = 'Hapus jadwal ' + props.sesi.nama + '? Tidak bisa dibatalkan.'
+        + (jumlah ? ' ' + jumlah + ' siswa di dalamnya ikut dikeluarkan dari jadwal.' : '')
+
+    if (await tanya(isi, { tombol: 'Hapus', bahaya: true })) {
+        router.delete('/operator/sesi/' + props.sesi.id)
+    }
+}
 </script>
 
 <template>
@@ -132,6 +170,10 @@ async function keluarkan(orang) {
         lebar="max-w-5xl"
     >
         <template #aksi>
+            <!-- Beranda Papan pantau hanya berisi ujian hari ini, jadi tanpa
+                 tautan ini siswa dari ujian kemarin tidak bisa ditolong lagi,
+                 misalnya dibuka kembali. -->
+            <Link :href="'/pengawas/sesi/' + sesi.id" class="tombol tombol-sekunder tombol-kecil">Papan pantau</Link>
             <a
                 :href="'/pengawas/sesi/' + sesi.id + '/daftar-hadir'"
                 target="_blank"
@@ -145,7 +187,7 @@ async function keluarkan(orang) {
         <form class="kartu space-y-4" @submit.prevent="simpanJadwal">
             <h2 class="text-lg font-semibold">Jadwal dan ruangan</h2>
 
-            <fieldset :disabled="! bisaDiubah" class="space-y-4">
+            <fieldset :disabled="! jadwalBisaDiubah" class="space-y-4">
                 <Isian v-model="jadwal.nama" label="Nama sesi" :kesalahan="jadwal.errors.nama" />
 
                 <div class="grid gap-4 sm:grid-cols-3">
@@ -163,6 +205,10 @@ async function keluarkan(orang) {
                 <button type="submit" class="tombol tombol-utama" :disabled="jadwal.processing">
                     Simpan jadwal
                 </button>
+
+                <p v-if="sesi.status === 'ditutup' && jadwalBisaDiubah" class="text-base text-slate-600">
+                    Jadwal ini sudah ditutup. Menyimpannya membukanya lagi sebagai jadwal baru.
+                </p>
             </fieldset>
         </form>
 
@@ -185,27 +231,18 @@ async function keluarkan(orang) {
                     </button>
                 </div>
 
-                <p class="mt-2 text-base text-slate-600">
-                    {{ linkPengawas.pemegang ? 'Dipegang ' + linkPengawas.pemegang : 'Belum dibuka' }}
-                    · bisa dibuka mulai {{ linkPengawas.bisa_dibuka }} di satu HP
-                </p>
+                <p class="mt-2 text-base text-slate-600">{{ keadaanLink }}</p>
 
-                <button type="button" class="tautan text-red-700" @click="gantiLink">Ganti link</button>
+                <button type="button" class="tombol tombol-bahaya tombol-kecil" @click="gantiLink">Ganti link</button>
             </template>
 
-            <template v-else>
-                <p class="mt-1 text-base text-slate-600">Pengawas cukup membuka link lalu mengetik namanya.</p>
-                <button type="button" class="tombol tombol-utama mt-3" @click="buatLink">Buat link</button>
-            </template>
+            <button v-else type="button" class="tombol tombol-utama mt-3" @click="buatLink">Buat link</button>
         </div>
 
         <div class="kartu mt-4">
             <div class="sm:flex sm:items-center sm:gap-4">
                 <div class="grow">
                     <h2 class="text-lg font-semibold">Peserta</h2>
-                    <p class="mt-1 text-base text-slate-600">
-                        Dikelompokkan menurut paket. Satu ruang boleh berisi beberapa paket sekaligus.
-                    </p>
                 </div>
 
                 <button
@@ -310,6 +347,21 @@ async function keluarkan(orang) {
                     </li>
                 </ul>
             </div>
+        </div>
+
+        <!-- Di paling bawah, bukan di bilah judul, seperti Hapus paket di
+             halaman paket guru, supaya tidak gampang tersenggol. Tombolnya
+             tidak disembunyikan saat tidak bisa dipakai, alasannya ditulis. -->
+        <div class="kartu mt-4">
+            <button
+                type="button"
+                class="tombol tombol-bahaya"
+                :disabled="Boolean(belumBisaHapus)"
+                @click="hapusJadwal"
+            >
+                Hapus jadwal
+            </button>
+            <p v-if="belumBisaHapus" class="mt-2 text-base text-slate-600">{{ belumBisaHapus }}</p>
         </div>
     </Utama>
 </template>

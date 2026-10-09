@@ -1,10 +1,13 @@
 <script setup>
 import { useId } from 'vue'
 
+// Contoh isian dan "Tidak wajib" ditulis sebagai placeholder, bukan
+// keterangan, supaya tidak ada kalimat tambahan di bawah label.
 defineProps({
     label: { type: String, required: true },
     keterangan: { type: String, default: '' },
     kesalahan: { type: String, default: '' },
+    placeholder: { type: String, default: '' },
 })
 
 const nilai = defineModel({ type: [String, Number], default: '' })
@@ -22,6 +25,7 @@ const id = useId()
                 :id="id"
                 v-model="nilai"
                 type="text"
+                :placeholder="placeholder"
                 class="isian mt-2"
                 :class="{ 'isian-salah': kesalahan }"
             >

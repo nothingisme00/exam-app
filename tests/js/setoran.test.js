@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { saring, urutkan } from '../../resources/js/setoran.js'
+import { ringkas, saring, urutkan } from '../../resources/js/setoran.js'
 
 // Papan setoran soal. Operator memakainya untuk mencari guru yang harus
 // ditagih, jadi yang dijaga di sini adalah urutan dan penyaringnya.
@@ -46,5 +46,29 @@ describe('mengurutkan papan setoran', () => {
         urutkan(TAGIHAN, 'guru')
 
         expect(TAGIHAN[0].guru).toBe('Budi')
+    })
+})
+
+// Angka di atas tabel dihitung di layar, bukan di server, supaya ikut
+// pilihan jenis ujian. Hitungan per keadaan adalah isi pil penyaring.
+describe('meringkas papan setoran', () => {
+    it('menghitung soal terkumpul terhadap target dan paket per keadaan', () => {
+        expect(ringkas(TAGIHAN)).toEqual({
+            terkumpul: 42,
+            target: 75,
+            jumlah: { semua: 3, belum: 1, sebagian: 1, sudah: 1 },
+        })
+    })
+
+    // Sama dengan beranda operator. Satu paket yang kelebihan soal tidak
+    // boleh menutupi paket lain yang masih kosong.
+    it('soal yang melebihi target tidak ikut dihitung', () => {
+        const lebih = { ...TAGIHAN[0], jumlah_soal: 40 }
+
+        expect(ringkas([lebih, TAGIHAN[1]])).toMatchObject({ terkumpul: 30, target: 55 })
+    })
+
+    it('daftar kosong tidak membuat angka aneh', () => {
+        expect(ringkas([])).toEqual({ terkumpul: 0, target: 0, jumlah: { semua: 0, belum: 0, sebagian: 0, sudah: 0 } })
     })
 })

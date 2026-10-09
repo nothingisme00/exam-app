@@ -146,6 +146,8 @@ Pemisahan ini disengaja. Kalau token ikut tercetak, siswa bisa memotret kartunya
 
 Token saja bukan bukti hadir, karena siapapun di ruangan bisa memotret papan tulis dan mengirim tokennya ke teman yang tidak datang. Yang membuktikan kehadiran adalah daftar hadir dari pengawas yang melihat siswanya langsung, keputusan pemilik produk 29 September 2026. Siswa yang belum ditandai hadir ditolak walaupun tokennya benar, dan tidak pernah melihat satu soal pun.
 
+**Pengecualian: mengerjakan dari rumah** (keputusan pemilik produk 5 Oktober 2026). Siswa yang sakit atau berhalangan boleh mengerjakan dari rumah, tanpa token dan tanpa pengawas. Pengawas yang pertama tahu kursinya kosong dan melapor lewat daftar hadir, lalu operator yang mengizinkan. Aturan bukti hadir di atas sengaja dilonggarkan untuk siswa itu saja. Guru yang mengawasi lewat video call dan susulan di sekolah saja sudah ditawarkan dan tidak dipilih. Rinciannya di bagian 7.4.
+
 Karena kata sandi dicetak dan dibagikan, sistem tidak punya fitur lupa kata sandi, ganti kata sandi, maupun reset akun siswa. Kartu hilang berarti pengawas mencetak ulang.
 
 **Staf** (operator, guru) masuk memakai identitas dan kata sandi biasa, dengan aturan panjang minimal dan pembatasan laju berupa jeda yang makin panjang. Jangan membekukan akun setelah beberapa kali salah, karena itu bisa dipakai menyabotase akun orang lain di pagi hari ujian.
@@ -190,7 +192,7 @@ Soal tetap milik sekolah dan mapel, bukan milik pribadi guru, dengan catatan sia
 
 **Gambar.** Guru menulis nama berkas gambar di kolom GAMBAR lalu mengunggah kumpulan gambarnya sekaligus, dan sistem mencocokkan nama. Setiap gambar dikecilkan otomatis saat diunggah dengan lebar maksimal 800 piksel dan diubah ke format modern. Gambar besar menggemukkan paket soal yang diunduh siswa dan langsung menabrak masalah internet lemot.
 
-Rumus matematika ditempel sebagai gambar. Menuntut guru menulis LaTeX tidak akan berhasil.
+**Rumus** (keputusan pemilik produk 5 Oktober 2026, menggantikan aturan bahwa semua rumus ditempel sebagai gambar). Guru cukup menyalin dari Word lalu menempel. Rumus Insert Equation, pangkat, dan indeks diterjemahkan otomatis jadi teks yang terbaca di HP siswa: x², H₂O, (x+1)/(x−2), √(x+1), ∫₀². Sel Excel yang diformat pangkat atau indeks di template juga terbaca begitu. Guru yang tidak memakai Word menulis rumus lewat tombol Rumus di atas kotak soal, berisi pangkat, indeks, dan simbol yang sering dipakai, dengan cara kerja seperti tombol x² di Word. Matriks dan rumus bertumpuk lain tetap lewat gambar, dan gambar bisa langsung ditempel dengan Ctrl+V. Rumus atau gambar yang tidak bisa ikut tertempel, misalnya dari MathType, ditandai di layar supaya kalimat soal tidak bolong tanpa disadari. Soal tetap disimpan sebagai teks biasa, jadi HP siswa tidak mengunduh pustaka rumus apapun. Menuntut guru menulis LaTeX tidak akan berhasil.
 
 **Versi soal.** Soal yang sudah pernah diujikan tidak boleh ditimpa saat diedit. Sistem membuat baris soal baru yang menunjuk ke soal asalnya lewat `induk_id` dengan `versi` naik satu. Paket ujian lama tetap menunjuk ke baris versi lama. Karena soal dari bank selalu disalin, satu baris soal hanya hidup di satu paket. Satu satunya jalan soal berubah adalah lewat paket yang masih draf, dan paket draf belum pernah diujikan.
 
@@ -202,11 +204,11 @@ Tanpa aturan ini, nilai ujian tahun lalu berubah artinya dan tidak bisa lagi dij
 
 Paket adalah tempat soal ditulis. Bank soal hanya jalan pintas untuk menyalin soal lama ke dalamnya, bukan gudang yang harus diisi lebih dulu. Perakitan otomatis dengan aturan bab dan level tetap tidak ada.
 
-**Guru yang membuat paket** (keputusan pemilik produk 3 Oktober 2026, menggantikan keputusan 27 September bahwa operator yang membuat). Guru memilih mapel dari daftar operator, jenis ujian, dan kelas tujuan, lalu menulis soal dan mengajukan. Operator mengatur durasi dan jumlah soal saat memeriksa, kapan saja selama paket belum dikunci, lalu mengunci. Paket tanpa durasi tidak bisa dikunci. Target soal ditulis boleh kosong, artinya guru menulis sebanyak yang dia mau.
+**Guru yang membuat paket** (keputusan pemilik produk 3 Oktober 2026, menggantikan keputusan 27 September bahwa operator yang membuat). Guru memilih mapel dari daftar operator, jenis ujian, dan kelas tujuan, lalu menulis soal dan mengajukan. Durasi dan jumlah soal datang dari ketentuan jenis ujian yang ditetapkan operator di awal tahun, jadi paket baru lahir sudah bertarget dan guru langsung tahu berapa soal yang diminta. Operator masih bisa mengubahnya per paket saat memeriksa, kapan saja selama paket belum dikunci, lalu mengunci. Paket tanpa durasi tidak bisa dikunci. Target soal ditulis boleh kosong, artinya guru menulis sebanyak yang dia mau.
 
 **Kelas tujuan dan jenjang paket.** Satu paket boleh untuk beberapa kelas, asal satu jenjang, disimpan di tabel `paket_kelas`. Jenjang paket diisi dari kelas itu. Jenjang tampil di semua daftar paket supaya dua paket satu mapel tidak tertukar, dan bank soal memilah soal lama lewat jenjang paket asalnya.
 
-**Soal pengacak.** Operator menentukan dua angka: berapa soal ditulis guru dan berapa soal dikerjakan siswa, keduanya menghitung semua jenis soal. Kelebihannya jadi pengacak. Tiap siswa mendapat jumlah soal yang sama tetapi kumpulannya diundi sekali saat dia mulai, lalu disimpan di `peserta_ujian.soal_terpilih`. Esai tidak diundi, semua siswa mendapat semua esai.
+**Soal pengacak.** Operator menentukan dua angka: berapa soal ditulis guru dan berapa soal dikerjakan siswa, keduanya menghitung semua jenis soal. Kedua angka itu boleh ditetapkan sekali per jenis ujian lewat ketentuan di tabel `periode_setoran` lalu diwarisi tiap paket baru, atau ditulis operator per paket. Kelebihannya jadi pengacak. Tiap siswa mendapat jumlah soal yang sama tetapi kumpulannya diundi sekali saat dia mulai, lalu disimpan di `peserta_ujian.soal_terpilih`. Esai tidak diundi, semua siswa mendapat semua esai.
 
 **Soal cerita berkelompok.** Guru menulis satu teks induk (bacaan, tabel, atau kasus) lalu menulis beberapa soal yang memakainya. Soal cerita selalu dikerjakan semua siswa seperti esai, tidak diundi, dan selalu tampil berurutan walaupun acak soal menyala. Bacaannya tampil di atas tiap soal kelompoknya.
 
@@ -220,7 +222,7 @@ Di daftar soal guru, soal satu cerita tampil sebagai satu blok di bawah judul ce
 
 Bobot disimpan di `paket_soal` dan tidak dibaca ulang dari baris soalnya. Mengubah bobot setelahnya tidak boleh mengubah nilai ujian yang sudah berjalan.
 
-**Menghapus paket.** Guru boleh menghapus paket draf, operator juga paket yang sudah diajukan. Paket terkunci atau yang sudah dipakai siswa tidak bisa dihapus siapapun. Soal di dalamnya ikut terhapus.
+**Menghapus paket.** Guru boleh menghapus paket draf miliknya yang belum dipakai siswa. Operator boleh menghapus paket apapun, termasuk yang sudah dikunci dan sudah diujikan (keputusan pemilik produk 5 Oktober 2026, menggantikan keputusan 27 September bahwa paket seperti itu tidak bisa dihapus siapapun). Peserta beserta jawaban, nilai, dan rekapnya ikut terhapus dan tidak bisa dibatalkan, jadi layar menyebut jumlah soal dan pesertanya sebelum operator menekan Hapus. Satu satunya yang menahan adalah masih ada siswa yang sedang mengerjakan paket itu. Sesi ujiannya tidak ikut terhapus, karena satu ruang boleh berisi siswa dari beberapa paket. Soal di dalamnya ikut terhapus, kecuali yang masih dipakai paket lain.
 
 **Status paket** yaitu draf, diajukan, terkunci, selesai. Guru membuat, mengisi, dan mengajukan, operator mengatur, memeriksa, lalu mengunci. Paket yang sudah dikunci dan sudah dipakai satu siswa tidak bisa diubah isinya sama sekali.
 
@@ -238,9 +240,25 @@ Panitia menempatkan peserta secara massal, misalnya ambil 20 siswa pertama kelas
 
 **Jalur utamanya Jadwalkan ujian,** keputusan pemilik produk 4 Oktober 2026. Sekolah berpikir per ujian, bukan per sesi, jadi operator memilih satu paket yang sudah dikunci, menulis tanggal, jam, dan ruangan, lalu siswa kelas tujuan paket itu sudah tercentang semuanya tinggal dikurangi. Aplikasi membuat sesinya sekaligus pesertanya. Jam selesai dihitung dari durasi paket, jadi tidak ditanyakan. Kalau ruang dan jamnya sudah dipakai sesi lain, pesertanya menumpang sesi itu, karena satu ruang hanya punya satu token. Siswa yang sudah dijadwalkan untuk paket yang sama ditandai dan tidak ikut tercentang, supaya kelas yang dibagi dua ruang tidak tergandakan. Membuat sesi kosong lalu memilih pesertanya sendiri tetap ada untuk ujian susulan dan ruang campuran.
 
+**Jadwal yang tertinggal bisa diubah operator** (keputusan pemilik produk 5 Oktober 2026). Paket yang dihapus meninggalkan jadwalnya, karena satu ruang boleh berisi siswa dari beberapa paket. Jadwal yang sudah ditutup tanpa pernah dikerjakan siswa boleh diubah nama, ruang, tanggal, dan jamnya, dan menyimpannya membukanya lagi sebagai jadwal baru yang belum dibuka, sehingga pesertanya bisa diisi lagi dan pengawas membukanya seperti biasa. Jadwal yang sudah pernah dikerjakan siswa dan jadwal yang sedang berjalan tetap tidak bisa diubah. Jadwal tidak ikut terhapus bersama paketnya.
+
+**Jadwal bisa dihapus operator** (keputusan pemilik produk 5 Oktober 2026, beberapa jam sesudah memilih jadwal hanya bisa diubah). Tombolnya di paling bawah halaman rinci jadwal dan selalu lewat pertanyaan yang menyebut nama jadwal dan jumlah siswanya. Siswa yang belum masuk ikut dikeluarkan dari jadwal, akunnya tetap ada. Jadwal yang sudah dikerjakan siswa tidak bisa dihapus karena nilainya ikut hilang. Yang ingin membuangnya menghapus paketnya dulu, lalu jadwal yang jadi kosong itu bisa dihapus. Jadwal yang sedang berjalan juga tidak bisa dihapus, karena tokennya sudah di papan tulis. Tombolnya tetap tampil walaupun tidak bisa dipakai, dengan kalimat alasannya.
+
 Pengawas membuka sesi lewat daftar hadir. Semua nama sudah tercentang, pengawas menghapus centang yang tidak ada di ruangan, lalu sistem menerbitkan token enam digit. Daftar itu diisi sekali bersama terbitnya token. Siswa yang terlambat, atau yang ditambahkan operator sesudah sesi dibuka, ditandai hadir satu per satu dari papan pantau.
 
 **Waktu siswa terlambat**, keputusan pemilik produk 4 Oktober 2026. Siswa yang hadir sejak sesi dibuka selalu mendapat durasi penuh, walaupun mulainya terlambat karena HP bermasalah. Siswa yang datang terlambat dipilihkan pengawas saat ditandai hadir, lewat dua tombol menit misalnya 60 menit sampai jam selesai sesi atau 90 menit penuh. Dua tombol itu hanya muncul kalau durasi penuhnya memang melewati jam sesi. Jam selesai sesi hanya menahan siswa yang belum mulai. Siswa yang sudah mulai tetap bisa mengirim jawaban dan mengumpulkan sampai waktunya sendiri habis, walaupun jam sesi sudah lewat.
+
+**Mengerjakan dari rumah** (keputusan pemilik produk 5 Oktober 2026, alurnya direvisi sore hari yang sama). Yang pertama tahu kursi seorang siswa kosong adalah pengawas ruangnya, bukan operator. Laporannya cukup centang yang dihapus di daftar hadir, tanpa tombol tambahan. Di layar Pengawasan operator lalu muncul pita kuning satu baris, misalnya "1 siswa tidak hadir di ruangnya hari ini", dengan tombol Lihat yang membuka Semua siswa hari ini tersaring ke siswa tidak hadir. Operator memastikan siswa itu memang sakit, lalu menekan Izinkan dari rumah di barisnya. Pengawas yang menekan tombol itu sendiri sudah ditawarkan dan tidak dipilih, karena pengawas tidak tahu siswa itu sakit atau membolos.
+
+Tombolnya hanya ada untuk siswa yang tidak dicentang hadir di ruang yang sudah dibuka dan belum ditutup. Sebelum ruang dibuka tidak ada yang bisa diizinkan, karena belum ada yang tahu siapa yang tidak datang. Siswanya tetap tercatat di ruang semula dengan paket yang sama, dan masuk tanpa token.
+
+**Waktunya selalu penuh** sejak ia mulai, walaupun izinnya datang di tengah ujian dan ruangnya selesai lebih dulu. Pilihan menit seperti siswa terlambat dan waktu sampai ruang selesai sudah ditawarkan dan tidak dipilih. Akibatnya teman yang sudah keluar ruangan bisa mengirim jawaban lewat WA, dan itu diterima dengan sadar.
+
+Jadwal yang ditutup lalu dibuka lagi untuk tanggal baru ikut membuang izin dari rumah, karena izinnya diberikan untuk tanggal yang lama.
+
+Nilainya dihitung dan dirilis sama seperti temannya, hanya diberi tanda Dari rumah beserta jumlah keluar halaman di rekap nilai guru dan berkas Excel-nya. Pilihan nilai ditahan sampai guru setuju sudah ditawarkan dan tidak dipilih. Yang diterima dengan sadar: siswa bisa dibantu orang lain, membuka buku, atau memakai HP kedua.
+
+Kalau siswa itu ingin mengerjakan di hari lain, operator membuat jadwal susulan seperti biasa lalu memberi izin yang sama. Sebaiknya dengan paket lain, karena teman yang sudah ujian bisa menceritakan soalnya.
 
 Siswa dicari lewat kepesertaannya, bukan lewat token. Token hanya enam angka acak, dan dua ruang yang berjalan bersamaan di sekolah manapun bisa saja mendapat token yang sama.
 
@@ -285,6 +303,8 @@ Berbeda dengan buka kembali, tombol ini tidak pernah menguntungkan siswa, dan sa
 
 **Tutup sesi mengumpulkan yang tertahan.** Siswa yang perangkatnya mati saat waktunya habis tidak bisa mengumpulkan sendiri lagi, dan tanpa aturan ini dia tertahan tanpa nilai selamanya. Saat sesi ditutup, setiap siswa yang masih mengerjakan dan waktunya sudah lewat lebih dari satu menit ikut dikumpulkan dan dinilai. Satu menit itu kelonggaran yang sama dengan bagian 9.2, supaya kiriman terakhir yang masih di jalan tidak didahului. Siswa yang masih punya sisa waktu, misalnya karena dibuka kembali, dibiarkan lanjut.
 
+**Sesi yang lupa ditutup ditutup sendiri** (keputusan pemilik produk 5 Oktober 2026). Sejam sesudah akhir tugas ruang itu lewat, yaitu jam selesai sesi atau waktu siswa terakhirnya kalau ada yang melewati jam sesi, sesi yang masih berjalan ditutup dengan aturan yang sama persis dengan tombol Tutup sesi. Jeda sejam memberi pengawas kesempatan menekan buka kembali, karena sesudah sesi ditutup wewenang itu tinggal milik operator. Sesi yang tidak pernah dibuka tidak disentuh. Tanpa ini siswa yang perangkatnya mati tertahan tanpa nilai selamanya kalau pengawas lupa, dan sesinya tidak terlihat lagi di beranda papan pantau begitu harinya lewat. Operator tetap bisa membuka papan pantau sesi manapun dari halaman rinci sesi.
+
 ### 7.7 Jenis soal dan penilaian
 
 | Jenis | Tahap | Cara menilai |
@@ -303,7 +323,7 @@ Tidak ada sistem nilai minus. Penalti untuk jawaban salah membingungkan siswa da
 
 Karena yang mengoreksi adalah guru pembuat soalnya sendiri, tidak perlu kolom panduan jawaban di template maupun di aplikasi.
 
-**Rilis nilai.** Nilai tidak muncul otomatis ke siswa. Sebelum dirilis, siswa hanya melihat keterangan bahwa jawaban sudah tersimpan. Tombol rilis dipegang guru atau operator.
+**Rilis nilai.** Nilai tidak muncul otomatis ke siswa. Sebelum dirilis, siswa hanya melihat keterangan bahwa jawaban sudah tersimpan. Tombol rilis dipegang guru atau operator. Sesudah dirilis pun siswa hanya melihat nilainya kalau operator mengizinkan lewat aturan paket di bagian 7.3, dan angkanya tidak dikirim ke perangkat siswa kalau tidak diizinkan. Nilai dari ujian sebelumnya di tahun ajaran aktif tampil di beranda siswa di bawah ujian hari ini, terbaru di atas, berupa nilainya saja tanpa jumlah benar, karena jawaban mentahnya dibuang sebulan sesudah ujian.
 
 ### 7.8 Laporan
 
@@ -339,9 +359,9 @@ Reliabilitas KR-20 dan Cronbach alpha tidak dibangun.
 
 Kebutuhan operator yang menggantikan tagihan lewat WhatsApp. Tabel guru dikali mapel dengan status sudah atau belum setor beserta tenggatnya.
 
-Satu baris per paket. Targetnya adalah jumlah soal ditulis guru yang diisi operator saat membuat paket (sejak 27 September 2026, menggantikan satu angka minimal untuk semua guru). Tenggatnya tetap satu untuk seluruh guru per jenis ujian lewat tabel `periode_setoran`, dan semua tenggat yang terisi tampil, bukan yang pertama saja.
+Satu baris per paket. Targetnya adalah jumlah soal ditulis guru, diwarisi dari ketentuan jenis ujian atau ditulis operator per paket (sejak 27 September 2026, menggantikan satu angka minimal untuk semua guru). Ketentuan itu ditulis operator di halaman ini, satu baris per jenis ujian di tabel `periode_setoran`, berisi tenggat, target soal ditulis, soal dikerjakan siswa, dan durasi. Semuanya berlaku untuk seluruh guru, dan semua tenggat yang terisi tampil, bukan yang pertama saja. Operator boleh mengubah atau menghapus ketentuan satu jenis ujian kapan saja, dan paket yang sudah mewarisi angkanya tidak ikut berubah.
 
-**Bentuknya papan analitik,** keputusan pemilik produk 4 Oktober 2026. Di atas empat angka yaitu tenggat tiap jenis ujian, berapa guru yang belum selesai, soal terkumpul dibanding target, dan paket lengkap per jenis ujian. Tiap angka ikut menyaring tabel di bawahnya saat diklik, jadi tidak ada angka yang berhenti jadi hiasan. Di bawahnya tabel berkolom guru, mapel, paket, jenis, jenjang, soal, target, kurang, dan keadaan, yang bisa diurutkan lewat judul kolom dan disaring lewat pil keadaan, pil jenis ujian, dan kotak cari. Di HP tabelnya menumpuk jadi kartu per baris.
+**Bentuknya papan analitik,** keputusan pemilik produk 4 Oktober 2026. Sejak 5 Oktober 2026 paling atas daftar ketentuan, satu baris per jenis ujian berisi tenggat dan ketiga angkanya, terpisah dari angka pemantauan. Di bawahnya tiga angka yaitu berapa guru yang belum selesai, soal terkumpul dibanding target, dan paket lengkap per jenis ujian, yang hanya tampil kalau sudah ada paket bertarget. Tiap angka ikut menyaring tabel di bawahnya saat diklik, jadi tidak ada angka yang berhenti jadi hiasan. Di bawahnya tabel berkolom guru, mapel, paket, jenis, jenjang, soal, target, kurang, dan keadaan, yang bisa diurutkan lewat judul kolom dan disaring lewat pil keadaan, pil jenis ujian, dan kotak cari. Di HP tabelnya menumpuk jadi kartu per baris.
 
 ### 7.10 Tampilan sekolah
 
@@ -394,6 +414,10 @@ Skema lengkap ada di `skema_database.sql`. Tujuh belas tabel.
 
 `peserta_ujian.sampai_jam_sesi` menyimpan pilihan pengawas untuk siswa yang datang terlambat sampai siswanya mulai. Benar berarti `waktu_selesai` dipotong ke jam selesai sesi.
 
+`peserta_ujian.dari_rumah` menandai siswa yang diizinkan operator mengerjakan dari rumah. Benar berarti masuk tanpa token. Hanya diisi untuk siswa yang tidak dicentang pengawas di ruang yang sudah dibuka, dan dikosongkan lagi kalau jadwalnya dibuka ulang untuk tanggal baru.
+
+`peserta_ujian.jumlah_keluar` adalah berapa kali halaman ujian ditinggalkan, dihitung perangkat. Server selalu menyimpan angka yang terbesar.
+
 `peserta_ujian.seed_acak` adalah satu angka yang ditetapkan sekali saat siswa mulai. Dari angka itu urutan soal dan pilihan dihasilkan ulang dengan hasil persis sama, tanpa perlu menyimpan seluruh urutan untuk setiap siswa.
 
 `peserta_ujian.soal_terpilih` adalah daftar soal yang diterima siswa itu, juga ditetapkan sekali saat mulai. Berbeda dengan urutan, daftar ini disimpan, karena penilaian, penerimaan jawaban, dan analisis butir harus tahu persis soal mana yang dia terima. Kosong berarti semua soal paket.
@@ -443,6 +467,8 @@ Yang dikirim hanya perubahan sejak sinkronisasi terakhir yang berhasil. Setiap p
 Jadwalnya setiap 20 detik dan hanya jalan kalau ada perubahan tertunda. Kalau gagal, percobaan berikutnya diberi jeda 5, 10, 20, lalu 40 detik. Ini penting karena saat jaringan sekolah pulih, 500 perangkat akan mencoba mengirim pada detik yang sama.
 
 Keputusan pemilik produk 4 Oktober 2026: setiap jeda ditambah acakan kecil, tidak pernah dikurangi, supaya perangkat yang terputus bersamaan tidak mencoba ulang bersamaan. Denyut biasa jadi 20 sampai 24 detik, jeda gagal ditambah paling banyak separuhnya. Kalau tidak ada perubahan tertunda, perangkat tetap mengirim kabar kosong sekitar semenit sekali, supaya papan pantau bisa membedakan siswa yang sedang berpikir dari HP yang benar benar terputus.
+
+Keputusan pemilik produk 5 Oktober 2026: setiap kali halaman ujian ditinggalkan, misalnya pindah ke aplikasi lain, perangkat menaikkan satu angka dan mengirimnya bersama kabar berikutnya. Angka yang belum terkirim ikut membuat perangkat mengirim walaupun tidak ada jawaban yang berubah. Tidak ada akibat apapun di layar siswa.
 
 ### 9.4 Aturan konflik
 
@@ -540,9 +566,12 @@ Permintaan:
   "perubahan": [
     { "soal_id": 4471, "pilihan_ids": [20113], "ragu": false, "versi_lokal": 7 },
     { "soal_id": 4490, "teks": "Vektor tersusun dari jalur...", "ragu": true, "versi_lokal": 3 }
-  ]
+  ],
+  "keluar": 2
 }
 ```
+
+`keluar` adalah jumlah halaman ditinggalkan sejak siswa mulai. Ikut juga di permintaan kumpulkan, dan balasan mulai mengirim balik angka tersimpan sebagai `jumlah_keluar` supaya perangkat baru melanjutkan hitungannya.
 
 Balasan:
 
@@ -604,9 +633,11 @@ Papan nomor soal dibuka lewat satu tombol dan muncul sebagai lembar yang naik da
 
 Pengawas sampai di halaman ini lewat link dari operator, tanpa menu dan tanpa kata sandi. Satu halaman. Sebelum sesi dibuka, bagian atasnya daftar hadir dengan semua nama tercentang. Sesudah dibuka, bagian atas menampilkan token dalam ukuran besar yang selalu muat di layar HP, dengan tombol Perbesar yang menampilkannya selebar layar supaya bisa dibaca sambil menulis di papan, keputusan pemilik produk 9 Oktober 2026. Siswa yang belum ditandai hadir berlencana Tidak hadir dengan satu tombol Tandai hadir. Kalau durasi penuhnya melewati jam sesi, tombol itu diganti tulisan "Tandai hadir, beri waktu:" dan dua tombol menit, misalnya 60 menit dan 90 menit.
 
-Pengawas dan operator bisa mencetak daftar hadir ruang untuk ditandatangani siswa dan pengawas, keputusan pemilik produk 30 September 2026. Isinya kop sekolah dan sesi, tabel peserta berkolom Nomor, Username, Nama, Kelas, Tanda tangan zig-zag, dan Keterangan, lalu jumlah hadir dan tanda tangan pengawas. Judul Username adalah permintaan pemilik produk dan sengaja menjadi pengecualian dari aturan bahasa di bagian 11.1. Isinya username siswa, yaitu yang diketik saat masuk. Dicetak sebelum sesi dibuka, kolom kehadirannya kosong untuk diisi tangan. Dicetak sesudahnya, siswa yang tidak dicentang sudah tertulis Tidak hadir dan jumlah hadirnya terisi dari aplikasi.
+Pengawas dan operator bisa mencetak daftar hadir ruang untuk ditandatangani siswa dan pengawas, keputusan pemilik produk 30 September 2026. Isinya kop sekolah, lalu mata pelajaran, hari dan tanggal, pukul, ruang, dan nomor sesi di atas tabel, keputusan pemilik produk 9 Oktober 2026. Nomor sesi dihitung dari urutan jam mulai hari itu, jadi semua ruang yang mulai pukul 07:30 menjadi Sesi 1. Tabel peserta berkolom Nomor, Username, Nama, Kelas, Tanda tangan zig-zag, dan Keterangan. Di bawahnya keterangan berisi jumlah peserta yang seharusnya hadir, yang tidak hadir, dan yang hadir, lalu tanda tangan pengawas. Ruang sampai 40 siswa muat selembar A4. Judul Username adalah permintaan pemilik produk dan sengaja menjadi pengecualian dari aturan bahasa di bagian 11.1. Isinya username siswa, yaitu yang diketik saat masuk. Dicetak sebelum sesi dibuka, kolom kehadirannya kosong untuk diisi tangan. Dicetak sesudahnya, siswa yang tidak dicentang sudah tertulis Tidak hadir dan jumlah hadirnya terisi dari aplikasi.
 
-Di bawahnya daftar siswa dengan yang bermasalah otomatis naik ke atas. Empat angka keadaan di atas daftar sekaligus menjadi penyaringnya. Tiap baris berisi nama, status berwarna, dan jumlah jawaban tersimpan dibanding jumlah soal miliknya, dan siswa yang terputus juga menyebut berapa menit perangkatnya tidak berkabar. Sejak 9 Oktober 2026 hanya tindakan yang mendesak yang tampil langsung di barisnya, yaitu izinkan masuk ulang untuk siswa terputus dan tandai hadir untuk siswa yang tidak hadir. Kumpulkan sekarang dan buka kembali ada di lembar Bantu yang terbuka saat baris diketuk, masing masing dengan satu baris akibatnya, supaya baris tidak penuh tombol yang jarang dipakai.
+Di bawahnya daftar siswa dengan yang bermasalah otomatis naik ke atas. Empat angka keadaan di atas daftar sekaligus menjadi penyaringnya. Tiap baris berisi nama, status berwarna, dan jumlah jawaban tersimpan dibanding jumlah soal miliknya, dan siswa yang terputus juga menyebut berapa menit perangkatnya tidak berkabar. Hanya tindakan yang mendesak yang tampil langsung di barisnya, yaitu izinkan masuk ulang untuk siswa terputus dan tandai hadir untuk siswa yang tidak hadir. Izinkan masuk ulang, kumpulkan sekarang, dan buka kembali ada di lembar Bantu yang terbuka saat baris diketuk, masing masing dengan satu baris akibatnya, keputusan pemilik produk 9 Oktober 2026. Tombol yang pasti ditolak, misalnya buka kembali untuk siswa yang sudah mengumpulkan, tidak ditampilkan ke pengawas.
+
+Siswa yang diizinkan mengerjakan dari rumah berlencana Dari rumah. Baris yang halaman ujiannya pernah ditinggalkan menyebut "keluar halaman 3 kali", untuk semua siswa, tanpa hukuman otomatis. Di baris siswa yang tidak dicentang pengawas, operator mendapat satu tombol lagi, Izinkan dari rumah. Beranda pengawasan operator dan papan Semua siswa hari ini menampilkan pita kuning berisi jumlah siswa tidak hadir yang belum diputuskan, lihat bagian 7.4. Papan Semua siswa hari ini tetap menyaring keadaan lewat tombol berangka.
 
 Operator punya satu halaman tambahan untuk mencari siswa lewat nama atau NISN di semua ruang, dengan baris dan tombol yang sama. Siswa yang datang ke meja panitia tidak perlu ditanya duduk di ruang mana. Halaman ini dan seluruh tombolnya tidak ikut terkunci ketika masa berlangganan sekolah habis.
 
@@ -639,7 +670,9 @@ Satu kalimat mengikat seluruh rancangan keamanan: **semua keputusan yang menentu
 | Soal bocor sebelum ujian, hampir selalu oleh orang dalam | Paket terkunci tidak bisa dibaca siapapun termasuk pembuatnya sampai waktu mulai. Setiap percobaan melihat tercatat |
 | Siswa melihat kunci di penyimpanan browser | Kunci tidak pernah dikirim ke perangkat. Urutan pilihan wajib teracak agar tidak membocorkan pola |
 | Satu akun dikerjakan dua orang | Token ruangan dari pengawas, satu sesi aktif per akun, percobaan masuk kedua langsung muncul di layar pengawas |
-| Siswa membuka aplikasi lain di HP | Hanya bisa dicatat dan ditampilkan ke pengawas. Tidak ada hukuman otomatis karena telepon masuk memicu kejadian yang sama |
+| Siswa membuka aplikasi lain di HP | Dicatat sebagai jumlah keluar halaman lalu ditampilkan di papan pantau dan rekap nilai. Tidak ada hukuman otomatis karena telepon masuk dan layar yang mati sendiri memicu kejadian yang sama |
+| Siswa yang mengerjakan dari rumah dibantu orang lain, membuka buku, atau memakai HP kedua | Tidak ada penangkal, diterima dengan sadar oleh pemilik produk. Izinnya hanya dari operator sesudah pengawas menghapus centangnya, dan nilainya bertanda Dari rumah |
+| Teman yang sudah keluar ruangan mengirim jawaban ke siswa yang masih mengerjakan dari rumah dengan waktu penuh | Tidak ada penangkal, diterima dengan sadar. Pilihan memotong waktunya sampai ruang selesai sudah ditawarkan dan tidak dipilih |
 | Memalsukan jawaban lewat alat pengembang | Server menolak jawaban untuk soal yang tidak ada di paket siswa itu |
 | Mengakses data siswa lain lewat alamat API | Kepemilikan diperiksa di setiap permintaan tanpa pengecualian. Menyembunyikan nomor id bukan penangkal |
 | Akun guru dibobol | Pembatasan hak per mapel. Satu akun guru bobol tidak berarti seluruh soal sekolah bobol |

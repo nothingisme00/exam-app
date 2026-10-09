@@ -62,8 +62,16 @@ class PesertaUjianAktif
         // Dicari dari kepesertaan siswa ini, bukan dari token. Token hanya
         // enam angka acak, dan dua ruang yang berjalan bersamaan di sekolah
         // manapun bisa saja mendapat token yang sama.
+        //
+        // Siswa yang diizinkan operator mengerjakan dari rumah tidak melihat
+        // papan tulis, jadi masuk tanpa token. Token kosong tidak pernah sah
+        // untuk siswa lain. Ruangnya tetap harus sudah dibuka, supaya jamnya
+        // sama dengan teman seruangnya.
         $peserta = PesertaUjian::where('siswa_id', $siswa->id)
-            ->whereHas('sesi', fn ($sesi) => $sesi->where('token', $token)->where('status', 'berjalan'))
+            ->when($token === '', fn ($isi) => $isi->where('dari_rumah', true))
+            ->whereHas('sesi', fn ($sesi) => $sesi
+                ->when($token !== '', fn ($isi) => $isi->where('token', $token))
+                ->where('status', 'berjalan'))
             ->first();
 
         if ($peserta === null) {

@@ -8,6 +8,9 @@ import Utama from '../../Layouts/Utama.vue'
 const props = defineProps({
     paket: { type: Object, required: true },
     asal: { type: Array, required: true },
+    // Soal guru ini di paket yang sudah dikunci dan ujiannya belum mulai.
+    // Hanya angkanya, isinya tetap disegel.
+    tersegel: { type: Number, default: 0 },
 })
 
 const JENIS = { pg: 'PG', pgk: 'PG kompleks', esai: 'Esai' }
@@ -44,11 +47,20 @@ function ambil() {
 
 <template>
     <Utama judul="Ambil dari bank" :keterangan="paket.nama" lebar="max-w-4xl">
-        <Link :href="'/guru/paket/' + paket.id" class="tautan -mt-2 mb-2">Kembali ke soal</Link>
+        <Link :href="'/guru/paket/' + paket.id" class="tombol tombol-sekunder tombol-kecil mb-2">Kembali ke soal</Link>
 
-        <Kosong v-if="! asal.length" judul="Belum ada soal Anda di paket lain" ikon="paket" />
+        <!-- Dulu bank kosong selalu menulis belum ada soal, padahal soalnya
+             ada dan hanya disegel, dan guru mengira soalnya hilang. Kalimatnya
+             sengaja sependek ini atas permintaan pemilik produk. -->
+        <Kosong v-if="! asal.length && tersegel" :judul="tersegel + ' soal masih disegel'" ikon="paket">
+            Bisa diambil setelah ujiannya dimulai.
+        </Kosong>
+
+        <Kosong v-else-if="! asal.length" judul="Belum ada soal Anda di paket lain" ikon="paket" />
 
         <template v-else>
+            <p v-if="tersegel" class="mb-3 text-base text-slate-600">{{ tersegel }} soal lain disegel sampai ujiannya dimulai.</p>
+
             <div class="flex flex-wrap gap-2" role="group" aria-label="Jenjang">
                 <button
                     v-for="satu in [{ nilai: null, nama: 'Semua' }, ...pilihanJenjang]"

@@ -47,9 +47,9 @@ class KeadaanPeserta
                     ? (int) floor(self::kabarTerakhir($satu)->diffInMinutes(now()))
                     : null,
                 'hadir' => $satu->hadir,
-                // Sebelum sesi dibuka daftar hadirnya belum diisi, jadi belum
-                // ada yang bisa disebut tidak hadir.
+                'tidak_hadir' => self::tidakHadir($satu),
                 'sesi_dibuka' => $satu->sesi->status !== 'terjadwal',
+                'sesi_ditutup' => $satu->sesi->status === 'ditutup',
                 'terjawab' => $satu->jawaban_count,
                 // Dengan soal pengacak tiap siswa menerima sebagian soal paket
                 // saja, jadi pembandingnya soal miliknya sendiri.
@@ -60,7 +60,12 @@ class KeadaanPeserta
                     ? max(0, (int) now()->diffInSeconds($satu->waktu_selesai, false))
                     : null,
                 'pernah_dibuka_kembali' => $satu->jumlah_buka_kembali > 0,
+                'pengawas_boleh_buka_kembali' => WewenangPengawas::pengawasBolehBukaKembali($satu),
                 'dikumpulkan_oleh' => $satu->dikumpulkanOleh?->nama,
+                'dari_rumah' => $satu->dari_rumah,
+                // PRD 12: hanya ditampilkan, tanpa hukuman otomatis, karena
+                // telepon masuk dan layar yang mati sendiri ikut terhitung.
+                'jumlah_keluar' => $satu->jumlah_keluar,
                 ...self::waktuTerlambat($satu),
             ])
             // Pembanding sortBy dipanggil dengan dua baris sekaligus. Dulu
@@ -70,6 +75,17 @@ class KeadaanPeserta
                 fn ($a, $b) => strcmp($a['nama'], $b['nama']),
             ])
             ->values();
+    }
+
+    // Tidak dicentang pengawas saat ruangnya dibuka, atau ditambahkan operator
+    // sesudahnya. Sebelum ruang dibuka daftar hadirnya belum diisi, jadi belum
+    // ada yang bisa disebut tidak hadir. Ini juga laporan pengawas untuk
+    // operator, yang lalu memutuskan boleh tidaknya mengerjakan dari rumah.
+    public static function tidakHadir(PesertaUjian $peserta): bool
+    {
+        return $peserta->sesi->status !== 'terjadwal'
+            && $peserta->status === 'belum_masuk'
+            && ! $peserta->hadir;
     }
 
     // Siswa yang datang terlambat ditandai hadir lewat dua tombol menit,
@@ -82,13 +98,9 @@ class KeadaanPeserta
         $durasi = $peserta->paket->durasi_menit;
         $menitSesi = max(0, (int) floor(now()->diffInMinutes($selesaiSesi, false)));
 
-        $tidakHadir = $peserta->sesi->status !== 'terjadwal'
-            && $peserta->status === 'belum_masuk'
-            && ! $peserta->hadir;
-
         return [
             'sampai_jam_sesi' => $peserta->sampai_jam_sesi,
-            'waktu_bisa_dipotong' => $tidakHadir && $durasi !== null && $menitSesi >= 1
+            'waktu_bisa_dipotong' => self::tidakHadir($peserta) && $durasi !== null && $menitSesi >= 1
                 && now()->addMinutes($durasi)->gt($selesaiSesi),
             'menit_sampai_jam_sesi' => $menitSesi,
             'durasi_menit' => $durasi,

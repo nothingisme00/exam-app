@@ -68,6 +68,7 @@ export function buatMesin({ acak = Math.random } = {}) {
     let gagalBerturut = 0
     let sedangKirim = false
     let kontakTerakhir = null
+    let keluarTerkirim = 0
 
     function kabarkan() {
         pendengar({ ...keadaan, jawaban: new Map(keadaan.jawaban) })
@@ -106,6 +107,10 @@ export function buatMesin({ acak = Math.random } = {}) {
 
     function perluKabar() {
         return kontakTerakhir === null || jamMonoton() - kontakTerakhir >= KABAR_DIAM_DETIK * 1000
+    }
+
+    function jumlahKeluar() {
+        return keadaan.sesi?.jumlah_keluar ?? 0
     }
 
     function hitungTertunda() {
@@ -180,14 +185,15 @@ export function buatMesin({ acak = Math.random } = {}) {
         }
 
         const perubahan = antrian()
+        const keluar = jumlahKeluar()
 
-        if (perubahan.length === 0 && ! paksa && ! perluKabar()) {
+        if (perubahan.length === 0 && keluar === keluarTerkirim && ! paksa && ! perluKabar()) {
             return true
         }
 
         sedangKirim = true
 
-        const hasil = await kirim('/api/ujian/sinkron', { perubahan }, {
+        const hasil = await kirim('/api/ujian/sinkron', { perubahan, keluar }, {
             'X-Token-Sesi': keadaan.sesi.token_sesi,
         })
 
@@ -208,6 +214,7 @@ export function buatMesin({ acak = Math.random } = {}) {
 
         gagalBerturut = 0
         kontakTerakhir = jamMonoton()
+        keluarTerkirim = keluar
         await terapkanBalasan(hasil.isi ?? {}, perubahan)
         hitungTertunda()
         kabarkan()
@@ -261,7 +268,16 @@ export function buatMesin({ acak = Math.random } = {}) {
             // dimuat ulang tidak punya acuan jam server dan sisa waktunya
             // akan dihitung dari waktu mulai, bukan dari sekarang.
             await simpanPaket(
-                { ...paket, selisih_jam: Date.parse(paket.waktu_server) - Date.now() },
+                {
+                    ...paket,
+                    selisih_jam: Date.parse(paket.waktu_server) - Date.now(),
+                    // Hitungan di perangkat ini bisa lebih besar dari server
+                    // kalau kiriman terakhirnya belum sempat sampai.
+                    jumlah_keluar: Math.max(
+                        paket.jumlah_keluar ?? 0,
+                        lama?.peserta_id === paket.peserta_id ? lama.jumlah_keluar ?? 0 : 0,
+                    ),
+                },
                 gabungkan(dariServer, lokal),
             )
 
@@ -317,10 +333,23 @@ export function buatMesin({ acak = Math.random } = {}) {
             await simpanJawaban(baru)
         },
 
+        // PRD 12: halaman ujian ditinggalkan, misalnya pindah ke aplikasi
+        // lain. Hanya dihitung lalu ikut kabar berikutnya. Tidak ada akibat
+        // apapun di layar siswa, karena telepon masuk dan layar yang mati
+        // sendiri ikut terhitung.
+        async catatKeluar() {
+            if (! keadaan.sesi || keadaan.kodeBerhenti) {
+                return
+            }
+
+            keadaan.sesi.jumlah_keluar = jumlahKeluar() + 1
+            await perbaruiSesi({ jumlah_keluar: keadaan.sesi.jumlah_keluar })
+        },
+
         // Urutannya tidak boleh dibalik. Kirim dulu, tunggu konfirmasi, baru
         // layar selesai muncul dan data lokal dihapus.
         async kumpulkan() {
-            const hasil = await kirim('/api/ujian/kumpulkan', { perubahan: antrian() }, {
+            const hasil = await kirim('/api/ujian/kumpulkan', { perubahan: antrian(), keluar: jumlahKeluar() }, {
                 'X-Token-Sesi': keadaan.sesi.token_sesi,
             })
 

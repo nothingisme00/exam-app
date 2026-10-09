@@ -64,11 +64,7 @@ function simpan() {
                         </select>
                     </Isian>
 
-                    <p v-if="isian.peran === 'guru'" class="text-base text-slate-600">
-                        Username dan kata sandi dibuat sistem, dan terbaca di tabel akun guru.
-                    </p>
-
-                    <template v-else>
+                    <template v-if="isian.peran === 'operator'">
                         <Isian
                             v-slot="{ id, salah }"
                             v-model="isian.identitas"
@@ -96,10 +92,10 @@ function simpan() {
                                 v-model="isian.kata_sandi"
                                 type="text"
                                 autocapitalize="off"
+                                placeholder="Minimal 8 huruf"
                                 class="isian mt-2"
                                 :class="{ 'isian-salah': salah }"
                             >
-                            <p class="mt-1 text-sm text-slate-500">Minimal 8 karakter. Serahkan langsung kepada pemilik akun.</p>
                         </Isian>
                     </template>
                 </div>
@@ -117,16 +113,14 @@ function simpan() {
                     <h2 class="judul-kelompok">Daftar akun</h2>
 
                     <div class="flex flex-wrap items-baseline gap-x-6 gap-y-1">
-                        <Link href="/operator/staf/impor" class="tautan">Impor guru dari Excel</Link>
-                        <a v-if="adaGuru" href="/operator/staf/akun-guru" target="_blank" rel="noopener" class="tautan">
+                        <Link href="/operator/staf/impor" class="tombol tombol-sekunder tombol-kecil">Impor guru dari Excel</Link>
+                        <a v-if="adaGuru" href="/operator/staf/akun-guru" target="_blank" rel="noopener" class="tombol tombol-sekunder tombol-kecil">
                             Tabel akun guru
                         </a>
                     </div>
                 </div>
 
                 <Kosong v-if="daftar.length === 0" class="mt-3" judul="Belum ada akun guru atau operator" ikon="guru">
-                    Impor guru dari Excel berisi nama guru, atau tambahkan satu per satu.
-
                     <template #aksi>
                         <Link href="/operator/staf/impor" class="tombol tombol-utama">Impor guru dari Excel</Link>
                     </template>
