@@ -14,8 +14,10 @@ class BacaTemplateSoal
 {
     public static function jalankan(string $jenis, string $jalur, array $gambar = []): array
     {
+        // Bukan setReadDataOnly(true). Di mode itu PhpSpreadsheet membuang
+        // format sel, jadi x² dan H₂O yang diformat guru di Excel terbaca x2
+        // dan H2O. TeksRumus yang mengubahnya jadi huruf pangkat.
         $pembaca = IOFactory::createReaderForFile($jalur);
-        $pembaca->setReadDataOnly(true);
         $kertas = $pembaca->load($jalur)->getActiveSheet();
 
         $soal = [];
@@ -47,7 +49,7 @@ class BacaTemplateSoal
 
     private static function bacaBaris(Worksheet $kertas, string $jenis, int $baris): array
     {
-        $ambil = fn (int $kolom) => trim((string) $kertas->getCell([$kolom, $baris])->getValue());
+        $ambil = fn (int $kolom) => trim(TeksRumus::dariSel($kertas->getCell([$kolom, $baris])->getValue()));
 
         if ($jenis === 'esai') {
             return [

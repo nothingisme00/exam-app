@@ -15,3 +15,8 @@ Schedule::command('ujian:bersihkan-gambar')->weeklyOn(0, '02:00');
 // jam ujian. Dipisah supaya kalau salah satu lama, yang lain tidak ikut
 // tertahan di belakangnya.
 Schedule::command('ujian:buang-jawaban-lama')->weeklyOn(0, '03:00');
+
+// Tiap jam, termasuk di jam ujian. Yang disentuh hanya sesi yang akhir
+// tugasnya sudah lewat sejam, jadi sesi yang sedang berjalan tidak pernah
+// tertutup di tengah jalan.
+Schedule::command('ujian:tutup-sesi-lewat')->hourly();

@@ -1,29 +1,47 @@
 <script setup>
-import { Link, useForm } from '@inertiajs/vue3'
+import { Link, router, useForm } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Isian from '../../Komponen/Isian.vue'
 import Utama from '../../Layouts/Utama.vue'
-import { saring, urutkan } from '../../setoran.js'
+import { ringkas, saring, urutkan } from '../../setoran.js'
 import { sebutUjian } from '../../sebutan.js'
+import { tanya } from '../../tanya.js'
 
-// Papan pantau pengumpulan soal. Empat angka di atas, lalu tabel yang bisa
-// diurutkan dan disaring. Tiap angka di atas ikut menyaring tabelnya saat
-// diklik, supaya tidak ada angka yang cuma dipandang.
+// Papan pantau pengumpulan soal, dua bagian. Ketentuan berisi satu baris per
+// jenis ujian, yaitu tenggat beserta tiga angka yang diwarisi tiap paket baru
+// buatan guru. Pengumpulan berisi satu batang kemajuan, penyaring keadaan yang
+// sekaligus memuat angkanya, lalu tabel yang bisa diurutkan.
+//
+// Pengaturan dan angka sengaja tidak satu kartu lagi sejak 5 Oktober 2026.
+// Dulu tenggat duduk di kolom seperempat lebar di samping angka, tulisannya
+// terlipat per kata, dan pemilik produk menilainya berantakan.
 const props = defineProps({
     tahunAjaran: { type: Object, default: null },
     periode: { type: Array, required: true },
     jenisUjian: { type: Array, required: true },
     tagihan: { type: Array, required: true },
-    ringkasan: { type: Object, required: true },
 })
 
-const terbuka = ref(props.periode.length === 0)
+// Semua jenis ujian selalu punya baris, yang belum diatur juga, jadi tidak
+// perlu tombol tambah terpisah.
+const ketentuan = computed(() => props.jenisUjian.map((jenis) => ({
+    jenis,
+    isi: props.periode.find((satu) => satu.jenis_ujian === jenis),
+})))
+
+// Formulir terbuka di baris jenis ujiannya sendiri, jadi tidak ada pilihan
+// jenis ujian di dalamnya. Dulu ada, dan angka UAS ikut tersimpan ke UTS
+// kalau operator mengganti pilihannya sesudah formulir dibuka.
+const sunting = ref(null)
 
 const isian = useForm({
-    jenis_ujian: props.periode[0]?.jenis_ujian ?? 'UAS',
-    tenggat: props.periode[0]?.tenggat ?? '',
+    jenis_ujian: '',
+    tenggat: '',
+    jumlah_soal_ditulis: '',
+    jumlah_soal_dikerjakan: '',
+    durasi_menit: '',
 })
 
 const status = ref('semua')
@@ -39,31 +57,33 @@ const LENCANA = {
     sudah: { warna: 'hijau', kata: 'Sudah setor' },
 }
 
+const KEADAAN = [['semua', 'Semua'], ['belum', 'Belum setor'], ['sebagian', 'Sebagian'], ['sudah', 'Sudah setor']]
+
+// Soal diurutkan menurut kekurangannya dan mulai dari yang paling kurang,
+// karena itu yang dicari operator saat menekan judul kolomnya.
 const KOLOM = [
-    { kunci: 'guru', nama: 'Guru' },
-    { kunci: 'mapel', nama: 'Mapel' },
     { kunci: 'paket', nama: 'Paket' },
-    { kunci: 'jenis_ujian', nama: 'Jenis' },
-    { kunci: 'tingkat', nama: 'Jenjang' },
-    { kunci: 'jumlah_soal', nama: 'Soal', angka: true },
-    { kunci: 'minimal', nama: 'Target', angka: true },
-    { kunci: 'kurang', nama: 'Kurang', angka: true },
+    { kunci: 'guru', nama: 'Guru' },
+    { kunci: 'kurang', nama: 'Soal', turunDulu: true },
     { kunci: 'status', nama: 'Keadaan' },
 ]
 
+// Pilihan jenis ujian hanya muncul kalau tagihannya memang berisi lebih dari
+// satu jenis. Ia menyaring batang kemajuan, angka di tombol, dan tabel.
+const jenisAda = computed(() => props.jenisUjian.filter((satu) => props.tagihan.some((baris) => baris.jenis_ujian === satu)))
+const sejenis = computed(() => saring(props.tagihan, { jenis: jenis.value }))
+const angka = computed(() => ringkas(sejenis.value))
+const persenSoal = computed(() => (angka.value.target > 0 ? Math.round((angka.value.terkumpul / angka.value.target) * 100) : 0))
+
 const baris = computed(() => urutkan(
-    saring(props.tagihan, { status: status.value, jenis: jenis.value, cari: cari.value }),
+    saring(sejenis.value, { status: status.value, cari: cari.value }),
     kolom.value,
     naik.value,
 ))
 
-const persenSoal = computed(() => (props.ringkasan.soal_target > 0
-    ? Math.round((props.ringkasan.soal_terkumpul / props.ringkasan.soal_target) * 100)
-    : 0))
-
-function urutLewat(kunci) {
-    naik.value = kolom.value === kunci ? ! naik.value : true
-    kolom.value = kunci
+function urutLewat(satu) {
+    naik.value = kolom.value === satu.kunci ? ! naik.value : ! satu.turunDulu
+    kolom.value = satu.kunci
 }
 
 function arahKolom(kunci) {
@@ -74,42 +94,70 @@ function arahKolom(kunci) {
     return naik.value ? 'ascending' : 'descending'
 }
 
-// Angka di atas memindahkan penyaring, jadi klik pada angka membawa operator
-// ke daftar orang yang harus ditagih.
-function saringKe(keadaan, ujian = 'semua') {
-    status.value = keadaan
-    jenis.value = ujian
-    cari.value = ''
-}
+// Sama dengan Komponen/TabelPaket.vue, supaya batang soal terbaca sama di
+// beranda operator dan di sini.
+const persen = (satu) => Math.min(100, Math.round((satu.jumlah_soal / satu.minimal) * 100))
+const WARNA_BATANG = { belum: 'bg-red-500', sebagian: 'bg-amber-500', sudah: 'bg-merek-700' }
 
-function kataTenggat(satu) {
-    if (satu.sisa_hari > 0) {
-        return 'sisa ' + satu.sisa_hari + ' hari'
+function kataTenggat(isi) {
+    if (isi.sisa_hari > 0) {
+        return 'Sisa ' + isi.sisa_hari + ' hari'
     }
 
-    return satu.sisa_hari === 0 ? 'tenggat hari ini' : 'lewat ' + -satu.sisa_hari + ' hari'
+    return isi.sisa_hari === 0 ? 'Hari ini' : 'Lewat ' + -isi.sisa_hari + ' hari'
 }
 
-function ubahTenggat(satu) {
-    isian.jenis_ujian = satu.jenis_ujian
-    isian.tenggat = satu.tenggat
+function warnaTenggat(isi) {
+    if (isi.sisa_hari < 0) {
+        return 'merah'
+    }
+
+    return isi.sisa_hari <= 7 ? 'kuning' : 'netral'
+}
+
+// Angka yang belum ditetapkan ditulis tanda pisah, supaya operator tahu paket
+// baru akan lahir tanpa angka itu.
+function rincian(isi) {
+    return [
+        ['Tenggat', isi.tenggat_terbaca],
+        ['Target soal', isi.jumlah_soal_ditulis ?? '-'],
+        ['Dikerjakan siswa', isi.jumlah_soal_dikerjakan ?? '-'],
+        ['Durasi', isi.durasi_menit ? isi.durasi_menit + ' menit' : '-'],
+    ]
+}
+
+// Tenggat dan ketiga angkanya satu baris di database, jadi selalu diisi
+// bersama dari baris jenis ujian itu.
+function buka({ jenis, isi }) {
+    isian.jenis_ujian = jenis
+    isian.tenggat = isi?.tenggat ?? ''
+    isian.jumlah_soal_ditulis = isi?.jumlah_soal_ditulis ?? ''
+    isian.jumlah_soal_dikerjakan = isi?.jumlah_soal_dikerjakan ?? ''
+    isian.durasi_menit = isi?.durasi_menit ?? ''
     isian.clearErrors()
-    terbuka.value = true
+    sunting.value = jenis
+}
+
+function tutup() {
+    sunting.value = null
 }
 
 function simpan() {
-    isian.post('/operator/setoran', { onSuccess: () => (terbuka.value = false) })
+    isian.post('/operator/setoran', { preserveScroll: true, onSuccess: tutup })
+}
+
+async function hapus() {
+    const jenis = isian.jenis_ujian
+    const kalimat = `Hapus ketentuan ${sebutUjian(jenis)}? Tenggatnya hilang dari beranda guru dan paket baru lahir tanpa target soal. Paket yang sudah ada tidak berubah.`
+
+    if (await tanya(kalimat, { tombol: 'Hapus', bahaya: true })) {
+        router.delete('/operator/setoran/' + jenis, { preserveScroll: true, onSuccess: tutup })
+    }
 }
 </script>
 
 <template>
-    <Utama judul="Setoran soal" keterangan="Siapa sudah menulis soal dan siapa belum." lebar="max-w-5xl">
-        <template v-if="tahunAjaran" #aksi>
-            <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="terbuka = ! terbuka">
-                {{ periode.length ? 'Ubah tenggat' : 'Tetapkan tenggat' }}
-            </button>
-        </template>
-
+    <Utama judul="Setoran soal" lebar="max-w-5xl">
         <Kosong v-if="! tahunAjaran" judul="Atur tahun ajaran dulu" ikon="tahun">
             <template #aksi>
                 <Link href="/operator/pengaturan" class="tombol tombol-sekunder">Tahun ajaran</Link>
@@ -117,184 +165,247 @@ function simpan() {
         </Kosong>
 
         <div v-else class="bagian">
-            <form v-if="terbuka" class="kartu space-y-4" @submit.prevent="simpan">
-                <h2 class="text-lg font-semibold">Tenggat pengumpulan soal</h2>
+            <section>
+                <h2 class="judul-kelompok">Ketentuan</h2>
 
-                <div class="grid gap-4 sm:grid-cols-2">
-                    <Isian v-slot="{ id }" v-model="isian.jenis_ujian" label="Jenis ujian" :kesalahan="isian.errors.jenis_ujian">
-                        <select :id="id" v-model="isian.jenis_ujian" class="isian mt-2">
-                            <option v-for="satu in jenisUjian" :key="satu" :value="satu">{{ sebutUjian(satu) }}</option>
-                        </select>
-                    </Isian>
+                <ul class="daftar mt-3">
+                    <li v-for="satu in ketentuan" :key="satu.jenis" class="p-4">
+                        <form v-if="sunting === satu.jenis" class="space-y-4" @submit.prevent="simpan">
+                            <p class="text-base font-semibold">{{ sebutUjian(satu.jenis) }}</p>
 
-                    <Isian v-slot="{ id }" v-model="isian.tenggat" label="Tenggat" :kesalahan="isian.errors.tenggat">
-                        <input :id="id" v-model="isian.tenggat" type="date" class="isian mt-2">
-                    </Isian>
-                </div>
+                            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                                <Isian v-slot="{ id }" v-model="isian.tenggat" label="Tenggat" :kesalahan="isian.errors.tenggat">
+                                    <input :id="id" v-model="isian.tenggat" type="date" class="isian mt-2">
+                                </Isian>
 
-                <div class="flex flex-col gap-2 sm:flex-row">
-                    <button type="submit" class="tombol tombol-utama" :disabled="isian.processing">
-                        Simpan tenggat
-                    </button>
-                    <button v-if="periode.length" type="button" class="tombol tombol-sekunder" @click="terbuka = false">
-                        Batal
-                    </button>
-                </div>
+                                <Isian
+                                    v-slot="{ id }"
+                                    v-model="isian.jumlah_soal_ditulis"
+                                    label="Target soal"
+                                    :kesalahan="isian.errors.jumlah_soal_ditulis"
+                                >
+                                    <input :id="id" v-model="isian.jumlah_soal_ditulis" type="number" min="1" max="300" class="isian mt-2">
+                                </Isian>
 
-                <p class="text-base text-slate-600">
-                    Satu tenggat per jenis ujian, berlaku untuk semua guru.
-                </p>
-            </form>
+                                <Isian
+                                    v-slot="{ id }"
+                                    v-model="isian.jumlah_soal_dikerjakan"
+                                    label="Dikerjakan siswa"
+                                    :kesalahan="isian.errors.jumlah_soal_dikerjakan"
+                                >
+                                    <input :id="id" v-model="isian.jumlah_soal_dikerjakan" type="number" min="1" max="300" class="isian mt-2">
+                                </Isian>
 
-            <!-- Empat angka. Semuanya bisa diklik untuk menyaring tabel di
-                 bawahnya, jadi tidak ada angka yang berhenti jadi hiasan. -->
-            <div class="kartu grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <div>
-                    <p class="label-kecil">Tenggat</p>
-                    <template v-if="periode.length">
+                                <Isian v-slot="{ id }" v-model="isian.durasi_menit" label="Durasi (menit)" :kesalahan="isian.errors.durasi_menit">
+                                    <input :id="id" v-model="isian.durasi_menit" type="number" min="5" max="480" class="isian mt-2">
+                                </Isian>
+                            </div>
+
+                            <div class="flex flex-col gap-2 sm:flex-row">
+                                <button type="submit" class="tombol tombol-utama" :disabled="isian.processing">Simpan</button>
+                                <button type="button" class="tombol tombol-sekunder" @click="tutup">Batal</button>
+                            </div>
+
+                            <div v-if="satu.isi" class="border-t border-slate-200 pt-2">
+                                <button type="button" class="tombol tombol-bahaya tombol-kecil" :disabled="isian.processing" @click="hapus">
+                                    Hapus ketentuan
+                                </button>
+                            </div>
+                        </form>
+
+                        <template v-else>
+                            <div class="flex items-center gap-3">
+                                <div class="min-w-0 grow">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <p class="text-base font-semibold">{{ sebutUjian(satu.jenis) }}</p>
+                                        <Lencana v-if="satu.isi" :warna="warnaTenggat(satu.isi)">{{ kataTenggat(satu.isi) }}</Lencana>
+                                    </div>
+                                    <p v-if="! satu.isi" class="mt-1 text-sm text-slate-600">Belum diatur</p>
+                                </div>
+
+                                <button
+                                    type="button"
+                                    class="tombol tombol-sekunder tombol-kecil shrink-0"
+                                    :aria-label="(satu.isi ? 'Ubah ketentuan ' : 'Atur ketentuan ') + sebutUjian(satu.jenis)"
+                                    @click="buka(satu)"
+                                >
+                                    {{ satu.isi ? 'Ubah' : 'Atur' }}
+                                </button>
+                            </div>
+
+                            <!-- Label sama persis dengan isian formulirnya,
+                                 supaya yang dibaca dan yang diubah terasa satu
+                                 benda. Dulu satu kalimat bertitik yang di HP
+                                 terlipat per potongan. -->
+                            <dl v-if="satu.isi" class="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+                                <div v-for="[label, nilai] in rincian(satu.isi)" :key="label">
+                                    <dt class="text-sm text-slate-600">{{ label }}</dt>
+                                    <dd class="text-base font-medium tabular-nums">{{ nilai }}</dd>
+                                </div>
+                            </dl>
+                        </template>
+                    </li>
+                </ul>
+            </section>
+
+            <section>
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <h2 class="judul-kelompok">Pengumpulan</h2>
+
+                    <!-- Kotak bersambung, bukan pil terpisah, supaya tidak
+                         terbaca satu kelompok dengan penyaring keadaan. Dulu
+                         dua tombol biru Semua dan Semua ujian berdampingan. -->
+                    <div v-if="jenisAda.length > 1" class="flex" role="group" aria-label="Jenis ujian">
                         <button
-                            v-for="satu in periode"
-                            :key="satu.jenis_ujian"
+                            v-for="satu in ['semua', ...jenisAda]"
+                            :key="satu"
                             type="button"
-                            class="mt-1 block text-left text-base"
-                            :class="satu.sisa_hari < 0 ? 'text-red-700' : 'text-slate-700'"
-                            @click="ubahTenggat(satu)"
+                            class="tombol tombol-kecil rounded-none first:rounded-l-xl last:rounded-r-xl not-first:-ml-px"
+                            :class="jenis === satu ? 'tombol-utama border border-merek-700' : 'tombol-sekunder'"
+                            :aria-pressed="jenis === satu"
+                            @click="jenis = satu"
                         >
-                            <span class="font-semibold">{{ sebutUjian(satu.jenis_ujian) }}</span>
-                            {{ satu.tenggat_terbaca }} · {{ kataTenggat(satu) }}
+                            {{ satu === 'semua' ? 'Semua' : sebutUjian(satu) }}
                         </button>
-                    </template>
-                    <p v-else class="mt-1 text-base text-slate-600">Belum ditetapkan</p>
-                </div>
-
-                <div>
-                    <p class="label-kecil">Guru belum selesai</p>
-                    <button type="button" class="mt-1 block text-left" @click="saringKe('belum')">
-                        <span class="angka-besar">{{ ringkasan.guru_belum }}</span>
-                        <span class="text-base text-slate-600"> guru</span>
-                    </button>
-                </div>
-
-                <div>
-                    <p class="label-kecil">Soal terkumpul</p>
-                    <button type="button" class="mt-1 block w-full text-left" @click="saringKe('semua')">
-                        <span class="angka-besar">{{ ringkasan.soal_terkumpul }}</span>
-                        <span class="text-base text-slate-600"> dari {{ ringkasan.soal_target }} soal</span>
-                    </button>
-                    <div
-                        class="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"
-                        role="progressbar"
-                        :aria-valuenow="ringkasan.soal_terkumpul"
-                        aria-valuemin="0"
-                        :aria-valuemax="ringkasan.soal_target"
-                    >
-                        <div
-                            class="h-full rounded-full bg-merek-700 transition-[width] duration-500"
-                            :style="{ width: persenSoal + '%' }"
-                        />
                     </div>
                 </div>
 
-                <div>
-                    <p class="label-kecil">Paket lengkap</p>
-                    <button
-                        v-for="satu in ringkasan.per_jenis"
-                        :key="satu.jenis_ujian"
-                        type="button"
-                        class="mt-1 block text-left text-base"
-                        @click="saringKe('semua', satu.jenis_ujian)"
-                    >
-                        <span class="font-semibold tabular-nums text-merek-800">{{ satu.sudah }} dari {{ satu.semua }}</span>
-                        {{ sebutUjian(satu.jenis_ujian) }}
-                    </button>
-                    <p v-if="ringkasan.per_jenis.length === 0" class="mt-1 text-base text-slate-600">Belum ada</p>
-                </div>
-            </div>
+                <Kosong v-if="tagihan.length === 0" class="mt-3" judul="Belum ada paket bertarget" ikon="setoran" />
 
-            <Kosong v-if="tagihan.length === 0" judul="Belum ada paket bertarget" ikon="setoran">
-                Target soal diisi di halaman periksa paket.
-            </Kosong>
+                <template v-else>
+                    <!-- Satu batang kemajuan, sama dengan beranda operator.
+                         Soal yang melebihi target tidak ikut dihitung. -->
+                    <div class="kartu mt-3 sm:flex sm:items-center sm:gap-6">
+                        <p class="shrink-0 text-base">
+                            <span class="angka-besar">{{ angka.terkumpul }}</span>
+                            <span class="text-slate-600"> dari {{ angka.target }} soal terkumpul</span>
+                        </p>
+                        <div class="mt-3 flex grow items-center gap-3 sm:mt-0">
+                            <div
+                                class="h-2.5 grow overflow-hidden rounded-full bg-slate-100"
+                                role="progressbar"
+                                :aria-valuenow="angka.terkumpul"
+                                aria-valuemin="0"
+                                :aria-valuemax="angka.target"
+                                aria-label="Soal terkumpul"
+                            >
+                                <div class="h-full rounded-full bg-merek-700 transition-[width] duration-500" :style="{ width: persenSoal + '%' }" />
+                            </div>
+                            <span class="w-12 shrink-0 text-right text-base tabular-nums text-slate-600">{{ persenSoal }}%</span>
+                        </div>
+                    </div>
 
-            <section v-else>
-                <div class="flex flex-wrap items-center gap-2">
-                    <button
-                        v-for="satu in [['semua', 'Semua'], ['belum', 'Belum setor'], ['sebagian', 'Sebagian'], ['sudah', 'Sudah setor']]"
-                        :key="satu[0]"
-                        type="button"
-                        class="tombol tombol-kecil tombol-pil"
-                        :class="status === satu[0] ? 'tombol-utama' : 'tombol-sekunder'"
-                        :aria-pressed="status === satu[0]"
-                        @click="status = satu[0]"
-                    >
-                        {{ satu[1] }}
-                    </button>
+                    <!-- Angka per keadaan duduk di tombol penyaringnya sendiri,
+                         keputusan pemilik produk 5 Oktober 2026, menggantikan
+                         kartu tiga angka. Jadi tiap angka tetap menyaring
+                         tabelnya dan tidak ada angka yang ditulis dua kali. -->
+                    <div class="mt-4 flex flex-col gap-3 xl:flex-row xl:items-center">
+                        <div class="flex flex-wrap gap-2" role="group" aria-label="Keadaan">
+                            <button
+                                v-for="[kunci, nama] in KEADAAN"
+                                :key="kunci"
+                                type="button"
+                                class="tombol tombol-kecil tombol-pil"
+                                :class="status === kunci ? 'tombol-utama' : 'tombol-sekunder'"
+                                :aria-pressed="status === kunci"
+                                @click="status = kunci"
+                            >
+                                {{ nama }}
+                                <span class="font-bold tabular-nums">{{ angka.jumlah[kunci] }}</span>
+                            </button>
+                        </div>
 
-                    <span class="hidden h-6 w-px bg-slate-200 sm:block" aria-hidden="true" />
+                        <input
+                            v-model="cari"
+                            type="search"
+                            class="isian xl:ml-auto xl:w-72"
+                            placeholder="Cari guru, mapel, paket"
+                            aria-label="Cari guru, mapel, atau paket"
+                        >
+                    </div>
 
-                    <button
-                        v-for="satu in ['semua', ...jenisUjian]"
-                        :key="satu"
-                        type="button"
-                        class="tombol tombol-kecil tombol-pil"
-                        :class="jenis === satu ? 'tombol-utama' : 'tombol-sekunder'"
-                        :aria-pressed="jenis === satu"
-                        @click="jenis = satu"
-                    >
-                        {{ satu === 'semua' ? 'Semua ujian' : sebutUjian(satu) }}
-                    </button>
+                    <p v-if="baris.length === 0" class="mt-4 text-base text-slate-600">
+                        Tidak ada paket yang cocok dengan penyaring itu.
+                    </p>
 
-                    <input
-                        v-model="cari"
-                        type="search"
-                        class="isian sm:ml-auto sm:w-64"
-                        placeholder="Cari guru, mapel, atau paket"
-                        aria-label="Cari guru, mapel, atau paket"
-                    >
-                </div>
+                    <template v-else>
+                        <!-- Di HP tiap paket satu kartu, sama dengan
+                             TabelPaket. Dulu tabel sembilan kolom yang di HP
+                             jadi sembilan baris label per paket. -->
+                        <ul class="daftar mt-3 sm:hidden">
+                            <li v-for="satu in baris" :key="satu.id" class="p-4">
+                                <div class="flex items-start justify-between gap-3">
+                                    <p class="min-w-0 text-base font-semibold">{{ satu.paket }}</p>
+                                    <Lencana class="shrink-0" :warna="LENCANA[satu.status].warna">{{ LENCANA[satu.status].kata }}</Lencana>
+                                </div>
+                                <p class="meta mt-1">
+                                    <span v-for="isi in [satu.guru, satu.mapel, satu.tingkat, sebutUjian(satu.jenis_ujian)].filter(Boolean)" :key="isi">
+                                        {{ isi }}
+                                    </span>
+                                </p>
+                                <div class="mt-2 flex items-center gap-3 text-base tabular-nums">
+                                    <div class="h-1.5 grow overflow-hidden rounded-full bg-slate-100">
+                                        <div class="h-full rounded-full" :class="WARNA_BATANG[satu.status]" :style="{ width: persen(satu) + '%' }" />
+                                    </div>
+                                    <span class="shrink-0 text-slate-600">{{ satu.jumlah_soal }}/{{ satu.minimal }} soal</span>
+                                </div>
+                                <Link :href="'/operator/paket/' + satu.id" class="tombol tombol-sekunder tombol-kecil mt-3 w-full">Lihat</Link>
+                            </li>
+                        </ul>
 
-                <p class="mt-3 text-base text-slate-600">{{ baris.length }} dari {{ tagihan.length }} paket</p>
+                        <div class="wadah-tabel mt-3 hidden sm:block">
+                            <table class="w-full border-collapse text-left text-base">
+                                <thead>
+                                    <tr class="kepala-tabel [&>th:last-child]:pr-4">
+                                        <th v-for="satu in KOLOM" :key="satu.kunci" :aria-sort="arahKolom(satu.kunci)">
+                                            <button
+                                                type="button"
+                                                class="-mx-2 inline-flex min-h-11 items-center gap-1 rounded-md px-2 font-semibold hover:bg-slate-100"
+                                                @click="urutLewat(satu)"
+                                            >
+                                                {{ satu.nama }}
+                                                <span v-if="kolom === satu.kunci" aria-hidden="true">{{ naik ? '↑' : '↓' }}</span>
+                                            </button>
+                                        </th>
+                                        <th class="w-px"><span class="sr-only">Tindakan</span></th>
+                                    </tr>
+                                </thead>
 
-                <div class="wadah-tabel mt-2">
-                    <table class="tabel-hp w-full border-collapse text-left text-base">
-                        <thead>
-                            <tr class="kepala-tabel">
-                                <th
-                                    v-for="satu in KOLOM"
-                                    :key="satu.kunci"
-                                    :class="satu.angka ? 'text-right' : ''"
-                                    :aria-sort="arahKolom(satu.kunci)"
-                                >
-                                    <button type="button" class="tautan font-semibold" @click="urutLewat(satu.kunci)">
-                                        {{ satu.nama }}
-                                        <span v-if="kolom === satu.kunci" aria-hidden="true">{{ naik ? '↑' : '↓' }}</span>
-                                    </button>
-                                </th>
-                            </tr>
-                        </thead>
-
-                        <tbody class="divide-y divide-slate-100">
-                            <tr v-for="satu in baris" :key="satu.id" class="[&>td]:px-3 [&>td]:py-2 [&>td:first-child]:pl-5">
-                                <td data-label="Guru" class="font-semibold max-sm:order-first">{{ satu.guru }}</td>
-                                <td data-label="Mapel">{{ satu.mapel }}</td>
-                                <td data-label="Paket" class="text-slate-600">{{ satu.paket }}</td>
-                                <td data-label="Jenis">{{ sebutUjian(satu.jenis_ujian) }}</td>
-                                <td data-label="Jenjang">{{ satu.tingkat ?? '-' }}</td>
-                                <td data-label="Soal" class="text-right tabular-nums sm:text-right">{{ satu.jumlah_soal }}</td>
-                                <td data-label="Target" class="text-right tabular-nums">{{ satu.minimal }}</td>
-                                <td data-label="Kurang" class="text-right tabular-nums" :class="satu.kurang > 0 ? 'text-red-700' : 'text-slate-400'">
-                                    {{ satu.kurang }}
-                                </td>
-                                <td data-label="Keadaan">
-                                    <Lencana :warna="LENCANA[satu.status].warna">{{ LENCANA[satu.status].kata }}</Lencana>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-
-                <p v-if="baris.length === 0" class="mt-4 text-base text-slate-600">
-                    Tidak ada paket yang cocok dengan penyaring itu.
-                </p>
+                                <tbody class="divide-y divide-slate-100">
+                                    <tr
+                                        v-for="satu in baris"
+                                        :key="satu.id"
+                                        class="transition-colors hover:bg-slate-50 [&>td]:px-3 [&>td]:py-3 [&>td]:align-middle [&>td:first-child]:pl-5 [&>td:last-child]:pr-4"
+                                    >
+                                        <td>
+                                            <p class="font-semibold">{{ satu.paket }}</p>
+                                            <p class="meta">
+                                                <span v-for="isi in [satu.mapel, satu.tingkat, sebutUjian(satu.jenis_ujian)].filter(Boolean)" :key="isi">
+                                                    {{ isi }}
+                                                </span>
+                                            </p>
+                                        </td>
+                                        <td>{{ satu.guru }}</td>
+                                        <td class="whitespace-nowrap tabular-nums">
+                                            <div class="flex items-center gap-2">
+                                                <div class="h-1.5 w-14 overflow-hidden rounded-full bg-slate-100">
+                                                    <div class="h-full rounded-full" :class="WARNA_BATANG[satu.status]" :style="{ width: persen(satu) + '%' }" />
+                                                </div>
+                                                {{ satu.jumlah_soal }}/{{ satu.minimal }}
+                                            </div>
+                                        </td>
+                                        <td class="whitespace-nowrap">
+                                            <Lencana :warna="LENCANA[satu.status].warna">{{ LENCANA[satu.status].kata }}</Lencana>
+                                        </td>
+                                        <td class="text-right">
+                                            <Link :href="'/operator/paket/' + satu.id" class="tombol tombol-sekunder tombol-kecil">Lihat</Link>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </template>
+                </template>
             </section>
         </div>
     </Utama>

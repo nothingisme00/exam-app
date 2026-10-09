@@ -195,12 +195,10 @@ body {
         @apply rounded-md;
     }
 
-    /* Tindakan pendamping yang tidak boleh berebut perhatian dengan tombol
-       utama, misalnya Unggah Excel atau Kembali ke soal. Tinggi sentuhnya
-       tetap sama dengan tombol kecil. Hapus cukup ditambah text-red-700. */
-    .tautan {
-        @apply inline-flex min-h-11 items-center text-base font-semibold text-merek-800 underline-offset-4 transition-colors hover:underline;
-    }
+    /* Kelas tautan, tulisan biru yang bergaris bawah saat disentuh, dihapus
+       5 Oktober 2026 atas permintaan pemilik produk. Tindakan pendamping
+       memakai tombol tombol-sekunder tombol-kecil, yang menghapus memakai
+       tombol tombol-bahaya tombol-kecil. Jangan membuat gaya tautan lagi. */
 
     .isian {
         @apply min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base transition-[border-color,box-shadow] duration-150 focus:border-merek-600 focus:ring-4 focus:ring-merek-100 focus:outline-none motion-reduce:transition-none;
@@ -235,9 +233,15 @@ body {
        tinggal garis tepi dan beda warna, karena latar halaman abu kebiruan
        muda sedangkan kartunya putih. Alasan yang sama dengan tombol rata.
        Yang masih berbayangan hanya yang memang berada di atas halaman, yaitu
-       kartu popup, kabar hijau, dan bilah tombol bawah yang menempel. */
+       kartu popup, pop up Mohon tunggu, kabar hijau, dan bilah tombol bawah
+       yang menempel.
+
+       Bingkai luarnya 2 piksel sejak 5 Oktober 2026, karena 1 piksel dinilai
+       pemilik produk terlalu tipis. Sama untuk .daftar dan .wadah-tabel di
+       bawah. Garis antar baris di dalamnya sengaja tetap 1 piksel, supaya
+       daftar panjang tidak terlihat penuh garis. */
     .kartu {
-        @apply rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-6;
+        @apply rounded-2xl border-2 border-slate-200/80 bg-white p-4 sm:p-6;
     }
 
     /* Wadah daftar putih bergaris antar baris, misalnya daftar siswa atau
@@ -248,11 +252,11 @@ body {
        digeser 466 piksel ke samping gara gara satu tulisan Tindakan di
        kepala tabel. */
     .daftar {
-        @apply relative divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-white;
+        @apply relative divide-y divide-slate-100 overflow-hidden rounded-2xl border-2 border-slate-200/80 bg-white;
     }
 
     .wadah-tabel {
-        @apply relative overflow-x-auto rounded-2xl border border-slate-200/80 bg-white;
+        @apply relative overflow-x-auto rounded-2xl border-2 border-slate-200/80 bg-white;
     }
 
     /* Tabel yang di HP ditumpuk jadi kartu per baris, karena tabel yang harus
@@ -480,5 +484,33 @@ body {
        yang panjang seperti tenggat setoran melebarkan halaman ke samping. */
     .kepala-halaman .pil {
         @apply block min-w-0 truncate px-2.5 py-0.5 text-sm;
+    }
+
+    /* Pop up Mohon tunggu di app.blade.php, dimunculkan resources/js/memuat.js
+       lewat data-memuat di <html>. Sengaja tidak mengunci layar: klik tetap
+       tembus ke halaman, karena di jaringan sekolah satu kiriman bisa macet
+       lama dan pop up yang mengunci membuat orang terjebak sampai memuat
+       ulang. Lingkarannya CSS saja, tanpa gambar. */
+    .popup-memuat {
+        @apply pointer-events-none invisible fixed inset-0 z-60 flex items-center justify-center bg-slate-900/15 opacity-0;
+        transition: opacity 150ms, visibility 150ms;
+    }
+
+    [data-memuat] .popup-memuat {
+        @apply visible opacity-100;
+    }
+
+    .kartu-memuat {
+        @apply flex items-center gap-3 rounded-2xl bg-white px-5 py-4 text-base font-medium text-slate-900 shadow-xl;
+    }
+
+    .putaran-memuat {
+        @apply h-6 w-6 shrink-0 rounded-full border-3 border-merek-200 border-t-merek-700 motion-safe:animate-spin;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .popup-memuat {
+            transition: none;
+        }
     }
 }

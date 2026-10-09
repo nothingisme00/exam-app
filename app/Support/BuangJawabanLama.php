@@ -43,8 +43,10 @@ class BuangJawabanLama
             return 'Paket ini belum punya peserta ujian.';
         }
 
+        // Kalimatnya sama persis dengan HapusPaket::alasanTolakOperator, karena
+        // layar periksa paket menulisnya sekali saja kalau keduanya kembar.
         if ($paket->peserta()->where('status', 'mengerjakan')->exists()) {
-            return 'Masih ada siswa yang mengerjakan paket ini.';
+            return 'Masih ada siswa yang mengerjakan paket ini. Kumpulkan dulu atau tunggu sampai selesai.';
         }
 
         // Penjaga yang diminta pemilik produk. Guru yang lambat mengoreksi

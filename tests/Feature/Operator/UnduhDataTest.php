@@ -74,6 +74,8 @@ class UnduhDataTest extends TestCase
             'jumlah_benar' => 8,
             'lama_menit' => 60,
             'pernah_dibuka_kembali' => false,
+            'dari_rumah' => false,
+            'jumlah_keluar' => 0,
         ]]);
 
         $this->assertSame(DataType::TYPE_STRING, $lembar->getActiveSheet()->getCell('B5')->getDataType());

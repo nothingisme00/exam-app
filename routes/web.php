@@ -133,6 +133,7 @@ Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix(
 
     Route::get('setoran', [PapanSetoranController::class, 'index']);
     Route::post('setoran', [PapanSetoranController::class, 'simpan']);
+    Route::delete('setoran/{jenis}', [PapanSetoranController::class, 'hapus']);
 
     // Tahun ajaran dan tampilan sekolah berbagi satu layar Pengaturan sejak
     // 4 Oktober 2026, jadi keduanya tidak punya GET sendiri lagi.

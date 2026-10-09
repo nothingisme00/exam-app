@@ -1,8 +1,10 @@
 <script setup>
 import { useForm } from '@inertiajs/vue3'
-import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { kecilkanGambar } from '../gambar.js'
 import { gantiJenis, hapusPilihan, kunciTerpilih, lembarKosong, PALING_SEDIKIT, tahanPosisi, tandaiKunci, yangKurang } from '../soal/lembar.js'
+import { bisaDitulis, ketikKecil, tempelTeks } from '../soal/tempel.js'
+import PapanRumus from './PapanRumus.vue'
 import PratinjauSiswa from './PratinjauSiswa.vue'
 
 const props = defineProps({
@@ -118,19 +120,74 @@ const kotakGambar = useTemplateRef('kotakGambar')
 
 onMounted(() => kotakTeks.value?.focus())
 
+// Papan simbol rumus diingat terbuka atau tertutup per perangkat, dibaca di
+// setup supaya tidak berkedip. Mulai tertutup, karena guru mapel tanpa rumus
+// tidak perlu melihat dua puluhan tombol simbol.
+const KUNCI_PAPAN = 'papan-rumus'
+const papanRumus = ref(bacaPapan())
+const arahKetik = ref(null)
+const kotakAktif = shallowRef(null)
+const peringatanTempel = ref(null)
+
+function bacaPapan() {
+    try {
+        return localStorage.getItem(KUNCI_PAPAN) === '1'
+    } catch {
+        return false
+    }
+}
+
+function aturPapan(buka) {
+    papanRumus.value = buka
+    arahKetik.value = null
+
+    try {
+        localStorage.setItem(KUNCI_PAPAN, buka ? '1' : '0')
+    } catch {
+        // Diabaikan. Papannya hanya tidak diingat sampai halaman berikutnya.
+    }
+}
+
+// Simbol dari papan masuk ke kotak yang terakhir dipilih guru, atau ke kotak
+// soal kalau kotak itu sudah hilang, misalnya pilihannya baru dihapus.
+const kotakTujuan = () => (kotakAktif.value?.isConnected ? kotakAktif.value : kotakTeks.value)
+
+function catatKotak(peristiwa) {
+    if (bisaDitulis(peristiwa.target)) {
+        kotakAktif.value = peristiwa.target
+    }
+}
+
+// Papan klip yang hanya berisi gambar, misalnya tangkapan layar rumus
+// bertumpuk, jadi gambar soal atau gambar cerita. Kalau ada teksnya juga,
+// seperti sel Excel yang ikut membawa gambar, yang dipakai teksnya.
+function tempel(peristiwa) {
+    const data = peristiwa.clipboardData
+    const gambar = [...data.files].find((satu) => satu.type.startsWith('image/'))
+
+    if (gambar && bisaDitulis(peristiwa.target) && ! data.getData('text/plain').trim()) {
+        peristiwa.preventDefault()
+        peristiwa.target.id === 'cerita' ? pasangGambarCerita(gambar) : pasangGambar(gambar)
+
+        return
+    }
+
+    peringatanTempel.value = tempelTeks(peristiwa)?.peringatan ?? null
+}
+
 function tambahPilihan() {
     if (bolehTambah.value) {
         isian.pilihan.push('')
     }
 }
 
-async function pilihGambar(peristiwa) {
-    const asli = peristiwa.target.files[0]
-
-    if (! asli) {
-        return
+function pilihGambar(peristiwa) {
+    if (peristiwa.target.files[0]) {
+        pasangGambar(peristiwa.target.files[0])
     }
+}
 
+async function pasangGambar(asli) {
     menyiapkanGambar.value = true
     isian.gambar = await kecilkanGambar(asli)
     gambarBaru.value = URL.createObjectURL(isian.gambar)
@@ -146,13 +203,13 @@ function buangGambar() {
     }
 }
 
-async function pilihGambarCerita(peristiwa) {
-    const asli = peristiwa.target.files[0]
-
-    if (! asli) {
-        return
+function pilihGambarCerita(peristiwa) {
+    if (peristiwa.target.files[0]) {
+        pasangGambarCerita(peristiwa.target.files[0])
     }
+}
 
+async function pasangGambarCerita(asli) {
     menyiapkanGambarCerita.value = true
     isian.gambar_cerita = await kecilkanGambar(asli)
     gambarCeritaBaru.value = URL.createObjectURL(isian.gambar_cerita)
@@ -208,6 +265,8 @@ function lembarBerikutnya() {
     isian.kunci = ganda.value ? [] : null
     isian.tetap = []
     buangGambar()
+    peringatanTempel.value = null
+    arahKetik.value = null
     kotakTeks.value?.focus()
 }
 
@@ -242,6 +301,9 @@ function simpan() {
             @submit.prevent="simpan"
             @keydown.ctrl.enter.prevent="simpan"
             @keydown.meta.enter.prevent="simpan"
+            @paste="tempel"
+            @focusin="catatKotak"
+            @beforeinput="ketikKecil($event, arahKetik)"
         >
             <div class="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:gap-2" role="group" aria-label="Jenis soal">
                 <button
@@ -277,7 +339,7 @@ function simpan() {
                             {{ ceritaAktif.nama }}
                             <span class="font-normal text-slate-600">· sudah {{ ceritaAktif.jumlah }} soal</span>
                         </p>
-                        <button type="button" class="tautan text-sm" @click="aturCerita(false)">
+                        <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="aturCerita(false)">
                             Selesai, soal berikutnya bukan soal cerita
                         </button>
                     </div>
@@ -317,7 +379,19 @@ function simpan() {
             </div>
 
             <div>
-                <label for="teks" class="label-kecil block">Soal nomor {{ nomorBerikut }}</label>
+                <div class="flex items-center justify-between gap-3">
+                    <label for="teks" class="label-kecil block">Soal nomor {{ nomorBerikut }}</label>
+                    <button
+                        type="button"
+                        class="tombol tombol-sekunder tombol-kecil"
+                        aria-controls="papan-rumus"
+                        :aria-expanded="papanRumus"
+                        @click="aturPapan(! papanRumus)"
+                    >
+                        {{ papanRumus ? 'Tutup rumus' : 'Rumus' }}
+                    </button>
+                </div>
+                <PapanRumus v-if="papanRumus" id="papan-rumus" v-model:arah="arahKetik" class="mt-2" :kotak="kotakTujuan" />
                 <textarea
                     id="teks"
                     ref="kotakTeks"
@@ -420,14 +494,14 @@ function simpan() {
                     <button
                         v-if="bolehTambah"
                         type="button"
-                        class="tautan"
+                        class="tombol tombol-sekunder tombol-kecil"
                         @click="tambahPilihan"
                     >
                         + Tambah pilihan
                     </button>
                     <button
                         type="button"
-                        class="tautan text-slate-700 sm:hidden"
+                        class="tombol tombol-sekunder tombol-kecil sm:hidden"
                         :aria-pressed="aturPilihan"
                         @click="aturPilihan = ! aturPilihan"
                     >
@@ -459,12 +533,21 @@ function simpan() {
             </div>
             <p v-if="isian.errors.gambar" class="text-base text-red-700">{{ isian.errors.gambar }}</p>
 
+            <p
+                v-if="peringatanTempel"
+                role="status"
+                class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-base text-amber-900"
+            >
+                {{ peringatanTempel }}
+            </p>
+
             <!-- Di HP tombol gambar dan pratinjau berdampingan dalam satu
                  baris dengan huruf 14 piksel, supaya tidak makan dua baris
                  penuh di atas tombol simpan. -->
             <div class="grid grid-cols-2 gap-2 border-t border-slate-200 pt-4 sm:flex sm:flex-wrap sm:items-center sm:pt-5">
-                <!-- Input berkas disembunyikan di balik tombol. Rumus matematika
-                     juga ditempel sebagai gambar. -->
+                <!-- Input berkas disembunyikan di balik tombol. Matriks dan
+                     rumus bertumpuk lain tetap lewat gambar, yang juga bisa
+                     langsung ditempel dengan Ctrl+V. -->
                 <label v-if="! gambarBaru" class="tombol tombol-sekunder tombol-kecil cursor-pointer px-2 text-center text-sm leading-tight sm:px-4 sm:text-base">
                     {{ menyiapkanGambar ? 'Menyiapkan gambar' : 'Tambah gambar' }}
                     <input

@@ -10,22 +10,22 @@ defineProps({
     paket: { type: Array, required: true },
 })
 
+// Siswa hanya melihat nilainya kalau operator menyalakan Siswa boleh melihat
+// nilai di aturan paket, sesuai PRD 7.3.
 async function rilis(satu) {
-    if (await tanya('Rilis nilai ' + satu.nama + '? Sesudah dirilis, siswa langsung bisa melihat nilainya.', { tombol: 'Rilis' })) {
+    const akibat = satu.tampilkan_nilai
+        ? 'Sesudah dirilis, siswa langsung bisa melihat nilainya.'
+        : 'Operator tidak mengizinkan siswa melihat nilai paket ini, jadi nilainya hanya masuk rekap.'
+
+    if (await tanya('Rilis nilai ' + satu.nama + '? ' + akibat, { tombol: 'Rilis' })) {
         router.post('/guru/hasil/' + satu.id + '/rilis')
     }
 }
 </script>
 
 <template>
-    <Utama
-        judul="Hasil ujian"
-        keterangan="Koreksi esai dulu sampai habis, baru nilainya bisa dirilis."
-        lebar="max-w-4xl"
-    >
-        <Kosong v-if="paket.length === 0" judul="Belum ada hasil" ikon="hasil">
-            Hasil muncul di sini setelah paket Anda dikunci panitia dan siswa mengerjakannya.
-        </Kosong>
+    <Utama judul="Hasil ujian" lebar="max-w-4xl">
+        <Kosong v-if="paket.length === 0" judul="Belum ada hasil" ikon="hasil" />
 
         <ul v-else class="space-y-3">
             <li v-for="satu in paket" :key="satu.id" class="kartu">

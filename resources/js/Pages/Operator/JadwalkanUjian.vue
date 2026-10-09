@@ -77,22 +77,18 @@ function simpan() {
 </script>
 
 <template>
-    <Utama
-        judul="Jadwalkan ujian"
-        keterangan="Pilih paketnya, tulis kapan dan di ruang mana, siswanya sudah tercentang."
-        lebar="max-w-4xl"
-    >
+    <Utama judul="Jadwalkan ujian" lebar="max-w-4xl">
         <template #aksi>
             <Link href="/operator/sesi" class="tombol tombol-sekunder tombol-kecil">Kembali ke jadwal</Link>
         </template>
 
         <Kosong v-if="! tahunAjaran" judul="Belum ada tahun ajaran yang dipakai" ikon="tahun">
-            Operator perlu menetapkannya dulu.
+            <template #aksi>
+                <Link href="/operator/pengaturan" class="tombol tombol-utama">Buka tahun ajaran</Link>
+            </template>
         </Kosong>
 
         <Kosong v-else-if="paket.length === 0" judul="Belum ada paket yang terkunci" ikon="paket">
-            Hanya paket yang sudah diperiksa dan dikunci yang bisa dijadwalkan.
-
             <template #aksi>
                 <Link href="/operator/paket" class="tombol tombol-utama">Buka paket ujian</Link>
             </template>
@@ -161,7 +157,6 @@ function simpan() {
                         v-slot="{ id, salah }"
                         v-model="isian.ruangan"
                         label="Ruangan"
-                        keterangan="Boleh ruang yang sudah pernah dipakai, boleh ruang baru."
                         :kesalahan="isian.errors.ruangan"
                     >
                         <input
@@ -194,8 +189,8 @@ function simpan() {
                     <h2 class="text-lg font-semibold">3. Siapa yang ikut</h2>
 
                     <div class="flex flex-wrap gap-x-4">
-                        <button type="button" class="tautan" @click="pilihSemua(true)">Centang semua</button>
-                        <button type="button" class="tautan" @click="pilihSemua(false)">Kosongkan</button>
+                        <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="pilihSemua(true)">Centang semua</button>
+                        <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="pilihSemua(false)">Kosongkan</button>
                     </div>
                 </div>
 

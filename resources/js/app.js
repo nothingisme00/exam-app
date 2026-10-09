@@ -1,5 +1,6 @@
 import { createApp, h } from 'vue'
-import { createInertiaApp, usePage } from '@inertiajs/vue3'
+import { createInertiaApp, router, usePage } from '@inertiajs/vue3'
+import { tandaiMemuat } from './memuat.js'
 import { ikutiMerek } from './merek.js'
 
 // Huruf disimpan di server sendiri, bukan Google Fonts, supaya ikut masuk
@@ -12,10 +13,16 @@ import '@fontsource-variable/inter'
 // setiap kali prop merek berganti.
 ikutiMerek(() => usePage().props?.merek)
 
+tandaiMemuat(router)
+
 // Tiap halaman jadi potongan sendiri, jadi HP siswa tidak ikut mengunduh
 // layar operator dan guru. Potongan yang pernah dibuka disimpan service
 // worker, jadi halaman ujian tetap terbuka saat jaringan mati.
+//
+// Garis memuat bawaan Inertia dimatikan karena tandanya sudah pop up
+// Mohon tunggu dari memuat.js.
 createInertiaApp({
+    progress: false,
     resolve: (nama) => {
         const halaman = import.meta.glob('./Pages/**/*.vue')
 

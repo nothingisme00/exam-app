@@ -28,6 +28,23 @@ export function saring(tagihan, { status = 'semua', jenis = 'semua', cari = '' }
     })
 }
 
+// Angka di atas tabel, dihitung dari baris yang sudah disaring jenis ujiannya.
+// Soal yang melebihi target tidak ikut dihitung, sama dengan BerandaOperator,
+// supaya satu paket yang kelebihan tidak menutupi paket lain yang masih kosong.
+export function ringkas(tagihan) {
+    const jumlah = { semua: tagihan.length, belum: 0, sebagian: 0, sudah: 0 }
+
+    for (const satu of tagihan) {
+        jumlah[satu.status]++
+    }
+
+    return {
+        terkumpul: tagihan.reduce((total, satu) => total + Math.min(satu.jumlah_soal, satu.minimal), 0),
+        target: tagihan.reduce((total, satu) => total + satu.minimal, 0),
+        jumlah,
+    }
+}
+
 export function urutkan(tagihan, kolom, naik = true) {
     const arah = naik ? 1 : -1
 

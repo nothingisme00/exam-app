@@ -41,9 +41,7 @@ onMounted(() => kotak.value?.focus())
             <button type="submit" class="tombol tombol-utama shrink-0">Cari</button>
         </form>
 
-        <p v-if="cari.length >= 2 && peserta.length === 0" class="mt-4 text-base text-slate-600">
-            Tidak ada peserta dengan nama, username, atau NISN itu.
-        </p>
+        <p v-if="cari.length >= 2 && peserta.length === 0" class="mt-4 text-base text-slate-600">Tidak ditemukan.</p>
 
         <ul v-if="peserta.length" class="daftar mt-4">
             <BarisPeserta
@@ -58,7 +56,7 @@ onMounted(() => kotak.value?.focus())
         </ul>
 
         <p v-if="peserta.length === BATAS_HASIL" class="mt-3 text-base text-slate-600">
-            Yang tampil baru {{ BATAS_HASIL }} teratas. Ketik nama lebih lengkap.
+            Hanya {{ BATAS_HASIL }} teratas. Ketik lebih lengkap.
         </p>
     </Utama>
 </template>

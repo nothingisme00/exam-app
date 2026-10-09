@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\TahunAjaran;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 // Bank soal otomatis, keputusan pemilik produk 29 September 2026. Guru tetap
@@ -39,19 +40,29 @@ class BankSoal
         return self::ambil($guru, $tujuan, fn ($soal) => $soal->with(['pilihan', 'stimulus']));
     }
 
+    // Jumlah soal guru ini di paket yang masih disegel. Isinya tidak dikirim,
+    // hanya angkanya, supaya layar bank tidak menulis belum ada soal padahal
+    // soalnya ada dan hanya menunggu ujiannya mulai.
+    public static function jumlahTersegel(Pengguna $guru, PaketUjian $tujuan): int
+    {
+        $paket = self::calon($guru, $tujuan)
+            ->withCount(['soal' => self::milik($guru)])
+            ->get();
+
+        $tersegel = SegelPaket::tersegelBanyak($paket);
+
+        return $paket->filter(fn (PaketUjian $satu) => $tersegel->get($satu->id, false))->sum('soal_count');
+    }
+
     // Paket asal beserta soal guru ini di dalamnya, yang terbaru di atas.
     //
     // Paket yang masih disegel dibuang. Isinya tidak boleh dibaca siapapun
     // sampai ujiannya mulai, dan bank tidak boleh jadi pintu belakangnya.
     private static function ambil(Pengguna $guru, PaketUjian $tujuan, callable $muat): Collection
     {
-        $milikGuru = fn ($soal) => $soal->where('soal.pembuat_id', $guru->id);
+        $milikGuru = self::milik($guru);
 
-        $paket = PaketUjian::where('sekolah_id', $tujuan->sekolah_id)
-            ->where('mapel_id', $tujuan->mapel_id)
-            ->whereKeyNot($tujuan->id)
-            ->whereIn('tahun_ajaran_id', self::jendelaTahunAjaran($tujuan))
-            ->whereHas('soal', $milikGuru)
+        $paket = self::calon($guru, $tujuan)
             ->with([
                 'tahunAjaran:id,nama,semester',
                 'soal' => fn ($soal) => $muat($milikGuru($soal))->orderBy('paket_soal.urutan'),
@@ -62,6 +73,23 @@ class BankSoal
         $tersegel = SegelPaket::tersegelBanyak($paket);
 
         return $paket->reject(fn (PaketUjian $satu) => $tersegel->get($satu->id, false))->values();
+    }
+
+    // Paket lain bermapel sama di jendela tahun ajaran yang berisi soal guru
+    // ini. Dipakai bersama supaya isi bank dan hitungan segelnya tidak pernah
+    // berbeda pendapat.
+    private static function calon(Pengguna $guru, PaketUjian $tujuan): Builder
+    {
+        return PaketUjian::where('sekolah_id', $tujuan->sekolah_id)
+            ->where('mapel_id', $tujuan->mapel_id)
+            ->whereKeyNot($tujuan->id)
+            ->whereIn('tahun_ajaran_id', self::jendelaTahunAjaran($tujuan))
+            ->whereHas('soal', self::milik($guru));
+    }
+
+    private static function milik(Pengguna $guru): callable
+    {
+        return fn ($soal) => $soal->where('soal.pembuat_id', $guru->id);
     }
 
     // Tahun ajaran paket tujuan selalu ikut, walaupun paketnya paket lama yang

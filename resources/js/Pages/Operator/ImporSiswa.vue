@@ -61,14 +61,12 @@ function simpan() {
 </script>
 
 <template>
-    <Utama judul="Impor siswa" keterangan="Satu berkas Excel untuk seluruh kelas." lebar="max-w-4xl">
+    <Utama judul="Impor siswa" lebar="max-w-4xl">
         <template #aksi>
             <Link href="/operator/siswa" class="tombol tombol-sekunder tombol-kecil">Kembali</Link>
         </template>
 
         <Kosong v-if="! adaTahunAjaran" judul="Belum ada tahun ajaran aktif" ikon="tahun">
-            Siswa dan kelas dari berkas dimasukkan ke tahun ajaran aktif.
-
             <template #aksi>
                 <Link href="/operator/pengaturan" class="tombol tombol-utama">Buka tahun ajaran</Link>
             </template>

@@ -12,6 +12,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\RichText\RichText;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\Concerns\MembuatBankSoal;
 use Tests\TestCase;
@@ -405,6 +406,37 @@ class ImporSoalTest extends TestCase
         $this->assertSame(2, $soal->pilihan->where('benar', true)->count());
     }
 
+    // Guru menulis pangkat dan indeks lewat format sel Excel. Dulu template
+    // dibaca dengan setReadDataOnly, yang membuang format itu jadi x2 dan H2O.
+    public function test_pangkat_dan_indeks_berformat_di_sel_terbaca(): void
+    {
+        $soal = new RichText;
+        $soal->createText('Massa molekul H');
+        $soal->createTextRun('2')->getFont()->setSubscript(true);
+        $soal->createText('O adalah');
+
+        $pilihan = new RichText;
+        $pilihan->createText('x');
+        $pilihan->createTextRun('n+1')->getFont()->setSuperscript(true);
+
+        $berkas = $this->templateTerisi('pg', [
+            ['1', $soal, '18', $pilihan, '', '', '', 'A', '', '', '', "Grafik 𝑦 = 𝑥\u{00A0}+ 1"],
+        ]);
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', [
+                'jenis' => 'pg',
+                'berkas' => $berkas,
+            ])
+            ->assertInertia(
+                fn (AssertableInertia $halaman) => $halaman
+                    ->has('kesalahan', 0)
+                    ->where('soal.0.teks', 'Massa molekul H₂O adalah')
+                    ->where('soal.0.pilihan.1', 'xⁿ⁺¹')
+                    ->where('soal.0.cerita', 'Grafik y = x + 1')
+            );
+    }
+
     private function templateTerisi(string $jenis, array $baris): UploadedFile
     {
         $lembar = TemplateSoal::buat($jenis);
@@ -413,7 +445,9 @@ class ImporSoalTest extends TestCase
 
         foreach ($baris as $isi) {
             foreach (array_values($isi) as $kolom => $nilai) {
-                $kertas->setCellValueExplicit([$kolom + 1, $nomor], $nilai, DataType::TYPE_STRING);
+                $nilai instanceof RichText
+                    ? $kertas->setCellValue([$kolom + 1, $nomor], $nilai)
+                    : $kertas->setCellValueExplicit([$kolom + 1, $nomor], $nilai, DataType::TYPE_STRING);
             }
 
             $nomor++;

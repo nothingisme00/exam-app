@@ -39,7 +39,7 @@ function simpan() {
 </script>
 
 <template>
-    <Utama judul="Impor guru" keterangan="Nama guru saja. Username dan kata sandi dibuat sistem." lebar="max-w-4xl">
+    <Utama judul="Impor guru" lebar="max-w-4xl">
         <template #aksi>
             <Link href="/operator/staf" class="tombol tombol-sekunder tombol-kecil">Kembali</Link>
         </template>

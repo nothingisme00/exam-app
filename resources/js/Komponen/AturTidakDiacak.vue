@@ -64,9 +64,7 @@ const adaPengacak = props.dikerjakan !== null && props.dikerjakan < props.soal.l
             <!-- Fokus awal di judul, bukan di isian pertama. Kalau isian yang
                  mendapat fokus, papan ketik HP langsung naik menutupi tabel. -->
             <h2 tabindex="-1" autofocus class="text-lg font-semibold focus:outline-none">Soal yang tidak diacak</h2>
-            <p class="mt-1 text-base text-slate-600">
-                Isi nomor untuk soal yang tidak diacak. Kosongkan kalau soal boleh diacak.
-            </p>
+            <p class="mt-1 text-base text-slate-600">Isi nomor untuk soal yang tidak diacak.</p>
             <p v-if="adaPengacak" class="mt-1 text-sm text-amber-800">
                 Paket ini punya soal pengacak, jadi soal di tengah bisa maju beberapa nomor untuk sebagian siswa.
             </p>

@@ -13,9 +13,14 @@ use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
-// Papan pantau pengumpulan soal. Daftar tagihannya dihitung dari target
-// paket yang diisi operator. Paket tanpa target tidak ditagih.
-// Tenggatnya satu untuk seluruh guru per jenis ujian.
+// Papan pantau pengumpulan soal. Daftar tagihannya dihitung dari target paket.
+// Paket tanpa target tidak ditagih.
+//
+// Ketentuan satu jenis ujian ditulis di halaman ini dan berlaku untuk seluruh
+// guru, yaitu tenggat setoran beserta target soal, soal dikerjakan siswa, dan
+// durasi. Ketiga angka itu jadi nilai bawaan tiap paket yang dibuat guru,
+// keputusan pemilik produk 5 Oktober 2026. Paket yang sudah ada tidak ikut
+// berubah, karena ini nilai bawaan dan bukan aturan yang hidup terus.
 class PapanSetoranController extends Controller
 {
     public function index(Request $request): Response
@@ -23,9 +28,9 @@ class PapanSetoranController extends Controller
         $tahun = TahunAjaran::aktif($request->user()->sekolah_id);
         $tagihan = $tahun ? SetoranSoal::tagihan($tahun) : [];
 
-        // Semua tenggat, bukan yang pertama saja. Tabelnya menyimpan satu baris
-        // per jenis ujian, dan sekolah yang mengisi UTS dan UAS dulu hanya
-        // melihat salah satunya.
+        // Semua ketentuan, bukan yang pertama saja. Tabelnya menyimpan satu
+        // baris per jenis ujian, dan sekolah yang mengisi UTS dan UAS dulu
+        // hanya melihat salah satunya.
         $periode = $tahun
             ? PeriodeSetoran::where('tahun_ajaran_id', $tahun->id)
                 ->orderBy('jenis_ujian')
@@ -35,6 +40,9 @@ class PapanSetoranController extends Controller
                     'tenggat' => $satu->tenggat->format('Y-m-d'),
                     'tenggat_terbaca' => $satu->tenggat->translatedFormat('j F Y'),
                     'sisa_hari' => (int) now()->startOfDay()->diffInDays($satu->tenggat, false),
+                    'jumlah_soal_ditulis' => $satu->jumlah_soal_ditulis,
+                    'jumlah_soal_dikerjakan' => $satu->jumlah_soal_dikerjakan,
+                    'durasi_menit' => $satu->durasi_menit,
                 ])
                 ->all()
             : [];
@@ -43,39 +51,10 @@ class PapanSetoranController extends Controller
             'tahunAjaran' => $tahun ? ['nama' => $tahun->nama, 'semester' => $tahun->semester] : null,
             'periode' => $periode,
             'jenisUjian' => PaketUjian::JENIS_UJIAN,
+            // Angka di atas tabel dihitung di layar lewat ringkas di
+            // resources/js/setoran.js, supaya ikut pilihan jenis ujian.
             'tagihan' => $tagihan,
-            'ringkasan' => self::ringkasan($tagihan),
         ]);
-    }
-
-    // Angka yang duduk di atas tabel. Semuanya bisa ditindaklanjuti dari
-    // barisnya sendiri, jadi tiap angka ikut menyaring tabel saat diklik.
-    private static function ringkasan(array $tagihan): array
-    {
-        $belum = array_filter($tagihan, fn ($satu) => $satu['status'] !== 'sudah');
-
-        $perJenis = [];
-
-        foreach ($tagihan as $satu) {
-            $jenis = $satu['jenis_ujian'];
-            $perJenis[$jenis] ??= ['jenis_ujian' => $jenis, 'sudah' => 0, 'semua' => 0];
-            $perJenis[$jenis]['semua']++;
-            $perJenis[$jenis]['sudah'] += $satu['status'] === 'sudah' ? 1 : 0;
-        }
-
-        ksort($perJenis);
-
-        return [
-            'sudah' => count($tagihan) - count($belum),
-            'semua' => count($tagihan),
-            'guru_belum' => count(array_unique(array_column($belum, 'guru_id'))),
-            'soal_terkumpul' => array_sum(array_map(
-                fn ($satu) => min($satu['jumlah_soal'], $satu['minimal']),
-                $tagihan,
-            )),
-            'soal_target' => array_sum(array_column($tagihan, 'minimal')),
-            'per_jenis' => array_values($perJenis),
-        ];
     }
 
     public function simpan(Request $request): RedirectResponse
@@ -84,23 +63,61 @@ class PapanSetoranController extends Controller
 
         abort_if($tahun === null, 409, 'Belum ada tahun ajaran yang dipakai.');
 
+        // Ketiga angkanya boleh kosong, artinya belum ditetapkan dan paket
+        // lahir tanpa aturan seperti dulu. Aturan lte yang sama ada di
+        // Operator\PaketUjianController::aturan, karena kedua layar menulis
+        // kolom yang sama dan tidak boleh berbeda pendapat.
+        $dikerjakan = ['nullable', 'integer', 'between:1,300'];
+
+        if (filled($request->input('jumlah_soal_ditulis'))) {
+            $dikerjakan[] = 'lte:jumlah_soal_ditulis';
+        }
+
         $isian = $request->validate([
             'jenis_ujian' => ['required', Rule::in(PaketUjian::JENIS_UJIAN)],
             'tenggat' => ['required', 'date'],
+            'jumlah_soal_ditulis' => ['nullable', 'integer', 'between:1,300'],
+            'jumlah_soal_dikerjakan' => $dikerjakan,
+            'durasi_menit' => ['nullable', 'integer', 'between:5,480'],
         ], [
             'tenggat.required' => 'Tetapkan tanggal batas pengumpulan soal.',
+            'durasi_menit.between' => 'Durasi antara 5 sampai 480 menit.',
+            'jumlah_soal_dikerjakan.lte' => 'Tidak boleh lebih dari target soal ditulis guru.',
         ], [
             'jenis_ujian' => 'jenis ujian',
             'tenggat' => 'tenggat',
+            'jumlah_soal_ditulis' => 'target soal ditulis guru',
+            'jumlah_soal_dikerjakan' => 'soal dikerjakan siswa',
+            'durasi_menit' => 'durasi',
         ]);
 
-        // Target soal sekarang ditulis per paket oleh operator, jadi kolom
-        // jumlah_soal_min tidak lagi diisi dari sini.
+        // Ditulis satu per satu, bukan dari seluruh isian, supaya isian yang
+        // dikosongkan benar benar mencabut ketentuannya.
         PeriodeSetoran::updateOrCreate(
             ['tahun_ajaran_id' => $tahun->id, 'jenis_ujian' => $isian['jenis_ujian']],
-            ['tenggat' => $isian['tenggat']],
+            [
+                'tenggat' => $isian['tenggat'],
+                'jumlah_soal_ditulis' => $isian['jumlah_soal_ditulis'] ?? null,
+                'jumlah_soal_dikerjakan' => $isian['jumlah_soal_dikerjakan'] ?? null,
+                'durasi_menit' => $isian['durasi_menit'] ?? null,
+            ],
         );
 
-        return back()->with('berhasil', 'Tenggat pengumpulan soal sudah ditetapkan.');
+        return back()->with('berhasil', 'Ketentuan tersimpan. Paket baru akan memakainya.');
+    }
+
+    // Paket yang sudah mewarisi angkanya tidak ikut berubah, sama dengan
+    // simpan. Yang hilang hanya tenggatnya di beranda dan kalender.
+    public function hapus(Request $request, string $jenis): RedirectResponse
+    {
+        abort_unless(in_array($jenis, PaketUjian::JENIS_UJIAN, true), 404);
+
+        $tahun = TahunAjaran::aktif($request->user()->sekolah_id);
+
+        abort_if($tahun === null, 409, 'Belum ada tahun ajaran yang dipakai.');
+
+        PeriodeSetoran::where('tahun_ajaran_id', $tahun->id)->where('jenis_ujian', $jenis)->delete();
+
+        return back()->with('berhasil', 'Ketentuan dihapus. Paket baru lahir tanpa target soal.');
     }
 }

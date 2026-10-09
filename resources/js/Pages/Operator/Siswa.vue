@@ -166,14 +166,8 @@ async function hapus(satu) {
 </script>
 
 <template>
-    <Utama
-        judul="Siswa"
-        keterangan="Username dan kata sandi siswa dibuat sistem dan langsung bisa dicetak jadi kartu ujian."
-        lebar="max-w-4xl"
-    >
+    <Utama judul="Siswa" lebar="max-w-4xl">
         <Kosong v-if="! tahunAjaran" judul="Belum ada tahun ajaran yang dipakai" ikon="tahun">
-            Tetapkan tahun ajaran dan buat kelasnya dulu.
-
             <template #aksi>
                 <Link href="/operator/pengaturan" class="tombol tombol-utama">Buka tahun ajaran</Link>
             </template>
@@ -187,7 +181,7 @@ async function hapus(satu) {
             <Isian
                 v-model="isianKelas.nama"
                 label="Nama kelas"
-                keterangan="Tulis seperti yang dipakai sehari hari, contohnya XII DKV 1."
+                placeholder="XII DKV 1"
                 :kesalahan="isianKelas.errors.nama"
             />
 
@@ -211,7 +205,7 @@ async function hapus(satu) {
                 <Isian
                     v-model="isianKelas.jurusan"
                     label="Jurusan"
-                    keterangan="Boleh dikosongkan."
+                    placeholder="Tidak wajib"
                     :kesalahan="isianKelas.errors.jurusan"
                 />
             </div>
@@ -224,13 +218,11 @@ async function hapus(satu) {
             </div>
 
             <div v-if="suntingKelas" class="border-t border-slate-200 pt-2">
-                <button type="button" class="tautan text-red-700" @click="hapusKelas">Hapus kelas</button>
+                <button type="button" class="tombol tombol-bahaya tombol-kecil" @click="hapusKelas">Hapus kelas</button>
             </div>
         </form>
 
         <Kosong v-if="tahunAjaran && kelas.length === 0" judul="Belum ada kelas" ikon="kelas">
-            Siswa selalu masuk ke sebuah kelas, jadi kelasnya dibuat lebih dulu.
-
             <template #aksi>
                 <button type="button" class="tombol tombol-utama" @click="tambahKelas">
                     <Ikon nama="tambah" kelas="h-5 w-5" />
@@ -247,8 +239,8 @@ async function hapus(satu) {
                     <label for="pilih-kelas" class="text-base font-medium">Kelas</label>
 
                     <div class="flex flex-wrap gap-x-4">
-                        <button type="button" class="tautan" @click="ubahKelas">Ubah kelas</button>
-                        <button type="button" class="tautan" @click="tambahKelas">Tambah kelas</button>
+                        <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="ubahKelas">Ubah kelas</button>
+                        <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="tambahKelas">Tambah kelas</button>
                     </div>
                 </div>
 
@@ -308,7 +300,6 @@ async function hapus(satu) {
                         v-slot="{ id, salah }"
                         v-model="isian.nomor_induk"
                         label="NISN"
-                        keterangan="Username dan kata sandi dibuat sistem."
                         :kesalahan="isian.errors.nomor_induk"
                     >
                         <input
@@ -326,7 +317,6 @@ async function hapus(satu) {
                         v-slot="{ id, salah }"
                         v-model="isian.nomor_absen"
                         label="Nomor absen"
-                        keterangan="Boleh dikosongkan."
                         :kesalahan="isian.errors.nomor_absen"
                     >
                         <input
@@ -335,6 +325,7 @@ async function hapus(satu) {
                             type="number"
                             min="1"
                             max="99"
+                            placeholder="Tidak wajib"
                             class="isian mt-2"
                             :class="{ 'isian-salah': salah }"
                         >
@@ -353,14 +344,12 @@ async function hapus(satu) {
                 <!-- Jarang dipakai, jadi tidak lagi di tiap baris daftar.
                      Keputusan pemilik produk 3 Oktober 2026. -->
                 <div v-if="sunting" class="flex flex-wrap gap-x-6 border-t border-slate-200 pt-2">
-                    <button type="button" class="tautan" @click="kataSandiBaru(sunting)">Buat kata sandi baru</button>
-                    <button type="button" class="tautan text-red-700" @click="hapus(sunting)">Hapus siswa</button>
+                    <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="kataSandiBaru(sunting)">Buat kata sandi baru</button>
+                    <button type="button" class="tombol tombol-bahaya tombol-kecil" @click="hapus(sunting)">Hapus siswa</button>
                 </div>
             </form>
 
-            <Kosong v-if="siswa.length === 0" class="mt-4" :judul="kelasTerpilih.nama + ' masih kosong'" ikon="siswa">
-                Tambah satu per satu, atau impor seluruh sekolah sekaligus dari Excel.
-            </Kosong>
+            <Kosong v-if="siswa.length === 0" class="mt-4" :judul="kelasTerpilih.nama + ' masih kosong'" ikon="siswa" />
 
             <ul v-else class="daftar mt-4">
                 <li v-for="satu in siswa" :key="satu.id" class="flex items-center gap-3 p-4">

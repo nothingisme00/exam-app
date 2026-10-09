@@ -100,7 +100,7 @@ const ringkasan = computed(() => (props.target ? props.jumlah + ' dari ' + props
             <button
                 v-if="dilihat !== null"
                 type="button"
-                class="tautan mt-1 text-sm"
+                class="tombol tombol-sekunder tombol-kecil mt-1"
                 @click="emit('pilih', null)"
             >
                 Kembali ke soal {{ jumlah + 1 }}

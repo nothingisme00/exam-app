@@ -57,7 +57,6 @@ function simpan() {
                 v-slot="{ id, salah }"
                 v-model="sandi.kata_sandi"
                 label="Kata sandi baru"
-                keterangan="Paling pendek delapan huruf."
                 :kesalahan="sandi.errors.kata_sandi"
             >
                 <input
@@ -65,6 +64,7 @@ function simpan() {
                     v-model="sandi.kata_sandi"
                     type="password"
                     autocomplete="new-password"
+                    placeholder="Minimal 8 huruf"
                     class="isian mt-2"
                     :class="{ 'isian-salah': salah }"
                 >

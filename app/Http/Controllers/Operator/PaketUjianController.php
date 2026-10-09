@@ -85,6 +85,9 @@ class PaketUjianController extends Controller
             // Alasan jawaban mentahnya belum bisa dibuang, supaya operator
             // tahu kenapa tombolnya mati. Pola yang sama dengan di atas.
             'belumBisaBuangJawaban' => BuangJawabanLama::alasanTolak($paket),
+            // Alasan paketnya belum bisa dihapus. Dulu tombolnya hilang begitu
+            // saja tanpa kalimat, dan operator tidak tahu kenapa.
+            'belumBisaHapus' => HapusPaket::alasanTolakOperator($paket),
             'jawabanDibuangPada' => $paket->jawaban_dibuang_pada?->translatedFormat('j F Y'),
             'isiTersegel' => $tersegel,
             'soal' => $tersegel ? [] : UrutanSoal::urutkan($paket->soal()->with(['pilihan', 'stimulus:id,teks'])->orderBy('pivot_urutan')->get())
@@ -147,13 +150,13 @@ class PaketUjianController extends Controller
         return back()->with('berhasil', $jumlah.' jawaban dibuang. Nilai dan rekapnya tetap ada.');
     }
 
-    // Operator boleh menghapus paket draf maupun yang sudah diajukan, selama
-    // belum dikunci dan belum dipakai peserta.
+    // Operator boleh menghapus paket apapun sejak 5 Oktober 2026, termasuk yang
+    // sudah diujikan. Peserta beserta nilainya ikut terhapus, lihat HapusPaket.
     public function destroy(Request $request, PaketUjian $paket): RedirectResponse
     {
         $this->pastikanMilikSekolah($request, $paket);
 
-        if ($alasan = HapusPaket::alasanTolak($paket, ['draf', 'diajukan'])) {
+        if ($alasan = HapusPaket::alasanTolakOperator($paket)) {
             return back()->with('pesan', $alasan);
         }
 

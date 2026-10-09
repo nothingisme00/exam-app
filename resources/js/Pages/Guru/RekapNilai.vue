@@ -89,11 +89,19 @@ function simpanKunci(satu) {
                 Mintalah berkas itu ke bagian kurikulum.
             </p>
 
-            <ul class="daftar mt-4">
+            <!-- Paket yang belum punya peserta tidak menggambar daftar kosong,
+                 yang tampil sebagai garis abu yang berdiri sendiri. -->
+            <ul v-if="rekap.length" class="daftar mt-4">
                 <li v-for="satu in rekap" :key="satu.id" class="p-4 sm:flex sm:items-center sm:gap-4">
                     <div class="min-w-0 grow">
                         <div class="flex flex-wrap items-center gap-2">
                             <p class="text-base font-semibold">{{ satu.nama }}</p>
+                            <!-- Nilainya dihitung sama, hanya diberi tanda,
+                                 keputusan pemilik produk 5 Oktober 2026. -->
+                            <Lencana v-if="satu.dari_rumah" warna="netral">Dari rumah</Lencana>
+                            <Lencana v-if="satu.jumlah_keluar" warna="netral">
+                                Keluar halaman {{ satu.jumlah_keluar }} kali
+                            </Lencana>
                             <Lencana v-if="satu.pernah_dibuka_kembali" warna="kuning">
                                 Pernah dibuka kembali
                             </Lencana>

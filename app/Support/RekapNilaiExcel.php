@@ -54,7 +54,7 @@ class RekapNilaiExcel
             $kertas->setCellValue([3, $baris], $satu['nilai']);
             $kertas->setCellValue([4, $baris], $satu['jumlah_benar']);
             $kertas->setCellValue([5, $baris], $satu['lama_menit']);
-            $kertas->setCellValue([6, $baris], $satu['pernah_dibuka_kembali'] ? 'Pernah dibuka kembali' : '');
+            $kertas->setCellValue([6, $baris], self::catatan($satu));
 
             $baris++;
         }
@@ -62,6 +62,17 @@ class RekapNilaiExcel
         $kertas->freezePane('A5');
 
         return $lembar;
+    }
+
+    // Nilai siswa dari rumah dihitung sama, hanya diberi tanda, keputusan
+    // pemilik produk 5 Oktober 2026.
+    private static function catatan(array $satu): string
+    {
+        return implode(', ', array_filter([
+            $satu['dari_rumah'] ? 'Dari rumah' : null,
+            $satu['jumlah_keluar'] > 0 ? 'Keluar halaman '.$satu['jumlah_keluar'].' kali' : null,
+            $satu['pernah_dibuka_kembali'] ? 'Pernah dibuka kembali' : null,
+        ]));
     }
 
     public static function namaBerkas(PaketUjian $paket): string

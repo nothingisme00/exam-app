@@ -5,6 +5,8 @@ namespace Tests\Feature\Guru;
 use App\Enums\Peran;
 use App\Models\Kelas;
 use App\Models\PaketUjian;
+use App\Models\PeriodeSetoran;
+use App\Models\TahunAjaran;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\MembuatBankSoal;
@@ -61,7 +63,10 @@ class PaketBaruTest extends TestCase
         $this->assertSame($this->guru->id, $paket->dibuat_oleh);
         $this->assertSame('draf', $paket->status);
         $this->assertSame(12, $paket->tingkat);
+        // Belum ada ketentuan jenis ujian, jadi paketnya lahir tanpa aturan
+        // dan operator yang mengisinya saat memeriksa.
         $this->assertNull($paket->durasi_menit);
+        $this->assertNull($paket->jumlah_soal_ditulis);
         $this->assertEqualsCanonicalizing([$this->kelas->id, $this->kelasLain->id], $paket->kelas->pluck('id')->all());
     }
 
@@ -111,6 +116,85 @@ class PaketBaruTest extends TestCase
             fn (AssertableInertia $halaman) => $halaman
                 ->where('daftar.0.kelas', 'XII DKV 1, XII DKV 2')
         );
+    }
+
+    // Operator menetapkan ketentuan sekali per jenis ujian di awal tahun,
+    // lalu tiap paket baru lahir membawa ketiga angkanya. Tanpa ini guru
+    // menulis soal tanpa tahu berapa yang diminta.
+    public function test_paket_baru_mewarisi_ketentuan_jenis_ujiannya(): void
+    {
+        $this->tetapkanKetentuan('UAS', 40, 35, 90);
+
+        $this->actingAs($this->guru)->post('/guru/paket', $this->isian())->assertRedirect();
+
+        $paket = PaketUjian::sole();
+
+        $this->assertSame(40, $paket->jumlah_soal_ditulis);
+        $this->assertSame(35, $paket->jumlah_soal_dikerjakan);
+        $this->assertSame(90, $paket->durasi_menit);
+    }
+
+    public function test_ketentuan_jenis_ujian_lain_tidak_ikut_terbawa(): void
+    {
+        $this->tetapkanKetentuan('UTS', 20, 15, 60);
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket', $this->isian(['jenis_ujian' => 'UAS']))
+            ->assertRedirect();
+
+        $paket = PaketUjian::sole();
+
+        $this->assertNull($paket->jumlah_soal_ditulis);
+        $this->assertNull($paket->durasi_menit);
+    }
+
+    // Ketentuannya milik tahun ajaran, jadi angka tahun lalu tidak ikut
+    // terbawa ke tahun berikutnya.
+    public function test_ketentuan_tahun_ajaran_lain_tidak_ikut_terbawa(): void
+    {
+        $lalu = TahunAjaran::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'nama' => '2025/2026',
+            'semester' => 2,
+            'aktif' => false,
+        ]);
+
+        PeriodeSetoran::create([
+            'tahun_ajaran_id' => $lalu->id,
+            'jenis_ujian' => 'UAS',
+            'tenggat' => '2025-12-01',
+            'jumlah_soal_ditulis' => 40,
+        ]);
+
+        $this->actingAs($this->guru)->post('/guru/paket', $this->isian())->assertRedirect();
+
+        $this->assertNull(PaketUjian::sole()->jumlah_soal_ditulis);
+    }
+
+    public function test_layar_paket_baru_menyebutkan_ketentuan_dari_operator(): void
+    {
+        $this->tetapkanKetentuan('UAS', 40, 35, 90);
+
+        $this->actingAs($this->guru)->get('/guru/paket/baru')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->has('ketentuan', 1)
+                ->where('ketentuan.0.jenis_ujian', 'UAS')
+                ->where('ketentuan.0.jumlah_soal_ditulis', 40)
+                ->where('ketentuan.0.jumlah_soal_dikerjakan', 35)
+                ->where('ketentuan.0.durasi_menit', 90)
+        );
+    }
+
+    private function tetapkanKetentuan(string $jenisUjian, ?int $ditulis, ?int $dikerjakan, ?int $durasi): void
+    {
+        PeriodeSetoran::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'jenis_ujian' => $jenisUjian,
+            'tenggat' => '2026-12-01',
+            'jumlah_soal_ditulis' => $ditulis,
+            'jumlah_soal_dikerjakan' => $dikerjakan,
+            'durasi_menit' => $durasi,
+        ]);
     }
 
     private function isian(array $ganti = []): array

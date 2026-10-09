@@ -381,4 +381,87 @@ describe('mesin ujian', () => {
 
         expect(jaringan.panggilan).toHaveLength(sebelum)
     })
+
+    // PRD 12: halaman ujian yang ditinggalkan dicatat lalu ditampilkan ke
+    // pengawas, tanpa hukuman otomatis. Paling berguna untuk siswa yang
+    // mengerjakan dari rumah tanpa pengawas.
+    it('mencatat halaman yang ditinggalkan di perangkat', async () => {
+        const mesin = await mesinBerjalan()
+
+        await mesin.catatKeluar()
+        await mesin.catatKeluar()
+
+        expect(mesin.keadaan.sesi.jumlah_keluar).toBe(2)
+        expect((await penyimpanan.bacaSesi()).jumlah_keluar).toBe(2)
+    })
+
+    it('jumlah keluar yang baru ikut terkirim walau tidak ada jawaban yang berubah', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+
+        const mesin = await mesinBerjalan({ acak: () => 0 })
+        const kiriman = () => jaringan.panggilan.filter((satu) => satu.alamat === '/api/ujian/sinkron')
+
+        try {
+            jaringan.aturBalasan('/api/ujian/sinkron', balasanSinkron([]))
+            mesin.nyalakan()
+            await tuntaskan()
+
+            await mesin.catatKeluar()
+            await vi.advanceTimersByTimeAsync(20000)
+            await tuntaskan()
+
+            expect(kiriman()).toHaveLength(1)
+            expect(kiriman()[0].isi.keluar).toBe(1)
+
+            // Sudah diterima server, jadi tidak dikirim lagi sebelum semenit.
+            await vi.advanceTimersByTimeAsync(20000)
+            await tuntaskan()
+
+            expect(kiriman()).toHaveLength(1)
+        } finally {
+            mesin.matikan()
+            vi.useRealTimers()
+        }
+    })
+
+    it('mengumpulkan membawa jumlah keluar', async () => {
+        const mesin = await mesinBerjalan()
+
+        await mesin.catatKeluar()
+        jaringan.aturBalasan('/api/ujian/kumpulkan', balasanSinkron([], { status: 'dikumpulkan' }))
+        await mesin.kumpulkan()
+
+        expect(jaringan.panggilan.at(-1).isi.keluar).toBe(1)
+    })
+
+    // Masuk lagi di perangkat yang sama tidak boleh kehilangan hitungan yang
+    // belum terkirim, dan perangkat baru melanjutkan hitungan dari server.
+    it('masuk lagi memakai jumlah keluar terbesar dari server dan perangkat', async () => {
+        const mesin = await mesinBerjalan()
+
+        await mesin.catatKeluar()
+        await mesin.catatKeluar()
+        await mesin.catatKeluar()
+
+        jaringan.aturBalasan('/api/ujian/mulai', { ...PAKET, jumlah_keluar: 1 })
+
+        const lagi = buatMesin()
+
+        await lagi.mulai('482913')
+        await lagi.muatDariPerangkat()
+
+        expect(lagi.keadaan.sesi.jumlah_keluar).toBe(3)
+    })
+
+    it('perangkat baru melanjutkan jumlah keluar dari server', async () => {
+        jaringan.aturBalasan('/api/ujian/mulai', { ...PAKET, jumlah_keluar: 4 })
+
+        const mesin = buatMesin()
+
+        await mesin.mulai('482913')
+        await mesin.muatDariPerangkat()
+        await mesin.catatKeluar()
+
+        expect(mesin.keadaan.sesi.jumlah_keluar).toBe(5)
+    })
 })

@@ -50,11 +50,11 @@ const keteranganTenggat = computed(() => {
                 class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-base text-amber-900"
             >
                 {{ kurangDataInduk }}
-                <Link href="/operator/pengaturan" class="font-semibold underline underline-offset-4">Atur data induk</Link>
+                <Link href="/operator/pengaturan" class="tombol tombol-sekunder tombol-kecil">Atur data induk</Link>
             </p>
 
             <Kosong v-if="! paket.length" judul="Belum ada paket" ikon="paket">
-                Paket dibuat guru sendiri. Bagikan tabel akun guru supaya guru bisa masuk.
+                Paket dibuat oleh guru.
 
                 <template #aksi>
                     <Link href="/operator/staf" class="tombol tombol-utama">Buka daftar guru</Link>
@@ -116,7 +116,7 @@ const keteranganTenggat = computed(() => {
             <section v-if="paket.length">
                 <div class="flex items-baseline justify-between gap-3">
                     <h2 class="judul-kelompok">Semua paket</h2>
-                    <Link href="/operator/paket" class="tautan">
+                    <Link href="/operator/paket" class="tombol tombol-sekunder tombol-kecil">
                         Daftar lengkap
                     </Link>
                 </div>

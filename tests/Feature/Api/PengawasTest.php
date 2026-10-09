@@ -74,6 +74,24 @@ class PengawasTest extends TestCase
             ->assertJsonPath('ringkasan.terputus', 1);
     }
 
+    // Layar tidak menggambar tombol Buka kembali yang pasti ditolak untuk
+    // pengawas. Tandanya dihitung dari aturan yang sama dengan wewenangnya.
+    public function test_tanda_buka_kembali_pengawas_mengikuti_wewenangnya(): void
+    {
+        $tanda = fn () => $this->actingAs($this->guru)
+            ->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')
+            ->json('peserta.0.pengawas_boleh_buka_kembali');
+
+        $this->mulaiUjian();
+        $this->assertTrue($tanda());
+
+        $this->peserta->forceFill(['jumlah_buka_kembali' => 2])->save();
+        $this->assertFalse($tanda());
+
+        $this->peserta->forceFill(['jumlah_buka_kembali' => 0, 'status' => 'dikumpulkan'])->save();
+        $this->assertFalse($tanda());
+    }
+
     public function test_yang_bermasalah_naik_ke_atas_lalu_urut_nama(): void
     {
         foreach ([['Andi', 0], ['Zaki', 3], ['Bayu', 3], ['Yuni', 0]] as [$nama, $diamMenit]) {

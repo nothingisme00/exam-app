@@ -43,6 +43,9 @@ class HasilController extends Controller
                 'sudah_mengumpulkan' => $satu->sudah_mengumpulkan,
                 'esai_belum_dikoreksi' => $this->esaiBelumDikoreksi($satu),
                 'dirilis' => $satu->sudah_dirilis > 0,
+                // Supaya konfirmasi Rilis tidak menjanjikan siswa melihat
+                // nilainya kalau operator tidak mengizinkan.
+                'tampilkan_nilai' => $satu->tampilkan_nilai,
             ]);
 
         return Inertia::render('Guru/Hasil', ['paket' => $paket]);

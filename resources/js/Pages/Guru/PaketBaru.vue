@@ -7,13 +7,17 @@ import Utama from '../../Layouts/Utama.vue'
 import { sebutUjian } from '../../sebutan.js'
 
 // Guru membuat paketnya sendiri sejak 3 Oktober 2026: mapel, jenis ujian,
-// dan kelas tujuan. Durasi dan jumlah soal diatur operator saat memeriksa.
+// dan kelas tujuan. Durasi dan jumlah soal diwarisi dari ketentuan jenis
+// ujian yang ditetapkan operator, dan di sini hanya ditampilkan.
 const props = defineProps({
     adaTahunAjaran: { type: Boolean, required: true },
     mapel: { type: Array, required: true },
     jenisUjian: { type: Array, required: true },
     // Tiap butir { tingkat: 10, nama: 'Kelas X', kelas: [{ id, nama }] }.
     jenjang: { type: Array, required: true },
+    // Ketentuan tiap jenis ujian dari operator. Jenis yang belum ditetapkan
+    // tidak ada di sini.
+    ketentuan: { type: Array, required: true },
 })
 
 const isian = useForm({
@@ -60,6 +64,25 @@ watch(namaUsulan, (baru) => {
 })
 watch(() => isian.nama, (baru) => (namaDiubah.value = baru !== namaUsulan.value))
 
+// Angka milik operator, di sini hanya diberitahukan supaya guru tahu bebannya
+// sebelum mulai menulis. Paketnya lahir membawa angka ini, dan operator masih
+// bisa mengubahnya sampai paket dikunci. Labelnya sama dengan halaman Setoran
+// soal milik operator. Dulu satu kalimat, dan pemilik produk menilainya
+// terlalu gamblang.
+const rincianKetentuan = computed(() => {
+    const satu = props.ketentuan.find((butir) => butir.jenis_ujian === isian.jenis_ujian)
+
+    if (! satu || ! (satu.jumlah_soal_ditulis || satu.jumlah_soal_dikerjakan || satu.durasi_menit)) {
+        return null
+    }
+
+    return [
+        ['Target soal', satu.jumlah_soal_ditulis ?? '-'],
+        ['Dikerjakan siswa', satu.jumlah_soal_dikerjakan ?? '-'],
+        ['Durasi', satu.durasi_menit ? satu.durasi_menit + ' menit' : '-'],
+    ]
+})
+
 const kurang = computed(() => {
     if (! isian.mapel_id) return 'Pilih mapel'
     if (! isian.kelas_ids.length) return 'Pilih kelas'
@@ -105,22 +128,40 @@ const kurang = computed(() => {
                         {{ sebutUjian(satu) }}
                     </button>
                 </div>
+
+                <dl v-if="rincianKetentuan" class="mt-3 grid grid-cols-3 gap-3 rounded-xl bg-slate-50 p-3">
+                    <!-- Di HP label Dikerjakan siswa terlipat dua baris, jadi
+                         angkanya didorong ke bawah supaya tetap sejajar. -->
+                    <div v-for="[label, nilai] in rincianKetentuan" :key="label" class="flex flex-col justify-between">
+                        <dt class="text-sm text-slate-600">{{ label }}</dt>
+                        <dd class="text-base font-medium tabular-nums">{{ nilai }}</dd>
+                    </div>
+                </dl>
             </fieldset>
 
             <fieldset>
                 <legend class="text-base font-medium">Untuk kelas</legend>
-                <p class="mt-1 text-base text-slate-600">Boleh lebih dari satu kelas, asal satu jenjang.</p>
 
-                <div v-for="satu in jenjang" :key="satu.tingkat" class="mt-4">
+                <!-- Satu paket satu jenjang. Jenjang lain memudar begitu satu
+                     kelas dipilih, tetapi tetap bisa diklik untuk mengganti
+                     pilihan. Pengganti kalimat "Boleh lebih dari satu kelas,
+                     asal satu jenjang." yang dinilai pemilik produk lebay. -->
+                <div
+                    v-for="satu in jenjang"
+                    :key="satu.tingkat"
+                    class="mt-4 transition-opacity duration-150 hover:opacity-100 motion-reduce:transition-none"
+                    :class="{ 'opacity-50': tingkatTerpilih && tingkatTerpilih.tingkat !== satu.tingkat }"
+                >
                     <div class="flex items-center justify-between gap-3">
                         <p class="label-kecil">{{ satu.nama }}</p>
                         <button
                             v-if="satu.kelas.length > 1"
                             type="button"
-                            class="tautan min-h-0 text-sm"
+                            class="tombol tombol-sekunder tombol-kecil"
+                            :aria-label="'Pilih semua ' + satu.nama"
                             @click="pilihSemua(satu)"
                         >
-                            Pilih semua {{ satu.nama }}
+                            Pilih semua
                         </button>
                     </div>
                     <div class="mt-2 flex flex-wrap gap-2">

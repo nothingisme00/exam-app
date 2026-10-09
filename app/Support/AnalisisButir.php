@@ -232,6 +232,8 @@ class AnalisisButir
                 'dirilis' => $satu->dirilis,
                 'pernah_dibuka_kembali' => $satu->jumlah_buka_kembali > 0,
                 'dikumpulkan_oleh' => $satu->dikumpulkanOleh?->nama,
+                'dari_rumah' => $satu->dari_rumah,
+                'jumlah_keluar' => $satu->jumlah_keluar,
             ])
             ->all();
     }

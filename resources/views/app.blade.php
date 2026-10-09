@@ -12,5 +12,11 @@
 </head>
 <body>
     @inertia
+
+    {{-- Pop up memuat, ditampilkan memuat.js. Di luar aplikasi Vue supaya
+         tidak ikut dipasang ulang setiap pindah halaman. --}}
+    <div class="popup-memuat" role="status">
+        <div class="kartu-memuat"><span class="putaran-memuat"></span>Mohon tunggu</div>
+    </div>
 </body>
 </html>

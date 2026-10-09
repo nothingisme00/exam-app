@@ -129,7 +129,7 @@ class RelasiModelTest extends TestCase
             'tahun_ajaran_id' => $tahunAjaran->id,
             'jenis_ujian' => 'UAS',
             'tenggat' => '2026-11-24',
-            'jumlah_soal_min' => 40,
+            'jumlah_soal_ditulis' => 40,
         ]);
 
         // Menurun dari sekolah.

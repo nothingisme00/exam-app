@@ -103,9 +103,7 @@ onUnmounted(() => window.removeEventListener('keydown', tanganiTombol))
             </p>
         </div>
 
-        <Kosong v-if="jawaban.length === 0" class="mt-4" judul="Belum ada jawaban" ikon="paket">
-            Koreksi bisa dimulai setelah siswa mengumpulkan.
-        </Kosong>
+        <Kosong v-if="jawaban.length === 0" class="mt-4" judul="Belum ada jawaban" ikon="paket" />
 
         <Kosong v-else-if="selesai" class="mt-4" judul="Semua jawaban soal ini sudah dinilai" beres>
             Rata rata skornya {{ rataRata }} dari {{ soal.bobot }}.

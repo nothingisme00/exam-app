@@ -168,15 +168,29 @@ class KoreksiEsaiTest extends TestCase
             ->assertNotFound();
     }
 
+    // Siswa baru melihat nilainya kalau operator menyalakan Siswa boleh melihat
+    // nilai di aturan paket, sesuai PRD 7.3.
     public function test_nilai_dirilis_lalu_siswa_bisa_melihatnya(): void
     {
+        $this->paket->update(['tampilkan_nilai' => true]);
         Jawaban::where('soal_id', $this->esai->id)->update(['skor' => 5]);
         $this->actingAs($this->guru)->post('/guru/hasil/'.$this->paket->id.'/rilis');
 
         $this->assertTrue($this->peserta->fresh()->dirilis);
 
         $this->actingAs($this->siswa)->get('/siswa')->assertInertia(
-            fn (AssertableInertia $halaman) => $halaman->where('ujian.0.dirilis', true)
+            fn (AssertableInertia $halaman) => $halaman->where('ujian.0.nilai_terlihat', true)
+        );
+    }
+
+    // Konfirmasi Rilis dulu selalu menulis siswa langsung bisa melihat nilainya,
+    // padahal itu hanya benar kalau operator mengizinkan.
+    public function test_daftar_hasil_menyebut_apakah_siswa_boleh_melihat_nilai(): void
+    {
+        $this->paket->update(['tampilkan_nilai' => false]);
+
+        $this->actingAs($this->guru)->get('/guru/hasil')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('paket.0.tampilkan_nilai', false)
         );
     }
 
