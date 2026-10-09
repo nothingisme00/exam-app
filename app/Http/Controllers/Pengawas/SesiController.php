@@ -30,6 +30,10 @@ class SesiController extends Controller
     // Operator melihat semua ruang yang ujian hari ini beserta angka keadaan
     // tiap ruang, supaya tidak perlu membuka papan pantau satu per satu.
     // Guru dan pengawas hanya melihat sesi yang dia awasi.
+    //
+    // Pengawas dari link tidak melihat ruang yang sudah ditutup, karena papan
+    // pantaunya sudah tertutup untuknya dan dulu tombolnya berujung halaman
+    // tidak diizinkan.
     public function index(Request $request): Response
     {
         $orang = $request->user();
@@ -41,6 +45,7 @@ class SesiController extends Controller
                 fn ($isi) => $isi->whereDate('jadwal_mulai', today()),
                 fn ($isi) => $isi->where('pengawas_id', $orang->id)->whereDate('jadwal_mulai', '>=', now()->subDay()),
             )
+            ->when($orang->peran === Peran::Pengawas, fn ($isi) => $isi->where('status', '!=', 'ditutup'))
             ->withCount('peserta')
             ->orderBy('jadwal_mulai')
             ->get();
@@ -93,8 +98,10 @@ class SesiController extends Controller
                     'id' => $satu->id,
                     'nama' => $satu->ruangan.' · '.$satu->jadwal_mulai->format('H:i'),
                 ]),
+            // NISN ikut, karena kotak cari di layar ini menyaring lewat NISN.
             'peserta' => KeadaanPeserta::daftar(
-                PesertaUjian::whereIn('sesi_id', (clone $sesiHariIni)->select('id'))
+                PesertaUjian::whereIn('sesi_id', (clone $sesiHariIni)->select('id')),
+                denganNisn: true,
             ),
             // Dari tombol Lihat di pita siswa tidak hadir di beranda.
             'hanyaTidakHadir' => $request->boolean('tidak-hadir'),

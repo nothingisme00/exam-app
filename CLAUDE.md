@@ -1591,7 +1591,8 @@ Hal lain yang gampang rusak:
 
 1. ~~Hak guru tidak dibatasi tahun ajaran.~~ Tertutup 3 Oktober 2026, karena
    hak guru sekarang hanya atas paket buatannya sendiri.
-2. Operator bisa mereset kata sandi operator lain di sekolah yang sama.
+2. Operator bisa mereset kata sandi operator lain di sekolah yang sama, dan
+   mematikan akunnya, termasuk akunnya sendiri.
 3. Halaman `/masuk` menampilkan daftar semua sekolah pelanggan.
 4. Superadmin belum memakai verifikasi dua langkah.
 5. Kalau kelak memakai Cloudflare, wajib menyetel trusted proxies. Tanpa itu
@@ -2712,3 +2713,30 @@ jaringan mati. Hal yang gampang rusak:
 
 Tesnya di `tests/js/mesin.test.js` bagian perangkat yang dipakai bergantian,
 `MulaiUjianTest`, dan `BerandaSiswaTest`.
+
+**6. Perbaikan kecil.**
+
+1. **Papan pantau tidak mengirim NISN.** `KeadaanPeserta::daftar` hanya
+   menyertakan `nomor_induk` kalau diminta `denganNisn`, dan yang memintanya
+   hanya `SesiController::hariIni` untuk kotak cari Semua siswa hari ini. HP
+   pengawas dari link bisa milik orang luar sekolah.
+2. **Beranda pengawas dari link tidak menampilkan ruang yang ditutup,** karena
+   papan pantaunya sudah tertutup untuknya. Guru dan operator tidak berubah.
+3. **Keluarkan soal memastikan soalnya milik paket itu,** 404 kalau bukan.
+   Dulu soal yatim sekolah lain bisa terhapus lewat paket draf sendiri.
+4. **`IsolasiSekolahTest` hanya menerima 403 dan 404.** Dulu pengalihan
+   dengan kesalahan isian ikut dianggap ditolak, jadi controller baru yang
+   memeriksa isian sebelum memeriksa sekolah lolos dari jaring. Saat
+   diperketat semua alamat sudah lulus, artinya semuanya memeriksa sekolah di
+   baris pertama. Pertahankan begitu.
+
+Tesnya di `PengawasTest`, `HariIniTest`, `LinkPengawasTest`, `SoalYatimTest`,
+dan `IsolasiSekolahTest`.
+
+**Catatan desain yang tidak diubah, perlu keputusan pemilik produk:**
+superadmin bisa membuat akun operator dan mengganti kata sandi operator di
+sekolah manapun lewat `Superadmin\SekolahController`, lalu masuk sebagai
+operator. Itu jalan tidak langsung ke soal dan nilai, walaupun tercatat di
+Jejak. Aturan "superadmin tidak punya jalan apapun ke soal, jawaban, atau
+nilai" hanya berlaku di tingkat alamat. Jangan dipersempit tanpa bertanya,
+karena operator yang lupa kata sandi tidak punya penolong lain.

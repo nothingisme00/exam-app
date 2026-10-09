@@ -290,6 +290,19 @@ class LinkPengawasTest extends TestCase
         $this->assertNotNull($this->sesi->fresh()->kunci_pengawas);
     }
 
+    // Papan pantau ruang yang ditutup sudah tertutup untuk pengawas dari link,
+    // jadi berandanya tidak menawarkan ruang itu. Dulu tombolnya berujung
+    // halaman tidak diizinkan. Audit 9 Oktober 2026.
+    public function test_beranda_pengawas_dari_link_tidak_menampilkan_ruang_yang_ditutup(): void
+    {
+        $this->klaim($this->pasangLink(), 'Pak Andi');
+        $this->sesi->forceFill(['status' => 'ditutup', 'token' => null])->save();
+
+        $this->get('/pengawas')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->has('sesi', 0)
+        );
+    }
+
     public function test_beranda_pengawas_lewat_link_menuju_pengawasan(): void
     {
         $this->klaim($this->pasangLink(), 'Pak Andi');

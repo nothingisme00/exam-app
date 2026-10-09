@@ -140,6 +140,18 @@ class PengawasTest extends TestCase
             ->assertForbidden();
     }
 
+    // NISN hanya dipakai pencarian Semua siswa hari ini milik operator. Papan
+    // pantau tidak lagi mengirimnya ke HP pengawas, yang bisa orang luar
+    // sekolah. Audit 9 Oktober 2026.
+    public function test_papan_pantau_tidak_mengirim_nisn(): void
+    {
+        $this->actingAs($this->guru)
+            ->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')
+            ->assertOk()
+            ->assertJsonPath('peserta.0.nama', 'Siti Rahma')
+            ->assertJsonMissingPath('peserta.0.nomor_induk');
+    }
+
     public function test_izinkan_masuk_ulang_mengosongkan_token_sesi(): void
     {
         $token = $this->mulaiUjian()['token_sesi'];

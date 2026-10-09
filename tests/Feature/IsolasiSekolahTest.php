@@ -146,8 +146,10 @@ class IsolasiSekolahTest extends TestCase
         ]);
     }
 
-    // Ditolak berarti 403 atau 404. Pengalihan hanya boleh kalau membawa
-    // kesalahan isian, dan isi database sekolah korban tidak boleh berubah.
+    // Ditolak berarti 403 atau 404, dan isi database sekolah korban tidak boleh
+    // berubah. Dulu pengalihan dengan kesalahan isian ikut dianggap ditolak,
+    // jadi controller baru yang memeriksa isian sebelum memeriksa sekolah
+    // lolos dari jaring ini. Audit 9 Oktober 2026.
     private function tembak(Pengguna $penyerang, array $alamat): void
     {
         $sebelum = $this->potret();
@@ -155,10 +157,11 @@ class IsolasiSekolahTest extends TestCase
         foreach ($alamat as [$cara, $tujuan]) {
             $balasan = $this->actingAs($penyerang)->{$cara}($tujuan);
 
-            $ditolak = in_array($balasan->status(), [403, 404], true)
-                || ($balasan->isRedirect() && session()->has('errors'));
-
-            $this->assertTrue($ditolak, strtoupper($cara).' '.$tujuan.' tidak ditolak, balasannya '.$balasan->status().'.');
+            $this->assertContains(
+                $balasan->status(),
+                [403, 404],
+                strtoupper($cara).' '.$tujuan.' tidak ditolak, balasannya '.$balasan->status().'.',
+            );
         }
 
         $this->assertSame($sebelum, $this->potret(), 'Ada data sekolah lain yang berubah.');

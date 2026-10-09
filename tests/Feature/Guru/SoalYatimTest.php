@@ -42,6 +42,18 @@ class SoalYatimTest extends TestCase
         $this->assertSame(0, PilihanSoal::where('soal_id', $soal->id)->count());
     }
 
+    // Nomor soal di alamat dulu tidak dicocokkan dengan paketnya, jadi guru bisa
+    // menghapus soal yatim milik sekolah lain lewat paket drafnya sendiri.
+    // Audit 9 Oktober 2026.
+    public function test_soal_yang_bukan_milik_paket_ini_ditolak(): void
+    {
+        $soal = $this->isiBankSoal(1, 'Aljabar')[0];
+
+        $this->keluarkan($soal)->assertNotFound();
+
+        $this->assertNotNull(Soal::find($soal->id));
+    }
+
     public function test_soal_yang_masih_dipakai_paket_lain_dibiarkan(): void
     {
         $soal = $this->isiBankSoal(1, 'Aljabar')[0];

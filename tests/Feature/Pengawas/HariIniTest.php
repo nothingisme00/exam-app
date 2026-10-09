@@ -72,6 +72,8 @@ class HariIniTest extends TestCase
                 ->where('sesi.1.id', $ruang7->id)
                 ->has('peserta', 2)
                 ->where('peserta.0.nama', 'Andi Saputra')
+                // Dipakai kotak cari di layar ini. Papan pantau tidak membawanya.
+                ->has('peserta.0.nomor_induk')
                 ->where('peserta.0.ruangan', 'Ruang 7')
                 ->where('peserta.0.sesi_dibuka', false)
                 ->where('peserta.1.nama', 'Siti Rahma')

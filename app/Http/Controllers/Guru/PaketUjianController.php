@@ -282,6 +282,10 @@ class PaketUjianController extends Controller
             return $tolak;
         }
 
+        // Dulu tidak dicocokkan, jadi soal yatim milik sekolah lain bisa
+        // terhapus lewat paket draf sendiri. Audit 9 Oktober 2026.
+        abort_unless($paket->soal()->whereKey($soal->id)->exists(), 404);
+
         // Satu transaksi, kalau tidak soal yang sudah lepas dari paket tetapi
         // gagal terhapus jadi yatim yang tidak terlihat layar manapun.
         DB::transaction(function () use ($paket, $soal) {
