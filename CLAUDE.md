@@ -1763,3 +1763,42 @@ Tesnya di `tests/Feature/BuangJawabanLamaTest.php`,
 `tests/Feature/Superadmin/HapusSekolahTest.php`, `BersihkanGambarTest`,
 `GambarSoalTest`, `BankSoalTest`, `SoalCeritaTest`, `SinkronUjianTest`, dan
 `PemakaianTest`.
+
+## Perubahan 9 Oktober 2026: papan pantau pengawas
+
+Pemilik produk minta papan pantau lebih mudah dipakai di HP. Di layar 360
+piksel siswa pertama dulu baru muncul sekitar 570 piksel dari atas: token
+mono terpotong, Cetak daftar hadir menebalkan bilah atas yang menempel, pil
+penyaring terlipat empat baris, dan tiap baris punya susunan tombol berbeda.
+PRD 11.4 sudah diperbarui.
+
+Isinya dari atas: kartu token dengan tombol Perbesar ke layar penuh dan
+tautan Cetak daftar hadir, empat angka keadaan yang sekaligus penyaring,
+lalu daftar siswa. Mulai 1280 piksel token, penyaring, dan Tutup sesi
+menempel di kolom kiri. Halaman ini tidak lagi memakai celah `aksi`.
+
+Hal yang gampang rusak:
+
+1. **Token memakai Inter `tabular-nums`, bukan `font-mono`.** Mono
+   `text-6xl` selebar 330 piksel, dan angka terakhirnya terpotong di HP.
+2. **Pembungkus kolom kiri bernilai `contents` di bawah `xl`,** supaya
+   `order` menaruh Tutup sesi di paling bawah halaman HP tanpa digambar dua
+   kali.
+3. **Susunan `BarisPeserta.vue` diukur dari lebar barisnya lewat
+   `@container`, bukan lebar layar.** Papan pantau menaruh daftar di kolom
+   kanan, sedangkan Cari peserta dan Semua siswa hari ini selebar halaman.
+   Mulai baris 768 piksel (`@3xl`) keempat bagiannya berjajar seperti tabel.
+   Chrome lama tanpa container query tetap mendapat susunan HP.
+4. **Tindakan langsung di baris hanya dua,** Izinkan masuk ulang untuk
+   Terputus dan Tandai hadir untuk Tidak hadir. Baris lain seluruhnya satu
+   tombol yang membuka lembar Bantu. Jangan menaruh tombol kecil di samping
+   nama lagi, dulu itu menghimpit nama jadi dua baris di HP.
+5. **Lembar Bantu memakai `KartuPopup` dengan prop `lembar`,** yang menempel
+   di bawah layar HP dan kembali ke tengah mulai 640 piksel. Tombolnya
+   menutup lembar dulu sebelum `tanya`, supaya tidak ada dua kartu bertumpuk.
+6. **Tambahan menit buka kembali berupa pil 5, 10, 15, dan 30,** dibatasi
+   `batasTambahanMenit`. Kalau batasnya bukan salah satu angka itu, batasnya
+   ikut jadi pil.
+7. **`diam_menit` hanya terisi untuk siswa yang terputus,** dibaca dari kabar
+   terakhir yang sama dengan penentu keadaan terputus di `KeadaanPeserta`.
+   Tesnya di `PengawasTest`.

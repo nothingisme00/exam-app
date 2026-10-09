@@ -1,8 +1,10 @@
 <script setup>
-import { Link, router } from '@inertiajs/vue3'
+import { router } from '@inertiajs/vue3'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import BarisPeserta, { KEADAAN } from '../../Komponen/BarisPeserta.vue'
+import Ikon from '../../Komponen/Ikon.vue'
 import Kosong from '../../Komponen/Kosong.vue'
+import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { segarBerkala } from '../../segar.js'
 import { tanya } from '../../tanya.js'
@@ -27,6 +29,32 @@ const sedangMembuka = ref(false)
 
 const perluDaftarHadir = computed(() => ! token.value && props.sesi.status === 'terjadwal')
 const jumlahHadir = computed(() => peserta.value.filter((satu) => ! tidakHadir.value.includes(satu.id)).length)
+
+const jadwal = computed(() => props.sesi.mulai + ' sampai ' + props.sesi.selesai)
+const alamatCetak = computed(() => '/pengawas/sesi/' + props.sesi.id + '/daftar-hadir')
+
+// Angka ringkasan sekaligus penyaring, supaya pengawas langsung sampai ke
+// siswa yang terputus tanpa menyisir seluruh daftar. Ketuk lagi untuk
+// kembali ke semua.
+const saring = ref(null)
+const tampil = computed(() => (saring.value
+    ? peserta.value.filter((orang) => orang.keadaan === saring.value)
+    : peserta.value))
+
+function kelasSaring(nama) {
+    if (saring.value === nama) {
+        return 'border-merek-700 bg-merek-50 text-merek-800 ring-1 ring-merek-700 ring-inset'
+    }
+
+    // Terputus berwarna begitu ada isinya, karena itulah yang dicari pengawas
+    // setiap kali melirik papan.
+    return nama === 'terputus' && ringkasan.value.terputus > 0
+        ? 'border-red-200 bg-red-50 text-red-800 hover:border-red-300'
+        : 'border-slate-200 bg-white hover:border-merek-200'
+}
+
+// Token layar penuh untuk disalin ke papan tulis dari depan kelas.
+const layarToken = ref(null)
 
 let hentikan = null
 
@@ -90,102 +118,195 @@ onUnmounted(() => hentikan?.())
 </script>
 
 <template>
-    <Utama
-        :judul="sesi.nama"
-        :keterangan="sesi.ruangan + ' · ' + sesi.mulai + ' sampai ' + sesi.selesai"
-        lebar="max-w-4xl"
-    >
-        <template #aksi>
-            <!-- Tautan biasa, karena tujuannya halaman cetak di luar Inertia. -->
-            <a
-                :href="'/pengawas/sesi/' + sesi.id + '/daftar-hadir'"
-                target="_blank"
-                class="tombol tombol-sekunder tombol-kecil"
-            >
-                Cetak daftar hadir
-            </a>
-            <Link href="/pengawas" class="tombol tombol-sekunder tombol-kecil">Kembali</Link>
-        </template>
+    <!-- Tanpa celah aksi. Pengawas dari link tidak punya menu, jadi di HP
+         celah itu tetap di bilah atas yang menempel dan dulu membuatnya
+         setinggi 140 piksel. Cetak daftar hadir pindah ke kartu token. -->
+    <Utama :judul="sesi.nama" :keterangan="sesi.ruangan + ' · ' + jadwal" lebar="max-w-7xl">
+        <p
+            v-if="catatanGagal"
+            class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-base text-amber-900"
+        >
+            {{ catatanGagal }}
+        </p>
 
-        <div v-if="token" class="kartu text-center">
-            <p class="text-base text-slate-600">Tulis token ini di papan tulis</p>
-            <p class="mt-1 font-mono text-6xl font-bold tracking-widest tabular-nums">{{ token }}</p>
-            <p class="mt-2 text-base text-slate-600">
-                Token berlaku untuk seluruh ruangan dan tidak tercetak di kartu siswa.
-            </p>
-        </div>
+        <div v-if="perluDaftarHadir" class="mx-auto max-w-2xl">
+            <section class="kartu" aria-labelledby="judul-hadir">
+                <h2 id="judul-hadir" class="judul-kelompok">Daftar hadir</h2>
+                <p class="mt-1 text-base text-slate-600">
+                    Hapus centang siswa yang tidak ada di ruangan. Token terbit sesudah ini.
+                </p>
 
-        <div v-else-if="perluDaftarHadir" class="kartu">
-            <h2 class="text-lg font-semibold">Daftar hadir</h2>
-            <p class="mt-1 text-base text-slate-600">
-                Hapus centang siswa yang tidak ada di ruangan. Token terbit sesudah ini.
-            </p>
+                <div class="mt-4 grid grid-cols-2 gap-2">
+                    <div class="rounded-xl bg-merek-50 px-4 py-2.5">
+                        <p class="angka-besar">{{ jumlahHadir }}</p>
+                        <p class="text-sm font-semibold text-merek-800">hadir</p>
+                    </div>
+                    <div class="rounded-xl bg-slate-100 px-4 py-2.5">
+                        <p class="text-2xl font-bold text-slate-700 tabular-nums">{{ peserta.length - jumlahHadir }}</p>
+                        <p class="text-sm font-semibold text-slate-700">tidak hadir</p>
+                    </div>
+                </div>
+
+                <div class="meta mt-3">
+                    <span>{{ sesi.ruangan }}</span>
+                    <span>{{ jadwal }}</span>
+                </div>
+
+                <!-- Tautan biasa, karena tujuannya halaman cetak di luar Inertia. -->
+                <a :href="alamatCetak" target="_blank" class="tautan mt-1 gap-2">
+                    <Ikon nama="cetak" kelas="h-5 w-5" />
+                    Cetak daftar hadir
+                </a>
+            </section>
 
             <p v-if="memuat" class="mt-4 text-base text-slate-600">Sedang mengambil daftar peserta.</p>
 
-            <ul v-else class="mt-4 space-y-1">
+            <ul v-else class="daftar mt-4">
                 <li v-for="orang in peserta" :key="orang.id">
-                    <label class="flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-2">
+                    <label
+                        class="flex min-h-14 cursor-pointer items-center gap-3 px-4 py-2"
+                        :class="{ 'bg-slate-50 text-slate-600': tidakHadir.includes(orang.id) }"
+                    >
                         <input
                             type="checkbox"
-                            class="h-5 w-5"
+                            class="h-6 w-6 shrink-0 accent-merek-700"
                             :checked="! tidakHadir.includes(orang.id)"
                             @change="alih(orang.id)"
                         >
-                        <span class="grow text-base">{{ orang.nama }}</span>
-                        <span class="text-base text-slate-600">{{ orang.identitas }}</span>
+                        <span class="min-w-0 grow truncate text-base font-medium">{{ orang.nama }}</span>
+                        <Lencana v-if="tidakHadir.includes(orang.id)">Tidak hadir</Lencana>
+                        <span v-else class="shrink-0 text-sm text-slate-600">{{ orang.identitas }}</span>
                     </label>
                 </li>
             </ul>
+        </div>
 
+        <!-- Di HP semuanya satu kolom dengan Tutup sesi paling bawah. Mulai
+             1280 piksel token, penyaring, dan Tutup sesi menempel di kolom
+             kiri. Pembungkusnya contents di HP supaya urutan order berlaku
+             untuk Tutup sesi juga, tanpa menggambarnya dua kali. -->
+        <div v-else class="flex flex-col gap-4 xl:grid xl:grid-cols-[18rem_minmax(0,1fr)] xl:items-start xl:gap-6">
+            <div class="contents xl:sticky xl:top-24 xl:flex xl:flex-col xl:gap-4">
+                <section v-if="token" class="kartu order-1" aria-labelledby="judul-token">
+                    <div class="flex items-center justify-between gap-3">
+                        <h2 id="judul-token" class="label-kecil">Token ruang</h2>
+                        <button type="button" class="tombol tombol-sekunder tombol-kecil px-3.5" @click="layarToken.showModal()">
+                            <Ikon nama="perbesar" kelas="h-5 w-5" />
+                            Perbesar
+                        </button>
+                    </div>
+
+                    <!-- Huruf Inter dengan angka sama lebar, bukan mono. Mono
+                         selebar 330 piksel dan angka terakhirnya terpotong di HP. -->
+                    <p class="mt-0.5 text-5xl font-bold tracking-[0.08em] tabular-nums">{{ token }}</p>
+
+                    <div class="meta mt-2">
+                        <span>{{ sesi.ruangan }}</span>
+                        <span>{{ jadwal }}</span>
+                        <span v-if="! memuat">{{ peserta.length }} siswa</span>
+                    </div>
+
+                    <div class="mt-3 border-t border-slate-100 pt-1">
+                        <a :href="alamatCetak" target="_blank" class="tautan gap-2">
+                            <Ikon nama="cetak" kelas="h-5 w-5" />
+                            Cetak daftar hadir
+                        </a>
+                    </div>
+                </section>
+
+                <Kosong v-else class="order-1" judul="Sesi sudah ditutup" ikon="sesi">
+                    <template #aksi>
+                        <a :href="alamatCetak" target="_blank" class="tautan gap-2">
+                            <Ikon nama="cetak" kelas="h-5 w-5" />
+                            Cetak daftar hadir
+                        </a>
+                    </template>
+                </Kosong>
+
+                <div
+                    role="group"
+                    aria-label="Saring menurut keadaan"
+                    class="order-2 grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-1"
+                >
+                    <button
+                        v-for="(kabar, nama) in KEADAAN"
+                        :key="nama"
+                        type="button"
+                        class="flex min-h-13 items-center justify-between gap-2 rounded-xl border px-3.5 text-left transition-colors duration-150 motion-reduce:transition-none"
+                        :class="kelasSaring(nama)"
+                        :aria-pressed="saring === nama"
+                        @click="saring = saring === nama ? null : nama"
+                    >
+                        <span class="text-base leading-tight font-medium">{{ kabar.kata }}</span>
+                        <span class="text-xl font-bold tabular-nums">{{ ringkasan[nama] }}</span>
+                    </button>
+                </div>
+
+                <div v-if="sesi.status === 'berjalan'" class="order-4 mt-4 xl:mt-0">
+                    <button type="button" class="tombol tombol-bahaya w-full" @click="tutupSesi">Tutup sesi</button>
+                </div>
+            </div>
+
+            <section class="order-3" aria-labelledby="judul-siswa">
+                <div class="flex min-h-11 items-center justify-between gap-3">
+                    <h2 id="judul-siswa" class="judul-kelompok">
+                        {{ saring ? KEADAAN[saring].kata : 'Semua siswa' }}
+                        <span class="font-medium text-slate-600 tabular-nums">{{ tampil.length }}</span>
+                    </h2>
+                    <button v-if="saring" type="button" class="tautan" @click="saring = null">Tampilkan semua</button>
+                </div>
+
+                <p v-if="memuat" class="mt-2 text-base text-slate-600">Sedang mengambil keadaan ruangan.</p>
+
+                <p v-else-if="tampil.length === 0" class="mt-2 text-base text-slate-600">
+                    {{ saring ? 'Tidak ada siswa ' + KEADAAN[saring].kata.toLowerCase() + '.' : 'Belum ada siswa di ruang ini.' }}
+                </p>
+
+                <ul v-else class="daftar mt-2">
+                    <BarisPeserta
+                        v-for="orang in tampil"
+                        :key="orang.id"
+                        :orang="orang"
+                        :alasan="alasanBukaKembali"
+                        :batas-menit="batasTambahanMenit"
+                        @berubah="segarkan"
+                    />
+                </ul>
+            </section>
+        </div>
+
+        <dialog
+            v-if="token"
+            ref="layarToken"
+            class="m-0 h-full max-h-none w-full max-w-none bg-white p-0"
+            aria-labelledby="judul-token-penuh"
+        >
+            <div class="flex h-full flex-col px-4 py-6 sm:px-6">
+                <div class="flex grow flex-col items-center justify-center text-center">
+                    <h2 id="judul-token-penuh" class="text-lg font-semibold text-slate-600">Token {{ sesi.ruangan }}</h2>
+                    <p class="mt-4 flex flex-wrap justify-center gap-x-[0.4em] gap-y-2 text-[7.5rem] leading-none font-bold tracking-[0.04em] tabular-nums sm:text-[10rem]">
+                        <span class="sr-only">{{ token }}</span>
+                        <span aria-hidden="true">{{ token.slice(0, 3) }}</span>
+                        <span aria-hidden="true">{{ token.slice(3) }}</span>
+                    </p>
+                    <p class="mt-6 text-base text-slate-600">Berlaku untuk seluruh ruangan sampai {{ sesi.selesai }}</p>
+                </div>
+
+                <button type="button" class="tombol tombol-sekunder w-full sm:mx-auto sm:w-auto" @click="layarToken.close()">
+                    Kembali ke papan pantau
+                </button>
+            </div>
+        </dialog>
+
+        <template v-if="perluDaftarHadir" #kaki>
             <button
                 type="button"
-                class="tombol tombol-utama mt-4 w-full sm:w-auto"
+                class="tombol tombol-utama w-full sm:w-auto"
                 :disabled="memuat || sedangMembuka"
                 @click="bukaSesi"
             >
                 Buka sesi · {{ jumlahHadir }} dari {{ peserta.length }} hadir
             </button>
-        </div>
-
-        <Kosong v-else judul="Sesi sudah ditutup" ikon="sesi" />
-
-        <p
-            v-if="catatanGagal"
-            class="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-base text-amber-900"
-        >
-            {{ catatanGagal }}
-        </p>
-
-        <!-- Selama daftar hadir tampil, nama siswa sudah ada di sana. -->
-        <template v-if="! perluDaftarHadir">
-            <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div
-                    v-for="(kabar, nama) in KEADAAN"
-                    :key="nama"
-                    class="rounded-xl border border-slate-200 bg-white p-4 text-center"
-                >
-                    <p class="text-2xl font-semibold tabular-nums">{{ ringkasan[nama] }}</p>
-                    <p class="text-base text-slate-600">{{ kabar.kata }}</p>
-                </div>
-            </div>
-
-            <p v-if="memuat" class="mt-4 text-base text-slate-600">Sedang mengambil keadaan ruangan.</p>
-
-            <ul v-else class="daftar mt-4">
-                <BarisPeserta
-                    v-for="orang in peserta"
-                    :key="orang.id"
-                    :orang="orang"
-                    :alasan="alasanBukaKembali"
-                    :batas-menit="batasTambahanMenit"
-                    @berubah="segarkan"
-                />
-            </ul>
         </template>
-
-        <div v-if="sesi.status === 'berjalan'" class="mt-4">
-            <button type="button" class="tombol tombol-bahaya" @click="tutupSesi">Tutup sesi</button>
-        </div>
     </Utama>
 </template>

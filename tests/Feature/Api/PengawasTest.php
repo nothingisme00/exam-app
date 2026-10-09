@@ -71,7 +71,18 @@ class PengawasTest extends TestCase
         $this->actingAs($this->guru)
             ->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')
             ->assertJsonPath('peserta.0.keadaan', 'terputus')
+            ->assertJsonPath('peserta.0.diam_menit', 3)
             ->assertJsonPath('ringkasan.terputus', 1);
+    }
+
+    public function test_menit_diam_hanya_untuk_yang_terputus(): void
+    {
+        $this->mulaiUjian();
+
+        $this->actingAs($this->guru)
+            ->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')
+            ->assertJsonPath('peserta.0.keadaan', 'mengerjakan')
+            ->assertJsonPath('peserta.0.diam_menit', null);
     }
 
     public function test_yang_bermasalah_naik_ke_atas_lalu_urut_nama(): void

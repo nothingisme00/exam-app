@@ -40,7 +40,12 @@ class KeadaanPeserta
                 'identitas' => $satu->siswa->identitas,
                 'nomor_induk' => $satu->siswa->nomor_induk,
                 'paket' => $satu->paket->nama,
-                'keadaan' => self::keadaan($satu, $batas),
+                'keadaan' => $keadaan = self::keadaan($satu, $batas),
+                // Berapa lama HP siswa yang terputus tidak berkabar, supaya
+                // pengawas bisa membedakan kedipan jaringan dari HP yang mati.
+                'diam_menit' => $keadaan === 'terputus'
+                    ? (int) floor(self::kabarTerakhir($satu)->diffInMinutes(now()))
+                    : null,
                 'hadir' => $satu->hadir,
                 // Sebelum sesi dibuka daftar hadirnya belum diisi, jadi belum
                 // ada yang bisa disebut tidak hadir.
@@ -101,8 +106,13 @@ class KeadaanPeserta
             return 'belum_masuk';
         }
 
-        $kabarTerakhir = $peserta->terakhir_sinkron ?? $peserta->mulai_pada;
+        $kabarTerakhir = self::kabarTerakhir($peserta);
 
         return $kabarTerakhir !== null && $kabarTerakhir->lt($batas) ? 'terputus' : 'mengerjakan';
+    }
+
+    private static function kabarTerakhir(PesertaUjian $peserta): ?Carbon
+    {
+        return $peserta->terakhir_sinkron ?? $peserta->mulai_pada;
     }
 }

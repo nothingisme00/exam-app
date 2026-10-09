@@ -104,6 +104,30 @@ const BENTUK = {
 
     panah: ['M9 5.5l6.5 6.5L9 18.5'],
 
+    kembali: ['M15 5.5L8.5 12l6.5 6.5'],
+
+    tutup: ['M6 6l12 12', 'M18 6L6 18'],
+
+    // Tiga titik untuk tindakan yang jarang dipakai. Lingkaran kecil, bukan
+    // titik nol panjang, supaya tetap terlihat di layar HP yang redup.
+    lainnya: [
+        'M4 12a1 1 0 102 0 1 1 0 10-2 0',
+        'M11 12a1 1 0 102 0 1 1 0 10-2 0',
+        'M18 12a1 1 0 102 0 1 1 0 10-2 0',
+    ],
+
+    perbesar: ['M15 3.5h5.5V9', 'M9 20.5H3.5V15', 'M20.5 3.5L14 10', 'M3.5 20.5L10 14'],
+
+    cetak: ['M6.5 9V3.5h11V9', 'M6.5 17.5h-3V9h17v8.5h-3', 'M6.5 14h11v6.5h-11z'],
+
+    ponsel: ['M7 2.5h10v19H7z', 'M11 18h2'],
+
+    kumpulkan: ['M12 3.5v10.5', 'M7.5 9.5L12 14l4.5-4.5', 'M4 15v5h16v-5'],
+
+    ulang: ['M4 12a8 8 0 102.4-5.7L4 8.5', 'M4 4v4.5h4.5'],
+
+    peringatan: ['M12 3.5L2.5 20h19z', 'M12 10v4.5', 'M12 17.5h.01'],
+
     kosong: ['M3.5 13.5h5l1.5 2.5h4l1.5-2.5h5', 'M5.5 5h13l2 8.5V19h-17v-5.5z'],
 
     kartu: [
