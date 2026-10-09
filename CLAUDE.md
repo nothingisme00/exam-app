@@ -2557,6 +2557,13 @@ Hal yang gampang rusak:
    sesi sampai memuat ulang.
 6. **Prop `bisaBukaLagi` tidak membaca status sesi,** hanya perannya, karena
    ruangnya bisa ditutup orang lain selagi halaman operator terbuka.
+7. **Pengawas dari link yang menekan Tutup sesi diantar ke halaman linknya,**
+   yang menulis Sesi ini sudah selesai, di `SesiController::tutup`. Dulu ia
+   dikembalikan ke papan pantau yang sudah tertutup untuknya dan jatuh ke
+   halaman 403. Kalau operator membuka lagi ruangnya, link yang sama
+   membawanya kembali. `tutupSesi` di `PapanPantau.vue` sengaja tanpa
+   `onSuccess: segarkan`, karena penyegaran itu masih jalan sesudah halamannya
+   berganti dan melempar 403 ke konsol.
 
 Sesudah jam selesai ruang, Buka lagi hanya menolong siswa yang sudah pernah
 mulai, karena `PesertaUjianAktif` tetap menahan yang belum mulai. Untuk mereka

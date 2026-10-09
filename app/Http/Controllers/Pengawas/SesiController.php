@@ -286,9 +286,19 @@ class SesiController extends Controller
 
     public function tutup(Request $request, SesiUjian $sesi): RedirectResponse
     {
-        abort_unless(WewenangPengawas::bolehMemantau($request->user(), $sesi), 403);
+        $orang = $request->user();
+
+        abort_unless(WewenangPengawas::bolehMemantau($orang, $sesi), 403);
 
         $tertahan = TutupSesi::tutup($sesi);
+
+        // Pengawas dari link kehilangan papan pantau begitu ruangnya ditutup,
+        // jadi diantar ke halaman linknya yang menulis sesi sudah selesai.
+        // Kalau operator membuka lagi ruangnya, link yang sama membawanya
+        // kembali.
+        if ($orang->peran === Peran::Pengawas) {
+            return redirect('/pengawas/masuk/'.$sesi->kunci_pengawas);
+        }
 
         return back()->with('berhasil', $tertahan->isEmpty()
             ? 'Sesi ditutup. Token sudah tidak berlaku.'

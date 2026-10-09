@@ -126,7 +126,7 @@ async function tutupSesi() {
     // Siswa yang waktunya habis dan ikut dikumpulkan sudah disebut pesan
     // hijau sesudahnya, jadi tidak diulang di sini.
     if (await tanya('Tutup sesi ini? Siswa tidak bisa masuk lagi.', { tombol: 'Tutup sesi', bahaya: true })) {
-        router.post('/pengawas/sesi/' + props.sesi.id + '/tutup', {}, { onSuccess: segarkan })
+        router.post('/pengawas/sesi/' + props.sesi.id + '/tutup')
     }
 }
 
