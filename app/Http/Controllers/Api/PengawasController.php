@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Jawaban;
 use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
+use App\Support\BukaRuang;
 use App\Support\CatatanAudit;
 use App\Support\KeadaanPeserta;
 use App\Support\KumpulkanPeserta;
@@ -132,7 +133,13 @@ class PengawasController extends Controller
             return response()->json(['message' => 'Siswa ini masih mengerjakan.'], 422);
         }
 
-        DB::transaction(function () use ($request, $peserta, $isian, $menit) {
+        // Ruang yang sudah ditutup ikut dibuka lagi, keputusan pemilik produk 9
+        // Oktober 2026. Tanpa itu siswanya tidak bisa masuk, dan tertahan tanpa
+        // nilai kalau operator lupa menekan Buka lagi. Hanya operator yang
+        // sampai ke sini untuk ruang yang ditutup, lewat WewenangPengawas.
+        $bukaRuang = $peserta->sesi->status === 'ditutup';
+
+        DB::transaction(function () use ($request, $peserta, $isian, $menit, $bukaRuang) {
             $lama = $peserta->waktu_selesai;
 
             $peserta->bukaKembali()->create([
@@ -193,12 +200,19 @@ class PengawasController extends Controller
                     'waktu_selesai_lama' => $lama?->toIso8601String(),
                 ],
             );
+
+            if ($bukaRuang) {
+                BukaRuang::buka($peserta->sesi);
+            }
         });
 
         return response()->json([
             'status' => $peserta->status,
             'waktu_selesai' => $peserta->waktu_selesai->toIso8601String(),
             'jumlah_buka_kembali' => $peserta->jumlah_buka_kembali,
+            // Disebutkan operator ke siswanya, karena layar Cari peserta tidak
+            // menampilkan token ruang.
+            'token' => $bukaRuang ? $peserta->sesi->refresh()->token : null,
         ]);
     }
 

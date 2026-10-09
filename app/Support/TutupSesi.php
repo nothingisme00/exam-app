@@ -5,6 +5,8 @@ namespace App\Support;
 use App\Http\Middleware\PesertaUjianAktif;
 use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
 
 // Satu pintu menutup sesi ujian, dipakai tombol Tutup sesi milik pengawas dan
@@ -23,16 +25,18 @@ class TutupSesi
     {
         $sesi->forceFill(['status' => 'ditutup', 'token' => null])->save();
 
-        // Siswa yang HP-nya mati saat waktunya habis tidak bisa mengumpulkan
-        // sendiri lagi, jadi tanpa ini dia tertahan tanpa nilai selamanya.
-        // Pengumpulnya sengaja kosong, karena ini persis yang akan dilakukan
-        // perangkatnya sendiri begitu waktunya habis.
-        return $sesi->peserta()
-            ->where('status', 'mengerjakan')
-            ->where('waktu_selesai', '<', now()->subSeconds(PesertaUjianAktif::KELONGGARAN_DETIK))
-            ->with('paket')
-            ->get()
-            ->each(fn (PesertaUjian $satu) => KumpulkanPeserta::tutup($satu));
+        return self::kumpulkanYangLewat($sesi->peserta());
+    }
+
+    // Siswa yang masih punya sisa waktu saat ruangnya ditutup dibiarkan lanjut.
+    // Kalau ia tidak pernah kembali, misalnya HP-nya mati, penutup tiap jam
+    // tidak melihatnya lagi karena ruangnya sudah ditutup, dan dulu ia tertahan
+    // tanpa nilai selamanya. Audit 9 Oktober 2026.
+    public static function kumpulkanTertahanDiRuangTertutup(): Collection
+    {
+        return self::kumpulkanYangLewat(
+            PesertaUjian::whereHas('sesi', fn ($sesi) => $sesi->where('status', 'ditutup'))
+        );
     }
 
     // Akhir tugas, bukan jam selesai sesi, karena siswa yang dibuka kembali
@@ -41,5 +45,19 @@ class TutupSesi
     public static function sudahLewat(SesiUjian $sesi): bool
     {
         return now()->gt(WewenangPengawas::akhirTugas($sesi)->copy()->addMinutes(self::JEDA_MENIT));
+    }
+
+    // Siswa yang HP-nya mati saat waktunya habis tidak bisa mengumpulkan
+    // sendiri lagi, jadi tanpa ini dia tertahan tanpa nilai selamanya.
+    // Pengumpulnya sengaja kosong, karena ini persis yang akan dilakukan
+    // perangkatnya sendiri begitu waktunya habis.
+    private static function kumpulkanYangLewat(Builder|Relation $peserta): Collection
+    {
+        return $peserta
+            ->where('status', 'mengerjakan')
+            ->where('waktu_selesai', '<', now()->subSeconds(PesertaUjianAktif::KELONGGARAN_DETIK))
+            ->with('paket')
+            ->get()
+            ->each(fn (PesertaUjian $satu) => KumpulkanPeserta::tutup($satu));
     }
 }

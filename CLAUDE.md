@@ -2596,3 +2596,36 @@ yang gampang rusak:
    dimulai dan tidak menggambar Rekap nilai maupun Rilis nilai.
 
 Tesnya di `tests/Feature/PaketTerkunciTest.php`.
+
+**2. Siswa yang dibuka kembali di ruang tertutup tertahan tanpa nilai.**
+Tombol Buka kembali milik operator ada di Cari peserta dan Semua siswa hari
+ini, yang tidak punya tombol Buka lagi. Siswanya tidak bisa masuk karena
+ruangnya tertutup, dan penutup tiap jam hanya melihat ruang berjalan. Pemilik
+produk memilih **Buka kembali di ruang yang sudah ditutup ikut membuka lagi
+ruangnya**, dari dua pilihan, yang lain tetap dua tombol dengan pengingat.
+Hal yang gampang rusak:
+
+1. **Satu pintu membuka ruang, `App\Support\BukaRuang::buka`,** dipakai Buka
+   sesi, Buka lagi, dan Buka kembali. Sesinya dibaca ulang dengan
+   `lockForUpdate`, jadi operator dari kantor dan pengawas di ruang yang
+   menekan bersamaan tidak lagi menerbitkan dua token. Daftar hadir hanya
+   diisi kalau ruangnya `terjadwal`. Jangan menulis lagi pembuka ruang di
+   controller.
+2. **`Api\PengawasController::bukaKembali` membalas `token`** kalau ruangnya
+   ikut dibuka, dan `BarisPeserta.vue` menulisnya di baris siswa itu dengan
+   warna sekolah, bukan di `catatan` yang merah. Alamat API tetap tujuh.
+   Wewenangnya tidak berubah: untuk ruang yang ditutup hanya operator yang
+   sampai ke sana, lewat `WewenangPengawas::pengawasBolehBukaKembali`.
+3. **`TutupSesi::kumpulkanTertahanDiRuangTertutup`** dipanggil
+   `ujian:tutup-sesi-lewat` tiap jam, sesudah menutup sesi yang lewat. Ia
+   menutup celah lama: siswa yang masih punya waktu saat ruangnya ditutup
+   dibiarkan lanjut, dan kalau tidak pernah kembali dulu tertahan selamanya.
+   Aturan siapa yang dikumpulkan satu dengan `TutupSesi::tutup`, lewat
+   `kumpulkanYangLewat`.
+4. **Tutup sesi menolak ruang `terjadwal`.** Tombolnya hanya ada di ruang
+   berjalan, tapi kiriman langsung dulu menutup ruang tanpa daftar hadir,
+   lalu Buka lagi membuat semua siswanya tidak hadir. Ruang yang sudah
+   ditutup tetap boleh ditutup ulang, karena itu tidak merusak apapun.
+
+Tesnya di `tests/Feature/Api/PengawasTest.php`,
+`tests/Feature/TutupSesiLewatTest.php`, dan `BukaSesiTest`.

@@ -32,6 +32,9 @@ class TutupSesiLewat extends Command
 
         $siswa = $sesi->sum(fn (SesiUjian $satu) => TutupSesi::tutup($satu)->count());
 
+        // Sesudah menutup, supaya ruang yang baru saja ditutup ikut tersapu.
+        $siswa += TutupSesi::kumpulkanTertahanDiRuangTertutup()->count();
+
         $this->info($sesi->count().' sesi ditutup, '.$siswa.' siswa yang waktunya habis ikut dikumpulkan.');
 
         return self::SUCCESS;

@@ -305,6 +305,39 @@ class PengawasTest extends TestCase
         $this->assertSame('mengerjakan', $this->peserta->fresh()->status);
     }
 
+    // Keputusan pemilik produk 9 Oktober 2026: Buka kembali di ruang yang sudah
+    // ditutup ikut membuka lagi ruangnya. Dulu siswanya tidak bisa masuk karena
+    // ruangnya tertutup, dan tertahan tanpa nilai kalau operator lupa menekan
+    // Buka lagi di papan pantau.
+    public function test_buka_kembali_di_ruang_ditutup_ikut_membuka_ruangnya(): void
+    {
+        $this->mulaiUjian();
+        $this->peserta->forceFill(['status' => 'dikumpulkan', 'dikumpulkan_pada' => now()])->save();
+        $this->sesi->forceFill(['status' => 'ditutup', 'token' => null])->save();
+
+        $token = $this->bukaKembali($this->panitia)->assertOk()->json('token');
+
+        $this->sesi->refresh();
+        $this->assertSame('berjalan', $this->sesi->status);
+        $this->assertMatchesRegularExpression('/^\d{6}$/', $token);
+        $this->assertSame($this->sesi->token, $token);
+
+        // Siswanya masuk lagi lewat token baru itu dan melanjutkan.
+        $this->mulaiUjian($token);
+    }
+
+    public function test_buka_kembali_di_ruang_berjalan_tidak_menyentuh_token(): void
+    {
+        $this->mulaiUjian();
+        $this->peserta->forceFill(['status' => 'dikumpulkan', 'dikumpulkan_pada' => now()])->save();
+
+        $this->bukaKembali($this->panitia, ['alasan' => 'salah_tekan_kumpulkan'])
+            ->assertOk()
+            ->assertJson(['token' => null]);
+
+        $this->assertSame('482913', $this->sesi->fresh()->token);
+    }
+
     public function test_alasan_lainnya_wajib_disertai_catatan(): void
     {
         $this->mulaiUjian();
