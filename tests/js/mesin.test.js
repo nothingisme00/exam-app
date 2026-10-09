@@ -24,7 +24,7 @@ async function mesinBerjalan(opsi = {}) {
     const mesin = buatMesin(opsi)
 
     await mesin.mulai('482913')
-    await mesin.muatDariPerangkat()
+    await mesin.muatDariPerangkat(PAKET.siswa_id)
 
     return mesin
 }
@@ -310,7 +310,7 @@ describe('mesin ujian', () => {
         const mesin = buatMesin()
 
         await mesin.mulai('482913')
-        await mesin.muatDariPerangkat()
+        await mesin.muatDariPerangkat(PAKET.siswa_id)
 
         expect(mesin.keadaan.jawaban.get(101).pilihan_ids).toEqual([9011])
         expect(mesin.keadaan.jawaban.get(101).ragu).toBe(true)
@@ -335,7 +335,7 @@ describe('mesin ujian', () => {
         const lagi = buatMesin()
 
         await lagi.mulai('482913')
-        await lagi.muatDariPerangkat()
+        await lagi.muatDariPerangkat(PAKET.siswa_id)
 
         expect(lagi.keadaan.jawaban.get(102).teks).toBe('Ditulis saat jaringan mati.')
         expect(lagi.keadaan.tertunda).toBe(1)
@@ -357,7 +357,7 @@ describe('mesin ujian', () => {
         const lagi = buatMesin()
 
         await lagi.mulai('482913')
-        await lagi.muatDariPerangkat()
+        await lagi.muatDariPerangkat(PAKET.siswa_id)
 
         expect(lagi.keadaan.jawaban.get(101).pilihan_ids).toEqual([9012])
         expect(lagi.keadaan.tertunda).toBe(0)
@@ -448,7 +448,7 @@ describe('mesin ujian', () => {
         const lagi = buatMesin()
 
         await lagi.mulai('482913')
-        await lagi.muatDariPerangkat()
+        await lagi.muatDariPerangkat(PAKET.siswa_id)
 
         expect(lagi.keadaan.sesi.jumlah_keluar).toBe(3)
     })
@@ -459,9 +459,85 @@ describe('mesin ujian', () => {
         const mesin = buatMesin()
 
         await mesin.mulai('482913')
-        await mesin.muatDariPerangkat()
+        await mesin.muatDariPerangkat(PAKET.siswa_id)
         await mesin.catatKeluar()
 
         expect(mesin.keadaan.sesi.jumlah_keluar).toBe(5)
+    })
+})
+
+// PC lab dipakai bergantian antar sesi, sering dengan paket yang sama. Dulu
+// siswa sesudahnya bisa membuka soal dan jawaban siswa sebelumnya lewat kartu
+// Ada ujian yang belum selesai, karena halaman ujian memuat isi perangkat
+// tanpa memeriksa pemiliknya. Audit 9 Oktober 2026.
+describe('perangkat yang dipakai bergantian', () => {
+    beforeEach(async () => {
+        await siapkan()
+    })
+
+    it('mulai menyimpan pemilik paketnya', async () => {
+        await mesinBerjalan()
+
+        expect((await penyimpanan.bacaSesi()).siswa_id).toBe(PAKET.siswa_id)
+    })
+
+    it('data siswa lain dibuang saat halaman ujian dimuat', async () => {
+        const milikSiti = await mesinBerjalan()
+
+        jaringan.matikan()
+        await milikSiti.jawab(101, { pilihan_ids: [9011] })
+
+        const milikBudi = buatMesin()
+
+        await expect(milikBudi.muatDariPerangkat(32)).resolves.toBe(false)
+        expect(milikBudi.keadaan.soal).toEqual([])
+        expect(await penyimpanan.bacaSesi()).toBeNull()
+        expect(await penyimpanan.bacaSoal()).toEqual([])
+        expect(await penyimpanan.bacaJawaban()).toEqual([])
+    })
+
+    // Aturan 7 tetap berlaku: yang belum terkirim tidak dibuang, supaya mulai
+    // sesudah Buka kembali masih bisa menggabungkannya.
+    it('ujian yang berhenti membuang soal dan jawaban terkirim tapi menyimpan yang belum', async () => {
+        const mesin = await mesinBerjalan()
+
+        await mesin.jawab(101, { pilihan_ids: [9011] })
+        jaringan.aturBalasan('/api/ujian/sinkron', balasanSinkron([101]))
+        await mesin.sinkronSekarang()
+
+        jaringan.matikan()
+        await mesin.jawab(102, { teks: 'Belum sempat terkirim.' })
+        jaringan.hidupkan()
+
+        jaringan.aturBalasan('/api/ujian/sinkron', { kode: 'sudah_dikumpulkan' }, 422)
+        await mesin.sinkronSekarang()
+
+        expect(await penyimpanan.bacaSoal()).toEqual([])
+        expect((await penyimpanan.bacaSesi()).soal).toEqual([])
+        expect((await penyimpanan.bacaJawaban()).map((satu) => satu.soal_id)).toEqual([102])
+
+        // Lanjut di perangkat ini hanya lewat token, yang memuat ulang paketnya.
+        await expect(buatMesin().muatDariPerangkat(PAKET.siswa_id)).resolves.toBe(false)
+    })
+
+    // PC yang mati di tengah ujian tidak pernah menerima kode berhenti, jadi
+    // halaman masuk yang membuang soalnya begitu waktunya lewat.
+    it('halaman masuk membuang soal hanya kalau waktu ujiannya sudah lewat', async () => {
+        await mesinBerjalan()
+
+        await penyimpanan.buangSoalKalauLewat()
+
+        expect(await penyimpanan.bacaSoal()).toHaveLength(2)
+
+        vi.useFakeTimers({ toFake: ['Date'] })
+
+        try {
+            vi.setSystemTime(Date.now() + 2 * 60 * 60 * 1000)
+            await penyimpanan.buangSoalKalauLewat()
+        } finally {
+            vi.useRealTimers()
+        }
+
+        expect(await penyimpanan.bacaSoal()).toEqual([])
     })
 })

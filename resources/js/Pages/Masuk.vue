@@ -1,9 +1,10 @@
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useForm, usePage } from '@inertiajs/vue3'
 import Ikon from '../Komponen/Ikon.vue'
 import Isian from '../Komponen/Isian.vue'
 import Tamu from '../Layouts/Tamu.vue'
+import { buangSoalKalauLewat } from '../ujian/penyimpanan.js'
 
 // Daftar sekolah hanya dikirim server kalau memang ada lebih dari satu dan
 // orangnya tidak datang lewat alamat sekolahnya sendiri, misalnya /gim.
@@ -35,6 +36,13 @@ const isian = useForm({
     identitas: '',
     kata_sandi: '',
     sekolah_id: props.sekolahId ?? (props.sekolah.length > 0 ? props.sekolah[0].id : null),
+})
+
+// PC lab yang mati di tengah ujian tidak pernah membersihkan soal di
+// perangkatnya. Halaman masuk membuangnya begitu waktu ujiannya lewat, supaya
+// tidak terbaca siswa sesi berikutnya. Jawaban yang belum terkirim tetap ada.
+onMounted(() => {
+    buangSoalKalauLewat().catch(() => {})
 })
 
 function kirim() {

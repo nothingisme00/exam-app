@@ -89,6 +89,19 @@ class BerandaSiswaTest extends TestCase
         );
     }
 
+    // PC lab dipakai bergantian. Kedua halaman memeriksa data ujian di
+    // perangkat milik siapa sebelum menampilkannya, audit 9 Oktober 2026.
+    public function test_beranda_dan_layar_pengerjaan_tahu_siapa_yang_masuk(): void
+    {
+        $this->actingAs($this->siswa)->get('/siswa')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('siswaId', $this->siswa->id)
+        );
+
+        $this->actingAs($this->siswa)->get('/siswa/ujian')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('siswaId', $this->siswa->id)
+        );
+    }
+
     // PRD 7.3: operator yang menentukan apakah siswa boleh melihat nilai
     // sesudah dirilis. Dulu sakelarnya tidak dibaca di mana pun, jadi nilai
     // selalu tampil begitu dirilis. Angkanya tidak dikirim sama sekali, bukan

@@ -4,7 +4,7 @@ import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { buatMesin } from '../../ujian/mesin.js'
-import { bacaSesi } from '../../ujian/penyimpanan.js'
+import { bacaSesi, bersihkan } from '../../ujian/penyimpanan.js'
 import { terjemahkan } from '../../ujian/pesan.js'
 
 const props = defineProps({
@@ -13,6 +13,7 @@ const props = defineProps({
     // Hanya yang sudah dirilis dan diizinkan operator.
     nilaiLalu: { type: Array, default: () => [] },
     tataTertib: { type: String, default: '' },
+    siswaId: { type: Number, required: true },
 })
 
 const mesin = buatMesin()
@@ -41,7 +42,19 @@ const adaYangTertunda = computed(() =>
 onMounted(async () => {
     const sesi = await bacaSesi().catch(() => null)
 
-    lokal.value = sesi && sesi.status !== 'dikumpulkan' ? sesi : null
+    // PC lab dipakai bergantian. Data siswa lain dibuang, sama seperti saat
+    // masuk lewat token. Dulu kartu di atas menawarkannya sebagai ujian yang
+    // belum selesai, jadi siswa sesudahnya bisa membuka soal dan jawaban siswa
+    // sebelumnya. Audit 9 Oktober 2026.
+    if (sesi && sesi.siswa_id !== props.siswaId) {
+        await bersihkan().catch(() => {})
+
+        return
+    }
+
+    // Lanjut di perangkat ini hanya kalau soalnya masih ada. Sesudah ujiannya
+    // berhenti soalnya dibuang, dan lanjutnya lewat token.
+    lokal.value = sesi && sesi.status !== 'dikumpulkan' && sesi.soal?.length ? sesi : null
 })
 
 function buka(satu) {

@@ -19,7 +19,7 @@ async function mesinBerjalan() {
     const mesin = buatMesin()
 
     await mesin.mulai('482913')
-    await mesin.muatDariPerangkat()
+    await mesin.muatDariPerangkat(PAKET.siswa_id)
 
     return mesin
 }
@@ -60,7 +60,7 @@ describe('perhitungan waktu', () => {
         const mesin = await mesinBerjalan()
 
         vi.setSystemTime(new Date('2026-12-08T02:40:00+07:00'))
-        await mesin.muatDariPerangkat()
+        await mesin.muatDariPerangkat(PAKET.siswa_id)
 
         expect(mesin.sisaDetik()).toBe(60 * 60)
     })
@@ -84,7 +84,7 @@ describe('perhitungan waktu', () => {
         const mesin = await mesinBerjalan()
 
         vi.setSystemTime(new Date('2026-12-08T05:00:00+07:00'))
-        await mesin.muatDariPerangkat()
+        await mesin.muatDariPerangkat(PAKET.siswa_id)
 
         expect(mesin.sisaDetik()).toBe(0)
     })

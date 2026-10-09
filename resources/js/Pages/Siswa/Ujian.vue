@@ -5,6 +5,12 @@ import { bentukWaktu, terjemahkan } from '../../ujian/pesan.js'
 
 const AMBANG_MERAH_DETIK = 5 * 60
 
+// Isi perangkat hanya dibuka untuk pemiliknya, karena PC lab dipakai
+// bergantian.
+const props = defineProps({
+    siswaId: { type: Number, required: true },
+})
+
 const mesin = buatMesin()
 
 const siap = ref(false)
@@ -133,7 +139,7 @@ onMounted(async () => {
         isi.value = keadaan
     })
 
-    const ada = await mesin.muatDariPerangkat().catch(() => false)
+    const ada = await mesin.muatDariPerangkat(props.siswaId).catch(() => false)
 
     if (! ada) {
         kosong.value = true

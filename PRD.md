@@ -461,6 +461,8 @@ Yang disimpan: paket soal beserta gambarnya, jawaban siswa, antrian perubahan ya
 
 **Kunci jawaban tidak pernah dikirim ke perangkat.** Siswa bisa membuka penyimpanan browser dalam sepuluh detik. Seluruh penilaian hanya terjadi di server.
 
+**Perangkat yang dipakai bergantian** (audit 9 Oktober 2026). PC lab sering dipakai bergantian antar sesi dengan paket yang sama. Isi perangkat menyimpan pemiliknya, dan beranda maupun halaman pengerjaan membuang isi milik siswa lain sebelum menampilkan apapun. Dulu siswa sesi berikutnya ditawari kartu Ada ujian yang belum selesai lalu bisa membuka soal dan jawaban siswa sebelumnya. Teks soal juga dibuang begitu perangkat itu tidak bisa lagi melanjutkan tanpa token, yaitu saat ujiannya berhenti (dikumpulkan dari luar, waktu habis, pindah perangkat) atau saat halaman masuk dibuka sesudah waktunya lewat. Jawaban yang belum terkirim tidak pernah ikut dibuang, kecuali milik siswa lain, sama dengan aturan saat memasukkan token.
+
 ### 9.2 Perhitungan waktu
 
 Server menetapkan `waktu_selesai` sebagai titik waktu mutlak lalu mengirimkannya bersama paket soal. Perangkat mencatat selisih antara jam server dan jam perangkat.
@@ -681,6 +683,7 @@ Satu kalimat mengikat seluruh rancangan keamanan: **semua keputusan yang menentu
 | Soal bocor sebelum ujian, hampir selalu oleh orang dalam | Paket terkunci tidak bisa dibaca siapapun termasuk pembuatnya sampai waktu mulai, termasuk lewat rekap nilai, analisis butir, dan koreksi esai di layar Hasil guru. Kuncinya juga tidak bisa diubah dari layar itu sebelum ujian. Setiap percobaan melihat tercatat |
 | Siswa melihat kunci di penyimpanan browser | Kunci tidak pernah dikirim ke perangkat. Urutan pilihan wajib teracak agar tidak membocorkan pola, dan nomor pilihan yang ikut terkirim juga tidak berurutan sesuai tulisan guru |
 | Satu akun dikerjakan dua orang | Token ruangan dari pengawas, satu sesi aktif per akun, percobaan masuk kedua langsung muncul di layar pengawas |
+| Siswa sesi berikutnya di PC lab yang sama membaca soal dan jawaban siswa sebelumnya | Isi perangkat hanya dibuka untuk pemiliknya, dan teks soal dibuang begitu perangkat itu tidak bisa lagi melanjutkan tanpa token. Lihat bagian 9.1 |
 | Siswa membuka aplikasi lain di HP | Dicatat sebagai jumlah keluar halaman lalu ditampilkan di papan pantau dan rekap nilai. Tidak ada hukuman otomatis karena telepon masuk dan layar yang mati sendiri memicu kejadian yang sama |
 | Siswa yang mengerjakan dari rumah dibantu orang lain, membuka buku, atau memakai HP kedua | Tidak ada penangkal, diterima dengan sadar oleh pemilik produk. Izinnya hanya dari operator sesudah pengawas menghapus centangnya, dan nilainya bertanda Dari rumah |
 | Teman yang sudah keluar ruangan mengirim jawaban ke siswa yang masih mengerjakan dari rumah dengan waktu penuh | Tidak ada penangkal, diterima dengan sadar. Pilihan memotong waktunya sampai ruang selesai sudah ditawarkan dan tidak dipilih |

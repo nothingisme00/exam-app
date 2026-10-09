@@ -172,3 +172,57 @@ export function bersihkan() {
         return {}
     })
 }
+
+// Sama dengan PesertaUjianAktif::KELONGGARAN_DETIK di server.
+const KELONGGARAN_MS = 60 * 1000
+
+// Teks soal dibuang begitu perangkat ini tidak bisa lagi melanjutkan tanpa
+// memuat ulang paket lewat token, supaya PC lab yang dipakai bergantian tidak
+// menyimpan soal untuk sesi berikutnya. Audit 9 Oktober 2026.
+//
+// Jawaban yang belum terkirim dan nomor pesertanya tetap ada, aturan 7, supaya
+// mulai sesudah Buka kembali masih bisa menggabungkannya. Yang sudah terkirim
+// ikut dibuang karena server sudah memegangnya. Daftar soal juga tersimpan di
+// catatan sesi, jadi ikut dikosongkan di sana.
+export function buangSoal() {
+    return jalankan(LEMARI, 'readwrite', (urusan) => {
+        urusan.objectStore('soal').clear()
+
+        const meta = urusan.objectStore('meta')
+        const bacaMeta = meta.get('sesi')
+
+        bacaMeta.onsuccess = () => {
+            if (bacaMeta.result) {
+                meta.put({ ...bacaMeta.result, soal: [] })
+            }
+        }
+
+        const gudangJawaban = urusan.objectStore('jawaban')
+        const bacaJawaban = gudangJawaban.getAll()
+
+        bacaJawaban.onsuccess = () => {
+            bacaJawaban.result
+                .filter((satu) => satu.terkirim === satu.versi_lokal)
+                .forEach((satu) => gudangJawaban.delete(satu.soal_id))
+        }
+
+        return {}
+    })
+}
+
+// Dipanggil halaman masuk. PC yang mati di tengah ujian tidak pernah menerima
+// kode berhenti, jadi soalnya dibuang begitu waktunya lewat, karena sesudah
+// itu perangkat ini memang tidak bisa melanjutkan tanpa token.
+export async function buangSoalKalauLewat() {
+    const sesi = await bacaSesi()
+
+    if (! sesi?.waktu_selesai) {
+        return
+    }
+
+    const sekarangDiServer = Date.now() + (sesi.selisih_jam ?? 0)
+
+    if (sekarangDiServer > Date.parse(sesi.waktu_selesai) + KELONGGARAN_MS) {
+        await buangSoal()
+    }
+}

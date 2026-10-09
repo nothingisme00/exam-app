@@ -2676,3 +2676,39 @@ yang gampang rusak:
    per sejuta.
 
 Tesnya di `tests/Feature/Guru/NomorPilihanTest.php`.
+
+**5. Soal dan jawaban siswa sebelumnya terbuka di PC lab yang sama.** Beranda
+siswa menampilkan kartu Ada ujian yang belum selesai di perangkat ini untuk isi
+perangkat yang tidak ada di daftar ujian siswa yang masuk, yang di PC bersama
+justru milik siswa sebelumnya. Halaman pengerjaan memuatnya tanpa memeriksa
+pemilik, dan memuat ulang sengaja tidak menghubungi server. Isinya tertinggal
+setiap kali ujian berakhir bukan lewat tombol Kumpulkan siswa: Kumpulkan
+sekarang oleh pengawas, PC mati lalu pindah perangkat, atau waktu habis saat
+jaringan mati. Hal yang gampang rusak:
+
+1. **Isi perangkat mencatat pemiliknya.** `mulai` membalas `siswa_id` dan
+   tersimpan bersama paket. Beranda dan halaman pengerjaan menerima prop
+   `siswaId`, dan `muatDariPerangkat(siswaId)` serta beranda memanggil
+   `bersihkan` kalau pemiliknya lain atau belum tercatat, sama dengan aturan
+   yang sudah ada di `mulai`. Pemanggil `muatDariPerangkat` wajib menyebut
+   nomor siswanya.
+2. **`buangSoal` di `ujian/penyimpanan.js`** mengosongkan lemari `soal`,
+   daftar soal di catatan sesi (soalnya tersimpan dua kali), dan jawaban yang
+   sudah terkirim. Jawaban yang belum terkirim dan nomor pesertanya tetap
+   ada, aturan 7, supaya `mulai` sesudah Buka kembali masih menggabungkannya.
+3. **Dipanggil di dua tempat:** ketiga kode berhenti lewat `berhenti` di
+   `mesin.js`, karena ketiganya hanya bisa dilanjutkan lewat `mulai` yang
+   memuat ulang paket, dan halaman masuk lewat `buangSoalKalauLewat` kalau
+   waktu ujian yang tersimpan sudah lewat. Yang kedua untuk PC yang mati di
+   tengah ujian dan tidak pernah menerima kode berhenti.
+4. **Lanjutkan di beranda hanya kalau soalnya masih ada.** Kalau sudah
+   dibuang, `muatDariPerangkat` mengembalikan false dan siswanya memakai token
+   lagi lewat pengawas.
+5. Prop `siswaId` ikut tersimpan di halaman pengerjaan yang disimpan service
+   worker. Siswa lain yang membuka halaman itu saat jaringan mati menerima
+   salinan milik pembuka terakhir. Diterima, karena masuk sendiri sudah butuh
+   jaringan. Data lama tanpa `siswa_id` dianggap milik orang lain, jadi
+   pasang di luar jam ujian.
+
+Tesnya di `tests/js/mesin.test.js` bagian perangkat yang dipakai bergantian,
+`MulaiUjianTest`, dan `BerandaSiswaTest`.

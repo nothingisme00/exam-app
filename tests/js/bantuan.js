@@ -2,6 +2,7 @@ import { vi } from 'vitest'
 
 export const PAKET = {
     peserta_id: 7,
+    siswa_id: 31,
     token_sesi: 'token-perangkat-ini',
     waktu_server: '2026-12-08T02:00:00+07:00',
     waktu_selesai: '2026-12-08T03:30:00+07:00',
