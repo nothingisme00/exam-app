@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Guru;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -42,6 +43,11 @@ class AkunController extends Controller
             'kata_sandi' => $request->input('kata_sandi'),
             'kata_sandi_kartu' => null,
         ]);
+
+        // Perangkat lain langsung keluar lewat AuthenticateSession. Cookie
+        // ingat saya di HP ini dibuat ulang, kalau tidak HP ini ikut keluar
+        // begitu sesinya habis karena cookie lamanya membawa kata sandi lama.
+        Auth::login($request->user(), remember: true);
 
         return back()->with('berhasil', 'Kata sandi sudah diganti. Simpan baik baik, operator tidak bisa melihatnya lagi.');
     }

@@ -693,6 +693,7 @@ Satu kalimat mengikat seluruh rancangan keamanan: **semua keputusan yang menentu
 | Kehilangan data | Cadangan harian ditambah cadangan sebelum tiap hari ujian, terenkripsi, disimpan di penyedia berbeda, diuji pulih sekali setahun |
 | Token ruang ditebak dari rumah | Pintu token dibatasi sepuluh percobaan per menit per akun, bukan per IP, karena satu sekolah keluar lewat satu IP |
 | Akun yang dimatikan masih memegang sesi | Setiap permintaan memeriksa akun dan sekolahnya masih aktif. Yang tidak aktif langsung dikeluarkan |
+| Kata sandi bocor sudah diganti, tetapi orang yang sempat masuk masih memegang sesi atau cookie ingat saya | Setiap permintaan mencocokkan sidik kata sandi di sesinya. Begitu kata sandi diganti siapapun, guru sendiri maupun operator, perangkat lain langsung dikeluarkan. Perangkat yang mengganti tetap masuk |
 | Operator sekolah lain menebak nomor di alamat | Kepemilikan diperiksa di setiap controller, dan satu tes menembak setiap alamat berparameter dengan data sekolah tetangga |
 | Layar staf dibingkai situs lain untuk menjebak klik | Tajuk yang melarang pembingkaian, dan alamat halaman tidak dikirim ke situs lain lewat Referer |
 | Isian berbentuk rumus di berkas Excel unduhan | Teks yang diawali tanda sama dengan ditulis sebagai teks, bukan rumus |

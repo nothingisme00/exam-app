@@ -2629,3 +2629,27 @@ Hal yang gampang rusak:
 
 Tesnya di `tests/Feature/Api/PengawasTest.php`,
 `tests/Feature/TutupSesiLewatTest.php`, dan `BukaSesiTest`.
+
+**3. Mengganti kata sandi tidak mengeluarkan perangkat lain.** Guru masuk
+dengan ingat saya yang berlaku lama, jadi orang yang sempat masuk memakai kata
+sandi dari tabel akun guru tetap bisa masuk walaupun guru sudah mengganti kata
+sandinya atau operator menekan Kata sandi baru. Hal yang gampang rusak:
+
+1. **`AuthenticateSession` bawaan Laravel dipasang di kelompok web** lewat
+   `bootstrap/app.php`. Ia menyimpan sidik kata sandi di sesi dan cookie ingat
+   saya, lalu mengeluarkan yang tidak cocok lagi. Berlaku untuk semua peran
+   dan semua pintu ganti kata sandi tanpa kode di tiap controller. Siswa yang
+   kata sandinya diganti operator di tengah ujian ikut keluar, jawabannya aman
+   di perangkat, dan ia masuk lagi dengan kata sandi baru.
+2. **`Guru\AkunController::kataSandi` memanggil `Auth::login` dengan remember
+   sesudah menyimpan,** supaya cookie ingat saya di HP itu ikut baru. Tanpa
+   itu HP yang mengganti ikut keluar begitu sesinya habis.
+3. **`be` di `tests/TestCase.php` membuang `password_hash_web` dari sesi
+   tes.** Sesi tes dipakai bersama sepanjang satu tes, jadi akun kedua yang
+   dipasang lewat `actingAs` dikira memakai kata sandi lama. Di aplikasi
+   sungguhan berganti akun selalu lewat masuk, keluar, atau link pengawas, dan
+   ketiganya memperbarui sidiknya di akhir permintaan.
+4. Mengubah biaya bcrypt di `.env` membuat sidik setiap akun berganti saat ia
+   masuk berikutnya, jadi perangkat lain akun itu keluar sekali. Itu wajar.
+
+Tesnya di `tests/Feature/SesiSesudahGantiKataSandiTest.php`.
