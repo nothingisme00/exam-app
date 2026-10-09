@@ -289,7 +289,7 @@ watch(() => halaman.props, (props) => {
         <button
             v-if="adaMenu"
             type="button"
-            class="fixed top-4.5 left-2 z-45 flex h-11 w-12 items-center justify-center rounded-xl"
+            class="fixed top-4.5 left-2 z-45 flex h-11 w-12 items-center justify-center rounded-tombol"
             :class="bilahTertutup
                 ? 'text-slate-700 hover:bg-slate-100 lg:text-white/85 lg:hover:bg-white/10 lg:hover:text-white'
                 : 'text-white/85 hover:bg-white/10 hover:text-white'"
@@ -349,7 +349,7 @@ watch(() => halaman.props, (props) => {
                 <div ref="daftarMenu" class="relative">
                     <div
                         v-if="pil"
-                        class="pointer-events-none absolute inset-x-0 top-0 rounded-xl bg-white"
+                        class="pointer-events-none absolute inset-x-0 top-0 rounded-tombol bg-white"
                         :class="pil.meluncur ? 'transition-transform duration-320 ease-laci motion-reduce:transition-none' : ''"
                         :style="{ height: pil.tinggi + 'px', transform: 'translateY(' + pil.atas + 'px)' }"
                         aria-hidden="true"
@@ -378,7 +378,7 @@ watch(() => halaman.props, (props) => {
                                      menaruh pil. -->
                                 <Link
                                     :href="butir.alamat"
-                                    class="butir-bilah relative flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-base whitespace-nowrap lg:min-h-10"
+                                    class="butir-bilah relative flex min-h-11 w-full items-center gap-3 rounded-tombol px-3 py-2 text-base whitespace-nowrap lg:min-h-10"
                                     :class="butir.urut === urutWarna
                                         ? 'font-semibold text-merek-800'
                                         : 'text-white/85 hover:bg-white/10 hover:text-white'"
@@ -413,7 +413,7 @@ watch(() => halaman.props, (props) => {
                 <Link
                     v-if="pengguna.peran === 'guru'"
                     href="/guru/akun"
-                    class="butir-bilah flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-base whitespace-nowrap lg:min-h-10"
+                    class="butir-bilah flex min-h-11 w-full items-center gap-3 rounded-tombol px-3 py-2 text-base whitespace-nowrap lg:min-h-10"
                     :class="halaman.url.startsWith('/guru/akun')
                         ? 'bg-white font-semibold text-merek-800'
                         : 'text-white/85 hover:bg-white/10 hover:text-white'"
@@ -426,7 +426,7 @@ watch(() => halaman.props, (props) => {
 
                 <button
                     type="button"
-                    class="butir-bilah flex min-h-11 w-full items-center gap-3 rounded-xl border border-white/10 bg-white/3 px-3 py-2 text-base font-medium whitespace-nowrap text-red-200 hover:border-red-200/40 hover:bg-red-500/15 hover:text-red-100"
+                    class="butir-bilah flex min-h-11 w-full items-center gap-3 rounded-tombol border border-white/10 bg-white/3 px-3 py-2 text-base font-medium whitespace-nowrap text-red-200 hover:border-red-200/40 hover:bg-red-500/15 hover:text-red-100"
                     :title="bilahTertutup ? 'Keluar' : undefined"
                     @click="keluar"
                 >

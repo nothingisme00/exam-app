@@ -305,7 +305,7 @@ async function hapus() {
                                 v-for="[kunci, nama] in KEADAAN"
                                 :key="kunci"
                                 type="button"
-                                class="tombol tombol-kecil tombol-pil"
+                                class="tombol tombol-kecil"
                                 :class="status === kunci ? 'tombol-utama' : 'tombol-sekunder'"
                                 :aria-pressed="status === kunci"
                                 @click="status = kunci"

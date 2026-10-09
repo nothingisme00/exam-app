@@ -40,7 +40,7 @@ function tulisKecil(ke) {
             v-for="([tulisan, label], ke) in KECIL"
             :key="ke"
             type="button"
-            class="tombol tombol-kecil tombol-pil min-w-11 px-2"
+            class="tombol tombol-kecil min-w-11 px-2"
             :class="arah === ke ? 'tombol-utama' : 'tombol-sekunder'"
             :aria-pressed="arah === ke"
             :aria-label="label"
@@ -55,7 +55,7 @@ function tulisKecil(ke) {
             v-for="simbol in SIMBOL"
             :key="simbol"
             type="button"
-            class="tombol tombol-sekunder tombol-kecil tombol-pil min-w-11 px-2"
+            class="tombol tombol-sekunder tombol-kecil min-w-11 px-2"
             @mousedown.prevent
             @click="sisipkan(kotak(), simbol)"
         >

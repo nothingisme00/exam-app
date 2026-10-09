@@ -102,9 +102,11 @@ Bentuk dan jarak:
 - Sudut agak tegas sejak 1 Oktober 2026, atas permintaan pemilik produk
   yang menilai sudut membulat sebelumnya berlebihan, lalu dinaikkan sedikit
   di hari yang sama. Nilainya ditulis sekali lewat token radius di @theme
-  app.css, jadi kelas rounded-lg sampai rounded-4xl di halaman ikut: tombol,
-  isian, dan ubin 6 piksel, kartu, daftar, tabel, dan dialog 8 piksel. Pil
-  pilihan (tombol-pil), lencana, dan pil keadaan juga 6 piksel. rounded-full
+  app.css, jadi kelas rounded-lg sampai rounded-4xl di halaman ikut: isian
+  dan ubin 6 piksel, kartu, daftar, tabel, dan dialog 8 piksel. Lencana dan
+  pil keadaan juga 6 piksel. Tombol 8 piksel sejak 9 Oktober 2026 lewat
+  token sendiri rounded-tombol, termasuk kelompok pilihan seperti jenis soal,
+  tombol ikon, dan butir menu bilah samping. rounded-full
   hanya untuk bentuk yang memang bulat, misalnya titik status, batang
   kemajuan, dan lingkaran
   pilihan ganda di layar ujian yang dibedakan dari kotak pilihan ganda
@@ -143,8 +145,8 @@ Bentuk dan jarak:
   tombol semuanya rata tanpa bayangan sejak 3 Oktober 2026, karena pemilik
   produk menilai benda berbayangan terlihat melayang. Token shadow-kartu
   sudah dihapus. Bayangan hanya untuk yang memang berada di atas halaman,
-  yaitu kartu popup, kabar hijau berhasil, dan bilah tombol bawah yang
-  menempel.
+  yaitu kartu popup, kabar hijau berhasil, bilah tombol bawah yang
+  menempel, dan daftar kotak pilihan yang terbuka.
 - Tombol turun satu piksel saat ditekan dan warnanya berganti halus dalam
   150 milidetik. Semua gerak mati kalau perangkat minta gerakan dikurangi.
 - Layar pengerjaan soal siswa tidak mendapat pita, motif, maupun gerak baru.
@@ -238,7 +240,7 @@ Beranda staf:
   karena pekerjaan keduanya berulang dan tidak berurutan.
 
 Komponen:
-- Tombol utama: bg-merek-700 text-white rounded-xl px-5 py-3 text-base
+- Tombol utama: bg-merek-700 text-white rounded-tombol px-5 py-3 text-base
   font-semibold tanpa bayangan, tinggi minimal 48 piksel,
   selebar layar di HP. Nonaktifnya abu slate-200, bukan biru pudar. Tidak
   ada tombol hitam.
@@ -248,6 +250,10 @@ Komponen:
 - Kotak isian: border border-slate-300 rounded-xl px-4 py-3 text-base, saat
   fokus bergaris merek-600 dengan cincin merek-100. Label di atas, bukan
   placeholder. Placeholder tidak boleh menggantikan label.
+- Kotak pilihan: kotak isian dengan panah chevron sendiri. Di Chrome 135 ke
+  atas daftarnya kartu putih berbayangan yang memudar turun, pilihan setinggi
+  44 piksel dengan centang di kanan. Chrome lama tetap memakai daftar
+  bawaannya.
 - Kartu: bg-white border-2 border-slate-200/80 rounded-2xl p-5, p-6 di layar
   besar. Tanpa bayangan. Bingkai luar 2 piksel sejak 5 Oktober 2026, sama
   untuk daftar dan tabel, karena 1 piksel dinilai pemilik produk terlalu

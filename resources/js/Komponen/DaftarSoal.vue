@@ -196,7 +196,7 @@ function diUjung(urut, arah) {
                                 </button>
                                 <button
                                     type="button"
-                                    class="flex h-11 w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-white hover:text-red-700 sm:h-9 sm:w-9"
+                                    class="flex h-11 w-11 items-center justify-center rounded-tombol text-slate-500 hover:bg-white hover:text-red-700 sm:h-9 sm:w-9"
                                     :aria-label="'Hapus ' + namaCerita(satu.stimulus_id)"
                                     :title="'Hapus ' + namaCerita(satu.stimulus_id) + ', soalnya tetap ada'"
                                     @click="emit('hapusCerita', ceritaDari(satu.stimulus_id))"
@@ -264,7 +264,7 @@ function diUjung(urut, arah) {
                             </button>
                             <button
                                 type="button"
-                                class="flex h-11 w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-white hover:text-red-700 sm:h-9 sm:w-9"
+                                class="flex h-11 w-11 items-center justify-center rounded-tombol text-slate-500 hover:bg-white hover:text-red-700 sm:h-9 sm:w-9"
                                 :aria-label="'Keluarkan soal ' + (urut + 1)"
                                 :title="'Keluarkan soal ' + (urut + 1)"
                                 @click="emit('keluarkan', satu)"

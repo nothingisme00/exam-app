@@ -26,7 +26,7 @@ const tombol = computed(() => {
             v-for="[kunci, kata, jumlah] in tombol"
             :key="kunci"
             type="button"
-            class="tombol tombol-kecil tombol-pil"
+            class="tombol tombol-kecil"
             :class="pilihan === kunci ? 'tombol-utama' : 'tombol-sekunder'"
             :aria-pressed="pilihan === kunci"
             @click="pilihan = kunci"

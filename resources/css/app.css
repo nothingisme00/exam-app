@@ -12,8 +12,12 @@
        mula 4 dan 6 piksel karena sudut sebelumnya berlebihan, lalu dinaikkan
        sedikit di hari yang sama. Ditulis ulang di sini supaya kelas
        rounded-lg sampai rounded-4xl di seluruh halaman ikut tanpa disentuh
-       satu per satu. Tombol, isian, dan ubin 6 piksel, kartu dan dialog 8
-       piksel.
+       satu per satu. Isian dan ubin 6 piksel, kartu dan dialog 8 piksel.
+
+       Tombol punya token sendiri sejak 9 Oktober 2026, 8 piksel atas
+       permintaan pemilik produk yang ingin tombol sedikit lebih bulat. Jangan
+       dinaikkan lewat radius-xl, karena token itu juga milik kotak isian, pita
+       kuning, dan pilihan jawaban siswa.
 
        rounded-full sengaja tidak diubah. Ia dipakai untuk bentuk yang memang
        bulat, termasuk lingkaran pilihan ganda di layar ujian siswa yang
@@ -24,6 +28,7 @@
     --radius-2xl: 8px;
     --radius-3xl: 8px;
     --radius-4xl: 12px;
+    --radius-tombol: 8px;
 
     /* Warna merek, biru sedang, dipakai staf dan siswa. Dicerahkan atas
        permintaan pemilik produk 27 September 2026. Tulisan putih di atas
@@ -161,7 +166,7 @@ body {
    minta gerakan dikurangi. */
 @layer components {
     .tombol {
-        @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 py-3 text-base font-semibold transition duration-150 ease-out active:translate-y-px motion-reduce:transition-none motion-reduce:active:translate-y-0;
+        @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-tombol px-5 py-3 text-base font-semibold transition duration-150 ease-out active:translate-y-px motion-reduce:transition-none motion-reduce:active:translate-y-0;
     }
 
     /* Semua tombol rata tanpa bayangan sejak 3 Oktober 2026, atas
@@ -183,17 +188,12 @@ body {
     }
 
     .tombol-kecil {
-        @apply min-h-11 rounded-xl px-4 py-2 text-base font-medium;
+        @apply min-h-11 px-4 py-2 text-base font-medium;
     }
 
-    /* Untuk sekelompok pilihan yang saling menggantikan, misalnya jenis soal
-       atau tab. Dulu bulat penuh, sejak 1 Oktober 2026 bersudut 4 piksel
-       seperti tombol lain atas permintaan pemilik produk. Pembedanya kini
-       deretannya dan warna terpilihnya. Harus ditulis sesudah tombol-kecil,
-       kalau tidak sudutnya tertimpa. */
-    .tombol-pil {
-        @apply rounded-md;
-    }
+    /* Kelas tombol-pil untuk sekelompok pilihan, misalnya jenis soal, dihapus
+       9 Oktober 2026 karena sudutnya sudah sama dengan tombol lain. Pembedanya
+       deretannya dan warna terpilihnya. */
 
     /* Kelas tautan, tulisan biru yang bergaris bawah saat disentuh, dihapus
        5 Oktober 2026 atas permintaan pemilik produk. Tindakan pendamping
@@ -204,7 +204,7 @@ body {
        lalu satu baris akibatnya, supaya pengawas tahu apa yang terjadi
        sebelum menekan. Lebih besar dari tombol kecil karena dua baris. */
     .pilihan-tindakan {
-        @apply flex min-h-16 w-full items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-base transition-colors duration-150 hover:border-merek-200 hover:bg-merek-50 motion-reduce:transition-none;
+        @apply flex min-h-16 w-full items-center gap-3 rounded-tombol border border-slate-200 bg-white px-3 py-2.5 text-left text-base transition-colors duration-150 hover:border-merek-200 hover:bg-merek-50 motion-reduce:transition-none;
     }
 
     .ubin-tindakan {
@@ -217,6 +217,129 @@ body {
 
     .isian-salah {
         @apply border-red-500 focus:border-red-600 focus:ring-red-100;
+    }
+
+    /* Kotak pilihan, sejak 9 Oktober 2026 atas permintaan pemilik produk yang
+       ingin dropdown lebih bagus dan halus. Panahnya digambar sendiri supaya
+       sama di semua browser, dan satu gambarnya dipakai lagi oleh
+       ::picker-icon di bawah. */
+    select.isian {
+        --panah-pilihan: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2364748b' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 7.5 5 5 5-5'/%3E%3C/svg%3E");
+
+        appearance: none;
+        padding-right: 2.75rem;
+        background-image: var(--panah-pilihan);
+        background-repeat: no-repeat;
+        background-position: right 0.875rem center;
+        background-size: 1.25rem;
+        cursor: pointer;
+    }
+
+    select.isian:not(:focus, .isian-salah):hover {
+        border-color: var(--color-slate-400);
+    }
+
+    /* Chrome 135 ke atas mengizinkan daftar yang terbuka digambar sendiri:
+       kartu putih yang memudar turun, pilihan setinggi 44 piksel, dan centang
+       di kanan. Wajib di dalam @supports, supaya Chrome lama di HP siswa
+       tetap memakai daftar bawaannya tanpa tersentuh apapun.
+
+       Daftarnya berbayangan karena memang berada di atas halaman, sama
+       alasannya dengan kartu popup. */
+    @supports (appearance: base-select) {
+        select.isian,
+        select.isian::picker(select) {
+            appearance: base-select;
+        }
+
+        /* Pilihan bernama panjang terlipat di dalam kotak, bukan terpotong.
+           Memotongnya dengan titik tiga sudah dicoba dan tidak bisa, karena
+           tulisan di dalam kotak ini milik browser dan tidak bisa disentuh. */
+        select.isian {
+            align-items: center;
+            padding-right: 0.875rem;
+            background-image: none;
+        }
+
+        select.isian::picker-icon {
+            content: '';
+            flex-shrink: 0;
+            width: 1.25rem;
+            height: 1.25rem;
+            margin-inline-start: auto;
+            background: var(--panah-pilihan) center / contain no-repeat;
+            transition: rotate 200ms var(--ease-laci);
+        }
+
+        select.isian:open::picker-icon {
+            rotate: 180deg;
+        }
+
+        /* Lebarnya dipatok selebar kotaknya. Tanpa itu pilihan bernama
+           panjang, misalnya paket yang mapelnya tidak diajarkan di kelas itu,
+           melebarkan daftar sampai keluar tepi kanan layar HP. */
+        select.isian::picker(select) {
+            margin-block: 0.375rem;
+            max-inline-size: anchor-size(self-inline);
+            padding: 0.375rem;
+            border: 1px solid var(--color-slate-200);
+            border-radius: var(--radius-2xl);
+            background-color: #fff;
+            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+            opacity: 0;
+            translate: 0 -0.25rem;
+            transition: opacity 150ms, translate 200ms var(--ease-laci), display 200ms allow-discrete, overlay 200ms allow-discrete;
+        }
+
+        select.isian:open::picker(select) {
+            opacity: 1;
+            translate: 0 0;
+        }
+
+        @starting-style {
+            select.isian:open::picker(select) {
+                opacity: 0;
+                translate: 0 -0.25rem;
+            }
+        }
+
+        select.isian option {
+            min-height: 2.75rem;
+            padding: 0.5rem 0.75rem;
+            border-radius: var(--radius-md);
+            white-space: normal;
+        }
+
+        /* Latar ini sekaligus tanda fokus papan ketik di dalam daftar,
+           menggantikan garis fokus bawaan yang terpotong tepi kartu. */
+        select.isian option:hover,
+        select.isian option:focus-visible {
+            outline: none;
+            background-color: var(--color-merek-50);
+            color: var(--color-merek-800);
+        }
+
+        select.isian option:checked {
+            font-weight: 600;
+            color: var(--color-merek-800);
+        }
+
+        select.isian option::checkmark {
+            order: 1;
+            margin-inline-start: auto;
+            color: var(--color-merek-700);
+        }
+
+        select.isian option:disabled {
+            color: var(--color-slate-400);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            select.isian::picker-icon,
+            select.isian::picker(select) {
+                transition: none;
+            }
+        }
     }
 
     /* Sakelar untuk satu pengaturan nyala mati, dipasang pada
@@ -244,8 +367,8 @@ body {
        tinggal garis tepi dan beda warna, karena latar halaman abu kebiruan
        muda sedangkan kartunya putih. Alasan yang sama dengan tombol rata.
        Yang masih berbayangan hanya yang memang berada di atas halaman, yaitu
-       kartu popup, pop up Mohon tunggu, kabar hijau, dan bilah tombol bawah
-       yang menempel.
+       kartu popup, pop up Mohon tunggu, kabar hijau, bilah tombol bawah yang
+       menempel, dan daftar kotak pilihan yang terbuka.
 
        Bingkai luarnya 2 piksel sejak 5 Oktober 2026, karena 1 piksel dinilai
        pemilik produk terlalu tipis. Sama untuk .daftar dan .wadah-tabel di

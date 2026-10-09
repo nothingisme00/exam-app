@@ -66,7 +66,7 @@ function ambil() {
                     v-for="satu in [{ nilai: null, nama: 'Semua' }, ...pilihanJenjang]"
                     :key="satu.nilai ?? 'semua'"
                     type="button"
-                    class="tombol tombol-kecil tombol-pil"
+                    class="tombol tombol-kecil"
                     :class="jenjang === satu.nilai ? 'tombol-utama' : 'tombol-sekunder'"
                     :aria-pressed="jenjang === satu.nilai"
                     @click="jenjang = satu.nilai"

@@ -60,7 +60,7 @@ function kirim() {
                     v-for="(nama, kunci) in JENIS"
                     :key="kunci"
                     type="button"
-                    class="tombol tombol-kecil tombol-pil px-2 text-center text-sm leading-tight sm:px-4 sm:text-base"
+                    class="tombol tombol-kecil px-2 text-center text-sm leading-tight sm:px-4 sm:text-base"
                     :class="isian.jenis === kunci ? 'tombol-utama' : 'tombol-sekunder'"
                     :aria-pressed="isian.jenis === kunci"
                     @click="isian.jenis = kunci"

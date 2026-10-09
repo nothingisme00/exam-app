@@ -54,7 +54,7 @@ function simpanKunci(satu) {
                 v-for="satu in [{ nilai: 'nilai', kata: 'Rekap nilai' }, { nilai: 'butir', kata: 'Analisis butir soal' }]"
                 :key="satu.nilai"
                 type="button"
-                class="tombol tombol-kecil tombol-pil"
+                class="tombol tombol-kecil"
                 :class="tab === satu.nilai ? 'tombol-utama' : 'tombol-sekunder'"
                 @click="tab = satu.nilai"
             >

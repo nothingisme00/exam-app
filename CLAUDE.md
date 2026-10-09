@@ -209,17 +209,19 @@ halaman sungguhan. Isinya:
    Oktober 2026. Hanya bingkai luar.
    Garis antar baris di dalam daftar dan tabel, dan kotak kecil di dalam
    kartu, sengaja tetap 1 piksel atas pilihan pemilik produk, supaya daftar
-   panjang tidak terlihat penuh garis. Yang masih berbayangan hanya empat
+   panjang tidak terlihat penuh garis. Yang masih berbayangan hanya lima
    benda yang memang berada di atas halaman: kartu popup `KartuPopup.vue`,
-   pop up Mohon tunggu, kabar hijau berhasil, dan bilah tombol bawah yang
+   pop up Mohon tunggu, kabar hijau berhasil, daftar kotak pilihan yang
+   terbuka, dan bilah tombol bawah yang
    menempel, yang bayangannya mengarah ke atas untuk memberi tahu isi
-   halaman tergulir di bawahnya. Tombol `rounded-xl` dan turun satu piksel saat ditekan. **Tombol rata tanpa
+   halaman tergulir di bawahnya. Tombol `rounded-tombol` dan turun satu piksel saat ditekan. **Tombol rata tanpa
    bayangan** sejak 3 Oktober 2026, termasuk butir menu aktif, dengan alasan
    yang sama. Jangan
    mengembalikan bayangan ke kartu maupun tombol tanpa bertanya. Sejak 1 Oktober 2026
    sudutnya agak tegas lewat token radius di `@theme`: `rounded-lg` dan
-   `rounded-xl` jadi 6 piksel, `rounded-2xl` jadi 8 piksel. Pil pilihan,
-   lencana, dan pil keadaan `rounded-md`. `rounded-full` sengaja tidak
+   `rounded-xl` jadi 6 piksel, `rounded-2xl` jadi 8 piksel. Tombol 8 piksel
+   lewat token sendiri sejak 9 Oktober 2026, lihat bagian 9 Oktober di
+   bawah. Lencana dan pil keadaan `rounded-md`. `rounded-full` sengaja tidak
    disentuh, karena lingkaran pilihan ganda di layar ujian harus tetap
    bulat supaya beda dari kotak pilihan ganda kompleks.
 3. Judul bagian dan label ditulis huruf biasa, bukan huruf kapital kecil.
@@ -229,7 +231,8 @@ halaman sungguhan. Isinya:
    `Layouts/Tamu.vue`: pita berwarna `pita-bulatan` bermotif bulatan lembar
    jawaban di atas, dan kartu yang menumpang tepi bawahnya.
 
-Kelompok pilihan seperti jenis soal tetap berbentuk pil lewat `tombol-pil`.
+Kelompok pilihan seperti jenis soal memakai tombol biasa yang berjajar, dan
+yang terpilih `tombol-utama`. Kelas `tombol-pil` sudah dihapus 9 Oktober 2026.
 
 **Pengaturan nyala mati berupa sakelar** sejak 3 Oktober 2026, atas
 permintaan pemilik produk: kelas `sakelar` pada `input type="checkbox"`
@@ -2740,3 +2743,54 @@ operator. Itu jalan tidak langsung ke soal dan nilai, walaupun tercatat di
 Jejak. Aturan "superadmin tidak punya jalan apapun ke soal, jawaban, atau
 nilai" hanya berlaku di tingkat alamat. Jangan dipersempit tanpa bertanya,
 karena operator yang lupa kata sandi tidak punya penolong lain.
+
+## Perubahan 9 Oktober 2026: tombol lebih bulat dan kotak pilihan
+
+Pemilik produk minta semua tombol sedikit lebih bulat dan dropdown lebih bagus
+dan halus. Ditanyakan dulu: sudutnya dipilih 8 piksel dari tiga pilihan, dan
+yang dimaksud dropdown adalah kotak pilihan `<select>`, bukan bagian yang
+dilipat seperti Nomor soal di HP. Tidak ada perubahan server.
+
+**Tombol 8 piksel lewat token `--radius-tombol`** di `@theme`, kelasnya
+`rounded-tombol`. Dipakai `.tombol`, `.pilihan-tindakan`, tombol ikon yang
+ditulis langsung (tombol tiga garis, ganti bulan di kalender, gembok dan hapus
+pilihan di tulis soal, tombol ikon di daftar soal), kotak angka penyaring papan
+pantau, butir menu bilah samping beserta pilnya, dan tombol Cetak di tiga
+halaman Blade. Kelas `tombol-pil` dihapus karena sudutnya sudah sama.
+
+Hal yang gampang rusak:
+
+1. **Jangan menaikkan sudut tombol lewat `--radius-xl`.** Token itu juga milik
+   kotak isian, pita kuning, dan pilihan jawaban siswa.
+2. **Yang sengaja tetap 6 piksel:** kotak isian, baris pilihan jawaban dan papan
+   nomor di layar ujian siswa (layar itu dijaga tenang, dan
+   `PratinjauSiswa.vue` menirunya), papan nomor soal guru karena ubin 28 piksel
+   jadi terlalu bulat, lencana, dan pil keadaan. Tombol `.tombol` di layar
+   siswa tetap ikut 8 piksel.
+
+**Kotak pilihan satu aturan `select.isian` di `app.css`.** Semua `<select>`
+sudah memakai `.isian`, jadi halaman tidak disentuh. Panah chevron SVG ditulis
+sekali di variabel `--panah-pilihan`, dipakai sebagai latar kotak dan sebagai
+`::picker-icon`. Chrome 135 ke atas memakai `appearance: base-select`: daftarnya
+kartu putih berbayangan yang memudar turun 200 ms `--ease-laci`, panah berputar
+saat terbuka, pilihan setinggi 44 piksel berlatar `merek-50` saat disentuh atau
+disorot papan ketik, dan centang di kanan. Hal yang gampang rusak:
+
+1. **Semua aturan `base-select` wajib di dalam `@supports (appearance:
+   base-select)`.** Chrome lama di HP siswa tetap memakai daftar bawaannya dan
+   hanya mendapat panah baru. Layar masuk siswa memakai kotak pilihan sekolah.
+2. **Tulis `select.isian:open::picker(select)`, bukan
+   `::picker(select):popover-open`.** Lightning CSS di build Tailwind membuang
+   bentuk kedua beserta `@starting-style`-nya tanpa pesan apapun, jadi daftarnya
+   muncul tanpa gerak. Ketahuan dengan mencari `starting-style` di CSS hasil
+   `npm run build`. Kalau menambah selektor baru di sini, periksa hasil build.
+3. **Lebar daftar dipatok `anchor-size(self-inline)`,** selebar kotaknya, dan
+   pilihan `white-space: normal`. Tanpa itu nama paket panjang di rinci jadwal
+   melebarkan daftar sampai keluar tepi kanan HP 360 piksel.
+4. **Pilihan panjang yang terpilih terlipat di dalam kotak, bukan terpotong.**
+   Memotong dengan titik tiga sudah dicoba dan gagal, karena tulisan di dalam
+   kotak itu milik browser. `flex-shrink: 0` di `::picker-icon` menjaga panahnya
+   tidak mengecil.
+5. **Bingkai hover ditulis `:not(:focus, .isian-salah)`,** karena selektornya
+   lebih kuat dari `.isian:focus` dan `.isian-salah`. Tanpa itu bingkai biru
+   fokus dan bingkai merah kotak yang salah hilang begitu disentuh tetikus.

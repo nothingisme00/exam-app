@@ -31,7 +31,7 @@
             margin-top: 12px;
             padding: 12px 20px;
             border: 0;
-            border-radius: 12px;
+            border-radius: 8px;
             background: #1d4ed8;
             color: #fff;
             font-size: 16px;

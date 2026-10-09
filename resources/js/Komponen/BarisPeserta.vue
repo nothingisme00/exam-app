@@ -435,7 +435,7 @@ async function bukaKembali() {
                             v-for="satu in alasan"
                             :key="satu"
                             type="button"
-                            class="tombol tombol-kecil tombol-pil"
+                            class="tombol tombol-kecil"
                             :class="isian.alasan === satu ? 'tombol-utama' : 'tombol-sekunder'"
                             :aria-pressed="isian.alasan === satu"
                             @click="isian.alasan = satu"

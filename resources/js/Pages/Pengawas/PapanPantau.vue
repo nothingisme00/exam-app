@@ -253,7 +253,7 @@ onUnmounted(() => hentikan?.())
                             v-for="(kabar, nama) in KEADAAN"
                             :key="nama"
                             type="button"
-                            class="flex min-h-13 items-center justify-between gap-2 rounded-xl border px-3 text-left transition-colors duration-150 motion-reduce:transition-none"
+                            class="flex min-h-13 items-center justify-between gap-2 rounded-tombol border px-3 text-left transition-colors duration-150 motion-reduce:transition-none"
                             :class="kelasSaring(nama)"
                             :aria-pressed="saring === nama"
                             @click="saring = saring === nama ? null : nama"
