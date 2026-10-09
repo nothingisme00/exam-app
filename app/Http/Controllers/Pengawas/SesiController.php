@@ -133,6 +133,9 @@ class SesiController extends Controller
                 'status' => $sesi->status,
                 'token' => $sesi->token,
                 'mulai' => $sesi->jadwal_mulai->translatedFormat('j F Y, H:i'),
+                // Kartu token cukup menyebut jamnya. Tanggal lengkap patah di
+                // tengah frasa di kolom kiri yang sempit.
+                'jam_mulai' => $sesi->jadwal_mulai->format('H:i'),
                 'selesai' => $sesi->jadwal_selesai->translatedFormat('H:i'),
             ],
             'alasanBukaKembali' => WewenangPengawas::ALASAN,

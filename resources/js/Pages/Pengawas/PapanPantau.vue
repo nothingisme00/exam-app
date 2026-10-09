@@ -202,7 +202,7 @@ onUnmounted(() => hentikan?.())
 
                     <div class="meta mt-2">
                         <span>{{ sesi.ruangan }}</span>
-                        <span>{{ jadwal }}</span>
+                        <span>{{ sesi.jam_mulai }} sampai {{ sesi.selesai }}</span>
                         <span v-if="! memuat">{{ peserta.length }} siswa</span>
                     </div>
 

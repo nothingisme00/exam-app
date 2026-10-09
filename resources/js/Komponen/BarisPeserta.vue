@@ -264,11 +264,11 @@ async function bukaKembali() {
                     <div v-if="orang.waktu_bisa_dipotong">
                         <p class="mb-2 text-base font-medium @3xl:text-sm @3xl:font-semibold">Tandai hadir, beri waktu:</p>
                         <div class="grid grid-cols-2 gap-2">
-                            <button type="button" class="tombol tombol-sekunder tombol-kecil flex-col gap-0 py-1.5" @click="tandaiHadir(true)">
+                            <button type="button" class="tombol tombol-sekunder tombol-kecil flex-col gap-0 px-2 py-1.5" @click="tandaiHadir(true)">
                                 <span>{{ orang.menit_sampai_jam_sesi }} menit</span>
                                 <span class="text-sm font-normal text-slate-600">sampai {{ orang.jam_selesai_sesi }}</span>
                             </button>
-                            <button type="button" class="tombol tombol-sekunder tombol-kecil flex-col gap-0 py-1.5" @click="tandaiHadir(false)">
+                            <button type="button" class="tombol tombol-sekunder tombol-kecil flex-col gap-0 px-2 py-1.5" @click="tandaiHadir(false)">
                                 <span>{{ orang.durasi_menit }} menit</span>
                                 <span class="text-sm font-normal text-slate-600">waktu penuh</span>
                             </button>
