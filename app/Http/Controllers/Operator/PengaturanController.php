@@ -12,7 +12,8 @@ use Inertia\Response;
 // Satu halaman berisi dua pekerjaan yang sama sama jarang dibuka, yaitu tahun
 // ajaran dan tampilan sekolah, atas permintaan pemilik produk 4 Oktober 2026.
 // Yang menyimpan tetap TahunAjaranController dan TampilanController, jadi di
-// sini hanya ada pembacaannya.
+// sini hanya ada pembacaannya. Sakelar kunci layar ujian menyusul 10 Oktober
+// 2026, disimpan Pengawas\KunciLayarController.
 class PengaturanController extends Controller
 {
     public function index(Request $request): Response
@@ -35,6 +36,8 @@ class PengaturanController extends Controller
             'bawaan' => TampilanSekolah::BAWAAN,
             'pilihanWarna' => TampilanSekolah::WARNA,
             'alamatMasuk' => TampilanSekolah::alamatMasuk($sekolah),
+            // Disimpan Pengawas\KunciLayarController, lihat di sana alasannya.
+            'kunciLayar' => $sekolah->kunci_layar,
         ]);
     }
 }

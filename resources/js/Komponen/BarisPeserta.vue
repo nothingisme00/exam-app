@@ -12,6 +12,7 @@ import { Link, usePage } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 import { tanya } from '../tanya.js'
 import { kirim } from '../ujian/kirim.js'
+import { tulisKeluar } from '../ujian/kunci.js'
 import Ikon from './Ikon.vue'
 import KartuPopup from './KartuPopup.vue'
 import Lencana from './Lencana.vue'
@@ -76,6 +77,12 @@ const tindakanLangsung = computed(() => {
         return 'hadir'
     }
 
+    // Kunci layar 10 Oktober 2026. Siswanya menunggu di depan layar yang
+    // tertutup sementara waktunya berjalan, jadi tombolnya langsung tampil.
+    if (props.orang.terkunci && berjalan.value) {
+        return 'buka_kunci'
+    }
+
     return props.orang.keadaan === 'terputus' && bisaMasukUlang.value ? 'izinkan' : null
 })
 
@@ -85,6 +92,7 @@ const adaLembar = computed(() => bisaMasukUlang.value || bisaKumpulkan.value || 
 // tetap ada walaupun kosong, supaya kolom Tindakan tidak bergeser.
 const adaRincian = computed(() => props.orang.keadaan !== 'belum_masuk'
     || props.orang.jumlah_keluar
+    || props.orang.buka_kode
     || props.orang.pernah_dibuka_kembali
     || props.orang.sampai_jam_sesi
     || props.orang.dikumpulkan_oleh)
@@ -158,6 +166,17 @@ async function izinkan(pertanyaan, tombol, isi = {}) {
     }
 
     const hasil = await jalankan('izinkan-masuk-ulang', isi)
+
+    if (! hasil.berhasil) {
+        catatan.value = pesanDari(hasil)
+    }
+}
+
+// Tanpa pertanyaan, karena membuka kunci tidak mengubah jawaban maupun waktu.
+// Kalau siswanya keluar lagi sesudah kabar terakhirnya, HP-nya tetap
+// terkunci dan barisnya kembali menyebut Terkunci di penyegaran berikutnya.
+async function bukaKunci() {
+    const hasil = await jalankan('izinkan-masuk-ulang', { buka_kunci: true })
 
     if (! hasil.berhasil) {
         catatan.value = pesanDari(hasil)
@@ -262,6 +281,7 @@ async function bukaKembali() {
 
             <span class="flex flex-col items-end gap-1 @min-[52rem]:items-start">
                 <Lencana :warna="lencana.warna">{{ lencana.kata }}</Lencana>
+                <Lencana v-if="orang.terkunci" warna="kuning">Terkunci</Lencana>
                 <Lencana v-if="orang.dari_rumah">Dari rumah</Lencana>
             </span>
 
@@ -279,11 +299,15 @@ async function bukaKembali() {
                     <Ikon nama="peringatan" kelas="h-4 w-4 shrink-0" />
                     Tanpa kabar {{ orang.diam_menit }} menit
                 </span>
-                <!-- PRD 12: hanya ditampilkan, tanpa hukuman otomatis, karena
-                     telepon masuk dan layar yang mati sendiri ikut terhitung. -->
+                <!-- PRD 12: berapa kali dan berapa lama. Telepon masuk dan layar
+                     yang mati sendiri ikut terhitung, jadi pengawas yang menilai. -->
                 <span v-if="orang.jumlah_keluar" class="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-amber-800">
                     <Ikon nama="peringatan" kelas="h-4 w-4 shrink-0" />
-                    Keluar halaman {{ orang.jumlah_keluar }} kali
+                    {{ tulisKeluar(orang.jumlah_keluar, orang.detik_keluar ?? 0) }}
+                </span>
+                <span v-if="orang.buka_kode" class="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-amber-800">
+                    <Ikon nama="peringatan" kelas="h-4 w-4 shrink-0" />
+                    Dibuka dengan kode {{ orang.buka_kode }} kali
                 </span>
                 <span v-if="orang.pernah_dibuka_kembali" class="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-amber-800">
                     <Ikon nama="peringatan" kelas="h-4 w-4 shrink-0" />
@@ -321,9 +345,12 @@ async function bukaKembali() {
                 <!-- Tindakan langsung lebih dulu, Bantu selalu di ujung kanan
                      dan selalu bernama Bantu di semua baris. -->
                 <div
-                    v-if="tindakanLangsung === 'izinkan' || (bisaTandaiHadir && ! orang.waktu_bisa_dipotong) || bolehDariRumah || adaLembar"
+                    v-if="tindakanLangsung === 'izinkan' || tindakanLangsung === 'buka_kunci' || (bisaTandaiHadir && ! orang.waktu_bisa_dipotong) || bolehDariRumah || adaLembar"
                     class="flex flex-wrap items-center gap-2 @min-[52rem]:justify-end"
                 >
+                    <button v-if="tindakanLangsung === 'buka_kunci'" type="button" class="tombol tombol-utama tombol-kecil" @click="bukaKunci">
+                        Buka kunci
+                    </button>
                     <button v-if="tindakanLangsung === 'izinkan'" type="button" class="tombol tombol-utama tombol-kecil" @click="izinkanMasukUlang">
                         Izinkan masuk ulang
                     </button>

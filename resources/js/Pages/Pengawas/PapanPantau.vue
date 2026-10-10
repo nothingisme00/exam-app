@@ -7,6 +7,7 @@ import KepalaDaftarPeserta from '../../Komponen/KepalaDaftarPeserta.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { buatAlarm, buatPemantauKunci, tanda } from '../../alarm.js'
 import { segarBerkala } from '../../segar.js'
 import { tanya } from '../../tanya.js'
 import { ambil } from '../../ujian/kirim.js'
@@ -16,6 +17,9 @@ const props = defineProps({
     // Operator boleh membuka lagi ruang yang sudah ditutup.
     bisaBukaLagi: { type: Boolean, default: false },
     alasanBukaKembali: { type: Array, required: true },
+    // Kunci layar 10 Oktober 2026. Kode cadangan untuk membuka HP siswa yang
+    // terkunci saat jaringan putus. Kosong kalau sakelar sekolahnya mati.
+    kodeBuka: { type: String, default: null },
 })
 
 const peserta = ref([])
@@ -74,6 +78,15 @@ const dariLink = usePage().props.pengguna?.peran === 'pengawas'
 
 let hentikan = null
 
+// Tanda pendek begitu ada siswa yang baru terkunci. Suara hanya diizinkan
+// browser sesudah halaman disentuh, jadi disiapkan di ketukan pertama.
+const alarm = buatAlarm(tanda)
+const pantauKunci = buatPemantauKunci()
+
+function siapkanAlarm() {
+    alarm.siapkan()
+}
+
 async function segarkan() {
     const hasil = await ambil('/api/pengawas/sesi/' + props.sesi.id + '/pantau')
 
@@ -90,6 +103,11 @@ async function segarkan() {
     }
 
     catatanGagal.value = ''
+
+    if (pantauKunci.periksa(hasil.isi.peserta)) {
+        alarm.bunyikan()
+    }
+
     peserta.value = hasil.isi.peserta
     ringkasan.value = hasil.isi.ringkasan
     token.value = hasil.isi.sesi.token
@@ -133,9 +151,13 @@ async function tutupSesi() {
 onMounted(() => {
     segarkan()
     hentikan = segarBerkala(segarkan)
+    document.addEventListener('click', siapkanAlarm, { once: true })
 })
 
-onUnmounted(() => hentikan?.())
+onUnmounted(() => {
+    hentikan?.()
+    document.removeEventListener('click', siapkanAlarm)
+})
 </script>
 
 <template>
@@ -228,6 +250,14 @@ onUnmounted(() => hentikan?.())
                         <p class="text-5xl font-bold tracking-[0.08em] tabular-nums">{{ token }}</p>
                         <p class="mt-2 text-sm text-slate-600">{{ sesi.ruangan }}</p>
                         <p class="text-sm text-slate-600">{{ sesi.jam_mulai }} sampai {{ sesi.selesai }}</p>
+
+                        <!-- Sengaja tidak ikut di layar Perbesar, karena layar itu
+                             disalin ke papan tulis. -->
+                        <div v-if="kodeBuka" class="mt-4 border-t border-slate-200 pt-3">
+                            <p class="text-sm text-slate-600">Kode buka kunci</p>
+                            <p class="text-2xl font-bold tracking-[0.08em] tabular-nums">{{ kodeBuka }}</p>
+                            <p class="text-sm text-slate-600">Jangan ditulis di papan.</p>
+                        </div>
                     </div>
                 </section>
 

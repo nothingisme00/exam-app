@@ -90,6 +90,10 @@ CREATE TABLE sekolah (
     -- jadi tempat baru tidak butuh migrasi. Keputusan pemilik produk 30
     -- September 2026.
     tampilan    jsonb NOT NULL DEFAULT '{}',
+    -- Sakelar operator untuk kunci layar ujian, keputusan pemilik produk 10
+    -- Oktober 2026. Bisa dimatikan di tengah ujian kalau ada HP yang terkunci
+    -- terus, dan perangkat membacanya di kiriman berikutnya.
+    kunci_layar boolean NOT NULL DEFAULT true,
     created_at  timestamptz NOT NULL DEFAULT now(),
     updated_at  timestamptz NOT NULL DEFAULT now()
 );
@@ -347,6 +351,12 @@ CREATE TABLE peserta_ujian (
     sampai_jam_sesi     boolean NOT NULL DEFAULT false, -- dipilih pengawas untuk siswa terlambat. Waktunya berakhir di jam selesai sesi
     dari_rumah          boolean NOT NULL DEFAULT false, -- diizinkan operator mengerjakan dari rumah, tanpa token dan tanpa centang pengawas
     jumlah_keluar       smallint NOT NULL DEFAULT 0,    -- berapa kali halaman ujian ditinggalkan, dihitung perangkat
+    detik_keluar        integer NOT NULL DEFAULT 0,     -- lama seluruh kepergian itu, dalam detik
+    -- Kunci layar, keputusan pemilik produk 10 Oktober 2026. Ketiganya dihitung
+    -- perangkat dan hanya pernah naik. Terkunci berarti tutup_ke > dibuka_ke.
+    tutup_ke            smallint NOT NULL DEFAULT 0,    -- berapa kali perangkat terkunci
+    dibuka_ke           smallint NOT NULL DEFAULT 0,    -- sampai kunci keberapa yang sudah dibuka pengawas atau kode
+    buka_kode           smallint NOT NULL DEFAULT 0,    -- berapa kali dibuka dengan kode pengawas saat jaringan putus
     soal_terpilih       jsonb,        -- soal yang diterima, diundi sekali saat mulai. Kosong berarti semua
     created_at          timestamptz NOT NULL DEFAULT now(),
     updated_at          timestamptz NOT NULL DEFAULT now(),

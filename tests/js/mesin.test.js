@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PAKET, balasanSinkron, bersihkanBasis, buatJaringan } from './bantuan.js'
+import { sidikKode } from '../../resources/js/ujian/kunci.js'
 
 // Mesin ujian berjalan seluruhnya di perangkat siswa, jadi tidak bisa dijaga
 // tes Laravel. Yang diuji di sini justru keadaan tidak ideal, karena keadaan
@@ -383,13 +384,14 @@ describe('mesin ujian', () => {
     })
 
     // PRD 12: halaman ujian yang ditinggalkan dicatat lalu ditampilkan ke
-    // pengawas, tanpa hukuman otomatis. Paling berguna untuk siswa yang
-    // mengerjakan dari rumah tanpa pengawas.
+    // pengawas. Paling berguna untuk siswa yang mengerjakan dari rumah tanpa
+    // pengawas.
     it('mencatat halaman yang ditinggalkan di perangkat', async () => {
         const mesin = await mesinBerjalan()
 
-        await mesin.catatKeluar()
-        await mesin.catatKeluar()
+        mesin.mulaiKeluar()
+        mesin.mulaiKeluar()
+        await tuntaskan()
 
         expect(mesin.keadaan.sesi.jumlah_keluar).toBe(2)
         expect((await penyimpanan.bacaSesi()).jumlah_keluar).toBe(2)
@@ -406,10 +408,10 @@ describe('mesin ujian', () => {
             mesin.nyalakan()
             await tuntaskan()
 
-            await mesin.catatKeluar()
-            await vi.advanceTimersByTimeAsync(20000)
+            mesin.mulaiKeluar()
             await tuntaskan()
 
+            // Langsung dikirim, tanpa menunggu denyut berikutnya.
             expect(kiriman()).toHaveLength(1)
             expect(kiriman()[0].isi.keluar).toBe(1)
 
@@ -427,7 +429,8 @@ describe('mesin ujian', () => {
     it('mengumpulkan membawa jumlah keluar', async () => {
         const mesin = await mesinBerjalan()
 
-        await mesin.catatKeluar()
+        mesin.mulaiKeluar()
+        await tuntaskan()
         jaringan.aturBalasan('/api/ujian/kumpulkan', balasanSinkron([], { status: 'dikumpulkan' }))
         await mesin.kumpulkan()
 
@@ -439,9 +442,12 @@ describe('mesin ujian', () => {
     it('masuk lagi memakai jumlah keluar terbesar dari server dan perangkat', async () => {
         const mesin = await mesinBerjalan()
 
-        await mesin.catatKeluar()
-        await mesin.catatKeluar()
-        await mesin.catatKeluar()
+        jaringan.matikan()
+        mesin.mulaiKeluar()
+        mesin.mulaiKeluar()
+        mesin.mulaiKeluar()
+        await tuntaskan()
+        jaringan.hidupkan()
 
         jaringan.aturBalasan('/api/ujian/mulai', { ...PAKET, jumlah_keluar: 1 })
 
@@ -460,8 +466,245 @@ describe('mesin ujian', () => {
 
         await mesin.mulai('482913')
         await mesin.muatDariPerangkat()
-        await mesin.catatKeluar()
+        mesin.mulaiKeluar()
+        await tuntaskan()
 
         expect(mesin.keadaan.sesi.jumlah_keluar).toBe(5)
+    })
+})
+
+// Kunci layar 10 Oktober 2026. Server menyalakannya lewat tutup_aktif, dan
+// kodenya hanya dikirim sebagai sidik.
+describe('kunci layar', () => {
+    const PAKET_TERKUNCI = { ...PAKET, tutup_aktif: true, kode_buka_sidik: sidikKode(7, '482913') }
+
+    beforeEach(async () => {
+        await siapkan()
+    })
+
+    async function mesinTerkunci(opsi = {}, paket = PAKET_TERKUNCI) {
+        jaringan.aturBalasan('/api/ujian/mulai', paket)
+
+        const mesin = buatMesin(opsi)
+
+        await mesin.mulai('482913')
+        await mesin.muatDariPerangkat()
+
+        return mesin
+    }
+
+    const kiriman = () => jaringan.panggilan.filter((satu) => satu.alamat === '/api/ujian/sinkron')
+
+    it('keluar halaman mengunci dan langsung mengabari server lewat keepalive', async () => {
+        const mesin = await mesinTerkunci()
+
+        const hasil = mesin.mulaiKeluar()
+
+        expect(hasil).toEqual({ keluar: 1, tutupKe: 1, berbunyi: true })
+        expect(mesin.terkunci).toBe(true)
+
+        await tuntaskan()
+
+        expect(kiriman()).toHaveLength(1)
+        expect(kiriman()[0].isi).toEqual({
+            perubahan: [], keluar: 1, detik_keluar: 0, tutup_ke: 1, dibuka_ke: 0, buka_kode: 0,
+        })
+        expect(globalThis.fetch.mock.calls.at(-1)[1].keepalive).toBe(true)
+        expect((await penyimpanan.bacaSesi()).tutup_ke).toBe(1)
+    })
+
+    // Paket dari server lama, siswa dari rumah, dan sakelar sekolah yang
+    // mati semuanya berarti tutup_aktif tidak menyala.
+    it('tanpa tutup_aktif hanya dihitung, tanpa kunci dan tanpa sirene', async () => {
+        const mesin = await mesinTerkunci({}, PAKET)
+
+        expect(mesin.mulaiKeluar()).toEqual({ keluar: 1, tutupKe: 0, berbunyi: false })
+        expect(mesin.terkunci).toBe(false)
+    })
+
+    it('keluar lagi selagi masih terkunci tetap satu kunci', async () => {
+        const mesin = await mesinTerkunci()
+
+        mesin.mulaiKeluar()
+        expect(mesin.mulaiKeluar()).toEqual({ keluar: 2, tutupKe: 1, berbunyi: true })
+    })
+
+    it('Buka kunci dari pengawas sampai lewat balasan sinkron', async () => {
+        const mesin = await mesinTerkunci()
+
+        mesin.mulaiKeluar()
+        await tuntaskan()
+
+        jaringan.aturBalasan('/api/ujian/sinkron', balasanSinkron([], { dibuka_ke: 1, tutup_aktif: true }))
+        await mesin.sinkronSekarang()
+
+        expect(mesin.terkunci).toBe(false)
+        expect((await penyimpanan.bacaSesi()).dibuka_ke).toBe(1)
+    })
+
+    it('keluar lagi sesudah dibuka mengunci lagi', async () => {
+        const mesin = await mesinTerkunci()
+
+        mesin.mulaiKeluar()
+        jaringan.aturBalasan('/api/ujian/sinkron', balasanSinkron([], { dibuka_ke: 1, tutup_aktif: true }))
+        await mesin.sinkronSekarang()
+
+        expect(mesin.mulaiKeluar().tutupKe).toBe(2)
+        expect(mesin.terkunci).toBe(true)
+    })
+
+    // Balasan lama yang tiba belakangan tidak boleh mengunci lagi.
+    it('dibuka_ke dari server tidak pernah mundur', async () => {
+        const mesin = await mesinTerkunci()
+
+        mesin.mulaiKeluar()
+        await mesin.bukaDenganKode('482913')
+
+        jaringan.aturBalasan('/api/ujian/sinkron', balasanSinkron([], { dibuka_ke: 0, tutup_aktif: true }))
+        await mesin.sinkronSekarang()
+
+        expect(mesin.terkunci).toBe(false)
+    })
+
+    it('sakelar sekolah yang dimatikan membuka kunci di kiriman berikutnya', async () => {
+        const mesin = await mesinTerkunci()
+
+        mesin.mulaiKeluar()
+        jaringan.aturBalasan('/api/ujian/sinkron', balasanSinkron([], { dibuka_ke: 0, tutup_aktif: false }))
+        await mesin.sinkronSekarang()
+
+        expect(mesin.terkunci).toBe(false)
+        expect(mesin.mulaiKeluar().berbunyi).toBe(false)
+    })
+
+    it('kode pengawas membuka kunci saat jaringan putus dan jumlahnya dilaporkan', async () => {
+        const mesin = await mesinTerkunci()
+
+        jaringan.matikan()
+        mesin.mulaiKeluar()
+
+        expect(await mesin.bukaDenganKode('111111')).toBe(false)
+        expect(mesin.terkunci).toBe(true)
+
+        expect(await mesin.bukaDenganKode('482913')).toBe(true)
+        expect(mesin.terkunci).toBe(false)
+
+        await tuntaskan()
+        jaringan.hidupkan()
+        await mesin.sinkronSekarang()
+
+        expect(kiriman().at(-1).isi).toMatchObject({ tutup_ke: 1, dibuka_ke: 1, buka_kode: 1 })
+    })
+
+    it('kode tidak berbuat apa apa kalau tidak sedang terkunci', async () => {
+        const mesin = await mesinTerkunci()
+
+        expect(await mesin.bukaDenganKode('482913')).toBe(false)
+        expect(mesin.keadaan.sesi.buka_kode ?? 0).toBe(0)
+    })
+
+    it('lama keluar ditambahkan saat kembali lalu langsung dikirim', async () => {
+        const mesin = await mesinTerkunci()
+
+        mesin.mulaiKeluar()
+        await tuntaskan()
+        await mesin.selesaiKeluar(42)
+
+        expect(kiriman().at(-1).isi.detik_keluar).toBe(42)
+        expect((await penyimpanan.bacaSesi()).detik_keluar).toBe(42)
+    })
+
+    // Tanda pergi di localStorage bisa lebih baru dari IndexedDB yang belum
+    // sempat menyimpan sebelum Chrome ditutup.
+    it('tanda pergi memastikan hitungan yang belum tersimpan', async () => {
+        const mesin = await mesinTerkunci()
+
+        await mesin.pastikanHitungan({ keluar: 2, tutupKe: 1 })
+
+        expect(mesin.keadaan.sesi.jumlah_keluar).toBe(2)
+        expect(mesin.terkunci).toBe(true)
+    })
+
+    it('selama terkunci HP bertanya tiap sepuluh detik, bukan dua puluh', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+
+        const mesin = await mesinTerkunci({ acak: () => 0 })
+
+        try {
+            jaringan.aturBalasan('/api/ujian/sinkron', balasanSinkron([], { dibuka_ke: 0, tutup_aktif: true }))
+            mesin.mulaiKeluar()
+            await tuntaskan()
+            mesin.nyalakan()
+            await tuntaskan()
+
+            const sebelum = kiriman().length
+
+            await vi.advanceTimersByTimeAsync(10000)
+            await tuntaskan()
+            await vi.advanceTimersByTimeAsync(10000)
+            await tuntaskan()
+
+            expect(kiriman().length - sebelum).toBe(2)
+        } finally {
+            mesin.matikan()
+            vi.useRealTimers()
+        }
+    })
+
+    // Ditemukan saat dicoba di Chromium: denyut yang sudah terjadwal 20 detik
+    // sebelum terkunci membuat Buka kunci baru sampai 16 detik kemudian.
+    it('terkunci di tengah denyut langsung pindah ke jeda sepuluh detik', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+
+        const mesin = await mesinTerkunci({ acak: () => 0 })
+
+        try {
+            jaringan.aturBalasan('/api/ujian/sinkron', balasanSinkron([], { dibuka_ke: 0, tutup_aktif: true }))
+            mesin.nyalakan()
+            await tuntaskan()
+            await vi.advanceTimersByTimeAsync(5000)
+
+            mesin.mulaiKeluar()
+            await tuntaskan()
+
+            const sebelum = kiriman().length
+
+            await vi.advanceTimersByTimeAsync(10000)
+            await tuntaskan()
+
+            expect(kiriman().length - sebelum).toBe(1)
+        } finally {
+            mesin.matikan()
+            vi.useRealTimers()
+        }
+    })
+
+    it('masuk lagi memakai hitungan kunci terbesar dari server dan perangkat', async () => {
+        const mesin = await mesinTerkunci()
+
+        jaringan.matikan()
+        mesin.mulaiKeluar()
+        await tuntaskan()
+        jaringan.hidupkan()
+
+        jaringan.aturBalasan('/api/ujian/mulai', { ...PAKET_TERKUNCI, tutup_ke: 0, dibuka_ke: 0 })
+
+        const lagi = buatMesin()
+
+        await lagi.mulai('482913')
+        await lagi.muatDariPerangkat()
+
+        expect(lagi.terkunci).toBe(true)
+    })
+
+    it('mengumpulkan membawa seluruh laporan', async () => {
+        const mesin = await mesinTerkunci()
+
+        mesin.mulaiKeluar()
+        await tuntaskan()
+        jaringan.aturBalasan('/api/ujian/kumpulkan', balasanSinkron([], { status: 'dikumpulkan' }))
+        await mesin.kumpulkan()
+
+        expect(jaringan.panggilan.at(-1).isi).toMatchObject({ keluar: 1, tutup_ke: 1, dibuka_ke: 0 })
     })
 })

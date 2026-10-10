@@ -23,6 +23,7 @@ use App\Http\Controllers\Operator\StafController;
 use App\Http\Controllers\Operator\TahunAjaranController;
 use App\Http\Controllers\Operator\TampilanController;
 use App\Http\Controllers\Operator\UnduhDataController;
+use App\Http\Controllers\Pengawas\KunciLayarController;
 use App\Http\Controllers\Pengawas\LinkController as PengawasLinkController;
 use App\Http\Controllers\Pengawas\SesiController as PengawasSesiController;
 use App\Http\Controllers\PerawatanController;
@@ -75,6 +76,9 @@ Route::middleware('auth')->prefix('pengawas')->group(function () {
     Route::post('sesi/{sesi}/tutup', [PengawasSesiController::class, 'tutup']);
     Route::post('sesi/{sesi}/link', [PengawasSesiController::class, 'link']);
     Route::get('sesi/{sesi}/daftar-hadir', [PengawasSesiController::class, 'daftarHadir']);
+    // Sakelar operator di halaman Pengaturan. Di sini, bukan di /operator,
+    // supaya tetap bisa dimatikan di tengah ujian saat langganan habis.
+    Route::put('kunci-layar', [KunciLayarController::class, 'update']);
 });
 
 // Superadmin adalah pemilik sistem, bukan warga sekolah manapun. Dia tidak

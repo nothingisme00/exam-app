@@ -4,6 +4,7 @@ import { ref } from 'vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { sebutUjian } from '../../sebutan.js'
+import { tulisKeluar } from '../../ujian/kunci.js'
 
 const props = defineProps({
     paket: { type: Object, required: true },
@@ -100,7 +101,10 @@ function simpanKunci(satu) {
                                  keputusan pemilik produk 5 Oktober 2026. -->
                             <Lencana v-if="satu.dari_rumah" warna="netral">Dari rumah</Lencana>
                             <Lencana v-if="satu.jumlah_keluar" warna="netral">
-                                Keluar halaman {{ satu.jumlah_keluar }} kali
+                                {{ tulisKeluar(satu.jumlah_keluar, satu.detik_keluar ?? 0) }}
+                            </Lencana>
+                            <Lencana v-if="satu.buka_kode" warna="netral">
+                                Dibuka dengan kode {{ satu.buka_kode }} kali
                             </Lencana>
                             <Lencana v-if="satu.pernah_dibuka_kembali" warna="kuning">
                                 Pernah dibuka kembali

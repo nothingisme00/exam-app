@@ -477,7 +477,15 @@ Jadwalnya setiap 20 detik dan hanya jalan kalau ada perubahan tertunda. Kalau ga
 
 Keputusan pemilik produk 4 Oktober 2026: setiap jeda ditambah acakan kecil, tidak pernah dikurangi, supaya perangkat yang terputus bersamaan tidak mencoba ulang bersamaan. Denyut biasa jadi 20 sampai 24 detik, jeda gagal ditambah paling banyak separuhnya. Kalau tidak ada perubahan tertunda, perangkat tetap mengirim kabar kosong sekitar semenit sekali, supaya papan pantau bisa membedakan siswa yang sedang berpikir dari HP yang benar benar terputus.
 
-Keputusan pemilik produk 5 Oktober 2026: setiap kali halaman ujian ditinggalkan, misalnya pindah ke aplikasi lain, perangkat menaikkan satu angka dan mengirimnya bersama kabar berikutnya. Angka yang belum terkirim ikut membuat perangkat mengirim walaupun tidak ada jawaban yang berubah. Tidak ada akibat apapun di layar siswa.
+Keputusan pemilik produk 5 Oktober 2026: setiap kali halaman ujian ditinggalkan, misalnya pindah ke aplikasi lain, perangkat menaikkan satu angka dan mengirimnya bersama kabar berikutnya. Angka yang belum terkirim ikut membuat perangkat mengirim walaupun tidak ada jawaban yang berubah.
+
+**Kunci layar** (keputusan pemilik produk 10 Oktober 2026, membatalkan kalimat "tidak ada akibat apapun di layar siswa" yang dulu ada di sini). Begitu halaman ujian ditinggalkan, layar ujian terkunci sampai pengawas membukanya, HP siswa membunyikan sirene 6 detik, dan waktunya tetap berjalan. Yang disebut meninggalkan:
+
+- Pindah aplikasi atau layar mati, langsung terhitung.
+- Fokus hilang selagi halaman tetap terlihat, misalnya layar terbagi, jendela mengambang, tirai notifikasi, atau alt-tab di PC lab. Ini baru terhitung sesudah tiga detik, supaya sentuhan yang tidak sengaja tidak mengunci.
+- Pindah ke situs lain di tab yang sama, atau menutup Chrome lalu membukanya lagi. Muat ulang yang kurang dari lima detik dianggap muat ulang biasa.
+
+Lama keluarnya juga dicatat. Kabar keluar dikirim saat itu juga, tidak menunggu denyut berikutnya. Selama terkunci perangkat bertanya ke server tiap 10 detik, supaya Buka kunci dari pengawas cepat sampai. Siswa dari rumah tidak pernah dikunci karena tidak ada pengawas, jadi hanya dihitung. Operator bisa mematikan kunci untuk seluruh sekolah dari halaman Pengaturan, termasuk di tengah ujian, dan HP siswa terbuka di kiriman berikutnya.
 
 ### 9.4 Aturan konflik
 
@@ -507,6 +515,8 @@ Kalau pengiriman gagal, yang muncul bukan pesan kesalahan melainkan keterangan b
 
 Siswa hanya melihat satu titik kecil di pojok. Hijau berarti tersimpan dan sudah terkirim, kuning berarti menunggu giliran kirim. **Kata gagal dan kata error tidak boleh muncul di layar siswa selama ujian.**
 
+Layar yang terkunci (bagian 9.3) juga mengikuti aturan itu. Isinya hanya judul "Halaman ujian sempat ditinggalkan", ajakan memanggil pengawas, keterangan bahwa waktu tetap berjalan dan jawaban aman tersimpan, serta isian kode dari pengawas. Kode yang keliru dijawab dengan kalimat "Kodenya belum cocok" di bawah isiannya.
+
 Pengawas melihat daftar siswa dengan empat status yaitu belum masuk, sedang mengerjakan, terputus lebih dari dua menit, dan selesai, ditambah jumlah soal terjawab.
 
 ---
@@ -521,7 +531,7 @@ Hanya tujuh alamat. Semuanya untuk mesin ujian dan pengawas.
 | `POST /api/ujian/sinkron` | Menerima perubahan sejak sinkronisasi terakhir yang berhasil |
 | `POST /api/ujian/kumpulkan` | Menerima sisa perubahan, menutup pengerjaan, menghitung skor pilihan ganda. Wajib idempoten |
 | `GET /api/pengawas/sesi/{id}/pantau` | Papan pantau ruangan. Satu query agregat, dipanggil tiap 30 detik |
-| `POST /api/pengawas/peserta/{id}/izinkan-masuk-ulang` | Mengosongkan token sesi dan menandai hadir sehingga perangkat yang dipegang siswa boleh mulai. Dipakai juga sebagai Tandai hadir untuk siswa yang terlambat, beserta pilihan pengawas antara waktu sampai jam sesi atau penuh |
+| `POST /api/pengawas/peserta/{id}/izinkan-masuk-ulang` | Mengosongkan token sesi dan menandai hadir sehingga perangkat yang dipegang siswa boleh mulai. Dipakai juga sebagai Tandai hadir untuk siswa yang terlambat, beserta pilihan pengawas antara waktu sampai jam sesi atau penuh, sebagai Izinkan dari rumah, dan sejak 10 Oktober 2026 sebagai Buka kunci untuk layar yang terkunci, tanpa menyentuh token sesi |
 | `POST /api/pengawas/peserta/{id}/buka-kembali` | Menerima alasan. Menitnya dihitung server dari sisa waktu saat HP terakhir mengirim |
 | `POST /api/pengawas/peserta/{id}/kumpulkan` | Mengumpulkan atas nama siswa dan menilai jawaban yang sudah tersimpan di server. Wajib idempoten |
 
@@ -576,11 +586,23 @@ Permintaan:
     { "soal_id": 4471, "pilihan_ids": [20113], "ragu": false, "versi_lokal": 7 },
     { "soal_id": 4490, "teks": "Vektor tersusun dari jalur...", "ragu": true, "versi_lokal": 3 }
   ],
-  "keluar": 2
+  "keluar": 2,
+  "detik_keluar": 95,
+  "tutup_ke": 2,
+  "dibuka_ke": 1,
+  "buka_kode": 0
 }
 ```
 
-`keluar` adalah jumlah halaman ditinggalkan sejak siswa mulai. Ikut juga di permintaan kumpulkan, dan balasan mulai mengirim balik angka tersimpan sebagai `jumlah_keluar` supaya perangkat baru melanjutkan hitungannya.
+`keluar` adalah jumlah halaman ditinggalkan sejak siswa mulai, dan `detik_keluar` lama seluruhnya. Tiga angka berikutnya milik kunci layar sejak 10 Oktober 2026:
+
+- `tutup_ke`: berapa kali layar terkunci.
+- `dibuka_ke`: sampai kunci keberapa yang sudah dibuka.
+- `buka_kode`: berapa kali dibuka dengan kode pengawas.
+
+Layar terkunci kalau `tutup_ke` lebih besar dari `dibuka_ke`. Kelima angka hanya pernah naik dan server selalu menyimpan yang terbesar. Semuanya ikut juga di permintaan kumpulkan. Balasan mulai mengirim balik angka tersimpan supaya perangkat baru melanjutkan hitungannya, beserta `tutup_aktif` dan `kode_buka_sidik`.
+
+Namanya sengaja tutup, bukan kunci, karena di sini kunci berarti kunci jawaban. Tes penjaga paket menolak kata kunci di seluruh kiriman ke perangkat.
 
 Balasan:
 
@@ -594,6 +616,8 @@ Balasan:
 ```
 
 Waktu server dipakai perangkat untuk menghitung ulang selisih jam. Waktu selesai selalu ikut dikirim supaya perpanjangan waktu dari pengawas terbawa sendiri tanpa alamat tersendiri. Daftar diterima dipakai perangkat untuk mengosongkan antriannya.
+
+Balasan sinkron juga membawa `tutup_aktif` dan `dibuka_ke`. Lewat `tutup_aktif`, sakelar sekolah yang dimatikan operator membuka semua HP. Lewat `dibuka_ke`, Buka kunci dari pengawas sampai ke perangkat.
 
 ### 10.4 Kode penolakan
 
@@ -631,6 +655,13 @@ Gambar soal harus bisa diketuk untuk diperbesar. Ini wajib untuk jurusan DKV.
 
 Papan nomor soal dibuka lewat satu tombol dan muncul sebagai lembar yang naik dari bawah, dengan tiga warna yaitu terisi, kosong, dan ditandai ragu.
 
+Sejak 10 Oktober 2026 ada empat hal tambahan:
+
+- **Layar penuh** di ketukan pertama. Keluar dari layar penuh tidak dihitung keluar, karena tombol kembali Android di layar penuh justru keluar dari layar penuh, dan butir 4 bagian 11.3 harus tetap berlaku.
+- **Layar dijaga tetap menyala**, supaya layar yang mati sendiri tidak mengunci.
+- **Teks soal dan pilihan tidak bisa diblok atau disalin.** Kotak esai tetap bisa.
+- **Layar terkunci.** Selama terkunci soalnya tidak digambar sama sekali, sedangkan bilah atas tetap ada sehingga siswa melihat waktunya terus berjalan.
+
 ### 11.3 Empat kesalahan yang harus dihindari
 
 1. Tombol kumpulkan dekat tombol berikutnya. Taruh di papan nomor soal dan di akhir soal terakhir saja, selalu lewat konfirmasi yang menyebut berapa soal belum terjawab
@@ -646,7 +677,14 @@ Pengawas dan operator bisa mencetak daftar hadir ruang untuk ditandatangani sisw
 
 Di bawahnya daftar siswa dengan yang bermasalah otomatis naik ke atas. Empat angka keadaan di atas daftar sekaligus menjadi penyaringnya. Tiap baris berisi nama, status berwarna, dan jumlah jawaban tersimpan dibanding jumlah soal miliknya, dan siswa yang terputus juga menyebut berapa menit perangkatnya tidak berkabar. Hanya tindakan yang mendesak yang tampil langsung di barisnya, yaitu izinkan masuk ulang untuk siswa terputus dan tandai hadir untuk siswa yang tidak hadir. Izinkan masuk ulang, kumpulkan sekarang, dan buka kembali ada di lembar Bantu yang terbuka saat baris diketuk, masing masing dengan satu baris akibatnya, keputusan pemilik produk 9 Oktober 2026. Tombol yang pasti ditolak, misalnya buka kembali untuk siswa yang sudah mengumpulkan, tidak ditampilkan ke pengawas.
 
-Siswa yang diizinkan mengerjakan dari rumah berlencana Dari rumah. Baris yang halaman ujiannya pernah ditinggalkan menyebut "keluar halaman 3 kali", untuk semua siswa, tanpa hukuman otomatis. Di baris siswa yang tidak dicentang pengawas, operator mendapat satu tombol lagi, Izinkan dari rumah. Beranda pengawasan operator dan papan Semua siswa hari ini menampilkan pita kuning berisi jumlah siswa tidak hadir yang belum diputuskan, lihat bagian 7.4. Papan Semua siswa hari ini tetap menyaring keadaan lewat tombol berangka.
+Siswa yang diizinkan mengerjakan dari rumah berlencana Dari rumah. Baris yang halaman ujiannya pernah ditinggalkan menyebut "Keluar halaman 3 kali, 4 menit", untuk semua siswa.
+
+**Kunci layar**, keputusan pemilik produk 10 Oktober 2026:
+
+- Siswa yang layarnya terkunci naik paling atas dengan lencana Terkunci dan tombol Buka kunci langsung di barisnya.
+- HP pengawas berbunyi pendek begitu ada siswa yang baru terkunci. Bunyinya baru diizinkan browser sesudah pengawas menyentuh halaman sekali.
+- Kartu Token menyebut kode buka kunci enam angka untuk ruang itu, yang diketik pengawas di HP siswa saat jaringan putus. Kode itu sengaja tidak ikut di layar Perbesar, karena layar itu disalin ke papan tulis.
+- Siswa yang pernah dibuka dengan kode disebut "Dibuka dengan kode 1 kali". Di baris siswa yang tidak dicentang pengawas, operator mendapat satu tombol lagi, Izinkan dari rumah. Beranda pengawasan operator dan papan Semua siswa hari ini menampilkan pita kuning berisi jumlah siswa tidak hadir yang belum diputuskan, lihat bagian 7.4. Papan Semua siswa hari ini tetap menyaring keadaan lewat tombol berangka.
 
 Operator punya satu halaman tambahan untuk mencari siswa lewat nama atau NISN di semua ruang, dengan baris dan tombol yang sama. Siswa yang datang ke meja panitia tidak perlu ditanya duduk di ruang mana. Halaman ini dan seluruh tombolnya tidak ikut terkunci ketika masa berlangganan sekolah habis.
 
@@ -679,7 +717,9 @@ Satu kalimat mengikat seluruh rancangan keamanan: **semua keputusan yang menentu
 | Soal bocor sebelum ujian, hampir selalu oleh orang dalam | Paket terkunci tidak bisa dibaca siapapun termasuk pembuatnya sampai waktu mulai. Setiap percobaan melihat tercatat |
 | Siswa melihat kunci di penyimpanan browser | Kunci tidak pernah dikirim ke perangkat. Urutan pilihan wajib teracak agar tidak membocorkan pola |
 | Satu akun dikerjakan dua orang | Token ruangan dari pengawas, satu sesi aktif per akun, percobaan masuk kedua langsung muncul di layar pengawas |
-| Siswa membuka aplikasi lain di HP | Dicatat sebagai jumlah keluar halaman lalu ditampilkan di papan pantau dan rekap nilai. Tidak ada hukuman otomatis karena telepon masuk dan layar yang mati sendiri memicu kejadian yang sama |
+| Siswa membuka aplikasi lain di HP | Sejak 10 Oktober 2026 layar ujiannya terkunci sampai pengawas membukanya, HP-nya membunyikan sirene, dan waktunya tetap berjalan. Jumlah dan lama keluarnya dicatat lalu ditampilkan di papan pantau dan rekap nilai. Nilainya tidak dipotong otomatis, karena telepon masuk dan layar yang mati sendiri memicu kejadian yang sama. Layar terbagi, jendela mengambang, dan alt-tab ikut terhitung lewat fokus yang hilang |
+| Teks soal disalin lalu ditempel ke mesin pencari | Teks soal dan pilihan tidak bisa diblok atau disalin di layar ujian. Tangkapan layar tetap tidak bisa dicegah lewat web |
+| Kunci layar diakali | Kuncinya hidup di perangkat, jadi siswa yang paham alat pengembang bisa menghapus kartu kunci atau menebak kode dari sidiknya. Diterima dengan sadar sesuai bagian 13, dan jumlah keluarnya tetap tercatat. Siswa yang mengecilkan volume media tidak terdengar sirenenya, jadi pengawas meminta volume dinaikkan sebelum token ditulis |
 | Siswa yang mengerjakan dari rumah dibantu orang lain, membuka buku, atau memakai HP kedua | Tidak ada penangkal, diterima dengan sadar oleh pemilik produk. Izinnya hanya dari operator sesudah pengawas menghapus centangnya, dan nilainya bertanda Dari rumah |
 | Teman yang sudah keluar ruangan mengirim jawaban ke siswa yang masih mengerjakan dari rumah dengan waktu penuh | Tidak ada penangkal, diterima dengan sadar. Pilihan memotong waktunya sampai ruang selesai sudah ditawarkan dan tidak dipilih |
 | Memalsukan jawaban lewat alat pengembang | Server menolak jawaban untuk soal yang tidak ada di paket siswa itu |
@@ -713,7 +753,7 @@ Empat hal saja yang dicatat permanen. Mencatat semuanya membuat catatan tidak te
 
 **Pengenalan wajah dan perekaman kamera siswa.** Mahal, membebani perangkat, menyangkut data biometrik anak di bawah umur yang butuh persetujuan orang tua, dan tetap bisa diakali cukup dengan HP kedua di pangkuan.
 
-**Aplikasi pengunci layar khusus.** Harus dipasang di setiap HP siswa, tidak bekerja seragam di semua merek Android, dan tidak menyelesaikan masalah HP kedua.
+**Aplikasi pengunci layar khusus.** Harus dipasang di setiap HP siswa, tidak bekerja seragam di semua merek Android, dan tidak menyelesaikan masalah HP kedua. Tetap tidak dibangun. Yang ditambahkan 10 Oktober 2026 adalah kunci versi web di bagian 9.3, yang tidak perlu memasang apapun: halaman web tidak bisa mencegah siswa keluar, tetapi bisa mengunci layar ujiannya begitu ia kembali. Safe Exam Browser untuk PC lab juga ditawarkan dan tidak dipilih. SEB pun tidak punya versi Android.
 
 **Enkripsi rumit di sisi perangkat.** Perangkat dikuasai siswa, jadi apapun yang dikunci di sana kuncinya juga ada di sana.
 
@@ -829,3 +869,4 @@ Nama guru, mata pelajaran, dan kelas tidak ditulis di template. Itu data satu be
 - [ ] Uji beban 2.500 perangkat di server sebelum sekolah pertama masuk, lihat README bagian Uji beban
 - [x] ~~Batas maksimal tambahan waktu pada tombol buka kembali, usulan 30 menit~~. Diputuskan 9 Oktober 2026 tanpa pilihan menit, lihat bagian 7.6
 - [ ] Buka kembali sesudah ruang ditutup. Siswanya tidak bisa masuk karena token ruang sudah dihapus, dan tertahan mengerjakan sampai operator menekan kumpulkan sekarang
+- [ ] Kunci layar dan sirene di HP Android murah sungguhan sebelum UAS: sirene sesudah pindah aplikasi, layar terbagi, jendela mengambang, tirai notifikasi, layar penuh, dan penahan layar di Chrome lama. Di Chromium sudah lulus 10 Oktober 2026

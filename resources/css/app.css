@@ -255,6 +255,22 @@ body {
         @apply rounded-2xl border-2 border-slate-200/80 bg-white p-4 sm:p-6;
     }
 
+    /* Layar pengerjaan siswa, kunci layar 10 Oktober 2026. Teks soal dan
+       pilihan tidak bisa diblok atau ditahan lama untuk disalin ke mesin
+       pencari. Isian tetap bisa, supaya siswa menyunting jawaban esainya
+       dan mengetik kode buka dari pengawas. */
+    .teks-ujian {
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+    }
+
+    .teks-ujian textarea,
+    .teks-ujian input {
+        -webkit-user-select: text;
+        user-select: text;
+    }
+
     /* Wadah daftar putih bergaris antar baris, misalnya daftar siswa atau
        daftar kelas. Kotak kuning, merah, dan biru tidak memakai ini. */
     /* Keduanya relative dengan sengaja. Tulisan sr-only berposisi absolute,

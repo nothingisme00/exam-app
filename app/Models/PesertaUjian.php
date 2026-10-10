@@ -15,7 +15,7 @@ class PesertaUjian extends Model
         'sesi_id', 'siswa_id', 'paket_id', 'status', 'seed_acak', 'token_sesi',
         'mulai_pada', 'waktu_selesai', 'dikumpulkan_pada', 'dikumpulkan_oleh_id', 'terakhir_sinkron',
         'skor', 'nilai', 'dirilis', 'jumlah_buka_kembali', 'soal_terpilih', 'hadir', 'sampai_jam_sesi',
-        'dari_rumah', 'jumlah_keluar',
+        'dari_rumah', 'jumlah_keluar', 'detik_keluar', 'tutup_ke', 'dibuka_ke', 'buka_kode',
     ];
 
     protected function casts(): array
@@ -35,6 +35,10 @@ class PesertaUjian extends Model
             'sampai_jam_sesi' => 'boolean',
             'dari_rumah' => 'boolean',
             'jumlah_keluar' => 'integer',
+            'detik_keluar' => 'integer',
+            'tutup_ke' => 'integer',
+            'dibuka_ke' => 'integer',
+            'buka_kode' => 'integer',
         ];
     }
 

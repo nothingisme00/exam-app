@@ -65,12 +65,14 @@ class RekapNilaiExcel
     }
 
     // Nilai siswa dari rumah dihitung sama, hanya diberi tanda, keputusan
-    // pemilik produk 5 Oktober 2026.
+    // pemilik produk 5 Oktober 2026. Lama keluar dan buka dengan kode menyusul
+    // bersama kunci layar 10 Oktober 2026.
     private static function catatan(array $satu): string
     {
         return implode(', ', array_filter([
             $satu['dari_rumah'] ? 'Dari rumah' : null,
-            $satu['jumlah_keluar'] > 0 ? 'Keluar halaman '.$satu['jumlah_keluar'].' kali' : null,
+            KunciLayar::tulisKeluar($satu['jumlah_keluar'], $satu['detik_keluar'] ?? 0),
+            ($satu['buka_kode'] ?? 0) > 0 ? 'Dibuka dengan kode '.$satu['buka_kode'].' kali' : null,
             $satu['pernah_dibuka_kembali'] ? 'Pernah dibuka kembali' : null,
         ]));
     }

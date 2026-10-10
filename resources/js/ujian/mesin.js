@@ -1,4 +1,5 @@
 import { kirim } from './kirim.js'
+import { cocokKode } from './kunci.js'
 import {
     bacaJawaban,
     bacaSesi,
@@ -27,6 +28,18 @@ const ACAKAN_GAGAL = 0.5
 // tiap sekitar satu menit. Tanpa itu siswa yang lama berpikir di satu soal
 // tertulis terputus di papan pantau, yang batasnya dua menit.
 const KABAR_DIAM_DETIK = 60
+
+// Selama terkunci, HP bertanya lebih sering supaya Buka kunci dari pengawas
+// cepat sampai. Tidak boleh di bawah sepuluh, karena pembatas kiriman
+// throttle:10,1,sinkron menolak lebih dari sepuluh per menit.
+const JEDA_TERKUNCI_DETIK = 10
+
+// Lama keluar dibatasi sama dengan KunciLayar::BATAS_DETIK di server.
+const BATAS_DETIK_KELUAR = 86400
+
+// Hitungan keluar dan kunci layar yang dilaporkan ke server. Semuanya hanya
+// pernah naik. Nama tutup sengaja bukan kunci, lihat KunciLayar di server.
+const LAPORAN_KOSONG = { keluar: 0, detik_keluar: 0, tutup_ke: 0, dibuka_ke: 0, buka_kode: 0 }
 
 // Pengawas bisa mengumpulkan atas nama siswa. Tanpa sudah_dikumpulkan di
 // sini, perangkat yang masih terbuka terus mencoba kirim diam diam dan siswa
@@ -66,12 +79,13 @@ export function buatMesin({ acak = Math.random } = {}) {
     let sisaSaatPatokan = null
     let denyut = null
     let gagalBerturut = 0
+    let menyala = false
     let sedangKirim = false
     let kontakTerakhir = null
-    let keluarTerkirim = 0
+    let laporanTerkirim = JSON.stringify(LAPORAN_KOSONG)
 
     function kabarkan() {
-        pendengar({ ...keadaan, jawaban: new Map(keadaan.jawaban) })
+        pendengar({ ...keadaan, terkunci: terkunci(), jawaban: new Map(keadaan.jawaban) })
     }
 
     // Jam dinding perangkat bisa diubah siswa kapan saja. Karena itu hitung
@@ -111,6 +125,39 @@ export function buatMesin({ acak = Math.random } = {}) {
 
     function jumlahKeluar() {
         return keadaan.sesi?.jumlah_keluar ?? 0
+    }
+
+    // Kunci layar 10 Oktober 2026. Server yang menyalakan lewat tutup_aktif,
+    // jadi perangkat yang menerima paket tanpa isian itu tidak pernah
+    // terkunci. Siswa dari rumah dan sakelar sekolah yang mati juga begitu.
+    function terkunci() {
+        const sesi = keadaan.sesi
+
+        return Boolean(sesi?.tutup_aktif) && (sesi.tutup_ke ?? 0) > (sesi.dibuka_ke ?? 0)
+    }
+
+    function laporan() {
+        const sesi = keadaan.sesi ?? {}
+
+        return {
+            keluar: sesi.jumlah_keluar ?? 0,
+            detik_keluar: sesi.detik_keluar ?? 0,
+            tutup_ke: sesi.tutup_ke ?? 0,
+            dibuka_ke: sesi.dibuka_ke ?? 0,
+            buka_kode: sesi.buka_kode ?? 0,
+        }
+    }
+
+    function simpanHitungan() {
+        const sesi = keadaan.sesi
+
+        return perbaruiSesi({
+            jumlah_keluar: sesi.jumlah_keluar ?? 0,
+            detik_keluar: sesi.detik_keluar ?? 0,
+            tutup_ke: sesi.tutup_ke ?? 0,
+            dibuka_ke: sesi.dibuka_ke ?? 0,
+            buka_kode: sesi.buka_kode ?? 0,
+        })
     }
 
     function hitungTertunda() {
@@ -158,6 +205,23 @@ export function buatMesin({ acak = Math.random } = {}) {
             await perbaruiSesi({ status: isi.status })
         }
 
+        // Sakelar sekolah yang dimatikan operator membuka kunci di kiriman
+        // berikutnya, dan Buka kunci dari pengawas sampai lewat dibuka_ke.
+        // Kunci yang dibuka di perangkat ini lewat kode tidak pernah mundur.
+        const kunci = {}
+
+        if (typeof isi.tutup_aktif === 'boolean' && isi.tutup_aktif !== Boolean(keadaan.sesi.tutup_aktif)) {
+            kunci.tutup_aktif = keadaan.sesi.tutup_aktif = isi.tutup_aktif
+        }
+
+        if (Number.isInteger(isi.dibuka_ke) && isi.dibuka_ke > (keadaan.sesi.dibuka_ke ?? 0)) {
+            kunci.dibuka_ke = keadaan.sesi.dibuka_ke = isi.dibuka_ke
+        }
+
+        if (Object.keys(kunci).length) {
+            await perbaruiSesi(kunci)
+        }
+
         // Yang ditandai terkirim adalah versi yang benar benar dikirim, bukan
         // versi sekarang. Jawaban yang diganti selagi kiriman masih di jalan
         // sudah naik versinya dan harus menunggu giliran kirim berikutnya.
@@ -185,15 +249,18 @@ export function buatMesin({ acak = Math.random } = {}) {
         }
 
         const perubahan = antrian()
-        const keluar = jumlahKeluar()
+        const isiLaporan = laporan()
+        const tandaLaporan = JSON.stringify(isiLaporan)
 
-        if (perubahan.length === 0 && keluar === keluarTerkirim && ! paksa && ! perluKabar()) {
+        // Selama terkunci HP tetap bertanya, karena hanya lewat balasan inilah
+        // Buka kunci dari pengawas sampai.
+        if (perubahan.length === 0 && tandaLaporan === laporanTerkirim && ! paksa && ! perluKabar() && ! terkunci()) {
             return true
         }
 
         sedangKirim = true
 
-        const hasil = await kirim('/api/ujian/sinkron', { perubahan, keluar }, {
+        const hasil = await kirim('/api/ujian/sinkron', { perubahan, ...isiLaporan }, {
             'X-Token-Sesi': keadaan.sesi.token_sesi,
         })
 
@@ -214,7 +281,7 @@ export function buatMesin({ acak = Math.random } = {}) {
 
         gagalBerturut = 0
         kontakTerakhir = jamMonoton()
-        keluarTerkirim = keluar
+        laporanTerkirim = tandaLaporan
         await terapkanBalasan(hasil.isi ?? {}, perubahan)
         hitungTertunda()
         kabarkan()
@@ -228,7 +295,7 @@ export function buatMesin({ acak = Math.random } = {}) {
         clearTimeout(denyut)
 
         const dasar = gagalBerturut === 0
-            ? JEDA_SINKRON_DETIK
+            ? (terkunci() ? JEDA_TERKUNCI_DETIK : JEDA_SINKRON_DETIK)
             : JEDA_GAGAL_DETIK[Math.min(gagalBerturut - 1, JEDA_GAGAL_DETIK.length - 1)]
         const jeda = dasar * (1 + acak() * (gagalBerturut === 0 ? ACAKAN_SINKRON : ACAKAN_GAGAL))
 
@@ -241,9 +308,46 @@ export function buatMesin({ acak = Math.random } = {}) {
         }, jeda * 1000)
     }
 
+    // Kabar keluar halaman dikirim saat itu juga, supaya papan pantau tahu
+    // selagi siswanya masih di aplikasi lain. keepalive membuatnya tetap
+    // sampai walaupun halamannya dibekukan. Isinya hanya laporan, tanpa
+    // jawaban, karena keepalive dibatasi 64 KB. Gagal tidak dihitung sebagai
+    // jaringan putus, karena kiriman berkala tetap membawa laporan yang sama.
+    async function kabarKeluar() {
+        if (keadaan.kodeBerhenti || ! keadaan.sesi?.token_sesi) {
+            return
+        }
+
+        const isiLaporan = laporan()
+        const hasil = await kirim(
+            '/api/ujian/sinkron',
+            { perubahan: [], ...isiLaporan },
+            { 'X-Token-Sesi': keadaan.sesi.token_sesi },
+            { keepalive: true },
+        )
+
+        if (! hasil.berhasil) {
+            if (KODE_BERHENTI.includes(hasil.kode)) {
+                keadaan.kodeBerhenti = hasil.kode
+                kabarkan()
+            }
+
+            return
+        }
+
+        kontakTerakhir = jamMonoton()
+        laporanTerkirim = JSON.stringify(isiLaporan)
+        await terapkanBalasan(hasil.isi ?? {}, [])
+        kabarkan()
+    }
+
     return {
         keadaan,
         sisaDetik,
+
+        get terkunci() {
+            return terkunci()
+        },
 
         dengarkan(fungsi) {
             pendengar = fungsi
@@ -262,7 +366,12 @@ export function buatMesin({ acak = Math.random } = {}) {
             // membuang jawaban yang belum sempat terkirim. Milik peserta lain,
             // misalnya siswa sebelumnya di PC lab yang sama, tetap dibuang.
             const lama = await bacaSesi().catch(() => null)
-            const lokal = lama?.peserta_id === paket.peserta_id ? await bacaJawaban() : []
+            const sama = lama?.peserta_id === paket.peserta_id
+            const lokal = sama ? await bacaJawaban() : []
+
+            // Hitungan di perangkat ini bisa lebih besar dari server kalau
+            // kiriman terakhirnya belum sempat sampai.
+            const terbesar = (nama) => Math.max(paket[nama] ?? 0, sama ? lama[nama] ?? 0 : 0)
 
             // Selisih jam ikut disimpan sejak awal. Tanpa itu, halaman yang
             // dimuat ulang tidak punya acuan jam server dan sisa waktunya
@@ -271,12 +380,11 @@ export function buatMesin({ acak = Math.random } = {}) {
                 {
                     ...paket,
                     selisih_jam: Date.parse(paket.waktu_server) - Date.now(),
-                    // Hitungan di perangkat ini bisa lebih besar dari server
-                    // kalau kiriman terakhirnya belum sempat sampai.
-                    jumlah_keluar: Math.max(
-                        paket.jumlah_keluar ?? 0,
-                        lama?.peserta_id === paket.peserta_id ? lama.jumlah_keluar ?? 0 : 0,
-                    ),
+                    jumlah_keluar: terbesar('jumlah_keluar'),
+                    detik_keluar: terbesar('detik_keluar'),
+                    tutup_ke: terbesar('tutup_ke'),
+                    dibuka_ke: terbesar('dibuka_ke'),
+                    buka_kode: terbesar('buka_kode'),
                 },
                 gabungkan(dariServer, lokal),
             )
@@ -333,23 +441,95 @@ export function buatMesin({ acak = Math.random } = {}) {
             await simpanJawaban(baru)
         },
 
-        // PRD 12: halaman ujian ditinggalkan, misalnya pindah ke aplikasi
-        // lain. Hanya dihitung lalu ikut kabar berikutnya. Tidak ada akibat
-        // apapun di layar siswa, karena telepon masuk dan layar yang mati
-        // sendiri ikut terhitung.
-        async catatKeluar() {
+        // PRD 12: halaman ujian mulai ditinggalkan, misalnya pindah ke
+        // aplikasi lain. Sejak 10 Oktober 2026 perangkatnya ikut terkunci
+        // kalau server menyalakan kunci layar.
+        //
+        // Sinkron, karena layar memutuskan sirene dan menulis tanda pergi
+        // dari hasilnya di penanganan peristiwa itu juga. Kabar ke server
+        // dan penyimpanannya menyusul.
+        mulaiKeluar() {
             if (! keadaan.sesi || keadaan.kodeBerhenti) {
+                return null
+            }
+
+            const sesi = keadaan.sesi
+            const dikunci = Boolean(sesi.tutup_aktif)
+
+            sesi.jumlah_keluar = jumlahKeluar() + 1
+
+            // Keluar lagi selagi masih terkunci tetap satu kunci. Denyut yang
+            // sudah terjadwal 20 detik dijadwal ulang ke jeda terkunci,
+            // kalau tidak Buka kunci dari pengawas baru sampai sesudahnya.
+            if (dikunci && ! terkunci()) {
+                sesi.tutup_ke = (sesi.tutup_ke ?? 0) + 1
+
+                if (menyala) {
+                    jadwalkan()
+                }
+            }
+
+            kabarkan()
+            kabarKeluar().catch(() => {})
+            simpanHitungan().catch(() => {})
+
+            return { keluar: sesi.jumlah_keluar, tutupKe: sesi.tutup_ke ?? 0, berbunyi: dikunci }
+        },
+
+        // Halaman ujian dipegang lagi. Lamanya ditambahkan, lalu langsung
+        // dikirim supaya pengawas melihat siswa ini terkunci.
+        async selesaiKeluar(detik) {
+            if (! keadaan.sesi) {
                 return
             }
 
-            keadaan.sesi.jumlah_keluar = jumlahKeluar() + 1
-            await perbaruiSesi({ jumlah_keluar: keadaan.sesi.jumlah_keluar })
+            const sesi = keadaan.sesi
+
+            sesi.detik_keluar = Math.min((sesi.detik_keluar ?? 0) + Math.max(0, Math.round(detik)), BATAS_DETIK_KELUAR)
+            kabarkan()
+            await simpanHitungan()
+
+            if (! keadaan.kodeBerhenti) {
+                await sinkron({ paksa: true }).catch(() => false)
+            }
+        },
+
+        // Kejadian yang sudah dihitung sebelum halamannya ditutup. Tanda
+        // pergi di localStorage ditulis sinkron, sedangkan IndexedDB bisa
+        // belum sempat menyimpan hitungannya.
+        async pastikanHitungan({ keluar = 0, tutupKe = 0 } = {}) {
+            if (! keadaan.sesi) {
+                return
+            }
+
+            const sesi = keadaan.sesi
+
+            sesi.jumlah_keluar = Math.max(jumlahKeluar(), keluar)
+            sesi.tutup_ke = Math.max(sesi.tutup_ke ?? 0, tutupKe)
+            kabarkan()
+            await simpanHitungan()
+        },
+
+        // Kode cadangan dari pengawas saat jaringan putus. Jumlahnya ikut
+        // dilaporkan dan tampil di papan pantau serta rekap nilai.
+        async bukaDenganKode(kode) {
+            if (! terkunci() || ! cocokKode(kode, keadaan.sesi.peserta_id, keadaan.sesi.kode_buka_sidik)) {
+                return false
+            }
+
+            keadaan.sesi.dibuka_ke = keadaan.sesi.tutup_ke
+            keadaan.sesi.buka_kode = (keadaan.sesi.buka_kode ?? 0) + 1
+            kabarkan()
+            await simpanHitungan()
+            sinkron({ paksa: true }).catch(() => false)
+
+            return true
         },
 
         // Urutannya tidak boleh dibalik. Kirim dulu, tunggu konfirmasi, baru
         // layar selesai muncul dan data lokal dihapus.
         async kumpulkan() {
-            const hasil = await kirim('/api/ujian/kumpulkan', { perubahan: antrian(), keluar: jumlahKeluar() }, {
+            const hasil = await kirim('/api/ujian/kumpulkan', { perubahan: antrian(), ...laporan() }, {
                 'X-Token-Sesi': keadaan.sesi.token_sesi,
             })
 
@@ -369,11 +549,13 @@ export function buatMesin({ acak = Math.random } = {}) {
         },
 
         nyalakan() {
+            menyala = true
             jadwalkan()
             sinkron().catch(() => false)
         },
 
         matikan() {
+            menyala = false
             clearTimeout(denyut)
         },
 

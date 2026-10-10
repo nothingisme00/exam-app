@@ -1,11 +1,12 @@
 <script setup>
 import { Link, router } from '@inertiajs/vue3'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import BarisPeserta, { KEADAAN } from '../../Komponen/BarisPeserta.vue'
 import KepalaDaftarPeserta from '../../Komponen/KepalaDaftarPeserta.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import SaringKeadaan from '../../Komponen/SaringKeadaan.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { buatAlarm, buatPemantauKunci, tanda } from '../../alarm.js'
 import { muatUlang, segarBerkala } from '../../segar.js'
 
 // Semua siswa dari semua ruang hari ini dalam satu papan, untuk operator.
@@ -53,11 +54,34 @@ function segarkan() {
     return muatUlang(router, ['peserta'])
 }
 
+// Tanda pendek begitu ada siswa yang baru terkunci di ruang manapun, sama
+// dengan papan pantau satu ruang. Disiapkan di ketukan pertama.
+const alarm = buatAlarm(tanda)
+const pantauKunci = buatPemantauKunci()
+
+pantauKunci.periksa(props.peserta)
+
+watch(() => props.peserta, (baru) => {
+    if (pantauKunci.periksa(baru)) {
+        alarm.bunyikan()
+    }
+})
+
+function siapkanAlarm() {
+    alarm.siapkan()
+}
+
 let hentikan = null
 
-onMounted(() => (hentikan = segarBerkala(segarkan)))
+onMounted(() => {
+    hentikan = segarBerkala(segarkan)
+    document.addEventListener('click', siapkanAlarm, { once: true })
+})
 
-onUnmounted(() => hentikan?.())
+onUnmounted(() => {
+    hentikan?.()
+    document.removeEventListener('click', siapkanAlarm)
+})
 </script>
 
 <template>

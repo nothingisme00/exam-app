@@ -54,10 +54,15 @@ class PengawasController extends Controller
         $isian = $request->validate([
             'sampai_jam_sesi' => ['sometimes', 'boolean'],
             'dari_rumah' => ['sometimes', 'boolean'],
+            'buka_kunci' => ['sometimes', 'boolean'],
         ]);
 
         if ($isian['dari_rumah'] ?? false) {
             return $this->izinkanDariRumah($request, $peserta);
+        }
+
+        if ($isian['buka_kunci'] ?? false) {
+            return $this->bukaKunci($peserta);
         }
 
         $peserta->forceFill([
@@ -95,6 +100,25 @@ class PengawasController extends Controller
         $peserta->forceFill(['dari_rumah' => true, 'hadir' => true, 'sampai_jam_sesi' => false])->save();
 
         return response()->json(['status' => $peserta->status]);
+    }
+
+    // Kunci layar, keputusan pemilik produk 10 Oktober 2026. Menumpang alamat
+    // ini karena artinya sama, yaitu pengawas menjamin siswa ini boleh lanjut
+    // sekarang dari perangkat yang dia pegang, jadi alamat API tetap tujuh.
+    //
+    // Yang dibuka hanya kunci yang sudah dilaporkan perangkat. Siswa yang
+    // keluar lagi sesudah kabar terakhirnya tetap terkunci, karena hitungan
+    // di HP-nya lebih besar. Token sesi dan hadir sengaja tidak disentuh,
+    // supaya perangkatnya tidak perlu masuk ulang.
+    private function bukaKunci(PesertaUjian $peserta): JsonResponse
+    {
+        if ($peserta->status !== 'mengerjakan') {
+            return response()->json(['message' => 'Siswa ini sedang tidak mengerjakan.'], 422);
+        }
+
+        $peserta->forceFill(['dibuka_ke' => $peserta->tutup_ke])->save();
+
+        return response()->json(['status' => $peserta->status, 'dibuka_ke' => $peserta->dibuka_ke]);
     }
 
     // Siswa yang sudah selesai menjawab tapi terlempar dari halaman ujian

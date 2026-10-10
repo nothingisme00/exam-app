@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\PesertaUjian;
+use App\Models\Sekolah;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Carbon;
@@ -23,15 +24,21 @@ class KeadaanPeserta
     {
         $batas = now()->subMinutes(self::DIAM_DIANGGAP_TERPUTUS_MENIT);
 
-        return $query
+        $peserta = $query
             ->with([
                 'siswa:id,nama,identitas,nomor_induk',
-                'paket' => fn ($isi) => $isi->select('id', 'nama', 'durasi_menit')->withCount('soal'),
+                'paket' => fn ($isi) => $isi->select('id', 'nama', 'durasi_menit', 'sekolah_id')->withCount('soal'),
                 'sesi:id,ruangan,status,jadwal_selesai',
                 'dikumpulkanOleh:id,nama',
             ])
             ->withCount('jawaban')
-            ->get()
+            ->get();
+
+        // Sakelar kunci layar tiap sekolah, satu query untuk semua baris.
+        $sakelar = Sekolah::whereIn('id', $peserta->pluck('paket.sekolah_id')->unique())
+            ->pluck('kunci_layar', 'id');
+
+        return $peserta
             ->map(fn (PesertaUjian $satu) => [
                 'id' => $satu->id,
                 'sesi_id' => $satu->sesi_id,
@@ -64,14 +71,21 @@ class KeadaanPeserta
                 'menit_buka_kembali' => self::menitBukaKembali($satu),
                 'dikumpulkan_oleh' => $satu->dikumpulkanOleh?->nama,
                 'dari_rumah' => $satu->dari_rumah,
-                // PRD 12: hanya ditampilkan, tanpa hukuman otomatis, karena
-                // telepon masuk dan layar yang mati sendiri ikut terhitung.
+                // PRD 12: berapa kali dan berapa lama halaman ujian
+                // ditinggalkan. Telepon masuk dan layar yang mati sendiri ikut
+                // terhitung, jadi pengawas yang menilai.
                 'jumlah_keluar' => $satu->jumlah_keluar,
+                'detik_keluar' => $satu->detik_keluar,
+                // Kunci layar 10 Oktober 2026. Yang terkunci naik paling atas
+                // dan mendapat tombol Buka kunci langsung di barisnya.
+                'terkunci' => KunciLayar::terkunci($satu, (bool) $sakelar->get($satu->paket->sekolah_id)),
+                'buka_kode' => $satu->buka_kode,
                 ...self::waktuTerlambat($satu),
             ])
             // Pembanding sortBy dipanggil dengan dua baris sekaligus. Dulu
             // hanya membaca baris pertama, jadi yang terputus tidak naik.
             ->sortBy([
+                fn ($a, $b) => $b['terkunci'] <=> $a['terkunci'],
                 fn ($a, $b) => self::URUTAN[$a['keadaan']] <=> self::URUTAN[$b['keadaan']],
                 fn ($a, $b) => strcmp($a['nama'], $b['nama']),
             ])

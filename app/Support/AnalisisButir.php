@@ -234,6 +234,8 @@ class AnalisisButir
                 'dikumpulkan_oleh' => $satu->dikumpulkanOleh?->nama,
                 'dari_rumah' => $satu->dari_rumah,
                 'jumlah_keluar' => $satu->jumlah_keluar,
+                'detik_keluar' => $satu->detik_keluar,
+                'buka_kode' => $satu->buka_kode,
             ])
             ->all();
     }

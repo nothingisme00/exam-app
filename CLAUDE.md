@@ -2203,9 +2203,10 @@ Isinya:
    token kosong.
 6. **`peserta_ujian.jumlah_keluar`** melunasi janji PRD 12 yang belum dibuat,
    untuk semua siswa. `Siswa/Ujian.vue` mendengar `visibilitychange`, lalu
-   `catatKeluar` di `ujian/mesin.js` menaikkan angkanya dan mengirimnya
+   `mulaiKeluar` di `ujian/mesin.js` menaikkan angkanya dan mengirimnya
    sebagai `keluar` bersama sinkron dan kumpulkan. Tampil di papan pantau,
-   rekap nilai guru, dan kolom catatan `RekapNilaiExcel`.
+   rekap nilai guru, dan kolom catatan `RekapNilaiExcel`. Sejak 10 Oktober
+   2026 namanya bukan lagi `catatKeluar`, lihat bagian kunci layar di bawah.
 7. **Nilainya sama,** hanya bertanda Dari rumah di rekap dan Excel.
 
 Hal yang gampang rusak:
@@ -2240,11 +2241,13 @@ Hal yang gampang rusak:
    `jumlah_keluar`, dan `mesin.mulai` memakai angka terbesar dari server dan
    perangkat ini.
 8. **Layar yang mati sendiri ikut terhitung keluar.** Karena itu tidak ada
-   hukuman otomatis, sesuai PRD 12. Jangan dijadikan alasan menolak atau
-   memotong nilai.
+   hukuman otomatis pada nilai, sesuai PRD 12. Jangan dijadikan alasan
+   menolak atau memotong nilai. Kunci layar 10 Oktober 2026 tidak berlaku
+   untuk siswa dari rumah, karena tidak ada pengawas yang bisa membukanya.
 
 Yang sengaja tidak dibuat: pencatat siapa operator yang memberi izin, tombol
-batal izin, penahan layar menyala, dan batas jumlah izin per siswa. Siswa yang
+batal izin, dan batas jumlah izin per siswa. Penahan layar menyala yang dulu
+ada di daftar ini dibuat 10 Oktober 2026 bersama kunci layar. Siswa yang
 ternyata datang terlambat ke sekolah tetap bisa ditandai hadir dan masuk lewat
 token seperti biasa.
 
@@ -2565,3 +2568,128 @@ guru pengawasnya kembali bisa menekan Buka kembali sesuai aturan biasa.
 
 Tesnya di `tests/Feature/Pengawas/BukaSesiTest.php`,
 `tests/Feature/TutupSesiLewatTest.php`, dan `LinkPengawasTest`.
+
+## Perubahan 10 Oktober 2026: kunci layar ujian dan sirene
+
+Pemilik produk ingin layar siswa terkunci selama ujian, mirip SEB. Halaman web
+tidak bisa benar benar mengunci HP, karena tombol Home, layar terbagi,
+notifikasi, dan tangkapan layar ada di luar kuasa browser, dan SEB tidak punya
+versi Android. Dari tiga lapis yang ditawarkan, pemilik produk memilih
+pengetatan di browser saja. SEB untuk PC lab dan aplikasi Android sendiri
+tidak dipilih, jadi PRD 13 tetap berlaku. Akibat keluar halaman: **layar
+terkunci, pengawas yang membuka.** Sakelarnya satu per sekolah. Sirene keras
+diminta menyusul di hari yang sama: 6 detik di HP siswa, dan tanda pendek di
+HP pengawas. PRD 9.3, 9.7, 10, 10.3, 11.2, 11.4, 12, dan 13 sudah diperbarui.
+Migrasinya `2026_10_10_000100_tambah_kunci_layar`.
+
+Perumpamaan yang dipakai saat menjelaskan ke pemilik produk: halaman web tidak
+bisa mengunci pintu kelas, tetapi bisa menutup lembar soal begitu siswanya
+kembali dari luar.
+
+Isinya:
+
+1. **Satu pintu server `App\Support\KunciLayar`.**
+   - `terapkanLaporan` menerima lima angka dari perangkat, yaitu `keluar`,
+     `detik_keluar`, `tutup_ke`, `dibuka_ke`, dan `buka_kode`, dan selalu
+     mengambil yang terbesar.
+   - `balasan` mengirim `tutup_aktif` dan `dibuka_ke` di setiap balasan
+     sinkron.
+   - `kode` dan `sidik` mengurus kode buka cadangan.
+   - Terkunci berarti `tutup_ke` lebih besar dari `dibuka_ke`.
+2. **Satu pintu perangkat `resources/js/ujian/kunci.js`.**
+   - `buatPengamat` memutuskan kapan siswa disebut keluar.
+   - `sha256` ditulis sendiri.
+   - Tanda pergi di `localStorage`.
+   - Diuji `tests/js/kunci.test.js`.
+3. **Mesin ujian** mendapat `mulaiKeluar`, `selesaiKeluar`,
+   `pastikanHitungan`, `bukaDenganKode`, dan getter `terkunci`.
+4. **Sirene dan tanda pengawas di `resources/js/alarm.js`,** diuji
+   `tests/js/alarm.test.js`.
+5. **Buka kunci menumpang alamat izinkan masuk ulang** dengan
+   `buka_kunci: true`, jadi alamat API tetap tujuh. Isinya hanya
+   `dibuka_ke = tutup_ke`, tanpa menyentuh `token_sesi` maupun `hadir`.
+6. **Kode buka enam angka per ruang** tampil di kartu Token papan pantau,
+   untuk dipakai saat jaringan putus.
+7. **Sakelar `sekolah.kunci_layar`** ada di bagian Ujian halaman Pengaturan
+   lewat `Komponen/AturUjian.vue`, dan disimpan
+   `Pengawas\KunciLayarController`.
+8. **Penahan layar menyala, layar penuh, dan teks soal yang tidak bisa
+   disalin** lewat kelas `.teks-ujian`.
+
+Hal yang gampang rusak:
+
+1. **Isian ke perangkat tidak boleh memakai kata kunci.** Di aplikasi ini
+   kunci berarti kunci jawaban, dan `MulaiUjianTest` menolak kata itu di
+   seluruh paket untuk perangkat. Karena itu kolom dan isiannya bernama
+   `tutup_ke` dan `tutup_aktif`. Ini ketahuan dari tes merah. Nama kelas,
+   berkas, dan tulisan di layar tetap memakai kunci, karena tidak dikirim ke
+   perangkat.
+2. **Kunci dan sirene diputuskan saat mulai keluar, bukan saat kembali,**
+   di penanganan peristiwa itu juga, supaya sirene berbunyi selagi siswanya
+   masih di aplikasi lain. `mulaiKeluar` sengaja sinkron, dan kabarnya
+   dikirim lewat `keepalive` tanpa jawaban, karena keepalive dibatasi 64 KB.
+3. **Fokus hilang baru dihitung sesudah `BATAS_LIRIK_DETIK` (3),** supaya
+   tirai notifikasi yang tersenggol tidak mengunci. Pindah aplikasi dan
+   layar mati langsung dihitung.
+4. **`pagehide` terpicu sebelum hidden.** Sesudah `pagehide`, hidden
+   diabaikan, dan tandanya ditulis belum dihitung. Halaman yang dimuat lagi
+   yang memutuskan lewat `nilaiTanda`: kurang dari `BATAS_MUAT_ULANG_DETIK`
+   (5) berarti muat ulang biasa, lebih dari itu berarti kejadian baru.
+   Tanda yang sudah dihitung membawa hitungannya, karena IndexedDB belum
+   tentu sempat menyimpan sebelum Chrome ditutup. Tanda milik peserta lain
+   dibuang, demi PC lab.
+5. **Keluar dari layar penuh sengaja tidak dihitung.** Tombol kembali
+   Android di layar penuh justru keluar dari layar penuh, padahal PRD 11.3
+   butir 4 mewajibkan tombol itu memindahkan ke soal sebelumnya.
+6. **Jeda terkunci 10 detik mengikuti pembatas `throttle:10,1,sinkron`.**
+   5 detik akan kena 429. Denyut yang sudah terjadwal dijadwal ulang begitu
+   terkunci. Tanpa itu Buka kunci baru sampai 16 detik kemudian, dan ini
+   ketahuan saat dicoba di Chromium.
+7. **Lama sirene ditanam di berkas WAV,** tanpa `loop` dan tanpa pengatur
+   waktu, karena Chrome bisa membekukan skrip halaman di latar sehingga
+   pengatur waktu yang mematikannya tidak pernah jalan. Pemutarnya elemen
+   audio, bukan Web Audio, karena pemutaran media biasa tetap jalan di
+   latar. Suara hanya diizinkan sesudah ketukan pertama, jadi `siapkan`
+   dipanggil di sana, dan kepergian yang baru ketahuan saat halaman dimuat
+   ulang menunggu ketukan itu untuk berbunyi.
+8. **Kode buka tidak pernah dikirim ke perangkat,** hanya sidiknya
+   `sha256(peserta_id:kode)`. `KunciLayar::sidik` dan `sidikKode` di
+   `kunci.js` diuji dengan vektor yang sama di `KunciLayarTest` dan
+   `kunci.test.js`. SHA-256 ditulis sendiri karena `crypto.subtle` hanya ada
+   di HTTPS.
+9. **Kode buka tidak ikut di layar Perbesar,** karena layar itu disalin ke
+   papan tulis.
+10. **Sakelar duduk di kelompok `/pengawas`,** bukan `/operator`, supaya
+    tetap bisa dimatikan pada pagi ujian walaupun langganan habis. Sama
+    alasannya dengan link pengawas.
+11. **Siswa terkunci naik paling atas lewat pembanding pertama `sortBy`**
+    di `KeadaanPeserta::daftar`. Empat kotak keadaan tidak bertambah, karena
+    terkunci adalah tanda di samping keadaan Mengerjakan, bukan keadaan
+    kelima.
+12. **Soal tidak digambar sama sekali selama terkunci** di
+    `Siswa/Ujian.vue`, bukan ditutupi lapisan tembus. Bilah atas tetap ada.
+    Kalimatnya tunduk pada larangan kata gagal dan error.
+13. **`tulisKeluar` kembar di `kunci.js` dan `KunciLayar`,** untuk layar dan
+    rekap Excel. Kalau satu diubah, ubah yang lain.
+
+Yang diterima dengan sadar:
+
+- Siswa yang paham alat pengembang bisa menghapus kartu kunci atau menebak
+  kode dari sidiknya.
+- Volume media yang dikecilkan membuat sirenenya tidak terdengar.
+- Telepon masuk ikut mengunci.
+- Tangkapan layar dan HP kedua tetap tidak terdeteksi.
+
+**Yang masih perlu dicoba di HP Android murah sungguhan sebelum UAS:**
+
+- sirene tetap berbunyi sesudah pindah ke aplikasi lain, lalu berhenti sendiri
+- tanda di HP pengawas
+- layar terbagi, jendela mengambang, dan tirai notifikasi
+- layar penuh dan penahan layar di Chrome lama
+
+Di Chromium sudah lulus 10 Oktober 2026 lewat peristiwa yang ditiru, bukan
+lewat pindah aplikasi sungguhan. Kalau ada merek yang terkunci sendiri,
+naikkan `BATAS_LIRIK_DETIK` atau matikan sakelarnya.
+
+Tesnya di `tests/Feature/Api/KunciLayarTest.php`, `tests/js/kunci.test.js`,
+`tests/js/alarm.test.js`, dan `tests/js/mesin.test.js`.

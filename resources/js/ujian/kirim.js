@@ -47,10 +47,14 @@ export function ambil(alamat) {
     return jalankan(alamat, { method: 'GET' })
 }
 
-export function kirim(alamat, isi = {}, kepala = {}) {
+// keepalive membuat kiriman tetap sampai walaupun halamannya sedang
+// ditinggalkan, dipakai kabar keluar halaman. Isinya dibatasi browser 64 KB,
+// jadi jangan dipakai untuk kiriman yang membawa jawaban.
+export function kirim(alamat, isi = {}, kepala = {}, { keepalive = false } = {}) {
     return jalankan(alamat, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...kepala },
         body: JSON.stringify(isi),
+        ...(keepalive ? { keepalive: true } : {}),
     })
 }

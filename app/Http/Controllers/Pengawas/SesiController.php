@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
 use App\Support\KeadaanPeserta;
+use App\Support\KunciLayar;
 use App\Support\TampilanSekolah;
 use App\Support\TutupSesi;
 use App\Support\WewenangPengawas;
@@ -149,6 +150,9 @@ class SesiController extends Controller
             ],
             // Tanpa status sesi, karena layar menyegarkan statusnya sendiri.
             'bisaBukaLagi' => WewenangPengawas::bolehBukaLagi($orang, $sesi),
+            // Cadangan saat jaringan putus, diketik pengawas di HP siswa yang
+            // terkunci. Kosong kalau sakelar kunci layar sekolahnya mati.
+            'kodeBuka' => KunciLayar::sakelarSesi($sesi) ? KunciLayar::kode($sesi) : null,
             'alasanBukaKembali' => WewenangPengawas::ALASAN,
         ]);
     }

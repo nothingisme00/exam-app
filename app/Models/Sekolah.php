@@ -13,7 +13,7 @@ class Sekolah extends Model
     protected $fillable = [
         'nama', 'npsn', 'alamat', 'aktif', 'paket_id',
         'berlangganan_sampai', 'catatan_langganan', 'diarsipkan_pada',
-        'kode', 'tampilan',
+        'kode', 'tampilan', 'kunci_layar',
     ];
 
     protected function casts(): array
@@ -23,6 +23,7 @@ class Sekolah extends Model
             'berlangganan_sampai' => 'date',
             'diarsipkan_pada' => 'datetime',
             'tampilan' => 'array',
+            'kunci_layar' => 'boolean',
         ];
     }
 
