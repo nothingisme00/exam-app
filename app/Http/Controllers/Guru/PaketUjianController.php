@@ -198,9 +198,11 @@ class PaketUjianController extends Controller
             ],
             'bisaDiubah' => $bisaDiubah,
             'isiTersegel' => $tersegel,
+            // Total bobot sengaja tidak dikirim. Dengan soal pengacak, bobot
+            // tiap siswa yang berjumlah 100, bukan bobot seluruh paket, jadi
+            // angka totalnya menyesatkan. Dulu juga tampil 117.44000000000001.
             'ringkasan' => [
                 'jumlah_soal' => $isi->count(),
-                'total_bobot' => $isi->sum(fn (Soal $satu) => $satu->pivot->bobot),
             ],
             'soal' => $tersegel ? [] : $isi->map(fn (Soal $satu) => [
                 'id' => $satu->id,
