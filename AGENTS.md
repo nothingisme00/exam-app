@@ -506,8 +506,8 @@ aslinya dan ada tesnya.
    yang diketik guru.
 2. **Bab, level kognitif, dan tingkat.** Sudah tidak ditanyakan lagi di layar
    manapun, tetapi kolomnya masih ada di tabel `soal` dan masih ikut terbaca
-   dari template Excel. Pembersihan kolom, template, dan `AnalisisButir::perBab`
-   belum dikerjakan.
+   dari template Excel. Pembersihan kolom dan template belum dikerjakan.
+   `AnalisisButir::perBab` sudah dihapus 11 Oktober 2026.
 3. **Menyunting soal yang sudah ditulis.** Belum ada. Guru hanya bisa
    mengeluarkan soal dari paket lalu menulisnya ulang. Ini akibat langsung
    hilangnya layar sunting bank soal dan perlu diputuskan apakah dibuatkan.

@@ -293,6 +293,8 @@ Pengawas tidak boleh membuka ujian yang sudah dikumpulkan. Pemisahan ini murah d
 
 **Di sisi teknis:** status kembali ke `mengerjakan`, `waktu_selesai` jadi jam sekarang ditambah sisa waktu tadi, dan `token_sesi` baru diterbitkan. Token baru wajib supaya perangkat lama yang mungkin masih terbuka di tempat lain tidak ikut hidup kembali.
 
+**Skor esai dikosongkan** (keputusan pemilik produk 11 Oktober 2026). Jawaban esainya bisa berubah sesudah dibuka kembali, jadi guru menilainya ulang sesudah ruangnya ditutup lagi, lihat bagian 7.7. Skor lamanya ikut tersimpan di salinan beku.
+
 **Ruang yang sudah ditutup ikut dibuka lagi** (keputusan pemilik produk 9 Oktober 2026). Ruang 3 ditutup pukul 09.30, Budi datang ke meja operator karena HP-nya mati, operator mencarinya lalu menekan Buka kembali. Ruang 3 langsung dibuka lagi dengan daftar hadir yang lama, dan token barunya tertulis di baris Budi supaya operator bisa menyebutkannya, termasuk dari halaman cari peserta yang tidak menampilkan token. Dulu Budi tidak bisa masuk karena ruangnya tertutup, dan tertahan tanpa nilai kalau operator lupa menekan Buka lagi.
 
 **Batas.** Lebih dari dua kali dalam satu ujian, sistem menolak dan meminta persetujuan operator. Siswa yang ujiannya pernah dibuka kembali diberi penanda kecil di rekap nilai. Kalau nilai sudah dirilis lalu ujian dibuka kembali, nilai lama tidak ditimpa melainkan disimpan, dan nilai baru tercatat sebagai revisi dengan tanggalnya.
@@ -334,6 +336,10 @@ Tidak ada sistem nilai minus. Penalti untuk jawaban salah membingungkan siswa da
 
 Karena yang mengoreksi adalah guru pembuat soalnya sendiri, tidak perlu kolom panduan jawaban di template maupun di aplikasi.
 
+**Esai dinilai sesudah ujian selesai** (keputusan pemilik produk 11 Oktober 2026). Selesai berarti semua ruang yang memakai paket itu sudah ditutup, termasuk ruang susulan, dan tidak ada lagi siswa yang mengerjakan. Selama ujian berjalan siswa masih bisa mengubah jawabannya, dan skor yang diberi lebih awal tetap menempel di jawaban yang sudah berubah. Ruang yang jamnya sudah lewat tanpa pernah dibuka tidak ditunggu, karena siswa di sana sudah tidak bisa masuk. Daftar Hasil menyebut ruang mana yang belum ditutup.
+
+**Lembar jawaban per siswa untuk sengketa nilai** (keputusan pemilik produk 11 Oktober 2026). Budi protes nilainya 60, guru membuka rekap nilai lalu menekan Lihat jawaban di baris Budi. Satu halaman berisi semua soal yang diterima Budi dengan pilihan yang dia pilih, kuncinya, dan benar salahnya, lalu jawaban esainya. Skor esai bisa diganti di halaman itu, dengan aturan yang sama dengan layar koreksi esai, termasuk catatan permanen kalau nilainya sudah dirilis. Nama siswa tampil di sini karena guru sedang menjawab protes siswa itu sendiri. Koreksi rutin tetap per soal dengan nama tersembunyi. Lembar ini ikut disegel sampai ujian mulai, dan tidak bisa dibuka lagi sesudah jawaban mentahnya dibuang sebulan sesudah ujian (bagian 5.4).
+
 **Rilis nilai.** Nilai tidak muncul otomatis ke siswa. Sebelum dirilis, siswa hanya melihat keterangan bahwa jawaban sudah tersimpan. Tombol rilis dipegang guru atau operator. Sesudah dirilis pun siswa hanya melihat nilainya kalau operator mengizinkan lewat aturan paket di bagian 7.3, dan angkanya tidak dikirim ke perangkat siswa kalau tidak diizinkan. Nilai dari ujian sebelumnya di tahun ajaran aktif tampil di beranda siswa di bawah ujian hari ini, terbaru di atas, berupa nilainya saja tanpa jumlah benar, karena jawaban mentahnya dibuang sebulan sesudah ujian.
 
 ### 7.8 Laporan
@@ -360,7 +366,11 @@ Daya beda negatif adalah lampu merah. Artinya siswa yang menguasai materi justru
 
 **Batas kepercayaan.** Daya beda butuh minimal sekitar 30 peserta. Di bawah itu sembunyikan daya beda dengan keterangan bahwa peserta belum cukup.
 
-**Rekap per bab** berupa tiga kolom yaitu nama bab, jumlah soal, rata rata benar dalam persen. Hanya muncul kalau guru mengisi kolom bab. Kalau kosong, sembunyikan laporannya, jangan tampilkan tabel kosong.
+**Rekap per bab dihapus** (keputusan pemilik produk 11 Oktober 2026). Guru tidak perlu melihatnya, dan bab sudah tidak ditanyakan di layar menulis soal sejak 21 September 2026.
+
+**Nomor soal.** Setiap kartu analisis menyebut nomor soal sungguhan, sama dengan nomor di lembar jawaban siswa, walaupun kartunya diurutkan menurut masalahnya.
+
+**Rekap nilai diurutkan menurut nama siswa,** bukan nilai, karena urutan nilai terbaca seperti peringkat. Berkas Excel tidak berubah.
 
 **Untuk esai** cukup rata rata skor dan sebarannya per soal.
 
@@ -635,10 +645,12 @@ Gambar soal harus bisa diketuk untuk diperbesar. Ini wajib untuk jurusan DKV.
 
 Papan nomor soal dibuka lewat satu tombol dan muncul sebagai lembar yang naik dari bawah, dengan tiga warna yaitu terisi, kosong, dan ditandai ragu.
 
+Nama dan kelas siswa tercetak miring dan sangat tipis berulang menutupi seluruh layar pengerjaan, di atas semua isi termasuk papan nomor dan gambar yang diperbesar, keputusan pemilik produk 10 Oktober 2026. Gunanya supaya foto atau tangkapan layar soal yang tersebar menunjuk siapa pemotretnya. Tanda air ini tidak bisa disentuh, jadi semua tombol dan pilihan jawaban tetap ditekan seperti biasa, dan bukan bagian dari bilah atas yang tetap berisi tiga hal. Kelas yang tertulis adalah kelas siswa di tahun ajaran aktif. Layar lain milik siswa tidak memakainya, karena di sana tidak ada soal.
+
 ### 11.3 Empat kesalahan yang harus dihindari
 
 1. Tombol kumpulkan dekat tombol berikutnya. Taruh di papan nomor soal dan di akhir soal terakhir saja, selalu lewat konfirmasi yang menyebut berapa soal belum terjawab
-2. Hitung mundur berkedip merah di menit terakhir. Cukup berubah warna sekali di lima menit terakhir tanpa animasi
+2. Hitung mundur berkedip merah di menit terakhir. Cukup berubah warna sekali ke kuning di lima menit terakhir tanpa animasi, karena merah tidak pernah muncul di layar siswa
 3. Konfirmasi setiap pindah soal. Siswa pindah soal ratusan kali
 4. Mematikan tombol kembali browser secara agresif. Tangani dengan benar yaitu tombol kembali memindahkan ke soal sebelumnya
 
@@ -660,7 +672,9 @@ Beranda pengawasan operator hanya berisi ruang yang ujian hari ini, semua ruang,
 
 Halaman utamanya daftar pekerjaan, bukan statistik. Contohnya "soal UTS Matematika X belum dikumpulkan, batas 5 Oktober" dan "esai UAS DKV XII menunggu koreksi, 112 jawaban". Paket ujian dan hasil dicapai lewat menu. Di sampingnya kalender bulanan yang menandai batas pengumpulan soal dan jadwal ujian paket guru itu, keputusan pemilik produk 3 Oktober 2026 menggantikan dua pintu yang dulu mengulang menu.
 
-Layar koreksi esai dirancang untuk kecepatan. Soal menempel di atas, jawaban siswa muncul satu per satu dengan satu kotak skor dan tombol berikutnya, dan nama siswa tersembunyi.
+Layar koreksi esai dirancang untuk kecepatan. Soal menempel di atas, jawaban siswa muncul satu per satu dengan satu kotak skor dan tombol berikutnya, dan nama siswa tersembunyi. Pintunya tombol Koreksi esai di daftar Hasil dan tombol Mulai koreksi di halaman utama, yang langsung membuka soal esai pertama yang masih menunggu. Keduanya baru muncul sesudah semua ruang ujiannya ditutup, lihat bagian 7.7. Sesudah semua jawaban satu soal dinilai, guru tetap bisa melihatnya lagi dan mengganti skor yang salah ketuk.
+
+Lembar jawaban satu siswa dibuka dari rekap nilai lewat tombol Lihat jawaban, lihat bagian 7.7.
 
 ### 11.6 Layar operator
 
@@ -684,6 +698,7 @@ Satu kalimat mengikat seluruh rancangan keamanan: **semua keputusan yang menentu
 | Siswa melihat kunci di penyimpanan browser | Kunci tidak pernah dikirim ke perangkat. Urutan pilihan wajib teracak agar tidak membocorkan pola, dan nomor pilihan yang ikut terkirim juga tidak berurutan sesuai tulisan guru |
 | Satu akun dikerjakan dua orang | Token ruangan dari pengawas, satu sesi aktif per akun, percobaan masuk kedua langsung muncul di layar pengawas |
 | Siswa sesi berikutnya di PC lab yang sama membaca soal dan jawaban siswa sebelumnya | Isi perangkat hanya dibuka untuk pemiliknya, dan teks soal dibuang begitu perangkat itu tidak bisa lagi melanjutkan tanpa token. Lihat bagian 9.1 |
+| Siswa memotret atau menangkap layar soal lalu menyebarkannya | Nama dan kelas siswa tercetak tipis menutupi seluruh layar pengerjaan, jadi foto yang tersebar menunjuk pemotretnya. Lihat bagian 11.2 |
 | Siswa membuka aplikasi lain di HP | Dicatat sebagai jumlah keluar halaman lalu ditampilkan di papan pantau dan rekap nilai. Tidak ada hukuman otomatis karena telepon masuk dan layar yang mati sendiri memicu kejadian yang sama |
 | Siswa yang mengerjakan dari rumah dibantu orang lain, membuka buku, atau memakai HP kedua | Tidak ada penangkal, diterima dengan sadar oleh pemilik produk. Izinnya hanya dari operator sesudah pengawas menghapus centangnya, dan nilainya bertanda Dari rumah |
 | Teman yang sudah keluar ruangan mengirim jawaban ke siswa yang masih mengerjakan dari rumah dengan waktu penuh | Tidak ada penangkal, diterima dengan sadar. Pilihan memotong waktunya sampai ruang selesai sudah ditawarkan dan tidak dipilih |

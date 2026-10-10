@@ -251,7 +251,9 @@ Hal yang gampang rusak:
    lapisan, aturan itu menang atas semua kelas dan kotak isian mendapat dua
    tanda fokus.
 4. **Layar pengerjaan soal siswa tidak mendapat pita, motif, maupun gerak
-   baru.** Pilihan jawabannya hanya berganti warna halus.
+   baru.** Pilihan jawabannya hanya berganti warna halus. Satu pengecualian
+   atas permintaan pemilik produk: tanda air nama dan kelas, lihat bagian 10
+   Oktober 2026 tentang tanda air.
 5. **Pratinjau layar masuk di `Komponen/AturTampilanSekolah.vue` meniru `Tamu.vue`.**
    Kalau layar masuk berubah, tiruannya ikut disesuaikan.
 
@@ -286,8 +288,9 @@ kiri tanpa bertanya. Hal yang gampang rusak:
    dan sudah dipindah ke `kaki`.
 5. Kabar hijau berhasil melayang di tengah bawah.
 
-`Utama.vue` juga punya celah `pita` untuk pita putih kedua di bawah bilah
-atas. Belum dipakai halaman manapun.
+`Utama.vue` juga punya celah `pita` untuk pita warna sekolah di bawah bilah
+atas, dipakai daftar ujian dan layar selesai siswa sejak 10 Oktober 2026.
+Lihat bagian layar siswa lebih hidup di bawah.
 
 **`.daftar` dan `.wadah-tabel` wajib `relative`.** Tulisan `sr-only` di
 kepala tabel berposisi absolute, dan tanpa leluhur berposisi ia lolos dari
@@ -1115,7 +1118,8 @@ Empat hal di layar menulis soal yang gampang rusak kalau dirombak:
    Ctrl+Enter menyimpan. Pemeriksaan di server tetap penjaga terakhir.
 2. `Komponen/PratinjauSiswa.vue` meniru `Pages/Siswa/Ujian.vue` dan sengaja
    tidak menandai kunci, karena siswa memang tidak melihatnya. Kalau layar
-   siswa berubah, pratinjaunya ikut disesuaikan.
+   siswa berubah, pratinjaunya ikut disesuaikan. Tanda air nama dan kelas
+   sengaja tidak ditiru, karena pratinjau tidak punya siswa.
 3. Kabar berhasil melayang di tengah bawah lalu hilang sendiri, supaya simpan
    otomatis tidak mendorong isi halaman. Pesan kuning sengaja tetap berupa
    pita yang menetap karena isinya perintah.
@@ -1142,8 +1146,9 @@ dan keluarkan berupa ikon, masing masing dengan `aria-label` dan `title`.
 
 1. **Bab, level kognitif, dan tingkat.** Sudah tidak ditanyakan lagi di layar
    manapun, tetapi kolomnya masih ada di tabel `soal` dan masih ikut terbaca
-   dari template Excel. Pembersihan kolom, template, dan `AnalisisButir::perBab`
-   belum dikerjakan. Jenjang sekarang dibaca dari `paket_ujian.tingkat`, jadi
+   dari template Excel. Pembersihan kolom dan template belum dikerjakan.
+   `AnalisisButir::perBab` sudah dihapus 11 Oktober 2026 bersama Rekap per
+   bab. Jenjang sekarang dibaca dari `paket_ujian.tingkat`, jadi
    `soal.tingkat` tetap tidak dipakai.
 2. **Menyunting soal yang sudah ditulis.** Belum ada. Guru hanya bisa
    mengeluarkan soal dari paket lalu menulisnya ulang. Ini akibat langsung
@@ -1198,6 +1203,46 @@ atas. Hal yang gampang rusak:
    dan hitungan segelnya selalu membaca paket yang sama.
 3. **Menu Bank soal tetap tidak ada.** Pintunya tombol Ambil dari bank di
    paket draf. Kalau guru bertanya di mana banknya, itu jawabannya.
+
+**Layar Ambil dari bank dirancang ulang 11 Oktober 2026** dari tangkapan HP
+pemilik produk. Kartu paket asal berupa `<details>` dengan panah yang berputar
+(`group-open:rotate-90`, Tailwind 4 memakai properti `rotate`, bukan
+`transform`) dan lencana "5 dipilih", baris soal berlatar `merek-50` kalau
+dipilih, dan bilah bawah menulis "Paket jadi 5 dari 30 soal" dari prop
+`paket.target`. Hal yang gampang rusak:
+
+1. **Lencana PG tidak dipakai.** Dulu berulang di tiap baris. Baris kedua
+   hanya untuk PG kompleks, Esai, Cerita, Gambar, dan Sudah ada.
+2. **Pilih semua disembunyikan selama mencari,** supaya tidak ikut memilih
+   soal yang tidak terlihat. Hitungan dipilih dan Pilih semua selalu membaca
+   isi paket utuh lewat `utuh`, bukan hasil cari.
+3. **Penyaring jenjang hanya kalau nilai `tingkat` paket asal lebih dari
+   satu, termasuk yang kosong.** Kalau paket lama tanpa jenjang tidak ikut
+   dihitung, penyaringnya hilang padahal soal paket itu tersaring tanpa jalan
+   menampilkannya.
+4. **Nomor soal dihitung sebelum dicari,** jadi nomornya tetap nomor di paket
+   asal.
+
+**Kartu detail soal beserta kuncinya** di layar bank dan tampilan baca saja
+paket, permintaan pemilik produk 11 Oktober 2026, lewat satu komponen
+`Komponen/DetailSoal.vue` yang membungkus `KartuPopup`. Hal yang gampang
+rusak di layar bank:
+
+1. **Detail diambil saat diketuk, bukan ikut di isi bank.** Prop `detail`
+   adalah `Inertia::optional` dari `?lihat=`, dimuat lewat
+   `router.reload({ only: ['detail'] })`. `asal` dan `tersegel` dibungkus
+   `fn () =>` supaya permintaan itu tidak menghitung ulang seluruh bank.
+   Jangan menambahkan pilihan ke `BankSoal::isi`.
+2. **`BankSoal::satu` lewat `ambil`,** jadi soal guru lain, paket tersegel, dan
+   paket di luar jendela semester bernilai null. Jangan menulis query soal
+   sendiri di controller.
+3. **Mengetuk teks soal membuka detail, bukan mencentang.** Kotak centang punya
+   `label` sendiri di kiri dengan area sentuh 44 piksel, dan kartunya punya
+   tombol Pilih soal ini atau Batal pilih.
+4. **`ReloadRequest` bawaan Inertia tidak mengirim tajuk `X-Inertia`,** jadi
+   tes detail di `BankSoalTest` menulis tajuk permintaan sebagiannya sendiri
+   dan wajib memeriksa kunci `detail` ada, kalau tidak prop yang belum ada pun
+   terbaca null dan tesnya lulus kosong.
 
 ## Perubahan 29 September 2026: pertolongan hari ujian
 
@@ -2834,3 +2879,243 @@ Hal yang gampang rusak:
    per paket lewat `AturanPaket.vue`.
 
 Tesnya di `tests/Feature/Guru/PaketBaruTest.php`.
+
+## Perubahan 10 Oktober 2026: tanda air di layar pengerjaan
+
+**Nama dan kelas siswa tercetak tipis berulang menutupi seluruh layar
+pengerjaan soal,** atas permintaan pemilik produk, supaya foto atau tangkapan
+layar soal yang tersebar menunjuk pemotretnya. Ditanyakan dulu dan pemilik
+produk memilih: hanya `Pages/Siswa/Ujian.vue`, bukan beranda dan layar
+selesai, dan di atas semua isi, bukan di belakang soal. PRD 11.2 dan 12 sudah
+diperbarui. Tidak ada migrasi.
+
+Bentuknya satu `<svg>` berpola yang miring 30 derajat, bukan deretan `span`,
+jadi menutupi layar berapapun lebarnya tanpa menambah elemen. Hanya tampil di
+keadaan `siap`, karena keadaan lain tidak menampilkan soal. Hal yang gampang
+rusak:
+
+1. **`pointer-events-none` dan `z-50`.** Yang pertama supaya pilihan jawaban
+   dan tombol tetap bisa ditekan. Yang kedua di atas lapisan tertinggi yaitu
+   gambar diperbesar `z-40`. Kalau menambah lapisan baru di layar ini,
+   tanda air tetap paling atas.
+2. **Warna lewat atribut `fill` dan `fill-opacity`,** bukan kelas Tailwind
+   berpengubah tembus seperti `fill-slate-900/7`, karena kelas itu memakai
+   `color-mix` yang belum dikenal Chrome lama di HP siswa. Kepekatannya satu
+   angka, 0,07.
+3. **Lebar petak ditaksir dari jumlah huruf,** `lebarTandaAir`, 11 piksel per
+   huruf. Isi petak pola terpotong di tepi petaknya, jadi nama panjang yang
+   ditulis kapital semua wajib muat. Jangan memperkecil angka itu tanpa
+   mencoba nama kapital panjang.
+4. **Nama dan kelas datang lewat prop halaman,** bukan lewat balasan `mulai`
+   dan IndexedDB. Halaman ini disimpan service worker dengan cara jaringan
+   dulu, dan tanda air hanya tampil kalau isi perangkat milik `siswaId` dari
+   prop yang sama, jadi namanya selalu nama pemilik soal yang sedang tampil.
+5. **Kelasnya kelas di tahun ajaran aktif,** lewat `whereRelation` di
+   `Siswa\UjianController::ujian`, karena siswa yang naik kelas punya baris
+   `anggota_kelas` di beberapa tahun. Kalau kosong, tanda air hanya nama.
+6. **`PratinjauSiswa.vue` sengaja tidak ikut,** karena pratinjau guru tidak
+   punya siswa.
+
+Tesnya di `tests/Feature/Siswa/BerandaSiswaTest.php`.
+
+## Perubahan 10 Oktober 2026: layar siswa lebih hidup
+
+Pemilik produk menilai layar siswa kaku dan membosankan. Penyebabnya, layar
+masuk sudah memakai pita warna sekolah, tetapi begitu masuk siswa tiba di
+daftar ujian yang serba putih. Pemilik produk memilih dari pratinjau teks:
+pita sapaan dengan kartu tiket untuk daftar ujian, dan layar soal dirapikan
+tetapi tetap tenang. PRD 11.3 dan DESIGN.md sudah diperbarui. Tidak ada
+migrasi.
+
+**Daftar ujian** (`Pages/Siswa/Beranda.vue`): pita "Halo, Siti Rahma" dengan
+kelas dan hari, lalu tiap ujian satu kartu tiket. Potongan kiri berisi jam
+dan tanggal, berwarna `merek-700` untuk ujian yang bisa dikerjakan sekarang
+(`sekarang`), dan tindakannya di bawah garis putus putus. Token berupa enam
+kotak. **Layar selesai** memakai pita yang sama dengan centang hijau.
+
+**Layar soal** (`Pages/Siswa/Ujian.vue`): huruf A sampai E di penanda
+pilihan, kalimat pilihan ganda kompleks di atas pilihan, jam dalam pil,
+bilah bawah dua baris, dan hitungan di keterangan papan nomor. Tanpa latar,
+pita, motif, atau gerak baru.
+
+Hal yang gampang rusak:
+
+1. **Pita lewat celah `pita` di `Utama.vue`,** yang memasang `pita-bulatan`
+   dan memberi `<main>` margin negatif supaya kartu pertama menumpang tepi
+   bawahnya. Halaman tidak menulis margin negatif sendiri. Angka `pb-20`
+   pita dan `-mt-20 lg:-mt-22` main berpasangan, karena `main` memakai `py-6`
+   dan `lg:py-8`.
+2. **Hari dan tanggal ditulis server** (`hariIni`, `jam`, `tanggal`), bukan
+   `toLocaleDateString`, karena data bahasa Indonesia di Chrome lama belum
+   tentu ada. Kelas dibaca lewat `kelasSekarang`, yang sama dengan tanda air.
+3. **Token adalah satu isian tak terlihat di atas enam kotak tampilan.**
+   Jangan diganti enam isian yang melompat sendiri. `isiToken` membuang
+   selain angka supaya token yang ditempel dengan spasi tetap terbaca, dan
+   `kursorKeUjung` menjaga angka baru selalu di ujung, karena mengetuk kotak
+   pertama menaruh kursor di tengah isian yang tak terlihat.
+4. **Potongan kiri `w-20`, bukan `w-24`,** supaya lencana dan durasi tidak
+   terlipat di HP 320 piksel. Durasi dibungkus `whitespace-nowrap`.
+5. **Huruf pilihan dari urutan tampil** (`HURUF[urut]`), yang sudah diacak
+   server. Jangan membacanya dari `urutan` pilihan guru.
+6. **Terpilih bergaris dua piksel lewat `ring-1`,** bukan `border-2`, supaya
+   baris tidak bergeser satu piksel saat dipilih.
+7. **Jam kuning, bukan merah,** di lima menit terakhir
+   (`AMBANG_MENIPIS_DETIK`). Dulu `text-red-700`, padahal merah tidak pernah
+   muncul di layar siswa.
+8. **Bilah bawah dua baris:** Sebelumnya dan Berikutnya berpanah di atas,
+   Ragu berbendera dan Nomor soal berhitungan di bawah. Tiga tombol sebaris
+   tidak muat ditambah ikon di 360 piksel. Tombolnya memakai `px-3` dan
+   `px-4` supaya muat di 320 piksel. Tombol Kumpulkan tetap hanya di papan
+   nomor. Di 320 piksel dengan jam berjam dan Sedang dikirim, judul bilah
+   atas terlipat dua baris, dan itu diterima.
+9. **`PratinjauSiswa.vue` ikut meniru** huruf pilihan dan letak kalimat
+   pilihan ganda kompleks.
+
+Tesnya di `tests/Feature/Siswa/BerandaSiswaTest.php`.
+
+## Perubahan 11 Oktober 2026: guru melihat dan mengoreksi jawaban siswa
+
+Pemilik produk bertanya bagaimana guru melihat dan mengoreksi jawaban siswa.
+Penelusurannya menemukan dua lubang yang sudah ada sejak commit pertama, dan
+satu keputusan baru. PRD 7.7 dan 11.5 sudah diperbarui. Tidak ada migrasi.
+
+1. **Layar Koreksi esai tidak punya pintu.** Tombol Mulai koreksi di beranda
+   hanya membawa ke daftar Hasil, dan di sana hanya ada lencana tanpa tombol.
+   Sekarang ada alamat `GET /guru/hasil/{paket}/koreksi`
+   (`HasilController::mulaiKoreksi`) yang membuka esai pertama yang masih
+   menunggu, atau esai pertama kalau semuanya sudah dinilai. Tombol Koreksi
+   esai di `Guru/Hasil.vue` dan `PekerjaanGuru::esaiMenunggu` menuju ke sana.
+2. **Jawaban yang sudah dinilai tidak bisa dilihat lagi.** Sekarang layar
+   selesai punya tombol Lihat lagi jawabannya, jawaban berskor bertanda
+   lencana Skor 3, dan tombol angka yang sama dengan skornya ditandai.
+3. **Lembar jawaban per siswa,** keputusan pemilik produk untuk sengketa
+   nilai. Tombol Lihat jawaban di tiap baris `Guru/RekapNilai.vue` membuka
+   `GET /guru/hasil/{paket}/peserta/{peserta}` (`HasilController::lembar`,
+   `Pages/Guru/LembarJawaban.vue`). Isinya pilihan siswa, kunci, dan benar
+   salahnya, lalu jawaban esai dengan isian skor. Nama siswa tampil di sini,
+   sedangkan Koreksi esai tetap tanpa nama sesuai PRD 7.7.
+
+Hal yang gampang rusak:
+
+1. **`beriSkor` di `KoreksiEsai.vue` wajib `preserveState: true`.**
+   `router.post` di Inertia 3 memasang ulang komponen kalau tidak, jadi
+   `onSuccess` yang memindah nomor tidak pernah berbuat apa apa dan guru yang
+   membetulkan skor lama terlempar ke layar selesai. Aturan sesudah tersimpan:
+   ke jawaban kosong pertama, kalau tidak ada lagi dan jawaban tadi memang
+   kosong ke layar selesai, kalau tadi sedang mengganti skor lama ke jawaban
+   berikutnya.
+2. **Lembar membaca soal lewat `PesertaUjian::soalDikerjakan()`,** supaya soal
+   pengacak yang tidak pernah diterima siswa itu tidak tampil sebagai soal yang
+   dia kosongkan. Pilihan diurutkan lewat `urutan`, bukan nomor baris.
+3. **Skor dari lembar dikirim ke `simpanSkor` yang sama,** jadi batas skor,
+   `PenilaiOtomatis::hitung`, dan catatan `ubah_nilai` untuk nilai yang sudah
+   dirilis tetap satu pintu. Jangan membuat alamat simpan kedua.
+4. **`mulaiKoreksi` dan `lembar` memanggil `esaiBelumDikoreksi` lebih dulu,**
+   karena beranda bisa membuka pintu koreksi tanpa melewati daftar Hasil, dan
+   siswa yang tidak menulis esai tetap butuh barisnya untuk diberi nol.
+5. **Keduanya lewat `tolakKalauTersegel` dan menolak paket yang jawabannya
+   sudah dibuang.** Alamatnya sudah masuk `IsolasiSekolahTest` dan
+   `PaketTerkunciTest`.
+6. **Lencana Jawaban siswa dan Kunci turun ke bawah teks pilihan di HP.**
+   Kalau di kanan, dua lencana menjepit teks pilihan jadi satu kata per baris
+   di 360 piksel.
+
+**Esai baru dinilai sesudah ujian selesai,** revisi pemilik produk di hari
+yang sama. Selesai berarti semua ruang yang berisi peserta paket itu sudah
+ditutup, termasuk ruang susulan, dan tidak ada lagi siswa yang mengerjakan.
+Ditawari juga "sesudah siswa itu mengumpulkan" dan tidak dipilih. Satu
+pintunya `App\Support\KoreksiEsai::alasanBelumBisa`. Dulu layar koreksi
+terbuka begitu segel paket terbuka, dan menampilkan jawaban siswa yang masih
+menulis. Hal yang gampang rusak:
+
+1. **Pemeriksaannya wajib di `simpanSkor`,** bukan hanya di layar. Itu
+   penjaga terakhir untuk Koreksi esai dan lembar jawaban sekaligus.
+   `mulaiKoreksi`, `koreksi`, `index`, `lembar`, dan
+   `PekerjaanGuru::esaiMenunggu` membaca alasan yang sama.
+2. **Urutan pemeriksaan: segel, jawaban dibuang, baru ujian selesai.**
+   `BuangJawabanLamaTest` dan `PaketTerkunciTest` bergantung pada pesan
+   masing masing.
+3. **Ruang `terjadwal` yang `jadwal_selesai`-nya sudah lewat tidak ditunggu.**
+   Siswa di sana sudah tidak bisa masuk, dan tanpa pengecualian ini satu ruang
+   yang lupa dihapus mengunci penilaian selamanya.
+4. **Siswa `mengerjakan` di ruang yang sudah ditutup ikut ditunggu.** Siswa
+   yang dibuka kembali boleh lanjut walaupun ruangnya ditutup.
+5. **Buka kembali mengosongkan skor esai siswa itu** di
+   `Api\PengawasController::bukaKembali`, karena kiriman jawaban tidak pernah
+   menyentuh `skor` dan teksnya bisa berubah. `bekukan` ikut menyimpan `skor`
+   supaya skor lamanya tetap tercatat di `jawaban_beku`.
+6. **Daftar Hasil dan lembar menulis alasannya,** termasuk ruang mana yang
+   belum ditutup. Jangan menyembunyikan tombol Koreksi esai tanpa kalimat.
+7. **`MembuatSesiUjian` membuat ruang yang sedang berjalan,** jadi tes yang
+   memberi skor esai wajib menutup ruangnya dulu.
+
+Tesnya di `tests/Feature/Guru/LembarJawabanTest.php`, `KoreksiEsaiTest`,
+`PekerjaanGuruTest`, `IsolasiSekolahTest`, `PaketTerkunciTest`, dan
+`tests/Feature/Api/PengawasTest.php`.
+
+**Layar Koreksi esai dirancang ulang** sore hari yang sama, atas permintaan
+pemilik produk supaya hierarkinya jelas. `DESIGN.md` Layar 6 sudah
+diselaraskan. Dari atas: deretan tombol Esai 1, Esai 2 dengan kotak kuning
+jumlah yang menunggu, kartu soal berlatar `merek-50` sebagai konteks, kartu
+jawaban putih sebagai pusat perhatian dengan tombol skor tepat di bawah
+jawabannya, lalu bilah bawah lewat celah `kaki`. Hal yang gampang rusak:
+
+1. **Jawaban siswa `text-lg`,** satu tingkat lebih besar dari tulisan lain.
+   Itu satu satunya yang dibaca guru ratusan kali.
+2. **Tombol skor `grid-cols-5` di 320 piksel, `grid-cols-6` mulai 360,** lalu
+   `sm:size-12` satu baris. Di bawah itu tombolnya kurang dari 44 piksel.
+   Yang terpilih `bg-merek-700` penuh, bukan tint pucat.
+3. **"Skor lain" tombol sekunder kecil,** bukan tombol utama. Dulu tombol
+   utamanya justru milik isian ini, padahal yang dipakai hampir selalu tombol
+   angka. Kirimannya dijaga `skor !== ''`, karena `Number('')` bernilai nol.
+4. **Bilah bawah berisi Sebelumnya, posisi, dan Lewati.** Di HP tombolnya
+   hanya ikon dengan `aria-label` dan tulisan `sr-only sm:not-sr-only`.
+5. **`pindahKe` menggulir kartu jawaban masuk layar** kalau tepi atasnya
+   tertutup bilah atas, lewat `nextTick`. Kartunya `scroll-mt-24`.
+6. **Layar selesai satu tombol utama:** Lanjut ke esai berikutnya yang masih
+   menunggu, atau Kembali ke hasil kalau semua sudah habis. Dulu ada satu
+   tombol bertulisan sama untuk tiap esai yang menunggu.
+7. **Esai dinomori urutannya di antara soal esai,** "Esai 2", bukan nomor
+   soal di paket, karena `daftarEsai` tidak membawa nomor soal.
+
+**Halaman Rekap nilai ditata ulang** malam hari yang sama, sesudah pemilik
+produk mengirim tangkapan HP 270 piksel yang berantakan, dan **Rekap per bab
+dihapus** karena guru tidak perlu melihatnya. `AnalisisButir::perBab` ikut
+dihapus. PRD 7.8 sudah diperbarui. Hal yang gampang rusak di
+`Guru/RekapNilai.vue`:
+
+1. **Tab kotak bersambung dua kolom** bertulisan Rekap nilai dan Analisis soal,
+   dirapatkan di bawah 320 piksel supaya satu baris sampai 270 piksel.
+2. **Daftar siswa pola `TabelPaket`:** kartu di HP, tabel mulai `md`, bukan
+   `sm`, karena di 640 piksel kolomnya tidak muat tanpa digeser.
+3. **Urut nama hanya di layar,** lewat `localeCompare` dengan `'id'`. Urutan
+   nilai terbaca seperti peringkat. `AnalisisButir::rekap` dan berkas Excel
+   tetap urut nilai.
+4. **Keterangan siswa bukan `.meta`,** tiap potongan `whitespace-nowrap`,
+   supaya "19 menit" tidak terpotong dan titik pemisah tidak pindah ke awal
+   baris.
+5. **Butir analisis membawa `nomor`** dari urutan `UrutanSoal::urutkan`
+   sebelum diurutkan menurut masalahnya. Dulu layar menulis "1." untuk soal
+   paling bermasalah. Nomornya sama dengan lembar jawaban.
+6. **Keterangan pilihan turun ke bawah batang** lewat `col-span-2 col-start-2`.
+   "Pengecoh tidak berfungsi" diganti "Hampir tidak dipilih", dan kunci
+   bertulisan Kunci, bukan hanya hijau.
+7. **Paragraf e-Rapor dibuang dari layar guru.** Itu urusan pemilik produk
+   dengan bagian kurikulum, catatannya tetap di bagian yang tersisa di atas.
+
+**Tampilan baca saja paket guru** (`PerakitanPaket.vue`, paket diajukan atau
+terkunci) ikut ditata ulang malam itu dari tangkapan 270 piksel. Satu kartu
+berisi lencana keadaan dan kotak berlabel Soal, Dikerjakan siswa, Durasi, lalu
+`ol.daftar` satu soal per baris: teks soal selebar baris, di bawahnya **hanya
+satu baris kunci** yang dipotong kalau panjang, "Kunci C · Siswa kelas X ...",
+hurufnya urutan tulisan guru. PG kompleks cukup hurufnya, esai "Esai · skor
+maksimal 10". Jenis, nama cerita, dan bobot sempat ikut tampil lalu dibuang di
+malam yang sama karena pemilik produk menilainya terlalu banyak tulisan. Jangan
+dikembalikan. Dulu bobot duduk di kanan dan teks soal terjepit dua kata.
+**Tiap baris satu `<button>` yang membuka `DetailSoal.vue`** dari data
+`susunan` yang sudah ada, tanpa bertanya ke server. Teks soal `line-clamp-2`
+dan gambarnya hanya di kartu. Di HP cukup ikon panah, tombol tiruan Detail
+baru muncul mulai `sm`, karena di kanan baris HP ia menjepit teks soal. **`ringkasan.total_bobot` dibuang dari
+`Guru\PaketUjianController::lihat`.** Dengan soal pengacak yang berjumlah 100
+adalah bobot tiap siswa, bukan seluruh paket, dan angkanya dulu tampil
+117.44000000000001. Jangan dikembalikan.
