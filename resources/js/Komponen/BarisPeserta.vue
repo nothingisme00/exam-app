@@ -41,6 +41,11 @@ const isian = ref({ alasan: 'perangkat_rusak', catatan: '' })
 const salahIsi = ref('')
 const catatan = ref('')
 
+// Buka kembali di ruang yang sudah ditutup ikut membuka lagi ruangnya. Token
+// barunya ditulis di baris ini, karena Cari peserta dan Semua siswa hari ini
+// tidak menampilkan token ruang.
+const tokenBaru = ref('')
+
 const halaman = usePage()
 const operator = computed(() => halaman.props.pengguna?.peran === 'operator')
 
@@ -222,6 +227,7 @@ async function bukaKembali() {
         return
     }
 
+    tokenBaru.value = hasil.isi?.token ?? ''
     lembar.value = false
 }
 </script>
@@ -352,6 +358,9 @@ async function bukaKembali() {
         </component>
 
         <p v-if="catatan" class="px-4 pb-3 text-base text-red-700">{{ catatan }}</p>
+        <p v-if="tokenBaru" class="px-4 pb-3 text-base font-semibold text-merek-800">
+            {{ orang.ruangan }} dibuka lagi. Token: <span class="tabular-nums">{{ tokenBaru }}</span>
+        </p>
 
         <KartuPopup v-if="lembar" lembar @tutup="lembar = false">
             <template #judul>
@@ -426,7 +435,7 @@ async function bukaKembali() {
                             v-for="satu in alasan"
                             :key="satu"
                             type="button"
-                            class="tombol tombol-kecil tombol-pil"
+                            class="tombol tombol-kecil"
                             :class="isian.alasan === satu ? 'tombol-utama' : 'tombol-sekunder'"
                             :aria-pressed="isian.alasan === satu"
                             @click="isian.alasan = satu"

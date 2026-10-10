@@ -4,6 +4,7 @@ import {
     bacaSesi,
     bacaSoal,
     bersihkan,
+    buangSoal,
     perbaruiSesi,
     simpanJawaban,
     simpanPaket,
@@ -105,6 +106,13 @@ export function buatMesin({ acak = Math.random } = {}) {
         )
     }
 
+    // Ketiga kode berhenti hanya bisa dilanjutkan lewat mulai, yang memuat ulang
+    // paketnya dari server, jadi teks soal di perangkat ini tidak berguna lagi.
+    async function berhenti(kode) {
+        keadaan.kodeBerhenti = kode
+        await buangSoal().catch(() => {})
+    }
+
     function perluKabar() {
         return kontakTerakhir === null || jamMonoton() - kontakTerakhir >= KABAR_DIAM_DETIK * 1000
     }
@@ -203,7 +211,7 @@ export function buatMesin({ acak = Math.random } = {}) {
             gagalBerturut += 1
 
             if (KODE_BERHENTI.includes(hasil.kode)) {
-                keadaan.kodeBerhenti = hasil.kode
+                await berhenti(hasil.kode)
             }
 
             hitungTertunda()
@@ -284,15 +292,33 @@ export function buatMesin({ acak = Math.random } = {}) {
             return hasil
         },
 
-        async muatDariPerangkat() {
+        async muatDariPerangkat(siswaId) {
             const sesi = await bacaSesi()
 
             if (! sesi) {
                 return false
             }
 
+            // PC lab dipakai bergantian. Data siswa lain dibuang, sama seperti
+            // saat masuk lewat token, termasuk data lama yang belum mencatat
+            // pemiliknya. Dulu siswa sesudahnya bisa membuka soal dan jawaban
+            // siswa sebelumnya di sini. Audit 9 Oktober 2026.
+            if (sesi.siswa_id !== siswaId) {
+                await bersihkan()
+
+                return false
+            }
+
+            const soal = await bacaSoal()
+
+            // Soalnya sudah dibuang karena ujiannya berhenti. Lanjutnya lewat
+            // token, yang memuat ulang paket dari server.
+            if (soal.length === 0) {
+                return false
+            }
+
             keadaan.sesi = sesi
-            keadaan.soal = await bacaSoal()
+            keadaan.soal = soal
             keadaan.jawaban = new Map((await bacaJawaban()).map((satu) => [satu.soal_id, satu]))
 
             // Urutan acak sudah ditetapkan server dan disimpan apa adanya.
@@ -355,7 +381,7 @@ export function buatMesin({ acak = Math.random } = {}) {
 
             if (! hasil.berhasil) {
                 if (KODE_BERHENTI.includes(hasil.kode)) {
-                    keadaan.kodeBerhenti = hasil.kode
+                    await berhenti(hasil.kode)
                     kabarkan()
                 }
 

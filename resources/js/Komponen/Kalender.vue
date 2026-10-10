@@ -51,7 +51,7 @@ const singkat = (teks) => new Date(tampil.value.tahun, tampil.value.bulan, Numbe
             <div class="-mr-2 flex">
                 <button
                     type="button"
-                    class="flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                    class="flex h-11 w-11 items-center justify-center rounded-tombol text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
                     aria-label="Bulan sebelumnya"
                     title="Bulan sebelumnya"
                     @click="geser(-1)"
@@ -60,7 +60,7 @@ const singkat = (teks) => new Date(tampil.value.tahun, tampil.value.bulan, Numbe
                 </button>
                 <button
                     type="button"
-                    class="flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                    class="flex h-11 w-11 items-center justify-center rounded-tombol text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
                     aria-label="Bulan berikutnya"
                     title="Bulan berikutnya"
                     @click="geser(1)"

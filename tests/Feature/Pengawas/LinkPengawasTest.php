@@ -251,6 +251,22 @@ class LinkPengawasTest extends TestCase
         );
     }
 
+    // Papan pantau ruang yang ditutup sudah bukan jam tugasnya, jadi pengawas
+    // yang menutup ruangnya sendiri dulu jatuh ke halaman tidak diizinkan.
+    public function test_pengawas_yang_menutup_ruangnya_diantar_ke_halaman_selesai(): void
+    {
+        $kunci = $this->pasangLink();
+        $this->klaim($kunci, 'Pak Andi');
+        $papan = '/pengawas/sesi/'.$this->sesi->id;
+
+        $this->from($papan)->post($papan.'/tutup')->assertRedirect($this->alamat($kunci));
+
+        $this->get($papan)->assertForbidden();
+        $this->get($this->alamat($kunci))->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('keadaan', 'selesai')
+        );
+    }
+
     // Operator yang mengecek linknya sendiri tidak boleh mengunci link itu ke
     // laptopnya, kalau tidak pengawas aslinya justru ditolak.
     public function test_operator_yang_membuka_link_tidak_mengklaimnya(): void
@@ -272,6 +288,19 @@ class LinkPengawasTest extends TestCase
         $this->actingAs($this->operator)->post('/pengawas/sesi/'.$this->sesi->id.'/link');
 
         $this->assertNotNull($this->sesi->fresh()->kunci_pengawas);
+    }
+
+    // Papan pantau ruang yang ditutup sudah tertutup untuk pengawas dari link,
+    // jadi berandanya tidak menawarkan ruang itu. Dulu tombolnya berujung
+    // halaman tidak diizinkan. Audit 9 Oktober 2026.
+    public function test_beranda_pengawas_dari_link_tidak_menampilkan_ruang_yang_ditutup(): void
+    {
+        $this->klaim($this->pasangLink(), 'Pak Andi');
+        $this->sesi->forceFill(['status' => 'ditutup', 'token' => null])->save();
+
+        $this->get('/pengawas')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->has('sesi', 0)
+        );
     }
 
     public function test_beranda_pengawas_lewat_link_menuju_pengawasan(): void

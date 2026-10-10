@@ -11,6 +11,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\AuthenticateSession;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -22,7 +23,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo('/masuk');
         $middleware->redirectUsersTo('/');
         $middleware->append(TajukKeamanan::class);
-        $middleware->web(append: [AkunMasihAktif::class, HandleInertiaRequests::class]);
+        // AuthenticateSession mengeluarkan sesi dan cookie ingat saya yang
+        // membawa kata sandi lama, begitu kata sandinya diganti siapapun.
+        $middleware->web(append: [AuthenticateSession::class, AkunMasihAktif::class, HandleInertiaRequests::class]);
         $middleware->alias([
             'peran' => EnsureRole::class,
             'peserta' => PesertaUjianAktif::class,

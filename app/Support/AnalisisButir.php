@@ -24,7 +24,9 @@ class AnalisisButir
     public static function hitung(PaketUjian $paket): array
     {
         $peserta = $paket->peserta()->where('status', 'dikumpulkan')->orderByDesc('skor')->get();
-        $soal = $paket->soal()->with('pilihan')->orderBy('pivot_urutan')->get();
+        // Urutan yang sama dengan layar paket dan lembar jawaban, supaya nomor
+        // soal di analisis sama dengan nomor yang dilihat guru di sana.
+        $soal = UrutanSoal::urutkan($paket->soal()->with('pilihan')->orderBy('pivot_urutan')->get());
         $jawaban = Jawaban::whereIn('peserta_id', $peserta->pluck('id'))->get()->groupBy('soal_id');
 
         $cukup = $peserta->count() >= self::PESERTA_MINIMAL;
@@ -42,16 +44,19 @@ class AnalisisButir
             ->all();
 
         return $soal
-            ->map(function (Soal $satu) use ($penerima, $jawaban, $cukup, $atas, $bawah) {
+            ->map(function (Soal $satu, int $urut) use ($penerima, $jawaban, $cukup, $atas, $bawah) {
                 $idPenerima = $penerima($satu);
 
-                return self::satuButir(
+                // Nomor diambil sebelum diurutkan menurut masalahnya. Dulu
+                // layar memberi nomor dari urutan sesudahnya, jadi "1." adalah
+                // soal paling bermasalah, bukan soal nomor satu.
+                return ['nomor' => $urut + 1, ...self::satuButir(
                     $satu,
                     $jawaban->get($satu->id, collect()),
                     count($idPenerima),
                     $cukup ? array_values(array_intersect($atas, $idPenerima)) : null,
                     $cukup ? array_values(array_intersect($bawah, $idPenerima)) : null,
-                );
+                )];
             })
             // Pembanding sortBy menerima dua baris sekaligus. Yang hanya
             // membaca satu baris mengacak urutannya, jadi soal bermasalah
@@ -171,33 +176,6 @@ class AnalisisButir
             $nilai < 0.30 => 'Perbaiki susunan kalimat atau pengecohnya.',
             default => 'Soal ini membedakan dengan baik.',
         };
-    }
-
-    // Hanya muncul kalau guru mengisi kolom bab. Kalau kosong, laporannya
-    // disembunyikan daripada menampilkan tabel kosong.
-    public static function perBab(PaketUjian $paket, array $butir): array
-    {
-        $soal = $paket->soal()->whereNotNull('bab')->get();
-
-        if ($soal->isEmpty()) {
-            return [];
-        }
-
-        $kesukaran = collect($butir)->keyBy('soal_id');
-
-        return $soal
-            ->groupBy('bab')
-            ->map(fn (Collection $isi, string $bab) => [
-                'bab' => $bab,
-                'jumlah_soal' => $isi->count(),
-                'rata_benar_persen' => round(
-                    $isi->avg(fn (Soal $satu) => ($kesukaran[$satu->id]['kesukaran'] ?? 0) * 100),
-                    1,
-                ),
-            ])
-            ->sortBy('bab')
-            ->values()
-            ->all();
     }
 
     public static function rekap(PaketUjian $paket): array

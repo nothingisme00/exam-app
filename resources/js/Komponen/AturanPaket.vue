@@ -31,7 +31,7 @@ const pengacak = computed(() => {
                     v-for="satu in jenisUjian"
                     :key="satu"
                     type="button"
-                    class="tombol tombol-pil grow sm:grow-0"
+                    class="tombol grow sm:grow-0"
                     :class="isian.jenis_ujian === satu ? 'tombol-utama' : 'tombol-sekunder'"
                     :aria-pressed="isian.jenis_ujian === satu"
                     @click="isian.jenis_ujian = satu"

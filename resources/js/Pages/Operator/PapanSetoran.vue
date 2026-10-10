@@ -148,7 +148,7 @@ function simpan() {
 
 async function hapus() {
     const jenis = isian.jenis_ujian
-    const kalimat = `Hapus ketentuan ${sebutUjian(jenis)}? Tenggatnya hilang dari beranda guru dan paket baru lahir tanpa target soal. Paket yang sudah ada tidak berubah.`
+    const kalimat = `Hapus ketentuan ${sebutUjian(jenis)}? Tenggatnya hilang dari beranda guru dan guru belum bisa membuat paket ${sebutUjian(jenis)} baru. Paket yang sudah ada tidak berubah.`
 
     if (await tanya(kalimat, { tombol: 'Hapus', bahaya: true })) {
         router.delete('/operator/setoran/' + jenis, { preserveScroll: true, onSuccess: tutup })
@@ -305,7 +305,7 @@ async function hapus() {
                                 v-for="[kunci, nama] in KEADAAN"
                                 :key="kunci"
                                 type="button"
-                                class="tombol tombol-kecil tombol-pil"
+                                class="tombol tombol-kecil"
                                 :class="status === kunci ? 'tombol-utama' : 'tombol-sekunder'"
                                 :aria-pressed="status === kunci"
                                 @click="status = kunci"

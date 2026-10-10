@@ -16,6 +16,7 @@ use App\Support\HapusPaket;
 use App\Support\SegelPaket;
 use App\Support\SoalDalamPaket;
 use App\Support\SoalYatim;
+use App\Support\TampilanSekolah;
 use App\Support\UrutanSoal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -124,12 +125,22 @@ class PaketUjianController extends Controller
         }
 
         // Aturan paketnya datang dari ketentuan jenis ujian yang ditetapkan
-        // operator di awal tahun, jadi guru langsung tahu berapa soal yang
-        // diminta. Angka yang belum ditetapkan tetap kosong, dan operator
-        // masih bisa mengubah semuanya sampai paket dikunci.
+        // operator di awal tahun, dan operator masih bisa mengubahnya sampai
+        // paket dikunci. Sejak 10 Oktober 2026 paket belum bisa dibuat tanpa
+        // target soal, supaya guru tahu berapa yang ditulis dan berapa yang
+        // jadi pengacak sebelum mulai. Dikerjakan siswa yang kosong berarti
+        // semua soal, dan durasi boleh menyusul.
         $ketentuan = PeriodeSetoran::where('tahun_ajaran_id', $tahun->id)
             ->where('jenis_ujian', $isian['jenis_ujian'])
             ->first();
+
+        if ($ketentuan?->jumlah_soal_ditulis === null) {
+            $sebutan = TampilanSekolah::sebutan($request->user()->sekolah)[$isian['jenis_ujian']];
+
+            throw ValidationException::withMessages([
+                'jenis_ujian' => 'Operator belum menetapkan jumlah soal '.$sebutan.'. Hubungi operator dulu.',
+            ]);
+        }
 
         $paket = DB::transaction(function () use ($request, $isian, $sekolahId, $tahun, $tingkat, $ketentuan) {
             $paket = PaketUjian::create([
@@ -187,9 +198,11 @@ class PaketUjianController extends Controller
             ],
             'bisaDiubah' => $bisaDiubah,
             'isiTersegel' => $tersegel,
+            // Total bobot sengaja tidak dikirim. Dengan soal pengacak, bobot
+            // tiap siswa yang berjumlah 100, bukan bobot seluruh paket, jadi
+            // angka totalnya menyesatkan. Dulu juga tampil 117.44000000000001.
             'ringkasan' => [
                 'jumlah_soal' => $isi->count(),
-                'total_bobot' => $isi->sum(fn (Soal $satu) => $satu->pivot->bobot),
             ],
             'soal' => $tersegel ? [] : $isi->map(fn (Soal $satu) => [
                 'id' => $satu->id,
@@ -281,6 +294,10 @@ class PaketUjianController extends Controller
         if ($tolak = $this->tolakKalauBukanDraf($request, $paket)) {
             return $tolak;
         }
+
+        // Dulu tidak dicocokkan, jadi soal yatim milik sekolah lain bisa
+        // terhapus lewat paket draf sendiri. Audit 9 Oktober 2026.
+        abort_unless($paket->soal()->whereKey($soal->id)->exists(), 404);
 
         // Satu transaksi, kalau tidak soal yang sudah lepas dari paket tetapi
         // gagal terhapus jadi yatim yang tidak terlihat layar manapun.

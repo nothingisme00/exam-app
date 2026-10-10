@@ -2,6 +2,9 @@
 import { Link, router } from '@inertiajs/vue3'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import DaftarSoal from '../../Komponen/DaftarSoal.vue'
+import DetailSoal from '../../Komponen/DetailSoal.vue'
+import Ikon from '../../Komponen/Ikon.vue'
+import Lencana from '../../Komponen/Lencana.vue'
 import NomorSoal from '../../Komponen/NomorSoal.vue'
 import TulisSoal from '../../Komponen/TulisSoal.vue'
 import Utama from '../../Layouts/Utama.vue'
@@ -12,7 +15,7 @@ const props = defineProps({
     paket: { type: Object, required: true },
     bisaDiubah: { type: Boolean, required: true },
     isiTersegel: { type: Boolean, default: false },
-    ringkasan: { type: Object, default: () => ({ jumlah_soal: 0, total_bobot: 0 }) },
+    ringkasan: { type: Object, default: () => ({ jumlah_soal: 0 }) },
     soal: { type: Array, required: true },
     cerita: { type: Array, default: () => [] },
 })
@@ -60,6 +63,44 @@ const perJenis = computed(() => Object.entries(SEBUTAN_JENIS)
     .join(' · '))
 
 const angka = (nilai) => Number(nilai.toFixed(2)).toLocaleString('id-ID')
+
+const HURUF = ['A', 'B', 'C', 'D', 'E']
+
+// Soal yang kartu detailnya sedang terbuka, dengan ceritanya dicari lewat
+// stimulus_id. Datanya sudah ada di halaman, jadi tidak bertanya ke server.
+const dibuka = ref(null)
+const soalDibuka = computed(() => {
+    const satu = susunan.value[dibuka.value]
+
+    if (! satu) {
+        return null
+    }
+
+    const cerita = props.cerita.find((isi) => isi.id === satu.stimulus_id)
+
+    return { ...satu, cerita: cerita ? { teks: cerita.teks, gambar: cerita.gambar } : null }
+})
+
+// Tampilan baca saja untuk paket yang diajukan atau terkunci. Angka berlabel
+// seperti ketentuan di Paket baru, bukan satu kalimat bertitik.
+const rincian = computed(() => [
+    ['Soal', props.ringkasan.jumlah_soal],
+    props.paket.jumlah_soal_dikerjakan && ['Dikerjakan siswa', props.paket.jumlah_soal_dikerjakan],
+    props.paket.durasi_menit && ['Durasi', props.paket.durasi_menit + ' menit'],
+].filter(Boolean))
+
+// Di bawah teks soal cukup kuncinya, keputusan pemilik produk 11 Oktober 2026
+// yang menilai jenis, cerita, dan bobot terlalu banyak tulisan. Hurufnya
+// urutan tulisan guru, sama dengan lembar jawaban, karena siswa menerima
+// pilihan yang sudah diacak. Pilihan ganda kompleks cukup hurufnya.
+function kunciBaca(satu) {
+    const benar = satu.pilihan.flatMap((pilih, urut) => (pilih.benar ? [urut] : []))
+
+    return {
+        huruf: benar.map((urut) => HURUF[urut]).join(', '),
+        teks: benar.length === 1 ? satu.pilihan[benar[0]].teks : '',
+    }
+}
 
 // Alasan tombol Kirim masih mati, atau null kalau sudah boleh. Aturannya sama
 // dengan Guru\PaketUjianController::ajukan dan App\Support\BobotOtomatis,
@@ -211,34 +252,62 @@ async function kirim() {
 
         <!-- Paket yang sudah diajukan atau terkunci hanya bisa dibaca. -->
         <template v-else>
-            <p
-                class="mb-4 rounded-xl border px-4 py-3 text-base"
-                :class="paket.status === 'diajukan'
-                    ? 'border-amber-200 bg-amber-50 text-amber-900'
-                    : 'border-slate-300 bg-slate-100 text-slate-900'"
-            >
-                {{ paket.status === 'diajukan'
-                    ? 'Menunggu diperiksa operator.'
-                    : 'Terkunci' + (paket.dikunci_pada ? ' sejak ' + paket.dikunci_pada : '') + '.' }}
-            </p>
-
             <div class="kartu">
-                <p class="text-lg font-semibold">
-                    {{ ringkasan.jumlah_soal }} soal · bobot {{ ringkasan.total_bobot }}<template v-if="paket.durasi_menit"> · {{ paket.durasi_menit }} menit</template>
-                </p>
+                <Lencana :warna="paket.status === 'diajukan' ? 'kuning' : 'netral'">
+                    {{ paket.status === 'diajukan'
+                        ? 'Menunggu diperiksa operator'
+                        : 'Terkunci' + (paket.dikunci_pada ? ' sejak ' + paket.dikunci_pada : '') }}
+                </Lencana>
 
-                <p v-if="isiTersegel" class="mt-2 text-base text-slate-600">
-                    Isi disegel sampai ujian mulai.
-                </p>
+                <dl class="mt-3 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-3">
+                    <!-- Kalau labelnya terlipat dua baris, angkanya didorong
+                         ke bawah supaya tetap sejajar. -->
+                    <div v-for="[label, nilai] in rincian" :key="label" class="flex flex-col justify-between">
+                        <dt class="text-sm text-slate-600">{{ label }}</dt>
+                        <dd class="text-base font-medium tabular-nums">{{ nilai }}</dd>
+                    </div>
+                </dl>
 
-                <ul v-else class="mt-3 divide-y divide-slate-200">
-                    <li v-for="(satu, nomor) in susunan" :key="satu.id" class="flex items-start gap-3 py-2">
-                        <span class="shrink-0 text-base font-semibold text-slate-600">{{ nomor + 1 }}.</span>
-                        <p class="min-w-0 grow line-clamp-2 text-base">{{ satu.teks }}</p>
-                        <span class="shrink-0 text-base text-slate-600">Bobot {{ satu.bobot }}</span>
-                    </li>
-                </ul>
+                <p v-if="isiTersegel" class="mt-3 text-base text-slate-600">Isi disegel sampai ujian mulai.</p>
             </div>
+
+            <!-- Tiap baris satu tombol yang membuka kartu detail beserta
+                 kuncinya, permintaan pemilik produk 11 Oktober 2026. Di HP
+                 cukup panah, karena tombol Detail di kanan menjepit teks soal
+                 seperti bobot dulu. -->
+            <ol v-if="! isiTersegel && susunan.length" class="daftar mt-4">
+                <li v-for="(satu, urut) in susunan" :key="satu.id">
+                    <button
+                        type="button"
+                        class="flex w-full items-start gap-3 p-4 text-left transition-colors hover:bg-slate-50"
+                        @click="dibuka = urut"
+                    >
+                        <span class="flex size-8 shrink-0 items-center justify-center rounded-md bg-slate-100 text-sm font-semibold text-slate-700 tabular-nums">
+                            {{ urut + 1 }}
+                        </span>
+                        <span class="min-w-0 grow">
+                            <span class="line-clamp-2 text-base">{{ satu.teks }}</span>
+                            <span v-if="satu.jenis === 'esai'" class="mt-1 block text-sm text-slate-600">
+                                Esai · skor maksimal {{ angka(Number(satu.bobot)) }}
+                            </span>
+                            <!-- Satu baris saja, teks kunci yang panjang dipotong. -->
+                            <span v-else class="mt-1 block truncate text-sm text-slate-600">
+                                <span class="font-medium text-emerald-700">Kunci {{ kunciBaca(satu).huruf }}</span>
+                                <template v-if="kunciBaca(satu).teks"> · {{ kunciBaca(satu).teks }}</template>
+                            </span>
+                        </span>
+                        <Ikon nama="panah" kelas="mt-1 h-5 w-5 shrink-0 text-slate-400 sm:hidden" />
+                        <span class="tombol tombol-sekunder tombol-kecil hidden shrink-0 sm:inline-flex">Detail</span>
+                    </button>
+                </li>
+            </ol>
+
+            <DetailSoal
+                v-if="soalDibuka"
+                :judul="'Soal nomor ' + (dibuka + 1)"
+                :soal="soalDibuka"
+                @tutup="dibuka = null"
+            />
         </template>
     </Utama>
 </template>

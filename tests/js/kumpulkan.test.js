@@ -22,7 +22,7 @@ async function mesinBerjalan() {
     const mesin = buatMesin()
 
     await mesin.mulai('482913')
-    await mesin.muatDariPerangkat()
+    await mesin.muatDariPerangkat(PAKET.siswa_id)
 
     return mesin
 }

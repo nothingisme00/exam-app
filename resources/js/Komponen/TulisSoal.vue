@@ -310,7 +310,7 @@ function simpan() {
                     v-for="(nama, kunci) in JENIS"
                     :key="kunci"
                     type="button"
-                    class="tombol tombol-kecil tombol-pil px-2 text-center text-sm leading-tight sm:px-4 sm:text-base"
+                    class="tombol tombol-kecil px-2 text-center text-sm leading-tight sm:px-4 sm:text-base"
                     :class="isian.jenis === kunci ? 'tombol-utama' : 'tombol-sekunder'"
                     :aria-pressed="isian.jenis === kunci"
                     @click="gantiJenis(isian, kunci)"
@@ -448,7 +448,7 @@ function simpan() {
                              Gembok yang terkunci selalu tampil, juga di HP. -->
                         <button
                             type="button"
-                            class="h-11 w-11 shrink-0 items-center justify-center rounded-lg border sm:flex"
+                            class="h-11 w-11 shrink-0 items-center justify-center rounded-tombol border sm:flex"
                             :class="[
                                 aturPilihan || (isian.tetap ?? []).includes(nomor) ? 'flex' : 'hidden',
                                 (isian.tetap ?? []).includes(nomor)
@@ -479,7 +479,7 @@ function simpan() {
                         <button
                             v-if="bolehHapus"
                             type="button"
-                            class="h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-xl text-slate-500 hover:text-red-700 sm:flex"
+                            class="h-11 w-11 shrink-0 items-center justify-center rounded-tombol border border-slate-200 text-xl text-slate-500 hover:text-red-700 sm:flex"
                             :class="aturPilihan ? 'flex' : 'hidden'"
                             :aria-label="'Hapus pilihan ' + HURUF[nomor]"
                             :title="'Hapus pilihan ' + HURUF[nomor]"

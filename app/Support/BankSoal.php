@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
+use App\Models\Soal;
 use App\Models\TahunAjaran;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -38,6 +39,17 @@ class BankSoal
     public static function untukSalin(Pengguna $guru, PaketUjian $tujuan): Collection
     {
         return self::ambil($guru, $tujuan, fn ($soal) => $soal->with(['pilihan', 'stimulus']));
+    }
+
+    // Satu soal beserta pilihan dan ceritanya, untuk kartu detail di layar
+    // bank. Lewat ambil supaya aturan bank tetap satu tempat: soal sendiri,
+    // mapel sama, jendela semester, dan paket tersegel dibuang. Null kalau
+    // soal itu bukan isi bank guru ini.
+    public static function satu(Pengguna $guru, PaketUjian $tujuan, int $soalId): ?Soal
+    {
+        return self::ambil($guru, $tujuan, fn ($soal) => $soal->whereKey($soalId)->with(['pilihan', 'stimulus']))
+            ->flatMap(fn (PaketUjian $paket) => $paket->soal)
+            ->first();
     }
 
     // Jumlah soal guru ini di paket yang masih disegel. Isinya tidak dikirim,

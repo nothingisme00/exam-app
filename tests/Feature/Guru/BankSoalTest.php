@@ -55,6 +55,19 @@ class BankSoalTest extends TestCase
         );
     }
 
+    // Bilah bawah menulis "Paket jadi 5 dari 30", supaya guru tahu kapan
+    // targetnya tercapai tanpa kembali ke halaman paket.
+    public function test_target_dan_jumlah_soal_paket_tujuan_ikut_dikirim(): void
+    {
+        $this->tujuan->update(['jumlah_soal_ditulis' => 30]);
+        $this->soalDi($this->tujuan, ganti: ['teks' => 'Soal yang sudah ada di tujuan']);
+
+        $this->bukaBank()->assertInertia(fn (AssertableInertia $halaman) => $halaman
+            ->where('paket.target', 30)
+            ->where('paket.jumlah_soal', 1)
+        );
+    }
+
     // Paket terkunci tidak bisa dibaca siapapun sampai ujiannya mulai. Bank
     // soal tidak boleh jadi pintu belakang untuk membacanya.
     public function test_soal_dari_paket_tersegel_tidak_tampil_dan_tidak_bisa_diambil(): void
@@ -84,6 +97,44 @@ class BankSoalTest extends TestCase
             ->where('asal.0.id', $lampau->id)
             ->where('tersegel', 2)
         );
+    }
+
+    // Detail satu soal diambil saat diketuk saja, karena isi bank sengaja
+    // tanpa pilihan jawaban supaya ringan. Permintaan pemilik produk 11
+    // Oktober 2026: guru melihat soal beserta kuncinya sebelum mengambil.
+    public function test_detail_soal_membawa_pilihan_berurutan_beserta_kuncinya(): void
+    {
+        $soal = $this->soalDi($this->asal);
+
+        // Membuka bank biasa tidak ikut membawa detail.
+        $this->actingAs($this->guru)
+            ->get('/guru/paket/'.$this->tujuan->id.'/bank?lihat='.$soal->id)
+            ->assertInertia(fn (AssertableInertia $halaman) => $halaman->missing('detail'));
+
+        $detail = $this->detailSoal($soal->id);
+
+        $this->assertSame($soal->id, $detail['id']);
+        $this->assertSame('pg', $detail['jenis']);
+        $this->assertSame('Berapakah hasil dari 7 dikali 8?', $detail['teks']);
+        $this->assertNull($detail['cerita']);
+        $this->assertSame(
+            [['teks' => '54', 'benar' => false], ['teks' => '56', 'benar' => true], ['teks' => '63', 'benar' => false], ['teks' => '48', 'benar' => false]],
+            $detail['pilihan'],
+        );
+    }
+
+    // Detail lewat aturan bank yang sama, jadi soal guru lain dan soal paket
+    // tersegel tidak bisa dibaca dengan mengetik ?lihat sendiri.
+    public function test_detail_soal_di_luar_bank_kosong(): void
+    {
+        $lain = $this->buatAkun(Peran::Guru, 'sari');
+        $milikLain = $this->soalDi($this->buatPaketDraf(['dibuat_oleh' => $lain->id]), $lain, ['teks' => 'Soal milik guru lain']);
+        $tersegel = $this->soalDi($this->asal);
+        $this->asal->update(['status' => 'terkunci']);
+
+        foreach ([$milikLain->id, $tersegel->id, 999999] as $id) {
+            $this->assertNull($this->detailSoal($id), 'Soal '.$id.' bukan isi bank guru ini.');
+        }
     }
 
     public function test_tanpa_soal_tersegel_jumlahnya_nol(): void
@@ -162,6 +213,27 @@ class BankSoalTest extends TestCase
     private function bukaBank()
     {
         return $this->actingAs($this->guru)->get('/guru/paket/'.$this->tujuan->id.'/bank');
+    }
+
+    // Permintaan sebagian seperti router.reload({ only: ['detail'] }) di layar.
+    // ReloadRequest bawaan Inertia tidak mengirim tajuk X-Inertia, jadi
+    // tajuknya ditulis sendiri.
+    private function detailSoal(int $soalId): ?array
+    {
+        $alamat = '/guru/paket/'.$this->tujuan->id.'/bank?lihat='.$soalId;
+        $versi = $this->actingAs($this->guru)->get($alamat)->viewData('page')['version'];
+
+        $props = $this->actingAs($this->guru)->get($alamat, [
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => $versi,
+            'X-Inertia-Partial-Component' => 'Guru/AmbilDariBank',
+            'X-Inertia-Partial-Data' => 'detail',
+        ])->assertOk()->json('props');
+
+        // Kalau tidak dijaga, prop yang belum ada pun terbaca null.
+        $this->assertArrayHasKey('detail', $props);
+
+        return $props['detail'];
     }
 
     private function ambil(array $idSoal)

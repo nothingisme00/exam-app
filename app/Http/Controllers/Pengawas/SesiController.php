@@ -6,6 +6,7 @@ use App\Enums\Peran;
 use App\Http\Controllers\Controller;
 use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
+use App\Support\BukaRuang;
 use App\Support\KeadaanPeserta;
 use App\Support\TampilanSekolah;
 use App\Support\TutupSesi;
@@ -13,7 +14,6 @@ use App\Support\WewenangPengawas;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -30,6 +30,10 @@ class SesiController extends Controller
     // Operator melihat semua ruang yang ujian hari ini beserta angka keadaan
     // tiap ruang, supaya tidak perlu membuka papan pantau satu per satu.
     // Guru dan pengawas hanya melihat sesi yang dia awasi.
+    //
+    // Pengawas dari link tidak melihat ruang yang sudah ditutup, karena papan
+    // pantaunya sudah tertutup untuknya dan dulu tombolnya berujung halaman
+    // tidak diizinkan.
     public function index(Request $request): Response
     {
         $orang = $request->user();
@@ -41,6 +45,7 @@ class SesiController extends Controller
                 fn ($isi) => $isi->whereDate('jadwal_mulai', today()),
                 fn ($isi) => $isi->where('pengawas_id', $orang->id)->whereDate('jadwal_mulai', '>=', now()->subDay()),
             )
+            ->when($orang->peran === Peran::Pengawas, fn ($isi) => $isi->where('status', '!=', 'ditutup'))
             ->withCount('peserta')
             ->orderBy('jadwal_mulai')
             ->get();
@@ -93,8 +98,10 @@ class SesiController extends Controller
                     'id' => $satu->id,
                     'nama' => $satu->ruangan.' · '.$satu->jadwal_mulai->format('H:i'),
                 ]),
+            // NISN ikut, karena kotak cari di layar ini menyaring lewat NISN.
             'peserta' => KeadaanPeserta::daftar(
-                PesertaUjian::whereIn('sesi_id', (clone $sesiHariIni)->select('id'))
+                PesertaUjian::whereIn('sesi_id', (clone $sesiHariIni)->select('id')),
+                denganNisn: true,
             ),
             // Dari tombol Lihat di pita siswa tidak hadir di beranda.
             'hanyaTidakHadir' => $request->boolean('tidak-hadir'),
@@ -166,33 +173,14 @@ class SesiController extends Controller
 
         abort_if($bukaLagi && ! WewenangPengawas::bolehBukaLagi($orang, $sesi), 403);
 
+        $tidakHadir = array_map('intval', (array) $request->input('tidak_hadir', []));
+
         // Token ditulis di papan tulis, jadi sekali terbit tidak boleh berubah.
         // Pengawas yang masih mencentang saat operator membuka dari kantor
         // wajib tahu centangnya tidak dipakai.
-        if ($sesi->token !== null) {
+        if (! BukaRuang::buka($sesi, $tidakHadir)) {
             return back()->with('pesan', 'Ruang ini sudah dibuka lebih dulu. Centang daftar hadir Anda tidak dipakai.');
         }
-
-        // Daftar hadir hanya diisi saat pertama kali dibuka. Ruang yang dibuka
-        // lagi memakai daftar lama, supaya siswa yang tidak datang tetap tidak
-        // bisa masuk lewat token baru. Yang terlambat ditandai dari papan
-        // pantau, dan siswa yang sudah mulai tidak disentuh.
-        $tidakHadir = array_map('intval', (array) $request->input('tidak_hadir', []));
-
-        DB::transaction(function () use ($sesi, $tidakHadir, $bukaLagi) {
-            if (! $bukaLagi) {
-                $belumMasuk = fn () => $sesi->peserta()->where('status', 'belum_masuk');
-
-                $belumMasuk()->whereNotIn('id', $tidakHadir)->update(['hadir' => true]);
-                $belumMasuk()->whereIn('id', $tidakHadir)->update(['hadir' => false]);
-            }
-
-            $sesi->forceFill([
-                'status' => 'berjalan',
-                'token' => str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT),
-                'token_dibuka_pada' => now(),
-            ])->save();
-        });
 
         return back()->with('berhasil', $bukaLagi
             ? 'Sesi dibuka lagi. Tulis token barunya di papan tulis.'
@@ -286,9 +274,26 @@ class SesiController extends Controller
 
     public function tutup(Request $request, SesiUjian $sesi): RedirectResponse
     {
-        abort_unless(WewenangPengawas::bolehMemantau($request->user(), $sesi), 403);
+        $orang = $request->user();
+
+        abort_unless(WewenangPengawas::bolehMemantau($orang, $sesi), 403);
+
+        // Tombolnya hanya ada di ruang berjalan, tapi kiriman langsung dulu
+        // diterima. Ruangnya tertutup tanpa daftar hadir, dan Buka lagi
+        // sesudahnya membuat semua siswanya tidak hadir.
+        if ($sesi->status === 'terjadwal') {
+            return back()->with('pesan', 'Ruang ini belum dibuka.');
+        }
 
         $tertahan = TutupSesi::tutup($sesi);
+
+        // Pengawas dari link kehilangan papan pantau begitu ruangnya ditutup,
+        // jadi diantar ke halaman linknya yang menulis sesi sudah selesai.
+        // Kalau operator membuka lagi ruangnya, link yang sama membawanya
+        // kembali.
+        if ($orang->peran === Peran::Pengawas) {
+            return redirect('/pengawas/masuk/'.$sesi->kunci_pengawas);
+        }
 
         return back()->with('berhasil', $tertahan->isEmpty()
             ? 'Sesi ditutup. Token sudah tidak berlaku.'

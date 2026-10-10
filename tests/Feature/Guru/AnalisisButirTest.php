@@ -114,21 +114,34 @@ class AnalisisButirTest extends TestCase
         );
     }
 
-    public function test_rekap_per_bab_muncul_hanya_kalau_babnya_diisi(): void
+    // Keputusan pemilik produk 11 Oktober 2026: guru tidak perlu melihat rekap
+    // per bab.
+    public function test_rekap_per_bab_tidak_dikirim_lagi(): void
     {
-        $this->isiPeserta(4, fn (int $nomor) => [0 => $nomor < 2, 1 => true, 2 => true]);
+        $this->isiPeserta(4, fn (int $nomor) => [0 => true]);
 
         $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/rekap')->assertInertia(
-            fn (AssertableInertia $halaman) => $halaman
-                ->has('perBab', 1)
-                ->where('perBab.0.bab', 'Aljabar')
-                ->where('perBab.0.jumlah_soal', 3)
+            fn (AssertableInertia $halaman) => $halaman->component('Guru/RekapNilai')->missing('perBab')
         );
+    }
 
-        Soal::whereIn('id', collect($this->soalPaket)->pluck('id'))->update(['bab' => null]);
+    // Butir diurutkan dari yang paling bermasalah, jadi urutan di layar bukan
+    // nomor soal. Tiap butir membawa nomor soalnya sendiri, sama dengan nomor
+    // di lembar jawaban siswa.
+    public function test_tiap_butir_membawa_nomor_soalnya(): void
+    {
+        $this->isiPeserta(10, fn (int $nomor) => [0 => true, 1 => true, 2 => false]);
 
         $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/rekap')->assertInertia(
-            fn (AssertableInertia $halaman) => $halaman->has('perBab', 0)
+            function (AssertableInertia $halaman) {
+                $butir = collect($halaman->toArray()['props']['butir']);
+
+                $this->assertSame($this->soalPaket[2]->id, $butir[0]['soal_id'], 'Yang paling bermasalah tetap di atas.');
+
+                foreach ($this->soalPaket as $urut => $soal) {
+                    $this->assertSame($urut + 1, $butir->firstWhere('soal_id', $soal->id)['nomor']);
+                }
+            }
         );
     }
 

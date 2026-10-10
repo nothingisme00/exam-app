@@ -3,6 +3,8 @@
 namespace Tests\Feature\Pengawas;
 
 use App\Enums\Peran;
+use App\Models\SesiUjian;
+use App\Support\BukaRuang;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\MembuatSesiUjian;
@@ -152,6 +154,32 @@ class BukaSesiTest extends TestCase
 
         $this->assertTrue($this->peserta->fresh()->hadir);
         $this->assertSame($token, $this->sesi->fresh()->token);
+    }
+
+    // Operator dari kantor dan pengawas di ruang menekan Buka sesi hampir
+    // bersamaan. Yang kedua membaca sesi sebelum yang pertama selesai, dan dulu
+    // tetap menerbitkan token kedua sehingga token di papan tulis tidak berlaku.
+    public function test_membuka_dari_data_basi_tidak_menerbitkan_token_kedua(): void
+    {
+        $basi = SesiUjian::find($this->sesi->id);
+
+        $this->actingAs($this->guru)->post('/pengawas/sesi/'.$this->sesi->id.'/buka');
+        $token = $this->sesi->fresh()->token;
+
+        $this->assertFalse(BukaRuang::buka($basi));
+        $this->assertSame($token, $this->sesi->fresh()->token);
+    }
+
+    // Tombolnya hanya ada untuk ruang berjalan, tapi kiriman langsung dulu
+    // diterima. Ruangnya tertutup tanpa daftar hadir, dan Buka lagi sesudahnya
+    // membuat semua siswanya tidak hadir.
+    public function test_ruang_yang_belum_dibuka_tidak_bisa_ditutup(): void
+    {
+        $this->actingAs($this->buatAkun(Peran::Operator, 'operator'))
+            ->post('/pengawas/sesi/'.$this->sesi->id.'/tutup')
+            ->assertSessionHas('pesan', 'Ruang ini belum dibuka.');
+
+        $this->assertSame('terjadwal', $this->sesi->fresh()->status);
     }
 
     // Tidak membaca status, karena papan pantau menyegarkan statusnya sendiri

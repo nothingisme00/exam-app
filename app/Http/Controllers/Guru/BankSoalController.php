@@ -26,10 +26,8 @@ class BankSoalController extends Controller
             return $tolak;
         }
 
-        // Soal yang teksnya sudah ada di paket ini diberi tanda, tetapi tetap
-        // boleh diambil. PRD hanya memperingatkan soal kembar, tidak melarang.
-        $sudahAda = $paket->soal()->pluck('sidik_teks')->filter()->flip();
-
+        // Isi bank dan hitungan segel dibungkus fungsi, supaya permintaan
+        // detail satu soal tidak ikut menghitung ulang seluruh bank.
         return Inertia::render('Guru/AmbilDariBank', [
             'paket' => [
                 'id' => $paket->id,
@@ -37,24 +35,66 @@ class BankSoalController extends Controller
                 'mapel' => $paket->mapel->nama,
                 'tingkat' => $paket->tingkat,
                 'jumlah_soal' => $paket->soal()->count(),
+                // Untuk "Paket jadi 5 dari 30" di bilah bawah.
+                'target' => $paket->jumlah_soal_ditulis,
             ],
-            'asal' => BankSoal::isi($request->user(), $paket)->map(fn (PaketUjian $asal) => [
-                'id' => $asal->id,
-                'nama' => $asal->nama,
-                'tingkat' => $asal->tingkat,
-                'jenjang' => PaketUjian::namaTingkat($asal->tingkat),
-                'tahun' => $asal->tahunAjaran->nama.' semester '.$asal->tahunAjaran->semester,
-                'soal' => $asal->soal->map(fn (Soal $soal) => [
-                    'id' => $soal->id,
-                    'jenis' => $soal->jenis,
-                    'teks' => $soal->teks,
-                    'gambar' => GambarSoal::alamat($soal->gambar),
-                    'cerita' => $soal->stimulus_id !== null,
-                    'sudah_ada' => $soal->sidik_teks !== null && $sudahAda->has($soal->sidik_teks),
-                ])->all(),
-            ])->all(),
-            'tersegel' => BankSoal::jumlahTersegel($request->user(), $paket),
+            'asal' => function () use ($request, $paket) {
+                // Soal yang teksnya sudah ada di paket ini diberi tanda, tetapi
+                // tetap boleh diambil. PRD hanya memperingatkan soal kembar,
+                // tidak melarang.
+                $sudahAda = $paket->soal()->pluck('sidik_teks')->filter()->flip();
+
+                return BankSoal::isi($request->user(), $paket)->map(fn (PaketUjian $asal) => [
+                    'id' => $asal->id,
+                    'nama' => $asal->nama,
+                    'tingkat' => $asal->tingkat,
+                    'jenjang' => PaketUjian::namaTingkat($asal->tingkat),
+                    'tahun' => $asal->tahunAjaran->nama.' semester '.$asal->tahunAjaran->semester,
+                    'soal' => $asal->soal->map(fn (Soal $soal) => [
+                        'id' => $soal->id,
+                        'jenis' => $soal->jenis,
+                        'teks' => $soal->teks,
+                        'gambar' => GambarSoal::alamat($soal->gambar),
+                        'cerita' => $soal->stimulus_id !== null,
+                        'sudah_ada' => $soal->sidik_teks !== null && $sudahAda->has($soal->sidik_teks),
+                    ])->all(),
+                ])->all();
+            },
+            'tersegel' => fn () => BankSoal::jumlahTersegel($request->user(), $paket),
+            // Kartu detail satu soal beserta kuncinya, permintaan pemilik
+            // produk 11 Oktober 2026. Hanya dimuat saat diketuk, karena isi
+            // bank di atas sengaja tanpa pilihan jawaban supaya ringan.
+            'detail' => Inertia::optional(fn () => $this->detail(
+                BankSoal::satu($request->user(), $paket, $request->integer('lihat')),
+            )),
         ]);
+    }
+
+    // Bentuk yang sama dengan soal di tampilan baca saja paket, supaya satu
+    // kartu DetailSoal.vue melayani keduanya. Layar guru pemilik soal, bukan
+    // perangkat siswa, jadi kunci boleh ikut.
+    private function detail(?Soal $soal): ?array
+    {
+        if ($soal === null) {
+            return null;
+        }
+
+        return [
+            'id' => $soal->id,
+            'jenis' => $soal->jenis,
+            'teks' => $soal->teks,
+            'gambar' => GambarSoal::alamat($soal->gambar),
+            'bobot' => (float) $soal->pivot->bobot,
+            'cerita' => $soal->stimulus === null ? null : [
+                'teks' => $soal->stimulus->teks,
+                'gambar' => GambarSoal::alamat($soal->stimulus->gambar),
+            ],
+            // Relasi pilihan tidak berurutan, nomor barisnya diacak sejak audit
+            // 9 Oktober 2026.
+            'pilihan' => $soal->pilihan->sortBy('urutan')->values()
+                ->map(fn ($pilih) => ['teks' => $pilih->teks, 'benar' => $pilih->benar])
+                ->all(),
+        ];
     }
 
     public function salin(Request $request, PaketUjian $paket): RedirectResponse

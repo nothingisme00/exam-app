@@ -37,6 +37,13 @@ class MulaiUjianTest extends TestCase
         $this->assertNotNull($this->peserta->seed_acak);
     }
 
+    // Perangkat menyimpan pemilik paketnya, supaya siswa sesudahnya di PC lab
+    // yang sama tidak bisa membuka soal dan jawabannya. Audit 9 Oktober 2026.
+    public function test_paket_membawa_nomor_siswa_pemiliknya(): void
+    {
+        $this->assertSame($this->siswa->id, $this->mulaiUjian()['siswa_id']);
+    }
+
     // Token ruang hanya enam angka. Tanpa pembatas, siswa di rumah yang ikut
     // tercentang hadir bisa menebaknya. Pembatasnya per akun, bukan per IP,
     // karena satu sekolah keluar lewat satu IP.

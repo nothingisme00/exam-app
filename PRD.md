@@ -204,7 +204,7 @@ Tanpa aturan ini, nilai ujian tahun lalu berubah artinya dan tidak bisa lagi dij
 
 Paket adalah tempat soal ditulis. Bank soal hanya jalan pintas untuk menyalin soal lama ke dalamnya, bukan gudang yang harus diisi lebih dulu. Perakitan otomatis dengan aturan bab dan level tetap tidak ada.
 
-**Guru yang membuat paket** (keputusan pemilik produk 3 Oktober 2026, menggantikan keputusan 27 September bahwa operator yang membuat). Guru memilih mapel dari daftar operator, jenis ujian, dan kelas tujuan, lalu menulis soal dan mengajukan. Durasi dan jumlah soal datang dari ketentuan jenis ujian yang ditetapkan operator di awal tahun, jadi paket baru lahir sudah bertarget dan guru langsung tahu berapa soal yang diminta. Operator masih bisa mengubahnya per paket saat memeriksa, kapan saja selama paket belum dikunci, lalu mengunci. Paket tanpa durasi tidak bisa dikunci. Target soal ditulis boleh kosong, artinya guru menulis sebanyak yang dia mau.
+**Guru yang membuat paket** (keputusan pemilik produk 3 Oktober 2026, menggantikan keputusan 27 September bahwa operator yang membuat). Guru memilih mapel dari daftar operator, jenis ujian, dan kelas tujuan, lalu menulis soal dan mengajukan. Durasi dan jumlah soal datang dari ketentuan jenis ujian yang ditetapkan operator di awal tahun, jadi paket baru lahir sudah bertarget dan guru langsung tahu berapa soal yang ditulis, berapa yang dikerjakan siswa, dan berapa yang jadi pengacak. Sejak 10 Oktober 2026 paket belum bisa dibuat selama operator belum menetapkan target soal jenis ujian itu (keputusan pemilik produk). Soal dikerjakan siswa yang kosong berarti semua soal, dan durasi boleh menyusul. Operator masih bisa mengubahnya per paket saat memeriksa, kapan saja selama paket belum dikunci, lalu mengunci. Paket tanpa durasi tidak bisa dikunci. Target soal yang dikosongkan operator di paket itu artinya guru menulis sebanyak yang dia mau.
 
 **Kelas tujuan dan jenjang paket.** Satu paket boleh untuk beberapa kelas, asal satu jenjang, disimpan di tabel `paket_kelas`. Jenjang paket diisi dari kelas itu. Jenjang tampil di semua daftar paket supaya dua paket satu mapel tidak tertukar, dan bank soal memilah soal lama lewat jenjang paket asalnya.
 
@@ -249,7 +249,7 @@ Pengawas membuka sesi lewat daftar hadir. Semua nama sudah tercentang, pengawas 
 **Hak operator membuka dan menutup ruang** (keputusan pemilik produk 9 Oktober 2026). Pengawas tetap bisa membuka dan menutup ruangnya seperti biasa. Operator mendapat dua hak tambahan:
 
 1. **Membuka langsung tanpa daftar hadir**, dari beranda Pengawasan, misalnya pengawas Ruang 3 belum datang pukul 07.30. Semua siswanya dianggap hadir. Yang diterima dengan sadar: ruang itu kehilangan bukti hadir, jadi teman di rumah yang menerima foto token bisa ikut masuk. Pengawas yang masih mencentang saat operator membuka diberi tahu centangnya tidak dipakai.
-2. **Membuka lagi ruang yang sudah ditutup**, dari papan pantau ruang itu. Contohnya Ruang 3 ditutup pukul 09.30, HP Budi mati dan dia baru datang ke meja operator pukul 09.45. Operator menekan Buka lagi, token baru terbit, Budi dibuka kembali lalu lanjut. Daftar hadir yang lama tetap dipakai, jadi siswa yang tidak dicentang tetap tidak bisa masuk. Kalau jam ruangnya sudah selesai, link pengawas ruang itu berlaku lagi sejam sejak dibuka lagi, lebih lama kalau ada siswa yang waktunya masih berjalan. Pengawas tidak punya tombol ini, sama dengan buka kembali sesudah ruang ditutup di bagian 7.6. Sesudah jam selesai ruang, yang tertolong hanya siswa yang sudah pernah mulai, karena jam ruang tetap menahan siswa yang belum mulai. Untuk mereka tetap jadwal susulan.
+2. **Membuka lagi ruang yang sudah ditutup**, dari papan pantau ruang itu. Contohnya Ruang 3 ditutup pukul 09.30, HP Budi mati dan dia baru datang ke meja operator pukul 09.45. Operator menekan Buka lagi, token baru terbit, Budi dibuka kembali lalu lanjut. Daftar hadir yang lama tetap dipakai, jadi siswa yang tidak dicentang tetap tidak bisa masuk. Kalau jam ruangnya sudah selesai, link pengawas ruang itu berlaku lagi sejam sejak dibuka lagi, lebih lama kalau ada siswa yang waktunya masih berjalan. Pengawas tidak punya tombol ini, sama dengan buka kembali sesudah ruang ditutup di bagian 7.6. Menekan Buka kembali untuk siswa di ruang yang sudah ditutup juga membuka lagi ruangnya. Sesudah jam selesai ruang, yang tertolong hanya siswa yang sudah pernah mulai, karena jam ruang tetap menahan siswa yang belum mulai. Untuk mereka tetap jadwal susulan.
 
 **Waktu siswa terlambat**, keputusan pemilik produk 4 Oktober 2026. Siswa yang hadir sejak sesi dibuka selalu mendapat durasi penuh, walaupun mulainya terlambat karena HP bermasalah. Siswa yang datang terlambat dipilihkan pengawas saat ditandai hadir, lewat dua tombol menit misalnya 60 menit sampai jam selesai sesi atau 90 menit penuh. Dua tombol itu hanya muncul kalau durasi penuhnya memang melewati jam sesi. Jam selesai sesi hanya menahan siswa yang belum mulai. Siswa yang sudah mulai tetap bisa mengirim jawaban dan mengumpulkan sampai waktunya sendiri habis, walaupun jam sesi sudah lewat.
 
@@ -293,6 +293,10 @@ Pengawas tidak boleh membuka ujian yang sudah dikumpulkan. Pemisahan ini murah d
 
 **Di sisi teknis:** status kembali ke `mengerjakan`, `waktu_selesai` jadi jam sekarang ditambah sisa waktu tadi, dan `token_sesi` baru diterbitkan. Token baru wajib supaya perangkat lama yang mungkin masih terbuka di tempat lain tidak ikut hidup kembali.
 
+**Skor esai dikosongkan** (keputusan pemilik produk 11 Oktober 2026). Jawaban esainya bisa berubah sesudah dibuka kembali, jadi guru menilainya ulang sesudah ruangnya ditutup lagi, lihat bagian 7.7. Skor lamanya ikut tersimpan di salinan beku.
+
+**Ruang yang sudah ditutup ikut dibuka lagi** (keputusan pemilik produk 9 Oktober 2026). Ruang 3 ditutup pukul 09.30, Budi datang ke meja operator karena HP-nya mati, operator mencarinya lalu menekan Buka kembali. Ruang 3 langsung dibuka lagi dengan daftar hadir yang lama, dan token barunya tertulis di baris Budi supaya operator bisa menyebutkannya, termasuk dari halaman cari peserta yang tidak menampilkan token. Dulu Budi tidak bisa masuk karena ruangnya tertutup, dan tertahan tanpa nilai kalau operator lupa menekan Buka lagi.
+
 **Batas.** Lebih dari dua kali dalam satu ujian, sistem menolak dan meminta persetujuan operator. Siswa yang ujiannya pernah dibuka kembali diberi penanda kecil di rekap nilai. Kalau nilai sudah dirilis lalu ujian dibuka kembali, nilai lama tidak ditimpa melainkan disimpan, dan nilai baru tercatat sebagai revisi dengan tanggalnya.
 
 **Tidak ada ulang dari nol.** Keputusan pemilik produk 29 September 2026. Menghapus jawaban lalu memulai lagi memberi siswa kesempatan kedua atas soal yang sudah dia lihat, menjadi jalan memperbaiki nilai diam diam, dan menghapus bukti kalau terjadi sengketa. Kebutuhan siswa yang harus bisa lanjut sudah dijawab buka kembali.
@@ -310,7 +314,7 @@ Yang dinilai hanya jawaban yang sudah sampai di server. Perangkat mengirim palin
 
 Berbeda dengan buka kembali, tombol ini tidak pernah menguntungkan siswa, dan salah tekan bisa dibatalkan operator lewat buka kembali. Karena itu pengawas boleh memakainya. Siapa yang menekan dicatat di baris peserta dan tampil sebagai penanda di papan pantau dan rekap nilai. Sengaja tidak masuk jejak audit, karena jejak audit dikunci pada empat kejadian di bagian 12.
 
-**Tutup sesi mengumpulkan yang tertahan.** Siswa yang perangkatnya mati saat waktunya habis tidak bisa mengumpulkan sendiri lagi, dan tanpa aturan ini dia tertahan tanpa nilai selamanya. Saat sesi ditutup, setiap siswa yang masih mengerjakan dan waktunya sudah lewat lebih dari satu menit ikut dikumpulkan dan dinilai. Satu menit itu kelonggaran yang sama dengan bagian 9.2, supaya kiriman terakhir yang masih di jalan tidak didahului. Siswa yang masih punya sisa waktu, misalnya karena dibuka kembali, dibiarkan lanjut.
+**Tutup sesi mengumpulkan yang tertahan.** Siswa yang perangkatnya mati saat waktunya habis tidak bisa mengumpulkan sendiri lagi, dan tanpa aturan ini dia tertahan tanpa nilai selamanya. Saat sesi ditutup, setiap siswa yang masih mengerjakan dan waktunya sudah lewat lebih dari satu menit ikut dikumpulkan dan dinilai. Satu menit itu kelonggaran yang sama dengan bagian 9.2, supaya kiriman terakhir yang masih di jalan tidak didahului. Siswa yang masih punya sisa waktu, misalnya karena dibuka kembali, dibiarkan lanjut. Kalau ia tidak pernah kembali, penutup tiap jam mengumpulkan dan menilainya begitu waktunya lewat, walaupun ruangnya sudah ditutup.
 
 **Sesi yang lupa ditutup ditutup sendiri** (keputusan pemilik produk 5 Oktober 2026). Sejam sesudah akhir tugas ruang itu lewat, yaitu jam selesai sesi atau waktu siswa terakhirnya kalau ada yang melewati jam sesi, sesi yang masih berjalan ditutup dengan aturan yang sama persis dengan tombol Tutup sesi. Jeda sejam memberi pengawas kesempatan menekan buka kembali, karena sesudah sesi ditutup wewenang itu tinggal milik operator. Sesi yang tidak pernah dibuka tidak disentuh. Tanpa ini siswa yang perangkatnya mati tertahan tanpa nilai selamanya kalau pengawas lupa, dan sesinya tidak terlihat lagi di beranda papan pantau begitu harinya lewat. Operator tetap bisa membuka papan pantau sesi manapun dari halaman rinci sesi. Ruang yang dibuka lagi operator sesudah jam sesi dipegang pengawasnya sejam sejak dibuka lagi, lalu mendapat jeda sejam yang sama sebelum ditutup sendiri.
 
@@ -331,6 +335,10 @@ Tidak ada sistem nilai minus. Penalti untuk jawaban salah membingungkan siswa da
 **Koreksi esai per soal, bukan per siswa.** Guru membuka soal nomor lima lalu melihat 200 jawaban berturut turut. Lebih cepat dan hasilnya lebih konsisten karena standar penilaian tidak bergeser di tengah jalan. Nama siswa disembunyikan saat koreksi untuk mengurangi bias.
 
 Karena yang mengoreksi adalah guru pembuat soalnya sendiri, tidak perlu kolom panduan jawaban di template maupun di aplikasi.
+
+**Esai dinilai sesudah ujian selesai** (keputusan pemilik produk 11 Oktober 2026). Selesai berarti semua ruang yang memakai paket itu sudah ditutup, termasuk ruang susulan, dan tidak ada lagi siswa yang mengerjakan. Selama ujian berjalan siswa masih bisa mengubah jawabannya, dan skor yang diberi lebih awal tetap menempel di jawaban yang sudah berubah. Ruang yang jamnya sudah lewat tanpa pernah dibuka tidak ditunggu, karena siswa di sana sudah tidak bisa masuk. Daftar Hasil menyebut ruang mana yang belum ditutup.
+
+**Lembar jawaban per siswa untuk sengketa nilai** (keputusan pemilik produk 11 Oktober 2026). Budi protes nilainya 60, guru membuka rekap nilai lalu menekan Lihat jawaban di baris Budi. Satu halaman berisi semua soal yang diterima Budi dengan pilihan yang dia pilih, kuncinya, dan benar salahnya, lalu jawaban esainya. Skor esai bisa diganti di halaman itu, dengan aturan yang sama dengan layar koreksi esai, termasuk catatan permanen kalau nilainya sudah dirilis. Nama siswa tampil di sini karena guru sedang menjawab protes siswa itu sendiri. Koreksi rutin tetap per soal dengan nama tersembunyi. Lembar ini ikut disegel sampai ujian mulai, dan tidak bisa dibuka lagi sesudah jawaban mentahnya dibuang sebulan sesudah ujian (bagian 5.4).
 
 **Rilis nilai.** Nilai tidak muncul otomatis ke siswa. Sebelum dirilis, siswa hanya melihat keterangan bahwa jawaban sudah tersimpan. Tombol rilis dipegang guru atau operator. Sesudah dirilis pun siswa hanya melihat nilainya kalau operator mengizinkan lewat aturan paket di bagian 7.3, dan angkanya tidak dikirim ke perangkat siswa kalau tidak diizinkan. Nilai dari ujian sebelumnya di tahun ajaran aktif tampil di beranda siswa di bawah ujian hari ini, terbaru di atas, berupa nilainya saja tanpa jumlah benar, karena jawaban mentahnya dibuang sebulan sesudah ujian.
 
@@ -358,7 +366,11 @@ Daya beda negatif adalah lampu merah. Artinya siswa yang menguasai materi justru
 
 **Batas kepercayaan.** Daya beda butuh minimal sekitar 30 peserta. Di bawah itu sembunyikan daya beda dengan keterangan bahwa peserta belum cukup.
 
-**Rekap per bab** berupa tiga kolom yaitu nama bab, jumlah soal, rata rata benar dalam persen. Hanya muncul kalau guru mengisi kolom bab. Kalau kosong, sembunyikan laporannya, jangan tampilkan tabel kosong.
+**Rekap per bab dihapus** (keputusan pemilik produk 11 Oktober 2026). Guru tidak perlu melihatnya, dan bab sudah tidak ditanyakan di layar menulis soal sejak 21 September 2026.
+
+**Nomor soal.** Setiap kartu analisis menyebut nomor soal sungguhan, sama dengan nomor di lembar jawaban siswa, walaupun kartunya diurutkan menurut masalahnya.
+
+**Rekap nilai diurutkan menurut nama siswa,** bukan nilai, karena urutan nilai terbaca seperti peringkat. Berkas Excel tidak berubah.
 
 **Untuk esai** cukup rata rata skor dan sebarannya per soal.
 
@@ -458,6 +470,8 @@ IndexedDB, bukan localStorage. localStorage hanya muat sekitar 5 MB, menulis ke 
 Yang disimpan: paket soal beserta gambarnya, jawaban siswa, antrian perubahan yang belum terkirim, waktu selesai, selisih jam, dan token sesi. Paket disimpan dalam urutan acak yang sudah ditetapkan untuk siswa itu.
 
 **Kunci jawaban tidak pernah dikirim ke perangkat.** Siswa bisa membuka penyimpanan browser dalam sepuluh detik. Seluruh penilaian hanya terjadi di server.
+
+**Perangkat yang dipakai bergantian** (audit 9 Oktober 2026). PC lab sering dipakai bergantian antar sesi dengan paket yang sama. Isi perangkat menyimpan pemiliknya, dan beranda maupun halaman pengerjaan membuang isi milik siswa lain sebelum menampilkan apapun. Dulu siswa sesi berikutnya ditawari kartu Ada ujian yang belum selesai lalu bisa membuka soal dan jawaban siswa sebelumnya. Teks soal juga dibuang begitu perangkat itu tidak bisa lagi melanjutkan tanpa token, yaitu saat ujiannya berhenti (dikumpulkan dari luar, waktu habis, pindah perangkat) atau saat halaman masuk dibuka sesudah waktunya lewat. Jawaban yang belum terkirim tidak pernah ikut dibuang, kecuali milik siswa lain, sama dengan aturan saat memasukkan token.
 
 ### 9.2 Perhitungan waktu
 
@@ -562,7 +576,7 @@ Saat menekan mulai, server menerbitkan `token_sesi` dan perangkat mengirimkannya
 
 `jawaban` berisi jawaban siswa itu sendiri yang sudah tersimpan di server, kosong saat mulai pertama kali. Isinya dipakai perangkat baru untuk melanjutkan, termasuk nomor versinya. Kalau perangkat baru mulai lagi dari versi satu, server akan mengabaikan setiap jawaban yang diganti di sana karena dianggap kalah baru. Skor tiap jawaban tidak pernah ikut karena membocorkan benar atau salahnya.
 
-Tiga hal yang mengikat bentuk ini. Tidak ada penanda jawaban benar di manapun, termasuk tidak ada urutan yang bisa dipakai menebak. Urutan soal dan pilihan sudah diacak di server sehingga perangkat tidak perlu tahu aturan pengacakan. Nomor id pilihan tetap nomor aslinya supaya jawaban yang dikirim balik bisa diperiksa keabsahannya.
+Tiga hal yang mengikat bentuk ini. Tidak ada penanda jawaban benar di manapun, termasuk tidak ada urutan yang bisa dipakai menebak. Urutan soal dan pilihan sudah diacak di server sehingga perangkat tidak perlu tahu aturan pengacakan. Nomor id pilihan tetap nomor aslinya supaya jawaban yang dikirim balik bisa diperiksa keabsahannya, dan karena itu pilihan disimpan ke database dalam urutan acak. Kalau nomornya berurutan sesuai tulisan guru, mengurutkan nomor itu mengembalikan urutan asli, dan kunci ketahuan kalau guru terbiasa menaruh jawaban benar di A (keputusan audit 9 Oktober 2026).
 
 Responsnya dikompres gzip.
 
@@ -631,10 +645,12 @@ Gambar soal harus bisa diketuk untuk diperbesar. Ini wajib untuk jurusan DKV.
 
 Papan nomor soal dibuka lewat satu tombol dan muncul sebagai lembar yang naik dari bawah, dengan tiga warna yaitu terisi, kosong, dan ditandai ragu.
 
+Nama dan kelas siswa tercetak miring dan sangat tipis berulang menutupi seluruh layar pengerjaan, di atas semua isi termasuk papan nomor dan gambar yang diperbesar, keputusan pemilik produk 10 Oktober 2026. Gunanya supaya foto atau tangkapan layar soal yang tersebar menunjuk siapa pemotretnya. Tanda air ini tidak bisa disentuh, jadi semua tombol dan pilihan jawaban tetap ditekan seperti biasa, dan bukan bagian dari bilah atas yang tetap berisi tiga hal. Kelas yang tertulis adalah kelas siswa di tahun ajaran aktif. Layar lain milik siswa tidak memakainya, karena di sana tidak ada soal.
+
 ### 11.3 Empat kesalahan yang harus dihindari
 
 1. Tombol kumpulkan dekat tombol berikutnya. Taruh di papan nomor soal dan di akhir soal terakhir saja, selalu lewat konfirmasi yang menyebut berapa soal belum terjawab
-2. Hitung mundur berkedip merah di menit terakhir. Cukup berubah warna sekali di lima menit terakhir tanpa animasi
+2. Hitung mundur berkedip merah di menit terakhir. Cukup berubah warna sekali ke kuning di lima menit terakhir tanpa animasi, karena merah tidak pernah muncul di layar siswa
 3. Konfirmasi setiap pindah soal. Siswa pindah soal ratusan kali
 4. Mematikan tombol kembali browser secara agresif. Tangani dengan benar yaitu tombol kembali memindahkan ke soal sebelumnya
 
@@ -656,7 +672,9 @@ Beranda pengawasan operator hanya berisi ruang yang ujian hari ini, semua ruang,
 
 Halaman utamanya daftar pekerjaan, bukan statistik. Contohnya "soal UTS Matematika X belum dikumpulkan, batas 5 Oktober" dan "esai UAS DKV XII menunggu koreksi, 112 jawaban". Paket ujian dan hasil dicapai lewat menu. Di sampingnya kalender bulanan yang menandai batas pengumpulan soal dan jadwal ujian paket guru itu, keputusan pemilik produk 3 Oktober 2026 menggantikan dua pintu yang dulu mengulang menu.
 
-Layar koreksi esai dirancang untuk kecepatan. Soal menempel di atas, jawaban siswa muncul satu per satu dengan satu kotak skor dan tombol berikutnya, dan nama siswa tersembunyi.
+Layar koreksi esai dirancang untuk kecepatan. Soal menempel di atas, jawaban siswa muncul satu per satu dengan satu kotak skor dan tombol berikutnya, dan nama siswa tersembunyi. Pintunya tombol Koreksi esai di daftar Hasil dan tombol Mulai koreksi di halaman utama, yang langsung membuka soal esai pertama yang masih menunggu. Keduanya baru muncul sesudah semua ruang ujiannya ditutup, lihat bagian 7.7. Sesudah semua jawaban satu soal dinilai, guru tetap bisa melihatnya lagi dan mengganti skor yang salah ketuk.
+
+Lembar jawaban satu siswa dibuka dari rekap nilai lewat tombol Lihat jawaban, lihat bagian 7.7.
 
 ### 11.6 Layar operator
 
@@ -676,9 +694,11 @@ Satu kalimat mengikat seluruh rancangan keamanan: **semua keputusan yang menentu
 
 | Ancaman | Penangkal |
 | --- | --- |
-| Soal bocor sebelum ujian, hampir selalu oleh orang dalam | Paket terkunci tidak bisa dibaca siapapun termasuk pembuatnya sampai waktu mulai. Setiap percobaan melihat tercatat |
-| Siswa melihat kunci di penyimpanan browser | Kunci tidak pernah dikirim ke perangkat. Urutan pilihan wajib teracak agar tidak membocorkan pola |
+| Soal bocor sebelum ujian, hampir selalu oleh orang dalam | Paket terkunci tidak bisa dibaca siapapun termasuk pembuatnya sampai waktu mulai, termasuk lewat rekap nilai, analisis butir, dan koreksi esai di layar Hasil guru. Kuncinya juga tidak bisa diubah dari layar itu sebelum ujian. Setiap percobaan melihat tercatat |
+| Siswa melihat kunci di penyimpanan browser | Kunci tidak pernah dikirim ke perangkat. Urutan pilihan wajib teracak agar tidak membocorkan pola, dan nomor pilihan yang ikut terkirim juga tidak berurutan sesuai tulisan guru |
 | Satu akun dikerjakan dua orang | Token ruangan dari pengawas, satu sesi aktif per akun, percobaan masuk kedua langsung muncul di layar pengawas |
+| Siswa sesi berikutnya di PC lab yang sama membaca soal dan jawaban siswa sebelumnya | Isi perangkat hanya dibuka untuk pemiliknya, dan teks soal dibuang begitu perangkat itu tidak bisa lagi melanjutkan tanpa token. Lihat bagian 9.1 |
+| Siswa memotret atau menangkap layar soal lalu menyebarkannya | Nama dan kelas siswa tercetak tipis menutupi seluruh layar pengerjaan, jadi foto yang tersebar menunjuk pemotretnya. Lihat bagian 11.2 |
 | Siswa membuka aplikasi lain di HP | Dicatat sebagai jumlah keluar halaman lalu ditampilkan di papan pantau dan rekap nilai. Tidak ada hukuman otomatis karena telepon masuk dan layar yang mati sendiri memicu kejadian yang sama |
 | Siswa yang mengerjakan dari rumah dibantu orang lain, membuka buku, atau memakai HP kedua | Tidak ada penangkal, diterima dengan sadar oleh pemilik produk. Izinnya hanya dari operator sesudah pengawas menghapus centangnya, dan nilainya bertanda Dari rumah |
 | Teman yang sudah keluar ruangan mengirim jawaban ke siswa yang masih mengerjakan dari rumah dengan waktu penuh | Tidak ada penangkal, diterima dengan sadar. Pilihan memotong waktunya sampai ruang selesai sudah ditawarkan dan tidak dipilih |
@@ -691,6 +711,7 @@ Satu kalimat mengikat seluruh rancangan keamanan: **semua keputusan yang menentu
 | Kehilangan data | Cadangan harian ditambah cadangan sebelum tiap hari ujian, terenkripsi, disimpan di penyedia berbeda, diuji pulih sekali setahun |
 | Token ruang ditebak dari rumah | Pintu token dibatasi sepuluh percobaan per menit per akun, bukan per IP, karena satu sekolah keluar lewat satu IP |
 | Akun yang dimatikan masih memegang sesi | Setiap permintaan memeriksa akun dan sekolahnya masih aktif. Yang tidak aktif langsung dikeluarkan |
+| Kata sandi bocor sudah diganti, tetapi orang yang sempat masuk masih memegang sesi atau cookie ingat saya | Setiap permintaan mencocokkan sidik kata sandi di sesinya. Begitu kata sandi diganti siapapun, guru sendiri maupun operator, perangkat lain langsung dikeluarkan. Perangkat yang mengganti tetap masuk |
 | Operator sekolah lain menebak nomor di alamat | Kepemilikan diperiksa di setiap controller, dan satu tes menembak setiap alamat berparameter dengan data sekolah tetangga |
 | Layar staf dibingkai situs lain untuk menjebak klik | Tajuk yang melarang pembingkaian, dan alamat halaman tidak dikirim ke situs lain lewat Referer |
 | Isian berbentuk rumus di berkas Excel unduhan | Teks yang diawali tanda sama dengan ditulis sebagai teks, bukan rumus |

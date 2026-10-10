@@ -46,22 +46,24 @@ const pilihanTerisi = computed(() => props.pilihan.filter((teks) => teks.trim())
                     Jawaban siswa
                 </div>
 
-                <ul v-else class="mt-4 space-y-2">
-                    <li
-                        v-for="(isi, urut) in pilihanTerisi"
-                        :key="urut"
-                        class="flex min-h-11 items-center gap-3 rounded-xl border border-slate-300 px-3 py-2 text-base"
-                    >
-                        <span
-                            class="h-5 w-5 shrink-0 border-2 border-slate-400"
-                            :class="jenis === 'pgk' ? 'rounded' : 'rounded-full'"
-                            aria-hidden="true"
-                        />
-                        <span class="min-w-0 wrap-break-word">{{ isi }}</span>
-                    </li>
-                </ul>
+                <template v-else>
+                    <p v-if="jenis === 'pgk'" class="mt-4 text-sm text-slate-600">Jawaban benar bisa lebih dari satu.</p>
 
-                <p v-if="jenis === 'pgk'" class="mt-2 text-sm text-slate-600">Jawaban benar bisa lebih dari satu.</p>
+                    <ul class="space-y-2" :class="jenis === 'pgk' ? 'mt-2' : 'mt-4'">
+                        <li
+                            v-for="(isi, urut) in pilihanTerisi"
+                            :key="urut"
+                            class="flex min-h-11 items-center gap-3 rounded-xl border border-slate-300 px-3 py-2 text-base"
+                        >
+                            <span
+                                class="flex h-6 w-6 shrink-0 items-center justify-center border-2 border-slate-400 text-sm font-semibold text-slate-700"
+                                :class="jenis === 'pgk' ? 'rounded-md' : 'rounded-full'"
+                                aria-hidden="true"
+                            >{{ 'ABCDEFGH'[urut] }}</span>
+                            <span class="min-w-0 wrap-break-word">{{ isi }}</span>
+                        </li>
+                    </ul>
+                </template>
             </div>
         </div>
 

@@ -39,6 +39,9 @@ class UjianController extends Controller
         return response()->json([
             ...$this->keadaan($peserta),
             'peserta_id' => $peserta->id,
+            // Disimpan bersama paket, supaya siswa sesudahnya di PC lab yang
+            // sama tidak bisa membuka soal dan jawabannya.
+            'siswa_id' => $peserta->siswa_id,
             'token_sesi' => $peserta->token_sesi,
             'soal' => PaketSoalUntukPerangkat::susun($peserta),
             'jawaban' => $this->jawabanTersimpan($peserta),

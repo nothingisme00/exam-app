@@ -147,7 +147,7 @@ async function hapusSekolah() {
                 ]"
                 :key="satu[0]"
                 type="button"
-                class="tombol tombol-kecil tombol-pil"
+                class="tombol tombol-kecil"
                 :class="tab === satu[0] ? 'tombol-utama' : 'tombol-sekunder'"
                 @click="tab = satu[0]"
             >

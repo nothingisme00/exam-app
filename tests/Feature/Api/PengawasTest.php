@@ -4,7 +4,9 @@ namespace Tests\Feature\Api;
 
 use App\Enums\Peran;
 use App\Models\BukaKembali;
+use App\Models\Jawaban;
 use App\Models\Pengguna;
+use App\Models\Soal;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\MembuatSesiUjian;
@@ -138,6 +140,18 @@ class PengawasTest extends TestCase
         $this->actingAs($orangLain)
             ->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')
             ->assertForbidden();
+    }
+
+    // NISN hanya dipakai pencarian Semua siswa hari ini milik operator. Papan
+    // pantau tidak lagi mengirimnya ke HP pengawas, yang bisa orang luar
+    // sekolah. Audit 9 Oktober 2026.
+    public function test_papan_pantau_tidak_mengirim_nisn(): void
+    {
+        $this->actingAs($this->guru)
+            ->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')
+            ->assertOk()
+            ->assertJsonPath('peserta.0.nama', 'Siti Rahma')
+            ->assertJsonMissingPath('peserta.0.nomor_induk');
     }
 
     public function test_izinkan_masuk_ulang_mengosongkan_token_sesi(): void
@@ -303,6 +317,84 @@ class PengawasTest extends TestCase
         $this->bukaKembali($this->panitia, ['alasan' => 'salah_tekan_kumpulkan'])->assertOk();
 
         $this->assertSame('mengerjakan', $this->peserta->fresh()->status);
+    }
+
+    // Jawaban esai bisa berubah sesudah dibuka kembali, jadi skor dari guru
+    // dikosongkan dan dinilai ulang sesudah ruangnya ditutup lagi. Skor
+    // lamanya tetap tercatat di salinan beku untuk sengketa.
+    public function test_buka_kembali_mengosongkan_skor_esai_yang_sudah_dinilai(): void
+    {
+        $this->mulaiUjian();
+
+        $esai = Soal::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'mapel_id' => $this->mapel->id,
+            'jenis' => 'esai',
+            'teks' => 'Jelaskan cara mencari luas segitiga.',
+            'bobot' => 5,
+            'status' => 'aktif',
+            'pembuat_id' => $this->guru->id,
+        ]);
+        $this->paket->soal()->attach($esai->id, ['urutan' => 9, 'bobot' => 5]);
+        $pg = $this->soalPaket[0];
+
+        Jawaban::create([
+            'peserta_id' => $this->peserta->id,
+            'soal_id' => $esai->id,
+            'teks' => 'Setengah alas kali tinggi.',
+            'skor' => 4,
+            'versi_lokal' => 1,
+        ]);
+        Jawaban::create([
+            'peserta_id' => $this->peserta->id,
+            'soal_id' => $pg->id,
+            'pilihan_ids' => [$this->pilihanBenar($pg)],
+            'skor' => 1,
+            'versi_lokal' => 1,
+        ]);
+        $this->peserta->forceFill(['status' => 'dikumpulkan', 'dikumpulkan_pada' => now()])->save();
+
+        $this->bukaKembali($this->panitia, ['alasan' => 'salah_tekan_kumpulkan'])->assertOk();
+
+        $this->assertNull(Jawaban::where('soal_id', $esai->id)->value('skor'));
+        $this->assertEquals(1, Jawaban::where('soal_id', $pg->id)->value('skor'));
+
+        $beku = collect(BukaKembali::firstOrFail()->jawaban_beku)->firstWhere('soal_id', $esai->id);
+
+        $this->assertEquals(4, $beku['skor']);
+    }
+
+    // Keputusan pemilik produk 9 Oktober 2026: Buka kembali di ruang yang sudah
+    // ditutup ikut membuka lagi ruangnya. Dulu siswanya tidak bisa masuk karena
+    // ruangnya tertutup, dan tertahan tanpa nilai kalau operator lupa menekan
+    // Buka lagi di papan pantau.
+    public function test_buka_kembali_di_ruang_ditutup_ikut_membuka_ruangnya(): void
+    {
+        $this->mulaiUjian();
+        $this->peserta->forceFill(['status' => 'dikumpulkan', 'dikumpulkan_pada' => now()])->save();
+        $this->sesi->forceFill(['status' => 'ditutup', 'token' => null])->save();
+
+        $token = $this->bukaKembali($this->panitia)->assertOk()->json('token');
+
+        $this->sesi->refresh();
+        $this->assertSame('berjalan', $this->sesi->status);
+        $this->assertMatchesRegularExpression('/^\d{6}$/', $token);
+        $this->assertSame($this->sesi->token, $token);
+
+        // Siswanya masuk lagi lewat token baru itu dan melanjutkan.
+        $this->mulaiUjian($token);
+    }
+
+    public function test_buka_kembali_di_ruang_berjalan_tidak_menyentuh_token(): void
+    {
+        $this->mulaiUjian();
+        $this->peserta->forceFill(['status' => 'dikumpulkan', 'dikumpulkan_pada' => now()])->save();
+
+        $this->bukaKembali($this->panitia, ['alasan' => 'salah_tekan_kumpulkan'])
+            ->assertOk()
+            ->assertJson(['token' => null]);
+
+        $this->assertSame('482913', $this->sesi->fresh()->token);
     }
 
     public function test_alasan_lainnya_wajib_disertai_catatan(): void

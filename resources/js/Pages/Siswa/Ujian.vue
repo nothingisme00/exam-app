@@ -1,9 +1,29 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import Ikon from '../../Komponen/Ikon.vue'
 import { buatMesin } from '../../ujian/mesin.js'
 import { bentukWaktu, terjemahkan } from '../../ujian/pesan.js'
 
-const AMBANG_MERAH_DETIK = 5 * 60
+// Jam berganti kuning sekali di lima menit terakhir, bukan merah, karena
+// merah tidak pernah muncul di layar siswa. PRD 11.3.
+const AMBANG_MENIPIS_DETIK = 5 * 60
+
+// Huruf mengikuti urutan tampil yang sudah diacak server, seperti lembar
+// jawaban. Bukan urutan tulisan guru, jadi tidak membocorkan apapun.
+const HURUF = 'ABCDEFGH'
+
+// Isi perangkat hanya dibuka untuk pemiliknya, karena PC lab dipakai
+// bergantian.
+const props = defineProps({
+    siswaId: { type: Number, required: true },
+    nama: { type: String, required: true },
+    kelas: { type: String, default: null },
+})
+
+// Isi petak pola terpotong di tepinya, jadi petaknya harus muat nama
+// terpanjang. 11 piksel per huruf sudah lebih lebar dari huruf kapital Inter
+// 16 piksel tebal, karena nama di data sekolah sering ditulis kapital semua.
+const lebarTandaAir = Math.max(props.nama.length, props.kelas?.length ?? 0) * 11 + 64
 
 const mesin = buatMesin()
 
@@ -24,7 +44,16 @@ let sudahOtomatis = false
 const soalSekarang = computed(() => isi.value.soal[nomor.value] ?? null)
 const jumlah = computed(() => isi.value.soal.length)
 const belumTerjawab = computed(() => isi.value.soal.filter((satu) => ! terisi(satu.id)).length)
-const waktuMenipis = computed(() => sisa.value !== null && sisa.value <= AMBANG_MERAH_DETIK)
+const waktuMenipis = computed(() => sisa.value !== null && sisa.value <= AMBANG_MENIPIS_DETIK)
+
+// Hitungan keterangan papan nomor, mengikuti warna kotaknya. Ragu menang atas
+// terisi, sama dengan warnaPapan.
+const hitunganPapan = computed(() => {
+    const ragu = isi.value.soal.filter((satu) => jawabanDari(satu.id).ragu).length
+    const terisiSaja = isi.value.soal.filter((satu) => ! jawabanDari(satu.id).ragu && terisi(satu.id)).length
+
+    return { ragu, terisi: terisiSaja, kosong: jumlah.value - ragu - terisiSaja }
+})
 
 function jawabanDari(soalId) {
     return isi.value.jawaban.get(soalId) ?? { pilihan_ids: [], teks: null, ragu: false }
@@ -133,7 +162,7 @@ onMounted(async () => {
         isi.value = keadaan
     })
 
-    const ada = await mesin.muatDariPerangkat().catch(() => false)
+    const ada = await mesin.muatDariPerangkat(props.siswaId).catch(() => false)
 
     if (! ada) {
         kosong.value = true
@@ -192,8 +221,8 @@ onUnmounted(() => {
                     </p>
 
                     <p
-                        class="font-mono text-lg font-semibold tabular-nums"
-                        :class="waktuMenipis ? 'text-red-700' : 'text-slate-900'"
+                        class="rounded-md px-2 py-0.5 font-mono text-lg font-semibold tabular-nums"
+                        :class="waktuMenipis ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-900'"
                     >
                         {{ bentukWaktu(sisa) }}
                     </p>
@@ -264,76 +293,86 @@ onUnmounted(() => {
                     ></textarea>
                 </div>
 
-                <ul v-else class="mt-6 space-y-3">
-                    <li v-for="pilihan in soalSekarang.pilihan" :key="pilihan.id">
-                        <button
-                            type="button"
-                            class="flex min-h-14 w-full items-center gap-3 rounded-xl border px-4 py-3 text-left text-lg leading-relaxed transition-colors duration-150 motion-reduce:transition-none"
-                            :class="dipilih(soalSekarang.id, pilihan.id)
-                                ? 'border-merek-700 bg-merek-50'
-                                : 'border-slate-300 bg-white'"
-                            @click="pilih(soalSekarang, pilihan.id)"
-                        >
-                            <span
-                                class="flex h-6 w-6 shrink-0 items-center justify-center border-2"
-                                :class="[
-                                    soalSekarang.jenis === 'pgk' ? 'rounded' : 'rounded-full',
-                                    dipilih(soalSekarang.id, pilihan.id)
-                                        ? 'border-merek-700 bg-merek-700'
-                                        : 'border-slate-400',
-                                ]"
-                                aria-hidden="true"
+                <template v-else>
+                    <!-- Di atas pilihan, supaya terbaca sebelum memilih. -->
+                    <p v-if="soalSekarang.jenis === 'pgk'" class="mt-6 text-base text-slate-600">
+                        Jawaban benar bisa lebih dari satu.
+                    </p>
+
+                    <!-- Terpilih bergaris dua piksel lewat ring, supaya tata
+                         letaknya tidak bergeser satu piksel. Pilihan ganda
+                         tetap lingkaran dan pilihan ganda kompleks tetap kotak. -->
+                    <ul class="space-y-3" :class="soalSekarang.jenis === 'pgk' ? 'mt-3' : 'mt-6'">
+                        <li v-for="(pilihan, urut) in soalSekarang.pilihan" :key="pilihan.id">
+                            <button
+                                type="button"
+                                class="flex min-h-14 w-full items-center gap-3 rounded-xl border px-4 py-3 text-left text-lg leading-relaxed transition-colors duration-150 motion-reduce:transition-none"
+                                :class="dipilih(soalSekarang.id, pilihan.id)
+                                    ? 'border-merek-700 bg-merek-50 ring-1 ring-merek-700'
+                                    : 'border-slate-300 bg-white'"
+                                :aria-pressed="dipilih(soalSekarang.id, pilihan.id)"
+                                @click="pilih(soalSekarang, pilihan.id)"
                             >
                                 <span
-                                    v-if="dipilih(soalSekarang.id, pilihan.id)"
-                                    class="block h-2 w-2 rounded-full bg-white"
-                                ></span>
-                            </span>
-                            <span>{{ pilihan.teks }}</span>
-                        </button>
-                    </li>
-                </ul>
-
-                <p v-if="soalSekarang.jenis === 'pgk'" class="mt-3 text-base text-slate-600">
-                    Jawaban benar bisa lebih dari satu.
-                </p>
+                                    class="flex h-8 w-8 shrink-0 items-center justify-center border-2 text-base font-semibold"
+                                    :class="[
+                                        soalSekarang.jenis === 'pgk' ? 'rounded-md' : 'rounded-full',
+                                        dipilih(soalSekarang.id, pilihan.id)
+                                            ? 'border-merek-700 bg-merek-700 text-white'
+                                            : 'border-slate-400 text-slate-700',
+                                    ]"
+                                    aria-hidden="true"
+                                >{{ HURUF[urut] }}</span>
+                                <span>{{ pilihan.teks }}</span>
+                            </button>
+                        </li>
+                    </ul>
+                </template>
             </main>
 
+            <!-- Dua baris: pindah soal di atas, Ragu dan Nomor soal di bawah.
+                 Tiga tombol sebaris tidak muat ditambah ikon di HP 360
+                 piksel. Tombol Kumpulkan tetap hanya di papan nomor. -->
             <nav class="fixed inset-x-0 bottom-0 border-t border-slate-200 bg-white">
-                <div class="mx-auto grid max-w-2xl grid-cols-3 gap-2 px-4 py-3">
+                <div class="mx-auto grid max-w-2xl grid-cols-2 gap-2 px-4 pt-3">
                     <button
                         type="button"
-                        class="tombol tombol-sekunder"
+                        class="tombol tombol-sekunder px-3"
                         :disabled="nomor === 0"
                         @click="keSoal(nomor - 1)"
                     >
+                        <Ikon nama="kembali" kelas="h-5 w-5 shrink-0" />
                         Sebelumnya
                     </button>
 
                     <button
                         type="button"
-                        class="tombol"
-                        :class="jawabanDari(soalSekarang.id).ragu
-                            ? 'border border-amber-500 bg-amber-100 text-amber-900'
-                            : 'tombol-sekunder'"
-                        @click="tandaiRagu(soalSekarang)"
-                    >
-                        Ragu
-                    </button>
-
-                    <button
-                        type="button"
-                        class="tombol tombol-utama"
+                        class="tombol tombol-utama px-3"
                         :disabled="nomor === jumlah - 1"
                         @click="keSoal(nomor + 1)"
                     >
                         Berikutnya
+                        <Ikon nama="panah" kelas="h-5 w-5 shrink-0" />
                     </button>
                 </div>
 
-                <div class="mx-auto max-w-2xl px-4 pb-3">
-                    <button type="button" class="tombol tombol-sekunder w-full" @click="papan = true">
+                <div class="mx-auto grid max-w-2xl grid-cols-[auto_1fr] gap-2 px-4 py-3">
+                    <button
+                        type="button"
+                        class="tombol px-4"
+                        :class="jawabanDari(soalSekarang.id).ragu
+                            ? 'border border-amber-500 bg-amber-100 text-amber-900'
+                            : 'tombol-sekunder'"
+                        :aria-pressed="jawabanDari(soalSekarang.id).ragu"
+                        @click="tandaiRagu(soalSekarang)"
+                    >
+                        <Ikon nama="bendera" kelas="h-5 w-5 shrink-0" />
+                        Ragu
+                    </button>
+
+                    <button type="button" class="tombol tombol-sekunder px-4" @click="papan = true">
                         Nomor soal
+                        <span class="rounded-md bg-slate-100 px-1.5 tabular-nums">{{ jumlah - belumTerjawab }}/{{ jumlah }}</span>
                     </button>
                 </div>
             </nav>
@@ -350,15 +389,15 @@ onUnmounted(() => {
                     <div class="mt-3 flex flex-wrap gap-3 text-base text-slate-600">
                         <span class="flex items-center gap-2">
                             <span class="block h-4 w-4 rounded border border-emerald-600 bg-emerald-100"></span>
-                            Terisi
+                            Terisi {{ hitunganPapan.terisi }}
                         </span>
                         <span class="flex items-center gap-2">
                             <span class="block h-4 w-4 rounded border border-slate-300 bg-white"></span>
-                            Kosong
+                            Kosong {{ hitunganPapan.kosong }}
                         </span>
                         <span class="flex items-center gap-2">
                             <span class="block h-4 w-4 rounded border border-amber-500 bg-amber-100"></span>
-                            Ditandai ragu
+                            Ditandai ragu {{ hitunganPapan.ragu }}
                         </span>
                     </div>
 
@@ -430,6 +469,29 @@ onUnmounted(() => {
             >
                 <img :src="gambarBesar" alt="Gambar soal diperbesar" class="max-h-full max-w-full">
             </div>
+
+            <!-- Tanda air nama dan kelas, supaya foto soal yang tersebar
+                 menunjuk pemotretnya. Di atas semua lapisan termasuk gambar
+                 diperbesar, dan ketukan tembus. Warnanya lewat atribut, bukan
+                 kelas Tailwind berpengubah tembus, karena kelas itu memakai
+                 color-mix yang belum dikenal Chrome lama. -->
+            <svg class="pointer-events-none fixed inset-0 z-50 h-full w-full" aria-hidden="true">
+                <defs>
+                    <pattern
+                        id="tanda-air"
+                        patternUnits="userSpaceOnUse"
+                        :width="lebarTandaAir"
+                        height="120"
+                        patternTransform="rotate(-30)"
+                    >
+                        <g fill="#0f172a" fill-opacity="0.07" text-anchor="middle">
+                            <text :x="lebarTandaAir / 2" y="50" font-size="16" font-weight="600">{{ nama }}</text>
+                            <text v-if="kelas" :x="lebarTandaAir / 2" y="72" font-size="14">{{ kelas }}</text>
+                        </g>
+                    </pattern>
+                </defs>
+                <rect width="100%" height="100%" fill="url(#tanda-air)" />
+            </svg>
         </template>
 
         <div v-else class="mx-auto max-w-lg px-4 py-16 text-center">

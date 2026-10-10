@@ -132,7 +132,7 @@ async function hapusLogo() {
                             :key="kunci"
                             type="button"
                             :data-warna="kunci"
-                            class="tombol tombol-kecil tombol-pil"
+                            class="tombol tombol-kecil"
                             :class="isian.warna === kunci ? 'tombol-utama' : 'tombol-sekunder'"
                             :aria-pressed="isian.warna === kunci"
                             @click="isian.warna = kunci"

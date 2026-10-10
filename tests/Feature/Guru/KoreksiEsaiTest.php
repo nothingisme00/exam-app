@@ -5,6 +5,7 @@ namespace Tests\Feature\Guru;
 use App\Enums\Peran;
 use App\Models\Jawaban;
 use App\Models\Pengguna;
+use App\Models\SesiUjian;
 use App\Models\Soal;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -41,12 +42,97 @@ class KoreksiEsaiTest extends TestCase
 
         $this->peserta->forceFill(['status' => 'dikumpulkan', 'dikumpulkan_pada' => now()])->save();
 
+        // Esai baru dinilai sesudah semua ruang ujiannya ditutup.
+        $this->sesi->forceFill(['status' => 'ditutup'])->save();
+
         Jawaban::create([
             'peserta_id' => $this->peserta->id,
             'soal_id' => $this->esai->id,
             'teks' => 'Setengah dikali alas dikali tinggi.',
             'versi_lokal' => 1,
         ]);
+    }
+
+    // Keputusan pemilik produk 11 Oktober 2026: esai dinilai sesudah ujian
+    // selesai, yaitu semua ruang paket itu ditutup. Selama ujian berjalan
+    // siswa masih bisa mengubah jawabannya, dan skor yang sudah diberi tetap
+    // menempel di teks yang sudah berubah.
+    public function test_esai_tidak_bisa_dinilai_selama_ruang_masih_berjalan(): void
+    {
+        $this->sesi->forceFill(['status' => 'berjalan'])->save();
+        $jawaban = Jawaban::where('soal_id', $this->esai->id)->firstOrFail();
+        $dasar = '/guru/hasil/'.$this->paket->id.'/koreksi';
+        $menyebutRuang = fn (string $pesan) => str_contains($pesan, 'Ruang 3');
+
+        $this->actingAs($this->guru)->get($dasar)
+            ->assertRedirect('/guru/hasil')
+            ->assertSessionHas('pesan', $menyebutRuang);
+
+        $this->actingAs($this->guru)->get($dasar.'/'.$this->esai->id)
+            ->assertRedirect('/guru/hasil')
+            ->assertSessionHas('pesan', $menyebutRuang);
+
+        $this->actingAs($this->guru)
+            ->post($dasar.'/'.$this->esai->id, ['jawaban_id' => $jawaban->id, 'skor' => 4])
+            ->assertSessionHas('pesan', $menyebutRuang);
+
+        $this->assertNull($jawaban->fresh()->skor);
+
+        $this->actingAs($this->guru)->get('/guru/hasil')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('paket.0.belum_bisa_koreksi', $menyebutRuang)
+        );
+    }
+
+    // Susulan paket yang sama ikut ditunggu. Ruang yang jamnya sudah lewat
+    // tanpa pernah dibuka tidak ditunggu, karena siswanya sudah tidak bisa
+    // masuk, dan tanpa itu satu ruang yang lupa dihapus mengunci penilaian.
+    public function test_ruang_susulan_yang_belum_lewat_ikut_ditunggu(): void
+    {
+        $susulan = SesiUjian::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'nama' => 'Susulan UAS Matematika',
+            'ruangan' => 'Ruang 5',
+            'jadwal_mulai' => now()->addDays(3),
+            'jadwal_selesai' => now()->addDays(3)->addHours(2),
+            'status' => 'terjadwal',
+        ]);
+
+        $teman = Pengguna::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'peran' => Peran::Siswa,
+            'nama' => 'Budi Susulan',
+            'identitas' => 'susulan1',
+            'kata_sandi' => 'rahasia123',
+        ]);
+
+        $susulan->peserta()->create([
+            'siswa_id' => $teman->id,
+            'paket_id' => $this->paket->id,
+            'status' => 'belum_masuk',
+        ]);
+
+        $alamat = '/guru/hasil/'.$this->paket->id.'/koreksi/'.$this->esai->id;
+
+        $this->actingAs($this->guru)->get($alamat)
+            ->assertRedirect('/guru/hasil')
+            ->assertSessionHas('pesan', fn (string $pesan) => str_contains($pesan, 'Ruang 5'));
+
+        $susulan->forceFill([
+            'jadwal_mulai' => now()->subDays(2),
+            'jadwal_selesai' => now()->subDays(2)->addHours(2),
+        ])->save();
+
+        $this->actingAs($this->guru)->get($alamat)->assertOk();
+    }
+
+    // Siswa yang dibuka kembali boleh lanjut walaupun ruangnya sudah ditutup.
+    public function test_siswa_yang_masih_mengerjakan_ikut_ditunggu(): void
+    {
+        $this->peserta->forceFill(['status' => 'mengerjakan', 'dikumpulkan_pada' => null])->save();
+
+        $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/koreksi/'.$this->esai->id)
+            ->assertRedirect('/guru/hasil')
+            ->assertSessionHas('pesan', 'Esai bisa dinilai sesudah semua siswa selesai mengerjakan.');
     }
 
     public function test_daftar_hasil_hanya_paket_mapel_yang_diampu(): void
@@ -57,7 +143,64 @@ class KoreksiEsaiTest extends TestCase
                 ->has('paket', 1)
                 ->where('paket.0.nama', 'UAS Ganjil Matematika')
                 ->where('paket.0.esai_belum_dikoreksi', 1)
+                ->where('paket.0.jumlah_esai', 1)
+                ->where('paket.0.jawaban_dibuang', false)
+                ->where('paket.0.belum_bisa_koreksi', null)
         );
+    }
+
+    // Pintu dari tombol Mulai koreksi di beranda dan Koreksi esai di daftar
+    // Hasil. Sebelum 11 Oktober 2026 layar koreksi tidak punya pintu sama
+    // sekali dan hanya bisa dibuka dengan mengetik alamatnya.
+    public function test_pintu_koreksi_membuka_esai_yang_masih_menunggu(): void
+    {
+        $sudah = Soal::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'mapel_id' => $this->mapel->id,
+            'jenis' => 'esai',
+            'teks' => 'Sebutkan rumus keliling persegi.',
+            'bobot' => 5,
+            'status' => 'aktif',
+            'pembuat_id' => $this->guru->id,
+        ]);
+
+        $this->paket->soal()->attach($sudah->id, ['urutan' => 8, 'bobot' => 5]);
+
+        Jawaban::create([
+            'peserta_id' => $this->peserta->id,
+            'soal_id' => $sudah->id,
+            'teks' => 'Empat kali sisi.',
+            'skor' => 5,
+            'versi_lokal' => 1,
+        ]);
+
+        $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/koreksi')
+            ->assertRedirect('/guru/hasil/'.$this->paket->id.'/koreksi/'.$this->esai->id);
+
+        // Sesudah semuanya dinilai, pintunya membuka esai pertama supaya guru
+        // tetap bisa melihat lagi dan mengganti skornya.
+        Jawaban::where('soal_id', $this->esai->id)->update(['skor' => 4]);
+
+        $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/koreksi')
+            ->assertRedirect('/guru/hasil/'.$this->paket->id.'/koreksi/'.$sudah->id);
+    }
+
+    public function test_pintu_koreksi_paket_tanpa_esai_kembali_ke_hasil(): void
+    {
+        $this->paket->soal()->detach($this->esai->id);
+
+        $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/koreksi')
+            ->assertRedirect('/guru/hasil')
+            ->assertSessionHas('pesan');
+    }
+
+    public function test_pintu_koreksi_ditolak_kalau_jawaban_sudah_dibuang(): void
+    {
+        $this->paket->forceFill(['jawaban_dibuang_pada' => now()])->save();
+
+        $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/koreksi')
+            ->assertRedirect('/guru/hasil')
+            ->assertSessionHas('pesan');
     }
 
     // Peserta yang tidak menulis apapun tetap mendapat baris esai untuk diberi

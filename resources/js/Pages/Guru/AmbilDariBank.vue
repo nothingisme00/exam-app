@@ -1,6 +1,8 @@
 <script setup>
-import { Link, useForm } from '@inertiajs/vue3'
+import { Link, router, useForm } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
+import DetailSoal from '../../Komponen/DetailSoal.vue'
+import Ikon from '../../Komponen/Ikon.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
@@ -11,9 +13,20 @@ const props = defineProps({
     // Soal guru ini di paket yang sudah dikunci dan ujiannya belum mulai.
     // Hanya angkanya, isinya tetap disegel.
     tersegel: { type: Number, default: 0 },
+    // Satu soal beserta pilihan dan kuncinya, hanya dimuat saat diketuk.
+    detail: { type: Object, default: null },
 })
 
-const JENIS = { pg: 'PG', pgk: 'PG kompleks', esai: 'Esai' }
+// PG tidak disebut. Hampir semua soal PG, dan lencananya dulu berulang di
+// tiap baris tanpa kabar baru.
+const JENIS = { pgk: 'PG kompleks', esai: 'Esai' }
+
+// Nomor soal di paket asalnya, supaya guru bisa mencocokkan dengan paket
+// lamanya. Dihitung sebelum dicari, jadi nomornya tidak bergeser.
+const asalBernomor = computed(() => props.asal.map((satu) => ({
+    ...satu,
+    soal: satu.soal.map((soal, urut) => ({ ...soal, nomor: urut + 1 })),
+})))
 
 // Jenjang yang punya soal saja yang ditawarkan. Bawaannya jenjang paket ini,
 // karena guru paling sering mengambil dari UAS jenjang yang sama tahun lalu.
@@ -23,19 +36,80 @@ const pilihanJenjang = computed(() => {
     return [...ada].sort(([a], [b]) => a - b).map(([nilai, nama]) => ({ nilai, nama }))
 })
 
-const jenjang = ref(pilihanJenjang.value.some((satu) => satu.nilai === props.paket.tingkat) ? props.paket.tingkat : null)
-const tampil = computed(() => props.asal.filter((satu) => jenjang.value === null || satu.tingkat === jenjang.value))
+// Penyaring hanya kalau ada yang bisa dipilih. Paket lama tanpa jenjang ikut
+// dihitung, kalau tidak soalnya tersaring tanpa ada jalan menampilkannya.
+const adaPenyaring = new Set(props.asal.map((satu) => satu.tingkat)).size > 1
+
+const jenjang = ref(adaPenyaring && pilihanJenjang.value.some((satu) => satu.nilai === props.paket.tingkat)
+    ? props.paket.tingkat
+    : null)
+
+const kata = ref('')
+const mencari = computed(() => kata.value.trim() !== '')
+const jumlahBank = props.asal.reduce((jumlah, satu) => jumlah + satu.soal.length, 0)
+
+const tampil = computed(() => {
+    const cari = kata.value.trim().toLowerCase()
+
+    return asalBernomor.value
+        .filter((satu) => jenjang.value === null || satu.tingkat === jenjang.value)
+        .map((satu) => ({ ...satu, soal: satu.soal.filter((soal) => soal.teks.toLowerCase().includes(cari)) }))
+        .filter((satu) => satu.soal.length)
+})
 
 const isian = useForm({ soal: [] })
 
-const semuaTerpilih = (asal) => asal.soal.every((soal) => isian.soal.includes(soal.id))
+// Selalu dari isi paket utuh, bukan hasil cari.
+const utuh = (asal) => props.asal.find((satu) => satu.id === asal.id)
+const dipilihDi = (asal) => utuh(asal).soal.filter((soal) => isian.soal.includes(soal.id)).length
+const semuaTerpilih = (asal) => dipilihDi(asal) === utuh(asal).soal.length
 
 function pilihSemua(asal) {
-    const id = asal.soal.map((soal) => soal.id)
+    const id = utuh(asal).soal.map((soal) => soal.id)
 
     isian.soal = semuaTerpilih(asal)
         ? isian.soal.filter((satu) => ! id.includes(satu))
         : [...new Set([...isian.soal, ...id])]
+}
+
+const tanda = (soal) => [JENIS[soal.jenis], soal.cerita && 'Cerita', soal.gambar && 'Gambar'].filter(Boolean)
+
+// Arah untuk guru: berapa soal paket ini sesudah diambil, dibanding target
+// dari operator.
+const jadi = computed(() => {
+    const jumlah = props.paket.jumlah_soal + isian.soal.length
+    const dari = props.paket.target ? ' dari ' + props.paket.target : ''
+
+    return (isian.soal.length ? 'Paket jadi ' : 'Paket ini ') + jumlah + dari + ' soal'
+})
+
+// Kartu detail terbuka langsung dalam keadaan memuat, lalu terisi begitu
+// prop detail milik soal yang sama tiba. Isi bank sengaja tanpa pilihan
+// jawaban supaya ringan, jadi detailnya diambil satu per satu.
+const dilihat = ref(null)
+const soalDetail = computed(() => (props.detail && props.detail.id === dilihat.value?.id ? props.detail : null))
+
+function lihat(soal) {
+    dilihat.value = soal
+
+    router.reload({
+        only: ['detail'],
+        data: { lihat: soal.id },
+        // Kalau ternyata bukan isi bank, kartunya ditutup daripada memuat
+        // selamanya.
+        onFinish: () => {
+            if (! soalDetail.value) {
+                dilihat.value = null
+            }
+        },
+    })
+}
+
+function pilihDariDetail() {
+    const id = dilihat.value.id
+
+    isian.soal = isian.soal.includes(id) ? isian.soal.filter((satu) => satu !== id) : [...isian.soal, id]
+    dilihat.value = null
 }
 
 function ambil() {
@@ -47,7 +121,9 @@ function ambil() {
 
 <template>
     <Utama judul="Ambil dari bank" :keterangan="paket.nama" lebar="max-w-4xl">
-        <Link :href="'/guru/paket/' + paket.id" class="tombol tombol-sekunder tombol-kecil mb-2">Kembali ke soal</Link>
+        <template #aksi>
+            <Link :href="'/guru/paket/' + paket.id" class="tombol tombol-sekunder tombol-kecil">Kembali ke soal</Link>
+        </template>
 
         <!-- Dulu bank kosong selalu menulis belum ada soal, padahal soalnya
              ada dan hanya disegel, dan guru mengira soalnya hilang. Kalimatnya
@@ -61,74 +137,155 @@ function ambil() {
         <template v-else>
             <p v-if="tersegel" class="mb-3 text-base text-slate-600">{{ tersegel }} soal lain disegel sampai ujiannya dimulai.</p>
 
-            <div class="flex flex-wrap gap-2" role="group" aria-label="Jenjang">
-                <button
-                    v-for="satu in [{ nilai: null, nama: 'Semua' }, ...pilihanJenjang]"
-                    :key="satu.nilai ?? 'semua'"
-                    type="button"
-                    class="tombol tombol-kecil tombol-pil"
-                    :class="jenjang === satu.nilai ? 'tombol-utama' : 'tombol-sekunder'"
-                    :aria-pressed="jenjang === satu.nilai"
-                    @click="jenjang = satu.nilai"
+            <div v-if="jumlahBank > 10 || adaPenyaring" class="mb-4 space-y-3">
+                <input
+                    v-if="jumlahBank > 10"
+                    v-model="kata"
+                    type="search"
+                    class="isian sm:max-w-sm"
+                    placeholder="Cari soal"
+                    aria-label="Cari soal"
                 >
-                    {{ satu.nama }}
-                </button>
+
+                <div v-if="adaPenyaring" class="flex flex-wrap gap-2" role="group" aria-label="Jenjang">
+                    <button
+                        v-for="satu in [{ nilai: null, nama: 'Semua' }, ...pilihanJenjang]"
+                        :key="satu.nilai ?? 'semua'"
+                        type="button"
+                        class="tombol tombol-kecil"
+                        :class="jenjang === satu.nilai ? 'tombol-utama' : 'tombol-sekunder'"
+                        :aria-pressed="jenjang === satu.nilai"
+                        @click="jenjang = satu.nilai"
+                    >
+                        {{ satu.nama }}
+                    </button>
+                </div>
             </div>
 
-            <p v-if="isian.errors.soal" class="mt-3 text-base text-red-700">{{ isian.errors.soal }}</p>
+            <p v-if="isian.errors.soal" class="mb-3 text-base text-red-700">{{ isian.errors.soal }}</p>
 
-            <Kosong v-if="! tampil.length" class="mt-4" judul="Tidak ada soal di jenjang ini" ikon="paket" />
+            <Kosong
+                v-if="! tampil.length"
+                :judul="mencari ? 'Tidak ada soal yang cocok' : 'Tidak ada soal di jenjang ini'"
+                ikon="paket"
+            />
 
-            <div class="mt-4 space-y-3">
-                <details v-for="(satu, urut) in tampil" :key="satu.id" class="kartu" :open="urut === 0">
-                    <summary class="cursor-pointer list-none">
-                        <p class="text-base font-semibold">{{ satu.nama }}</p>
-                        <p class="mt-1 text-sm text-slate-500">
-                            {{ [satu.jenjang, satu.tahun, satu.soal.length + ' soal'].filter(Boolean).join(' · ') }}
-                        </p>
+            <div class="space-y-3">
+                <!-- Kepalanya jelas bisa dibuka lewat panah yang berputar.
+                     Selama mencari semua kartu terbuka. -->
+                <details
+                    v-for="(satu, urut) in tampil"
+                    :key="satu.id"
+                    class="group overflow-hidden rounded-2xl border-2 border-slate-200/80 bg-white"
+                    :open="urut === 0 || mencari"
+                >
+                    <summary class="flex cursor-pointer list-none items-start gap-3 p-4 sm:p-5 [&::-webkit-details-marker]:hidden">
+                        <div class="min-w-0 grow">
+                            <p class="text-base font-semibold">{{ satu.nama }}</p>
+                            <p class="mt-0.5 text-sm text-slate-600">{{ [satu.jenjang, satu.tahun].filter(Boolean).join(' · ') }}</p>
+                            <p class="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+                                <span>{{ utuh(satu).soal.length }} soal</span>
+                                <Lencana v-if="dipilihDi(satu)" warna="biru">{{ dipilihDi(satu) }} dipilih</Lencana>
+                            </p>
+                        </div>
+                        <Ikon
+                            nama="panah"
+                            kelas="mt-0.5 h-5 w-5 shrink-0 text-slate-500 transition-transform group-open:rotate-90 motion-reduce:transition-none"
+                        />
                     </summary>
 
-                    <label class="mt-4 flex min-h-11 cursor-pointer items-center gap-3 border-b border-slate-200 pb-3">
-                        <input
-                            type="checkbox"
-                            class="h-5 w-5 accent-merek-700"
-                            :checked="semuaTerpilih(satu)"
-                            @change="pilihSemua(satu)"
+                    <div class="border-t border-slate-200">
+                        <!-- Disembunyikan selama mencari, supaya tidak ikut
+                             memilih soal yang tidak terlihat. -->
+                        <label
+                            v-if="! mencari"
+                            class="flex min-h-11 cursor-pointer items-center gap-3 border-b border-slate-200 px-4 py-3 sm:px-5"
                         >
-                        <span class="text-base font-medium">Pilih semua</span>
-                    </label>
+                            <input
+                                type="checkbox"
+                                class="h-5 w-5 shrink-0 accent-merek-700"
+                                :checked="semuaTerpilih(satu)"
+                                :indeterminate="dipilihDi(satu) > 0 && ! semuaTerpilih(satu)"
+                                @change="pilihSemua(satu)"
+                            >
+                            <span class="text-base font-medium">Pilih semua {{ utuh(satu).soal.length }} soal</span>
+                        </label>
 
-                    <ul>
-                        <li v-for="soal in satu.soal" :key="soal.id">
-                            <label class="flex cursor-pointer items-start gap-3 py-3">
-                                <input
-                                    v-model="isian.soal"
-                                    type="checkbox"
-                                    :value="soal.id"
-                                    class="mt-0.5 h-5 w-5 shrink-0 accent-merek-700"
+                        <ul class="divide-y divide-slate-100">
+                            <!-- Kotak centang punya area sentuh sendiri di kiri,
+                                 karena mengetuk teks soal membuka kartu detail
+                                 beserta kuncinya, permintaan pemilik produk 11
+                                 Oktober 2026. -->
+                            <li
+                                v-for="soal in satu.soal"
+                                :key="soal.id"
+                                class="flex items-stretch transition-colors"
+                                :class="isian.soal.includes(soal.id) ? 'bg-merek-50' : 'hover:bg-slate-50'"
+                            >
+                                <label class="flex shrink-0 cursor-pointer items-start py-3 pr-2 pl-4 sm:pl-5">
+                                    <input
+                                        v-model="isian.soal"
+                                        type="checkbox"
+                                        :value="soal.id"
+                                        class="mt-0.5 h-5 w-5 accent-merek-700"
+                                        :aria-label="'Pilih soal ' + soal.nomor"
+                                    >
+                                </label>
+                                <button
+                                    type="button"
+                                    class="flex min-w-0 grow items-start gap-3 py-3 pr-4 pl-1 text-left sm:pr-5"
+                                    @click="lihat(soal)"
                                 >
-                                <span class="min-w-0">
-                                    <span class="line-clamp-2 text-base">{{ soal.teks }}</span>
-                                    <span class="mt-1 flex flex-wrap gap-1.5">
-                                        <Lencana>{{ JENIS[soal.jenis] }}</Lencana>
-                                        <Lencana v-if="soal.cerita" warna="biru">Cerita</Lencana>
-                                        <Lencana v-if="soal.gambar">Gambar</Lencana>
-                                        <Lencana v-if="soal.sudah_ada" warna="kuning">Sudah ada</Lencana>
+                                    <span class="w-6 shrink-0 text-right text-sm leading-6 text-slate-500 tabular-nums">{{ soal.nomor }}</span>
+                                    <span class="min-w-0 grow">
+                                        <span class="line-clamp-2 text-base">{{ soal.teks }}</span>
+                                        <!-- Baris kedua hanya kalau ada yang perlu dikatakan. -->
+                                        <span
+                                            v-if="tanda(soal).length || soal.sudah_ada"
+                                            class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600"
+                                        >
+                                            <span v-if="tanda(soal).length">{{ tanda(soal).join(' · ') }}</span>
+                                            <Lencana v-if="soal.sudah_ada" warna="kuning">Sudah ada</Lencana>
+                                        </span>
                                     </span>
-                                </span>
-                            </label>
-                        </li>
-                    </ul>
+                                    <Ikon nama="panah" kelas="mt-0.5 h-5 w-5 shrink-0 text-slate-400 sm:hidden" />
+                                    <span class="tombol tombol-sekunder tombol-kecil hidden shrink-0 sm:inline-flex">Detail</span>
+                                </button>
+                            </li>
+                        </ul>
+                    </div>
                 </details>
             </div>
         </template>
 
-        <template v-if="asal.length" #kaki>
-            <div class="flex items-center justify-between gap-4">
-                <p class="text-base font-semibold">{{ isian.soal.length }} soal dipilih</p>
+        <DetailSoal
+            v-if="dilihat"
+            :judul="'Soal nomor ' + dilihat.nomor"
+            :soal="soalDetail"
+            @tutup="dilihat = null"
+        >
+            <template #tombol>
                 <button
                     type="button"
-                    class="tombol tombol-utama"
+                    class="tombol"
+                    :class="isian.soal.includes(dilihat.id) ? 'tombol-sekunder' : 'tombol-utama'"
+                    :disabled="! soalDetail"
+                    @click="pilihDariDetail"
+                >
+                    {{ isian.soal.includes(dilihat.id) ? 'Batal pilih' : 'Pilih soal ini' }}
+                </button>
+            </template>
+        </DetailSoal>
+
+        <template v-if="asal.length" #kaki>
+            <div class="flex items-center justify-between gap-4">
+                <div class="min-w-0">
+                    <p class="text-base font-semibold">{{ isian.soal.length }} soal dipilih</p>
+                    <p class="text-sm text-slate-600">{{ jadi }}</p>
+                </div>
+                <button
+                    type="button"
+                    class="tombol tombol-utama shrink-0"
                     :disabled="! isian.soal.length || isian.processing"
                     @click="ambil"
                 >

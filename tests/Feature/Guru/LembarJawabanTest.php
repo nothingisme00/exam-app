@@ -1,0 +1,182 @@
+<?php
+
+namespace Tests\Feature\Guru;
+
+use App\Enums\Peran;
+use App\Models\Jawaban;
+use App\Models\Soal;
+use App\Support\PenilaiOtomatis;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia;
+use Tests\Concerns\MembuatSesiUjian;
+use Tests\TestCase;
+
+// Lembar jawaban satu siswa, untuk sengketa nilai. Keputusan pemilik produk
+// 11 Oktober 2026: Budi protes nilainya, guru membuka lembarnya dari rekap,
+// melihat pilihan Budi di tiap soal, dan bisa mengganti skor esainya.
+class LembarJawabanTest extends TestCase
+{
+    use MembuatSesiUjian;
+    use RefreshDatabase;
+
+    private Soal $esai;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->siapkanSesi();
+
+        $this->esai = Soal::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'mapel_id' => $this->mapel->id,
+            'jenis' => 'esai',
+            'teks' => 'Jelaskan cara mencari luas segitiga.',
+            'bobot' => 5,
+            'status' => 'aktif',
+            'pembuat_id' => $this->guru->id,
+        ]);
+
+        $this->paket->soal()->attach($this->esai->id, ['urutan' => 9, 'bobot' => 5]);
+        $this->peserta->forceFill(['status' => 'dikumpulkan', 'dikumpulkan_pada' => now()])->save();
+        $this->sesi->forceFill(['status' => 'ditutup'])->save();
+
+        [$benar, $salah] = $this->soalPaket;
+
+        Jawaban::create([
+            'peserta_id' => $this->peserta->id,
+            'soal_id' => $benar->id,
+            'pilihan_ids' => [$this->pilihanBenar($benar)],
+            'versi_lokal' => 1,
+        ]);
+
+        Jawaban::create([
+            'peserta_id' => $this->peserta->id,
+            'soal_id' => $salah->id,
+            'pilihan_ids' => [$this->pilihanSalah($salah)],
+            'versi_lokal' => 1,
+        ]);
+
+        Jawaban::create([
+            'peserta_id' => $this->peserta->id,
+            'soal_id' => $this->esai->id,
+            'teks' => 'Setengah dikali alas dikali tinggi.',
+            'versi_lokal' => 1,
+        ]);
+
+        PenilaiOtomatis::hitung($this->peserta);
+    }
+
+    private function alamat(): string
+    {
+        return '/guru/hasil/'.$this->paket->id.'/peserta/'.$this->peserta->id;
+    }
+
+    public function test_guru_melihat_pilihan_siswa_beserta_kuncinya(): void
+    {
+        $this->actingAs($this->guru)->get($this->alamat())->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->component('Guru/LembarJawaban')
+                ->where('peserta.nama', 'Siti Rahma')
+                ->has('soal', 4)
+                ->where('soal.0.skor', 1)
+                ->where('soal.0.pilihan.0.benar', true)
+                ->where('soal.0.pilihan.0.dipilih', true)
+                ->where('soal.1.skor', 0)
+                ->where('soal.1.pilihan.0.dipilih', false)
+                ->where('soal.1.pilihan.1.dipilih', true)
+                ->where('soal.2.pilihan.0.dipilih', false)
+                ->where('soal.2.pilihan.1.dipilih', false)
+                ->where('soal.3.jenis', 'esai')
+                ->where('soal.3.teks_jawaban', 'Setengah dikali alas dikali tinggi.')
+                ->where('soal.3.skor', null)
+                ->where('soal.3.bobot', 5)
+                ->where('belumBisaDinilai', null)
+        );
+    }
+
+    // Lembarnya tetap bisa dibaca selama ujian berjalan, tapi esainya baru
+    // dinilai sesudah semua ruang ditutup.
+    public function test_esai_di_lembar_belum_bisa_dinilai_selama_ruang_berjalan(): void
+    {
+        $this->sesi->forceFill(['status' => 'berjalan'])->save();
+
+        $this->actingAs($this->guru)->get($this->alamat())->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->component('Guru/LembarJawaban')
+                ->where('belumBisaDinilai', fn (string $alasan) => str_contains($alasan, 'Ruang 3'))
+        );
+    }
+
+    // Lewat soalDikerjakan, bukan semua soal paket. Soal pengacak yang tidak
+    // pernah diterima siswa ini tidak boleh tampil sebagai soal yang dia
+    // kosongkan.
+    public function test_soal_pengacak_yang_tidak_diterima_siswa_tidak_ikut(): void
+    {
+        $tidakDiterima = $this->soalPaket[2]->id;
+
+        $this->peserta->forceFill([
+            'soal_terpilih' => [$this->soalPaket[0]->id, $this->soalPaket[1]->id, $this->esai->id],
+        ])->save();
+
+        $this->actingAs($this->guru)->get($this->alamat())->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->has('soal', 3)
+                ->where('soal', fn ($soal) => collect($soal)->pluck('id')->doesntContain($tidakDiterima))
+        );
+    }
+
+    public function test_skor_esai_bisa_diganti_dari_lembar(): void
+    {
+        $jawabanId = null;
+
+        $this->actingAs($this->guru)->get($this->alamat())->assertInertia(
+            function (AssertableInertia $halaman) use (&$jawabanId) {
+                $jawabanId = $halaman->toArray()['props']['soal'][3]['jawaban_id'];
+            }
+        );
+
+        $this->actingAs($this->guru)->post(
+            '/guru/hasil/'.$this->paket->id.'/koreksi/'.$this->esai->id,
+            ['jawaban_id' => $jawabanId, 'skor' => 3],
+        )->assertSessionHas('berhasil');
+
+        $this->assertSame('50.00', $this->peserta->fresh()->nilai);
+    }
+
+    // Siswa yang tidak menulis apa apa tetap bisa diberi nol dari lembarnya.
+    public function test_esai_tanpa_jawaban_tetap_punya_baris_untuk_diberi_skor(): void
+    {
+        Jawaban::where('soal_id', $this->esai->id)->delete();
+
+        $this->actingAs($this->guru)->get($this->alamat())->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('soal.3.teks_jawaban', null)
+                ->whereNot('soal.3.jawaban_id', null)
+        );
+    }
+
+    public function test_peserta_paket_lain_tidak_bisa_dibuka_lewat_paket_ini(): void
+    {
+        $lain = $this->buatPaketDraf(['nama' => 'Paket lain', 'status' => 'terkunci']);
+
+        $this->actingAs($this->guru)
+            ->get('/guru/hasil/'.$lain->id.'/peserta/'.$this->peserta->id)
+            ->assertNotFound();
+    }
+
+    public function test_guru_lain_tidak_bisa_membuka_lembar(): void
+    {
+        $lain = $this->buatAkun(Peran::Guru, 'guru-lain');
+
+        $this->actingAs($lain)->get($this->alamat())->assertNotFound();
+    }
+
+    public function test_lembar_ujian_yang_jawabannya_sudah_dibuang_dialihkan(): void
+    {
+        $this->paket->forceFill(['jawaban_dibuang_pada' => now()])->save();
+
+        $this->actingAs($this->guru)->get($this->alamat())
+            ->assertRedirect('/guru/hasil/'.$this->paket->id.'/rekap')
+            ->assertSessionHas('pesan');
+    }
+}

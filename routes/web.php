@@ -214,9 +214,11 @@ Route::middleware(['auth', 'peran:guru', 'langganan', 'perawatan'])->prefix('gur
     Route::get('hasil/{paket}/rekap', [HasilController::class, 'rekap']);
     Route::get('hasil/{paket}/unduh', [HasilController::class, 'unduh']);
     Route::post('hasil/{paket}/perbaiki-kunci', [HasilController::class, 'perbaikiKunci']);
+    Route::get('hasil/{paket}/koreksi', [HasilController::class, 'mulaiKoreksi']);
     Route::get('hasil/{paket}/koreksi/{soal}', [HasilController::class, 'koreksi']);
     Route::post('hasil/{paket}/koreksi/{soal}', [HasilController::class, 'simpanSkor']);
     Route::post('hasil/{paket}/rilis', [HasilController::class, 'rilis']);
+    Route::get('hasil/{paket}/peserta/{peserta}', [HasilController::class, 'lembar']);
 });
 
 // Tujuh alamat mesin ujian. Ditulis di berkas web supaya identitas siswa tetap

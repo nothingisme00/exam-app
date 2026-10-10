@@ -70,10 +70,15 @@ memakai nama kelas Tailwind bawaan:
   padahal tidak bisa dibatalkan.
 - Latar halaman: token latar (#F3F5F9), abu kebiruan yang sangat muda.
   Latar kartu dan bilah bawah: putih.
-- Warna sekolah dipakai di bilah samping (merek-800) dan di pita layar
-  masuk (merek-700, kelas pita-bulatan, dengan motif bulatan lembar jawaban
-  di sisi kanan). Tulisan di atasnya putih. Hanya dua tempat itu tampilan
-  boleh berani.
+- Warna sekolah dipakai di bilah samping (merek-800) dan di pita
+  pita-bulatan (merek-700, dengan motif bulatan lembar jawaban di sisi
+  kanan). Pita itu ada di layar masuk, dan sejak 10 Oktober 2026 juga di
+  daftar ujian dan layar selesai siswa lewat celah pita di Utama.vue.
+  Tulisan di atasnya putih. Hanya tempat tempat itu tampilan boleh berani.
+- Daftar ujian siswa berupa kartu tiket sejak 10 Oktober 2026: potongan
+  kiri berisi jam mulai, berwarna merek-700 untuk ujian yang bisa dikerjakan
+  sekarang dan merek-50 untuk lainnya, lalu tindakannya di bawah garis putus
+  putus.
 - Garis tepi: slate-200 (#E2E8F0).
 - Teks utama: slate-900 (#0F172A). Teks sekunder: slate-600 (#475569).
   Jangan memakai slate-400 ke bawah untuk teks yang harus dibaca.
@@ -102,9 +107,11 @@ Bentuk dan jarak:
 - Sudut agak tegas sejak 1 Oktober 2026, atas permintaan pemilik produk
   yang menilai sudut membulat sebelumnya berlebihan, lalu dinaikkan sedikit
   di hari yang sama. Nilainya ditulis sekali lewat token radius di @theme
-  app.css, jadi kelas rounded-lg sampai rounded-4xl di halaman ikut: tombol,
-  isian, dan ubin 6 piksel, kartu, daftar, tabel, dan dialog 8 piksel. Pil
-  pilihan (tombol-pil), lencana, dan pil keadaan juga 6 piksel. rounded-full
+  app.css, jadi kelas rounded-lg sampai rounded-4xl di halaman ikut: isian
+  dan ubin 6 piksel, kartu, daftar, tabel, dan dialog 8 piksel. Lencana dan
+  pil keadaan juga 6 piksel. Tombol 8 piksel sejak 9 Oktober 2026 lewat
+  token sendiri rounded-tombol, termasuk kelompok pilihan seperti jenis soal,
+  tombol ikon, dan butir menu bilah samping. rounded-full
   hanya untuk bentuk yang memang bulat, misalnya titik status, batang
   kemajuan, dan lingkaran
   pilihan ganda di layar ujian yang dibedakan dari kotak pilihan ganda
@@ -143,8 +150,8 @@ Bentuk dan jarak:
   tombol semuanya rata tanpa bayangan sejak 3 Oktober 2026, karena pemilik
   produk menilai benda berbayangan terlihat melayang. Token shadow-kartu
   sudah dihapus. Bayangan hanya untuk yang memang berada di atas halaman,
-  yaitu kartu popup, kabar hijau berhasil, dan bilah tombol bawah yang
-  menempel.
+  yaitu kartu popup, kabar hijau berhasil, bilah tombol bawah yang
+  menempel, dan daftar kotak pilihan yang terbuka.
 - Tombol turun satu piksel saat ditekan dan warnanya berganti halus dalam
   150 milidetik. Semua gerak mati kalau perangkat minta gerakan dikurangi.
 - Layar pengerjaan soal siswa tidak mendapat pita, motif, maupun gerak baru.
@@ -238,7 +245,7 @@ Beranda staf:
   karena pekerjaan keduanya berulang dan tidak berurutan.
 
 Komponen:
-- Tombol utama: bg-merek-700 text-white rounded-xl px-5 py-3 text-base
+- Tombol utama: bg-merek-700 text-white rounded-tombol px-5 py-3 text-base
   font-semibold tanpa bayangan, tinggi minimal 48 piksel,
   selebar layar di HP. Nonaktifnya abu slate-200, bukan biru pudar. Tidak
   ada tombol hitam.
@@ -248,6 +255,10 @@ Komponen:
 - Kotak isian: border border-slate-300 rounded-xl px-4 py-3 text-base, saat
   fokus bergaris merek-600 dengan cincin merek-100. Label di atas, bukan
   placeholder. Placeholder tidak boleh menggantikan label.
+- Kotak pilihan: kotak isian dengan panah chevron sendiri. Di Chrome 135 ke
+  atas daftarnya kartu putih berbayangan yang memudar turun, pilihan setinggi
+  44 piksel dengan centang di kanan. Chrome lama tetap memakai daftar
+  bawaannya.
 - Kartu: bg-white border-2 border-slate-200/80 rounded-2xl p-5, p-6 di layar
   besar. Tanpa bayangan. Bingkai luar 2 piksel sejak 5 Oktober 2026, sama
   untuk daftar dan tabel, karena 1 piksel dinilai pemilik produk terlalu
@@ -379,7 +390,9 @@ Bagian bawah menempel, tiga tombol sejajar:
 Di atas ketiganya ada satu tombol lebar sekunder bertuliskan "Daftar soal".
 
 TIDAK BOLEH ADA tombol kumpulkan di layar ini.
-Hitung mundur tidak berkedip dan tidak beranimasi.
+Hitung mundur tidak berkedip dan tidak beranimasi. Ia duduk di pil abu dan
+berganti sekali ke kuning (amber-100, tulisan amber-900) di lima menit
+terakhir, bukan merah.
 
 Buat empat keadaan dalam satu berkas, dipisah dengan judul kecil:
 1. Soal pilihan ganda tanpa gambar, belum dijawab
@@ -543,26 +556,36 @@ guru harus mengoreksi 200 jawaban berturut turut.
 
 Koreksi dilakukan PER SOAL, bukan per siswa. Nama siswa DISEMBUNYIKAN.
 
-Bagian atas menempel, tidak ikut bergulir:
-- "Soal 3 dari 5 · UAS Ganjil DKV XII"
-- Teks soal lengkap dan skor maksimalnya, "Skor maksimal 5"
-- Batang kemajuan "Jawaban ke 47 dari 112"
+Hierarki: jawaban siswa paling menonjol, tombol skor tepat di bawahnya, soal
+hanya konteks.
 
-Isi utama:
-- Label "Peserta 47" saja, tanpa nama dan tanpa nomor induk
-- Jawaban siswa dalam kotak berlatar slate-50 dengan teks ukuran 16 piksel
-- Baris tombol skor cepat: angka 0 sampai 5 sebagai tombol bulat besar berjajar,
-  bisa ditekan sekali. Di sampingnya kotak isian angka untuk skor pecahan.
+Bilah atas: judul "Koreksi esai", nama paket, dan pil "Esai 3 dari 5".
 
-Bagian bawah menempel:
-- Tombol "Simpan dan lanjut" sebagai tombol utama, lebar
-- Tombol sekunder kecil "Lewati dulu" dan "Jawaban sebelumnya"
+Di bawahnya deretan tombol kecil "Esai 1" sampai "Esai 5". Yang dibuka berwarna
+utama. Tiap tombol membawa kotak kuning kecil berisi jumlah jawaban yang masih
+menunggu, atau centang kalau sudah habis.
 
-Tambahkan keterangan kecil bahwa menekan angka 0 sampai 5 di papan ketik langsung
-memberi skor dan pindah ke jawaban berikutnya.
+Kartu soal berlatar warna sekolah paling muda: baris kecil "Esai 3 · Skor
+maksimal 5", lalu teks soal lengkap.
+
+Kartu jawaban putih:
+- "Peserta 47" tebal, tanpa nama dan tanpa nomor induk, dengan lencana kuning
+  "Belum dinilai" atau hijau "Skor 4"
+- Jawaban siswa dalam kotak berlatar slate-50 dengan teks 18 piksel, satu
+  tingkat lebih besar dari tulisan lain di layar
+- Garis tipis, lalu "Skor" dan tombol bulat 0 sampai 5 berjajar satu baris.
+  Skor yang sudah diberi berwarna utama penuh. Di HP tombolnya kisi enam kolom,
+  tiap tombol tidak kurang dari 44 piksel
+- Satu baris kecil di layar lebar: "Bisa juga tekan angka di papan ketik"
+- "Skor lain" untuk skor pecahan, dengan tombol sekunder kecil "Simpan"
+
+Bilah bawah menempel: tombol "Sebelumnya", di tengah "Jawaban 47 dari 112"
+dengan batang kemajuan dan "46 sudah dinilai", lalu "Lewati dulu". Di HP kedua
+tombolnya hanya ikon panah.
 
 Sertakan keadaan kedua: seluruh 112 jawaban sudah dinilai, tampilkan ringkasan
-rata rata skor dan tombol "Lanjut ke soal 4".
+rata rata skor, satu tombol utama "Lanjut ke Esai 4" (atau "Kembali ke hasil"
+kalau semua esai sudah habis), dan tombol sekunder "Lihat lagi jawabannya".
 ```
 
 ### Layar 7 — Masuk (siswa)
@@ -711,12 +734,18 @@ bisa diubah lagi."
 ### Layar 13 — Hasil dan analisis butir soal (guru)
 
 ```
-Buatkan halaman hasil ujian untuk guru, dua tab.
+Buatkan halaman hasil ujian untuk guru, dua tab "Rekap nilai" dan "Analisis
+soal" sebagai kotak bersambung dua kolom sama lebar, satu baris sampai 270 piksel.
 
-TAB PERTAMA, rekap nilai. Tabel berisi nama siswa, kelas, nilai, jumlah benar,
-lama pengerjaan, dan penanda kecil untuk siswa yang ujiannya pernah dibuka kembali.
-Di atas tabel ada tombol "Unduh untuk e-Rapor" dan ringkasan singkat berupa rata
-rata nilai dan jumlah peserta. Di HP, tabel berubah jadi daftar kartu.
+TAB PERTAMA, rekap nilai. Satu kartu ringkasan berisi angka berlabel "Rata rata",
+"Sudah dinilai 28 dari 30", dan "Esai menunggu" kalau ada, dengan tombol
+"Unduh rekap Excel". Lalu tabel berisi nama siswa, NISN, jumlah benar, lama
+pengerjaan, nilai, dan tombol "Lihat jawaban", dengan penanda kecil di bawah
+nama untuk siswa yang ujiannya pernah dibuka kembali. Diurutkan menurut nama,
+bukan nilai, karena urutan nilai terbaca seperti peringkat. Kotak cari nama atau
+NISN kalau siswanya lebih dari sepuluh. Di bawah 768 piksel, tabel berubah jadi
+daftar kartu: nama dan nilai sebaris, keterangan di bawahnya, lalu tombol
+"Lihat jawaban" selebar kartu. Tidak ada rekap per bab.
 
 TAB KEDUA, analisis butir soal. INI BAGIAN PENTING.
 
@@ -726,13 +755,15 @@ biasanya berarti kunci jawabannya salah."
 
 Lalu daftar soal, DIURUTKAN DARI YANG PALING BERMASALAH, bukan dari nomor satu.
 Setiap soal berupa kartu berisi:
-- Nomor dan potongan teks soal
+- "Nomor 7" sesuai nomor soal sungguhan, bukan urutan kartu, lalu potongan
+  teks soal
 - Tiga angka berdampingan, masing masing dengan angka, label, dan saran:
   "0,18 · Daya beda rendah · Sebaiknya dibuang"
   "0,92 · Terlalu mudah · Pertimbangkan diganti"
 - Sebaran pilihan berupa batang mendatar sederhana: A 5%, B 78%, C 12%, D 5%, E 0%,
-  dengan kunci jawaban ditandai. Pilihan yang dipilih kurang dari 5 persen diberi
-  keterangan "pengecoh tidak berfungsi".
+  dengan kunci jawaban bertulisan "Kunci". Pilihan yang dipilih kurang dari 5
+  persen diberi keterangan "Hampir tidak dipilih". Keterangan duduk di bawah
+  batang, bukan di sampingnya, supaya batangnya tidak terdorong habis di HP.
 - Tombol kecil "Perbaiki kunci" pada soal yang ditandai bermasalah
 
 Jangan menampilkan angka tanpa label dan tanpa saran tindakan.

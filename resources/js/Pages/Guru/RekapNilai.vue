@@ -1,6 +1,6 @@
 <script setup>
 import { Link, router } from '@inertiajs/vue3'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { sebutUjian } from '../../sebutan.js'
@@ -10,7 +10,6 @@ const props = defineProps({
     rekap: { type: Array, required: true },
     ringkasan: { type: Object, required: true },
     butir: { type: Array, required: true },
-    perBab: { type: Array, required: true },
     pesertaCukup: { type: Boolean, required: true },
     pesertaMinimal: { type: Number, required: true },
     jumlahPerluDiperiksa: { type: Number, required: true },
@@ -19,10 +18,49 @@ const props = defineProps({
 })
 
 const HURUF = ['A', 'B', 'C', 'D', 'E']
+const TAB = [{ nilai: 'nilai', kata: 'Rekap nilai' }, { nilai: 'butir', kata: 'Analisis soal' }]
 
 const tab = ref('nilai')
+const kata = ref('')
 const perbaikan = ref(null)
 const kunciBaru = ref([])
+
+// Urut nama, bukan nilai, karena urutan nilai terbaca seperti peringkat dan
+// DESIGN.md melarang peringkat siswa di manapun. Berkas Excel tidak ikut.
+const daftar = computed(() => {
+    const cari = kata.value.trim().toLowerCase()
+
+    return [...props.rekap]
+        .sort((a, b) => a.nama.localeCompare(b.nama, 'id'))
+        .filter((satu) => cari === ''
+            || satu.nama.toLowerCase().includes(cari)
+            || (satu.nomor_induk ?? satu.identitas).toLowerCase().startsWith(cari))
+})
+
+function penanda(satu) {
+    return [
+        satu.status !== 'dikumpulkan' && { kata: 'Belum mengumpulkan', warna: 'netral' },
+        // Nilainya dihitung sama, hanya diberi tanda, keputusan pemilik
+        // produk 5 Oktober 2026.
+        satu.dari_rumah && { kata: 'Dari rumah', warna: 'netral' },
+        satu.jumlah_keluar && { kata: 'Keluar halaman ' + satu.jumlah_keluar + ' kali', warna: 'netral' },
+        satu.pernah_dibuka_kembali && { kata: 'Pernah dibuka kembali', warna: 'kuning' },
+        satu.dikumpulkan_oleh && { kata: 'Dikumpulkan oleh ' + satu.dikumpulkan_oleh, warna: 'netral' },
+    ].filter(Boolean)
+}
+
+// Bukan .meta, karena titik pemisah .meta pindah ke awal baris begitu
+// terlipat di HP. Tiap potongan tidak boleh terpotong di tengah.
+function keterangan(satu) {
+    return [
+        satu.nomor_induk ?? satu.identitas,
+        ! props.jawabanDibuang && satu.jumlah_benar + ' benar',
+        satu.lama_menit !== null && satu.lama_menit + ' menit',
+    ].filter(Boolean)
+}
+
+const bisaDilihat = (satu) => ! props.jawabanDibuang && satu.status !== 'belum_masuk'
+const alamatLembar = (satu) => '/guru/hasil/' + props.paket.id + '/peserta/' + satu.id
 
 function bukaPerbaikan(satu) {
     perbaikan.value = perbaikan.value === satu.soal_id ? null : satu.soal_id
@@ -49,13 +87,17 @@ function simpanKunci(satu) {
             <Link href="/guru/hasil" class="tombol tombol-sekunder tombol-kecil">Kembali ke hasil</Link>
         </template>
 
-        <div class="flex gap-2">
+        <!-- Kotak bersambung dua kolom sama lebar, pola jenis ujian di Setoran
+             soal. Tulisannya dipendekkan, dan di bawah 320 piksel jaraknya
+             dirapatkan, supaya tetap satu baris sampai 270 piksel. -->
+        <div class="grid w-full grid-cols-2 sm:inline-grid sm:w-auto" role="group" aria-label="Tampilan">
             <button
-                v-for="satu in [{ nilai: 'nilai', kata: 'Rekap nilai' }, { nilai: 'butir', kata: 'Analisis butir soal' }]"
+                v-for="satu in TAB"
                 :key="satu.nilai"
                 type="button"
-                class="tombol tombol-kecil tombol-pil"
-                :class="tab === satu.nilai ? 'tombol-utama' : 'tombol-sekunder'"
+                class="tombol tombol-kecil rounded-none px-3 first:rounded-l-tombol last:rounded-r-tombol not-first:-ml-px max-[319px]:px-2 max-[319px]:text-sm sm:min-w-44"
+                :class="tab === satu.nilai ? 'tombol-utama border border-merek-700' : 'tombol-sekunder'"
+                :aria-pressed="tab === satu.nilai"
                 @click="tab = satu.nilai"
             >
                 {{ satu.kata }}
@@ -63,88 +105,122 @@ function simpanKunci(satu) {
         </div>
 
         <template v-if="tab === 'nilai'">
-            <div class="kartu mt-4 sm:flex sm:items-center sm:gap-4">
-                <div class="grow">
-                    <p class="text-2xl font-semibold">
-                        Rata rata {{ ringkasan.rata_rata ?? 'belum ada' }}
-                    </p>
-                    <p class="mt-1 text-base text-slate-600">
-                        {{ ringkasan.sudah_dinilai }} dari {{ ringkasan.peserta }} peserta sudah punya nilai
-                        <template v-if="esaiBelumDikoreksi > 0">
-                            · {{ esaiBelumDikoreksi }} jawaban esai menunggu koreksi
-                        </template>
-                    </p>
-                </div>
+            <!-- Satu kartu dengan angka berlabel, bukan deretan kartu angka. -->
+            <div class="kartu mt-4 md:flex md:items-center md:gap-6">
+                <dl class="grid grow grid-cols-2 gap-4 sm:flex sm:gap-10">
+                    <div>
+                        <dt class="text-sm text-slate-600">Rata rata</dt>
+                        <dd class="angka-besar">{{ ringkasan.rata_rata ?? '-' }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-sm text-slate-600">Sudah dinilai</dt>
+                        <dd>
+                            <span class="angka-besar">{{ ringkasan.sudah_dinilai }}</span>
+                            <span class="text-base text-slate-600"> dari {{ ringkasan.peserta }}</span>
+                        </dd>
+                    </div>
+                    <div v-if="esaiBelumDikoreksi > 0">
+                        <dt class="text-sm text-slate-600">Esai menunggu</dt>
+                        <dd class="text-2xl font-bold tabular-nums text-amber-700">{{ esaiBelumDikoreksi }}</dd>
+                    </div>
+                </dl>
 
                 <a
                     :href="'/guru/hasil/' + paket.id + '/unduh'"
-                    class="tombol tombol-sekunder tombol-kecil mt-3 sm:mt-0 sm:shrink-0"
+                    class="tombol tombol-sekunder tombol-kecil mt-4 w-full md:mt-0 md:w-auto md:shrink-0"
                 >
                     Unduh rekap Excel
                 </a>
             </div>
 
-            <p class="mt-2 text-base text-slate-600">
-                Berkas impor e-Rapor belum bisa dibuat karena templatenya belum ada.
-                Mintalah berkas itu ke bagian kurikulum.
+            <input
+                v-if="rekap.length > 10"
+                v-model="kata"
+                type="search"
+                class="isian mt-4 sm:max-w-sm"
+                placeholder="Cari nama atau NISN"
+                aria-label="Cari siswa"
+            >
+
+            <p v-if="rekap.length && daftar.length === 0" class="kartu mt-4 text-center text-base text-slate-600">
+                Tidak ada siswa yang cocok.
             </p>
 
-            <!-- Paket yang belum punya peserta tidak menggambar daftar kosong,
-                 yang tampil sebagai garis abu yang berdiri sendiri. -->
-            <ul v-if="rekap.length" class="daftar mt-4">
-                <li v-for="satu in rekap" :key="satu.id" class="p-4 sm:flex sm:items-center sm:gap-4">
-                    <div class="min-w-0 grow">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <p class="text-base font-semibold">{{ satu.nama }}</p>
-                            <!-- Nilainya dihitung sama, hanya diberi tanda,
-                                 keputusan pemilik produk 5 Oktober 2026. -->
-                            <Lencana v-if="satu.dari_rumah" warna="netral">Dari rumah</Lencana>
-                            <Lencana v-if="satu.jumlah_keluar" warna="netral">
-                                Keluar halaman {{ satu.jumlah_keluar }} kali
-                            </Lencana>
-                            <Lencana v-if="satu.pernah_dibuka_kembali" warna="kuning">
-                                Pernah dibuka kembali
-                            </Lencana>
-                            <Lencana v-if="satu.dikumpulkan_oleh" warna="netral">
-                                Dikumpulkan oleh {{ satu.dikumpulkan_oleh }}
-                            </Lencana>
-                            <Lencana v-if="satu.status !== 'dikumpulkan'" warna="netral">
-                                Belum mengumpulkan
-                            </Lencana>
-                        </div>
-                        <p class="mt-1 text-base text-slate-600">
-                            {{ satu.nomor_induk ?? satu.identitas }}
-                            <template v-if="! jawabanDibuang"> · {{ satu.jumlah_benar }} soal benar</template>
-                            <template v-if="satu.lama_menit !== null"> · {{ satu.lama_menit }} menit</template>
-                        </p>
+            <!-- Di HP tiap siswa satu kartu, pola TabelPaket. Tabelnya baru
+                 mulai md, karena di 640 piksel tujuh kolom harus digeser. -->
+            <ul v-if="daftar.length" class="daftar mt-4 md:hidden">
+                <li v-for="satu in daftar" :key="satu.id" class="p-4">
+                    <div class="flex items-start justify-between gap-3">
+                        <p class="min-w-0 text-base font-semibold">{{ satu.nama }}</p>
+                        <p class="shrink-0 text-xl font-bold tabular-nums">{{ satu.nilai ?? '-' }}</p>
                     </div>
-
-                    <p class="mt-2 text-2xl font-semibold tabular-nums sm:mt-0 sm:shrink-0">
-                        {{ satu.nilai ?? '-' }}
+                    <p class="mt-1 text-sm text-slate-600 tabular-nums">
+                        <template v-for="(isi, urut) in keterangan(satu)" :key="urut">
+                            <template v-if="urut"> · </template><span class="whitespace-nowrap">{{ isi }}</span>
+                        </template>
                     </p>
+                    <div v-if="penanda(satu).length" class="mt-2 flex flex-wrap gap-1.5">
+                        <Lencana v-for="tanda in penanda(satu)" :key="tanda.kata" :warna="tanda.warna">{{ tanda.kata }}</Lencana>
+                    </div>
+                    <Link
+                        v-if="bisaDilihat(satu)"
+                        :href="alamatLembar(satu)"
+                        class="tombol tombol-sekunder tombol-kecil mt-3 w-full"
+                    >
+                        Lihat jawaban
+                    </Link>
                 </li>
             </ul>
 
-            <div v-if="perBab.length && ! jawabanDibuang" class="kartu mt-4">
-                <h2 class="text-lg font-semibold">Rekap per bab</h2>
-                <ul class="mt-3 divide-y divide-slate-200">
-                    <li v-for="satu in perBab" :key="satu.bab" class="flex items-center gap-4 py-2">
-                        <span class="grow text-base">{{ satu.bab }}</span>
-                        <span class="text-base text-slate-600">{{ satu.jumlah_soal }} soal</span>
-                        <span class="w-20 text-right text-base font-semibold tabular-nums">
-                            {{ satu.rata_benar_persen }}%
-                        </span>
-                    </li>
-                </ul>
+            <div v-if="daftar.length" class="wadah-tabel mt-4 hidden md:block">
+                <table class="w-full border-collapse text-left text-base">
+                    <thead>
+                        <tr class="kepala-tabel [&>th:last-child]:pr-4">
+                            <th>Nama</th>
+                            <th>NISN</th>
+                            <th v-if="! jawabanDibuang" class="text-right">Benar</th>
+                            <th class="text-right">Waktu</th>
+                            <th class="text-right">Nilai</th>
+                            <th class="w-px"><span class="sr-only">Tindakan</span></th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        <tr
+                            v-for="satu in daftar"
+                            :key="satu.id"
+                            class="transition-colors hover:bg-slate-50 [&>td]:px-3 [&>td]:py-3 [&>td]:align-middle [&>td:first-child]:pl-5 [&>td:last-child]:pr-4"
+                        >
+                            <td>
+                                <p class="font-semibold">{{ satu.nama }}</p>
+                                <div v-if="penanda(satu).length" class="mt-1 flex flex-wrap gap-1.5">
+                                    <Lencana v-for="tanda in penanda(satu)" :key="tanda.kata" :warna="tanda.warna">{{ tanda.kata }}</Lencana>
+                                </div>
+                            </td>
+                            <td class="whitespace-nowrap text-slate-600 tabular-nums">{{ satu.nomor_induk ?? satu.identitas }}</td>
+                            <td v-if="! jawabanDibuang" class="text-right tabular-nums">{{ satu.jumlah_benar }}</td>
+                            <td class="whitespace-nowrap text-right tabular-nums">
+                                {{ satu.lama_menit !== null ? satu.lama_menit + ' menit' : '-' }}
+                            </td>
+                            <td class="text-right text-lg font-bold tabular-nums">{{ satu.nilai ?? '-' }}</td>
+                            <td class="text-right">
+                                <Link
+                                    v-if="bisaDilihat(satu)"
+                                    :href="alamatLembar(satu)"
+                                    class="tombol tombol-sekunder tombol-kecil whitespace-nowrap"
+                                >
+                                    Lihat jawaban
+                                </Link>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </template>
 
-        <template v-else-if="jawabanDibuang">
-            <p class="kartu mt-4 text-base text-slate-600">
-                Jawaban mentah ujian ini sudah dibuang, jadi analisis butir soalnya tidak
-                bisa dihitung lagi. Nilai dan rekapnya tetap ada.
-            </p>
-        </template>
+        <p v-else-if="jawabanDibuang" class="kartu mt-4 text-base text-slate-600">
+            Jawaban mentah ujian ini sudah dibuang, jadi analisis soalnya tidak bisa
+            dihitung lagi. Nilai dan rekapnya tetap ada.
+        </p>
 
         <template v-else>
             <div
@@ -170,45 +246,57 @@ function simpanKunci(satu) {
 
             <ul class="mt-4 space-y-3">
                 <li
-                    v-for="(satu, urut) in butir"
+                    v-for="satu in butir"
                     :key="satu.soal_id"
-                    class="rounded-xl border bg-white p-4 sm:p-6"
-                    :class="satu.perlu_diperiksa ? 'border-red-300' : 'border-slate-200'"
+                    class="rounded-2xl border-2 bg-white p-4 sm:p-6"
+                    :class="satu.perlu_diperiksa ? 'border-red-300' : 'border-slate-200/80'"
                 >
-                    <div class="flex items-start gap-3">
-                        <span class="text-base font-semibold text-slate-600">{{ urut + 1 }}.</span>
-                        <p class="line-clamp-2 grow text-base">{{ satu.teks }}</p>
+                    <!-- Nomor soal sungguhan dari server. Urutan kartu ini
+                         menurut masalahnya, bukan nomor soal. -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="text-base font-semibold">Nomor {{ satu.nomor }}</h2>
+                        <Lencana v-if="satu.perlu_diperiksa" warna="merah">Perlu diperiksa</Lencana>
                     </div>
+                    <p class="mt-1 line-clamp-2 text-base text-slate-700">{{ satu.teks }}</p>
 
                     <div class="mt-3 grid gap-3 sm:grid-cols-2">
                         <div class="rounded-lg bg-slate-50 p-3">
-                            <p class="text-base">
+                            <p class="text-sm text-slate-600">Tingkat kesukaran</p>
+                            <p class="mt-0.5 text-base">
                                 <span class="text-lg font-semibold tabular-nums">{{ satu.kesukaran }}</span>
                                 · {{ satu.label_kesukaran }}
                             </p>
-                            <p class="mt-1 text-base text-slate-600">{{ satu.saran_kesukaran }}</p>
+                            <p class="mt-1 text-sm text-slate-600">{{ satu.saran_kesukaran }}</p>
                         </div>
 
                         <div v-if="satu.daya_beda !== null" class="rounded-lg bg-slate-50 p-3">
-                            <p class="text-base">
+                            <p class="text-sm text-slate-600">Daya beda</p>
+                            <p class="mt-0.5 text-base">
                                 <span
                                     class="text-lg font-semibold tabular-nums"
                                     :class="satu.daya_beda < 0 ? 'text-red-700' : ''"
                                 >{{ satu.daya_beda }}</span>
                                 · {{ satu.label_daya_beda }}
                             </p>
-                            <p class="mt-1 text-base text-slate-600">{{ satu.saran_daya_beda }}</p>
+                            <p class="mt-1 text-sm text-slate-600">{{ satu.saran_daya_beda }}</p>
                         </div>
                     </div>
 
-                    <ul v-if="satu.sebaran.length" class="mt-3 space-y-2">
-                        <li v-for="(pilih, nomor) in satu.sebaran" :key="nomor" class="flex items-center gap-3">
+                    <!-- Huruf, batang, dan persen saja dalam satu baris.
+                         Keterangan turun ke bawah batang, kalau tidak di HP
+                         batangnya terdorong habis dan tulisannya terpotong. -->
+                    <ul v-if="satu.sebaran.length" class="mt-4 space-y-2">
+                        <li
+                            v-for="(pilih, nomor) in satu.sebaran"
+                            :key="nomor"
+                            class="grid grid-cols-[1.5rem_minmax(0,1fr)_3.5rem] items-center gap-x-3"
+                        >
                             <span
-                                class="w-6 shrink-0 text-base font-semibold"
+                                class="text-base font-semibold"
                                 :class="pilih.benar ? 'text-emerald-700' : 'text-slate-600'"
                             >{{ HURUF[nomor] }}</span>
 
-                            <span class="h-3 grow overflow-hidden rounded-full bg-slate-100">
+                            <span class="h-3 overflow-hidden rounded-full bg-slate-100">
                                 <span
                                     class="block h-full"
                                     :class="pilih.benar ? 'bg-emerald-600' : 'bg-slate-400'"
@@ -216,17 +304,19 @@ function simpanKunci(satu) {
                                 ></span>
                             </span>
 
-                            <span class="w-14 shrink-0 text-right text-base tabular-nums">
-                                {{ pilih.persen }}%
-                            </span>
+                            <span class="text-right text-base tabular-nums">{{ pilih.persen }}%</span>
 
-                            <span v-if="pilih.tidak_berfungsi" class="shrink-0 text-base text-slate-600">
-                                pengecoh tidak berfungsi
+                            <!-- Pengecoh yang hampir tidak dipilih siapapun
+                                 sebaiknya diganti. Ditulis dengan kata guru,
+                                 bukan istilah pengecoh tidak berfungsi. -->
+                            <span v-if="pilih.benar" class="col-span-2 col-start-2 text-sm font-semibold text-emerald-700">Kunci</span>
+                            <span v-else-if="pilih.tidak_berfungsi" class="col-span-2 col-start-2 text-sm text-slate-500">
+                                Hampir tidak dipilih
                             </span>
                         </li>
                     </ul>
 
-                    <div v-if="satu.jenis !== 'esai'" class="mt-3">
+                    <div v-if="satu.jenis !== 'esai'" class="mt-4">
                         <button
                             type="button"
                             class="tombol tombol-sekunder tombol-kecil"

@@ -129,6 +129,36 @@ class TutupSesiLewatTest extends TestCase
         $this->assertSame('berjalan', $this->sesi->fresh()->status);
     }
 
+    // Siswa yang masih punya sisa waktu saat ruangnya ditutup dibiarkan lanjut,
+    // lalu tidak pernah kembali, misalnya HP-nya mati. Tanpa jaring ini ia
+    // tertahan tanpa nilai selamanya, karena penutup tiap jam hanya melihat
+    // ruang yang berjalan. Audit 9 Oktober 2026.
+    public function test_siswa_tertahan_di_ruang_ditutup_dikumpulkan_dan_dinilai(): void
+    {
+        $this->sesi->update(['status' => 'ditutup', 'token' => null]);
+        $this->peserta->update([
+            'status' => 'mengerjakan',
+            'mulai_pada' => now()->subHours(2),
+            'waktu_selesai' => now()->subMinutes(5),
+        ]);
+
+        $this->artisan('ujian:tutup-sesi-lewat')->assertSuccessful();
+
+        $peserta = $this->peserta->fresh();
+        $this->assertSame('dikumpulkan', $peserta->status);
+        $this->assertNotNull($peserta->skor, 'Yang dikumpulkan wajib ikut dinilai.');
+    }
+
+    public function test_siswa_di_ruang_ditutup_yang_masih_punya_waktu_dibiarkan(): void
+    {
+        $this->sesi->update(['status' => 'ditutup', 'token' => null]);
+        $this->peserta->update(['status' => 'mengerjakan', 'waktu_selesai' => now()->addMinutes(20)]);
+
+        $this->artisan('ujian:tutup-sesi-lewat')->assertSuccessful();
+
+        $this->assertSame('mengerjakan', $this->peserta->fresh()->status);
+    }
+
     public function test_perintahnya_terjadwal_tiap_jam(): void
     {
         $tugas = collect(app(Schedule::class)->events())

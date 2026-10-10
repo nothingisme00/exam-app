@@ -31,8 +31,10 @@ class UjianController extends Controller
                     'nama' => $satu->sesi->nama,
                     'ruangan' => $satu->sesi->ruangan,
                     'mapel' => $satu->paket->mapel->nama,
-                    'mulai' => $satu->sesi->jadwal_mulai->translatedFormat('j F Y, H:i'),
-                    'selesai' => $satu->sesi->jadwal_selesai->translatedFormat('H:i'),
+                    'jenis_ujian' => $satu->paket->jenis_ujian,
+                    // Potongan kiri kartu tiket: jam besar, tanggal pendek.
+                    'jam' => $satu->sesi->jadwal_mulai->format('H:i'),
+                    'tanggal' => $satu->sesi->jadwal_mulai->translatedFormat('j M'),
                     'durasi_menit' => $satu->paket->durasi_menit,
                     'status' => $satu->status,
                     // Tanpa kotak token, karena papan tulisnya tidak terlihat.
@@ -58,6 +60,13 @@ class UjianController extends Controller
 
         return Inertia::render('Siswa/Beranda', [
             'ujian' => $ujian,
+            // Data ujian di perangkat milik siswa lain dibuang, misalnya di PC
+            // lab yang dipakai bergantian.
+            'siswaId' => $request->user()->id,
+            // Pita sapaan. Hari ditulis server, karena data bahasa Indonesia
+            // di Chrome lama belum tentu ada.
+            'kelas' => $this->kelasSekarang($request->user()),
+            'hariIni' => now()->translatedFormat('l, j F Y'),
             'nilaiLalu' => $this->nilaiLalu($request->user()),
             // Tampil di kotak token, tepat sebelum siswa mulai mengerjakan.
             'tataTertib' => TampilanSekolah::isi($request->user()->sekolah)['tata_tertib'],
@@ -111,12 +120,27 @@ class UjianController extends Controller
             ->count();
     }
 
-    // Kerangka layar pengerjaan. Sengaja tidak membawa data apapun dari
+    // Kerangka layar pengerjaan. Sengaja tidak membawa data ujian apapun dari
     // server, supaya halaman ini tetap bisa dibuka saat jaringan mati dan
-    // seluruh isinya dibaca dari IndexedDB di perangkat.
-    public function ujian(): Response
+    // seluruh isinya dibaca dari IndexedDB di perangkat. Yang dibawa hanya
+    // nomor siswa yang masuk, untuk memastikan isi perangkat itu miliknya,
+    // serta nama dan kelasnya untuk tanda air, supaya foto soal yang tersebar
+    // menunjuk siapa pemotretnya.
+    public function ujian(Request $request): Response
     {
-        return Inertia::render('Siswa/Ujian');
+        $siswa = $request->user();
+
+        return Inertia::render('Siswa/Ujian', [
+            'siswaId' => $siswa->id,
+            'nama' => $siswa->nama,
+            'kelas' => $this->kelasSekarang($siswa),
+        ]);
+    }
+
+    // Siswa yang naik kelas punya kelas di beberapa tahun ajaran.
+    private function kelasSekarang(Pengguna $siswa): ?string
+    {
+        return $siswa->kelas()->whereRelation('tahunAjaran', 'aktif', true)->value('kelas.nama');
     }
 
     public function selesai(Request $request): Response

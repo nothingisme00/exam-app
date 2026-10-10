@@ -19,7 +19,10 @@ class KeadaanPeserta
     // menyisir daftar tiga puluh nama untuk menemukan satu yang nyangkut.
     public const URUTAN = ['terputus' => 0, 'belum_masuk' => 1, 'mengerjakan' => 2, 'selesai' => 3];
 
-    public static function daftar(Builder|Relation $query): Collection
+    // NISN hanya untuk kotak cari Semua siswa hari ini milik operator. Papan
+    // pantau tidak membawanya, karena HP pengawas bisa milik orang luar
+    // sekolah. Audit 9 Oktober 2026.
+    public static function daftar(Builder|Relation $query, bool $denganNisn = false): Collection
     {
         $batas = now()->subMinutes(self::DIAM_DIANGGAP_TERPUTUS_MENIT);
 
@@ -38,7 +41,7 @@ class KeadaanPeserta
                 'ruangan' => $satu->sesi->ruangan,
                 'nama' => $satu->siswa->nama,
                 'identitas' => $satu->siswa->identitas,
-                'nomor_induk' => $satu->siswa->nomor_induk,
+                ...($denganNisn ? ['nomor_induk' => $satu->siswa->nomor_induk] : []),
                 'paket' => $satu->paket->nama,
                 'keadaan' => $keadaan = self::keadaan($satu, $batas),
                 // Berapa lama HP siswa yang terputus tidak berkabar, supaya

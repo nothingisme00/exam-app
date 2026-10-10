@@ -68,7 +68,7 @@ const ringkasan = computed(() => (props.target ? props.jumlah + ' dari ' + props
 
         <div v-show="papanTampil" id="papan-nomor">
             <p v-if="dikerjakan && dikerjakan < (target ?? jumlah)" class="text-sm text-slate-500">
-                Siswa mengerjakan {{ dikerjakan }}, sisanya pengacak
+                Siswa mengerjakan {{ dikerjakan }} · {{ (target ?? jumlah) - dikerjakan }} pengacak
             </p>
 
             <ol class="mt-3 grid grid-cols-5 gap-1.5 min-[22.5rem]:grid-cols-6 sm:grid-cols-10 sm:gap-1" aria-label="Nomor soal">

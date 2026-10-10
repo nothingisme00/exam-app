@@ -163,6 +163,11 @@ superadmin pertama dibuat lewat `php artisan ujian:buat-superadmin`.
 | Guru | `budi` | `rahasia123` |
 | Siswa | `kmnt23456` | `rahasia123` |
 
+Database yang dibuat sebelum 3 Oktober 2026 memberi siswa itu username acak
+lewat migrasi `username_untuk_akun_lama`, karena dulu ia masuk dengan NISN.
+Kata sandinya tetap. Username yang berlaku ada di kartu ujiannya, menu Siswa di
+layar operator.
+
 ## Memasang di server
 
 Keputusan 30 September 2026, alasannya ada di PRD bagian 5.2 dan 5.3.
