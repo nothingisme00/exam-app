@@ -1,8 +1,10 @@
 <script setup>
+import { usePage } from '@inertiajs/vue3'
 import { computed, onMounted, ref } from 'vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { sebutUjian } from '../../sebutan.js'
 import { buatMesin } from '../../ujian/mesin.js'
 import { bacaSesi, bersihkan } from '../../ujian/penyimpanan.js'
 import { terjemahkan } from '../../ujian/pesan.js'
@@ -14,13 +16,17 @@ const props = defineProps({
     nilaiLalu: { type: Array, default: () => [] },
     tataTertib: { type: String, default: '' },
     siswaId: { type: Number, required: true },
+    kelas: { type: String, default: null },
+    hariIni: { type: String, required: true },
 })
 
+const pengguna = usePage().props.pengguna
 const mesin = buatMesin()
 
 const lokal = ref(null)
 const dibuka = ref(null)
 const token = ref('')
+const fokusToken = ref(false)
 const pesan = ref('')
 const sedangMulai = ref(false)
 
@@ -34,6 +40,10 @@ const LENCANA = {
 // token. Tanpa pembeda ini, siswa yang kembali di HP yang sama disuruh
 // memanggil pengawas padahal dia cukup menekan Lanjutkan.
 const lanjutDiSini = (satu) => satu.perlu_izin && lokal.value?.peserta_id === satu.id
+
+// Ujian yang bisa dikerjakan sekarang. Potongan kiri kartunya berwarna
+// sekolah, supaya terbaca sekilas di antara ujian lain hari itu.
+const sekarang = (satu) => satu.bisa_mulai || lanjutDiSini(satu)
 
 // Cadangan untuk ujian di perangkat ini yang tidak ada di daftar.
 const adaYangTertunda = computed(() =>
@@ -63,6 +73,21 @@ function buka(satu) {
     pesan.value = ''
 }
 
+// Hanya angka, supaya token yang ditempel dengan spasi tetap terbaca.
+function isiToken(peristiwa) {
+    token.value = peristiwa.target.value.replace(/\D/g, '').slice(0, 6)
+    peristiwa.target.value = token.value
+}
+
+// Isiannya tak terlihat, jadi kursor selalu dikembalikan ke ujung. Tanpa ini
+// mengetuk kotak pertama menaruh kursor di tengah dan angka berikutnya
+// tersisip di tempat yang salah.
+function kursorKeUjung(peristiwa) {
+    const panjang = peristiwa.target.value.length
+
+    peristiwa.target.setSelectionRange(panjang, panjang)
+}
+
 async function mulai() {
     sedangMulai.value = true
     pesan.value = ''
@@ -86,6 +111,13 @@ async function mulai() {
 
 <template>
     <Utama judul="Ujian saya" keterangan="Ujian yang sedang berlangsung ada di paling atas.">
+        <template #pita>
+            <p class="text-2xl font-semibold">Halo, {{ pengguna.nama }}</p>
+            <p class="mt-1 text-base text-white/85">
+                <template v-if="kelas">{{ kelas }} · </template>{{ hariIni }}
+            </p>
+        </template>
+
         <div v-if="adaYangTertunda" class="kartu mb-4 border-merek-700">
             <p class="text-base font-semibold">Ada ujian yang belum selesai di perangkat ini</p>
             <p class="mt-1 text-base text-slate-600">
@@ -99,89 +131,122 @@ async function mulai() {
         </Kosong>
 
         <ul v-else class="space-y-3">
-            <li v-for="satu in ujian" :key="satu.id" class="kartu">
-                <div class="flex flex-wrap items-center gap-2">
-                    <p class="text-base font-semibold">{{ satu.mapel }}</p>
-                    <Lencana :warna="LENCANA[satu.status].warna">{{ LENCANA[satu.status].kata }}</Lencana>
+            <!-- Kartu tiket: potongan kiri berisi jam, kanan berisi mapel,
+                 dan tindakannya di bawah garis putus putus. -->
+            <li v-for="satu in ujian" :key="satu.id" class="kartu overflow-hidden p-0 sm:p-0">
+                <div class="flex">
+                    <div
+                        class="flex w-20 shrink-0 flex-col items-center justify-center px-1 py-4 text-center"
+                        :class="sekarang(satu) ? 'bg-merek-700 text-white' : 'bg-merek-50 text-merek-900'"
+                    >
+                        <p class="text-2xl font-bold tabular-nums">{{ satu.jam }}</p>
+                        <p class="text-base">{{ satu.tanggal }}</p>
+                    </div>
+
+                    <div class="min-w-0 grow p-4">
+                        <p class="text-lg leading-snug font-semibold">{{ satu.mapel }}</p>
+                        <p class="mt-0.5 text-base text-slate-600">
+                            {{ sebutUjian(satu.jenis_ujian) }} · {{ satu.dari_rumah ? 'Dari rumah' : satu.ruangan }} · <span class="whitespace-nowrap">{{ satu.durasi_menit }} menit</span>
+                        </p>
+                        <div class="mt-2">
+                            <Lencana :warna="LENCANA[satu.status].warna">{{ LENCANA[satu.status].kata }}</Lencana>
+                        </div>
+                    </div>
                 </div>
 
-                <p class="mt-1 text-base text-slate-600">
-                    {{ satu.dari_rumah ? 'Dari rumah' : satu.ruangan }} · {{ satu.mulai }} · {{ satu.durasi_menit }} menit
-                </p>
-
-                <a v-if="lanjutDiSini(satu)" href="/siswa/ujian" class="tombol tombol-utama mt-3 w-full">
-                    Lanjutkan ujian
-                </a>
-
-                <button
-                    v-else-if="satu.bisa_mulai"
-                    type="button"
-                    class="tombol tombol-utama mt-3 w-full"
-                    @click="buka(satu)"
-                >
-                    Mulai ujian
-                </button>
-
-                <div v-else-if="satu.nilai_terlihat" class="mt-3 rounded-xl bg-emerald-50 p-4 text-center">
-                    <p class="text-base text-emerald-900">Nilai Anda</p>
-                    <p class="text-4xl font-bold tabular-nums text-emerald-900">{{ satu.nilai ?? '-' }}</p>
-                    <p class="mt-1 text-base text-emerald-900">
-                        {{ satu.jumlah_benar }} benar dari {{ satu.jumlah_soal }} soal
-                    </p>
-                </div>
-
-                <p v-else-if="satu.status === 'dikumpulkan'" class="mt-3 text-base text-slate-600">
-                    Jawaban Anda sudah tersimpan.<template v-if="satu.nilai_menyusul"> Nilai muncul setelah guru merilisnya.</template>
-                </p>
-
-                <p v-else-if="satu.perlu_izin" class="mt-3 text-base text-slate-600">
-                    Ujian ini sedang terbuka di perangkat lain.
-                    {{ satu.dari_rumah
-                        ? 'Hubungi wali kelas atau operator untuk melanjutkan di sini.'
-                        : 'Panggil pengawas untuk melanjutkan di sini.' }}
-                </p>
-
-                <p v-else class="mt-3 text-base text-slate-600">
-                    Menunggu pengawas membuka ruangan.
-                </p>
-
-                <div v-if="dibuka === satu.id" class="mt-3 space-y-3 rounded-xl border border-slate-200 p-4">
-                    <!-- Tata tertib dari operator sekolah, dibaca tepat
-                         sebelum mulai. Kata gagal dan error sudah ditolak
-                         saat operator menyimpannya. -->
-                    <p v-if="tataTertib" class="rounded-lg bg-merek-50 px-4 py-3 text-base whitespace-pre-line text-merek-900">
-                        {{ tataTertib }}
-                    </p>
-
-                    <!-- Diizinkan operator mengerjakan dari rumah. Papan tulis
-                         ruangnya tidak terlihat, jadi tanpa token. -->
-                    <p v-if="satu.dari_rumah" class="text-base text-slate-600">
-                        Anda mengerjakan dari rumah, jadi tidak perlu token.
-                    </p>
-
-                    <label v-else class="block">
-                        <span class="block text-base font-medium">Token ruangan</span>
-                        <span class="block text-base text-slate-600">Enam angka yang ditulis pengawas di papan tulis.</span>
-                        <input
-                            v-model="token"
-                            type="text"
-                            inputmode="numeric"
-                            autocomplete="off"
-                            maxlength="6"
-                            class="isian mt-2 text-center font-mono text-2xl tracking-widest"
-                        >
-                    </label>
-
-                    <p v-if="pesan" class="text-base text-amber-900">{{ pesan }}</p>
+                <div class="border-t-2 border-dashed border-slate-200 p-4">
+                    <a v-if="lanjutDiSini(satu)" href="/siswa/ujian" class="tombol tombol-utama w-full">
+                        Lanjutkan ujian
+                    </a>
 
                     <button
+                        v-else-if="satu.bisa_mulai"
                         type="button"
                         class="tombol tombol-utama w-full"
-                        :disabled="(! satu.dari_rumah && token.length !== 6) || sedangMulai"
-                        @click="mulai"
+                        @click="buka(satu)"
                     >
-                        {{ sedangMulai ? 'Sedang menyiapkan soal' : 'Masuk dan mulai mengerjakan' }}
+                        Mulai ujian
                     </button>
+
+                    <div v-else-if="satu.nilai_terlihat" class="rounded-xl bg-emerald-50 p-4 text-center">
+                        <p class="text-base text-emerald-900">Nilai Anda</p>
+                        <p class="text-4xl font-bold tabular-nums text-emerald-900">{{ satu.nilai ?? '-' }}</p>
+                        <p class="mt-1 text-base text-emerald-900">
+                            {{ satu.jumlah_benar }} benar dari {{ satu.jumlah_soal }} soal
+                        </p>
+                    </div>
+
+                    <p v-else-if="satu.status === 'dikumpulkan'" class="text-base text-slate-600">
+                        Jawaban Anda sudah tersimpan.<template v-if="satu.nilai_menyusul"> Nilai muncul setelah guru merilisnya.</template>
+                    </p>
+
+                    <p v-else-if="satu.perlu_izin" class="text-base text-slate-600">
+                        Ujian ini sedang terbuka di perangkat lain.
+                        {{ satu.dari_rumah
+                            ? 'Hubungi wali kelas atau operator untuk melanjutkan di sini.'
+                            : 'Panggil pengawas untuk melanjutkan di sini.' }}
+                    </p>
+
+                    <p v-else class="text-base text-slate-600">
+                        Menunggu pengawas membuka ruangan.
+                    </p>
+
+                    <div v-if="dibuka === satu.id" class="mt-3 space-y-3 rounded-xl border border-slate-200 p-4">
+                        <!-- Tata tertib dari operator sekolah, dibaca tepat
+                             sebelum mulai. Kata gagal dan error sudah ditolak
+                             saat operator menyimpannya. -->
+                        <p v-if="tataTertib" class="rounded-lg bg-merek-50 px-4 py-3 text-base whitespace-pre-line text-merek-900">
+                            {{ tataTertib }}
+                        </p>
+
+                        <!-- Diizinkan operator mengerjakan dari rumah. Papan tulis
+                             ruangnya tidak terlihat, jadi tanpa token. -->
+                        <p v-if="satu.dari_rumah" class="text-base text-slate-600">
+                            Anda mengerjakan dari rumah, jadi tidak perlu token.
+                        </p>
+
+                        <label v-else class="block">
+                            <span class="block text-base font-medium">Token ruangan</span>
+                            <span class="block text-base text-slate-600">Enam angka yang ditulis pengawas di papan tulis.</span>
+
+                            <!-- Satu isian tak terlihat di atas enam kotak tampilan.
+                                 Papan ketik angka, tempel, dan hapus tetap bawaan
+                                 browser, lebih tahan di Chrome lama daripada enam
+                                 isian yang melompat sendiri. -->
+                            <span class="relative mt-2 grid grid-cols-6 gap-2">
+                                <span
+                                    v-for="urut in 6"
+                                    :key="urut"
+                                    class="flex h-14 items-center justify-center rounded-lg border-2 bg-white text-2xl font-semibold tabular-nums"
+                                    :class="fokusToken && urut - 1 === Math.min(token.length, 5) ? 'border-merek-700' : 'border-slate-300'"
+                                    aria-hidden="true"
+                                >{{ token[urut - 1] }}</span>
+
+                                <input
+                                    :value="token"
+                                    type="text"
+                                    inputmode="numeric"
+                                    autocomplete="off"
+                                    class="absolute inset-0 h-full w-full cursor-text text-base opacity-0"
+                                    @input="isiToken"
+                                    @focus="fokusToken = true; kursorKeUjung($event)"
+                                    @click="kursorKeUjung"
+                                    @blur="fokusToken = false"
+                                >
+                            </span>
+                        </label>
+
+                        <p v-if="pesan" class="text-base text-amber-900">{{ pesan }}</p>
+
+                        <button
+                            type="button"
+                            class="tombol tombol-utama w-full"
+                            :disabled="(! satu.dari_rumah && token.length !== 6) || sedangMulai"
+                            @click="mulai"
+                        >
+                            {{ sedangMulai ? 'Sedang menyiapkan soal' : 'Masuk dan mulai mengerjakan' }}
+                        </button>
+                    </div>
                 </div>
             </li>
         </ul>

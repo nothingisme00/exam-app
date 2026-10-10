@@ -505,13 +505,20 @@ watch(() => halaman.props, (props) => {
                 </div>
             </header>
 
-            <div v-if="$slots.pita" class="border-b border-slate-200 bg-white">
-                <div class="mx-auto w-full px-4 py-3 sm:px-6 xl:px-10" :class="lebarIsi()">
+            <!-- Pita warna sekolah seperti layar masuk, dipakai layar siswa
+                 sejak 10 Oktober 2026. Kartu pertama menumpang tepi bawahnya
+                 lewat margin negatif di <main>, jadi halaman tidak menulis
+                 margin negatif sendiri. -->
+            <div v-if="$slots.pita" class="pita-bulatan">
+                <div class="mx-auto w-full px-4 pt-6 pb-20 sm:px-6 xl:px-10" :class="lebarIsi()">
                     <slot name="pita" />
                 </div>
             </div>
 
-            <main class="mx-auto w-full grow px-4 py-6 sm:px-6 lg:py-8 xl:px-10" :class="lebarIsi()">
+            <main
+                class="mx-auto w-full grow px-4 py-6 sm:px-6 lg:py-8 xl:px-10"
+                :class="[lebarIsi(), { 'relative -mt-20 lg:-mt-22': $slots.pita }]"
+            >
                 <p
                     v-if="halaman.props.pengumuman"
                     class="mb-6 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-base text-blue-900"

@@ -108,6 +108,9 @@ const BENTUK = {
 
     tutup: ['M6 6l12 12', 'M18 6L6 18'],
 
+    // Tandai ragu di layar ujian siswa.
+    bendera: ['M6 21V4', 'M6 4h11l-2.5 4 2.5 4H6'],
+
     // Tiga titik untuk tindakan yang jarang dipakai. Lingkaran kecil, bukan
     // titik nol panjang, supaya tetap terlihat di layar HP yang redup.
     lainnya: [

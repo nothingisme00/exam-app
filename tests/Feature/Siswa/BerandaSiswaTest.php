@@ -3,6 +3,7 @@
 namespace Tests\Feature\Siswa;
 
 use App\Enums\Peran;
+use App\Models\Kelas;
 use App\Models\TahunAjaran;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
@@ -29,6 +30,22 @@ class BerandaSiswaTest extends TestCase
                 ->where('ujian.0.ruangan', 'Ruang 3')
                 ->where('ujian.0.mapel', 'Matematika')
                 ->where('ujian.0.bisa_mulai', true)
+        );
+    }
+
+    // Pita sapaan dan kartu tiket, 10 Oktober 2026. Tanggal dan jam ditulis
+    // server, karena data bahasa Indonesia di Chrome lama belum tentu ada.
+    public function test_beranda_membawa_sapaan_dan_isi_kartu_tiket(): void
+    {
+        $mulai = $this->sesi->jadwal_mulai;
+
+        $this->actingAs($this->siswa)->get('/siswa')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('kelas', 'XII DKV 1')
+                ->where('hariIni', now()->translatedFormat('l, j F Y'))
+                ->where('ujian.0.jam', $mulai->format('H:i'))
+                ->where('ujian.0.tanggal', $mulai->translatedFormat('j M'))
+                ->where('ujian.0.jenis_ujian', 'UAS')
         );
     }
 
@@ -99,6 +116,37 @@ class BerandaSiswaTest extends TestCase
 
         $this->actingAs($this->siswa)->get('/siswa/ujian')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman->where('siswaId', $this->siswa->id)
+        );
+    }
+
+    // Tanda air di layar pengerjaan, supaya foto soal yang tersebar menunjuk
+    // pemotretnya. Siswa yang naik kelas punya kelas di beberapa tahun ajaran,
+    // dan yang tertulis harus kelas tahun ajaran aktif.
+    public function test_layar_pengerjaan_membawa_nama_dan_kelas_tahun_ini(): void
+    {
+        $tahunLalu = TahunAjaran::create([
+            'sekolah_id' => $this->siswa->sekolah_id,
+            'nama' => '2025/2026',
+            'semester' => 2,
+            'aktif' => false,
+        ]);
+
+        $kelasLalu = Kelas::create([
+            'sekolah_id' => $this->siswa->sekolah_id,
+            'tahun_ajaran_id' => $tahunLalu->id,
+            'nama' => 'XI DKV 1',
+            'tingkat' => 11,
+        ]);
+
+        // Kelas lama dimasukkan lebih dulu, supaya tanpa penyaring tahun
+        // ajaran dialah yang terbaca.
+        $this->siswa->kelas()->detach();
+        $this->siswa->kelas()->attach([$kelasLalu->id, $this->kelas->id]);
+
+        $this->actingAs($this->siswa)->get('/siswa/ujian')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('nama', 'Siti Rahma')
+                ->where('kelas', 'XII DKV 1')
         );
     }
 
