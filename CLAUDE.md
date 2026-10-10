@@ -1661,9 +1661,10 @@ pribadi lewat WA atau kartu QR (ribet), dan masuk dengan Google.
 mapel dari daftar operator, jenis ujian, dan kelas tujuan dari tabel baru
 `paket_kelas`. Semua kelas tujuan wajib satu jenjang, dan `paket_ujian.tingkat`
 diisi dari situ. Durasi dan jumlah soal datang dari ketentuan jenis ujian
-sejak 5 Oktober 2026, dan kalau operator belum menetapkannya paket lahir
-tanpa keduanya. `paket_ujian.durasi_menit` tetap boleh NULL dan mengunci
-menolak paket tanpa durasi. Target soal ditulis juga boleh kosong.
+sejak 5 Oktober 2026, dan sejak 10 Oktober 2026 paket belum bisa dibuat
+tanpa target soal, lihat bagian 10 Oktober di bawah. `paket_ujian.durasi_menit`
+tetap boleh NULL dan mengunci menolak paket tanpa durasi. Target soal per
+paket juga tetap boleh dikosongkan operator lewat `AturanPaket.vue`.
 
 **Hak guru lewat pembuat paket, bukan mapel.** Trait `MengampuMapel` diganti
 `Guru\MemilikiPaket`, yang memeriksa `paket.dibuat_oleh`. Guru lain bermapel
@@ -1921,11 +1922,12 @@ Hal yang gampang rusak:
    tidak menyentuh paket yang sudah ada, dan operator tetap bisa menimpa per
    paket lewat `AturanPaket.vue` sampai paket dikunci. Jangan membuatnya
    menghitung ulang paket lama.
-2. **Angka kosong berarti belum ditetapkan,** dan paketnya lahir tanpa aturan
-   seperti sebelumnya, jadi sekolah yang sudah jalan tidak dipaksa mengisi
-   apapun. `PapanSetoranController::simpan` menulis ketiga kolom satu per
-   satu, bukan dari seluruh isian, supaya isian yang dikosongkan benar benar
-   mencabut ketentuannya.
+2. **Angka kosong berarti belum ditetapkan.** Sejak 10 Oktober 2026 target
+   soal yang kosong membuat guru belum bisa membuat paket jenis ujian itu,
+   lihat bagian 10 Oktober di bawah. Dikerjakan siswa dan durasi yang kosong
+   tetap boleh. `PapanSetoranController::simpan` menulis ketiga kolom satu
+   per satu, bukan dari seluruh isian, supaya isian yang dikosongkan benar
+   benar mencabut ketentuannya.
 3. **Aturan `lte:jumlah_soal_ditulis` kembar di dua tempat,** yaitu
    `PapanSetoranController::simpan` dan `Operator\PaketUjianController::aturan`.
    Keduanya menulis kolom yang sama dan tidak boleh berbeda pendapat. Kalau
@@ -1933,8 +1935,8 @@ Hal yang gampang rusak:
 4. **Papan nomor dan tombol Kirim tidak disentuh.** `NomorSoal.vue` dan
    `alasanBelumKirim` sudah membaca `paket.jumlah_soal_ditulis`, jadi keduanya
    langsung berbunyi "0 dari 40 soal" begitu paketnya lahir bertarget.
-5. **Angkanya ditampilkan di layar paket baru, bukan jadi isian.** Satu baris
-   keterangan di bawah pil jenis ujian, dari prop `ketentuan`. Guru tidak
+5. **Angkanya ditampilkan di layar paket baru, bukan jadi isian.** Kotak
+   berlabel di bawah pil jenis ujian, dari prop `ketentuan`. Guru tidak
    boleh mengubahnya, sesuai PRD bagian 7.3.
 6. **Paket baru sekarang biasanya sudah bisa dikunci.** Panel aturan di
    `PeriksaPaket.vue` mulai tertutup karena durasinya sudah terisi, dan itu
@@ -2774,7 +2776,10 @@ sekali di variabel `--panah-pilihan`, dipakai sebagai latar kotak dan sebagai
 `::picker-icon`. Chrome 135 ke atas memakai `appearance: base-select`: daftarnya
 kartu putih berbayangan yang memudar turun 200 ms `--ease-laci`, panah berputar
 saat terbuka, pilihan setinggi 44 piksel berlatar `merek-50` saat disentuh atau
-disorot papan ketik, dan centang di kanan. Hal yang gampang rusak:
+disorot papan ketik, dan centang di kanan. Sejak 10 Oktober 2026 centangnya
+garis SVG tebal lewat `mask` berwarna `merek-700`, atas permintaan pemilik
+produk yang menilai centang bawaan berupa huruf tipis kurang tegas. Hal yang
+gampang rusak:
 
 1. **Semua aturan `base-select` wajib di dalam `@supports (appearance:
    base-select)`.** Chrome lama di HP siswa tetap memakai daftar bawaannya dan
@@ -2794,3 +2799,38 @@ disorot papan ketik, dan centang di kanan. Hal yang gampang rusak:
 5. **Bingkai hover ditulis `:not(:focus, .isian-salah)`,** karena selektornya
    lebih kuat dari `.isian:focus` dan `.isian-salah`. Tanpa itu bingkai biru
    fokus dan bingkai merah kotak yang salah hilang begitu disentuh tetikus.
+
+## Perubahan 10 Oktober 2026: guru tahu jumlah soal sejak membuat paket
+
+Pemilik produk bertanya dari mana guru tahu berapa soal yang dibuat dan berapa
+yang diacak. Angkanya sudah datang dari ketentuan jenis ujian sejak 5 Oktober,
+tetapi kalau operator belum mengisinya layar Paket baru diam saja dan paketnya
+lahir tanpa target. Di database dev UTS dan UAS sama sama Belum diatur. PRD 7.3
+sudah diperbarui. Tidak ada migrasi.
+
+**Paket belum bisa dibuat selama target soal jenis ujiannya kosong,** pilihan
+pemilik produk dari dua yang ditawarkan. Yang lain, tetap boleh dibuat dengan
+tulisan belum ditetapkan, tidak dipilih. Tombol di `Guru/PaketBaru.vue` mati
+dan bertulisan "Operator belum menetapkan jumlah soal UAS", dan
+`Guru\PaketUjianController::store` menolaknya di `jenis_ujian`.
+
+**Yang dimaksud diacak adalah soal pengacak.** Guru menulis 30, siswa
+mengerjakan 25, urutannya diacak, dan 5 sisanya diundi per siswa. Itu sudah
+sama dengan `PengundiSoal`, yang kurang hanya angkanya. Layar Paket baru
+sekarang empat kotak: Target soal, Dikerjakan siswa, Pengacak, Durasi. Papan
+nomor menulis "Siswa mengerjakan 25 · 5 pengacak".
+
+Hal yang gampang rusak:
+
+1. **Yang wajib hanya target soal.** Dikerjakan siswa yang kosong berarti
+   semua soal dan pengacaknya nol, durasi boleh menyusul. Jangan mewajibkan
+   keduanya tanpa bertanya.
+2. **Formulir ketentuan operator tidak ikut diwajibkan,** supaya isian yang
+   dikosongkan tetap mencabut ketentuan. Target yang kosong terbaca di Setoran
+   soal sebagai tanda strip.
+3. **`kurang` memeriksa ketentuan paling dulu,** sebelum mapel dan kelas,
+   karena hanya operator yang bisa memperbaikinya.
+4. **Paket draf lama tanpa target tidak diisi otomatis.** Operator mengisinya
+   per paket lewat `AturanPaket.vue`.
+
+Tesnya di `tests/Feature/Guru/PaketBaruTest.php`.

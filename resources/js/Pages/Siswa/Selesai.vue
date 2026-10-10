@@ -2,18 +2,18 @@
 import Kosong from '../../Komponen/Kosong.vue'
 import Utama from '../../Layouts/Utama.vue'
 
-// Kalimat pembukanya bisa diganti operator sekolah, misalnya supaya siswa
-// menyerahkan kartu ujiannya dulu.
+// Kalimatnya bisa diganti operator sekolah, misalnya supaya siswa menyerahkan
+// kartu ujiannya dulu. Ditulis di kartu, bukan di keterangan bilah atas,
+// karena keterangan itu disembunyikan di HP.
 defineProps({
     pesanSelesai: { type: String, required: true },
 })
 </script>
 
 <template>
-    <Utama judul="Jawaban sudah terkumpul" :keterangan="pesanSelesai">
-        <Kosong judul="Seluruh jawaban Anda sudah sampai ke server" beres>
-            Nilai belum muncul sekarang. Guru yang memutuskan kapan nilai dirilis,
-            dan Anda bisa melihatnya di halaman ini setelah itu.
+    <Utama judul="Ujian selesai">
+        <Kosong judul="Jawaban Anda sudah terkumpul" beres>
+            {{ pesanSelesai }}
 
             <template #aksi>
                 <a href="/siswa" class="tombol tombol-utama">Kembali ke daftar ujian</a>

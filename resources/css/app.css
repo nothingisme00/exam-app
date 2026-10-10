@@ -324,10 +324,19 @@ body {
             color: var(--color-merek-800);
         }
 
+        /* Centang digambar sendiri dengan garis tebal, karena centang bawaan
+           berupa huruf tipis yang samar. Warnanya lewat mask supaya ikut
+           palet sekolah. mask aman di sini karena hanya Chrome 135 ke atas
+           yang masuk blok ini. */
         select.isian option::checkmark {
             order: 1;
+            content: '';
+            flex-shrink: 0;
+            width: 1.125rem;
+            height: 1.125rem;
             margin-inline-start: auto;
-            color: var(--color-merek-700);
+            background-color: var(--color-merek-700);
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 10.5 4 4 8-9'/%3E%3C/svg%3E") center / contain no-repeat;
         }
 
         select.isian option:disabled {

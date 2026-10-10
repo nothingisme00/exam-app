@@ -118,6 +118,6 @@ class PapanSetoranController extends Controller
 
         PeriodeSetoran::where('tahun_ajaran_id', $tahun->id)->where('jenis_ujian', $jenis)->delete();
 
-        return back()->with('berhasil', 'Ketentuan dihapus. Paket baru lahir tanpa target soal.');
+        return back()->with('berhasil', 'Ketentuan dihapus. Guru belum bisa membuat paket baru untuk ujian ini.');
     }
 }

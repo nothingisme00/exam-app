@@ -8,7 +8,8 @@ import { sebutUjian } from '../../sebutan.js'
 
 // Guru membuat paketnya sendiri sejak 3 Oktober 2026: mapel, jenis ujian,
 // dan kelas tujuan. Durasi dan jumlah soal diwarisi dari ketentuan jenis
-// ujian yang ditetapkan operator, dan di sini hanya ditampilkan.
+// ujian yang ditetapkan operator, dan di sini hanya ditampilkan. Sejak 10
+// Oktober 2026 paket belum bisa dibuat selama target soalnya belum ada.
 const props = defineProps({
     adaTahunAjaran: { type: Boolean, required: true },
     mapel: { type: Array, required: true },
@@ -69,21 +70,35 @@ watch(() => isian.nama, (baru) => (namaDiubah.value = baru !== namaUsulan.value)
 // bisa mengubahnya sampai paket dikunci. Labelnya sama dengan halaman Setoran
 // soal milik operator. Dulu satu kalimat, dan pemilik produk menilainya
 // terlalu gamblang.
-const rincianKetentuan = computed(() => {
-    const satu = props.ketentuan.find((butir) => butir.jenis_ujian === isian.jenis_ujian)
+//
+// Pengacak adalah soal yang ditulis tetapi tidak dikerjakan semua siswa:
+// guru menulis 30, siswa mengerjakan 25, jadi 5 soal diundi per siswa.
+// Dikerjakan yang kosong berarti semua soal.
+const ketentuanTerpilih = computed(() => props.ketentuan.find(
+    (butir) => butir.jenis_ujian === isian.jenis_ujian && butir.jumlah_soal_ditulis,
+))
 
-    if (! satu || ! (satu.jumlah_soal_ditulis || satu.jumlah_soal_dikerjakan || satu.durasi_menit)) {
+const rincianKetentuan = computed(() => {
+    const satu = ketentuanTerpilih.value
+
+    if (! satu) {
         return null
     }
 
+    const dikerjakan = satu.jumlah_soal_dikerjakan ?? satu.jumlah_soal_ditulis
+
     return [
-        ['Target soal', satu.jumlah_soal_ditulis ?? '-'],
-        ['Dikerjakan siswa', satu.jumlah_soal_dikerjakan ?? '-'],
+        ['Target soal', satu.jumlah_soal_ditulis],
+        ['Dikerjakan siswa', dikerjakan],
+        ['Pengacak', satu.jumlah_soal_ditulis - dikerjakan],
         ['Durasi', satu.durasi_menit ? satu.durasi_menit + ' menit' : '-'],
     ]
 })
 
+// Ketentuan diperiksa paling dulu, karena hanya operator yang bisa
+// memperbaikinya, jadi guru tahu sebelum sempat mengisi apapun.
 const kurang = computed(() => {
+    if (! ketentuanTerpilih.value) return 'Operator belum menetapkan jumlah soal ' + sebutUjian(isian.jenis_ujian)
     if (! isian.mapel_id) return 'Pilih mapel'
     if (! isian.kelas_ids.length) return 'Pilih kelas'
 
@@ -129,14 +144,16 @@ const kurang = computed(() => {
                     </button>
                 </div>
 
-                <dl v-if="rincianKetentuan" class="mt-3 grid grid-cols-3 gap-3 rounded-xl bg-slate-50 p-3">
-                    <!-- Di HP label Dikerjakan siswa terlipat dua baris, jadi
-                         angkanya didorong ke bawah supaya tetap sejajar. -->
+                <dl v-if="rincianKetentuan" class="mt-3 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-4">
+                    <!-- Kalau labelnya terlipat dua baris, angkanya didorong
+                         ke bawah supaya tetap sejajar. -->
                     <div v-for="[label, nilai] in rincianKetentuan" :key="label" class="flex flex-col justify-between">
                         <dt class="text-sm text-slate-600">{{ label }}</dt>
                         <dd class="text-base font-medium tabular-nums">{{ nilai }}</dd>
                     </div>
                 </dl>
+
+                <p v-if="isian.errors.jenis_ujian" class="mt-2 text-base text-red-700">{{ isian.errors.jenis_ujian }}</p>
             </fieldset>
 
             <fieldset>

@@ -54,6 +54,8 @@ class PaketBaruTest extends TestCase
 
     public function test_guru_membuat_paket_untuk_beberapa_kelas_satu_jenjang(): void
     {
+        $this->tetapkanKetentuan('UAS', 40, 35, 90);
+
         $this->actingAs($this->guru)
             ->post('/guru/paket', $this->isian())
             ->assertRedirect();
@@ -63,11 +65,45 @@ class PaketBaruTest extends TestCase
         $this->assertSame($this->guru->id, $paket->dibuat_oleh);
         $this->assertSame('draf', $paket->status);
         $this->assertSame(12, $paket->tingkat);
-        // Belum ada ketentuan jenis ujian, jadi paketnya lahir tanpa aturan
-        // dan operator yang mengisinya saat memeriksa.
-        $this->assertNull($paket->durasi_menit);
-        $this->assertNull($paket->jumlah_soal_ditulis);
         $this->assertEqualsCanonicalizing([$this->kelas->id, $this->kelasLain->id], $paket->kelas->pluck('id')->all());
+    }
+
+    // Keputusan pemilik produk 10 Oktober 2026: guru wajib tahu berapa soal
+    // yang ditulis dan berapa yang jadi pengacak sebelum mulai, jadi paket
+    // belum bisa dibuat selama operator belum menetapkan target soalnya.
+    public function test_paket_ditolak_selama_target_soal_belum_ditetapkan(): void
+    {
+        $this->actingAs($this->guru)
+            ->post('/guru/paket', $this->isian())
+            ->assertSessionHasErrors('jenis_ujian');
+
+        // Ketentuan jenis ujian lain tidak ikut terbawa.
+        $this->tetapkanKetentuan('UTS', 20, 15, 60);
+        $this->actingAs($this->guru)
+            ->post('/guru/paket', $this->isian())
+            ->assertSessionHasErrors('jenis_ujian');
+
+        // Ketentuan tanpa target soal, misalnya hanya tenggat dan durasi.
+        $this->tetapkanKetentuan('UAS', null, null, 90);
+        $this->actingAs($this->guru)
+            ->post('/guru/paket', $this->isian())
+            ->assertSessionHasErrors('jenis_ujian');
+
+        $this->assertSame(0, PaketUjian::count());
+    }
+
+    // Dikerjakan siswa yang kosong berarti semua soal dikerjakan, jadi guru
+    // tetap tahu jumlahnya dan pengacaknya nol.
+    public function test_target_tanpa_jumlah_dikerjakan_sudah_cukup(): void
+    {
+        $this->tetapkanKetentuan('UAS', 30, null, null);
+
+        $this->actingAs($this->guru)->post('/guru/paket', $this->isian())->assertRedirect();
+
+        $paket = PaketUjian::sole();
+
+        $this->assertSame(30, $paket->jumlah_soal_ditulis);
+        $this->assertNull($paket->jumlah_soal_dikerjakan);
     }
 
     public function test_kelas_dari_dua_jenjang_ditolak(): void
@@ -134,20 +170,6 @@ class PaketBaruTest extends TestCase
         $this->assertSame(90, $paket->durasi_menit);
     }
 
-    public function test_ketentuan_jenis_ujian_lain_tidak_ikut_terbawa(): void
-    {
-        $this->tetapkanKetentuan('UTS', 20, 15, 60);
-
-        $this->actingAs($this->guru)
-            ->post('/guru/paket', $this->isian(['jenis_ujian' => 'UAS']))
-            ->assertRedirect();
-
-        $paket = PaketUjian::sole();
-
-        $this->assertNull($paket->jumlah_soal_ditulis);
-        $this->assertNull($paket->durasi_menit);
-    }
-
     // Ketentuannya milik tahun ajaran, jadi angka tahun lalu tidak ikut
     // terbawa ke tahun berikutnya.
     public function test_ketentuan_tahun_ajaran_lain_tidak_ikut_terbawa(): void
@@ -166,9 +188,11 @@ class PaketBaruTest extends TestCase
             'jumlah_soal_ditulis' => 40,
         ]);
 
-        $this->actingAs($this->guru)->post('/guru/paket', $this->isian())->assertRedirect();
+        $this->actingAs($this->guru)
+            ->post('/guru/paket', $this->isian())
+            ->assertSessionHasErrors('jenis_ujian');
 
-        $this->assertNull(PaketUjian::sole()->jumlah_soal_ditulis);
+        $this->assertSame(0, PaketUjian::count());
     }
 
     public function test_layar_paket_baru_menyebutkan_ketentuan_dari_operator(): void
