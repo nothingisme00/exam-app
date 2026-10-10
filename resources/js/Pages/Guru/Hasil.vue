@@ -37,6 +37,7 @@ async function rilis(satu) {
                                  disegel sampai ujiannya mulai. -->
                             <Lencana v-if="satu.tersegel">Disegel sampai ujian dimulai</Lencana>
                             <Lencana v-else-if="satu.dirilis" warna="hijau">Nilai sudah dirilis</Lencana>
+                            <Lencana v-else-if="satu.belum_bisa_koreksi">Ujian masih berlangsung</Lencana>
                             <Lencana v-else-if="satu.esai_belum_dikoreksi > 0" warna="kuning">
                                 {{ satu.esai_belum_dikoreksi }} esai menunggu koreksi
                             </Lencana>
@@ -45,9 +46,22 @@ async function rilis(satu) {
                             {{ satu.mapel }} · {{ sebutUjian(satu.jenis_ujian) }} ·
                             {{ satu.sudah_mengumpulkan }} dari {{ satu.jumlah_peserta }} sudah mengumpulkan
                         </p>
+                        <!-- Esai baru dinilai sesudah semua ruangnya ditutup,
+                             keputusan pemilik produk 11 Oktober 2026. -->
+                        <p v-if="! satu.tersegel && satu.belum_bisa_koreksi" class="mt-1 text-base text-slate-600">
+                            {{ satu.belum_bisa_koreksi }}
+                        </p>
                     </div>
 
                     <div v-if="! satu.tersegel" class="mt-3 flex flex-wrap gap-2 sm:mt-0 sm:shrink-0">
+                        <Link
+                            v-if="satu.jumlah_esai > 0 && ! satu.jawaban_dibuang && ! satu.belum_bisa_koreksi"
+                            :href="'/guru/hasil/' + satu.id + '/koreksi'"
+                            class="tombol tombol-kecil"
+                            :class="satu.esai_belum_dikoreksi > 0 ? 'tombol-utama' : 'tombol-sekunder'"
+                        >
+                            Koreksi esai
+                        </Link>
                         <Link
                             :href="'/guru/hasil/' + satu.id + '/rekap'"
                             class="tombol tombol-sekunder tombol-kecil"

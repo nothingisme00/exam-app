@@ -152,6 +152,13 @@ class PengawasController extends Controller
                 'waktu_selesai_lama' => $lama,
             ]);
 
+            // Jawaban esainya bisa berubah, jadi skor dari guru dikosongkan
+            // dan dinilai ulang sesudah ruangnya ditutup lagi. Skor lamanya
+            // tetap ada di salinan beku di atas.
+            $peserta->jawaban()
+                ->whereIn('soal_id', $peserta->paket->soal()->where('jenis', 'esai')->select('soal.id'))
+                ->update(['skor' => null]);
+
             // Nilai yang sudah dirilis tidak ditimpa begitu saja. Nilai lama
             // disimpan di jejak audit beserta tanggalnya, lalu penanda dirilis
             // dimatikan supaya siswa tidak melihat nilai yang sudah basi.
@@ -225,6 +232,7 @@ class PengawasController extends Controller
                 'teks' => $satu->teks,
                 'ragu' => $satu->ragu,
                 'versi_lokal' => $satu->versi_lokal,
+                'skor' => $satu->skor === null ? null : (float) $satu->skor,
             ])
             ->all();
     }

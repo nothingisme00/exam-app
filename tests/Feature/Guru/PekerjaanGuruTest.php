@@ -90,6 +90,16 @@ class PekerjaanGuruTest extends TestCase
             'versi_lokal' => 1,
         ]);
 
+        // Selama ruangnya masih berjalan esai belum boleh dinilai, jadi
+        // beranda tidak menyuruh guru mulai mengoreksi.
+        $this->actingAs($this->guru)->get('/guru')->assertInertia(
+            fn (AssertableInertia $halaman) => $this->assertNull(
+                collect($halaman->toArray()['props']['pekerjaan'])->firstWhere('jenis', 'koreksi')
+            )
+        );
+
+        $this->sesi->forceFill(['status' => 'ditutup'])->save();
+
         $this->actingAs($this->guru)->get('/guru')->assertInertia(
             function (AssertableInertia $halaman) {
                 $koreksi = collect($halaman->toArray()['props']['pekerjaan'])
@@ -98,6 +108,8 @@ class PekerjaanGuruTest extends TestCase
                 $this->assertNotNull($koreksi);
                 $this->assertSame(1, $koreksi['jumlah']);
                 $this->assertSame('UAS Ganjil Matematika', $koreksi['paket']);
+                // Langsung ke layar koreksi, bukan ke daftar Hasil.
+                $this->assertSame('/guru/hasil/'.$this->paket->id.'/koreksi', $koreksi['alamat']);
             }
         );
     }

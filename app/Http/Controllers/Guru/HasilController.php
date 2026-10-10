@@ -5,12 +5,17 @@ namespace App\Http\Controllers\Guru;
 use App\Http\Controllers\Controller;
 use App\Models\Jawaban;
 use App\Models\PaketUjian;
+use App\Models\PesertaUjian;
+use App\Models\PilihanSoal;
 use App\Models\Soal;
 use App\Support\AnalisisButir;
 use App\Support\CatatanAudit;
+use App\Support\GambarSoal;
+use App\Support\KoreksiEsai;
 use App\Support\PenilaiOtomatis;
 use App\Support\RekapNilaiExcel;
 use App\Support\SegelPaket;
+use App\Support\UrutanSoal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +37,7 @@ class HasilController extends Controller
                 'peserta',
                 'peserta as sudah_mengumpulkan' => fn ($isi) => $isi->where('status', 'dikumpulkan'),
                 'peserta as sudah_dirilis' => fn ($isi) => $isi->where('dirilis', true),
+                'soal as jumlah_esai' => fn ($isi) => $isi->where('jenis', 'esai'),
             ])
             ->orderByDesc('id')
             ->get();
@@ -47,6 +53,9 @@ class HasilController extends Controller
                 'jumlah_peserta' => $satu->peserta_count,
                 'sudah_mengumpulkan' => $satu->sudah_mengumpulkan,
                 'esai_belum_dikoreksi' => $this->esaiBelumDikoreksi($satu),
+                'jumlah_esai' => $satu->jumlah_esai,
+                'jawaban_dibuang' => $satu->jawaban_dibuang_pada !== null,
+                'belum_bisa_koreksi' => $satu->jumlah_esai > 0 ? KoreksiEsai::alasanBelumBisa($satu) : null,
                 'dirilis' => $satu->sudah_dirilis > 0,
                 // Supaya konfirmasi Rilis tidak menjanjikan siswa melihat
                 // nilainya kalau operator tidak mengizinkan.
@@ -54,6 +63,105 @@ class HasilController extends Controller
                 // Rekap dan rilis disembunyikan sampai ujiannya mulai.
                 'tersegel' => $tersegel->get($satu->id, false),
             ]),
+        ]);
+    }
+
+    // Pintu dari tombol Mulai koreksi di beranda dan Koreksi esai di daftar
+    // Hasil, supaya guru tidak perlu tahu nomor soalnya. Dulu layar koreksi
+    // tidak punya pintu sama sekali. Kalau semuanya sudah dinilai, mulai dari
+    // esai pertama supaya skornya tetap bisa dilihat lagi dan diganti.
+    public function mulaiKoreksi(Request $request, PaketUjian $paket): RedirectResponse
+    {
+        $this->pastikanBolehAtasPaket($request, $paket);
+
+        if ($tolak = $this->tolakKalauTersegel($request, $paket)) {
+            return $tolak;
+        }
+
+        if ($paket->jawaban_dibuang_pada !== null) {
+            return redirect('/guru/hasil')->with('pesan', 'Jawaban mentah paket ini sudah dibuang, jadi tidak ada lagi yang bisa dikoreksi.');
+        }
+
+        if ($alasan = KoreksiEsai::alasanBelumBisa($paket)) {
+            return redirect('/guru/hasil')->with('pesan', $alasan);
+        }
+
+        // Baris esai kosong dibuat lebih dulu, karena beranda bisa membuka
+        // pintu ini tanpa melewati daftar Hasil.
+        $this->esaiBelumDikoreksi($paket);
+        $esai = collect($this->daftarEsai($paket));
+        $tujuan = $esai->firstWhere('belum', '>', 0) ?? $esai->first();
+
+        if ($tujuan === null) {
+            return redirect('/guru/hasil')->with('pesan', 'Paket ini tidak punya soal esai.');
+        }
+
+        return redirect('/guru/hasil/'.$paket->id.'/koreksi/'.$tujuan['id']);
+    }
+
+    // Lembar jawaban satu siswa untuk sengketa nilai, keputusan pemilik produk
+    // 11 Oktober 2026. Nama siswa tampil di sini, berbeda dengan koreksi per
+    // soal, karena guru sedang menjawab protes siswa itu sendiri. Skor esai
+    // diganti lewat simpanSkor yang sama, jadi batas skor, hitung ulang nilai,
+    // dan jejak audit nilai yang sudah dirilis tetap satu pintu.
+    public function lembar(Request $request, PaketUjian $paket, PesertaUjian $peserta): Response|RedirectResponse
+    {
+        $this->pastikanBolehAtasPaket($request, $paket);
+        abort_unless($peserta->paket_id === $paket->id, 404);
+
+        if ($tolak = $this->tolakKalauTersegel($request, $paket)) {
+            return $tolak;
+        }
+
+        if ($paket->jawaban_dibuang_pada !== null) {
+            return redirect('/guru/hasil/'.$paket->id.'/rekap')
+                ->with('pesan', 'Jawaban ujian ini sudah dibuang. Nilainya tetap ada di rekap.');
+        }
+
+        // Siswa yang tidak menulis esai tetap perlu barisnya untuk diberi nol.
+        $this->esaiBelumDikoreksi($paket);
+
+        // Lewat soalDikerjakan, supaya soal pengacak yang tidak pernah
+        // diterima siswa ini tidak tampil sebagai soal yang dia kosongkan.
+        $peserta->setRelation('paket', $paket)->load('siswa:id,nama,identitas,nomor_induk');
+        $soal = UrutanSoal::urutkan($peserta->soalDikerjakan()->with('pilihan')->orderBy('pivot_urutan')->get());
+        $jawaban = $peserta->jawaban()->get()->keyBy('soal_id');
+
+        return Inertia::render('Guru/LembarJawaban', [
+            'paket' => ['id' => $paket->id, 'nama' => $paket->nama],
+            'peserta' => [
+                'nama' => $peserta->siswa->nama,
+                'nomor' => $peserta->siswa->nomor_induk ?? $peserta->siswa->identitas,
+                'status' => $peserta->status,
+                'nilai' => $peserta->nilai === null ? null : (float) $peserta->nilai,
+                'dirilis' => $peserta->dirilis,
+            ],
+            // Lembarnya tetap bisa dibaca selama ujian berjalan, tapi isian
+            // skor esai baru muncul sesudah ujiannya selesai.
+            'belumBisaDinilai' => KoreksiEsai::alasanBelumBisa($paket),
+            'soal' => $soal->map(function (Soal $satu) use ($jawaban) {
+                $milik = $jawaban->get($satu->id);
+                $dipilih = array_map('intval', $milik?->pilihan_ids ?? []);
+
+                return [
+                    'id' => $satu->id,
+                    'jenis' => $satu->jenis,
+                    'teks' => $satu->teks,
+                    'gambar' => GambarSoal::alamat($satu->gambar),
+                    'bobot' => (float) $satu->pivot->bobot,
+                    'jawaban_id' => $milik?->id,
+                    'teks_jawaban' => $milik?->teks,
+                    'skor' => $milik?->skor === null ? null : (float) $milik->skor,
+                    // Layar guru pemilik paket, bukan perangkat siswa, jadi
+                    // kunci boleh tampil. Relasi pilihan tidak berurutan.
+                    'pilihan' => $satu->pilihan->sortBy('urutan')->values()
+                        ->map(fn (PilihanSoal $pilih) => [
+                            'teks' => $pilih->teks,
+                            'benar' => $pilih->benar,
+                            'dipilih' => in_array($pilih->id, $dipilih, true),
+                        ])->all(),
+                ];
+            })->values()->all(),
         ]);
     }
 
@@ -71,6 +179,10 @@ class HasilController extends Controller
 
         if ($paket->jawaban_dibuang_pada !== null) {
             return redirect('/guru/hasil')->with('pesan', 'Jawaban mentah paket ini sudah dibuang, jadi tidak ada lagi yang bisa dikoreksi.');
+        }
+
+        if ($alasan = KoreksiEsai::alasanBelumBisa($paket)) {
+            return redirect('/guru/hasil')->with('pesan', $alasan);
         }
 
         $jawaban = Jawaban::where('soal_id', $soal->id)
@@ -105,6 +217,11 @@ class HasilController extends Controller
 
         if ($tolak = $this->tolakKalauTersegel($request, $paket)) {
             return $tolak;
+        }
+
+        // Penjaga terakhir untuk layar koreksi dan lembar jawaban sekaligus.
+        if ($alasan = KoreksiEsai::alasanBelumBisa($paket)) {
+            return back()->with('pesan', $alasan);
         }
 
         $bobot = $paket->soal()->whereKey($soal->id)->firstOrFail()->pivot->bobot;
@@ -190,7 +307,6 @@ class HasilController extends Controller
                 'rata_rata' => $selesai->isEmpty() ? null : round($selesai->avg('nilai'), 2),
             ],
             'butir' => $butir,
-            'perBab' => AnalisisButir::perBab($paket, $butir),
             'pesertaCukup' => count($rekap) >= AnalisisButir::PESERTA_MINIMAL,
             'pesertaMinimal' => AnalisisButir::PESERTA_MINIMAL,
             'jumlahPerluDiperiksa' => collect($butir)->where('perlu_diperiksa', true)->count(),

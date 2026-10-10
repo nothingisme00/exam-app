@@ -121,7 +121,9 @@ class PaketTerkunciTest extends TestCase
         ]);
         $this->paket->soal()->attach($esai->id, ['urutan' => 9, 'bobot' => 5]);
 
+        $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/koreksi')->assertRedirect('/guru/hasil');
         $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/koreksi/'.$esai->id)->assertRedirect('/guru/hasil');
+        $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/peserta/'.$this->peserta->id)->assertRedirect('/guru/hasil');
         $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/unduh')->assertRedirect('/guru/hasil');
     }
 

@@ -1,0 +1,156 @@
+<script setup>
+import { Link, router, usePage } from '@inertiajs/vue3'
+import { reactive, ref } from 'vue'
+import Lencana from '../../Komponen/Lencana.vue'
+import Utama from '../../Layouts/Utama.vue'
+
+const props = defineProps({
+    paket: { type: Object, required: true },
+    peserta: { type: Object, required: true },
+    belumBisaDinilai: { type: String, default: null },
+    soal: { type: Array, required: true },
+})
+
+const HURUF = ['A', 'B', 'C', 'D', 'E']
+
+const halaman = usePage()
+const skorBaru = reactive(Object.fromEntries(props.soal.map((satu) => [satu.id, satu.skor ?? ''])))
+const terakhir = ref(null)
+const menyimpan = ref(false)
+
+function keadaan(satu) {
+    if (satu.jenis === 'esai') {
+        return satu.skor === null
+            ? { kata: 'Belum dinilai', warna: 'kuning' }
+            : { kata: 'Skor ' + satu.skor + ' dari ' + satu.bobot, warna: 'biru' }
+    }
+
+    if (! satu.pilihan.some((pilih) => pilih.dipilih)) {
+        return { kata: 'Kosong', warna: 'netral' }
+    }
+
+    if (satu.skor === null) {
+        return { kata: 'Belum dinilai', warna: 'netral' }
+    }
+
+    if (satu.skor >= satu.bobot) {
+        return { kata: 'Benar', warna: 'hijau' }
+    }
+
+    return satu.skor > 0 ? { kata: 'Sebagian', warna: 'kuning' } : { kata: 'Salah', warna: 'merah' }
+}
+
+// Alamat yang sama dengan layar Koreksi esai, supaya batas skor, hitung ulang
+// nilai, dan catatan nilai yang sudah dirilis tetap satu pintu.
+function simpan(satu) {
+    terakhir.value = satu.id
+
+    router.post('/guru/hasil/' + props.paket.id + '/koreksi/' + satu.id, {
+        jawaban_id: satu.jawaban_id,
+        skor: skorBaru[satu.id],
+    }, {
+        preserveScroll: true,
+        preserveState: true,
+        onStart: () => (menyimpan.value = true),
+        onFinish: () => (menyimpan.value = false),
+    })
+}
+
+const salah = (satu) => (terakhir.value === satu.id ? halaman.props.errors.skor : null)
+</script>
+
+<template>
+    <Utama :judul="peserta.nama" :keterangan="paket.nama + ' · ' + peserta.nomor" lebar="max-w-3xl">
+        <template #status>
+            <span class="pil">
+                <template v-if="peserta.nilai !== null">Nilai {{ peserta.nilai }}</template>
+                <template v-else-if="peserta.status === 'dikumpulkan'">Nilai menunggu esai</template>
+                <template v-else>Belum mengumpulkan</template>
+            </span>
+        </template>
+
+        <template #aksi>
+            <Link :href="'/guru/hasil/' + paket.id + '/rekap'" class="tombol tombol-sekunder tombol-kecil">
+                Kembali ke rekap
+            </Link>
+        </template>
+
+        <ul class="space-y-3">
+            <li v-for="(satu, urut) in soal" :key="satu.id" class="kartu">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="text-base font-semibold">Nomor {{ urut + 1 }}</h2>
+                    <Lencana :warna="keadaan(satu).warna">{{ keadaan(satu).kata }}</Lencana>
+                </div>
+
+                <p class="mt-2 whitespace-pre-line text-base">{{ satu.teks }}</p>
+                <img
+                    v-if="satu.gambar"
+                    :src="satu.gambar"
+                    alt="Gambar soal"
+                    loading="lazy"
+                    class="mt-3 max-h-64 rounded-lg border border-slate-200"
+                >
+
+                <ul v-if="satu.jenis !== 'esai'" class="mt-3 space-y-2">
+                    <li
+                        v-for="(pilih, nomor) in satu.pilihan"
+                        :key="nomor"
+                        class="flex items-start gap-3 rounded-lg border px-3 py-2"
+                        :class="! pilih.dipilih
+                            ? 'border-slate-200'
+                            : pilih.benar ? 'border-emerald-300 bg-emerald-50' : 'border-red-300 bg-red-50'"
+                    >
+                        <span class="w-5 shrink-0 text-base font-semibold">{{ HURUF[nomor] }}</span>
+                        <!-- Di HP lencananya turun ke bawah teks. Kalau di kanan,
+                             dua lencana menjepit teks pilihan jadi satu kata per baris. -->
+                        <div class="min-w-0 grow sm:flex sm:items-start sm:gap-3">
+                            <p class="grow whitespace-pre-line text-base">{{ pilih.teks }}</p>
+                            <p v-if="pilih.dipilih || pilih.benar" class="mt-1 flex flex-wrap gap-1 sm:mt-0 sm:shrink-0">
+                                <Lencana v-if="pilih.dipilih" warna="biru">Jawaban siswa</Lencana>
+                                <Lencana v-if="pilih.benar" warna="hijau">Kunci</Lencana>
+                            </p>
+                        </div>
+                    </li>
+                </ul>
+
+                <template v-else>
+                    <div class="mt-3 rounded-xl bg-slate-50 p-4">
+                        <p v-if="satu.teks_jawaban" class="whitespace-pre-line text-base leading-relaxed">
+                            {{ satu.teks_jawaban }}
+                        </p>
+                        <p v-else class="text-base text-slate-600">Tidak ada jawaban.</p>
+                    </div>
+
+                    <!-- Esai baru dinilai sesudah semua ruangnya ditutup,
+                         keputusan pemilik produk 11 Oktober 2026. -->
+                    <p v-if="belumBisaDinilai" class="mt-3 text-base text-slate-600">{{ belumBisaDinilai }}</p>
+                    <form v-else-if="satu.jawaban_id" class="mt-3 flex flex-wrap items-end gap-2" @submit.prevent="simpan(satu)">
+                        <label class="block">
+                            <span class="block text-base font-medium">Skor dari {{ satu.bobot }}</span>
+                            <input
+                                v-model="skorBaru[satu.id]"
+                                type="number"
+                                min="0"
+                                :max="satu.bobot"
+                                step="0.5"
+                                class="isian mt-1 w-28"
+                                :class="{ 'isian-salah': salah(satu) }"
+                            >
+                        </label>
+                        <button
+                            type="submit"
+                            class="tombol tombol-sekunder tombol-kecil"
+                            :disabled="skorBaru[satu.id] === '' || menyimpan"
+                        >
+                            Simpan skor
+                        </button>
+                    </form>
+                    <p v-if="salah(satu)" class="mt-1 text-base text-red-700">{{ salah(satu) }}</p>
+                    <p v-if="satu.jawaban_id && peserta.dirilis && ! belumBisaDinilai" class="mt-2 text-base text-slate-600">
+                        Nilai sudah dirilis. Perubahan skor tercatat permanen.
+                    </p>
+                </template>
+            </li>
+        </ul>
+    </Utama>
+</template>

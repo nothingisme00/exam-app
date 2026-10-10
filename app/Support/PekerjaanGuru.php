@@ -59,12 +59,14 @@ class PekerjaanGuru
                     ->whereNull('skor')
                     ->count();
 
-                return $jumlah === 0 ? null : [
+                // Esai baru dinilai sesudah ujiannya selesai, jadi beranda tidak
+                // menyuruh mulai mengoreksi ke layar yang masih menolak.
+                return $jumlah === 0 || KoreksiEsai::alasanBelumBisa($paket) !== null ? null : [
                     'jenis' => 'koreksi',
                     'judul' => $jumlah.' jawaban esai menunggu koreksi',
                     'paket' => $paket->nama,
                     'jumlah' => $jumlah,
-                    'alamat' => '/guru/hasil',
+                    'alamat' => '/guru/hasil/'.$paket->id.'/koreksi',
                     'tombol' => 'Mulai koreksi',
                 ];
             })
