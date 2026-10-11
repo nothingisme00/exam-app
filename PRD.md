@@ -672,6 +672,8 @@ Beranda pengawasan operator hanya berisi ruang yang ujian hari ini, semua ruang,
 
 Halaman utamanya daftar pekerjaan, bukan statistik. Contohnya "soal UTS Matematika X belum dikumpulkan, batas 5 Oktober" dan "esai UAS DKV XII menunggu koreksi, 112 jawaban". Paket ujian dan hasil dicapai lewat menu. Di sampingnya kalender bulanan yang menandai batas pengumpulan soal dan jadwal ujian paket guru itu, keputusan pemilik produk 3 Oktober 2026 menggantikan dua pintu yang dulu mengulang menu.
 
+Di HP dan tablet menu guru berupa nav bawah dengan tiga pintu yang sama, keputusan pemilik produk 11 Oktober 2026. Akun saya berupa bulatan huruf awal nama guru di pojok kiri bilah atas, bukan pintu keempat, dan Keluar ada di dalamnya. Di sampingnya nama sekolah dan judul halaman, dengan garis warna sekolah di paling atas. Di laptop menunya tetap bilah samping.
+
 Layar koreksi esai dirancang untuk kecepatan. Soal menempel di atas, jawaban siswa muncul satu per satu dengan satu kotak skor dan tombol berikutnya, dan nama siswa tersembunyi. Pintunya tombol Koreksi esai di daftar Hasil dan tombol Mulai koreksi di halaman utama, yang langsung membuka soal esai pertama yang masih menunggu. Keduanya baru muncul sesudah semua ruang ujiannya ditutup, lihat bagian 7.7. Sesudah semua jawaban satu soal dinilai, guru tetap bisa melihatnya lagi dan mengganti skor yang salah ketuk.
 
 Lembar jawaban satu siswa dibuka dari rekap nilai lewat tombol Lihat jawaban, lihat bagian 7.7.

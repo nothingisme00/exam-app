@@ -27,7 +27,9 @@ Bentuk dasar tombol, isian, kartu, dan lencana ditulis sekali di
 `resources/css/app.css`. Jangan menyusun ulang deretan kelas Tailwind di tiap
 halaman, pakai kelas yang sudah ada di sana.
 
-Menu staf berupa bilah samping. Isinya datang dari satu tempat saja yaitu
+Menu staf berupa bilah samping, kecuali guru di bawah 1024 piksel yang memakai
+nav bawah sejak 11 Oktober 2026, lihat bagian nav bawah guru di akhir berkas.
+Isinya datang dari satu tempat saja yaitu
 `HandleInertiaRequests`, dalam bentuk kelompok berjudul. Siswa tidak punya
 menu, jadi halamannya tetap satu kolom tanpa bilah.
 
@@ -98,7 +100,9 @@ Hal yang gampang rusak:
 **Nama sekolah dan peran staf hanya di kepala bilah samping,** tidak di
 bilah atas putih, baik bilah terbuka maupun tertutup, atas permintaan
 pemilik produk 1 Oktober 2026. Layar siswa tetap menampilkan logo dan nama
-sekolah di bilah atas, karena siswa tidak punya bilah samping.
+sekolah di bilah atas, karena siswa tidak punya bilah samping. Guru di bawah
+1024 piksel juga, sejak 11 Oktober 2026, karena di sana bilah sampingnya
+sudah diganti nav bawah. Lihat bagian nav bawah guru di akhir berkas.
 
 Yang berbeda hanya akibat ukuran layar, dan tiga hal ini sengaja:
 
@@ -265,7 +269,9 @@ kiri: tombol tiga garis (hanya saat bilah samping tertutup, karena saat
 terbuka ia sudah ada di kepala bilah), lalu di kanan judul beserta pil `status` dan keterangan, lalu celah `aksi`.
 Judulnya rata kanan dan tanpa ubin ikon, keputusan pemilik produk 1
 Oktober 2026. Jangan mengembalikan ubin ikon atau memindahkan judul ke
-kiri tanpa bertanya. Hal yang gampang rusak:
+kiri tanpa bertanya. Satu pengecualian sejak 11 Oktober 2026: guru di bawah
+1024 piksel rata kiri dengan nama sekolah di atas judul, lihat bagian nav
+bawah guru. Hal yang gampang rusak:
 
 1. **Tingginya 80 piksel, sama dengan kepala bilah `h-20`,** supaya garis
    bawah keduanya segaris. Bilah atas memakai `min-h-[79px]` karena garis
@@ -3119,3 +3125,86 @@ baru muncul mulai `sm`, karena di kanan baris HP ia menjepit teks soal. **`ringk
 `Guru\PaketUjianController::lihat`.** Dengan soal pengacak yang berjumlah 100
 adalah bobot tiap siswa, bukan seluruh paket, dan angkanya dulu tampil
 117.44000000000001. Jangan dikembalikan.
+
+## Perubahan 11 Oktober 2026: nav bawah guru di HP
+
+**Guru di bawah 1024 piksel memakai nav bawah, bukan bilah samping,** atas
+permintaan pemilik produk. Peran lain ditanyakan dan tidak cocok: operator
+punya 8 butir, superadmin 6 dan bekerja di laptop, siswa dan pengawas sengaja
+tanpa menu. Pemilik produk memilih lima hal dari pilihan yang ditawarkan:
+
+1. **Hanya di bawah 1024 piksel** (`layarLg`). Di laptop bilah samping guru
+   tetap seperti dulu. Semua ukuran layar ditawarkan dan tidak dipilih.
+2. **Bilah `kaki` bertumpuk di atas nav bawah,** bukan nav yang hilang di
+   halaman itu, karena halaman tulis soal tidak punya jalan kembali selain
+   menu.
+3. **Akun saya jadi tombol di pojok kiri bilah atas,** di tempat tombol
+   tiga garis, berupa bulatan huruf awal nama sejak butir 5. Keluar dan nama sekolah pindah ke halaman Akun saya. Akun
+   sebagai butir keempat ditawarkan dan tidak dipilih, supaya nav bawah tetap
+   tiga pintu sesuai PRD 11.5.
+4. **Navnya putih dengan ikon aktif di pil biru muda** (`merek-100`, tulisan
+   `merek-800` tebal, butir lain `slate-600`). Versi pertama berwarna biru
+   tua `merek-800` seperti bilah samping dengan pil putih, dan pemilik produk
+   kurang suka di hari yang sama. Dua pratinjau lain tidak dipilih: putih
+   dengan garis biru di atas, dan bilah biru melayang membulat. Jangan
+   kembali ke biru tua tanpa bertanya.
+5. **Bilah atas guru di HP putih bergaris warna sekolah,** karena sesudah
+   nav bawah jadi putih pemilik produk menilai bilah atasnya kaku dan
+   membosankan: tinggal ikon orang di kiri dan judul di kanan, dan warna
+   sekolah hilang dari layar guru di HP. Dari atas: garis `merek-700` 4
+   piksel, lalu bulatan `merek-700` berisi huruf awal nama guru sebagai
+   tombol Akun saya, lalu nama sekolah kecil abu di atas judul, **rata
+   kiri**. Ini sengaja membatalkan dua keputusan 1 Oktober 2026 untuk guru di
+   HP saja, yaitu judul rata kanan dan nama sekolah hanya di kepala bilah
+   samping. Dua pratinjau lain tidak dipilih: bilah atas biru bermotif
+   bulatan seperti layar masuk, dan pita besar yang ikut tergulir seperti
+   daftar ujian siswa. Operator, superadmin, siswa, dan guru di laptop
+   ditawari ikut dan tidak dipilih, karena bilah samping mereka sudah
+   membawa warna sekolah.
+
+Semuanya di `Utama.vue`. Server tidak berubah kecuali satu nama butir. Hal
+yang gampang rusak:
+
+1. **`pakaiBilah` lawan `adaMenu`.** `pakaiBilah` menentukan bilah samping,
+   tombol tiga garis, latar gelap, dan `lg:pl-*`. `adaMenu` tetap dipakai
+   tempat yang membedakan staf dari siswa, yaitu padding bilah atas, celah
+   `aksi`, logo, dan tombol Keluar siswa. Kalau tertukar, layar siswa ikut
+   berubah.
+2. **Blok kiri bilah atas dibuka `! pakaiBilah || bilahTertutup`,** bukan
+   `adaMenu`. Guru yang pernah membuka bilah di laptop menyimpan keadaan
+   terbuka, dan dengan `adaMenu` tombol akunnya hilang di HP.
+3. **Nav bawah tidak memanggil `pilihMenu`.** Fungsi itu menyimpan bilah
+   tertutup ke `localStorage` dan mengubah keadaan bilah di laptop. Warna
+   butir berganti lewat `urutWarna` saja. Pilnya tidak meluncur.
+4. **Kolom isi `pb-16` dan `kaki` `bottom-16`** selama nav bawah ada, supaya
+   baris terakhir dan bilah Kirim tidak tertutup. Kabar hijau naik ke
+   `bottom-22`.
+5. **Nav sembunyi selama papan ketik terbuka** lewat `papanKetikTerbuka` di
+   `resources/js/layar.js`, yang membaca tinggi jendela turun lebih dari 150
+   piksel tanpa lebarnya berubah. Di Chrome lama papan ketik mengecilkan
+   jendela, dan nav ditambah bilah Kirim ikut naik sampai kotak soal tinggal
+   sejengkal. **Jangan diganti pendengar `focusin`.** Itu sudah dicoba di hari
+   yang sama dan gagal di browser: `TulisSoal` memfokus kotak soal saat
+   halaman dibuka, jadi ketukan guru sesudahnya tidak memicu `focusin`, dan
+   tombol kembali Android menutup papan ketik tanpa melepas fokus. Chrome baru
+   tidak mengecilkan jendela, dan di sana nav memang tertutup papan ketik.
+6. **Butir guru di hari mengawas bernama Pengawasan,** sama dengan judul
+   halaman tujuannya, bukan Papan pantau ruang seperti di menu operator.
+   Nama panjang itu selebar sekitar 115 piksel, sedangkan satu dari empat
+   butir di HP 320 hanya 80 piksel.
+7. **Tombol Keluar di Akun saya `lg:hidden`,** karena di laptop Keluar sudah
+   ada di bilah samping.
+8. **Bentuk bilah atas guru di HP hanya lewat `navBawah`,** bukan
+   `adaMenu`, kalau tidak judul operator ikut pindah ke kiri. Garis warnanya
+   elemen sendiri di dalam `<header>`, bukan `border-t`, supaya warnanya
+   tidak bertarung dengan `border-slate-200` milik header. Tingginya
+   `min-h-16`, bukan `min-h-[79px]`, karena angka 80 piksel hanya untuk
+   segaris dengan kepala bilah samping yang di HP guru tidak ada. Huruf awal
+   dari computed `hurufAwal`, dan bulatannya bercincin `merek-200` selama
+   halaman Akun saya dibuka.
+
+Diperiksa lewat browser di 320, 360, 1000, dan 1366, termasuk tinggi jendela
+yang diturunkan 300 piksel seperti papan ketik, bilah alamat 56 piksel, dan HP
+diputar. Koreksi esai, Ambil dari bank, dan pratinjau impor belum dilihat
+dengan data sungguhan, tetapi ketiganya memakai celah `kaki` yang sama dengan
+bilah Kirim yang sudah diperiksa. Tesnya di `BerandaTest`.

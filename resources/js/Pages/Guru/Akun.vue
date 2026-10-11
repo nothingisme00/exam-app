@@ -1,11 +1,15 @@
 <script setup>
-import { useForm } from '@inertiajs/vue3'
+import { router, useForm, usePage } from '@inertiajs/vue3'
 import Isian from '../../Komponen/Isian.vue'
 import Utama from '../../Layouts/Utama.vue'
 
 defineProps({
     akun: { type: Object, required: true },
 })
+
+// Di HP guru tidak punya bilah samping sejak 11 Oktober 2026, jadi nama
+// sekolah dan Keluar yang dulu di sana pindah ke halaman ini.
+const sekolah = usePage().props.merek.nama
 
 const sandi = useForm({ kata_sandi_lama: '', kata_sandi: '' })
 
@@ -25,6 +29,10 @@ function simpan() {
                 <div>
                     <dt class="label-kecil">Username</dt>
                     <dd class="mt-1 font-mono text-base font-semibold">{{ akun.username }}</dd>
+                </div>
+                <div>
+                    <dt class="label-kecil">Sekolah</dt>
+                    <dd class="mt-1 text-base font-semibold">{{ sekolah }}</dd>
                 </div>
             </dl>
         </div>
@@ -74,5 +82,10 @@ function simpan() {
                 Simpan kata sandi baru
             </button>
         </form>
+
+        <!-- Di laptop Keluar sudah ada di bilah samping. -->
+        <button type="button" class="tombol tombol-sekunder mt-6 w-full lg:hidden" @click="router.post('/keluar')">
+            Keluar
+        </button>
     </Utama>
 </template>

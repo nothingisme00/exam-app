@@ -144,8 +144,12 @@ class HandleInertiaRequests extends Middleware
         // PRD bagian 3: pengawas bukan jenis akun melainkan penugasan.
         // Butirnya muncul dan hilang sendiri mengikuti penugasan, supaya
         // tiga pintu guru tidak bertambah permanen jadi empat.
+        //
+        // Namanya Pengawasan, sama dengan judul halaman tujuannya, bukan
+        // Papan pantau ruang seperti di menu operator. Di HP guru butir ini
+        // jadi satu dari empat di nav bawah, dan nama panjang tidak muat.
         if ($pengguna?->peran === Peran::Guru && self::mengawasHariIni($pengguna)) {
-            $menu[0][1][] = ['Papan pantau ruang', '/pengawas', 'pengawas*', 'pantau'];
+            $menu[0][1][] = ['Pengawasan', '/pengawas', 'pengawas*', 'pantau'];
         }
 
         return array_map(fn (array $kelompok) => [

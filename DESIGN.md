@@ -207,6 +207,20 @@ Bilah samping staf:
   tebal dengan ikon merek-700, supaya letak orang terbaca sekilas dan tidak
   menyatu dengan latar bilah maupun pita.
 - Siswa tidak punya menu sama sekali, jadi halamannya satu kolom tanpa bilah.
+- Guru di bawah 1024 piksel memakai nav bawah, bukan bilah samping, sejak
+  11 Oktober 2026. Tingginya 64 piksel, putih dengan garis atas slate-200,
+  tiap butir ikon di atas tulisan kecil. Butir aktif ikonnya merek-700 di
+  pil biru muda merek-100 dengan tulisan merek-800 tebal, butir lain
+  slate-600. Versi biru tua seperti bilah samping ditolak pemilik produk di
+  hari yang sama. Tetap tiga pintu: Akun saya berupa bulatan merek-700
+  berisi huruf awal nama di pojok kiri bilah atas, dan Keluar ada di
+  halaman Akun saya.
+- Bilah atas guru di bawah 1024 piksel diawali garis merek-700 4 piksel,
+  tingginya 64 piksel, dan rata kiri: bulatan huruf awal, lalu nama
+  sekolah kecil slate-600 di atas judul. Peran lain dan guru di laptop
+  tetap memakai bilah atas 80 piksel dengan judul rata kanan. Bilah bawah
+  halaman duduk tepat di atas nav, dan nav sembunyi selama papan ketik
+  terbuka.
 
 Beranda staf:
 - Judul halaman text-2xl. Di kanannya boleh ada satu pil keadaan, misalnya

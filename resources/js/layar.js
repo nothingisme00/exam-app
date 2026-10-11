@@ -25,3 +25,30 @@ export const layarLg = ref(mediaLg.matches)
 mediaLg.addEventListener('change', (peristiwa) => {
     layarLg.value = peristiwa.matches
 })
+
+// Papan ketik HP sedang terbuka, dipakai nav bawah guru supaya sembunyi
+// selama mengetik. Di Chrome lama papan ketik mengecilkan jendela, lalu nav
+// dan bilah kaki ikut naik di atasnya sampai kotak soal tinggal sejengkal.
+// Chrome baru tidak mengecilkan jendela, dan di sana nav memang tertutup
+// papan ketik, jadi tidak perlu ditebak.
+//
+// Ditebak dari tinggi jendela, bukan dari fokus. Kotak soal sudah difokus
+// TulisSoal saat halaman dibuka, jadi ketukan guru sesudahnya tidak memicu
+// focusin, dan tombol kembali Android menutup papan ketik tanpa melepas
+// fokus. Bilah alamat yang muncul dan hilang hanya sekitar 56 piksel, jadi
+// batasnya 150. Lebar yang berubah berarti HP diputar, dan patokan tingginya
+// diulang dari sana.
+let lebarJendela = window.innerWidth
+let tinggiPenuh = window.innerHeight
+
+export const papanKetikTerbuka = ref(false)
+
+window.addEventListener('resize', () => {
+    if (window.innerWidth !== lebarJendela) {
+        lebarJendela = window.innerWidth
+        tinggiPenuh = window.innerHeight
+    }
+
+    tinggiPenuh = Math.max(tinggiPenuh, window.innerHeight)
+    papanKetikTerbuka.value = window.innerHeight < tinggiPenuh - 150
+})

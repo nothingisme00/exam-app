@@ -1,8 +1,8 @@
 <script setup>
 import { Link, router, usePage } from '@inertiajs/vue3'
-import { computed, onMounted, onUnmounted, ref, useSlots, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, useSlots, useTemplateRef, watch } from 'vue'
 import { bacaBilahTertutup, bacaPil, simpanBilahTertutup, simpanPil } from '../bilah.js'
-import { layarLg, layarSm } from '../layar.js'
+import { layarLg, layarSm, papanKetikTerbuka } from '../layar.js'
 import { jawabPertanyaan, pertanyaan } from '../tanya.js'
 import Ikon from '../Komponen/Ikon.vue'
 import IkonMenu from '../Komponen/IkonMenu.vue'
@@ -17,6 +17,10 @@ import KartuPopup from '../Komponen/KartuPopup.vue'
 //
 // Siswa tidak punya menu sama sekali, jadi bilah sampingnya tidak dibuat dan
 // halamannya kembali menjadi satu kolom di tengah.
+//
+// Guru di bawah 1024 piksel memakai nav bawah, bukan bilah samping,
+// keputusan pemilik produk 11 Oktober 2026. Menunya cuma tiga pintu, jadi
+// muat sebaris di bawah layar HP.
 //
 // Judul duduk rata kanan di bilah atas putih. Celah pita memberi pita putih
 // kedua di bawahnya. Celah kaki memberi bilah bawah yang menempel, untuk
@@ -34,6 +38,14 @@ const halaman = usePage()
 const pengguna = computed(() => halaman.props.pengguna)
 const kelompok = computed(() => halaman.props.tautan ?? [])
 const adaMenu = computed(() => kelompok.value.length > 0)
+
+// Dibaca di setup lewat layarLg yang sudah benar sebelum halaman tergambar,
+// jadi tidak ada bilah samping yang sempat muncul di HP guru.
+const navBawah = computed(() => pengguna.value?.peran === 'guru' && ! layarLg.value)
+const pakaiBilah = computed(() => adaMenu.value && ! navBawah.value)
+
+// Isi bulatan Akun saya di bilah atas guru di HP.
+const hurufAwal = computed(() => (pengguna.value?.nama ?? '').trim().charAt(0).toUpperCase())
 
 // Tiap butir diberi nomor urut di seluruh kelompok, untuk mencari butirnya
 // saat diklik supaya pil bisa langsung pindah ke sana.
@@ -145,6 +157,13 @@ onMounted(() => {
 })
 
 onUnmounted(() => window.removeEventListener('resize', taruhUlang))
+
+// Tablet guru yang diputar melewati 1024 piksel berganti dari nav bawah ke
+// bilah samping. Pilnya baru bisa ditaruh sesudah bilahnya tergambar.
+watch(layarLg, () => nextTick(taruhUlang))
+
+// Nav bawah sembunyi selama papan ketik HP terbuka, lihat layar.js.
+const navTampil = computed(() => navBawah.value && ! papanKetikTerbuka.value)
 
 // Di HP bilah bisa ditutup dengan menggeser ke kiri, dan bilahnya mengikuti
 // jari. Geseran baru dianggap mendatar sesudah 10 piksel, supaya menggulir
@@ -273,7 +292,7 @@ watch(() => halaman.props, (props) => {
             leave-active-class="transition-opacity duration-200 ease-tarik motion-reduce:transition-none"
         >
             <div
-                v-if="adaMenu && ! bilahTertutup"
+                v-if="pakaiBilah && ! bilahTertutup"
                 class="fixed inset-0 z-30 bg-slate-900/40 lg:hidden"
                 :style="geser !== null ? { opacity: 1 + geser / 288, transition: 'none' } : null"
                 @click="aturBilah(true)"
@@ -287,7 +306,7 @@ watch(() => halaman.props, (props) => {
              pengganjal di kepala bilah dan di bilah atas. Paling depan di
              urutan Tab. -->
         <button
-            v-if="adaMenu"
+            v-if="pakaiBilah"
             type="button"
             class="fixed top-4.5 left-2 z-45 flex h-11 w-12 items-center justify-center rounded-tombol"
             :class="bilahTertutup
@@ -310,7 +329,7 @@ watch(() => halaman.props, (props) => {
              Selama digeser jari, gaya sebaris mengalahkan kelas transisi
              supaya bilah menempel di jari. -->
         <aside
-            v-if="adaMenu"
+            v-if="pakaiBilah"
             id="bilah-samping"
             class="bilah-warna fixed inset-y-0 left-0 z-40 flex touch-pan-y flex-col overflow-hidden transition-[width,transform]"
             :class="[gerak, bilahTertutup ? 'bilah-ringkas w-0 lg:w-16' : 'w-72']"
@@ -438,7 +457,7 @@ watch(() => halaman.props, (props) => {
 
         <div
             class="flex min-h-screen flex-col transition-[padding]"
-            :class="[gerak, adaMenu ? (bilahTertutup ? 'lg:pl-16' : 'lg:pl-72') : '']"
+            :class="[gerak, pakaiBilah ? (bilahTertutup ? 'lg:pl-16' : 'lg:pl-72') : '', { 'pb-16': navBawah }]"
         >
             <!-- Bilah atas halaman, selalu tampil dan menempel di atas, atas
                  permintaan pemilik produk 1 Oktober 2026. Untuk staf isinya
@@ -446,18 +465,49 @@ watch(() => halaman.props, (props) => {
                  halaman di kanan, tanpa nama sekolah. Tingginya minimal h-20,
                  sama dengan kepala bilah, supaya keduanya segaris. Siswa tidak
                  punya menu, jadi untuknya tetap ada logo, nama sekolah, dan
-                 tombol Keluar. -->
+                 tombol Keluar.
+
+                 Guru di HP tidak punya bilah samping, jadi bilah atasnya
+                 membawa warna sekolah sendiri: garis tipis di atas, bulatan
+                 huruf awal, lalu nama sekolah dan judul rata kiri. Keputusan
+                 pemilik produk 11 Oktober 2026, karena tanpa itu layar guru
+                 di HP putih semua dan terasa kaku. -->
             <header class="kepala-halaman sticky top-0 z-20 border-b border-slate-200 bg-white">
+                <div v-if="navBawah" class="h-1 bg-merek-700" aria-hidden="true" />
+
                 <!-- 79 piksel ditambah garis bawah 1 piksel sama dengan 80
                      piksel kepala bilah samping. Jarak antar isi dirapatkan di
                      HP supaya tombol tiga garis, judul, dan satu tombol muat
-                     dalam satu baris. -->
-                <div class="flex min-h-[79px] flex-wrap items-center gap-x-2 gap-y-2 py-2 sm:gap-x-4" :class="adaMenu ? 'pr-4 pl-2 sm:pr-6' : 'px-4 sm:px-6'">
-                    <div v-if="! adaMenu || bilahTertutup" class="flex shrink-0 items-center gap-3" :class="{ 'lg:hidden': adaMenu }">
+                     dalam satu baris. Guru di HP cukup 64 piksel, karena tidak
+                     ada kepala bilah yang perlu disejajarkan. -->
+                <div
+                    class="flex flex-wrap items-center gap-y-2 py-2"
+                    :class="navBawah
+                        ? 'min-h-16 gap-x-3 px-4'
+                        : ['min-h-[79px] gap-x-2 sm:gap-x-4', adaMenu ? 'pr-4 pl-2 sm:pr-6' : 'px-4 sm:px-6']"
+                >
+                    <div v-if="! pakaiBilah || bilahTertutup" class="flex shrink-0 items-center gap-3" :class="{ 'lg:hidden': pakaiBilah }">
                         <!-- Tempat tombol tiga garis yang melayang di atasnya,
                              hanya di HP. Di layar lebar tombolnya duduk di
                              deret ikon. -->
-                        <span v-if="adaMenu" class="h-11 w-12 shrink-0" aria-hidden="true" />
+                        <span v-if="pakaiBilah" class="h-11 w-12 shrink-0" aria-hidden="true" />
+
+                        <!-- Guru dengan nav bawah tidak punya tombol tiga
+                             garis. Tempatnya dipakai Akun saya, supaya nav
+                             bawah tetap tiga pintu sesuai PRD 11.5. Keluar
+                             ada di halaman itu. Bentuknya bulatan huruf awal
+                             nama, dan bercincin selama halamannya dibuka. -->
+                        <Link
+                            v-if="navBawah"
+                            href="/guru/akun"
+                            class="flex size-11 shrink-0 items-center justify-center rounded-full bg-merek-700 text-lg font-semibold text-white"
+                            :class="{ 'ring-2 ring-merek-200 ring-offset-2': halaman.url.startsWith('/guru/akun') }"
+                            aria-label="Akun saya"
+                            title="Akun saya"
+                            :aria-current="halaman.url.startsWith('/guru/akun') ? 'page' : undefined"
+                        >
+                            {{ hurufAwal }}
+                        </Link>
 
                         <img v-if="merek.logo && ! adaMenu" :src="merek.logo" alt="" class="h-8 w-8 shrink-0 object-contain">
 
@@ -474,10 +524,14 @@ watch(() => halaman.props, (props) => {
                          sempit, tetapi tidak di bawah 128 piksel. Kalau
                          tombolnya lebih lebar, tombolnya yang turun ke baris
                          kedua. Pil keadaan
-                         seperti tenggat duduk di samping judul. -->
-                    <div class="flex min-w-32 flex-1 justify-end">
-                        <div class="min-w-0 text-right">
-                            <div class="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-0.5">
+                         seperti tenggat duduk di samping judul. Guru di HP
+                         rata kiri dengan nama sekolah di atas judul,
+                         keputusan pemilik produk 11 Oktober 2026. -->
+                    <div class="flex min-w-32 flex-1" :class="{ 'justify-end': ! navBawah }">
+                        <div class="min-w-0" :class="{ 'text-right': ! navBawah }">
+                            <p v-if="navBawah" class="truncate text-sm text-slate-600" :title="merek.nama">{{ merek.nama }}</p>
+
+                            <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5" :class="{ 'justify-end': ! navBawah }">
                                 <h1 class="truncate text-lg leading-snug font-bold tracking-tight" :title="judul">{{ judul }}</h1>
                                 <slot name="status" />
                             </div>
@@ -545,17 +599,64 @@ watch(() => halaman.props, (props) => {
 
             <!-- Bilah bawah yang menempel, untuk ringkasan dan tombol maju
                  seperti Lanjut dan Ajukan. Jangan membuat bilah bawah fixed
-                 sendiri di halaman, pakai celah ini. -->
-            <div v-if="$slots.kaki" class="sticky bottom-0 z-20 border-t border-slate-200 bg-white shadow-[0_-8px_24px_-16px_rgb(15_23_42/0.3)]">
+                 sendiri di halaman, pakai celah ini. Di HP guru ia duduk
+                 tepat di atas nav bawah, dan turun ke dasar selama nav
+                 sembunyi karena papan ketik terbuka. -->
+            <div
+                v-if="$slots.kaki"
+                class="sticky z-20 border-t border-slate-200 bg-white shadow-[0_-8px_24px_-16px_rgb(15_23_42/0.3)]"
+                :class="navTampil ? 'bottom-16' : 'bottom-0'"
+            >
                 <div class="mx-auto w-full px-4 py-3 sm:px-6 xl:px-10" :class="lebarIsi()">
                     <slot name="kaki" />
                 </div>
             </div>
         </div>
 
+        <!-- Nav bawah guru di bawah 1024 piksel. Putih dengan ikon aktif di
+             pil biru muda, pilihan pemilik produk 11 Oktober 2026 sesudah
+             versi biru tua seperti bilah samping ditolak di hari yang sama.
+             Garis atasnya juga yang memisahkan nav dari bilah kaki putih.
+             Pilnya tidak meluncur, karena butirnya bersebelahan. Warna
+             berganti saat diklik lewat urutWarna, bukan pilihMenu, karena
+             pilihMenu menyimpan keadaan bilah samping yang dipakai di laptop.
+             Kolom isi diberi pb-16 supaya baris terakhir tidak tertutup. -->
+        <nav
+            v-if="navBawah"
+            v-show="! papanKetikTerbuka"
+            class="fixed inset-x-0 bottom-0 z-30 flex h-16 border-t border-slate-200 bg-white"
+            aria-label="Menu"
+        >
+            <Link
+                v-for="butir in menu.flatMap((satu) => satu.butir)"
+                :key="butir.alamat"
+                :href="butir.alamat"
+                class="butir-bilah flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1"
+                :class="butir.urut === urutWarna
+                    ? 'font-semibold text-merek-800'
+                    : 'font-medium text-slate-600 hover:text-slate-900'"
+                :aria-current="butir.sedang ? 'page' : undefined"
+                @click="urutWarna = butir.urut"
+            >
+                <span
+                    class="flex h-8 w-14 items-center justify-center rounded-tombol"
+                    :class="{ 'bg-merek-100 text-merek-700': butir.urut === urutWarna }"
+                >
+                    <Ikon :nama="butir.ikon" kelas="h-6 w-6" />
+                </span>
+
+                <span class="max-w-full truncate text-xs leading-4">{{ butir.nama }}</span>
+            </Link>
+        </nav>
+
         <!-- Di tengah bawah, karena tombol Lanjut dan Ajukan ada di kanan
-             bawah dan judul halaman di atas. -->
-        <div class="pointer-events-none fixed inset-x-4 bottom-6 z-50 flex justify-center" role="status">
+             bawah dan judul halaman di atas. Di HP guru naik di atas nav
+             bawah. -->
+        <div
+            class="pointer-events-none fixed inset-x-4 z-50 flex justify-center"
+            :class="navBawah ? 'bottom-22' : 'bottom-6'"
+            role="status"
+        >
             <Transition
                 enter-from-class="translate-y-2 opacity-0"
                 leave-to-class="translate-y-2 opacity-0"

@@ -108,7 +108,7 @@ class BerandaTest extends TestCase
 
         $this->actingAs($this->guru)->get('/guru')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman
-                ->where('tautan.0.butir.3.nama', 'Papan pantau ruang')
+                ->where('tautan.0.butir.3.nama', 'Pengawasan')
         );
 
         $this->sesi->update(['pengawas_id' => null]);
