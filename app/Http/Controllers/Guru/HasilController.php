@@ -329,6 +329,13 @@ class HasilController extends Controller
             return $tolak;
         }
 
+        // Menghitung ulang sesudah jawaban dibuang membaca jawaban kosong dan
+        // menghapus nilai semua siswa. Layar menyembunyikan tombolnya, ini
+        // penjaga untuk kiriman langsung. Audit 12 Oktober 2026.
+        if ($paket->jawaban_dibuang_pada !== null) {
+            return back()->with('pesan', 'Jawaban ujian ini sudah dibuang, jadi kuncinya tidak bisa diperbaiki lagi.');
+        }
+
         $isian = $request->validate([
             'soal_id' => ['required', 'integer'],
             'pilihan_id' => ['required', 'array', 'min:1'],
@@ -341,11 +348,25 @@ class HasilController extends Controller
 
         abort_if($soal->jenis === 'esai', 404);
 
-        DB::transaction(function () use ($request, $paket, $soal, $isian) {
+        $kunci = $soal->pilihan()->whereIn('id', $isian['pilihan_id'])->pluck('id')->all();
+
+        // Pilihan dari soal lain dulu membuat semua pilihan soal ini salah,
+        // jadi seluruh siswa mendapat nol di soal itu.
+        if ($kunci === []) {
+            return back()->with('pesan', 'Pilih jawaban benar dari soal ini. Muat ulang halaman lalu coba lagi.');
+        }
+
+        // Sama dengan saat menulis soal, keputusan pemilik produk 12 Oktober
+        // 2026. Dua kunci memberi nilai penuh kepada dua jawaban berbeda.
+        if ($soal->jenis === 'pg' && count($kunci) > 1) {
+            return back()->with('pesan', 'Pilihan ganda biasa hanya boleh punya satu jawaban benar.');
+        }
+
+        DB::transaction(function () use ($request, $paket, $soal, $kunci) {
             $kunciLama = $soal->pilihan()->where('benar', true)->pluck('id')->all();
 
             $soal->pilihan()->update(['benar' => false]);
-            $soal->pilihan()->whereIn('id', $isian['pilihan_id'])->update(['benar' => true]);
+            $soal->pilihan()->whereIn('id', $kunci)->update(['benar' => true]);
 
             // Paketnya sama untuk semua peserta, jadi tidak dimuat ulang per
             // peserta.
@@ -362,7 +383,7 @@ class HasilController extends Controller
                 [
                     'soal_id' => $soal->id,
                     'kunci_lama' => $kunciLama,
-                    'kunci_baru' => array_values($isian['pilihan_id']),
+                    'kunci_baru' => $kunci,
                 ],
             );
         });

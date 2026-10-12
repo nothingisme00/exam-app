@@ -335,7 +335,18 @@ function simpanKunci(satu) {
                         <ul class="mt-3 space-y-2">
                             <li v-for="(pilih, nomor) in satu.sebaran" :key="nomor">
                                 <label class="flex items-center gap-3">
+                                    <!-- Pilihan ganda biasa satu kunci, keputusan
+                                         pemilik produk 12 Oktober 2026. -->
                                     <input
+                                        v-if="satu.jenis === 'pg'"
+                                        type="radio"
+                                        :name="'kunci-' + satu.soal_id"
+                                        :checked="kunciBaru.includes(nomor)"
+                                        class="h-5 w-5"
+                                        @change="kunciBaru = [nomor]"
+                                    >
+                                    <input
+                                        v-else
                                         v-model="kunciBaru"
                                         type="checkbox"
                                         :value="nomor"

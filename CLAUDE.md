@@ -3250,3 +3250,47 @@ Hal yang gampang rusak:
 
 Tesnya di `tests/Feature/Guru/PaketUjianTest.php`, `ImporSoalTest`, dan
 `tests/js/lembar.test.js`.
+
+## Perubahan 12 Oktober 2026: audit ketiga
+
+Pemilik produk minta seluruh kode diperiksa lagi. Pekerjaan 11 Oktober
+(koreksi esai, lembar jawaban, detail bank soal, tanda air) dibuat sejajar
+dengan audit 9 Oktober dan belum pernah diaudit. Tidak ada temuan yang
+membocorkan soal atau kunci. Yang ditemukan bug yang bisa menghapus nilai atau
+membuat halaman galat. Tidak ada migrasi.
+
+Hal yang gampang rusak:
+
+1. **Sesudah jawaban dibuang, tidak ada yang boleh menghitung ulang nilai.**
+   `PenilaiOtomatis::hitung` membaca jawaban mentah, jadi sesudah
+   `BuangJawabanLama` ia menghapus nilai. `HasilController::perbaikiKunci`
+   menolak lewat `pesan`, dan `Api\PengawasController::bukaKembali` membalas
+   422, karena operator boleh membuang lebih awal lalu menekan Buka kembali di
+   hari yang sama. Jalan baru yang memanggil `hitung` atau `KumpulkanPeserta`
+   wajib memeriksa `jawaban_dibuang_pada` juga.
+2. **Perbaiki kunci hanya memakai pilihan milik soal itu,** dan pilihan ganda
+   biasa tepat satu kunci, keputusan pemilik produk hari ini. Dulu pilihan dari
+   soal lain membuat semua pilihan salah dan seluruh siswa nol, dan kotak
+   centang membolehkan dua kunci. `RekapNilai.vue` memakai tombol bulat untuk
+   PG biasa, PG kompleks tetap kotak centang. `kunciBaru` tetap larik.
+3. **Ubah siswa hanya mengganti kelas di tahun ajaran yang sama,** lewat
+   `detach` kelas tahun itu lalu `attach`. Dulu `sync` membuang kelas semester
+   lalu, jadi daftar hadir dan ekspor ujian lama kehilangan kelasnya. Jangan
+   kembali ke `sync` di relasi `kelas` siswa.
+4. **Bab dipotong 100 huruf di `PenulisSoal`,** karena kolomnya `varchar(100)`.
+   Materi panjang dari Excel dulu menggagalkan seluruh impor dengan halaman
+   galat. Bab tidak dipakai layar manapun, jadi dipotong, bukan ditolak.
+5. **Hapus mapel dan hapus tahun ajaran memeriksa semua kunci asing RESTRICT.**
+   Paket kosong menahan mapel, paket dan jadwal menahan tahun ajaran. Dulu
+   yang diperiksa hanya soal dan kelas, jadi operator mendapat halaman galat.
+6. **Buang jawaban juga menunggu esai yang dikosongkan siswa,** lewat
+   `BuangJawabanLama::adaEsaiKosongBelumDinilai`. Baris jawaban esai kosong
+   baru dibuat saat guru membuka layar Hasil, jadi dulu esai itu lolos dan
+   nilai siswanya kosong selamanya.
+
+Dicatat dan tidak diubah: Rilis nilai masih bisa ditekan sebelum ruang susulan
+selesai. Tidak membocorkan kunci, dan membatasinya mengubah kebiasaan sekolah,
+jadi menunggu keputusan pemilik produk.
+
+Tesnya di `AnalisisButirTest`, `Api\PengawasTest`, `SiswaKartuTest`,
+`ImporSoalTest`, `MapelKelasTest`, `TahunAjaranTest`, dan `BuangJawabanLamaTest`.

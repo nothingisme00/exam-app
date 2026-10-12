@@ -362,7 +362,7 @@ Daya beda negatif adalah lampu merah. Artinya siswa yang menguasai materi justru
 
 **Penyajian.** Jangan tampilkan angka mentah saja, karena guru bukan ahli statistik. Setiap baris soal menampilkan angkanya, labelnya, dan saran tindakannya berdampingan. Urutkan halaman dari soal yang paling bermasalah, bukan dari nomor satu.
 
-**Peringatan kunci salah otomatis.** Segera setelah ujian selesai dan sebelum nilai dirilis, sistem menandai soal yang daya bedanya negatif atau tingkat kesukarannya di bawah 0,15. Guru memeriksa apakah kuncinya salah ketik. Kalau memang salah, kunci diperbaiki lalu nilai dihitung ulang untuk semua siswa sekaligus dengan pencatatan di jejak audit.
+**Peringatan kunci salah otomatis.** Segera setelah ujian selesai dan sebelum nilai dirilis, sistem menandai soal yang daya bedanya negatif atau tingkat kesukarannya di bawah 0,15. Guru memeriksa apakah kuncinya salah ketik. Kalau memang salah, kunci diperbaiki lalu nilai dihitung ulang untuk semua siswa sekaligus dengan pencatatan di jejak audit. Pilihan ganda biasa tetap satu kunci saat diperbaiki, sama dengan saat menulis soal (keputusan pemilik produk 12 Oktober 2026). Kunci tidak bisa diperbaiki lagi sesudah jawaban mentahnya dibuang, karena hitung ulangnya akan membaca jawaban kosong.
 
 **Batas kepercayaan.** Daya beda butuh minimal sekitar 30 peserta. Di bawah itu sembunyikan daya beda dengan keterangan bahwa peserta belum cukup.
 

@@ -18,7 +18,9 @@ class PenulisSoal
             'teks' => trim($isian['teks']),
             'gambar' => $isian['gambar'] ?? $soal->gambar,
             'stimulus_id' => $isian['stimulus_id'] ?? null,
-            'bab' => $isian['bab'] ?? null,
+            // Kolomnya 100 huruf. Materi panjang dari Excel dulu menggagalkan
+            // seluruh impor, dan bab tidak dipakai layar manapun lagi.
+            'bab' => mb_substr(trim((string) ($isian['bab'] ?? '')), 0, 100) ?: null,
             'level' => $isian['level'] ?? null,
             'tingkat' => $isian['tingkat'] ?? null,
             'bobot' => $isian['bobot'],

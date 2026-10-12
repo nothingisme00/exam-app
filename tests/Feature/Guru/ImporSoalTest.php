@@ -290,6 +290,25 @@ class ImporSoalTest extends TestCase
         $this->assertSame('56', $isi[0]->pilihan()->where('benar', true)->value('teks'));
     }
 
+    // Kolom bab hanya 100 huruf. Dulu materi yang lebih panjang membuat
+    // seluruh berkas gagal disimpan dengan halaman galat. Bab tidak dipakai
+    // layar manapun lagi, jadi cukup dipotong. Audit 12 Oktober 2026.
+    public function test_materi_panjang_dipotong_bukan_menggagalkan_impor(): void
+    {
+        $this->actingAs($this->guru)->post('/guru/paket/'.$this->paket->id.'/impor', [
+            'jenis' => 'pg',
+            'soal' => [[
+                'teks' => 'Berapa hasil 7 dikali 8?',
+                'pilihan' => ['54', '56', '', '', ''],
+                'kunci' => 1,
+                'bab' => str_repeat('Perkalian bilangan cacah ', 6),
+                'gambar' => null,
+            ]],
+        ])->assertSessionHas('berhasil');
+
+        $this->assertSame(100, mb_strlen($this->paket->soal()->firstOrFail()->bab));
+    }
+
     public function test_menyimpan_ditolak_kalau_masih_ada_yang_salah(): void
     {
         $this->actingAs($this->guru)->post('/guru/paket/'.$this->paket->id.'/impor', [

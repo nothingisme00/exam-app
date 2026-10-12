@@ -4,6 +4,7 @@ namespace Tests\Feature\Operator;
 
 use App\Enums\Peran;
 use App\Models\Kelas;
+use App\Models\SesiUjian;
 use App\Models\TahunAjaran;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
@@ -84,6 +85,31 @@ class TahunAjaranTest extends TestCase
 
     // Tahun ajaran dan tampilan sekolah berbagi satu layar sejak 4 Oktober
     // 2026, jadi daftar tahun ajaran datang bersama prop tampilan.
+    // Paket dan jadwal menahan tahun ajarannya lewat kunci asing RESTRICT.
+    // Dulu yang diperiksa hanya kelas, jadi operator mendapat halaman galat.
+    // Audit 12 Oktober 2026.
+    public function test_tahun_ajaran_yang_punya_jadwal_tidak_bisa_dihapus(): void
+    {
+        $admin = $this->buatAkun(Peran::Operator, 'admin');
+
+        $tahun = TahunAjaran::create([
+            'sekolah_id' => $admin->sekolah_id, 'nama' => '2026/2027', 'semester' => 1, 'aktif' => true,
+        ]);
+
+        SesiUjian::create([
+            'tahun_ajaran_id' => $tahun->id,
+            'nama' => 'UAS Ruang 1',
+            'ruangan' => 'Ruang 1',
+            'jadwal_mulai' => now()->addDay(),
+            'jadwal_selesai' => now()->addDay()->addHours(2),
+            'status' => 'terjadwal',
+        ]);
+
+        $this->actingAs($admin)->delete("/operator/tahun-ajaran/{$tahun->id}")->assertSessionHas('pesan');
+
+        $this->assertDatabaseHas('tahun_ajaran', ['id' => $tahun->id]);
+    }
+
     public function test_halaman_pengaturan_membawa_daftar_tahun_ajaran(): void
     {
         $admin = $this->buatAkun(Peran::Operator, 'admin');

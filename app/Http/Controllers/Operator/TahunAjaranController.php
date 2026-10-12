@@ -60,6 +60,11 @@ class TahunAjaranController extends Controller
             return back()->with('pesan', 'Tahun ajaran ini masih punya kelas. Hapus kelasnya dulu.');
         }
 
+        // Paket dan jadwal menahan tahun ajarannya lewat kunci asing RESTRICT.
+        if ($tahunAjaran->paketUjian()->exists() || $tahunAjaran->sesiUjian()->exists()) {
+            return back()->with('pesan', 'Tahun ajaran ini sudah punya paket atau jadwal ujian, jadi tidak bisa dihapus.');
+        }
+
         $tahunAjaran->delete();
 
         return back()->with('berhasil', 'Tahun ajaran sudah dihapus.');

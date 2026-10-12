@@ -255,6 +255,26 @@ class BuangJawabanLamaTest extends TestCase
         $this->assertSame(3, Jawaban::count());
     }
 
+    // Siswa yang mengosongkan esai belum punya baris jawaban sampai guru
+    // membuka layar Hasil. Dulu yang dicari hanya baris berskor kosong, jadi
+    // jawabannya bisa dibuang dan nilai siswa itu kosong selamanya. Audit 12
+    // Oktober 2026.
+    public function test_operator_ditolak_kalau_esai_kosong_belum_pernah_dinilai(): void
+    {
+        $this->ujianSudahSelesai(bulanLalu: 2);
+        $operator = $this->buatAkun(Peran::Operator, 'operator');
+
+        $esai = $this->soalPaket[0];
+        $esai->update(['jenis' => 'esai']);
+        Jawaban::where('soal_id', $esai->id)->delete();
+
+        $this->actingAs($operator)
+            ->post('/operator/paket/'.$this->paket->id.'/buang-jawaban')
+            ->assertSessionHas('pesan');
+
+        $this->assertSame(2, Jawaban::count());
+    }
+
     public function test_guru_tidak_bisa_membuang_jawaban(): void
     {
         $this->ujianSudahSelesai(bulanLalu: 2);
