@@ -3216,9 +3216,11 @@ permintaan pemilik produk: skor esai siswa diisi guru sesudah ujian
 dikumpulkan. Isian Skor tertinggi di `TulisSoal.vue` dan kolom SKOR MAKSIMAL di
 template Excel esai sudah dibuang. **Tiap esai bernilai 10,** jadi guru memberi
 skor 0 sampai 10 lewat tombol yang sudah ada di Koreksi esai dan lembar
-jawaban. Pemilik produk tidak memilih angka bobot secara khusus. 10 dipakai
-karena sudah jadi bawaan di `SoalDalamPaket::bobotBawaan` dan tombol skor
-Koreksi esai berhenti di 10. PRD 7.3, 7.7, dan lampiran template sudah
+jawaban. Angka 10 awalnya diambil dari bawaan `SoalDalamPaket::bobotBawaan`
+dan tombol skor Koreksi esai yang berhenti di 10, lalu dipastikan pemilik
+produk di hari yang sama dari tiga pilihan. Dua yang tidak dipilih: 20 per
+esai, dan porsi esai diatur operator per jenis ujian. Jangan mengganti
+angkanya tanpa bertanya. PRD 7.3, 7.7, dan lampiran template sudah
 diperbarui. Tidak ada migrasi.
 
 Hal yang gampang rusak:
