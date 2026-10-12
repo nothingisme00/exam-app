@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Operator;
 use App\Enums\Peran;
 use App\Http\Controllers\Controller;
 use App\Models\Pengguna;
+use App\Support\BatasAkun;
 use App\Support\KataSandiKartu;
 use App\Support\TampilanSekolah;
 use Illuminate\Contracts\View\View;
@@ -68,7 +69,7 @@ class StafController extends Controller
             ...$this->aturan($request),
             'identitas' => [Rule::requiredIf(! $guru), ...$this->aturanIdentitas($request)],
             'peran' => ['required', Rule::in([Peran::Guru->value, Peran::Operator->value])],
-            'kata_sandi' => [Rule::requiredIf(! $guru), 'nullable', 'string', 'min:8'],
+            'kata_sandi' => [Rule::requiredIf(! $guru), 'nullable', ...BatasAkun::kataSandi()],
         ], $this->pesan(), $this->sebutan());
 
         $sekolahId = $request->user()->sekolah_id;
@@ -118,7 +119,7 @@ class StafController extends Controller
         }
 
         $isian = $request->validate(
-            ['kata_sandi' => ['required', 'string', 'min:8']],
+            ['kata_sandi' => ['required', ...BatasAkun::kataSandi()]],
             $this->pesan(),
             $this->sebutan(),
         );
@@ -156,7 +157,7 @@ class StafController extends Controller
     private function aturanIdentitas(Request $request, ?Pengguna $kecuali = null): array
     {
         return [
-            'nullable', 'string', 'max:50',
+            'nullable', ...BatasAkun::username(),
             Rule::unique('pengguna', 'identitas')
                 ->where('sekolah_id', $request->user()->sekolah_id)
                 ->ignore($kecuali),
@@ -170,7 +171,7 @@ class StafController extends Controller
             'identitas.required' => 'Tulis username untuk masuk.',
             'nama.required' => 'Tulis nama lengkapnya.',
             'kata_sandi.required' => 'Tulis kata sandi awalnya.',
-            'kata_sandi.min' => 'Kata sandi paling pendek delapan huruf.',
+            ...BatasAkun::pesan('identitas', 'kata_sandi'),
         ];
     }
 

@@ -150,7 +150,9 @@ Token saja bukan bukti hadir, karena siapapun di ruangan bisa memotret papan tul
 
 Karena kata sandi dicetak dan dibagikan, sistem tidak punya fitur lupa kata sandi, ganti kata sandi, maupun reset akun siswa. Kartu hilang berarti pengawas mencetak ulang.
 
-**Staf** (operator, guru) masuk memakai identitas dan kata sandi biasa, dengan aturan panjang minimal dan pembatasan laju berupa jeda yang makin panjang. Jangan membekukan akun setelah beberapa kali salah, karena itu bisa dipakai menyabotase akun orang lain di pagi hari ujian.
+**Staf** (operator, guru) masuk memakai identitas dan kata sandi biasa, dengan pembatasan laju berupa jeda yang makin panjang.
+
+**Batas panjang** (keputusan pemilik produk 12 Oktober 2026): username 4 sampai 12 huruf dan kata sandi 8 sampai 20 huruf, satu aturan untuk semua akun termasuk superadmin, di layar masuk dan di semua formulir yang membuat atau mengganti akun. Ketikan berhenti sendiri di batas atas, dan yang terlalu pendek ditolak dengan pesan. Username dan kata sandi buatan sistem sudah masuk batas ini. Akun lama yang username atau kata sandinya di luar batas tidak bisa masuk sampai kata sandinya diganti operator atau superadmin, atau usernamenya diubah operator. Jangan membekukan akun setelah beberapa kali salah, karena itu bisa dipakai menyabotase akun orang lain di pagi hari ujian.
 
 **Alamat masuk tiap sekolah** (keputusan pemilik produk 30 September 2026). Superadmin bisa memberi tiap sekolah alamat sendiri, misalnya namadomain.id/gim. Layar masuk dari alamat itu langsung memakai logo, warna, dan pesan sekolah tersebut, dan pilihan sekolah tidak muncul. Alamatnya ikut tercetak di kartu ujian. Sesudah keluar, orang kembali ke alamat sekolahnya sendiri, karena PC lab dipakai bergantian oleh siswa sekolah yang sama. Pemasangan bersekolah tunggal tidak butuh alamat ini, layar masuk biasa sudah memakai merek sekolahnya.
 
@@ -190,7 +192,7 @@ Soal tetap milik sekolah dan mapel, bukan milik pribadi guru, dengan catatan sia
 
 **Pesan kesalahan menunjuk baris.** Bukan "berkas tidak valid" melainkan "baris 14 kunci jawabannya E tapi pilihan E kosong". Semua kesalahan ditampilkan sekaligus, bukan satu per satu.
 
-**Gambar.** Guru menulis nama berkas gambar di kolom GAMBAR lalu mengunggah kumpulan gambarnya sekaligus, dan sistem mencocokkan nama. Setiap gambar dikecilkan otomatis saat diunggah dengan lebar maksimal 800 piksel dan diubah ke format modern. Gambar besar menggemukkan paket soal yang diunduh siswa dan langsung menabrak masalah internet lemot.
+**Gambar.** Sejak 12 Oktober 2026 (keputusan pemilik produk) guru cukup menempel gambar langsung di template Excel, di baris GAMBAR soalnya, dan sistem mengambilnya sendiri. Gambar yang ditempel di baris CERITA jadi gambar cerita dan tampil di semua soal cerita itu. Karena itu batas berkas template naik dari 2 MB ke 10 MB. Cara lama tetap jalan: guru menulis nama berkas gambar di GAMBAR lalu mengunggah kumpulan gambarnya sekaligus, dan sistem mencocokkan nama. Setiap gambar, dari jalur mana pun, dikecilkan otomatis dengan lebar maksimal 800 piksel dan diubah ke format modern. Gambar besar menggemukkan paket soal yang diunduh siswa dan langsung menabrak masalah internet lemot.
 
 **Rumus** (keputusan pemilik produk 5 Oktober 2026, menggantikan aturan bahwa semua rumus ditempel sebagai gambar). Guru cukup menyalin dari Word lalu menempel. Rumus Insert Equation, pangkat, dan indeks diterjemahkan otomatis jadi teks yang terbaca di HP siswa: x², H₂O, (x+1)/(x−2), √(x+1), ∫₀². Sel Excel yang diformat pangkat atau indeks di template juga terbaca begitu. Guru yang tidak memakai Word menulis rumus lewat tombol Rumus di atas kotak soal, berisi pangkat, indeks, dan simbol yang sering dipakai, dengan cara kerja seperti tombol x² di Word. Matriks dan rumus bertumpuk lain tetap lewat gambar, dan gambar bisa langsung ditempel dengan Ctrl+V. Rumus atau gambar yang tidak bisa ikut tertempel, misalnya dari MathType, ditandai di layar supaya kalimat soal tidak bolong tanpa disadari. Soal tetap disimpan sebagai teks biasa, jadi HP siswa tidak mengunduh pustaka rumus apapun. Menuntut guru menulis LaTeX tidak akan berhasil.
 
@@ -800,25 +802,31 @@ Risiko kedua adalah pengerjaan sendirian sambil mengajar. Sepuluh minggu di atas
 
 ## 15. Lampiran: bentuk template Excel
 
-Tiga berkas terpisah, satu lembar per berkas, petunjuk enam baris di bagian atas lembar yang sama, satu baris contoh berwarna abu abu, lalu baris kosong berwarna kuning.
+Tiga berkas terpisah, satu lembar per berkas, petunjuk enam baris di bagian atas lembar yang sama.
 
-Kolom berwarna biru muda di sebelah kanan boleh dikosongkan, dan berkasnya tetap sah.
+**Bentuknya menurun seperti menulis soal di Word,** keputusan pemilik produk 12 Oktober 2026. Lembar hanya punya tiga kolom: `NO`, `BAGIAN`, dan `ISI` yang lebar dengan teks terlipat. Satu soal satu blok baris ke bawah dengan urutan seperti soal di Word. Template sudah berisi satu blok contoh berwarna abu abu lalu 100 blok kosong bernomor 1 sampai 100, jadi guru tinggal mengetik di kolom ISI.
+
+Kolom NO dan BAGIAN dikunci tanpa kata sandi, jadi guru hanya bisa mengetik di kolom ISI. Format sel, tinggi baris, dan lebar kolom tetap boleh diubah. Blok contoh ikut terkunci. Akibatnya guru tidak bisa menambah baris, jadi lebih dari 100 soal memakai berkas kedua yang diunggah ke paket yang sama.
+
+Baris berlatar biru muda boleh dikosongkan. Kolom ISI berformat teks, supaya Excel tidak mengubah `1/2` jadi tanggal atau `50%` jadi 0,5. Petunjuknya juga mengingatkan guru mengklik dua kali sel sebelum menempel teks dari Word, karena tempel biasa memecah paragraf ke baris di bawahnya.
+
+Jenis soal dibaca dari berkasnya, bukan dipilih guru saat mengunggah. Kolom MATERI dan LEVEL dibuang, karena sejak 21 September tidak dibaca layar manapun. Berkas lama berbentuk mendatar, satu baris satu soal dengan kolom bernama, tetap terbaca. Kolomnya dikenali lewat nama, dan isi MATERI serta LEVEL diabaikan.
 
 **Template pilihan ganda**
 
-`NO` · `SOAL` · `PILIHAN A` · `PILIHAN B` · `PILIHAN C` · `PILIHAN D` · `PILIHAN E` · `KUNCI` · `GAMBAR (boleh kosong)` · `MATERI (boleh kosong)` · `LEVEL (boleh kosong)` · `CERITA (boleh kosong)`
+Blok: `CERITA` · `SOAL` · `GAMBAR` · `A` · `B` · `C` · `D` · `E` · `KUNCI`
 
-Kolom KUNCI memakai daftar pilihan A sampai E. Kolom LEVEL memakai daftar Pengetahuan, Aplikasi, Penalaran. Baris yang kolom CERITA-nya sama persis jadi satu kelompok soal cerita.
+KUNCI memakai daftar pilihan A sampai E. Gambar soal ditempel langsung di baris GAMBAR. Gambar dipasangkan ke soal lewat sel pojok kiri atasnya, jadi boleh dikecilkan atau menutupi baris lain asal pojok kiri atasnya tetap di blok soal itu. Dua gambar di satu soal ditandai salah. Sebagai ganti menempel, GAMBAR boleh berisi nama berkas gambarnya, boleh tanpa akhiran, lalu gambarnya diunggah bersama berkas. CERITA ditulis lengkap di soal pertamanya, dan soal berikutnya dari cerita yang sama cukup diisi `SAMA`. Cerita yang ditulis lengkap dan sama, tanpa menghitung selisih spasi, juga jadi satu kelompok. `SAMA` tanpa cerita di soal sebelumnya ditandai salah di layar periksa.
 
 **Template pilihan ganda kompleks**
 
-Kolom sama, tetapi KUNCI diisi beberapa huruf dipisah koma, contoh `A,C,E`.
+Blok sama, tetapi KUNCI diisi beberapa huruf dipisah koma, spasi, atau titik koma, contoh `A,C,E`. Satu huruf yang salah atau menunjuk pilihan kosong membuat seluruh kunci soal itu ditolak di layar periksa, bukan dipotong diam diam.
 
 **Template esai**
 
-`NO` · `SOAL` · `SKOR MAKSIMAL` · `GAMBAR (boleh kosong)` · `MATERI (boleh kosong)` · `LEVEL (boleh kosong)` · `CERITA (boleh kosong)`
+Blok: `CERITA` · `SOAL` · `GAMBAR` · `SKOR MAKSIMAL`
 
-Tidak ada kolom kunci jawaban maupun pembahasan, karena esai dinilai guru pembuat soal setelah ujian.
+SKOR MAKSIMAL dijaga aturan Excel berupa bilangan bulat 1 sampai 100. Tidak ada bagian kunci jawaban maupun pembahasan, karena esai dinilai guru pembuat soal setelah ujian.
 
 **Template siswa**
 

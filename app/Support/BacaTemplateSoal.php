@@ -2,7 +2,10 @@
 
 namespace App\Support;
 
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Worksheet\BaseDrawing;
+use PhpOffice\PhpSpreadsheet\Worksheet\MemoryDrawing;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 // Membaca template yang sudah diisi guru menjadi daftar soal siap tampil.
@@ -10,9 +13,16 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 // Yang dibaca tidak pernah langsung disimpan. Hasilnya ditampilkan dulu di
 // layar pratinjau supaya guru memeriksanya, karena kesalahan yang baru
 // ketahuan saat siswa sudah mengerjakan tidak bisa diperbaiki lagi.
+//
+// Dua bentuk dibaca. Template menurun seperti Word sejak sore 12 Oktober
+// 2026, satu soal satu blok baris. Bentuk mendatar satu baris satu soal tetap
+// dibaca untuk berkas yang diunduh sebelum itu.
 class BacaTemplateSoal
 {
-    public static function jalankan(string $jenis, string $jalur, array $gambar = []): array
+    // Jenis soal dibaca dari berkasnya, bukan dipilih guru. Dulu berkas PG
+    // biasa yang dibaca sebagai PG kompleks tersimpan diam diam sebagai PG
+    // kompleks. Jenisnya null kalau berkas itu bukan template soal.
+    public static function jalankan(string $jalur, array $gambar = []): array
     {
         // Bukan setReadDataOnly(true). Di mode itu PhpSpreadsheet membuang
         // format sel, jadi x² dan H₂O yang diformat guru di Excel terbaca x2
@@ -20,22 +30,78 @@ class BacaTemplateSoal
         $pembaca = IOFactory::createReaderForFile($jalur);
         $kertas = $pembaca->load($jalur)->getActiveSheet();
 
+        // Windows menyembunyikan akhiran nama berkas, jadi guru menulis
+        // "grafik" untuk grafik.png. Nama lengkap tetap didahulukan.
+        $gambar += array_combine(
+            array_map(fn (string $nama) => pathinfo($nama, PATHINFO_FILENAME), array_keys($gambar)),
+            $gambar,
+        );
+
+        $tidakDikenali = ['jenis' => null, 'soal' => [], 'kesalahan' => []];
+        $judul = self::cariJudul($kertas);
+
+        if ($judul === null) {
+            return $tidakDikenali;
+        }
+
+        $bacaan = isset($judul['kolom']['BAGIAN'], $judul['kolom']['ISI'])
+            ? self::bacaMenurun($kertas, $judul)
+            : self::bacaMendatar($kertas, $judul);
+        $jenis = self::jenis($kertas, $judul['baris'], $bacaan['nama']);
+
+        if ($jenis === null) {
+            return $tidakDikenali;
+        }
+
+        $contoh = array_column(TemplateSoal::CONTOH, 'SOAL');
+        $tempelan = self::tempelan($kertas, $bacaan);
         $soal = [];
         $kesalahan = [];
-        $terakhir = $kertas->getHighestDataRow();
+        $ceritaSebelumnya = ['teks' => '', 'gambar' => null];
 
-        for ($baris = TemplateSoal::BARIS_MULAI; $baris <= $terakhir; $baris++) {
-            $isi = self::bacaBaris($kertas, $jenis, $baris);
-
-            if (self::kosongSemua($isi)) {
+        foreach ($bacaan['isi'] as $baris => $isi) {
+            // Contoh yang dibiarkan dilewati, yang ditimpa guru dengan soalnya
+            // sendiri ikut terbaca. Dulu baris contoh tidak pernah dibaca dan
+            // soal pertama guru hilang tanpa tanda.
+            if ((self::kosongSemua($isi) && ! isset($tempelan[$baris])) || in_array($isi['teks'], $contoh, true)) {
                 continue;
             }
+
+            // Pesan yang hanya bisa dibetulkan di berkas Excel. Layar periksa
+            // menghitung ulang kesalahan sendiri, jadi pesan ini dikirim
+            // terpisah supaya tetap menahan Simpan.
+            $pesanBerkas = [];
+            $tempel = self::simpanTempelan($tempelan[$baris] ?? [], $pesanBerkas);
+
+            // Soal berikutnya dari cerita yang sama cukup ditulis SAMA, karena
+            // cerita panjang yang disalin ke tiap soal memakan banyak tempat.
+            // Gambar ceritanya ikut.
+            if (mb_strtoupper($isi['cerita']) === 'SAMA') {
+                if ($ceritaSebelumnya['teks'] === '') {
+                    $pesanBerkas[] = 'CERITA ditulis SAMA tetapi soal sebelumnya tidak punya cerita';
+                }
+
+                $isi['cerita'] = $ceritaSebelumnya['teks'];
+                $tempel['cerita'] ??= $ceritaSebelumnya['gambar'];
+            }
+
+            // Cerita wajib bertulisan, sama dengan formulir tulis soal.
+            if ($tempel['cerita'] !== null && $isi['cerita'] === '') {
+                $pesanBerkas[] = 'gambar di CERITA butuh tulisan ceritanya, misalnya Perhatikan grafik berikut';
+                $tempel['cerita'] = null;
+            }
+
+            $ceritaSebelumnya = ['teks' => $isi['cerita'], 'gambar' => $tempel['cerita']];
 
             $satu = $jenis === 'esai'
                 ? self::susunEsai($isi, $baris)
                 : self::susunPilihanGanda($isi, $baris, $jenis);
 
-            $satu = self::pasangGambar($satu, $isi['gambar'], $gambar);
+            $satu = self::pasangGambar($satu, $isi['gambar'], $gambar, $tempel['soal']);
+            $satu['gambar_cerita'] = $tempel['cerita'];
+            $satu['gambar_cerita_alamat'] = GambarSoal::alamat($tempel['cerita']);
+            $satu['pesan_berkas'] = $pesanBerkas;
+            $satu['kesalahan'] = [...$satu['kesalahan'], ...$pesanBerkas];
 
             foreach ($satu['kesalahan'] as $pesan) {
                 $kesalahan[] = ['baris' => $baris, 'pesan' => $pesan];
@@ -44,33 +110,231 @@ class BacaTemplateSoal
             $soal[] = $satu;
         }
 
-        return ['soal' => $soal, 'kesalahan' => $kesalahan];
+        return ['jenis' => $jenis, 'soal' => $soal, 'kesalahan' => $kesalahan];
     }
 
-    private static function bacaBaris(Worksheet $kertas, string $jenis, int $baris): array
+    // Gambar yang ditempel guru dipasangkan ke soal lewat sel pojok kiri
+    // atasnya, jadi gambar yang menutupi baris lain tetap milik baris tempat
+    // ia ditempel. Gambar "Place in Cell" Excel 365 punya koleksinya sendiri.
+    // Gambar di luar blok soal mana pun diabaikan. Isinya belum dibaca di sini,
+    // supaya gambar di blok yang ternyata kosong tidak ikut tersimpan.
+    private static function tempelan(Worksheet $kertas, array $bacaan): array
     {
-        $ambil = fn (int $kolom) => trim(TeksRumus::dariSel($kertas->getCell([$kolom, $baris])->getValue()));
+        $hasil = [];
 
-        if ($jenis === 'esai') {
-            return [
-                'teks' => $ambil(2),
-                'bobot' => $ambil(3),
-                'gambar' => $ambil(4),
-                'bab' => $ambil(5),
-                'level' => $ambil(6),
-                'cerita' => $ambil(7),
-            ];
+        foreach ([...$kertas->getDrawingCollection(), ...$kertas->getInCellDrawingCollection()] as $satu) {
+            [$kolom, $baris] = Coordinate::indexesFromString($satu->getCoordinates());
+            $tempat = $bacaan['letak'][$baris] ?? null;
+
+            if ($tempat === null) {
+                continue;
+            }
+
+            $cerita = $tempat['bagian'] === 'CERITA' || ($tempat['bagian'] === null && $kolom === $bacaan['kolom_cerita']);
+            $hasil[$tempat['soal']][$cerita ? 'cerita' : 'soal'][] = $satu;
         }
 
+        return $hasil;
+    }
+
+    // Disimpan lewat GambarSoal, jadi gambar dari Excel ikut dikecilkan ke
+    // WebP 800 piksel seperti gambar yang diunggah.
+    private static function simpanTempelan(array $tempat, array &$pesan): array
+    {
+        $hasil = ['soal' => null, 'cerita' => null];
+
+        foreach ($tempat as $jenis => $daftar) {
+            if (count($daftar) > 1) {
+                $pesan[] = $jenis === 'cerita'
+                    ? 'ada lebih dari satu gambar di CERITA, sisakan satu'
+                    : 'ada lebih dari satu gambar di soal ini, sisakan satu';
+
+                continue;
+            }
+
+            $hasil[$jenis] = GambarSoal::simpanIsi(self::isiGambar($daftar[0]));
+
+            if ($hasil[$jenis] === null) {
+                $pesan[] = 'gambar yang ditempel tidak terbaca, simpan sebagai JPG atau PNG lalu tempel lagi';
+            }
+        }
+
+        return $hasil;
+    }
+
+    // Berkas xlsx menyimpan gambar sebagai berkas di dalam zip, berkas xls lama
+    // sebagai gambar GD.
+    private static function isiGambar(BaseDrawing $gambar): string
+    {
+        if ($gambar instanceof MemoryDrawing) {
+            ob_start();
+            imagepng($gambar->getImageResource());
+
+            return ob_get_clean();
+        }
+
+        return rescue(fn () => file_get_contents($gambar->getPath()), '', false);
+    }
+
+    // Dibaca dari nama bagian yang ada di berkas. PG dan PG kompleks
+    // bagiannya sama persis, jadi keduanya dibedakan lewat nama lembar dan
+    // tulisan di atas judul yang ditulis TemplateSoal.
+    private static function jenis(Worksheet $kertas, int $barisJudul, array $nama): ?string
+    {
+        if (in_array('SKOR MAKSIMAL', $nama, true)) {
+            return 'esai';
+        }
+
+        if (! in_array('KUNCI', $nama, true)) {
+            return null;
+        }
+
+        $sebutan = $kertas->getTitle();
+
+        for ($baris = 1; $baris < $barisJudul; $baris++) {
+            $sebutan .= ' '.self::teks($kertas->getCell([1, $baris])->getValue());
+        }
+
+        return str_contains(mb_strtoupper($sebutan), 'KOMPLEKS') ? 'pgk' : 'pg';
+    }
+
+    // Baris judul dicari, bukan dipatok di baris 7, dan kolomnya dikenali lewat
+    // nama, bukan letak. Dulu satu baris yang disisipkan guru di atas membuat
+    // baris contoh terbaca sebagai soal.
+    private static function cariJudul(Worksheet $kertas): ?array
+    {
+        $akhir = Coordinate::columnIndexFromString($kertas->getHighestDataColumn());
+
+        for ($baris = 1; $baris <= 20; $baris++) {
+            $kolom = [];
+
+            for ($nomor = 1; $nomor <= $akhir; $nomor++) {
+                $nama = self::namaBagian($kertas->getCell([$nomor, $baris])->getValue());
+
+                if ($nama !== '') {
+                    $kolom[$nama] ??= $nomor;
+                }
+            }
+
+            if (isset($kolom['SOAL']) || isset($kolom['BAGIAN'], $kolom['ISI'])) {
+                return ['baris' => $baris, 'kolom' => $kolom];
+            }
+        }
+
+        return null;
+    }
+
+    // "GAMBAR (boleh kosong)" dikenali sebagai GAMBAR, dan "PILIHAN A" di
+    // bentuk mendatar sama dengan "A" di bentuk menurun.
+    private static function namaBagian(mixed $nilai): string
+    {
+        $nama = preg_replace(['/\(.*?\)/u', '/\s+/u'], ['', ' '], self::teks($nilai));
+
+        return preg_replace('/^PILIHAN /u', '', mb_strtoupper(trim($nama)));
+    }
+
+    // Sel berisi gambar "Place in Cell" terbaca sebagai objek gambar, bukan
+    // teks. Dulu diubah paksa jadi teks dan guru mendapat halaman galat.
+    // Gambarnya diambil lewat tempelan.
+    private static function teks(mixed $nilai): string
+    {
+        return $nilai instanceof BaseDrawing ? '' : (string) $nilai;
+    }
+
+    // Satu baris satu soal, kolomnya bernama. Gambar di kolom CERITA jadi
+    // gambar cerita, gambar di kolom lain jadi gambar soal baris itu.
+    private static function bacaMendatar(Worksheet $kertas, array $judul): array
+    {
+        $kolom = $judul['kolom'];
+        $isi = [];
+        $letak = [];
+
+        for ($baris = $judul['baris'] + 1; $baris <= $kertas->getHighestDataRow(); $baris++) {
+            $isi[$baris] = self::susunIsi(
+                fn (string $nama) => isset($kolom[$nama]) ? self::sel($kertas, $kolom[$nama], $baris) : '',
+            );
+            $letak[$baris] = ['soal' => $baris, 'bagian' => null];
+        }
+
+        return ['nama' => array_keys($kolom), 'isi' => $isi, 'letak' => $letak, 'kolom_cerita' => $kolom['CERITA'] ?? null];
+    }
+
+    // Satu soal satu blok baris, nama bagiannya di kolom BAGIAN dan isinya di
+    // kolom ISI. Blok baru mulai di CERITA, atau di SOAL kalau blok yang
+    // sedang dibaca sudah punya SOAL, jadi blok tanpa baris CERITA tetap
+    // terpisah. Baris tanpa nama bagian diabaikan. Nomor baris soal adalah
+    // baris SOAL-nya, yang ditunjuk pesan kesalahan.
+    private static function bacaMenurun(Worksheet $kertas, array $judul): array
+    {
+        $nama = [];
+        $blok = [];
+
+        for ($baris = $judul['baris'] + 1; $baris <= $kertas->getHighestDataRow(); $baris++) {
+            $bagian = self::namaBagian($kertas->getCell([$judul['kolom']['BAGIAN'], $baris])->getValue());
+
+            if ($bagian === '') {
+                continue;
+            }
+
+            $nama[$bagian] = true;
+            $terakhir = end($blok);
+
+            if ($terakhir === false || $bagian === 'CERITA' || ($bagian === 'SOAL' && isset($terakhir['isi']['SOAL']))) {
+                $blok[] = ['baris' => $baris, 'isi' => []];
+            }
+
+            $nomor = array_key_last($blok);
+            $blok[$nomor]['isi'][$bagian] = self::sel($kertas, $judul['kolom']['ISI'], $baris);
+            $blok[$nomor]['letak'][$baris] = $bagian;
+
+            if ($bagian === 'SOAL') {
+                $blok[$nomor]['baris'] = $baris;
+            }
+        }
+
+        $isi = [];
+        $letak = [];
+
+        foreach ($blok as $satu) {
+            $isi[$satu['baris']] = self::susunIsi(fn (string $nama) => $satu['isi'][$nama] ?? '');
+
+            foreach ($satu['letak'] as $baris => $bagian) {
+                $letak[$baris] = ['soal' => $satu['baris'], 'bagian' => $bagian];
+            }
+        }
+
+        return ['nama' => array_keys($nama), 'isi' => $isi, 'letak' => $letak, 'kolom_cerita' => null];
+    }
+
+    private static function sel(Worksheet $kertas, int $kolom, int $baris): string
+    {
+        $nilai = $kertas->getCell([$kolom, $baris])->getValue();
+
+        return $nilai instanceof BaseDrawing ? '' : trim(TeksRumus::dariSel($nilai));
+    }
+
+    private static function susunIsi(callable $ambil): array
+    {
         return [
-            'teks' => $ambil(2),
-            'pilihan' => [$ambil(3), $ambil(4), $ambil(5), $ambil(6), $ambil(7)],
-            'kunci' => mb_strtoupper($ambil(8)),
-            'gambar' => $ambil(9),
-            'bab' => $ambil(10),
-            'level' => $ambil(11),
-            'cerita' => $ambil(12),
+            'teks' => $ambil('SOAL'),
+            'pilihan' => array_map($ambil, TemplateSoal::HURUF),
+            'kunci' => mb_strtoupper($ambil('KUNCI')),
+            'bobot' => $ambil('SKOR MAKSIMAL'),
+            'gambar' => $ambil('GAMBAR'),
+            'cerita' => self::rapikanCerita($ambil('CERITA')),
         ];
+    }
+
+    // Cerita yang sama disalin ke tiap soalnya, dan selisih spasi di
+    // salinannya dulu memecahnya jadi dua cerita. Baris baru tetap dijaga.
+    private static function rapikanCerita(string $teks): string
+    {
+        $baris = array_map(
+            fn (string $satu) => trim(preg_replace('/\s+/u', ' ', $satu)),
+            preg_split('/\R/u', $teks),
+        );
+
+        return trim(implode("\n", $baris));
     }
 
     private static function kosongSemua(array $isi): bool
@@ -83,6 +347,8 @@ class BacaTemplateSoal
         return count(array_filter($rata, fn ($nilai) => $nilai !== '')) === 0;
     }
 
+    // Pesan tidak menyebut "kolom", karena di bentuk menurun SOAL dan KUNCI
+    // adalah baris.
     private static function susunPilihanGanda(array $isi, int $baris, string $jenis): array
     {
         $kesalahan = [];
@@ -90,45 +356,55 @@ class BacaTemplateSoal
         $ganda = $jenis === 'pgk';
 
         if ($isi['teks'] === '') {
-            $kesalahan[] = 'kolom SOAL masih kosong';
+            $kesalahan[] = 'SOAL masih kosong';
         }
 
         if (count(array_filter($pilihan, fn ($teks) => $teks !== '')) < 2) {
             $kesalahan[] = 'pilihan jawabannya kurang dari dua';
         }
 
-        $kunci = self::kunci($isi['kunci'], $pilihan, $ganda, $kesalahan);
+        $kunci = self::kunci($isi['kunci'], $pilihan, $ganda);
+
+        if ($kunci['pesan'] !== null) {
+            $kesalahan[] = $kunci['pesan'];
+        }
 
         return [
             'baris' => $baris,
             'jenis' => $jenis,
             'teks' => $isi['teks'],
             'pilihan' => $pilihan,
-            'kunci' => $ganda ? $kunci : ($kunci[0] ?? null),
-            'bobot' => $ganda ? 2 : 1,
-            'bab' => $isi['bab'] ?: null,
-            'level' => self::level($isi['level'], $kesalahan),
+            'kunci' => $ganda ? $kunci['nomor'] : ($kunci['nomor'][0] ?? null),
+            // Layar periksa menghitung ulang kesalahan sendiri, dan tanpa ini
+            // kunci F hanya terbaca "KUNCI masih kosong" padahal sudah diisi.
+            'pesan_kunci' => $kunci['pesan'],
+            // Bobot PG dan PGK dihitung BobotOtomatis saat paket dikunci.
+            'bobot' => null,
             'cerita' => $isi['cerita'] ?: null,
             'kesalahan' => $kesalahan,
         ];
     }
 
     // Pilihan ganda biasa satu huruf, pilihan ganda kompleks beberapa huruf
-    // dipisah koma. Keduanya dibaca jadi daftar nomor pilihan.
-    private static function kunci(string $tulisan, array $pilihan, bool $ganda, array &$kesalahan): array
+    // dipisah koma. Keduanya dibaca jadi daftar nomor pilihan. Spasi, titik
+    // koma, dan titik juga diterima sebagai pemisah, karena guru menulis
+    // "A C" atau "B." tanpa berpikir dua kali.
+    //
+    // Satu huruf yang salah mengosongkan seluruh kunci, bukan dipotong. Dulu
+    // A,C dengan pilihan C kosong terbaca A saja, lolos pemeriksaan layar, dan
+    // soalnya tersimpan dengan satu jawaban benar tanpa guru sadar.
+    private static function kunci(string $tulisan, array $pilihan, bool $ganda): array
     {
-        if ($tulisan === '') {
-            $kesalahan[] = 'kolom KUNCI masih kosong, tandai mana jawaban yang benar';
+        $salah = fn (string $pesan) => ['nomor' => [], 'pesan' => $pesan];
 
-            return [];
+        if ($tulisan === '') {
+            return $salah('KUNCI masih kosong, tandai mana jawaban yang benar');
         }
 
-        $huruf = array_values(array_filter(array_map('trim', explode(',', $tulisan))));
+        $huruf = preg_split('/[\s,;.]+/u', $tulisan, -1, PREG_SPLIT_NO_EMPTY);
 
         if (! $ganda && count($huruf) > 1) {
-            $kesalahan[] = 'kuncinya ditulis '.$tulisan.', pilihan ganda biasa hanya boleh satu huruf';
-
-            return [];
+            return $salah('kuncinya ditulis '.$tulisan.', pilihan ganda biasa hanya boleh satu huruf');
         }
 
         $nomor = [];
@@ -137,21 +413,20 @@ class BacaTemplateSoal
             $temu = array_search($satu, TemplateSoal::HURUF, true);
 
             if ($temu === false) {
-                $kesalahan[] = 'kuncinya ditulis '.$satu.', seharusnya huruf A sampai E';
-
-                continue;
+                return $salah('kuncinya ditulis '.$satu.', seharusnya huruf A sampai E');
             }
 
             if ($pilihan[$temu] === '') {
-                $kesalahan[] = 'kunci jawabannya '.$satu.' tetapi pilihan '.$satu.' kosong';
-
-                continue;
+                return $salah('kunci jawabannya '.$satu.' tetapi pilihan '.$satu.' kosong');
             }
 
             $nomor[] = $temu;
         }
 
-        return $nomor;
+        $nomor = array_unique($nomor);
+        sort($nomor);
+
+        return ['nomor' => $nomor, 'pesan' => null];
     }
 
     private static function susunEsai(array $isi, int $baris): array
@@ -160,11 +435,11 @@ class BacaTemplateSoal
         $bobot = $isi['bobot'];
 
         if ($isi['teks'] === '') {
-            $kesalahan[] = 'kolom SOAL masih kosong';
+            $kesalahan[] = 'SOAL masih kosong';
         }
 
         if ($bobot === '') {
-            $kesalahan[] = 'kolom SKOR MAKSIMAL masih kosong';
+            $kesalahan[] = 'SKOR MAKSIMAL masih kosong';
         } elseif (! ctype_digit($bobot) || (int) $bobot < 1 || (int) $bobot > 100) {
             $kesalahan[] = 'skor maksimalnya ditulis '.$bobot.', seharusnya angka 1 sampai 100';
         }
@@ -176,37 +451,20 @@ class BacaTemplateSoal
             'pilihan' => ['', '', '', '', ''],
             'kunci' => null,
             'bobot' => ctype_digit($bobot) ? (int) $bobot : null,
-            'bab' => $isi['bab'] ?: null,
-            'level' => self::level($isi['level'], $kesalahan),
             'cerita' => $isi['cerita'] ?: null,
             'kesalahan' => $kesalahan,
         ];
     }
 
-    private static function level(string $tulisan, array &$kesalahan): ?string
+    // Gambar yang ditempel di Excel menang atas nama berkas di GAMBAR, jadi
+    // nama berkasnya tidak dicari lagi.
+    private static function pasangGambar(array $satu, string $disebut, array $gambar, ?string $tempel): array
     {
-        if ($tulisan === '') {
-            return null;
-        }
+        $satu['gambar'] = $tempel;
+        $satu['gambar_alamat'] = GambarSoal::alamat($tempel);
+        $satu['nama_gambar'] = $tempel === null && $disebut !== '' ? $disebut : null;
 
-        $temu = array_search(mb_strtolower($tulisan), array_map('mb_strtolower', TemplateSoal::LEVEL), true);
-
-        if ($temu === false) {
-            $kesalahan[] = 'levelnya ditulis '.$tulisan.', seharusnya Pengetahuan, Aplikasi, atau Penalaran';
-
-            return null;
-        }
-
-        return $temu;
-    }
-
-    private static function pasangGambar(array $satu, string $disebut, array $gambar): array
-    {
-        $satu['gambar'] = null;
-        $satu['gambar_alamat'] = null;
-        $satu['nama_gambar'] = $disebut ?: null;
-
-        if ($disebut === '') {
+        if ($satu['nama_gambar'] === null) {
             return $satu;
         }
 

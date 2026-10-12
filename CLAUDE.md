@@ -685,7 +685,9 @@ melewati batas unggah PHP 2 MB dan dibuang sebelum aplikasi sempat
 melihatnya. Hasilnya WebP selebar 800 piksel dengan nama berkas asli, karena
 impor Excel mencocokkan kolom GAMBAR lewat nama. Jangan mengganti namanya.
 Ketiga pintu gambar (tulis soal, soal cerita, unggah template) wajib lewat
-sana. Folder `public/storage` dibuat lewat PowerShell seperti di `README.md`,
+sana. Pintu keempat sejak 12 Oktober 2026, gambar yang ditempel langsung di
+template Excel, tidak lewat browser dan dikecilkan server lewat
+`GambarSoal::simpanIsi`. Folder `public/storage` dibuat lewat PowerShell seperti di `README.md`,
 bukan `artisan storage:link` yang di Windows mengaku berhasil padahal gagal.
 
 Satu utang kecil yang tercatat: gambar yang sudah diunggah tetapi pratinjau
@@ -1067,8 +1069,9 @@ tombol Tambah soal di judul cerita pada daftar soal, yang memanggil
 tetap.
 
 Template Excel punya kolom CERITA paling kanan. Baris yang ceritanya sama
-persis jadi satu cerita di `ImporSoalController::simpan`. Kolomnya sengaja
-paling kanan supaya berkas lama yang sudah diisi tetap terbaca.
+persis jadi satu cerita di `ImporSoalController::simpan`. Sejak 12 Oktober
+2026 kolom dikenali lewat namanya, jadi letaknya tidak lagi penting, lihat
+bagian 12 Oktober tentang impor soal di bawah.
 
 Tiga aturan yang dijaga tes di `tests/Feature/Api/SoalCeritaTest.php`:
 
@@ -1101,7 +1104,7 @@ kelas, asal satu jenjang." terlalu gamblang dan lebay:
 | Menjelaskan yang sudah terlihat dari judul, tombol, atau label | Dibuang, termasuk subjudul halaman dan isi keadaan kosong yang tombolnya sudah jelas |
 | Contoh isian | `placeholder` berupa contohnya saja, misalnya MTK |
 | Boleh dikosongkan | `placeholder` Tidak wajib |
-| Batas panjang kata sandi | `placeholder` Minimal 8 huruf |
+| Batas panjang username dan kata sandi | `placeholder` dari `resources/js/batasAkun.js`, misalnya 8 sampai 20 huruf |
 | Data yang ditulis sebagai kalimat | Kotak berlabel (`dl`), misalnya ketentuan di Paket baru |
 | Aturan pilihan seperti satu jenjang | Tanda visual, misalnya jenjang lain memudar |
 
@@ -1151,8 +1154,9 @@ dan keluarkan berupa ikon, masing masing dengan `aria-label` dan `title`.
 **Yang belum dikerjakan dan perlu keputusan:**
 
 1. **Bab, level kognitif, dan tingkat.** Sudah tidak ditanyakan lagi di layar
-   manapun, tetapi kolomnya masih ada di tabel `soal` dan masih ikut terbaca
-   dari template Excel. Pembersihan kolom dan template belum dikerjakan.
+   manapun, dan sejak 12 Oktober 2026 juga tidak di template Excel. Kolomnya
+   masih ada di tabel `soal` dan selalu kosong untuk soal baru. Pembersihan
+   kolom tabel belum dikerjakan.
    `AnalisisButir::perBab` sudah dihapus 11 Oktober 2026 bersama Rekap per
    bab. Jenjang sekarang dibaca dari `paket_ujian.tingkat`, jadi
    `soal.tingkat` tetap tidak dipakai.
@@ -1618,14 +1622,17 @@ Hal lain yang gampang rusak:
 5. **Indeks `peserta_siswa`.** Setiap kiriman jawaban mencari kepesertaan
    lewat `siswa_id`, dan tanpa indeks ini tabelnya dibaca utuh.
 6. **Semua pintu gambar memakai `GambarSoal::ATURAN`,** yaitu tulis soal,
-   soal cerita, unggah impor, dan logo. Nama gambar yang dikirim balik dari
+   soal cerita, unggah impor, dan logo. Gambar yang ditempel di template
+   Excel tidak lewat aturan unggah, jadi `GambarSoal::simpanIsi` memeriksa
+   sisinya sendiri sebelum dibuka GD. Nama gambar yang dikirim balik dari
    layar pratinjau impor diperiksa `GambarSoal::sah`. Gambar pipih dijaga
    supaya tingginya tidak jatuh ke nol saat dikecilkan.
 7. **Teks diawali tanda sama dengan ditulis sebagai teks** di
    `EksporSekolah` dan `RekapNilaiExcel`, kalau tidak Excel menjalankannya
    sebagai rumus.
 8. **`DatabaseSeeder` menolak jalan di produksi.** Superadmin pertama di
-   server dibuat lewat `php artisan ujian:buat-superadmin`, minimal 12 huruf.
+   server dibuat lewat `php artisan ujian:buat-superadmin`. Sejak 12 Oktober
+   2026 batasnya sama dengan akun lain, kata sandi 8 sampai 20 huruf.
 9. **Tajuk keamanan di `TajukKeamanan`,** dipasang untuk semua balasan. CSP
    penuh untuk skrip belum, karena butuh nonce Vite. HSTS hanya lewat HTTPS
    supaya laptop tetap bisa memakai HTTP.
@@ -1716,6 +1723,9 @@ sejak 5 Oktober 2026, dan sejak 10 Oktober 2026 paket belum bisa dibuat
 tanpa target soal, lihat bagian 10 Oktober di bawah. `paket_ujian.durasi_menit`
 tetap boleh NULL dan mengunci menolak paket tanpa durasi. Target soal per
 paket juga tetap boleh dikosongkan operator lewat `AturanPaket.vue`.
+Nama paket terisi sendiri berbentuk "UTS - Matematika - Kelas X" sejak 12
+Oktober 2026, atas permintaan pemilik produk. Bagian kelasnya jenjang, bukan
+daftar nama kelas, supaya tetap pendek walaupun kelasnya banyak.
 
 **Hak guru lewat pembuat paket, bukan mapel.** Trait `MengampuMapel` diganti
 `Guru\MemilikiPaket`, yang memeriksa `paket.dibuat_oleh`. Guru lain bermapel
@@ -3208,3 +3218,158 @@ yang diturunkan 300 piksel seperti papan ketik, bilah alamat 56 piksel, dan HP
 diputar. Koreksi esai, Ambil dari bank, dan pratinjau impor belum dilihat
 dengan data sungguhan, tetapi ketiganya memakai celah `kaki` yang sama dengan
 bilah Kirim yang sudah diperiksa. Tesnya di `BerandaTest`.
+
+## Perubahan 12 Oktober 2026: impor soal dan template Excel dirapikan
+
+Pemilik produk minta alur impor soal diperiksa dan template dibuat bersih.
+Pemeriksaannya menemukan bug yang diam diam merusak soal. Pemilik produk
+memilih MATERI dan LEVEL dibuang dari template, dan jenis soal dibaca dari
+berkas, bukan dipilih guru. PRD bagian 15 sudah diperbarui. Tidak ada
+migrasi.
+
+**Sore harinya template diubah jadi bentuk menurun seperti Word,** atas
+permintaan pemilik produk supaya guru hanya fokus mengetik soal. Lembar
+berkolom `NO | BAGIAN | ISI`, satu soal satu blok baris dengan urutan
+`CERITA, SOAL, GAMBAR, A..E, KUNCI` (esai `CERITA, SOAL, GAMBAR, SKOR
+MAKSIMAL`), satu blok contoh lalu 100 blok kosong bernomor. Pemilik produk
+memilih kolom NO tetap ada, kolom NO dan BAGIAN dikunci, dan cerita
+berikutnya cukup ditulis `SAMA`. Bentuk mendatar satu baris satu soal yang
+dipakai pagi hari ditawarkan dan tidak dipilih, tetapi pembacanya tetap ada
+untuk berkas lama. Halaman unggah berisi tiga tombol unduh lalu satu pilih
+berkas.
+
+Hal yang gampang rusak:
+
+1. **Dua bentuk dibaca satu pintu.** `BacaTemplateSoal::cariJudul` mencari
+   baris yang punya SOAL (mendatar) atau BAGIAN dan ISI (menurun) di 20 baris
+   pertama. `bacaMendatar` dan `bacaMenurun` sama sama menghasilkan isian
+   lewat `susunIsi`, jadi pemeriksaan kunci, gambar, dan cerita hanya ditulis
+   sekali. Nama dirapikan `namaBagian`, jadi `PILIHAN A` dan `A` sama. Jangan
+   kembali membaca menurut letak.
+2. **Awal blok menurun:** baris CERITA, atau SOAL kalau blok yang sedang
+   dibaca sudah punya SOAL. Baris tanpa nama bagian diabaikan. Nomor baris
+   soal yang ditunjuk pesan kesalahan adalah baris SOAL-nya.
+3. **Kolom NO dan BAGIAN dikunci lewat proteksi lembar tanpa kata sandi.**
+   `setFormatCells/Rows/Columns(false)` wajib tetap ada, kalau tidak guru tidak
+   bisa memformat pangkat atau menaikkan tinggi baris. Blok contoh ikut
+   terkunci supaya tidak ditimpa. Sudah dicoba lewat Excel: kolom BAGIAN dan
+   blok contoh menolak diketik, kolom ISI menerima.
+4. **`SAMA` di CERITA** diganti cerita soal sebelumnya di `jalankan`.
+   Kalau soal sebelumnya tanpa cerita, pesannya dikirim sebagai
+   `pesan_cerita`, yang ikut menahan Simpan di layar periksa karena cerita
+   tidak bisa diperbaiki di sana.
+5. **`TemplateSoal::barisBlok`** satu satunya hitungan letak blok, dipakai
+   template dan tes. Template PG dibuat sekitar 0,7 detik dan berukuran
+   sekitar 19 KB.
+6. **Jenis dibaca dari berkas.** SKOR MAKSIMAL berarti esai, KUNCI berarti
+   PG, dan PGK kalau nama lembar atau baris di atas judul menyebut KOMPLEKS.
+   Di bentuk menurun nama itu dibaca dari kolom BAGIAN. Karena itu nama lembar
+   di `TemplateSoal::buat` jangan diganti. Berkas tanpa keduanya ditolak di
+   `berkas`. Dulu berkas PG yang dikirim sebagai PGK tersimpan diam diam
+   sebagai PGK.
+7. **Kunci utuh atau kosong.** Satu huruf yang salah atau menunjuk pilihan
+   kosong mengosongkan seluruh kunci, dan pesannya dikirim sebagai
+   `pesan_kunci`. Dulu `A,C` dengan C kosong terbaca A saja, layar periksa
+   yang menghitung ulang sendiri menganggapnya sah, dan soal tersimpan dengan
+   satu kunci. Pemisah koma, spasi, titik koma, dan titik diterima.
+8. **Kolom ISI berformat teks,** kecuali sel SKOR MAKSIMAL yang dijaga
+   aturan bilangan bulat. Sudah dicoba lewat Excel sungguhan: `1/2` di sel
+   General jadi 46024, di template tetap `1/2`.
+9. **Contoh dilewati lewat teks SOAL-nya,** yang sama persis dengan
+   `TemplateSoal::CONTOH`. Contoh di berkas mendatar yang ditimpa guru ikut
+   terbaca. Kalau teks SOAL contoh diubah, contoh di berkas lama ikut terbaca
+   sebagai soal yang bisa dibuang guru di layar periksa.
+10. **Bobot PG dan PGK tidak dibaca dari layar periksa.** `simpan` memilih
+    isian satu per satu, bukan meneruskan kiriman utuh, jadi `bab`, `level`,
+    dan `tingkat` kiriman layar diabaikan. Skor esai tetap diperiksa
+    `ValidasiSoalImpor`.
+11. **Gambar cocok tanpa akhiran,** karena Windows menyembunyikannya. Nama
+    lengkap tetap didahulukan.
+12. **Cerita dirapikan spasinya** di `rapikanCerita` sebelum dibandingkan,
+    baris baru tetap dijaga.
+
+**Malamnya gambar boleh ditempel langsung di Excel,** atas pertanyaan
+pemilik produk. Pemilik produk memilih batas berkas template naik dari 2 MB ke
+10 MB, dan gambar di baris CERITA jadi gambar cerita. Cara lama, nama berkas
+di GAMBAR lalu unggah gambar, tetap jalan. PRD 7.2 dan bagian 15 sudah
+diperbarui. Hal yang gampang rusak:
+
+13. **Gambar dipasangkan lewat sel pojok kiri atasnya** di
+    `BacaTemplateSoal::tempelan`, memakai `letak` yang disusun kedua
+    pembaca. Gambar melayang (`getDrawingCollection`) dan "Place in Cell"
+    Excel 365 (`getInCellDrawingCollection`) sama sama dibaca. Gambar di
+    luar blok soal diabaikan, dan isinya baru dibaca untuk soal yang memang
+    terbaca supaya blok kosong tidak meninggalkan berkas.
+14. **Sel "Place in Cell" berisi objek gambar, bukan teks.** `sel` dan `teks`
+    mengembalikan teks kosong untuknya. Dulu objek itu diubah paksa jadi teks
+    dan guru mendapat halaman galat.
+15. **Excel menyimpan gambar tempelan sebagai PNG berpalet warna,** dan
+    `imagewebp` menolaknya. `GambarSoal::simpanIsi` memanggil
+    `imagepalettetotruecolor` dulu. Ketahuan saat mencoba tempel lewat Excel
+    sungguhan, dan juga menolong unggahan GIF kecil.
+16. **`pesan_berkas`** berisi kesalahan yang hanya bisa dibetulkan di Excel:
+    `SAMA` tanpa cerita sebelumnya, dua gambar di satu soal atau di CERITA,
+    gambar yang tidak terbaca, dan gambar di CERITA tanpa tulisan cerita.
+    Layar periksa menampilkannya apa adanya dan menahan Simpan.
+17. **Lembar yang dikunci wajib `setObjects(false)`,** kalau tidak gambar
+    tidak bisa ditempel. Sudah dicoba lewat Excel: tempel dari papan klip ke
+    lembar yang dikunci berhasil dan pojok kiri atasnya tepat di sel yang
+    dipilih.
+18. **Batas 10 MB ada di tiga tempat:** `max:10240` di `ImporSoalController`,
+    `upload_max_filesize` dan `post_max_size` di `deploy/siapkan-server.sh`,
+    dan `client_max_body_size` di `deploy/nginx.conf`. Server yang sudah
+    terpasang dan laptop ini diubah sendiri, langkahnya di `README.md`.
+
+Yang sengaja belum dibuat: berkas Excel berkata sandi atau rusak yang lolos
+aturan `mimes` masih berakhir di halaman galat, karena tidak ada contoh untuk
+mengujinya. "Place in Cell" belum dicoba di Excel sungguhan, karena Excel di
+laptop ini versi 2016 yang belum mengenalnya. Bentuk berkasnya diuji lewat
+PhpSpreadsheet.
+
+Tesnya di `tests/Feature/Guru/ImporSoalTest.php` dan `GambarSoalTest`.
+
+## Perubahan 12 Oktober 2026: batas panjang username dan kata sandi
+
+**Username 4 sampai 12 huruf, kata sandi 8 sampai 20 huruf,** satu aturan
+untuk semua akun dan semua layar, pilihan pemilik produk. Dulu layar masuk
+hanya membatasi username 50 huruf, formulir akun hanya minimal 8 untuk kata
+sandi, dan superadmin minimal 12. PRD bagian 7.1 sudah diperbarui. Tidak ada
+migrasi.
+
+Pertanyaan pertama yang menyodorkan tiga pasang angka beserta risikonya
+membuat pemilik produk bingung. Yang berhasil: contoh kartu ujian Siti,
+username hkrt48297 (9 huruf) dan kata sandi k7m2pq9x (8 huruf), lalu dua
+pilihan saja.
+
+Hal yang gampang rusak:
+
+1. **Angkanya kembar di dua tempat:** `App\Support\BatasAkun` untuk server
+   dan `resources/js/batasAkun.js` untuk `maxlength` dan `placeholder`.
+   Kalau satu diubah, ubah yang lain. `BatasAkunTest` menjaga username dan
+   kata sandi buatan `KataSandiKartu` tetap masuk batas.
+2. **Pintunya enam,** semuanya memakai `BatasAkun::username()`,
+   `kataSandi()`, dan `pesan()`: `LoginController::store`,
+   `Guru\AkunController::kataSandi`, `Operator\StafController` (buat, ubah,
+   kata sandi baru), `Superadmin\SekolahController` (sekolah baru, operator
+   baru, kata sandi operator), dan perintah `ujian:buat-superadmin`. Pintu
+   baru yang menerima username atau kata sandi ketikan wajib ikut, dan
+   ditambahkan ke `BatasAkunTest`.
+3. **Di layar hanya `maxlength`, bukan `minlength`.** `minlength` ditolak
+   browser lewat kotak bawaannya sendiri, padahal aplikasi ini tidak memakai
+   kotak bawaan browser. Yang terlalu pendek ditolak server dengan pesan
+   Indonesia.
+4. **Tombol Ganti kata sandi operator di rinci sekolah superadmin mati
+   selama kurang dari 8 huruf,** karena baris itu tidak menampilkan pesan
+   salah dari server.
+5. **Kata sandi lama di Akun saya guru tidak dibatasi server,** karena yang
+   diperiksa hanya cocok atau tidak. Kotaknya tetap `maxlength` 20, sama
+   dengan layar masuk.
+6. **Akun lama di luar batas tidak bisa masuk** sampai diganti. Di database
+   dev semua username sudah masuk batas. Kata sandi lama tidak bisa
+   diperiksa karena hanya tersimpan sebagai hash, jadi operator yang lama
+   memakai kata sandi lebih dari 20 huruf perlu diganti kata sandinya oleh
+   superadmin. Akun pengawas dari link (username 21 huruf) dibiarkan, karena
+   dibuat sistem dan tidak pernah diketik. Akun guru uji beban berganti nama
+   jadi `gurubeban1` dan seterusnya.
+
+Tesnya di `tests/Feature/BatasAkunTest.php` dan `BuatSuperadminTest`.

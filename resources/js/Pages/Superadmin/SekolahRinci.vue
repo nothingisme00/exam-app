@@ -1,6 +1,7 @@
 <script setup>
 import { Link, router, useForm } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
+import { KATA_SANDI, USERNAME } from '../../batasAkun.js'
 import Ikon from '../../Komponen/Ikon.vue'
 import Isian from '../../Komponen/Isian.vue'
 import Lencana from '../../Komponen/Lencana.vue'
@@ -300,11 +301,26 @@ async function hapusSekolah() {
                 </Isian>
 
                 <Isian v-slot="{ id }" label="Nama pengguna" :kesalahan="akun.errors.identitas">
-                    <input :id="id" v-model="akun.identitas" type="text" autocapitalize="off" class="isian mt-2">
+                    <input
+                        :id="id"
+                        v-model="akun.identitas"
+                        type="text"
+                        :maxlength="USERNAME.max"
+                        autocapitalize="off"
+                        :placeholder="USERNAME.petunjuk"
+                        class="isian mt-2"
+                    >
                 </Isian>
 
                 <Isian v-slot="{ id }" label="Kata sandi" :kesalahan="akun.errors.kata_sandi">
-                    <input :id="id" v-model="akun.kata_sandi" type="text" class="isian mt-2">
+                    <input
+                        :id="id"
+                        v-model="akun.kata_sandi"
+                        type="text"
+                        :maxlength="KATA_SANDI.max"
+                        :placeholder="KATA_SANDI.petunjuk"
+                        class="isian mt-2"
+                    >
                 </Isian>
 
                 <div class="flex gap-3">
@@ -338,13 +354,23 @@ async function hapusSekolah() {
                     <div class="mt-3 sm:flex sm:items-end sm:gap-3">
                         <div class="grow">
                             <Isian v-slot="{ id }" label="Kata sandi baru">
-                                <input :id="id" v-model="sandi[satu.id]" type="text" class="isian mt-2">
+                                <input
+                                    :id="id"
+                                    v-model="sandi[satu.id]"
+                                    type="text"
+                                    :maxlength="KATA_SANDI.max"
+                                    :placeholder="KATA_SANDI.petunjuk"
+                                    class="isian mt-2"
+                                >
                             </Isian>
                         </div>
 
+                        <!-- Mati selama terlalu pendek, karena baris ini tidak
+                             menampilkan pesan salah dari server. -->
                         <button
                             type="button"
                             class="tombol tombol-sekunder tombol-kecil mt-3 sm:mt-0"
+                            :disabled="(sandi[satu.id] ?? '').length < KATA_SANDI.min"
                             @click="gantiSandi(satu)"
                         >
                             Ganti

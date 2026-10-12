@@ -77,7 +77,7 @@ class UjiBebanSeeder extends Seeder
             'sekolah_id' => $sekolah->id,
             'peran' => Peran::Guru,
             'nama' => 'Guru Uji Beban',
-            'identitas' => 'guru-beban-'.$nomor,
+            'identitas' => 'gurubeban'.$nomor,
             'kata_sandi' => $hash,
         ]);
 

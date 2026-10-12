@@ -1,5 +1,6 @@
 <script setup>
 import { Link, router, useForm } from '@inertiajs/vue3'
+import { KATA_SANDI, USERNAME } from '../../batasAkun.js'
 import Isian from '../../Komponen/Isian.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { tanya } from '../../tanya.js'
@@ -59,7 +60,9 @@ async function sandiGuruBaru() {
                         :id="id"
                         v-model="akun.identitas"
                         type="text"
+                        :maxlength="USERNAME.max"
                         autocapitalize="off"
+                        :placeholder="USERNAME.petunjuk"
                         class="isian mt-2"
                         :class="{ 'isian-salah': salah }"
                     >
@@ -118,8 +121,9 @@ async function sandiGuruBaru() {
                     :id="id"
                     v-model="sandi.kata_sandi"
                     type="text"
+                    :maxlength="KATA_SANDI.max"
                     autocapitalize="off"
-                    placeholder="Minimal 8 huruf"
+                    :placeholder="KATA_SANDI.petunjuk"
                     class="isian mt-2"
                     :class="{ 'isian-salah': salah }"
                 >

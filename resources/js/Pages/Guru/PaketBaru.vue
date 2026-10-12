@@ -48,13 +48,14 @@ function pilihSemua(satu) {
     isian.kelas_ids = satu.kelas.map((kelas) => kelas.id)
 }
 
-// Nama paket terisi sendiri dari jenis, mapel, dan jenjang. Begitu guru
-// mengubahnya sendiri, isian otomatis berhenti.
+// Nama paket terisi sendiri dari jenis, mapel, dan jenjang, misalnya
+// "UTS - Matematika - Kelas X". Begitu guru mengubahnya sendiri, isian
+// otomatis berhenti.
 const namaUsulan = computed(() => [
     sebutUjian(isian.jenis_ujian),
     props.mapel.find((satu) => satu.id === isian.mapel_id)?.nama,
     tingkatTerpilih.value?.nama,
-].filter(Boolean).join(' '))
+].filter(Boolean).join(' - '))
 const namaDiubah = ref(false)
 
 isian.nama = namaUsulan.value

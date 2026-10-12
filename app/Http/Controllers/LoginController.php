@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\Peran;
 use App\Models\Pengguna;
 use App\Models\Sekolah;
+use App\Support\BatasAkun;
 use App\Support\TampilanSekolah;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -53,10 +54,10 @@ class LoginController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $isian = $request->validate([
-            'identitas' => ['required', 'string', 'max:50'],
-            'kata_sandi' => ['required', 'string'],
+            'identitas' => ['required', ...BatasAkun::username()],
+            'kata_sandi' => ['required', ...BatasAkun::kataSandi()],
             'sekolah_id' => ['nullable', 'integer'],
-        ], [], [
+        ], BatasAkun::pesan('identitas', 'kata_sandi'), [
             'identitas' => 'username',
             'kata_sandi' => 'kata sandi',
         ]);

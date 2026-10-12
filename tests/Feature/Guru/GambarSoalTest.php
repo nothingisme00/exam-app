@@ -168,6 +168,34 @@ class GambarSoalTest extends TestCase
         $this->assertFalse(GambarSoal::sah('logo/01JBQF8X2N4VQ7K3RMWZH5PTCD.webp'));
     }
 
+    // Gambar yang ditempel di template Excel tidak lewat aturan unggah, jadi
+    // yang tidak terbaca atau terlalu besar ditolak di sini, bukan melempar
+    // galat. Word kadang ikut menyalin gambar sebagai EMF.
+    public function test_gambar_dari_excel_yang_tidak_terbaca_atau_terlalu_besar_ditolak(): void
+    {
+        $this->assertNull(GambarSoal::simpanIsi("\x01\x00\x00\x00 EMF bukan gambar web"));
+        $this->assertNull(GambarSoal::simpanIsi(file_get_contents($this->berkasTetap('pipih.png', 6000)->getRealPath())));
+
+        $nama = GambarSoal::simpanIsi(file_get_contents($this->berkasTetap('grafik.png')->getRealPath()));
+
+        $this->assertTrue(GambarSoal::sah($nama));
+    }
+
+    // Excel menyimpan gambar yang ditempel sebagai PNG berpalet warna, dan
+    // imagewebp menolak gambar berpalet. Ketahuan saat mencoba tempel gambar
+    // lewat Excel sungguhan, 12 Oktober 2026.
+    public function test_gambar_berpalet_warna_tetap_tersimpan(): void
+    {
+        $gambar = imagecreate(300, 200);
+        imagecolorallocate($gambar, 30, 90, 200);
+
+        ob_start();
+        imagepng($gambar);
+        $isi = ob_get_clean();
+
+        $this->assertTrue(GambarSoal::sah(GambarSoal::simpanIsi($isi)));
+    }
+
     // Dibuat sendiri dengan GD supaya isinya sama persis di dua unggahan, tidak
     // bergantung pada cara Laravel mengarang gambar palsu.
     private function berkasTetap(string $nama, int $lebar = 400): UploadedFile

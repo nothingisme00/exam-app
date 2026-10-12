@@ -13,6 +13,11 @@ use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\RichText\RichText;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
+use PhpOffice\PhpSpreadsheet\Style\Protection;
+use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\Concerns\MembuatBankSoal;
 use Tests\TestCase;
@@ -45,16 +50,54 @@ class ImporSoalTest extends TestCase
         );
     }
 
+    // Bentuk menurun seperti soal di Word sejak sore 12 Oktober 2026: satu
+    // soal satu blok, nomor dan nama bagian sudah tertulis dan dikunci, guru
+    // hanya mengetik di kolom ISI. ISI berformat teks, karena sel General
+    // membuat 1/2 jadi tanggal dan 50% jadi 0,5.
+    public function test_template_berbentuk_menurun_dan_hanya_kolom_isi_yang_bisa_diketik(): void
+    {
+        $kertas = TemplateSoal::buat('pg')->getActiveSheet();
+        $awal = TemplateSoal::barisBlok('pg', 1);
+
+        $this->assertSame(['NO', 'BAGIAN', 'ISI'], $kertas->rangeToArray('A'.TemplateSoal::BARIS_JUDUL.':C'.TemplateSoal::BARIS_JUDUL)[0]);
+        $this->assertSame(
+            ['CERITA', 'SOAL', 'GAMBAR', 'A', 'B', 'C', 'D', 'E', 'KUNCI'],
+            array_column($kertas->rangeToArray('B'.$awal.':B'.($awal + 8)), 0),
+        );
+        $this->assertEquals(1, $kertas->getCell('A'.$awal)->getValue());
+        $this->assertEquals(TemplateSoal::JUMLAH_BLOK, $kertas->getCell('A'.TemplateSoal::barisBlok('pg', TemplateSoal::JUMLAH_BLOK))->getValue());
+
+        $this->assertTrue($kertas->getProtection()->getSheet(), 'Lembar dikunci.');
+        $this->assertFalse($kertas->getProtection()->getObjects(), 'Gambar tetap boleh ditempel.');
+        $this->assertSame(Protection::PROTECTION_UNPROTECTED, $kertas->getStyle('C'.($awal + 1))->getProtection()->getLocked());
+        $this->assertNotSame(Protection::PROTECTION_UNPROTECTED, $kertas->getStyle('B'.($awal + 1))->getProtection()->getLocked());
+        $this->assertNotSame(
+            Protection::PROTECTION_UNPROTECTED,
+            $kertas->getStyle('C'.(TemplateSoal::BARIS_CONTOH + 1))->getProtection()->getLocked(),
+            'Blok contoh ikut terkunci.',
+        );
+        $this->assertSame(NumberFormat::FORMAT_TEXT, $kertas->getStyle('C'.($awal + 3))->getNumberFormat()->getFormatCode());
+
+        $esai = TemplateSoal::buat('esai')->getActiveSheet();
+        $skor = TemplateSoal::barisBlok('esai', 1) + 3;
+
+        $this->assertSame('SKOR MAKSIMAL', $esai->getCell('B'.$skor)->getValue());
+        $this->assertNotSame(
+            NumberFormat::FORMAT_TEXT,
+            $esai->getStyle('C'.$skor)->getNumberFormat()->getFormatCode(),
+            'SKOR MAKSIMAL tetap angka supaya aturan bilangan bulatnya jalan.',
+        );
+    }
+
     public function test_template_yang_terisi_terbaca_jadi_pratinjau(): void
     {
         $berkas = $this->templateTerisi('pg', [
-            ['1', 'Berapa hasil 7 dikali 8?', '54', '56', '63', '48', '', 'B', '', 'Perkalian', 'Pengetahuan'],
-            ['2', 'Berapa hasil 9 dikali 9?', '81', '18', '72', '99', '', 'A', '', 'Perkalian', 'Aplikasi'],
+            ['1', 'Berapa hasil 7 dikali 8?', '54', '56', '63', '48', '', 'B'],
+            ['2', 'Berapa hasil 9 dikali 9?', '81', '18', '72', '99', '', 'A'],
         ]);
 
         $this->actingAs($this->guru)
             ->post('/guru/paket/'.$this->paket->id.'/unggah', [
-                'jenis' => 'pg',
                 'berkas' => $berkas,
             ])
             ->assertInertia(
@@ -64,24 +107,161 @@ class ImporSoalTest extends TestCase
                     ->has('kesalahan', 0)
                     ->where('soal.0.teks', 'Berapa hasil 7 dikali 8?')
                     ->where('soal.0.kunci', 1)
-                    ->where('soal.0.bab', 'Perkalian')
+                    // Bobot PG dihitung saat paket dikunci, bukan ditulis guru.
+                    ->where('soal.0.bobot', null)
                     ->where('soal.1.kunci', 0)
             );
 
         $this->assertSame(0, Soal::count(), 'Impor tidak boleh menyimpan sebelum guru menekan simpan.');
     }
 
+    // Bentuk menurun seperti menulis soal di Word, sejak sore 12 Oktober 2026.
+    // Satu soal satu blok baris, dan blok yang ISI-nya kosong dilewati.
+    public function test_soal_berbentuk_menurun_terbaca(): void
+    {
+        $lembar = new Spreadsheet;
+        $kertas = $lembar->getActiveSheet();
+        $kertas->setTitle('Soal Pilihan Ganda');
+        $kertas->fromArray([
+            ['NO', 'BAGIAN', 'ISI'],
+            ['1', 'CERITA', ''],
+            ['', 'SOAL', 'Berapa hasil 7 dikali 8?'],
+            ['', 'GAMBAR', ''],
+            ['', 'A', '54'],
+            ['', 'B', '56'],
+            ['', 'C', '63'],
+            ['', 'D', ''],
+            ['', 'E', ''],
+            ['', 'KUNCI', 'B'],
+            ['2', 'CERITA', ''],
+            ['', 'SOAL', ''],
+            ['', 'GAMBAR', ''],
+            ['', 'A', ''],
+            ['', 'B', ''],
+            ['', 'KUNCI', ''],
+        ], null, 'A7');
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $this->simpanBerkas($lembar)])
+            ->assertSessionHasNoErrors()
+            ->assertInertia(
+                fn (AssertableInertia $halaman) => $halaman
+                    ->where('jenis', 'pg')
+                    ->has('soal', 1)
+                    ->has('kesalahan', 0)
+                    ->where('soal.0.baris', 9)
+                    ->where('soal.0.teks', 'Berapa hasil 7 dikali 8?')
+                    ->where('soal.0.pilihan', ['54', '56', '63', '', ''])
+                    ->where('soal.0.kunci', 1)
+            );
+    }
+
+    // Dulu guru memilih jenis soal sebelum mengunggah, dan berkas PG biasa yang
+    // dibaca sebagai PG kompleks tersimpan diam diam sebagai PG kompleks.
+    // Sekarang jenisnya dibaca dari berkas, apapun yang dikirim layar.
+    public function test_jenis_soal_dibaca_dari_berkasnya(): void
+    {
+        $berkas = $this->templateTerisi('pg', [
+            ['1', 'Ibu kota Jawa Barat adalah', 'Bandung', 'Bogor', '', '', '', 'A'],
+        ]);
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['jenis' => 'pgk', 'berkas' => $berkas])
+            ->assertInertia(
+                fn (AssertableInertia $halaman) => $halaman
+                    ->where('jenis', 'pg')
+                    ->where('soal.0.jenis', 'pg')
+                    ->where('soal.0.kunci', 0)
+            );
+    }
+
+    public function test_berkas_yang_bukan_template_soal_ditolak(): void
+    {
+        $lembar = new Spreadsheet;
+        $lembar->getActiveSheet()->fromArray([['NO', 'NISN', 'NAMA'], ['1', '0051234567', 'Siti Rahma']]);
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $this->simpanBerkas($lembar)])
+            ->assertSessionHasErrors('berkas');
+    }
+
+    // Berkas yang diunduh sebelum 12 Oktober 2026 masih punya MATERI dan
+    // LEVEL di antara GAMBAR dan CERITA. Guru yang sudah mengisinya di rumah
+    // tidak boleh dipaksa mengetik ulang.
+    public function test_berkas_lama_dengan_kolom_materi_dan_level_tetap_terbaca(): void
+    {
+        $lembar = new Spreadsheet;
+        $kertas = $lembar->getActiveSheet();
+        $kertas->setTitle('Soal Pilihan Ganda Kompleks');
+        $kertas->setCellValue('A1', 'TEMPLATE SOAL PILIHAN GANDA KOMPLEKS');
+        $kertas->fromArray([
+            ['NO', 'SOAL', 'PILIHAN A', 'PILIHAN B', 'PILIHAN C', 'PILIHAN D', 'PILIHAN E',
+                'KUNCI', 'GAMBAR (boleh kosong)', 'MATERI (boleh kosong)', 'LEVEL (boleh kosong)', 'CERITA (boleh kosong)'],
+            ['1', 'Manakah yang termasuk pulau besar di Indonesia?', 'Sumatera', 'Bali', 'Kalimantan',
+                'Madura', '', 'A,C', '', 'Geografi Indonesia', 'Aplikasi', ''],
+            ['1', 'Siapa tokoh utamanya?', 'Ani', 'Budi', 'Cici', '', '', 'A,B', '', 'Membaca', 'Penalaran', 'Ani pergi ke pasar.'],
+        ], null, 'A7');
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $this->simpanBerkas($lembar)])
+            ->assertInertia(
+                fn (AssertableInertia $halaman) => $halaman
+                    ->has('soal', 1)
+                    ->has('kesalahan', 0)
+                    ->where('soal.0.kunci', [0, 1])
+                    ->where('soal.0.cerita', 'Ani pergi ke pasar.')
+            );
+    }
+
+    // Guru yang menimpa baris contoh dengan soal pertamanya dulu kehilangan
+    // soal itu tanpa tanda, karena baris contoh tidak pernah dibaca.
+    public function test_baris_contoh_yang_ditimpa_ikut_terbaca(): void
+    {
+        $lembar = $this->lembarMendatar('pg', []);
+        $lembar->getActiveSheet()->fromArray(
+            ['1', 'Ibu kota Jawa Barat adalah', 'Bandung', 'Bogor', '', '', '', 'A'],
+            null,
+            'A8',
+        );
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $this->simpanBerkas($lembar)])
+            ->assertInertia(
+                fn (AssertableInertia $halaman) => $halaman
+                    ->has('soal', 1)
+                    ->where('soal.0.baris', 8)
+                    ->where('soal.0.teks', 'Ibu kota Jawa Barat adalah')
+            );
+    }
+
+    // Kolom dulu dibaca menurut letaknya, jadi satu baris tambahan di atas
+    // membuat baris contoh ikut terbaca sebagai soal.
+    public function test_baris_yang_disisipkan_di_atas_tidak_menggeser_bacaan(): void
+    {
+        $lembar = $this->lembarMendatar('pg', [['1', 'Berapa hasil 7 dikali 8?', '54', '56', '', '', '', 'E']]);
+        $kertas = $lembar->getActiveSheet();
+        $kertas->insertNewRowBefore(1);
+        $kertas->setCellValue('A1', 'Soal UTS Matematika kelas X, Pak Budi');
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $this->simpanBerkas($lembar)])
+            ->assertInertia(
+                fn (AssertableInertia $halaman) => $halaman
+                    ->has('soal', 1)
+                    ->where('kesalahan.0.baris', 10)
+            );
+    }
+
     public function test_semua_kesalahan_ditampilkan_sekaligus_dengan_nomor_barisnya(): void
     {
         $berkas = $this->templateTerisi('pg', [
-            ['1', 'Berapa hasil 7 dikali 8?', '54', '56', '', '', '', 'E', '', 'Perkalian', ''],
-            ['2', '', '81', '18', '', '', '', 'A', '', 'Perkalian', ''],
-            ['3', 'Berapa hasil 2 dikali 3?', '6', '5', '', '', '', '', '', 'Perkalian', ''],
+            ['1', 'Berapa hasil 7 dikali 8?', '54', '56', '', '', '', 'E'],
+            ['2', '', '81', '18', '', '', '', 'A'],
+            ['3', 'Berapa hasil 2 dikali 3?', '6', '5', '', '', '', ''],
         ]);
 
         $this->actingAs($this->guru)
             ->post('/guru/paket/'.$this->paket->id.'/unggah', [
-                'jenis' => 'pg',
                 'berkas' => $berkas,
             ])
             ->assertInertia(function (AssertableInertia $halaman) {
@@ -89,7 +269,7 @@ class ImporSoalTest extends TestCase
 
                 $this->assertCount(3, $kesalahan, 'Ketiganya harus muncul sekaligus.');
                 $this->assertSame(
-                    [TemplateSoal::BARIS_MULAI, TemplateSoal::BARIS_MULAI + 1, TemplateSoal::BARIS_MULAI + 2],
+                    [$this->barisSoal(1), $this->barisSoal(2), $this->barisSoal(3)],
                     $kesalahan->pluck('baris')->all(),
                 );
                 $this->assertStringContainsString('pilihan E', $kesalahan[0]['pesan']);
@@ -101,14 +281,33 @@ class ImporSoalTest extends TestCase
     public function test_gambar_dicocokkan_lewat_nama_berkas(): void
     {
         $berkas = $this->templateTerisi('pg', [
-            ['1', 'Perhatikan grafik berikut.', 'Naik', 'Turun', '', '', '', 'A', 'grafik.png', 'Statistika', ''],
+            ['1', 'Perhatikan grafik berikut.', 'Naik', 'Turun', '', '', '', 'A', 'grafik.png'],
         ]);
 
         $this->actingAs($this->guru)
             ->post('/guru/paket/'.$this->paket->id.'/unggah', [
-                'jenis' => 'pg',
                 'berkas' => $berkas,
                 'gambar' => [UploadedFile::fake()->image('grafik.png', 1600, 900)],
+            ])
+            ->assertInertia(
+                fn (AssertableInertia $halaman) => $halaman
+                    ->has('kesalahan', 0)
+                    ->whereNot('soal.0.gambar', null)
+            );
+    }
+
+    // Windows menyembunyikan akhiran nama berkas, jadi guru melihat "Grafik 1"
+    // dan menulis itu di kolom GAMBAR.
+    public function test_gambar_yang_ditulis_tanpa_akhiran_tetap_cocok(): void
+    {
+        $berkas = $this->templateTerisi('pg', [
+            ['1', 'Perhatikan grafik berikut.', 'Naik', 'Turun', '', '', '', 'A', 'Grafik 1'],
+        ]);
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', [
+                'berkas' => $berkas,
+                'gambar' => [UploadedFile::fake()->image('grafik 1.JPG', 400, 300)],
             ])
             ->assertInertia(
                 fn (AssertableInertia $halaman) => $halaman
@@ -120,12 +319,11 @@ class ImporSoalTest extends TestCase
     public function test_gambar_yang_disebut_tetapi_tidak_diunggah_jadi_kesalahan(): void
     {
         $berkas = $this->templateTerisi('pg', [
-            ['1', 'Perhatikan grafik berikut.', 'Naik', 'Turun', '', '', '', 'A', 'grafik.png', '', ''],
+            ['1', 'Perhatikan grafik berikut.', 'Naik', 'Turun', '', '', '', 'A', 'grafik.png'],
         ]);
 
         $this->actingAs($this->guru)
             ->post('/guru/paket/'.$this->paket->id.'/unggah', [
-                'jenis' => 'pg',
                 'berkas' => $berkas,
             ])
             ->assertInertia(function (AssertableInertia $halaman) {
@@ -139,12 +337,11 @@ class ImporSoalTest extends TestCase
     public function test_template_esai_terbaca_beserta_skor_maksimalnya(): void
     {
         $berkas = $this->templateTerisi('esai', [
-            ['1', 'Jelaskan cara mencari luas segitiga.', '10', '', 'Bangun Datar', 'Penalaran'],
+            ['1', 'Jelaskan cara mencari luas segitiga.', '10'],
         ]);
 
         $this->actingAs($this->guru)
             ->post('/guru/paket/'.$this->paket->id.'/unggah', [
-                'jenis' => 'esai',
                 'berkas' => $berkas,
             ])
             ->assertInertia(
@@ -158,17 +355,60 @@ class ImporSoalTest extends TestCase
     public function test_kolom_cerita_terbaca_di_pratinjau(): void
     {
         $berkas = $this->templateTerisi('pg', [
-            ['1', 'Siapa tokoh utamanya?', 'Ani', 'Budi', '', '', '', 'A', '', '', '', 'Ani pergi ke pasar.'],
-            ['2', 'Berapa hasil 9 dikali 9?', '81', '18', '', '', '', 'A', '', '', ''],
+            ['1', 'Siapa tokoh utamanya?', 'Ani', 'Budi', '', '', '', 'A', 'CERITA' => 'Ani pergi ke pasar.'],
+            ['2', 'Berapa hasil 9 dikali 9?', '81', '18', '', '', '', 'A'],
         ]);
 
         $this->actingAs($this->guru)
-            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['jenis' => 'pg', 'berkas' => $berkas])
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $berkas])
             ->assertInertia(
                 fn (AssertableInertia $halaman) => $halaman
                     ->has('kesalahan', 0)
                     ->where('soal.0.cerita', 'Ani pergi ke pasar.')
                     ->where('soal.1.cerita', null)
+            );
+    }
+
+    // Cerita yang disalin ke tiap baris sering berselisih spasi, dan selisih
+    // itu memecahnya jadi dua cerita tanpa guru sadar.
+    public function test_cerita_yang_berselisih_spasi_terbaca_sama(): void
+    {
+        $berkas = $this->templateTerisi('pg', [
+            ['1', 'Siapa tokoh utamanya?', 'Ani', 'Budi', '', '', '', 'A', 'CERITA' => "Ani pergi  ke pasar.\r\nIa membeli apel. "],
+            ['2', 'Apa yang dibeli?', 'Apel', 'Jeruk', '', '', '', 'A', 'CERITA' => "Ani pergi ke pasar. \n Ia  membeli apel."],
+        ]);
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $berkas])
+            ->assertInertia(
+                fn (AssertableInertia $halaman) => $halaman
+                    ->where('soal.0.cerita', "Ani pergi ke pasar.\nIa membeli apel.")
+                    ->where('soal.1.cerita', "Ani pergi ke pasar.\nIa membeli apel.")
+            );
+    }
+
+    // Di bentuk menurun cerita panjang yang disalin ke tiap soal memakan banyak
+    // tempat, jadi soal berikutnya cukup ditulis SAMA.
+    public function test_cerita_sama_memakai_cerita_soal_sebelumnya(): void
+    {
+        $berkas = $this->templateTerisi('pg', [
+            ['1', 'Siapa tokoh utamanya?', 'Ani', 'Budi', '', '', '', 'A', 'CERITA' => 'Ani pergi ke pasar.'],
+            ['2', 'Apa yang dibeli Ani?', 'Apel', 'Jeruk', '', '', '', 'A', 'CERITA' => 'sama'],
+            ['3', 'Berapa hasil 9 dikali 9?', '81', '18', '', '', '', 'A'],
+            ['4', 'Siapa penulisnya?', 'Ani', 'Budi', '', '', '', 'A', 'CERITA' => 'SAMA'],
+        ]);
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $berkas])
+            ->assertInertia(
+                fn (AssertableInertia $halaman) => $halaman
+                    ->where('soal.0.cerita', 'Ani pergi ke pasar.')
+                    ->where('soal.1.cerita', 'Ani pergi ke pasar.')
+                    ->where('soal.2.cerita', null)
+                    ->where('soal.3.cerita', null)
+                    ->where('soal.3.pesan_berkas', ['CERITA ditulis SAMA tetapi soal sebelumnya tidak punya cerita'])
+                    ->has('kesalahan', 1)
+                    ->where('kesalahan.0.baris', $this->barisSoal(4))
             );
     }
 
@@ -212,18 +452,12 @@ class ImporSoalTest extends TestCase
                     'teks' => 'Berapa hasil 7 dikali 8?',
                     'pilihan' => ['54', '56', '63', '48', ''],
                     'kunci' => 1,
-                    'bab' => 'Perkalian',
-                    'level' => 'pengetahuan',
-                    'bobot' => 1,
                     'gambar' => null,
                 ],
                 [
                     'teks' => 'Berapa hasil 9 dikali 9?',
                     'pilihan' => ['81', '18', '', '', ''],
                     'kunci' => 0,
-                    'bab' => 'Perkalian',
-                    'level' => null,
-                    'bobot' => 1,
                     'gambar' => null,
                 ],
             ],
@@ -235,6 +469,32 @@ class ImporSoalTest extends TestCase
         $this->assertSame($this->mapel->id, $isi[0]->mapel_id, 'Mata pelajarannya ikut paket.');
         $this->assertSame([1, 2], $isi->pluck('pivot.urutan')->all());
         $this->assertSame('56', $isi[0]->pilihan()->where('benar', true)->value('teks'));
+    }
+
+    // Layar periksa bisa mengirim apa saja. Bobot PG dihitung saat mengunci,
+    // dan bab, level, serta tingkat sudah tidak ditanyakan sejak 21 September.
+    public function test_menyimpan_hanya_memakai_isian_yang_memang_ditanyakan(): void
+    {
+        $this->actingAs($this->guru)->post('/guru/paket/'.$this->paket->id.'/impor', [
+            'jenis' => 'pg',
+            'soal' => [[
+                'teks' => 'Berapa hasil 7 dikali 8?',
+                'pilihan' => ['54', '56', '', '', ''],
+                'kunci' => 1,
+                'bobot' => 50,
+                'bab' => 'Perkalian',
+                'level' => 'pengetahuan',
+                'tingkat' => 12,
+                'gambar' => null,
+            ]],
+        ])->assertSessionHas('berhasil');
+
+        $soal = Soal::firstOrFail();
+
+        $this->assertSame(1, $soal->bobot);
+        $this->assertNull($soal->bab);
+        $this->assertNull($soal->level);
+        $this->assertNull($soal->tingkat);
     }
 
     public function test_menyimpan_ditolak_kalau_masih_ada_yang_salah(): void
@@ -270,13 +530,129 @@ class ImporSoalTest extends TestCase
 
     // Berkas xlsx adalah zip. Yang besar bisa mengembang berlipat saat dibaca
     // dan menghabiskan memori server di tengah pekan guru menyetor soal.
+    // Batasnya 10 MB sejak gambar boleh ditempel langsung di Excel, 12 Oktober
+    // 2026. Dulu 2 MB karena gambar selalu diunggah terpisah.
     public function test_template_yang_terlalu_besar_ditolak_sebelum_dibaca(): void
     {
-        $berkas = UploadedFile::fake()->create('soal.xlsx', 3000, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $berkas = UploadedFile::fake()->create('soal.xlsx', 11000, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 
         $this->actingAs($this->guru)
-            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['jenis' => 'pg', 'berkas' => $berkas])
-            ->assertSessionHasErrors('berkas');
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $berkas])
+            ->assertSessionHasErrors(['berkas' => 'Berkasnya paling besar 10 MB. Kecilkan gambar di dalamnya atau bagi soalnya ke dua berkas.']);
+    }
+
+    public function test_gambar_yang_ditempel_di_excel_jadi_gambar_soal(): void
+    {
+        $lembar = $this->templateLembar('pg', [
+            ['1', 'Perhatikan grafik berikut.', 'Naik', 'Turun', '', '', '', 'A'],
+        ]);
+        $this->tempelGambar($lembar, 1, 'GAMBAR', 1600);
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $this->simpanBerkas($lembar)])
+            ->assertInertia(function (AssertableInertia $halaman) {
+                $soal = $halaman->toArray()['props']['soal'][0];
+
+                $this->assertSame([], $halaman->toArray()['props']['kesalahan']);
+                $this->assertTrue(GambarSoal::sah($soal['gambar']), 'Tersimpan lewat GambarSoal, jadi sudah WebP.');
+                $this->assertNull($soal['nama_gambar']);
+                $this->assertNull($soal['gambar_cerita']);
+            });
+    }
+
+    // Sel "Place in Cell" terbaca sebagai objek gambar. Dulu objek itu diubah
+    // paksa jadi teks dan guru mendapat halaman galat.
+    public function test_gambar_place_in_cell_jadi_gambar_soal(): void
+    {
+        $lembar = $this->templateLembar('pg', [
+            ['1', 'Perhatikan grafik berikut.', 'Naik', 'Turun', '', '', '', 'A'],
+        ]);
+        $this->tempelGambar($lembar, 1, 'GAMBAR', dalamSel: true);
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $this->simpanBerkas($lembar)])
+            ->assertInertia(function (AssertableInertia $halaman) {
+                $this->assertSame([], $halaman->toArray()['props']['kesalahan']);
+                $this->assertTrue(GambarSoal::sah($halaman->toArray()['props']['soal'][0]['gambar']));
+            });
+    }
+
+    public function test_gambar_di_cerita_jadi_gambar_cerita_dan_ikut_soal_sama(): void
+    {
+        $lembar = $this->templateLembar('pg', [
+            ['1', 'Kapan penjualan paling tinggi?', 'Senin', 'Selasa', '', '', '', 'A', 'CERITA' => 'Perhatikan grafik penjualan berikut.'],
+            ['2', 'Kapan penjualan paling rendah?', 'Senin', 'Selasa', '', '', '', 'B', 'CERITA' => 'SAMA'],
+        ]);
+        $this->tempelGambar($lembar, 1, 'CERITA');
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $this->simpanBerkas($lembar)])
+            ->assertInertia(function (AssertableInertia $halaman) {
+                [$satu, $dua] = $halaman->toArray()['props']['soal'];
+
+                $this->assertTrue(GambarSoal::sah($satu['gambar_cerita']));
+                $this->assertSame($satu['gambar_cerita'], $dua['gambar_cerita']);
+                $this->assertNull($satu['gambar'], 'Gambar cerita bukan gambar soal.');
+            });
+    }
+
+    public function test_dua_gambar_di_satu_soal_jadi_kesalahan(): void
+    {
+        $lembar = $this->templateLembar('pg', [
+            ['1', 'Perhatikan grafik berikut.', 'Naik', 'Turun', '', '', '', 'A'],
+        ]);
+        $this->tempelGambar($lembar, 1, 'GAMBAR');
+        $this->tempelGambar($lembar, 1, 'A', 500);
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $this->simpanBerkas($lembar)])
+            ->assertInertia(
+                fn (AssertableInertia $halaman) => $halaman
+                    ->where('soal.0.pesan_berkas', ['ada lebih dari satu gambar di soal ini, sisakan satu'])
+                    ->where('kesalahan.0.baris', $this->barisSoal(1))
+            );
+    }
+
+    // Cerita wajib bertulisan, sama dengan formulir tulis soal.
+    public function test_gambar_di_cerita_tanpa_tulisan_cerita_jadi_kesalahan(): void
+    {
+        $lembar = $this->templateLembar('pg', [
+            ['1', 'Kapan penjualan paling tinggi?', 'Senin', 'Selasa', '', '', '', 'A'],
+        ]);
+        $this->tempelGambar($lembar, 1, 'CERITA');
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $this->simpanBerkas($lembar)])
+            ->assertInertia(
+                fn (AssertableInertia $halaman) => $halaman
+                    ->where('soal.0.gambar_cerita', null)
+                    ->where('soal.0.pesan_berkas', ['gambar di CERITA butuh tulisan ceritanya, misalnya Perhatikan grafik berikut'])
+            );
+    }
+
+    public function test_menyimpan_gambar_cerita_ke_ceritanya(): void
+    {
+        $nama = GambarSoal::simpan(UploadedFile::fake()->image('grafik.png', 600, 400));
+        $soal = fn (string $teks, ?string $gambarCerita) => [
+            'teks' => $teks,
+            'pilihan' => ['Senin', 'Selasa', '', '', ''],
+            'kunci' => 0,
+            'gambar' => null,
+            'cerita' => 'Perhatikan grafik penjualan berikut.',
+            'gambar_cerita' => $gambarCerita,
+        ];
+
+        $this->actingAs($this->guru)->post('/guru/paket/'.$this->paket->id.'/impor', [
+            'jenis' => 'pg',
+            'soal' => [$soal('Paling tinggi?', $nama), $soal('Paling rendah?', $nama)],
+        ])->assertSessionHas('berhasil');
+
+        $this->assertSame([$nama], $this->paket->stimulus()->pluck('gambar')->all());
+
+        $this->actingAs($this->guru)->post('/guru/paket/'.$this->paket->id.'/impor', [
+            'jenis' => 'pg',
+            'soal' => [$soal('Paling tinggi?', 'soal/../../../.env')],
+        ])->assertSessionHasErrors();
     }
 
     public function test_gambar_impor_yang_sisinya_melewati_batas_ditolak(): void
@@ -285,7 +661,6 @@ class ImporSoalTest extends TestCase
         $berkas = UploadedFile::fake()->create('soal.xlsx', 10, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 
         $this->actingAs($this->guru)->post('/guru/paket/'.$this->paket->id.'/unggah', [
-            'jenis' => 'pg',
             'berkas' => $berkas,
             'gambar' => [UploadedFile::fake()->image('peta.png', 6000, 10)],
         ])->assertSessionHasErrors('gambar.0');
@@ -317,8 +692,7 @@ class ImporSoalTest extends TestCase
         $paket = $this->buatPaketDraf(['dibuat_oleh' => $this->buatAkun(Peran::Guru, 'sari')->id]);
 
         $this->actingAs($this->guru)->post('/guru/paket/'.$paket->id.'/unggah', [
-            'jenis' => 'pg',
-            'berkas' => $this->templateTerisi('pg', [['1', 'Soal apa saja.', 'A', 'B', '', '', '', 'A', '', '', '']]),
+            'berkas' => $this->templateTerisi('pg', [['1', 'Soal apa saja.', 'A', 'B', '', '', '', 'A']]),
         ])->assertNotFound();
     }
 
@@ -350,12 +724,11 @@ class ImporSoalTest extends TestCase
     public function test_kunci_pgk_ditulis_beberapa_huruf_dipisah_koma(): void
     {
         $berkas = $this->templateTerisi('pgk', [
-            ['1', 'Manakah yang termasuk bilangan prima?', '2', '4', '5', '9', '', 'A,C', '', 'Bilangan', ''],
+            ['1', 'Manakah yang termasuk bilangan prima?', '2', '4', '5', '9', '', 'A,C'],
         ]);
 
         $this->actingAs($this->guru)
             ->post('/guru/paket/'.$this->paket->id.'/unggah', [
-                'jenis' => 'pgk',
                 'berkas' => $berkas,
             ])
             ->assertInertia(
@@ -369,12 +742,11 @@ class ImporSoalTest extends TestCase
     public function test_kunci_pgk_yang_menunjuk_pilihan_kosong_jadi_kesalahan(): void
     {
         $berkas = $this->templateTerisi('pgk', [
-            ['1', 'Manakah yang termasuk bilangan prima?', '2', '4', '', '', '', 'A,C', '', '', ''],
+            ['1', 'Manakah yang termasuk bilangan prima?', '2', '4', '', '', '', 'A,C'],
         ]);
 
         $this->actingAs($this->guru)
             ->post('/guru/paket/'.$this->paket->id.'/unggah', [
-                'jenis' => 'pgk',
                 'berkas' => $berkas,
             ])
             ->assertInertia(function (AssertableInertia $halaman) {
@@ -383,6 +755,41 @@ class ImporSoalTest extends TestCase
                 $this->assertCount(1, $kesalahan);
                 $this->assertStringContainsString('pilihan C', $kesalahan[0]['pesan']);
             });
+    }
+
+    public function test_kunci_pgk_boleh_dipisah_spasi_atau_titik_koma(): void
+    {
+        $berkas = $this->templateTerisi('pgk', [
+            ['1', 'Manakah yang termasuk bilangan prima?', '2', '4', '5', '9', '', 'a c'],
+            ['2', 'Manakah yang lebih dari 3?', '2', '4', '5', '9', '', 'B; C; D.'],
+        ]);
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $berkas])
+            ->assertInertia(
+                fn (AssertableInertia $halaman) => $halaman
+                    ->has('kesalahan', 0)
+                    ->where('soal.0.kunci', [0, 2])
+                    ->where('soal.1.kunci', [1, 2, 3])
+            );
+    }
+
+    // Dulu kunci A,C dengan pilihan C kosong terbaca A saja. Layar periksa
+    // menghitung ulang, melihat A sah, dan soalnya tersimpan dengan satu kunci
+    // tanpa peringatan.
+    public function test_kunci_pgk_yang_sebagian_salah_dikosongkan_seluruhnya(): void
+    {
+        $berkas = $this->templateTerisi('pgk', [
+            ['1', 'Manakah yang termasuk bilangan prima?', '2', '4', '', '', '', 'A,C'],
+        ]);
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $berkas])
+            ->assertInertia(
+                fn (AssertableInertia $halaman) => $halaman
+                    ->where('soal.0.kunci', [])
+                    ->where('soal.0.pesan_kunci', 'kunci jawabannya C tetapi pilihan C kosong')
+            );
     }
 
     public function test_menyimpan_pgk_hasil_impor_menyimpan_semua_kuncinya(): void
@@ -420,12 +827,11 @@ class ImporSoalTest extends TestCase
         $pilihan->createTextRun('n+1')->getFont()->setSuperscript(true);
 
         $berkas = $this->templateTerisi('pg', [
-            ['1', $soal, '18', $pilihan, '', '', '', 'A', '', '', '', "Grafik 𝑦 = 𝑥\u{00A0}+ 1"],
+            ['1', $soal, '18', $pilihan, '', '', '', 'A', 'CERITA' => "Grafik 𝑦 = 𝑥\u{00A0}+ 1"],
         ]);
 
         $this->actingAs($this->guru)
             ->post('/guru/paket/'.$this->paket->id.'/unggah', [
-                'jenis' => 'pg',
                 'berkas' => $berkas,
             ])
             ->assertInertia(
@@ -437,22 +843,112 @@ class ImporSoalTest extends TestCase
             );
     }
 
-    private function templateTerisi(string $jenis, array $baris): UploadedFile
+    // Mengisi kolom ISI template sungguhan, satu larik satu blok soal. Isian
+    // berkunci angka mengikuti urutan NO, SOAL, A sampai E, KUNCI, GAMBAR
+    // (esai NO, SOAL, SKOR MAKSIMAL, GAMBAR), isian berkunci nama ditulis ke
+    // bagian itu, misalnya 'CERITA'.
+    private function templateTerisi(string $jenis, array $soal): UploadedFile
+    {
+        return $this->simpanBerkas($this->templateLembar($jenis, $soal));
+    }
+
+    private function templateLembar(string $jenis, array $soal): Spreadsheet
     {
         $lembar = TemplateSoal::buat($jenis);
         $kertas = $lembar->getActiveSheet();
-        $nomor = TemplateSoal::BARIS_MULAI;
 
-        foreach ($baris as $isi) {
-            foreach (array_values($isi) as $kolom => $nilai) {
-                $nilai instanceof RichText
-                    ? $kertas->setCellValue([$kolom + 1, $nomor], $nilai)
-                    : $kertas->setCellValueExplicit([$kolom + 1, $nomor], $nilai, DataType::TYPE_STRING);
+        foreach (array_values($soal) as $urut => $isi) {
+            $awal = TemplateSoal::barisBlok($jenis, $urut + 1);
+
+            foreach ($this->namai($jenis, $isi) as $bagian => $nilai) {
+                if ($bagian !== 'NO') {
+                    $this->tulis($kertas, [3, $awal + array_search($bagian, TemplateSoal::BAGIAN[$jenis], true)], $nilai);
+                }
             }
-
-            $nomor++;
         }
 
+        return $lembar;
+    }
+
+    // Nomor baris SOAL milik soal ke sekian di berkas templateTerisi.
+    private function barisSoal(int $nomor): int
+    {
+        return TemplateSoal::barisBlok('pg', $nomor) + array_search('SOAL', TemplateSoal::BAGIAN['pg'], true);
+    }
+
+    // Seperti guru menekan Ctrl+V: gambar melayang yang pojok kiri atasnya di
+    // kolom ISI baris bagian itu, di blok soal ke sekian template PG. Dengan
+    // $dalamSel, gambar "Place in Cell" Excel 365 yang jadi isi selnya.
+    private function tempelGambar(Spreadsheet $lembar, int $nomor, string $bagian, int $lebar = 400, bool $dalamSel = false): void
+    {
+        $gambar = imagecreatetruecolor($lebar, 300);
+        imagefill($gambar, 0, 0, imagecolorallocate($gambar, $lebar % 256, 120, 200));
+        $jalur = tempnam(sys_get_temp_dir(), 'uji').'.png';
+        imagepng($gambar, $jalur);
+
+        $sel = 'C'.(TemplateSoal::barisBlok('pg', $nomor) + array_search($bagian, TemplateSoal::BAGIAN['pg'], true));
+        $tempel = new Drawing;
+        $tempel->setPath($jalur);
+        $tempel->setCoordinates($sel);
+        $tempel->setInCell($dalamSel);
+        $tempel->setWorksheet($lembar->getActiveSheet());
+
+        if ($dalamSel) {
+            $lembar->getActiveSheet()->getCell($sel)->setValueExplicit($tempel, DataType::TYPE_DRAWING_IN_CELL);
+        }
+    }
+
+    private function namai(string $jenis, array $isi): array
+    {
+        $urutan = $jenis === 'esai'
+            ? ['NO', 'SOAL', 'SKOR MAKSIMAL', 'GAMBAR']
+            : ['NO', 'SOAL', 'A', 'B', 'C', 'D', 'E', 'KUNCI', 'GAMBAR'];
+        $hasil = [];
+
+        foreach ($isi as $kunci => $nilai) {
+            $hasil[is_int($kunci) ? $urutan[$kunci] : $kunci] = $nilai;
+        }
+
+        return $hasil;
+    }
+
+    // Bentuk mendatar satu baris satu soal, dipakai template sampai siang 12
+    // Oktober 2026: judul di baris 7, contoh di baris 8, soal mulai baris 9.
+    private function lembarMendatar(string $jenis, array $soal): Spreadsheet
+    {
+        $lembar = new Spreadsheet;
+        $kertas = $lembar->getActiveSheet();
+        $kertas->setTitle(['pg' => 'Soal Pilihan Ganda', 'pgk' => 'Soal Pilihan Ganda Kompleks', 'esai' => 'Soal Esai'][$jenis]);
+
+        $bagian = $jenis === 'esai'
+            ? ['NO', 'SOAL', 'SKOR MAKSIMAL', 'GAMBAR', 'CERITA']
+            : ['NO', 'SOAL', 'A', 'B', 'C', 'D', 'E', 'KUNCI', 'GAMBAR', 'CERITA'];
+        $contoh = $jenis === 'esai'
+            ? ['1', 'Jelaskan tiga dampak letak geografis Indonesia terhadap iklimnya.', '10']
+            : ['1', 'Ibu kota Provinsi Sumatera Utara adalah', 'Medan', 'Binjai', 'Pematang Siantar', 'Tebing Tinggi', '', 'A'];
+
+        $kertas->fromArray(array_map(fn ($nama) => strlen($nama) === 1 ? 'PILIHAN '.$nama : $nama, $bagian), null, 'A7');
+
+        foreach ([$contoh, ...array_values($soal)] as $urut => $isi) {
+            $isi = $this->namai($jenis, $isi);
+
+            foreach ($bagian as $kolom => $nama) {
+                $this->tulis($kertas, [$kolom + 1, 8 + $urut], $isi[$nama] ?? '');
+            }
+        }
+
+        return $lembar;
+    }
+
+    private function tulis(Worksheet $kertas, array $sel, string|RichText $nilai): void
+    {
+        $nilai instanceof RichText
+            ? $kertas->setCellValue($sel, $nilai)
+            : $kertas->setCellValueExplicit($sel, $nilai, DataType::TYPE_STRING);
+    }
+
+    private function simpanBerkas(Spreadsheet $lembar): UploadedFile
+    {
         $jalur = tempnam(sys_get_temp_dir(), 'uji').'.xlsx';
         (new Xlsx($lembar))->save($jalur);
 

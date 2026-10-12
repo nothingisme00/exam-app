@@ -34,17 +34,18 @@ class ValidasiSoalImpor
             $pesan[] = 'belum ada pertanyaannya';
         }
 
-        if (! is_numeric($bobot) || (int) $bobot < 1 || (int) $bobot > 100) {
-            $pesan[] = 'bobotnya harus angka 1 sampai 100';
+        // Bobot PG dan PGK dihitung saat paket dikunci, jadi hanya skor esai
+        // yang ditulis guru.
+        if ($jenis === 'esai' && (! is_numeric($bobot) || (int) $bobot < 1 || (int) $bobot > 100)) {
+            $pesan[] = 'skor maksimalnya harus angka 1 sampai 100';
         }
 
         if (($satu['gambar'] ?? null) !== null && ! GambarSoal::sah($satu['gambar'])) {
             $pesan[] = 'gambarnya belum terunggah, unggah ulang berkas gambarnya';
         }
 
-        if (isset($satu['level']) && $satu['level'] !== null
-            && ! array_key_exists($satu['level'], TemplateSoal::LEVEL)) {
-            $pesan[] = 'levelnya tidak dikenal';
+        if (($satu['gambar_cerita'] ?? null) !== null && ! GambarSoal::sah($satu['gambar_cerita'])) {
+            $pesan[] = 'gambar ceritanya belum terunggah, unggah ulang berkas Excelnya';
         }
 
         if (! in_array($jenis, ['pg', 'pgk'], true)) {

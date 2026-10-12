@@ -8,6 +8,7 @@ use App\Models\Langganan;
 use App\Models\PaketLangganan;
 use App\Models\Pengguna;
 use App\Models\Sekolah;
+use App\Support\BatasAkun;
 use App\Support\DaftarSekolah;
 use App\Support\HapusSekolah;
 use App\Support\JejakSuperadminPencatat;
@@ -41,9 +42,9 @@ class SekolahController extends Controller
             'alamat' => ['nullable', 'string'],
             'berlangganan_sampai' => ['nullable', 'date'],
             'operator_nama' => ['required', 'string', 'max:150'],
-            'operator_identitas' => ['required', 'string', 'max:50'],
-            'operator_kata_sandi' => ['required', 'string', 'min:8'],
-        ], [], [
+            'operator_identitas' => ['required', ...BatasAkun::username()],
+            'operator_kata_sandi' => ['required', ...BatasAkun::kataSandi()],
+        ], BatasAkun::pesan('operator_identitas', 'operator_kata_sandi'), [
             'nama' => 'nama sekolah',
             'operator_nama' => 'nama operator',
             'operator_identitas' => 'nama pengguna operator',
@@ -175,11 +176,11 @@ class SekolahController extends Controller
         $isian = $request->validate([
             'nama' => ['required', 'string', 'max:150'],
             'identitas' => [
-                'required', 'string', 'max:50',
+                'required', ...BatasAkun::username(),
                 Rule::unique('pengguna', 'identitas')->where('sekolah_id', $sekolah->id),
             ],
-            'kata_sandi' => ['required', 'string', 'min:8'],
-        ], [], [
+            'kata_sandi' => ['required', ...BatasAkun::kataSandi()],
+        ], BatasAkun::pesan('identitas', 'kata_sandi'), [
             'nama' => 'nama operator',
             'identitas' => 'nama pengguna',
             'kata_sandi' => 'kata sandi',
@@ -205,8 +206,8 @@ class SekolahController extends Controller
         $this->pastikanOperator($sekolah, $operator);
 
         $isian = $request->validate([
-            'kata_sandi' => ['required', 'string', 'min:8'],
-        ], [], ['kata_sandi' => 'kata sandi']);
+            'kata_sandi' => ['required', ...BatasAkun::kataSandi()],
+        ], BatasAkun::pesan(null, 'kata_sandi'), ['kata_sandi' => 'kata sandi']);
 
         $operator->forceFill(['kata_sandi' => $isian['kata_sandi']])->save();
 

@@ -91,9 +91,18 @@ Baris terakhir membuat gambar soal bisa dibuka. Tanpa itu gambarnya tersimpan
 tetapi tampil rusak di layar guru dan HP siswa. Jangan memakai
 `artisan storage:link`, di Windows ia mengaku berhasil padahal gagal.
 
-Gambar soal dikecilkan di browser guru lewat `resources/js/gambar.js` sebelum
-dikirim, jadi batas `upload_max_filesize` bawaan PHP sebesar 2 MB tidak perlu
-dinaikkan.
+Template soal Excel boleh berisi gambar yang ditempel guru, sampai 10 MB.
+Batas bawaan PHP hanya 2 MB, jadi di laptop ini ubah dua baris di
+`C:\php84\php.ini`, lalu jalankan ulang `artisan serve`:
+
+```ini
+upload_max_filesize = 10M
+post_max_size = 20M
+```
+
+Tanpa itu template di atas 2 MB ditolak dengan pesan berkasnya terlalu besar.
+Gambar yang diunggah terpisah tetap dikecilkan di browser lewat
+`resources/js/gambar.js`.
 
 ## Perintah yang sering dipakai
 
@@ -258,6 +267,19 @@ setiap halaman untuk siapapun. Kedua kalau `APP_DEBUG` menyala. Ketiga kalau
 ada ruang ujian yang sedang berjalan. Untuk perbaikan darurat di tengah ujian
 tambahkan `--paksa`, dan pahami bahwa HP siswa yang sedang ujian bisa
 kehilangan berkas tampilannya.
+
+**Server yang dipasang sebelum 12 Oktober 2026** masih memakai batas unggah
+2 MB, karena `pasang.sh` tidak menyentuh pengaturan PHP dan Nginx. Sekali saja,
+sebagai pengelola:
+
+```bash
+sudo tee -a /etc/php/8.4/fpm/conf.d/99-ujian.ini <<'INI'
+upload_max_filesize = 10M
+post_max_size = 20M
+INI
+sudo sed -i 's/client_max_body_size 10m;/client_max_body_size 20m;/' /etc/nginx/sites-available/ujian
+sudo nginx -t && sudo systemctl reload nginx && sudo systemctl restart php8.4-fpm
+```
 
 ### Pekan ujian
 

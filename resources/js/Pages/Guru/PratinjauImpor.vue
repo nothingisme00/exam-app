@@ -16,12 +16,18 @@ const props = defineProps({
 
 const HURUF = ['A', 'B', 'C', 'D', 'E']
 
+// Jenisnya dibaca server dari berkas, jadi disebut di bilah atas supaya guru
+// tahu berkas mana yang terbaca.
+const JENIS = { pg: 'pilihan ganda', pgk: 'PG kompleks', esai: 'esai' }
+
 const ganda = props.jenis === 'pgk'
 const berpilihan = props.jenis === 'pg' || ganda
+const esai = props.jenis === 'esai'
 
 const daftar = ref(props.soal.map((satu) => ({ ...satu, pilihan: [...satu.pilihan] })))
 
-// Soal yang kolom CERITA-nya sama persis jadi satu kelompok saat disimpan.
+// Soal yang CERITA-nya sama persis jadi satu kelompok saat disimpan. Cerita
+// yang ditulis SAMA di Excel sudah diganti server dengan cerita sebelumnya.
 // Dinomori menurut kemunculan pertama, sama seperti Cerita 1, Cerita 2 di
 // daftar soal paket.
 const nomorCerita = computed(() => [...new Set(daftar.value.map((satu) => satu.cerita?.trim()).filter(Boolean))])
@@ -37,6 +43,8 @@ function kunciTerpilih(satu, nomor) {
 }
 
 function tandaiKunci(satu, nomor) {
+    satu.pesan_kunci = null
+
     if (! ganda) {
         satu.kunci = nomor
 
@@ -54,16 +62,22 @@ const menyimpan = ref(false)
 
 // Aturannya sama dengan yang diperiksa server saat menyimpan. Diulang di sini
 // supaya kesalahan yang baru diperbaiki guru langsung hilang dari daftar.
+//
+// Bobot PG dan PGK dihitung saat paket dikunci, jadi hanya skor esai yang
+// diperiksa. Kunci yang terbaca salah dari Excel dikosongkan server, dan
+// pesannya dari server dipakai sampai guru menandai kunci sendiri, supaya
+// kunci F tidak terbaca "KUNCI masih kosong". Pesan berkas, misalnya SAMA
+// tanpa cerita sebelumnya atau dua gambar di satu soal, hanya bisa dibetulkan
+// di Excel, jadi tetap tampil dan menahan Simpan.
 function periksa(satu) {
     const pesan = []
     const teks = (satu.teks ?? '').trim()
-    const bobot = Number(satu.bobot)
+    const skor = Number(satu.bobot)
 
-    if (teks === '') pesan.push('kolom SOAL masih kosong')
-    if (! Number.isInteger(bobot) || bobot < 1 || bobot > 100) {
-        pesan.push(props.jenis === 'esai'
-            ? 'skor maksimalnya harus angka 1 sampai 100'
-            : 'bobotnya harus angka 1 sampai 100')
+    if (teks === '') pesan.push('SOAL masih kosong')
+    pesan.push(...(satu.pesan_berkas ?? []))
+    if (esai && (! Number.isInteger(skor) || skor < 1 || skor > 100)) {
+        pesan.push('skor maksimalnya harus angka 1 sampai 100')
     }
 
     if (berpilihan) {
@@ -75,7 +89,7 @@ function periksa(satu) {
         }
 
         if (kunci.length === 0) {
-            pesan.push('kolom KUNCI masih kosong, tandai mana jawaban yang benar')
+            pesan.push(satu.pesan_kunci ?? 'KUNCI masih kosong, tandai mana jawaban yang benar')
         }
 
         for (const nomor of kunci) {
@@ -124,18 +138,17 @@ function simpan() {
             teks: satu.teks,
             pilihan: satu.pilihan,
             kunci: satu.kunci,
-            bab: satu.bab,
-            level: satu.level,
-            bobot: Number(satu.bobot),
+            bobot: esai ? Number(satu.bobot) : null,
             gambar: satu.gambar,
             cerita: satu.cerita,
+            gambar_cerita: satu.gambar_cerita,
         })),
     }, { onFinish: () => (menyimpan.value = false) })
 }
 </script>
 
 <template>
-    <Utama judul="Periksa soal" :keterangan="namaBerkas + ' · ' + daftar.length + ' soal'" lebar="max-w-4xl">
+    <Utama judul="Periksa soal" :keterangan="namaBerkas + ' · ' + daftar.length + ' soal ' + JENIS[jenis]" lebar="max-w-4xl">
         <Link :href="'/guru/paket/' + paket.id" class="tombol tombol-sekunder tombol-kecil mb-2">Batal</Link>
 
         <div
@@ -168,7 +181,7 @@ function simpan() {
         </p>
 
         <Kosong v-if="daftar.length === 0" judul="Tidak ada soal yang terbaca">
-            Pastikan isinya dimulai di baris 9 dan kolomnya tidak dipindah.
+            Tulis soalnya di kolom ISI template, satu blok satu soal.
         </Kosong>
 
         <!-- Rumus yang ditempel dari Word saat memperbaiki soal ikut
@@ -178,6 +191,13 @@ function simpan() {
             <li v-if="awalCerita(nomor)" class="rounded-xl border border-merek-200 bg-merek-50 p-4">
                 <p class="text-base font-semibold text-merek-800">{{ namaCerita(satu) }}</p>
                 <p class="mt-1 line-clamp-3 whitespace-pre-line text-base">{{ satu.cerita }}</p>
+                <img
+                    v-if="satu.gambar_cerita_alamat"
+                    :src="satu.gambar_cerita_alamat"
+                    alt=""
+                    class="mt-2 max-h-40 rounded-lg border border-slate-200"
+                >
+
             </li>
             <li
                 :id="'soal-' + satu.baris"
@@ -188,7 +208,8 @@ function simpan() {
                     <span class="text-base font-semibold text-slate-600">{{ nomor + 1 }}.</span>
 
                     <div class="min-w-0 grow">
-                        <p v-if="! dibuka.has(satu.baris)" class="text-base">{{ satu.teks }}</p>
+                        <!-- Alt+Enter di sel Excel jadi baris baru. -->
+                        <p v-if="! dibuka.has(satu.baris)" class="text-base whitespace-pre-line">{{ satu.teks }}</p>
 
                         <textarea
                             v-else
@@ -245,18 +266,17 @@ function simpan() {
                             </li>
                         </ul>
 
-                        <label v-if="dibuka.has(satu.baris)" class="mt-3 block sm:w-40">
-                            <span class="block text-base font-medium">
-                                {{ jenis === 'esai' ? 'Skor maksimal' : 'Bobot' }}
-                            </span>
-                            <input v-model="satu.bobot" type="number" min="1" max="100" class="isian mt-1">
-                        </label>
+                        <!-- Hanya esai. Bobot PG dihitung saat paket dikunci. -->
+                        <template v-if="esai">
+                            <label v-if="dibuka.has(satu.baris)" class="mt-3 block sm:w-40">
+                                <span class="block text-base font-medium">Skor maksimal</span>
+                                <input v-model="satu.bobot" type="number" min="1" max="100" class="isian mt-1">
+                            </label>
 
-                        <div v-else class="mt-3 flex flex-wrap gap-2">
-                            <Lencana warna="netral">
-                                {{ jenis === 'esai' ? 'Skor maksimal' : 'Bobot' }} {{ satu.bobot }}
-                            </Lencana>
-                        </div>
+                            <div v-else class="mt-3 flex flex-wrap gap-2">
+                                <Lencana warna="netral">Skor maksimal {{ satu.bobot }}</Lencana>
+                            </div>
+                        </template>
 
                         <ul v-if="bermasalah(satu)" class="mt-3 space-y-1">
                             <li v-for="pesan in periksa(satu)" :key="pesan" class="text-base text-red-700">

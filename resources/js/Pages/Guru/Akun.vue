@@ -1,5 +1,6 @@
 <script setup>
 import { router, useForm, usePage } from '@inertiajs/vue3'
+import { KATA_SANDI } from '../../batasAkun.js'
 import Isian from '../../Komponen/Isian.vue'
 import Utama from '../../Layouts/Utama.vue'
 
@@ -55,6 +56,7 @@ function simpan() {
                     :id="id"
                     v-model="sandi.kata_sandi_lama"
                     type="password"
+                    :maxlength="KATA_SANDI.max"
                     autocomplete="current-password"
                     class="isian mt-2"
                     :class="{ 'isian-salah': salah }"
@@ -71,8 +73,9 @@ function simpan() {
                     :id="id"
                     v-model="sandi.kata_sandi"
                     type="password"
+                    :maxlength="KATA_SANDI.max"
                     autocomplete="new-password"
-                    placeholder="Minimal 8 huruf"
+                    :placeholder="KATA_SANDI.petunjuk"
                     class="isian mt-2"
                     :class="{ 'isian-salah': salah }"
                 >

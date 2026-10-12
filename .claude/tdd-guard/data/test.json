@@ -971,6 +971,41 @@
             ]
         },
         {
+            "moduleId": "tests/Feature/BatasAkunTest.php",
+            "tests": [
+                {
+                    "name": "test_username_dan_kata_sandi_buatan_sistem_masuk_batas",
+                    "fullName": "Tests\\Feature\\BatasAkunTest::test_username_dan_kata_sandi_buatan_sistem_masuk_batas",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_masuk_menolak_isian_di_luar_batas",
+                    "fullName": "Tests\\Feature\\BatasAkunTest::test_masuk_menolak_isian_di_luar_batas",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_guru_tidak_bisa_memakai_kata_sandi_di_luar_batas",
+                    "fullName": "Tests\\Feature\\BatasAkunTest::test_guru_tidak_bisa_memakai_kata_sandi_di_luar_batas",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_operator_tidak_bisa_membuat_akun_di_luar_batas",
+                    "fullName": "Tests\\Feature\\BatasAkunTest::test_operator_tidak_bisa_membuat_akun_di_luar_batas",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_superadmin_tidak_bisa_membuat_akun_operator_di_luar_batas",
+                    "fullName": "Tests\\Feature\\BatasAkunTest::test_superadmin_tidak_bisa_membuat_akun_operator_di_luar_batas",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_perintah_buat_superadmin_menolak_isian_di_luar_batas",
+                    "fullName": "Tests\\Feature\\BatasAkunTest::test_perintah_buat_superadmin_menolak_isian_di_luar_batas",
+                    "state": "passed"
+                }
+            ]
+        },
+        {
             "moduleId": "tests/Feature/BerandaTest.php",
             "tests": [
                 {
@@ -1387,6 +1422,16 @@
                     "name": "test_nama_berkas_yang_dikarang_ditolak",
                     "fullName": "Tests\\Feature\\Guru\\GambarSoalTest::test_nama_berkas_yang_dikarang_ditolak",
                     "state": "passed"
+                },
+                {
+                    "name": "test_gambar_dari_excel_yang_tidak_terbaca_atau_terlalu_besar_ditolak",
+                    "fullName": "Tests\\Feature\\Guru\\GambarSoalTest::test_gambar_dari_excel_yang_tidak_terbaca_atau_terlalu_besar_ditolak",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_gambar_berpalet_warna_tetap_tersimpan",
+                    "fullName": "Tests\\Feature\\Guru\\GambarSoalTest::test_gambar_berpalet_warna_tetap_tersimpan",
+                    "state": "passed"
                 }
             ]
         },
@@ -1399,8 +1444,43 @@
                     "state": "passed"
                 },
                 {
+                    "name": "test_template_berbentuk_menurun_dan_hanya_kolom_isi_yang_bisa_diketik",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_template_berbentuk_menurun_dan_hanya_kolom_isi_yang_bisa_diketik",
+                    "state": "passed"
+                },
+                {
                     "name": "test_template_yang_terisi_terbaca_jadi_pratinjau",
                     "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_template_yang_terisi_terbaca_jadi_pratinjau",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_soal_berbentuk_menurun_terbaca",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_soal_berbentuk_menurun_terbaca",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_jenis_soal_dibaca_dari_berkasnya",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_jenis_soal_dibaca_dari_berkasnya",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_berkas_yang_bukan_template_soal_ditolak",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_berkas_yang_bukan_template_soal_ditolak",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_berkas_lama_dengan_kolom_materi_dan_level_tetap_terbaca",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_berkas_lama_dengan_kolom_materi_dan_level_tetap_terbaca",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_baris_contoh_yang_ditimpa_ikut_terbaca",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_baris_contoh_yang_ditimpa_ikut_terbaca",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_baris_yang_disisipkan_di_atas_tidak_menggeser_bacaan",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_baris_yang_disisipkan_di_atas_tidak_menggeser_bacaan",
                     "state": "passed"
                 },
                 {
@@ -1411,6 +1491,11 @@
                 {
                     "name": "test_gambar_dicocokkan_lewat_nama_berkas",
                     "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_gambar_dicocokkan_lewat_nama_berkas",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_gambar_yang_ditulis_tanpa_akhiran_tetap_cocok",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_gambar_yang_ditulis_tanpa_akhiran_tetap_cocok",
                     "state": "passed"
                 },
                 {
@@ -1429,6 +1514,16 @@
                     "state": "passed"
                 },
                 {
+                    "name": "test_cerita_yang_berselisih_spasi_terbaca_sama",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_cerita_yang_berselisih_spasi_terbaca_sama",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_cerita_sama_memakai_cerita_soal_sebelumnya",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_cerita_sama_memakai_cerita_soal_sebelumnya",
+                    "state": "passed"
+                },
+                {
                     "name": "test_soal_yang_ceritanya_sama_jadi_satu_cerita",
                     "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_soal_yang_ceritanya_sama_jadi_satu_cerita",
                     "state": "passed"
@@ -1436,6 +1531,11 @@
                 {
                     "name": "test_menyimpan_pratinjau_memasukkan_semua_soal_ke_paket",
                     "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_menyimpan_pratinjau_memasukkan_semua_soal_ke_paket",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_menyimpan_hanya_memakai_isian_yang_memang_ditanyakan",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_menyimpan_hanya_memakai_isian_yang_memang_ditanyakan",
                     "state": "passed"
                 },
                 {
@@ -1451,6 +1551,36 @@
                 {
                     "name": "test_template_yang_terlalu_besar_ditolak_sebelum_dibaca",
                     "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_template_yang_terlalu_besar_ditolak_sebelum_dibaca",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_gambar_yang_ditempel_di_excel_jadi_gambar_soal",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_gambar_yang_ditempel_di_excel_jadi_gambar_soal",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_gambar_place_in_cell_jadi_gambar_soal",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_gambar_place_in_cell_jadi_gambar_soal",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_gambar_di_cerita_jadi_gambar_cerita_dan_ikut_soal_sama",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_gambar_di_cerita_jadi_gambar_cerita_dan_ikut_soal_sama",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_dua_gambar_di_satu_soal_jadi_kesalahan",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_dua_gambar_di_satu_soal_jadi_kesalahan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_gambar_di_cerita_tanpa_tulisan_cerita_jadi_kesalahan",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_gambar_di_cerita_tanpa_tulisan_cerita_jadi_kesalahan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_menyimpan_gambar_cerita_ke_ceritanya",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_menyimpan_gambar_cerita_ke_ceritanya",
                     "state": "passed"
                 },
                 {
@@ -1486,6 +1616,16 @@
                 {
                     "name": "test_kunci_pgk_yang_menunjuk_pilihan_kosong_jadi_kesalahan",
                     "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_kunci_pgk_yang_menunjuk_pilihan_kosong_jadi_kesalahan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_kunci_pgk_boleh_dipisah_spasi_atau_titik_koma",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_kunci_pgk_boleh_dipisah_spasi_atau_titik_koma",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_kunci_pgk_yang_sebagian_salah_dikosongkan_seluruhnya",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_kunci_pgk_yang_sebagian_salah_dikosongkan_seluruhnya",
                     "state": "passed"
                 },
                 {

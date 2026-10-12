@@ -13,6 +13,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -58,16 +59,17 @@ class ImporSoalController extends Controller
             return $tolak;
         }
 
-        $isian = $request->validate([
-            'jenis' => ['required', Rule::in(['pg', 'pgk', 'esai'])],
-            'berkas' => ['required', 'file', 'mimes:xlsx,xls', 'max:2048'],
+        // 10 MB sejak 12 Oktober 2026, karena gambar boleh ditempel langsung
+        // di Excel. Dulu 2 MB, waktu gambar selalu diunggah terpisah.
+        $request->validate([
+            'berkas' => ['required', 'file', 'mimes:xlsx,xls', 'max:10240'],
             'gambar' => ['nullable', 'array'],
             'gambar.*' => GambarSoal::ATURAN,
         ], [
             'berkas.required' => 'Pilih dulu berkas templatenya.',
             'berkas.mimes' => 'Berkasnya harus Excel dengan akhiran xlsx.',
-            'berkas.max' => 'Berkasnya paling besar 2 MB. Gambar soal diunggah terpisah, bukan ditempel di Excel.',
-            'berkas.uploaded' => 'Berkasnya terlalu besar untuk dikirim. Kecilkan dulu gambar di dalamnya.',
+            'berkas.max' => 'Berkasnya paling besar 10 MB. Kecilkan gambar di dalamnya atau bagi soalnya ke dua berkas.',
+            'berkas.uploaded' => 'Berkasnya terlalu besar untuk dikirim. Kecilkan gambar di dalamnya atau bagi soalnya ke dua berkas.',
             'gambar.*.image' => 'Ada berkas yang bukan gambar. Pakai JPG, PNG, atau WebP.',
             'gambar.*.max' => 'Ada gambar yang terlalu besar. Paling besar 4 MB.',
             'gambar.*.dimensions' => 'Ada gambar yang sisi terpanjangnya lebih dari 5000 piksel. Kecilkan dulu gambarnya.',
@@ -78,14 +80,19 @@ class ImporSoalController extends Controller
         ]);
 
         $hasil = BacaTemplateSoal::jalankan(
-            $isian['jenis'],
             $request->file('berkas')->getRealPath(),
             $this->simpanGambar($request),
         );
 
+        if ($hasil['jenis'] === null) {
+            throw ValidationException::withMessages([
+                'berkas' => 'Berkas ini bukan template soal. Unduh template dari halaman ini lalu isi lagi.',
+            ]);
+        }
+
         return Inertia::render('Guru/PratinjauImpor', [
             'paket' => $this->keterangan($paket),
-            'jenis' => $isian['jenis'],
+            'jenis' => $hasil['jenis'],
             'namaBerkas' => $request->file('berkas')->getClientOriginalName(),
             'soal' => $hasil['soal'],
             'kesalahan' => $hasil['kesalahan'],
@@ -109,22 +116,34 @@ class ImporSoalController extends Controller
 
         // Baris yang kolom CERITA-nya sama persis jadi satu cerita. Satu
         // transaksi supaya cerita tidak tertinggal tanpa soal.
+        //
+        // Isiannya dipilih satu per satu, bukan diteruskan utuh, karena layar
+        // periksa bisa mengirim apa saja. Bobot PG dan PGK dihitung saat paket
+        // dikunci, jadi hanya skor esai yang dibaca.
         DB::transaction(function () use ($request, $paket, $isian) {
             $cerita = [];
+            $esai = $isian['jenis'] === 'esai';
 
             foreach ($request->input('soal') as $satu) {
                 $teks = trim((string) ($satu['cerita'] ?? ''));
 
+                // Gambar cerita dari soal pertamanya. Soal cerita berikutnya
+                // membawa gambar yang sama lewat SAMA.
                 if ($teks !== '' && ! isset($cerita[$teks])) {
-                    $cerita[$teks] = $paket->stimulus()->create(['teks' => $teks])->id;
+                    $cerita[$teks] = $paket->stimulus()->create([
+                        'teks' => $teks,
+                        'gambar' => $satu['gambar_cerita'] ?? null,
+                    ])->id;
                 }
 
-                SoalDalamPaket::tulis(
-                    $paket,
-                    $request->user(),
-                    [...$satu, 'jenis' => $isian['jenis'], 'cerita' => null, 'stimulus_id' => $cerita[$teks] ?? null],
-                    $satu['gambar'] ?? null,
-                );
+                SoalDalamPaket::tulis($paket, $request->user(), [
+                    'jenis' => $isian['jenis'],
+                    'teks' => $satu['teks'],
+                    'pilihan' => $esai ? [] : $satu['pilihan'],
+                    'kunci' => $esai ? null : $satu['kunci'],
+                    'bobot' => $esai ? (int) $satu['bobot'] : null,
+                    'stimulus_id' => $cerita[$teks] ?? null,
+                ], $satu['gambar'] ?? null);
             }
         });
 

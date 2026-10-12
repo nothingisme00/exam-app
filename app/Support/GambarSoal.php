@@ -13,10 +13,13 @@ class GambarSoal
 {
     public const LEBAR_MAKSIMAL = 800;
 
-    // Dipakai setiap pintu unggah gambar. Batas sisi menjaga memori GD, karena
-    // PNG polos raksasa bisa hanya beberapa kilobita tetapi dibuka utuh di
-    // memori. Lima ribu piksel masih menerima foto HP 12 MP.
-    public const ATURAN = ['image', 'max:4096', 'dimensions:max_width=5000,max_height=5000'];
+    // Batas sisi menjaga memori GD, karena PNG polos raksasa bisa hanya
+    // beberapa kilobita tetapi dibuka utuh di memori. Lima ribu piksel masih
+    // menerima foto HP 12 MP.
+    private const SISI_MAKSIMAL = 5000;
+
+    // Dipakai setiap pintu unggah gambar.
+    public const ATURAN = ['image', 'max:4096', 'dimensions:max_width='.self::SISI_MAKSIMAL.',max_height='.self::SISI_MAKSIMAL];
 
     public const PESAN_SISI = 'Gambarnya terlalu besar. Sisi terpanjangnya paling banyak 5000 piksel.';
 
@@ -26,7 +29,26 @@ class GambarSoal
 
     public static function simpan(UploadedFile $berkas): string
     {
-        $sumber = self::baca($berkas);
+        return self::simpanIsi(file_get_contents($berkas->getRealPath())) ?? abort(422, 'Gambar tidak terbaca.');
+    }
+
+    // Dipakai juga gambar yang ditempel di template Excel. Gambar itu tidak
+    // lewat ATURAN, jadi sisinya diperiksa di sini sebelum dibuka GD. Null
+    // kalau gambarnya tidak terbaca, misalnya EMF yang ikut tersalin dari
+    // Word, atau terlalu besar.
+    public static function simpanIsi(string $isi): ?string
+    {
+        $ukuran = rescue(fn () => getimagesizefromstring($isi), false, false);
+
+        if ($ukuran === false || max($ukuran[0], $ukuran[1]) > self::SISI_MAKSIMAL) {
+            return null;
+        }
+
+        $sumber = rescue(fn () => imagecreatefromstring($isi), false, false);
+
+        if ($sumber === false) {
+            return null;
+        }
 
         $lebarAsli = imagesx($sumber);
         $tinggiAsli = imagesy($sumber);
@@ -38,6 +60,11 @@ class GambarSoal
             imagedestroy($sumber);
             $sumber = $kecil;
         }
+
+        // imagewebp menolak gambar berpalet warna, yaitu GIF dan PNG yang
+        // disimpan Excel untuk gambar tempelan. Gambar yang dikecilkan di atas
+        // sudah berwarna penuh, yang kecil belum.
+        imagepalettetotruecolor($sumber);
 
         ob_start();
         imagewebp($sumber, null, 80);
@@ -83,14 +110,5 @@ class GambarSoal
     public static function alamat(?string $nama): ?string
     {
         return $nama ? Storage::disk(self::CAKRAM)->url($nama) : null;
-    }
-
-    private static function baca(UploadedFile $berkas): \GdImage
-    {
-        $gambar = imagecreatefromstring(file_get_contents($berkas->getRealPath()));
-
-        abort_if($gambar === false, 422, 'Gambar tidak terbaca.');
-
-        return $gambar;
     }
 }

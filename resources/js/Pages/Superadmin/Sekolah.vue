@@ -1,6 +1,7 @@
 <script setup>
 import { Link, useForm } from '@inertiajs/vue3'
 import { ref } from 'vue'
+import { KATA_SANDI, USERNAME } from '../../batasAkun.js'
 import Ikon from '../../Komponen/Ikon.vue'
 import Isian from '../../Komponen/Isian.vue'
 import Lencana from '../../Komponen/Lencana.vue'
@@ -78,7 +79,9 @@ function simpan() {
                     :id="id"
                     v-model="isian.operator_identitas"
                     type="text"
+                    :maxlength="USERNAME.max"
                     autocapitalize="off"
+                    :placeholder="USERNAME.petunjuk"
                     class="isian mt-2"
                 >
             </Isian>
@@ -92,6 +95,8 @@ function simpan() {
                     :id="id"
                     v-model="isian.operator_kata_sandi"
                     type="text"
+                    :maxlength="KATA_SANDI.max"
+                    :placeholder="KATA_SANDI.petunjuk"
                     class="isian mt-2"
                 >
             </Isian>

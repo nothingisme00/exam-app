@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { useForm, usePage } from '@inertiajs/vue3'
+import { KATA_SANDI, USERNAME } from '../batasAkun.js'
 import Ikon from '../Komponen/Ikon.vue'
 import Isian from '../Komponen/Isian.vue'
 import Tamu from '../Layouts/Tamu.vue'
@@ -82,6 +83,7 @@ function kirim() {
                         :id="id"
                         v-model="isian.identitas"
                         type="text"
+                        :maxlength="USERNAME.max"
                         autocomplete="username"
                         autocapitalize="off"
                         class="isian mt-2"
@@ -104,6 +106,7 @@ function kirim() {
                             :id="id"
                             v-model="isian.kata_sandi"
                             :type="lihatSandi ? 'text' : 'password'"
+                            :maxlength="KATA_SANDI.max"
                             autocomplete="current-password"
                             autocapitalize="off"
                             class="isian pr-14"

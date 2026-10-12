@@ -19,8 +19,8 @@ class BuatSuperadminTest extends TestCase
     {
         $this->artisan('ujian:buat-superadmin')
             ->expectsQuestion('Nama lengkap', 'Pemilik Sistem')
-            ->expectsQuestion('Nama pengguna untuk masuk', 'pemilik')
-            ->expectsQuestion('Kata sandi, paling sedikit 12 huruf', 'kuda-laut-terbang-99')
+            ->expectsQuestion('Username untuk masuk, 4 sampai 12 huruf', 'pemilik')
+            ->expectsQuestion('Kata sandi, 8 sampai 20 huruf', 'kuda-laut-terbang-99')
             ->assertSuccessful();
 
         $akun = Pengguna::where('identitas', 'pemilik')->firstOrFail();
@@ -30,14 +30,14 @@ class BuatSuperadminTest extends TestCase
         $this->assertTrue(Hash::check('kuda-laut-terbang-99', $akun->kata_sandi));
     }
 
-    // Akun ini memegang semua sekolah pelanggan, jadi batasnya lebih ketat
-    // dari delapan huruf yang dipakai akun staf.
+    // Batasnya sama dengan semua akun sejak 12 Oktober 2026. Dulu superadmin
+    // paling sedikit 12 huruf.
     public function test_kata_sandi_pendek_ditolak(): void
     {
         $this->artisan('ujian:buat-superadmin')
             ->expectsQuestion('Nama lengkap', 'Pemilik Sistem')
-            ->expectsQuestion('Nama pengguna untuk masuk', 'pemilik')
-            ->expectsQuestion('Kata sandi, paling sedikit 12 huruf', 'rahasia123')
+            ->expectsQuestion('Username untuk masuk, 4 sampai 12 huruf', 'pemilik')
+            ->expectsQuestion('Kata sandi, 8 sampai 20 huruf', 'rahasia')
             ->assertFailed();
 
         $this->assertSame(0, Pengguna::count());

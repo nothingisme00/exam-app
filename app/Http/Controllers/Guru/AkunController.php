@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Guru;
 
 use App\Http\Controllers\Controller;
+use App\Support\BatasAkun;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -31,12 +32,12 @@ class AkunController extends Controller
     {
         $request->validate([
             'kata_sandi_lama' => ['required', 'current_password'],
-            'kata_sandi' => ['required', 'string', 'min:8'],
+            'kata_sandi' => ['required', ...BatasAkun::kataSandi()],
         ], [
             'kata_sandi_lama.required' => 'Tulis kata sandi yang sekarang dipakai.',
             'kata_sandi_lama.current_password' => 'Kata sandi lamanya belum cocok.',
             'kata_sandi.required' => 'Tulis kata sandi baru.',
-            'kata_sandi.min' => 'Kata sandi baru paling pendek delapan huruf.',
+            ...BatasAkun::pesan(null, 'kata_sandi'),
         ]);
 
         $request->user()->update([

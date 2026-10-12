@@ -2,67 +2,65 @@
 
 namespace App\Support;
 
-use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
+use PhpOffice\PhpSpreadsheet\Style\Protection;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 // Template Excel untuk guru yang menyusun soal di rumah tanpa internet.
 //
+// Bentuknya menurun seperti menulis soal di Word sejak sore 12 Oktober 2026,
+// atas permintaan pemilik produk: satu soal satu blok baris, nomor dan nama
+// bagiannya sudah tertulis, dan guru hanya mengetik di kolom ISI yang lebar.
+// Kolom NO dan BAGIAN dikunci supaya tidak terhapus atau tergeser tanpa
+// sengaja. Akibatnya guru tidak bisa menambah baris, jadi lebih dari
+// JUMLAH_BLOK soal memakai berkas kedua untuk paket yang sama.
+//
 // Satu lembar per berkas, bukan tiga lembar dalam satu berkas. Tab di bawah
-// layar Excel adalah hal yang paling sering tidak disadari guru, dan soal yang
-// diketik di tab yang salah berarti pekerjaan satu malam hilang.
+// layar Excel adalah hal yang paling sering tidak disadari guru.
+//
+// Nama lembar ikut dibaca BacaTemplateSoal untuk membedakan PG dari PG
+// kompleks, yang bagiannya sama persis. Jangan diganti tanpa mengubah itu.
 class TemplateSoal
 {
     public const BARIS_JUDUL = 7;
 
     public const BARIS_CONTOH = 8;
 
-    public const BARIS_MULAI = 9;
-
-    public const LEVEL = [
-        'pengetahuan' => 'Pengetahuan',
-        'aplikasi' => 'Aplikasi',
-        'penalaran' => 'Penalaran',
-    ];
+    public const JUMLAH_BLOK = 100;
 
     public const HURUF = ['A', 'B', 'C', 'D', 'E'];
 
-    private const BATAS_BARIS = 300;
-
-    private const KOLOM = [
-        'pgk' => [
-            'NO', 'SOAL', 'PILIHAN A', 'PILIHAN B', 'PILIHAN C', 'PILIHAN D', 'PILIHAN E',
-            'KUNCI', 'GAMBAR (boleh kosong)', 'MATERI (boleh kosong)', 'LEVEL (boleh kosong)', 'CERITA (boleh kosong)',
-        ],
-        'pg' => [
-            'NO', 'SOAL', 'PILIHAN A', 'PILIHAN B', 'PILIHAN C', 'PILIHAN D', 'PILIHAN E',
-            'KUNCI', 'GAMBAR (boleh kosong)', 'MATERI (boleh kosong)', 'LEVEL (boleh kosong)', 'CERITA (boleh kosong)',
-        ],
-        'esai' => [
-            'NO', 'SOAL', 'SKOR MAKSIMAL',
-            'GAMBAR (boleh kosong)', 'MATERI (boleh kosong)', 'LEVEL (boleh kosong)', 'CERITA (boleh kosong)',
-        ],
+    // Urutan seperti soal di Word: cerita, pertanyaan, gambar, pilihan, kunci.
+    public const BAGIAN = [
+        'pg' => ['CERITA', 'SOAL', 'GAMBAR', 'A', 'B', 'C', 'D', 'E', 'KUNCI'],
+        'pgk' => ['CERITA', 'SOAL', 'GAMBAR', 'A', 'B', 'C', 'D', 'E', 'KUNCI'],
+        'esai' => ['CERITA', 'SOAL', 'GAMBAR', 'SKOR MAKSIMAL'],
     ];
 
-    // Kolom pertama yang boleh dikosongkan. Yang dari sini ke kanan diberi
-    // latar biru muda supaya guru tahu tanpa membaca petunjuk.
-    private const KOLOM_PILIHAN = ['pg' => 9, 'pgk' => 9, 'esai' => 4];
+    // Diberi latar biru muda supaya guru tahu tanpa membaca petunjuk.
+    private const BOLEH_KOSONG = ['CERITA', 'GAMBAR', 'C', 'D', 'E'];
 
-    private const CONTOH = [
+    // Dibaca juga BacaTemplateSoal, yang melewati soal yang SOAL-nya sama
+    // dengan contoh. Teks SOAL-nya jangan diubah, nanti contoh di berkas lama
+    // ikut terbaca sebagai soal.
+    public const CONTOH = [
         'pgk' => [
-            '1', 'Manakah yang termasuk pulau besar di Indonesia?', 'Sumatera', 'Bali', 'Kalimantan',
-            'Madura', '', 'A,C', '', 'Geografi Indonesia', 'Aplikasi', '',
+            'SOAL' => 'Manakah yang termasuk pulau besar di Indonesia?',
+            'A' => 'Sumatera', 'B' => 'Bali', 'C' => 'Kalimantan', 'D' => 'Madura', 'KUNCI' => 'A,C',
         ],
         'pg' => [
-            '1', 'Ibu kota Provinsi Sumatera Utara adalah', 'Medan', 'Binjai', 'Pematang Siantar',
-            'Tebing Tinggi', '', 'A', '', 'Geografi Indonesia', 'Pengetahuan', '',
+            'SOAL' => 'Ibu kota Provinsi Sumatera Utara adalah',
+            'A' => 'Medan', 'B' => 'Binjai', 'C' => 'Pematang Siantar', 'D' => 'Tebing Tinggi', 'KUNCI' => 'A',
         ],
         'esai' => [
-            '1', 'Jelaskan tiga dampak letak geografis Indonesia terhadap iklimnya.', '10',
-            '', 'Geografi Indonesia', 'Penalaran', '',
+            'SOAL' => 'Jelaskan tiga dampak letak geografis Indonesia terhadap iklimnya.',
+            'SKOR MAKSIMAL' => '10',
         ],
     ];
 
@@ -73,6 +71,12 @@ class TemplateSoal
             'pgk' => 'Template_Soal_Pilihan_Ganda_Kompleks.xlsx',
             default => 'Template_Soal_Pilihan_Ganda.xlsx',
         };
+    }
+
+    // Baris pertama blok ke sekian. Blok 0 adalah contoh.
+    public static function barisBlok(string $jenis, int $nomor): int
+    {
+        return self::BARIS_CONTOH + $nomor * count(self::BAGIAN[$jenis]);
     }
 
     public static function buat(string $jenis): Spreadsheet
@@ -86,36 +90,38 @@ class TemplateSoal
         });
 
         self::tulisPetunjuk($kertas, $jenis);
-        self::tulisJudul($kertas, $jenis);
-        self::tulisContoh($kertas, $jenis);
-        self::siapkanBarisIsian($kertas, $jenis);
+        self::tulisJudul($kertas);
+        self::siapkanIsi($kertas, $jenis);
 
-        $kertas->setSelectedCell('A'.self::BARIS_MULAI);
+        for ($nomor = 0; $nomor <= self::JUMLAH_BLOK; $nomor++) {
+            self::tulisBlok($kertas, $jenis, $nomor);
+        }
+
+        self::kunci($kertas);
+
+        // Kursor menunggu di SOAL nomor 1, karena kebanyakan soal tanpa cerita.
+        $kertas->setSelectedCell('C'.(self::barisBlok($jenis, 1) + 1));
 
         return $lembar;
     }
 
     private static function tulisPetunjuk(Worksheet $kertas, string $jenis): void
     {
-        $wajib = $jenis === 'esai'
-            ? 'Kolom NO, SOAL, dan SKOR MAKSIMAL wajib diisi.'
-            : 'Kolom NO, SOAL, PILIHAN A, PILIHAN B, dan KUNCI wajib diisi.';
-
-        if ($jenis === 'pgk') {
-            $wajib .= ' Jawaban benar boleh lebih dari satu, tulis hurufnya dipisah koma, contohnya A,C,E.';
-        }
-
         $petunjuk = [
             match ($jenis) {
                 'esai' => 'TEMPLATE SOAL ESAI',
                 'pgk' => 'TEMPLATE SOAL PILIHAN GANDA KOMPLEKS',
                 default => 'TEMPLATE SOAL PILIHAN GANDA',
             },
-            'Isi mulai baris '.self::BARIS_MULAI.'. Baris '.self::BARIS_CONTOH.' hanya contoh, boleh dibiarkan.',
-            $wajib,
-            'Kolom berlatar biru muda boleh dikosongkan. Soal yang CERITA-nya sama persis jadi satu kelompok.',
-            'Soal bergambar: tulis nama berkasnya di kolom GAMBAR, lalu unggah gambarnya bersama berkas ini.',
-            'Jangan menambah, memindahkan, atau mengganti nama kolom di baris '.self::BARIS_JUDUL.'.',
+            'Ketik soal di kolom ISI, satu blok satu soal. Nomor dan nama bagiannya sudah tertulis.',
+            match ($jenis) {
+                'esai' => 'Wajib diisi: SOAL, dan SKOR MAKSIMAL berupa angka 1 sampai 100. Baris biru boleh kosong.',
+                'pgk' => 'Wajib diisi: SOAL, A, B, dan KUNCI. Jawaban benar boleh lebih dari satu, contohnya A,C. Baris biru boleh kosong.',
+                default => 'Wajib diisi: SOAL, A, B, dan KUNCI berupa satu huruf A sampai E. Baris biru boleh kosong.',
+            },
+            'GAMBAR: tempel gambarnya (Ctrl+V) di baris GAMBAR. Boleh dikecilkan, asal pojok kiri atasnya tetap di baris itu.',
+            'CERITA: tulis lengkap di soal pertamanya, soal berikutnya cukup diisi SAMA. Gambar di baris CERITA ikut tampil di semua soalnya.',
+            'Menempel teks dari Word: klik dua kali selnya dulu, baru tempel, supaya tidak terpecah ke baris bawah.',
         ];
 
         foreach ($petunjuk as $nomor => $baris) {
@@ -126,78 +132,119 @@ class TemplateSoal
         $kertas->getStyle('A2:A6')->getFont()->getColor()->setRGB('475569');
     }
 
-    private static function tulisJudul(Worksheet $kertas, string $jenis): void
+    private static function tulisJudul(Worksheet $kertas): void
     {
-        $kolom = self::KOLOM[$jenis];
+        $kertas->fromArray(['NO', 'BAGIAN', 'ISI'], null, 'A'.self::BARIS_JUDUL);
+        $kertas->getColumnDimension('A')->setWidth(8);
+        $kertas->getColumnDimension('B')->setWidth(16);
+        $kertas->getColumnDimension('C')->setWidth(100);
 
-        foreach ($kolom as $nomor => $nama) {
-            $kertas->setCellValue([$nomor + 1, self::BARIS_JUDUL], $nama);
-            $kertas->getColumnDimensionByColumn($nomor + 1)->setWidth($nomor === 1 || str_starts_with($nama, 'CERITA') ? 52 : 18);
-        }
-
-        $kertas->getColumnDimensionByColumn(1)->setWidth(6);
-
-        $akhir = self::huruf(count($kolom));
-        $judul = $kertas->getStyle('A'.self::BARIS_JUDUL.':'.$akhir.self::BARIS_JUDUL);
+        $judul = $kertas->getStyle('A'.self::BARIS_JUDUL.':C'.self::BARIS_JUDUL);
         $judul->getFont()->setBold(true);
         $judul->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('E2E8F0');
-        $judul->getAlignment()->setWrapText(true)->setVertical(Alignment::VERTICAL_CENTER);
-
-        $kertas->getStyle(self::huruf(self::KOLOM_PILIHAN[$jenis]).self::BARIS_JUDUL.':'.$akhir.self::BARIS_JUDUL)
-            ->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('DBEAFE');
-
-        $kertas->freezePane('A'.self::BARIS_CONTOH);
     }
 
-    private static function tulisContoh(Worksheet $kertas, string $jenis): void
+    // Kolom ISI berformat teks supaya Excel tidak mengubah isian guru. Tanpa
+    // ini 1/2 jadi tanggal, 50% jadi 0,5, dan angka berawalan nol kehilangan
+    // nolnya. Hanya kolom ini yang bisa diketik. Blok contoh tetap terkunci.
+    private static function siapkanIsi(Worksheet $kertas, string $jenis): void
     {
-        foreach (self::CONTOH[$jenis] as $nomor => $nilai) {
-            $kertas->setCellValue([$nomor + 1, self::BARIS_CONTOH], $nilai);
+        $semua = $kertas->getStyle('A'.self::BARIS_CONTOH.':C'.(self::barisBlok($jenis, self::JUMLAH_BLOK + 1) - 1));
+        $semua->getAlignment()->setVertical(Alignment::VERTICAL_TOP)->setHorizontal(Alignment::HORIZONTAL_LEFT);
+
+        $isi = $kertas->getStyle('C'.self::barisBlok($jenis, 1).':C'.(self::barisBlok($jenis, self::JUMLAH_BLOK + 1) - 1));
+        $isi->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
+        $isi->getAlignment()->setWrapText(true);
+        $isi->getProtection()->setLocked(Protection::PROTECTION_UNPROTECTED);
+    }
+
+    private static function tulisBlok(Worksheet $kertas, string $jenis, int $nomor): void
+    {
+        $awal = self::barisBlok($jenis, $nomor);
+        $bagian = self::BAGIAN[$jenis];
+        $akhir = $awal + count($bagian) - 1;
+
+        $kertas->setCellValue([1, $awal], $nomor === 0 ? 'Contoh' : $nomor);
+        $kertas->getStyle('A'.$awal)->getFont()->setBold(true);
+        $kertas->getStyle('A'.$awal.':C'.$awal)->getBorders()->getTop()->setBorderStyle(Border::BORDER_MEDIUM);
+
+        foreach ($bagian as $urut => $nama) {
+            $baris = $awal + $urut;
+            $kertas->setCellValue([2, $baris], $nama);
+
+            if (in_array($nama, self::BOLEH_KOSONG, true)) {
+                $kertas->getStyle('B'.$baris)->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('DBEAFE');
+            }
+
+            if ($nama === 'SOAL') {
+                $kertas->getStyle('B'.$baris)->getFont()->setBold(true);
+            }
+
+            if ($nomor === 0) {
+                $kertas->setCellValueExplicit([3, $baris], self::CONTOH[$jenis][$nama] ?? '', DataType::TYPE_STRING);
+
+                continue;
+            }
+
+            if ($nama === 'SKOR MAKSIMAL') {
+                $kertas->getStyle('C'.$baris)->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_GENERAL);
+                $kertas->setDataValidation('C'.$baris, self::aturanSkor());
+            }
+
+            if ($nama === 'KUNCI' && $jenis === 'pg') {
+                $kertas->setDataValidation('C'.$baris, self::aturanKunci());
+            }
         }
 
-        $akhir = self::huruf(count(self::KOLOM[$jenis]));
-        $contoh = $kertas->getStyle('A'.self::BARIS_CONTOH.':'.$akhir.self::BARIS_CONTOH);
-        $contoh->getFont()->setItalic(true)->getColor()->setRGB('64748B');
-        $contoh->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F1F5F9');
-    }
-
-    private static function siapkanBarisIsian(Worksheet $kertas, string $jenis): void
-    {
-        $akhir = self::huruf(count(self::KOLOM[$jenis]));
-
-        $kertas->getStyle('A'.self::BARIS_MULAI.':'.$akhir.self::BARIS_MULAI)
-            ->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FEF9C3');
-
-        $kertas->getStyle('B'.self::BARIS_MULAI.':B'.self::BATAS_BARIS)
-            ->getAlignment()->setWrapText(true);
-        $kertas->getStyle($akhir.self::BARIS_MULAI.':'.$akhir.self::BATAS_BARIS)
-            ->getAlignment()->setWrapText(true);
-
-        if ($jenis === 'pg') {
-            self::pasangDaftar($kertas, 'H', self::HURUF, 'Pilih satu huruf A sampai E.');
-        }
-
-        // LEVEL tepat di kiri CERITA, kolom paling kanan.
-        self::pasangDaftar($kertas, self::huruf(count(self::KOLOM[$jenis]) - 1), array_values(self::LEVEL), 'Boleh dikosongkan.');
-    }
-
-    private static function pasangDaftar(Worksheet $kertas, string $kolom, array $isi, string $pesan): void
-    {
-        for ($baris = self::BARIS_MULAI; $baris <= self::BATAS_BARIS; $baris++) {
-            $aturan = $kertas->getCell($kolom.$baris)->getDataValidation();
-            $aturan->setType(DataValidation::TYPE_LIST);
-            $aturan->setErrorStyle(DataValidation::STYLE_STOP);
-            $aturan->setAllowBlank(true);
-            $aturan->setShowDropDown(true);
-            $aturan->setShowErrorMessage(true);
-            $aturan->setErrorTitle('Isian belum sesuai');
-            $aturan->setError($pesan);
-            $aturan->setFormula1('"'.implode(',', $isi).'"');
+        if ($nomor === 0) {
+            $contoh = $kertas->getStyle('A'.$awal.':C'.$akhir);
+            $contoh->getFont()->setItalic(true)->getColor()->setRGB('64748B');
+            $kertas->getStyle('C'.$awal.':C'.$akhir)->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F1F5F9');
         }
     }
 
-    private static function huruf(int $nomor): string
+    // Tanpa kata sandi. Guru tetap boleh memformat sel untuk pangkat dan
+    // indeks, mengubah tinggi baris dan lebar kolom, serta menempel dan
+    // mengecilkan gambar soal.
+    private static function kunci(Worksheet $kertas): void
     {
-        return Coordinate::stringFromColumnIndex($nomor);
+        $perlindungan = $kertas->getProtection();
+        $perlindungan->setSheet(true);
+        $perlindungan->setFormatCells(false);
+        $perlindungan->setFormatColumns(false);
+        $perlindungan->setFormatRows(false);
+        $perlindungan->setObjects(false);
+    }
+
+    private static function aturanKunci(): DataValidation
+    {
+        $aturan = self::aturan(DataValidation::TYPE_LIST, 'Pilih satu huruf A sampai E.');
+        $aturan->setShowDropDown(true);
+        $aturan->setFormula1('"'.implode(',', self::HURUF).'"');
+
+        return $aturan;
+    }
+
+    private static function aturanSkor(): DataValidation
+    {
+        $aturan = self::aturan(DataValidation::TYPE_WHOLE, 'Tulis angka bulat 1 sampai 100.');
+        $aturan->setOperator(DataValidation::OPERATOR_BETWEEN);
+        $aturan->setFormula1('1');
+        $aturan->setFormula2('100');
+
+        return $aturan;
+    }
+
+    private static function aturan(string $jenis, string $pesan): DataValidation
+    {
+        $aturan = new DataValidation;
+        $aturan->setType($jenis);
+        $aturan->setErrorStyle(DataValidation::STYLE_STOP);
+        $aturan->setAllowBlank(true);
+        $aturan->setShowErrorMessage(true);
+        $aturan->setErrorTitle('Isian belum sesuai');
+        $aturan->setError($pesan);
+
+        return $aturan;
     }
 }

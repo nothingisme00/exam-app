@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Enums\Peran;
 use App\Models\Pengguna;
+use App\Support\BatasAkun;
 use Illuminate\Console\Command;
 
 // Di server sungguhan data awal ditolak, karena akunnya berkata sandi
@@ -19,13 +20,19 @@ class BuatSuperadmin extends Command
     public function handle(): int
     {
         $nama = $this->ask('Nama lengkap');
-        $identitas = $this->ask('Nama pengguna untuk masuk');
-        $kataSandi = $this->secret('Kata sandi, paling sedikit 12 huruf');
+        $identitas = $this->ask('Username untuk masuk, 4 sampai 12 huruf');
+        $kataSandi = $this->secret('Kata sandi, 8 sampai 20 huruf');
 
-        // Akun ini memegang semua sekolah pelanggan, jadi batasnya lebih
-        // ketat dari delapan huruf untuk akun staf.
-        if (mb_strlen((string) $kataSandi) < 12) {
-            $this->error('Kata sandinya kurang dari 12 huruf. Jalankan lagi dengan kata sandi yang lebih panjang.');
+        // Batasnya sama dengan semua akun sejak 12 Oktober 2026, keputusan
+        // pemilik produk. Dulu kata sandi superadmin paling sedikit 12 huruf.
+        $pemeriksa = validator(
+            ['identitas' => $identitas, 'kata_sandi' => $kataSandi],
+            ['identitas' => ['required', ...BatasAkun::username()], 'kata_sandi' => ['required', ...BatasAkun::kataSandi()]],
+            BatasAkun::pesan('identitas', 'kata_sandi'),
+        );
+
+        if ($pemeriksa->fails()) {
+            $this->error($pemeriksa->errors()->first());
 
             return self::FAILURE;
         }
