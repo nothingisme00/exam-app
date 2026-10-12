@@ -23,9 +23,10 @@ class BacaTemplateSoal
         $soal = [];
         $kesalahan = [];
         $terakhir = $kertas->getHighestDataRow();
+        $geser = self::geserEsai($kertas, $jenis);
 
         for ($baris = TemplateSoal::BARIS_MULAI; $baris <= $terakhir; $baris++) {
-            $isi = self::bacaBaris($kertas, $jenis, $baris);
+            $isi = self::bacaBaris($kertas, $jenis, $baris, $geser);
 
             if (self::kosongSemua($isi)) {
                 continue;
@@ -47,18 +48,31 @@ class BacaTemplateSoal
         return ['soal' => $soal, 'kesalahan' => $kesalahan];
     }
 
-    private static function bacaBaris(Worksheet $kertas, string $jenis, int $baris): array
+    // Template esai sebelum 12 Oktober 2026 punya kolom SKOR MAKSIMAL di kolom
+    // ketiga. Berkas lama yang sudah diisi guru tetap terbaca dengan menggeser
+    // kolom sesudahnya, dan angka skornya diabaikan.
+    private static function geserEsai(Worksheet $kertas, string $jenis): int
+    {
+        if ($jenis !== 'esai') {
+            return 0;
+        }
+
+        $judul = mb_strtoupper(trim((string) $kertas->getCell([3, TemplateSoal::BARIS_JUDUL])->getValue()));
+
+        return $judul === TemplateSoal::JUDUL_SKOR_LAMA ? 1 : 0;
+    }
+
+    private static function bacaBaris(Worksheet $kertas, string $jenis, int $baris, int $geser): array
     {
         $ambil = fn (int $kolom) => trim(TeksRumus::dariSel($kertas->getCell([$kolom, $baris])->getValue()));
 
         if ($jenis === 'esai') {
             return [
                 'teks' => $ambil(2),
-                'bobot' => $ambil(3),
-                'gambar' => $ambil(4),
-                'bab' => $ambil(5),
-                'level' => $ambil(6),
-                'cerita' => $ambil(7),
+                'gambar' => $ambil(3 + $geser),
+                'bab' => $ambil(4 + $geser),
+                'level' => $ambil(5 + $geser),
+                'cerita' => $ambil(6 + $geser),
             ];
         }
 
@@ -105,7 +119,6 @@ class BacaTemplateSoal
             'teks' => $isi['teks'],
             'pilihan' => $pilihan,
             'kunci' => $ganda ? $kunci : ($kunci[0] ?? null),
-            'bobot' => $ganda ? 2 : 1,
             'bab' => $isi['bab'] ?: null,
             'level' => self::level($isi['level'], $kesalahan),
             'cerita' => $isi['cerita'] ?: null,
@@ -157,16 +170,9 @@ class BacaTemplateSoal
     private static function susunEsai(array $isi, int $baris): array
     {
         $kesalahan = [];
-        $bobot = $isi['bobot'];
 
         if ($isi['teks'] === '') {
             $kesalahan[] = 'kolom SOAL masih kosong';
-        }
-
-        if ($bobot === '') {
-            $kesalahan[] = 'kolom SKOR MAKSIMAL masih kosong';
-        } elseif (! ctype_digit($bobot) || (int) $bobot < 1 || (int) $bobot > 100) {
-            $kesalahan[] = 'skor maksimalnya ditulis '.$bobot.', seharusnya angka 1 sampai 100';
         }
 
         return [
@@ -175,7 +181,6 @@ class BacaTemplateSoal
             'teks' => $isi['teks'],
             'pilihan' => ['', '', '', '', ''],
             'kunci' => null,
-            'bobot' => ctype_digit($bobot) ? (int) $bobot : null,
             'bab' => $isi['bab'] ?: null,
             'level' => self::level($isi['level'], $kesalahan),
             'cerita' => $isi['cerita'] ?: null,

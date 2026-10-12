@@ -254,7 +254,7 @@ defineExpose({ pasangCerita, adaIsian })
 // menyimpan isian lamanya masih menempel. Tanpa dikosongkan sendiri, guru
 // akan mengetik soal berikutnya di atas soal yang baru saja dia simpan.
 //
-// Jenis soal dan skor esai sengaja dibiarkan. Guru yang menulis dua puluh
+// Jenis soal sengaja dibiarkan. Guru yang menulis dua puluh
 // pilihan ganda berturut turut tidak perlu memilih jenisnya dua puluh kali.
 function lembarBerikutnya() {
     const kosong = lembarKosong(isian.jenis)
@@ -510,23 +510,8 @@ function simpan() {
                 </div>
             </div>
 
-            <!-- Skor tertinggi esai ditaruh di sebelah jawabannya karena ia satu
-                 satunya angka yang benar benar berbeda tiap soal esai. -->
-            <div v-else>
-                <label for="skor" class="block text-base font-medium">Skor tertinggi</label>
-                <input
-                    id="skor"
-                    v-model="isian.bobot"
-                    type="number"
-                    min="1"
-                    max="100"
-                    class="isian mt-2 sm:w-32"
-                    :class="{ 'isian-salah': isian.errors.bobot }"
-                >
-                <p v-if="isian.errors.bobot" class="mt-1 text-base text-red-700">
-                    {{ isian.errors.bobot }}
-                </p>
-            </div>
+            <!-- Esai tidak punya bagian jawaban. Skornya diberi guru sesudah
+                 ujian, keputusan pemilik produk 12 Oktober 2026. -->
 
             <div v-if="gambarBaru">
                 <img :src="gambarBaru" alt="" class="max-h-48 rounded-lg border border-slate-200">

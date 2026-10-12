@@ -69,7 +69,7 @@ function keterangan(satu) {
         satu.tetap && ! satu.stimulus_id ? 'Tidak diacak' : null,
         JENIS[satu.jenis],
         satu.jenis === 'esai'
-            ? 'Skor ' + satu.bobot
+            ? null
             : 'Kunci: ' + satu.pilihan.filter((pilih) => pilih.benar).map((pilih) => pilih.teks).join(', '),
         satu.gambar ? 'Gambar' : null,
         ditahanPilihan ? ditahanPilihan + ' pilihan ditahan' : null,

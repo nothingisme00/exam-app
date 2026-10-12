@@ -41,15 +41,20 @@ class TemplateSoal
             'NO', 'SOAL', 'PILIHAN A', 'PILIHAN B', 'PILIHAN C', 'PILIHAN D', 'PILIHAN E',
             'KUNCI', 'GAMBAR (boleh kosong)', 'MATERI (boleh kosong)', 'LEVEL (boleh kosong)', 'CERITA (boleh kosong)',
         ],
+        // Tanpa SKOR MAKSIMAL sejak 12 Oktober 2026, karena skor esai diberi
+        // guru sesudah ujian. Berkas lama yang masih memuatnya tetap terbaca,
+        // lihat BacaTemplateSoal::geserEsai.
         'esai' => [
-            'NO', 'SOAL', 'SKOR MAKSIMAL',
+            'NO', 'SOAL',
             'GAMBAR (boleh kosong)', 'MATERI (boleh kosong)', 'LEVEL (boleh kosong)', 'CERITA (boleh kosong)',
         ],
     ];
 
+    public const JUDUL_SKOR_LAMA = 'SKOR MAKSIMAL';
+
     // Kolom pertama yang boleh dikosongkan. Yang dari sini ke kanan diberi
     // latar biru muda supaya guru tahu tanpa membaca petunjuk.
-    private const KOLOM_PILIHAN = ['pg' => 9, 'pgk' => 9, 'esai' => 4];
+    private const KOLOM_PILIHAN = ['pg' => 9, 'pgk' => 9, 'esai' => 3];
 
     private const CONTOH = [
         'pgk' => [
@@ -61,7 +66,7 @@ class TemplateSoal
             'Tebing Tinggi', '', 'A', '', 'Geografi Indonesia', 'Pengetahuan', '',
         ],
         'esai' => [
-            '1', 'Jelaskan tiga dampak letak geografis Indonesia terhadap iklimnya.', '10',
+            '1', 'Jelaskan tiga dampak letak geografis Indonesia terhadap iklimnya.',
             '', 'Geografi Indonesia', 'Penalaran', '',
         ],
     ];
@@ -98,7 +103,7 @@ class TemplateSoal
     private static function tulisPetunjuk(Worksheet $kertas, string $jenis): void
     {
         $wajib = $jenis === 'esai'
-            ? 'Kolom NO, SOAL, dan SKOR MAKSIMAL wajib diisi.'
+            ? 'Kolom NO dan SOAL wajib diisi.'
             : 'Kolom NO, SOAL, PILIHAN A, PILIHAN B, dan KUNCI wajib diisi.';
 
         if ($jenis === 'pgk') {

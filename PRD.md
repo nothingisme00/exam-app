@@ -218,7 +218,7 @@ Di daftar soal guru, soal satu cerita tampil sebagai satu blok di bawah judul ce
 
 **Soal yang ditahan** (keputusan pemilik produk 30 September 2026, tampilannya diganti 3 Oktober 2026). Guru menekan Pilih soal yang tidak diacak di atas daftar soal. Sebuah kartu terbuka berisi tabel semua soal: kiri nomor urut sekarang dan teks soalnya, kanan kolom Tampil di nomor. Guru mengisi nomor tampil untuk soal yang tidak diacak dan membiarkan kosong soal yang boleh diacak, lalu menekan Simpan. Batal membuang semua perubahan. Satu cerita dicentang dan dipindah sebagai satu kesatuan. Kalau nomor yang diminta tidak bisa dipakai, misalnya dua soal minta nomor yang sama atau nomor itu terpotong cerita, kartu menuliskan nomor jadinya sebelum disimpan. Di daftar soal, soal yang tidak diacak bernomor kuning. Saat acak soal menyala, soal yang ditahan menjadi pembatas: soal lain hanya diacak di antara dua soal yang ditahan. Contoh soal nomor 1 dan 21 ditahan, maka nomor 2 sampai 20 diacak di antara mereka sendiri. Soal yang ditahan selalu dikerjakan semua siswa dan tidak ikut diundi. Kalau ada soal pengacak, soal yang ditahan di tengah bisa maju beberapa nomor sebanyak soal pengacak di atasnya yang tidak diterima siswa itu. Yang ditahan di paling atas dan paling bawah tetap persis.
 
-**Bobot dihitung otomatis** saat operator mengunci paket. Skor tertinggi esai tetap ditulis guru. Sisa dari 100 dibagi rata ke soal non-esai yang dikerjakan satu siswa. Contoh: satu esai skor 20 dan siswa mengerjakan 26 soal, jadi 25 soal non-esai masing masing bernilai 3,2. Paket tidak bisa dikunci kalau soalnya kurang dari yang dikerjakan siswa, atau skor esai sudah 100 atau lebih.
+**Bobot dihitung otomatis** saat operator mengunci paket. Tiap esai bernilai 10, dan guru tidak menulis skor tertinggi saat membuat soal karena skor esai siswa diisi guru sesudah ujian dikumpulkan, nol sampai sepuluh (keputusan pemilik produk 12 Oktober 2026, menggantikan skor tertinggi yang ditulis guru per soal esai). Sisa dari 100 dibagi rata ke soal non-esai yang dikerjakan satu siswa. Contoh: dua esai dan siswa mengerjakan 26 soal, jadi 24 soal non-esai masing masing bernilai 80 / 24 = 3,33. Esai di paket lama yang sudah bernilai lain tidak diubah. Paket tidak bisa dikunci kalau soalnya kurang dari yang dikerjakan siswa, atau esainya sudah bernilai 100 atau lebih, yaitu sepuluh esai atau lebih padahal masih ada soal lain.
 
 Bobot disimpan di `paket_soal` dan tidak dibaca ulang dari baris soalnya. Mengubah bobot setelahnya tidak boleh mengubah nilai ujian yang sudah berjalan.
 
@@ -323,7 +323,7 @@ Berbeda dengan buka kembali, tombol ini tidak pernah menguntungkan siswa, dan sa
 | Jenis | Tahap | Cara menilai |
 | --- | --- | --- |
 | Pilihan ganda | 1 | Otomatis. Benar dapat bobot penuh, salah dan kosong dapat nol |
-| Esai | 1 | Guru pembuat soal memberi skor nol sampai skor maksimal |
+| Esai | 1 | Guru pembuat soal memberi skor nol sampai sepuluh sesudah ujian dikumpulkan |
 | Pilihan ganda kompleks | 2 | Proporsional. Benar berarti memilih yang benar dan tidak memilih yang salah |
 | Menjodohkan | Ditunda | Antarmuka geser di layar HP menyiksa |
 | Isian singkat | Ditunda | Pencocokan teks rawan sengketa |
@@ -816,9 +816,9 @@ Kolom sama, tetapi KUNCI diisi beberapa huruf dipisah koma, contoh `A,C,E`.
 
 **Template esai**
 
-`NO` · `SOAL` · `SKOR MAKSIMAL` · `GAMBAR (boleh kosong)` · `MATERI (boleh kosong)` · `LEVEL (boleh kosong)` · `CERITA (boleh kosong)`
+`NO` · `SOAL` · `GAMBAR (boleh kosong)` · `MATERI (boleh kosong)` · `LEVEL (boleh kosong)` · `CERITA (boleh kosong)`
 
-Tidak ada kolom kunci jawaban maupun pembahasan, karena esai dinilai guru pembuat soal setelah ujian.
+Tidak ada kolom kunci jawaban, pembahasan, maupun skor maksimal, karena esai dinilai guru pembuat soal setelah ujian dan tiap esai bernilai 10 (bagian 7.3). Kolom SKOR MAKSIMAL dibuang 12 Oktober 2026. Berkas lama yang masih memuatnya tetap terbaca dan angkanya diabaikan.
 
 **Template siswa**
 

@@ -62,8 +62,6 @@ const perJenis = computed(() => Object.entries(SEBUTAN_JENIS)
     .map((satu) => satu.jumlah + ' ' + satu.nama)
     .join(' · '))
 
-const angka = (nilai) => Number(nilai.toFixed(2)).toLocaleString('id-ID')
-
 const HURUF = ['A', 'B', 'C', 'D', 'E']
 
 // Soal yang kartu detailnya sedang terbuka, dengan ceritanya dicari lewat
@@ -120,8 +118,10 @@ const alasanBelumKirim = computed(() => {
     const esai = susunan.value.filter((satu) => satu.jenis === 'esai')
     const skorEsai = esai.reduce((total, satu) => total + Number(satu.bobot), 0)
 
+    // Tiap esai bernilai 10 dan guru tidak bisa mengubahnya, jadi yang
+    // dikurangi jumlah esainya, bukan skornya.
     if (dikerjakan.value > esai.length && skorEsai >= 100) {
-        return 'Skor esai sudah ' + angka(skorEsai) + ', kurangi supaya soal lain bernilai'
+        return 'Esai terlalu banyak, kurangi supaya soal lain bernilai'
     }
 
     if (tulis.value?.adaIsian) {
@@ -287,9 +287,7 @@ async function kirim() {
                         </span>
                         <span class="min-w-0 grow">
                             <span class="line-clamp-2 text-base">{{ satu.teks }}</span>
-                            <span v-if="satu.jenis === 'esai'" class="mt-1 block text-sm text-slate-600">
-                                Esai · skor maksimal {{ angka(Number(satu.bobot)) }}
-                            </span>
+                            <span v-if="satu.jenis === 'esai'" class="mt-1 block text-sm text-slate-600">Esai</span>
                             <!-- Satu baris saja, teks kunci yang panjang dipotong. -->
                             <span v-else class="mt-1 block truncate text-sm text-slate-600">
                                 <span class="font-medium text-emerald-700">Kunci {{ kunciBaca(satu).huruf }}</span>

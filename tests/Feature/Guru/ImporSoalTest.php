@@ -136,10 +136,12 @@ class ImporSoalTest extends TestCase
             });
     }
 
-    public function test_template_esai_terbaca_beserta_skor_maksimalnya(): void
+    // Template esai tanpa kolom SKOR MAKSIMAL sejak 12 Oktober 2026, karena
+    // skor esai diberi guru sesudah ujian.
+    public function test_template_esai_terbaca_tanpa_kolom_skor(): void
     {
         $berkas = $this->templateTerisi('esai', [
-            ['1', 'Jelaskan cara mencari luas segitiga.', '10', '', 'Bangun Datar', 'Penalaran'],
+            ['1', 'Jelaskan cara mencari luas segitiga.', '', 'Bangun Datar', 'Penalaran', 'Ani punya kebun.'],
         ]);
 
         $this->actingAs($this->guru)
@@ -149,10 +151,61 @@ class ImporSoalTest extends TestCase
             ])
             ->assertInertia(
                 fn (AssertableInertia $halaman) => $halaman
+                    ->has('kesalahan', 0)
                     ->has('soal', 1)
-                    ->where('soal.0.bobot', 10)
                     ->where('soal.0.jenis', 'esai')
+                    ->where('soal.0.bab', 'Bangun Datar')
+                    ->where('soal.0.level', 'penalaran')
+                    ->where('soal.0.cerita', 'Ani punya kebun.')
+                    ->missing('soal.0.bobot')
             );
+    }
+
+    // Berkas esai yang sudah diisi guru dengan template lama, yang masih punya
+    // kolom SKOR MAKSIMAL, tetap terbaca dan angkanya diabaikan.
+    public function test_template_esai_lama_berkolom_skor_tetap_terbaca(): void
+    {
+        $berkas = $this->templateTerisi('esai', [
+            ['1', 'Jelaskan cara mencari luas segitiga.', '20', '', 'Bangun Datar', 'Penalaran', 'Ani punya kebun.'],
+            ['2', 'Jelaskan cara mencari keliling persegi.', '', '', '', '', ''],
+        ], kolomSkorLama: true);
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', [
+                'jenis' => 'esai',
+                'berkas' => $berkas,
+            ])
+            ->assertInertia(
+                fn (AssertableInertia $halaman) => $halaman
+                    ->has('kesalahan', 0)
+                    ->has('soal', 2)
+                    ->where('soal.0.bab', 'Bangun Datar')
+                    ->where('soal.0.level', 'penalaran')
+                    ->where('soal.0.cerita', 'Ani punya kebun.')
+                    ->where('soal.0.nama_gambar', null)
+                    ->missing('soal.0.bobot')
+                    ->where('soal.1.teks', 'Jelaskan cara mencari keliling persegi.')
+            );
+    }
+
+    public function test_menyimpan_esai_hasil_impor_bernilai_sepuluh(): void
+    {
+        $this->actingAs($this->guru)->post('/guru/paket/'.$this->paket->id.'/impor', [
+            'jenis' => 'esai',
+            'soal' => [[
+                'teks' => 'Jelaskan cara mencari luas segitiga.',
+                'pilihan' => ['', '', '', '', ''],
+                'kunci' => null,
+                'bab' => null,
+                'level' => null,
+                'gambar' => null,
+            ]],
+        ])->assertSessionHasNoErrors()->assertSessionHas('berhasil');
+
+        $soal = $this->paket->soal()->firstOrFail();
+
+        $this->assertSame('esai', $soal->jenis);
+        $this->assertEquals(10, $soal->pivot->bobot);
     }
 
     public function test_kolom_cerita_terbaca_di_pratinjau(): void
@@ -437,11 +490,18 @@ class ImporSoalTest extends TestCase
             );
     }
 
-    private function templateTerisi(string $jenis, array $baris): UploadedFile
+    // kolomSkorLama meniru template esai sebelum 12 Oktober 2026, yang punya
+    // kolom SKOR MAKSIMAL di antara SOAL dan GAMBAR.
+    private function templateTerisi(string $jenis, array $baris, bool $kolomSkorLama = false): UploadedFile
     {
         $lembar = TemplateSoal::buat($jenis);
         $kertas = $lembar->getActiveSheet();
         $nomor = TemplateSoal::BARIS_MULAI;
+
+        if ($kolomSkorLama) {
+            $kertas->insertNewColumnBefore('C');
+            $kertas->setCellValue([3, TemplateSoal::BARIS_JUDUL], 'SKOR MAKSIMAL');
+        }
 
         foreach ($baris as $isi) {
             foreach (array_values($isi) as $kolom => $nilai) {

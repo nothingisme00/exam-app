@@ -666,8 +666,8 @@ ke dalam kartu soal.
 
 Dua penyesuaian yang menyertainya:
 
-1. Skor maksimal esai tetap di dalam kotak jawaban, bukan di bilah atas.
-   Ia satu satunya angka yang benar benar berbeda tiap soal esai.
+1. Skor maksimal esai dulu di dalam kotak jawaban. Sejak 12 Oktober 2026
+   isian itu tidak ada sama sekali, lihat bagian skor esai di akhir berkas.
 2. Bab memakai `datalist` berisi bab yang sudah pernah dipakai di mapel
    itu. Tanpa itu guru menulis Aljabar, aljabar, dan Bab Aljabar sebagai
    tiga bab berbeda, dan perakitan paket otomatis jadi kacau.
@@ -3114,8 +3114,8 @@ terkunci) ikut ditata ulang malam itu dari tangkapan 270 piksel. Satu kartu
 berisi lencana keadaan dan kotak berlabel Soal, Dikerjakan siswa, Durasi, lalu
 `ol.daftar` satu soal per baris: teks soal selebar baris, di bawahnya **hanya
 satu baris kunci** yang dipotong kalau panjang, "Kunci C · Siswa kelas X ...",
-hurufnya urutan tulisan guru. PG kompleks cukup hurufnya, esai "Esai · skor
-maksimal 10". Jenis, nama cerita, dan bobot sempat ikut tampil lalu dibuang di
+hurufnya urutan tulisan guru. PG kompleks cukup hurufnya, esai cukup "Esai"
+sejak 12 Oktober 2026 (dulu "Esai · skor maksimal 10"). Jenis, nama cerita, dan bobot sempat ikut tampil lalu dibuang di
 malam yang sama karena pemilik produk menilainya terlalu banyak tulisan. Jangan
 dikembalikan. Dulu bobot duduk di kanan dan teks soal terjepit dua kata.
 **Tiap baris satu `<button>` yang membuka `DetailSoal.vue`** dari data
@@ -3208,3 +3208,43 @@ yang diturunkan 300 piksel seperti papan ketik, bilah alamat 56 piksel, dan HP
 diputar. Koreksi esai, Ambil dari bank, dan pratinjau impor belum dilihat
 dengan data sungguhan, tetapi ketiganya memakai celah `kaki` yang sama dengan
 bilah Kirim yang sudah diperiksa. Tesnya di `BerandaTest`.
+
+## Perubahan 12 Oktober 2026: skor esai tanpa skor tertinggi
+
+**Guru tidak lagi menulis skor tertinggi saat membuat soal esai,** atas
+permintaan pemilik produk: skor esai siswa diisi guru sesudah ujian
+dikumpulkan. Isian Skor tertinggi di `TulisSoal.vue` dan kolom SKOR MAKSIMAL di
+template Excel esai sudah dibuang. **Tiap esai bernilai 10,** jadi guru memberi
+skor 0 sampai 10 lewat tombol yang sudah ada di Koreksi esai dan lembar
+jawaban. Pemilik produk tidak memilih angka bobot secara khusus. 10 dipakai
+karena sudah jadi bawaan di `SoalDalamPaket::bobotBawaan` dan tombol skor
+Koreksi esai berhenti di 10. PRD 7.3, 7.7, dan lampiran template sudah
+diperbarui. Tidak ada migrasi.
+
+Hal yang gampang rusak:
+
+1. **Server tidak pernah membaca `bobot` dari kiriman.**
+   `SoalDalamPaket::tulis` selalu memakai `bobotBawaan`, termasuk untuk impor
+   dan salinan bank. Kiriman lama yang masih membawa `bobot: 15` tetap jadi 10.
+   Bobot PG dan PGK sebelum dikunci juga selalu 1, karena
+   `BobotOtomatis::terapkan` menimpanya saat paket dikunci.
+2. **Esai di paket lama boleh bernilai lain.** `KoreksiEsai.vue`,
+   `LembarJawaban.vue`, `HasilController::simpanSkor`, dan `BobotOtomatis`
+   tetap membaca `paket_soal.bobot`, jangan diganti angka 10 tetap. Esai lama
+   yang diambil dari bank jadi 10 di paket barunya.
+3. **Berkas esai lama tetap terbaca** lewat `BacaTemplateSoal::geserEsai`, yang
+   menggeser kolom satu ke kanan kalau judul kolom ketiga berbunyi SKOR
+   MAKSIMAL, dan angka skornya diabaikan. Tesnya membuat berkas lama dengan
+   menyisipkan kolom C di template baru.
+4. **Sepuluh esai menghabiskan nilai.** Paket yang esainya bernilai 100 atau
+   lebih padahal masih ada soal lain ditolak dikunci dan Kirim mati, dengan
+   kalimat "Esai terlalu banyak". Guru tidak bisa lagi mengurangi skornya,
+   jadi kalimatnya tidak menyebut skor.
+5. **Layar menulis soal tidak menyebut skor esai lagi.** Daftar soal cukup
+   "Esai", tampilan baca saja paket cukup "Esai", dan `DetailSoal.vue` menulis
+   "Dinilai guru sesudah ujian". Layar Periksa soal impor juga tidak punya
+   isian bobot lagi, termasuk untuk PG, karena bobot PG selalu ditimpa saat
+   dikunci.
+
+Tesnya di `tests/Feature/Guru/PaketUjianTest.php`, `ImporSoalTest`, dan
+`tests/js/lembar.test.js`.

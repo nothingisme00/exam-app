@@ -2,7 +2,6 @@
 import { Link, router } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 import Kosong from '../../Komponen/Kosong.vue'
-import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { tempelTeks } from '../../soal/tempel.js'
 
@@ -57,14 +56,8 @@ const menyimpan = ref(false)
 function periksa(satu) {
     const pesan = []
     const teks = (satu.teks ?? '').trim()
-    const bobot = Number(satu.bobot)
 
     if (teks === '') pesan.push('kolom SOAL masih kosong')
-    if (! Number.isInteger(bobot) || bobot < 1 || bobot > 100) {
-        pesan.push(props.jenis === 'esai'
-            ? 'skor maksimalnya harus angka 1 sampai 100'
-            : 'bobotnya harus angka 1 sampai 100')
-    }
 
     if (berpilihan) {
         const pilihan = satu.pilihan.map((teks) => (teks ?? '').trim())
@@ -126,7 +119,6 @@ function simpan() {
             kunci: satu.kunci,
             bab: satu.bab,
             level: satu.level,
-            bobot: Number(satu.bobot),
             gambar: satu.gambar,
             cerita: satu.cerita,
         })),
@@ -245,19 +237,9 @@ function simpan() {
                             </li>
                         </ul>
 
-                        <label v-if="dibuka.has(satu.baris)" class="mt-3 block sm:w-40">
-                            <span class="block text-base font-medium">
-                                {{ jenis === 'esai' ? 'Skor maksimal' : 'Bobot' }}
-                            </span>
-                            <input v-model="satu.bobot" type="number" min="1" max="100" class="isian mt-1">
-                        </label>
-
-                        <div v-else class="mt-3 flex flex-wrap gap-2">
-                            <Lencana warna="netral">
-                                {{ jenis === 'esai' ? 'Skor maksimal' : 'Bobot' }} {{ satu.bobot }}
-                            </Lencana>
-                        </div>
-
+                        <!-- Tanpa skor maksimal esai maupun bobot sejak 12
+                             Oktober 2026. Skor esai diberi guru sesudah ujian,
+                             dan bobot soal lain dihitung saat paket dikunci. -->
                         <ul v-if="bermasalah(satu)" class="mt-3 space-y-1">
                             <li v-for="pesan in periksa(satu)" :key="pesan" class="text-base text-red-700">
                                 {{ pesan }}
