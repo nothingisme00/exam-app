@@ -18,8 +18,6 @@ const emit = defineEmits(['tutup'])
 
 const HURUF = ['A', 'B', 'C', 'D', 'E']
 const JENIS = { pg: 'Pilihan ganda', pgk: 'PG kompleks', esai: 'Esai' }
-
-const angka = (nilai) => Number(Number(nilai).toFixed(2)).toLocaleString('id-ID')
 </script>
 
 <template>
@@ -53,8 +51,10 @@ const angka = (nilai) => Number(Number(nilai).toFixed(2)).toLocaleString('id-ID'
                 class="mt-3 max-h-72 rounded-lg border border-slate-200"
             >
 
+            <!-- Bukan skor maksimal sejak 12 Oktober 2026. Esai lama di bank
+                 bisa bernilai lain, dan salinannya tetap jadi 10. -->
             <p v-if="soal.jenis === 'esai'" class="mt-4 rounded-xl bg-slate-50 px-4 py-3 text-base text-slate-700">
-                Skor maksimal {{ angka(soal.bobot) }}
+                Dinilai guru sesudah ujian
             </p>
 
             <ul v-else class="mt-4 space-y-2">

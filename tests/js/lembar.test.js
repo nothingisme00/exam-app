@@ -42,7 +42,6 @@ describe('lembar soal', () => {
 
         gantiJenis(lembar, 'esai')
         expect(lembar.kunci).toBe(null)
-        expect(lembar.bobot).toBe(10)
     })
 
     // Menandai kunci pilihan ganda kompleks harus bisa dibatalkan, dan
@@ -100,18 +99,19 @@ describe('lembar soal', () => {
         expect(yangKurang(lembar)).toBe(null)
     })
 
-    it('memeriksa kunci pilihan ganda kompleks dan skor esai', () => {
+    // Skor tertinggi esai tidak ditanyakan sejak 12 Oktober 2026, karena
+    // skornya diberi guru sesudah ujian. Esai cukup pertanyaannya.
+    it('memeriksa kunci pilihan ganda kompleks dan esai tanpa skor', () => {
         const pgk = { ...lembarKosong('pgk'), teks: 'Pilih bilangan genap', pilihan: ['2', '3', '4'], kunci: [] }
         expect(yangKurang(pgk)).toBe('Pilih jawaban benar')
         pgk.kunci = [0, 2]
         expect(yangKurang(pgk)).toBe(null)
 
-        const esai = { ...lembarKosong('esai'), teks: 'Jelaskan', bobot: '' }
-        expect(yangKurang(esai)).toBe('Isi skor tertinggi')
-        esai.bobot = 150
-        expect(yangKurang(esai)).toBe('Isi skor tertinggi')
-        esai.bobot = '15'
+        const esai = lembarKosong('esai')
+        expect(yangKurang(esai)).toBe('Tulis soalnya')
+        esai.teks = 'Jelaskan'
         expect(yangKurang(esai)).toBe(null)
+        expect(esai).not.toHaveProperty('bobot')
     })
 
     // Keputusan pemilik produk 3 Oktober 2026: langsung A sampai E, sama

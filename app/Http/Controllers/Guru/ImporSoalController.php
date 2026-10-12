@@ -118,8 +118,8 @@ class ImporSoalController extends Controller
         // transaksi supaya cerita tidak tertinggal tanpa soal.
         //
         // Isiannya dipilih satu per satu, bukan diteruskan utuh, karena layar
-        // periksa bisa mengirim apa saja. Bobot PG dan PGK dihitung saat paket
-        // dikunci, jadi hanya skor esai yang dibaca.
+        // periksa bisa mengirim apa saja. Bobot tidak dibaca sama sekali: bobot
+        // PG dan PGK dihitung saat paket dikunci, dan tiap esai bernilai 10.
         DB::transaction(function () use ($request, $paket, $isian) {
             $cerita = [];
             $esai = $isian['jenis'] === 'esai';
@@ -141,7 +141,6 @@ class ImporSoalController extends Controller
                     'teks' => $satu['teks'],
                     'pilihan' => $esai ? [] : $satu['pilihan'],
                     'kunci' => $esai ? null : $satu['kunci'],
-                    'bobot' => $esai ? (int) $satu['bobot'] : null,
                     'stimulus_id' => $cerita[$teks] ?? null,
                 ], $satu['gambar'] ?? null);
             }

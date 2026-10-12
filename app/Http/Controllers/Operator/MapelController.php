@@ -58,6 +58,11 @@ class MapelController extends Controller
             return back()->with('pesan', 'Mata pelajaran ini sudah punya soal, jadi tidak bisa dihapus.');
         }
 
+        // Paket kosong pun menahan mapelnya lewat kunci asing RESTRICT.
+        if ($mapel->paketUjian()->exists()) {
+            return back()->with('pesan', 'Mata pelajaran ini sudah dipakai paket ujian, jadi tidak bisa dihapus.');
+        }
+
         $mapel->delete();
 
         return back()->with('berhasil', 'Mata pelajaran sudah dihapus.');

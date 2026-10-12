@@ -4,7 +4,7 @@ export const PALING_SEDIKIT = 2
 // produk 3 Oktober 2026, sama dengan template Excel. Pilihan yang dibiarkan
 // kosong dibuang saat disimpan, jadi soal empat pilihan tetap bisa ditulis.
 export function lembarKosong(jenis = 'pg') {
-    return { jenis, teks: '', pilihan: ['', '', '', '', ''], kunci: null, tetap: [], stimulus_id: null, bobot: null, gambar: null }
+    return { jenis, teks: '', pilihan: ['', '', '', '', ''], kunci: null, tetap: [], stimulus_id: null, gambar: null }
 }
 
 export function hapusPilihan(lembar, nomor) {
@@ -36,7 +36,6 @@ export function hapusPilihan(lembar, nomor) {
 export function gantiJenis(lembar, jenis) {
     lembar.jenis = jenis
     lembar.kunci = jenis === 'pgk' ? [] : null
-    lembar.bobot = jenis === 'esai' ? 10 : null
 }
 
 export function tandaiKunci(lembar, nomor) {
@@ -63,10 +62,9 @@ export function yangKurang(lembar) {
         return 'Tulis soalnya'
     }
 
+    // Esai cukup pertanyaannya. Skornya diberi guru sesudah ujian.
     if (lembar.jenis === 'esai') {
-        const skor = Number(lembar.bobot)
-
-        return Number.isInteger(skor) && skor >= 1 && skor <= 100 ? null : 'Isi skor tertinggi'
+        return null
     }
 
     if (lembar.pilihan.filter((teks) => teks.trim()).length < PALING_SEDIKIT) {

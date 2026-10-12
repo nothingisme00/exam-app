@@ -111,6 +111,24 @@ class BuangJawabanLama
         return Jawaban::whereIn('peserta_id', $paket->peserta()->select('peserta_ujian.id'))
             ->whereIn('soal_id', $idEsai)
             ->whereNull('skor')
+            ->exists()
+            || self::adaEsaiKosongBelumDinilai($paket);
+    }
+
+    // Siswa yang mengosongkan esai baru punya baris jawaban saat guru membuka
+    // layar Hasil. Dulu esai kosong itu lolos, dan nilai siswa itu kosong
+    // selamanya. Audit 12 Oktober 2026.
+    private static function adaEsaiKosongBelumDinilai(PaketUjian $paket): bool
+    {
+        return $paket->peserta()
+            ->where('status', 'dikumpulkan')
+            ->whereExists(fn ($esai) => $esai->from('paket_soal')
+                ->join('soal', 'soal.id', '=', 'paket_soal.soal_id')
+                ->where('paket_soal.paket_id', $paket->id)
+                ->where('soal.jenis', 'esai')
+                ->whereNotExists(fn ($ada) => $ada->from('jawaban')
+                    ->whereColumn('jawaban.peserta_id', 'peserta_ujian.id')
+                    ->whereColumn('jawaban.soal_id', 'soal.id')))
             ->exists();
     }
 }

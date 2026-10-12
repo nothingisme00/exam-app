@@ -163,6 +163,57 @@ class AnalisisButirTest extends TestCase
         $this->assertDatabaseHas('log_audit', ['aksi' => 'ubah_nilai', 'obyek_tipe' => 'paket_ujian']);
     }
 
+    // Sesudah jawaban dibuang, menghitung ulang membaca jawaban kosong dan
+    // menghapus nilai semua siswa. Audit 12 Oktober 2026.
+    public function test_perbaiki_kunci_ditolak_sesudah_jawaban_dibuang(): void
+    {
+        $this->isiPeserta(2, fn (int $nomor) => [0 => true, 1 => true, 2 => true]);
+        $this->paket->forceFill(['jawaban_dibuang_pada' => now()])->save();
+        Jawaban::whereIn('peserta_id', $this->paket->peserta()->select('id'))->delete();
+
+        $soal = $this->soalPaket[0];
+
+        $this->actingAs($this->guru)->post('/guru/hasil/'.$this->paket->id.'/perbaiki-kunci', [
+            'soal_id' => $soal->id,
+            'pilihan_id' => [$this->pilihanSalah($soal)],
+        ])->assertSessionHas('pesan');
+
+        $this->assertSame('100.00', $this->paket->peserta()->first()->fresh()->nilai);
+        $this->assertSame($this->pilihanBenar($soal), $soal->pilihan()->where('benar', true)->value('id'));
+    }
+
+    // Keputusan pemilik produk 12 Oktober 2026: pilihan ganda biasa tetap satu
+    // kunci, sama dengan saat menulis soal.
+    public function test_perbaiki_kunci_pilihan_ganda_biasa_hanya_satu(): void
+    {
+        $this->isiPeserta(2, fn (int $nomor) => [0 => true, 1 => true, 2 => true]);
+        $soal = $this->soalPaket[0];
+        $kunciLama = $this->pilihanBenar($soal);
+
+        $this->actingAs($this->guru)->post('/guru/hasil/'.$this->paket->id.'/perbaiki-kunci', [
+            'soal_id' => $soal->id,
+            'pilihan_id' => [$kunciLama, $this->pilihanSalah($soal)],
+        ])->assertSessionHas('pesan');
+
+        $this->assertSame([$kunciLama], $soal->pilihan()->where('benar', true)->pluck('id')->all());
+    }
+
+    // Pilihan dari soal lain dulu membuat semua pilihan soal ini salah, jadi
+    // seluruh siswa mendapat nol di soal itu.
+    public function test_perbaiki_kunci_ditolak_kalau_pilihannya_bukan_milik_soal_itu(): void
+    {
+        $this->isiPeserta(2, fn (int $nomor) => [0 => true, 1 => true, 2 => true]);
+        $soal = $this->soalPaket[0];
+
+        $this->actingAs($this->guru)->post('/guru/hasil/'.$this->paket->id.'/perbaiki-kunci', [
+            'soal_id' => $soal->id,
+            'pilihan_id' => [$this->pilihanSalah($this->soalPaket[1])],
+        ])->assertSessionHas('pesan');
+
+        $this->assertSame($this->pilihanBenar($soal), $soal->pilihan()->where('benar', true)->value('id'));
+        $this->assertSame('100.00', $this->paket->peserta()->first()->fresh()->nilai);
+    }
+
     private function isiPeserta(int $jumlah, callable $benarUntuk): void
     {
         for ($nomor = 0; $nomor < $jumlah; $nomor++) {

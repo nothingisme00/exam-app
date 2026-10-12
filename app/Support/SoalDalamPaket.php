@@ -28,7 +28,6 @@ class SoalDalamPaket
         $pemeriksa = validator($request->all(), [
             'jenis' => ['required', Rule::in(['pg', 'pgk', 'esai'])],
             'teks' => ['required', 'string'],
-            'bobot' => ['nullable', 'integer', 'between:1,100'],
             'pilihan' => ['required_if:jenis,pg,pgk', 'array'],
             'pilihan.*' => ['nullable', 'string'],
             'kunci' => ['required_if:jenis,pg,pgk'],
@@ -99,7 +98,10 @@ class SoalDalamPaket
             ]), [
                 ...$isian,
                 'mapel_id' => $paket->mapel_id,
-                'bobot' => $isian['bobot'] ?? self::bobotBawaan($isian['jenis']),
+                // Tidak pernah dari kiriman. Guru tidak lagi menulis skor
+                // tertinggi esai sejak 12 Oktober 2026, dan bobot soal lain
+                // ditimpa BobotOtomatis saat paket dikunci.
+                'bobot' => self::bobotBawaan($isian['jenis']),
                 'gambar' => $gambar,
             ]);
 
@@ -153,7 +155,6 @@ class SoalDalamPaket
                 self::tulis($tujuan, $guru, [
                     'jenis' => $soal->jenis,
                     'teks' => $soal->teks,
-                    'bobot' => $soal->jenis === 'esai' ? $soal->bobot : null,
                     'stimulus_id' => $soal->stimulus ? $cerita[$soal->stimulus_id] : null,
                     'pilihan' => $pilihan->pluck('teks')->all(),
                     'kunci' => $pilihan->filter->benar->keys()->all(),
@@ -165,6 +166,7 @@ class SoalDalamPaket
         });
     }
 
+    // Tiap esai bernilai 10, dan guru memberi skor 0 sampai 10 sesudah ujian.
     public static function bobotBawaan(string $jenis): int
     {
         return $jenis === 'esai' ? 10 : 1;

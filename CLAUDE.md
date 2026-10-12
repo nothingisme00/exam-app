@@ -666,8 +666,8 @@ ke dalam kartu soal.
 
 Dua penyesuaian yang menyertainya:
 
-1. Skor maksimal esai tetap di dalam kotak jawaban, bukan di bilah atas.
-   Ia satu satunya angka yang benar benar berbeda tiap soal esai.
+1. Skor maksimal esai dulu di dalam kotak jawaban. Sejak 12 Oktober 2026
+   isian itu tidak ada sama sekali, lihat bagian skor esai di akhir berkas.
 2. Bab memakai `datalist` berisi bab yang sudah pernah dipakai di mapel
    itu. Tanpa itu guru menulis Aljabar, aljabar, dan Bab Aljabar sebagai
    tiga bab berbeda, dan perakitan paket otomatis jadi kacau.
@@ -3124,8 +3124,8 @@ terkunci) ikut ditata ulang malam itu dari tangkapan 270 piksel. Satu kartu
 berisi lencana keadaan dan kotak berlabel Soal, Dikerjakan siswa, Durasi, lalu
 `ol.daftar` satu soal per baris: teks soal selebar baris, di bawahnya **hanya
 satu baris kunci** yang dipotong kalau panjang, "Kunci C · Siswa kelas X ...",
-hurufnya urutan tulisan guru. PG kompleks cukup hurufnya, esai "Esai · skor
-maksimal 10". Jenis, nama cerita, dan bobot sempat ikut tampil lalu dibuang di
+hurufnya urutan tulisan guru. PG kompleks cukup hurufnya, esai cukup "Esai"
+sejak 12 Oktober 2026 (dulu "Esai · skor maksimal 10"). Jenis, nama cerita, dan bobot sempat ikut tampil lalu dibuang di
 malam yang sama karena pemilik produk menilainya terlalu banyak tulisan. Jangan
 dikembalikan. Dulu bobot duduk di kanan dan teks soal terjepit dua kata.
 **Tiap baris satu `<button>` yang membuka `DetailSoal.vue`** dari data
@@ -3230,8 +3230,8 @@ migrasi.
 **Sore harinya template diubah jadi bentuk menurun seperti Word,** atas
 permintaan pemilik produk supaya guru hanya fokus mengetik soal. Lembar
 berkolom `NO | BAGIAN | ISI`, satu soal satu blok baris dengan urutan
-`CERITA, SOAL, GAMBAR, A..E, KUNCI` (esai `CERITA, SOAL, GAMBAR, SKOR
-MAKSIMAL`), satu blok contoh lalu 100 blok kosong bernomor. Pemilik produk
+`CERITA, SOAL, GAMBAR, A..E, KUNCI` (esai `CERITA, SOAL, GAMBAR`, SKOR
+MAKSIMAL dibuang saat digabung dengan keputusan skor esai di bawah), satu blok contoh lalu 100 blok kosong bernomor. Pemilik produk
 memilih kolom NO tetap ada, kolom NO dan BAGIAN dikunci, dan cerita
 berikutnya cukup ditulis `SAMA`. Bentuk mendatar satu baris satu soal yang
 dipakai pagi hari ditawarkan dan tidak dipilih, tetapi pembacanya tetap ada
@@ -3261,8 +3261,10 @@ Hal yang gampang rusak:
 5. **`TemplateSoal::barisBlok`** satu satunya hitungan letak blok, dipakai
    template dan tes. Template PG dibuat sekitar 0,7 detik dan berukuran
    sekitar 19 KB.
-6. **Jenis dibaca dari berkas.** SKOR MAKSIMAL berarti esai, KUNCI berarti
-   PG, dan PGK kalau nama lembar atau baris di atas judul menyebut KOMPLEKS.
+6. **Jenis dibaca dari berkas.** KUNCI berarti PG, dan PGK kalau nama lembar
+   atau baris di atas judul menyebut KOMPLEKS. Tanpa KUNCI, berkas dianggap
+   esai kalau nama lembar atau baris di atas judul menyebut ESAI, atau kalau
+   masih ada SKOR MAKSIMAL dari berkas lama.
    Di bentuk menurun nama itu dibaca dari kolom BAGIAN. Karena itu nama lembar
    di `TemplateSoal::buat` jangan diganti. Berkas tanpa keduanya ditolak di
    `berkas`. Dulu berkas PG yang dikirim sebagai PGK tersimpan diam diam
@@ -3272,8 +3274,8 @@ Hal yang gampang rusak:
    `pesan_kunci`. Dulu `A,C` dengan C kosong terbaca A saja, layar periksa
    yang menghitung ulang sendiri menganggapnya sah, dan soal tersimpan dengan
    satu kunci. Pemisah koma, spasi, titik koma, dan titik diterima.
-8. **Kolom ISI berformat teks,** kecuali sel SKOR MAKSIMAL yang dijaga
-   aturan bilangan bulat. Sudah dicoba lewat Excel sungguhan: `1/2` di sel
+8. **Kolom ISI berformat teks.** Sel SKOR MAKSIMAL yang dulu dikecualikan
+   sudah tidak ada. Sudah dicoba lewat Excel sungguhan: `1/2` di sel
    General jadi 46024, di template tetap `1/2`.
 9. **Contoh dilewati lewat teks SOAL-nya,** yang sama persis dengan
    `TemplateSoal::CONTOH`. Contoh di berkas mendatar yang ditimpa guru ikut
@@ -3281,8 +3283,8 @@ Hal yang gampang rusak:
    sebagai soal yang bisa dibuang guru di layar periksa.
 10. **Bobot PG dan PGK tidak dibaca dari layar periksa.** `simpan` memilih
     isian satu per satu, bukan meneruskan kiriman utuh, jadi `bab`, `level`,
-    dan `tingkat` kiriman layar diabaikan. Skor esai tetap diperiksa
-    `ValidasiSoalImpor`.
+    dan `tingkat` kiriman layar diabaikan. Skor esai juga tidak dibaca lagi,
+    tiap esai bernilai 10.
 11. **Gambar cocok tanpa akhiran,** karena Windows menyembunyikannya. Nama
     lengkap tetap didahulukan.
 12. **Cerita dirapikan spasinya** di `rapikanCerita` sebelum dibandingkan,
@@ -3373,3 +3375,91 @@ Hal yang gampang rusak:
    jadi `gurubeban1` dan seterusnya.
 
 Tesnya di `tests/Feature/BatasAkunTest.php` dan `BuatSuperadminTest`.
+
+## Perubahan 12 Oktober 2026: skor esai tanpa skor tertinggi
+
+**Guru tidak lagi menulis skor tertinggi saat membuat soal esai,** atas
+permintaan pemilik produk: skor esai siswa diisi guru sesudah ujian
+dikumpulkan. Isian Skor tertinggi di `TulisSoal.vue` dan kolom SKOR MAKSIMAL di
+template Excel esai sudah dibuang. **Tiap esai bernilai 10,** jadi guru memberi
+skor 0 sampai 10 lewat tombol yang sudah ada di Koreksi esai dan lembar
+jawaban. Angka 10 awalnya diambil dari bawaan `SoalDalamPaket::bobotBawaan`
+dan tombol skor Koreksi esai yang berhenti di 10, lalu dipastikan pemilik
+produk di hari yang sama dari tiga pilihan. Dua yang tidak dipilih: 20 per
+esai, dan porsi esai diatur operator per jenis ujian. Jangan mengganti
+angkanya tanpa bertanya. PRD 7.3, 7.7, dan lampiran template sudah
+diperbarui. Tidak ada migrasi.
+
+Hal yang gampang rusak:
+
+1. **Server tidak pernah membaca `bobot` dari kiriman.**
+   `SoalDalamPaket::tulis` selalu memakai `bobotBawaan`, termasuk untuk impor
+   dan salinan bank. Kiriman lama yang masih membawa `bobot: 15` tetap jadi 10.
+   Bobot PG dan PGK sebelum dikunci juga selalu 1, karena
+   `BobotOtomatis::terapkan` menimpanya saat paket dikunci.
+2. **Esai di paket lama boleh bernilai lain.** `KoreksiEsai.vue`,
+   `LembarJawaban.vue`, `HasilController::simpanSkor`, dan `BobotOtomatis`
+   tetap membaca `paket_soal.bobot`, jangan diganti angka 10 tetap. Esai lama
+   yang diambil dari bank jadi 10 di paket barunya.
+3. **Berkas esai lama tetap terbaca.** Sejak digabung dengan template menurun,
+   kolom dan bagian dikenali lewat namanya, jadi SKOR MAKSIMAL di berkas lama
+   cukup tidak dibaca. Esai dikenali di `BacaTemplateSoal::jenis` lewat
+   sebutan ESAI di nama lembar, atau lewat SKOR MAKSIMAL kalau nama lembarnya
+   sudah diganti guru. `geserEsai` yang sempat ada sudah tidak dipakai.
+4. **Sepuluh esai menghabiskan nilai.** Paket yang esainya bernilai 100 atau
+   lebih padahal masih ada soal lain ditolak dikunci dan Kirim mati, dengan
+   kalimat "Esai terlalu banyak". Guru tidak bisa lagi mengurangi skornya,
+   jadi kalimatnya tidak menyebut skor.
+5. **Layar menulis soal tidak menyebut skor esai lagi.** Daftar soal cukup
+   "Esai", tampilan baca saja paket cukup "Esai", dan `DetailSoal.vue` menulis
+   "Dinilai guru sesudah ujian". Layar Periksa soal impor juga tidak punya
+   isian bobot lagi, termasuk untuk PG, karena bobot PG selalu ditimpa saat
+   dikunci.
+
+Tesnya di `tests/Feature/Guru/PaketUjianTest.php`, `ImporSoalTest`, dan
+`tests/js/lembar.test.js`.
+
+## Perubahan 12 Oktober 2026: audit ketiga
+
+Pemilik produk minta seluruh kode diperiksa lagi. Pekerjaan 11 Oktober
+(koreksi esai, lembar jawaban, detail bank soal, tanda air) dibuat sejajar
+dengan audit 9 Oktober dan belum pernah diaudit. Tidak ada temuan yang
+membocorkan soal atau kunci. Yang ditemukan bug yang bisa menghapus nilai atau
+membuat halaman galat. Tidak ada migrasi.
+
+Hal yang gampang rusak:
+
+1. **Sesudah jawaban dibuang, tidak ada yang boleh menghitung ulang nilai.**
+   `PenilaiOtomatis::hitung` membaca jawaban mentah, jadi sesudah
+   `BuangJawabanLama` ia menghapus nilai. `HasilController::perbaikiKunci`
+   menolak lewat `pesan`, dan `Api\PengawasController::bukaKembali` membalas
+   422, karena operator boleh membuang lebih awal lalu menekan Buka kembali di
+   hari yang sama. Jalan baru yang memanggil `hitung` atau `KumpulkanPeserta`
+   wajib memeriksa `jawaban_dibuang_pada` juga.
+2. **Perbaiki kunci hanya memakai pilihan milik soal itu,** dan pilihan ganda
+   biasa tepat satu kunci, keputusan pemilik produk hari ini. Dulu pilihan dari
+   soal lain membuat semua pilihan salah dan seluruh siswa nol, dan kotak
+   centang membolehkan dua kunci. `RekapNilai.vue` memakai tombol bulat untuk
+   PG biasa, PG kompleks tetap kotak centang. `kunciBaru` tetap larik.
+3. **Ubah siswa hanya mengganti kelas di tahun ajaran yang sama,** lewat
+   `detach` kelas tahun itu lalu `attach`. Dulu `sync` membuang kelas semester
+   lalu, jadi daftar hadir dan ekspor ujian lama kehilangan kelasnya. Jangan
+   kembali ke `sync` di relasi `kelas` siswa.
+4. **Materi panjang dari Excel tidak lagi menggagalkan impor,** karena
+   rombakan impor di hari yang sama berhenti meneruskan `bab` sama sekali.
+   Kolom `soal.bab` hanya `varchar(100)`, jadi kalau `bab` kelak diteruskan
+   lagi, batasi dulu panjangnya.
+5. **Hapus mapel dan hapus tahun ajaran memeriksa semua kunci asing RESTRICT.**
+   Paket kosong menahan mapel, paket dan jadwal menahan tahun ajaran. Dulu
+   yang diperiksa hanya soal dan kelas, jadi operator mendapat halaman galat.
+6. **Buang jawaban juga menunggu esai yang dikosongkan siswa,** lewat
+   `BuangJawabanLama::adaEsaiKosongBelumDinilai`. Baris jawaban esai kosong
+   baru dibuat saat guru membuka layar Hasil, jadi dulu esai itu lolos dan
+   nilai siswanya kosong selamanya.
+
+Dicatat dan tidak diubah: Rilis nilai masih bisa ditekan sebelum ruang susulan
+selesai. Tidak membocorkan kunci, dan membatasinya mengubah kebiasaan sekolah,
+jadi menunggu keputusan pemilik produk.
+
+Tesnya di `AnalisisButirTest`, `Api\PengawasTest`, `SiswaKartuTest`,
+`MapelKelasTest`, `TahunAjaranTest`, dan `BuangJawabanLamaTest`.

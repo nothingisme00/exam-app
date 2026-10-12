@@ -75,6 +75,41 @@ class SiswaKartuTest extends TestCase
         );
     }
 
+    // Dulu Ubah siswa memakai sync, yang membuang kelas siswa itu di semester
+    // lalu juga, jadi daftar hadir dan ekspor ujian lama kehilangan kelasnya.
+    // Yang diganti hanya kelas di tahun ajaran yang sama. Audit 12 Oktober 2026.
+    public function test_ubah_siswa_tidak_membuang_kelas_semester_lalu(): void
+    {
+        [$admin, $kelas] = $this->dataAwal();
+
+        $lalu = TahunAjaran::create([
+            'sekolah_id' => $admin->sekolah_id, 'nama' => '2025/2026', 'semester' => 2, 'aktif' => false,
+        ]);
+        $kelasLalu = Kelas::create([
+            'sekolah_id' => $admin->sekolah_id, 'tahun_ajaran_id' => $lalu->id, 'nama' => 'XI DKV 1', 'tingkat' => 11,
+        ]);
+        $kelasLain = Kelas::create([
+            'sekolah_id' => $admin->sekolah_id, 'tahun_ajaran_id' => $kelas->tahun_ajaran_id, 'nama' => 'XII DKV 2', 'tingkat' => 12,
+        ]);
+
+        $this->actingAs($admin)->post('/operator/siswa', [
+            'nama' => 'Siti Rahma', 'nomor_induk' => '0051234567', 'kelas_id' => $kelas->id,
+        ]);
+
+        $siswa = Pengguna::where('nomor_induk', '0051234567')->first();
+        $siswa->kelas()->attach($kelasLalu->id);
+
+        $this->actingAs($admin)->put("/operator/siswa/{$siswa->id}", [
+            'nama' => 'Siti Rahmah', 'nomor_induk' => '0051234567', 'kelas_id' => $kelasLain->id, 'nomor_absen' => 3,
+        ])->assertSessionHas('berhasil');
+
+        $this->assertEqualsCanonicalizing(
+            [$kelasLalu->id, $kelasLain->id],
+            $siswa->kelas()->pluck('kelas.id')->all(),
+            'Kelas semester lalu tetap, kelas tahun ini berganti.',
+        );
+    }
+
     public function test_kata_sandi_baru_mengganti_isi_kartu(): void
     {
         [$admin, $kelas] = $this->dataAwal();

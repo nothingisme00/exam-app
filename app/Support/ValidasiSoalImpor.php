@@ -28,16 +28,9 @@ class ValidasiSoalImpor
     {
         $pesan = [];
         $teks = trim((string) ($satu['teks'] ?? ''));
-        $bobot = $satu['bobot'] ?? null;
 
         if ($teks === '') {
             $pesan[] = 'belum ada pertanyaannya';
-        }
-
-        // Bobot PG dan PGK dihitung saat paket dikunci, jadi hanya skor esai
-        // yang ditulis guru.
-        if ($jenis === 'esai' && (! is_numeric($bobot) || (int) $bobot < 1 || (int) $bobot > 100)) {
-            $pesan[] = 'skor maksimalnya harus angka 1 sampai 100';
         }
 
         if (($satu['gambar'] ?? null) !== null && ! GambarSoal::sah($satu['gambar'])) {

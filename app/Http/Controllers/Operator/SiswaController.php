@@ -87,7 +87,13 @@ class SiswaController extends Controller
         DB::transaction(function () use ($isian, $kelas, $siswa) {
             $siswa->update(['nama' => $isian['nama'], 'nomor_induk' => $isian['nomor_induk']]);
 
-            $siswa->kelas()->sync([$kelas->id => ['nomor_absen' => $isian['nomor_absen'] ?? null]]);
+            // Hanya kelas di tahun ajaran yang sama yang diganti. Dulu sync
+            // membuang kelas semester lalu juga, jadi daftar hadir dan ekspor
+            // ujian lama kehilangan kelasnya. Audit 12 Oktober 2026.
+            $siswa->kelas()->detach(
+                $siswa->kelas()->where('tahun_ajaran_id', $kelas->tahun_ajaran_id)->pluck('kelas.id')
+            );
+            $siswa->kelas()->attach($kelas->id, ['nomor_absen' => $isian['nomor_absen'] ?? null]);
         });
 
         return back()->with('berhasil', 'Data siswa sudah diperbarui.');

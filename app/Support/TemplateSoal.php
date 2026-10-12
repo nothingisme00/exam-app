@@ -40,7 +40,10 @@ class TemplateSoal
     public const BAGIAN = [
         'pg' => ['CERITA', 'SOAL', 'GAMBAR', 'A', 'B', 'C', 'D', 'E', 'KUNCI'],
         'pgk' => ['CERITA', 'SOAL', 'GAMBAR', 'A', 'B', 'C', 'D', 'E', 'KUNCI'],
-        'esai' => ['CERITA', 'SOAL', 'GAMBAR', 'SKOR MAKSIMAL'],
+        // Tanpa SKOR MAKSIMAL sejak 12 Oktober 2026. Skor esai diberi guru
+        // sesudah ujian dan tiap esai bernilai 10. Berkas lama yang masih
+        // memuatnya tetap terbaca, angkanya diabaikan.
+        'esai' => ['CERITA', 'SOAL', 'GAMBAR'],
     ];
 
     // Diberi latar biru muda supaya guru tahu tanpa membaca petunjuk.
@@ -60,7 +63,6 @@ class TemplateSoal
         ],
         'esai' => [
             'SOAL' => 'Jelaskan tiga dampak letak geografis Indonesia terhadap iklimnya.',
-            'SKOR MAKSIMAL' => '10',
         ],
     ];
 
@@ -115,7 +117,7 @@ class TemplateSoal
             },
             'Ketik soal di kolom ISI, satu blok satu soal. Nomor dan nama bagiannya sudah tertulis.',
             match ($jenis) {
-                'esai' => 'Wajib diisi: SOAL, dan SKOR MAKSIMAL berupa angka 1 sampai 100. Baris biru boleh kosong.',
+                'esai' => 'Wajib diisi: SOAL. Skornya diberi guru sesudah ujian. Baris biru boleh kosong.',
                 'pgk' => 'Wajib diisi: SOAL, A, B, dan KUNCI. Jawaban benar boleh lebih dari satu, contohnya A,C. Baris biru boleh kosong.',
                 default => 'Wajib diisi: SOAL, A, B, dan KUNCI berupa satu huruf A sampai E. Baris biru boleh kosong.',
             },
@@ -186,11 +188,6 @@ class TemplateSoal
                 continue;
             }
 
-            if ($nama === 'SKOR MAKSIMAL') {
-                $kertas->getStyle('C'.$baris)->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_GENERAL);
-                $kertas->setDataValidation('C'.$baris, self::aturanSkor());
-            }
-
             if ($nama === 'KUNCI' && $jenis === 'pg') {
                 $kertas->setDataValidation('C'.$baris, self::aturanKunci());
             }
@@ -221,16 +218,6 @@ class TemplateSoal
         $aturan = self::aturan(DataValidation::TYPE_LIST, 'Pilih satu huruf A sampai E.');
         $aturan->setShowDropDown(true);
         $aturan->setFormula1('"'.implode(',', self::HURUF).'"');
-
-        return $aturan;
-    }
-
-    private static function aturanSkor(): DataValidation
-    {
-        $aturan = self::aturan(DataValidation::TYPE_WHOLE, 'Tulis angka bulat 1 sampai 100.');
-        $aturan->setOperator(DataValidation::OPERATOR_BETWEEN);
-        $aturan->setFormula1('1');
-        $aturan->setFormula2('100');
 
         return $aturan;
     }

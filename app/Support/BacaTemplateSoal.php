@@ -176,26 +176,26 @@ class BacaTemplateSoal
         return rescue(fn () => file_get_contents($gambar->getPath()), '', false);
     }
 
-    // Dibaca dari nama bagian yang ada di berkas. PG dan PG kompleks
-    // bagiannya sama persis, jadi keduanya dibedakan lewat nama lembar dan
-    // tulisan di atas judul yang ditulis TemplateSoal.
+    // Dibaca dari nama bagian yang ada di berkas, ditambah nama lembar dan
+    // tulisan di atas judul yang ditulis TemplateSoal. PG dan PG kompleks
+    // bagiannya sama persis. Esai tidak punya bagian khusus lagi sejak SKOR
+    // MAKSIMAL dibuang 12 Oktober 2026, jadi dikenali lewat sebutan ESAI,
+    // atau lewat SKOR MAKSIMAL di berkas lama.
     private static function jenis(Worksheet $kertas, int $barisJudul, array $nama): ?string
     {
-        if (in_array('SKOR MAKSIMAL', $nama, true)) {
-            return 'esai';
-        }
-
-        if (! in_array('KUNCI', $nama, true)) {
-            return null;
-        }
-
         $sebutan = $kertas->getTitle();
 
         for ($baris = 1; $baris < $barisJudul; $baris++) {
             $sebutan .= ' '.self::teks($kertas->getCell([1, $baris])->getValue());
         }
 
-        return str_contains(mb_strtoupper($sebutan), 'KOMPLEKS') ? 'pgk' : 'pg';
+        $sebutan = mb_strtoupper($sebutan);
+
+        if (in_array('KUNCI', $nama, true)) {
+            return str_contains($sebutan, 'KOMPLEKS') ? 'pgk' : 'pg';
+        }
+
+        return in_array('SKOR MAKSIMAL', $nama, true) || str_contains($sebutan, 'ESAI') ? 'esai' : null;
     }
 
     // Baris judul dicari, bukan dipatok di baris 7, dan kolomnya dikenali lewat
@@ -319,7 +319,6 @@ class BacaTemplateSoal
             'teks' => $ambil('SOAL'),
             'pilihan' => array_map($ambil, TemplateSoal::HURUF),
             'kunci' => mb_strtoupper($ambil('KUNCI')),
-            'bobot' => $ambil('SKOR MAKSIMAL'),
             'gambar' => $ambil('GAMBAR'),
             'cerita' => self::rapikanCerita($ambil('CERITA')),
         ];
@@ -378,8 +377,6 @@ class BacaTemplateSoal
             // Layar periksa menghitung ulang kesalahan sendiri, dan tanpa ini
             // kunci F hanya terbaca "KUNCI masih kosong" padahal sudah diisi.
             'pesan_kunci' => $kunci['pesan'],
-            // Bobot PG dan PGK dihitung BobotOtomatis saat paket dikunci.
-            'bobot' => null,
             'cerita' => $isi['cerita'] ?: null,
             'kesalahan' => $kesalahan,
         ];
@@ -432,25 +429,19 @@ class BacaTemplateSoal
     private static function susunEsai(array $isi, int $baris): array
     {
         $kesalahan = [];
-        $bobot = $isi['bobot'];
 
         if ($isi['teks'] === '') {
             $kesalahan[] = 'SOAL masih kosong';
         }
 
-        if ($bobot === '') {
-            $kesalahan[] = 'SKOR MAKSIMAL masih kosong';
-        } elseif (! ctype_digit($bobot) || (int) $bobot < 1 || (int) $bobot > 100) {
-            $kesalahan[] = 'skor maksimalnya ditulis '.$bobot.', seharusnya angka 1 sampai 100';
-        }
-
+        // Tanpa skor. Tiap esai bernilai 10, dan SKOR MAKSIMAL di berkas lama
+        // diabaikan.
         return [
             'baris' => $baris,
             'jenis' => 'esai',
             'teks' => $isi['teks'],
             'pilihan' => ['', '', '', '', ''],
             'kunci' => null,
-            'bobot' => ctype_digit($bobot) ? (int) $bobot : null,
             'cerita' => $isi['cerita'] ?: null,
             'kesalahan' => $kesalahan,
         ];

@@ -6,10 +6,12 @@ use App\Models\PaketUjian;
 
 // Bobot soal dihitung sendiri, keputusan pemilik produk 27 September 2026.
 //
-// Skor tertinggi esai tetap ditulis guru, karena hanya guru yang tahu seberat
-// apa esainya. Sisa dari 100 dibagi rata ke soal non-esai yang dikerjakan
-// satu siswa. Contoh: 1 esai skor 20, siswa mengerjakan 26 soal, jadi ada 25
-// soal non-esai yang masing masing bernilai 80 / 25 = 3,2.
+// Tiap esai bernilai 10 sejak 12 Oktober 2026, karena guru tidak lagi menulis
+// skor tertinggi saat membuat soal dan memberi skor 0 sampai 10 sesudah ujian.
+// Esai di paket lama boleh bernilai lain, jadi angkanya tetap dibaca dari
+// paket_soal. Sisa dari 100 dibagi rata ke soal non-esai yang dikerjakan
+// satu siswa. Contoh: 2 esai, siswa mengerjakan 26 soal, jadi ada 24 soal
+// non-esai yang masing masing bernilai 80 / 24 = 3,33.
 //
 // Esai selalu dikerjakan semua siswa dan soal non-esai yang diterima tiap
 // siswa sama banyaknya, jadi total bobot tiap siswa tepat 100.
@@ -36,7 +38,7 @@ class BobotOtomatis
         }
 
         if ($dikerjakan - $esai > 0 && $skorEsai >= 100) {
-            return 'Skor esai sudah '.self::angka($skorEsai).', tidak tersisa nilai untuk soal lain.';
+            return 'Esai terlalu banyak, tidak tersisa nilai untuk soal lain.';
         }
 
         return null;
@@ -80,10 +82,5 @@ class BobotOtomatis
             (float) $esai->sum(fn ($satu) => $satu->pivot->bobot),
             $soal->filter(PengundiSoal::selaluIkut(...))->count(),
         ];
-    }
-
-    private static function angka(float $nilai): string
-    {
-        return rtrim(rtrim(number_format($nilai, 2, ',', ''), '0'), ',');
     }
 }

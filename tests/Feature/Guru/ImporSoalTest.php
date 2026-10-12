@@ -78,14 +78,15 @@ class ImporSoalTest extends TestCase
         );
         $this->assertSame(NumberFormat::FORMAT_TEXT, $kertas->getStyle('C'.($awal + 3))->getNumberFormat()->getFormatCode());
 
+        // Tanpa SKOR MAKSIMAL sejak 12 Oktober 2026. Skor esai diberi guru
+        // sesudah ujian dan tiap esai bernilai 10.
         $esai = TemplateSoal::buat('esai')->getActiveSheet();
-        $skor = TemplateSoal::barisBlok('esai', 1) + 3;
+        $awalEsai = TemplateSoal::barisBlok('esai', 1);
 
-        $this->assertSame('SKOR MAKSIMAL', $esai->getCell('B'.$skor)->getValue());
-        $this->assertNotSame(
-            NumberFormat::FORMAT_TEXT,
-            $esai->getStyle('C'.$skor)->getNumberFormat()->getFormatCode(),
-            'SKOR MAKSIMAL tetap angka supaya aturan bilangan bulatnya jalan.',
+        $this->assertSame(
+            ['CERITA', 'SOAL', 'GAMBAR', 'CERITA'],
+            array_column($esai->rangeToArray('B'.$awalEsai.':B'.($awalEsai + 3)), 0),
+            'Blok esai tiga baris, lalu blok soal berikutnya.',
         );
     }
 
@@ -108,7 +109,7 @@ class ImporSoalTest extends TestCase
                     ->where('soal.0.teks', 'Berapa hasil 7 dikali 8?')
                     ->where('soal.0.kunci', 1)
                     // Bobot PG dihitung saat paket dikunci, bukan ditulis guru.
-                    ->where('soal.0.bobot', null)
+                    ->missing('soal.0.bobot')
                     ->where('soal.1.kunci', 0)
             );
 
@@ -188,6 +189,31 @@ class ImporSoalTest extends TestCase
     // Berkas yang diunduh sebelum 12 Oktober 2026 masih punya MATERI dan
     // LEVEL di antara GAMBAR dan CERITA. Guru yang sudah mengisinya di rumah
     // tidak boleh dipaksa mengetik ulang.
+    // Berkas esai yang diisi sebelum SKOR MAKSIMAL dibuang tetap terbaca
+    // sebagai esai walaupun nama lembarnya sudah diganti guru, dan angkanya
+    // diabaikan karena tiap esai bernilai 10.
+    public function test_berkas_esai_lama_dengan_skor_maksimal_tetap_terbaca(): void
+    {
+        $lembar = new Spreadsheet;
+        $lembar->getActiveSheet()->setTitle('Lembar1')->fromArray([
+            ['NO', 'SOAL', 'SKOR MAKSIMAL', 'GAMBAR (boleh kosong)', 'MATERI (boleh kosong)', 'LEVEL (boleh kosong)', 'CERITA (boleh kosong)'],
+            ['1', 'Jelaskan tiga dampak letak geografis Indonesia terhadap iklimnya.', '10', '', '', '', ''],
+            ['1', 'Jelaskan cara mencari luas segitiga.', '20', '', 'Bangun Datar', 'Penalaran', 'Ani punya kebun.'],
+        ], null, 'A7');
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $this->simpanBerkas($lembar)])
+            ->assertInertia(
+                fn (AssertableInertia $halaman) => $halaman
+                    ->where('jenis', 'esai')
+                    ->has('kesalahan', 0)
+                    ->has('soal', 1)
+                    ->where('soal.0.teks', 'Jelaskan cara mencari luas segitiga.')
+                    ->where('soal.0.cerita', 'Ani punya kebun.')
+                    ->missing('soal.0.bobot')
+            );
+    }
+
     public function test_berkas_lama_dengan_kolom_materi_dan_level_tetap_terbaca(): void
     {
         $lembar = new Spreadsheet;
@@ -334,10 +360,12 @@ class ImporSoalTest extends TestCase
             });
     }
 
-    public function test_template_esai_terbaca_beserta_skor_maksimalnya(): void
+    // Template esai tanpa SKOR MAKSIMAL sejak 12 Oktober 2026, jadi esai
+    // dikenali dari nama lembarnya, sama seperti PG kompleks.
+    public function test_template_esai_terbaca_tanpa_skor(): void
     {
         $berkas = $this->templateTerisi('esai', [
-            ['1', 'Jelaskan cara mencari luas segitiga.', '10'],
+            ['1', 'Jelaskan cara mencari luas segitiga.'],
         ]);
 
         $this->actingAs($this->guru)
@@ -346,9 +374,11 @@ class ImporSoalTest extends TestCase
             ])
             ->assertInertia(
                 fn (AssertableInertia $halaman) => $halaman
+                    ->where('jenis', 'esai')
+                    ->has('kesalahan', 0)
                     ->has('soal', 1)
-                    ->where('soal.0.bobot', 10)
                     ->where('soal.0.jenis', 'esai')
+                    ->missing('soal.0.bobot')
             );
     }
 
@@ -495,6 +525,21 @@ class ImporSoalTest extends TestCase
         $this->assertNull($soal->bab);
         $this->assertNull($soal->level);
         $this->assertNull($soal->tingkat);
+    }
+
+    // Layar periksa tidak lagi mengirim skor esai sejak 12 Oktober 2026.
+    // Tiap esai bernilai 10, dan skor yang masih ikut terkirim diabaikan.
+    public function test_menyimpan_esai_hasil_impor_bernilai_sepuluh(): void
+    {
+        $this->actingAs($this->guru)->post('/guru/paket/'.$this->paket->id.'/impor', [
+            'jenis' => 'esai',
+            'soal' => [
+                ['teks' => 'Jelaskan cara mencari luas segitiga.', 'gambar' => null],
+                ['teks' => 'Jelaskan cara mencari keliling lingkaran.', 'bobot' => 25, 'gambar' => null],
+            ],
+        ])->assertSessionHasNoErrors()->assertSessionHas('berhasil');
+
+        $this->assertSame(['10.00', '10.00'], $this->paket->soal()->orderBy('paket_soal.urutan')->get()->pluck('pivot.bobot')->all());
     }
 
     public function test_menyimpan_ditolak_kalau_masih_ada_yang_salah(): void
@@ -845,7 +890,7 @@ class ImporSoalTest extends TestCase
 
     // Mengisi kolom ISI template sungguhan, satu larik satu blok soal. Isian
     // berkunci angka mengikuti urutan NO, SOAL, A sampai E, KUNCI, GAMBAR
-    // (esai NO, SOAL, SKOR MAKSIMAL, GAMBAR), isian berkunci nama ditulis ke
+    // (esai NO, SOAL, GAMBAR), isian berkunci nama ditulis ke
     // bagian itu, misalnya 'CERITA'.
     private function templateTerisi(string $jenis, array $soal): UploadedFile
     {
@@ -901,7 +946,7 @@ class ImporSoalTest extends TestCase
     private function namai(string $jenis, array $isi): array
     {
         $urutan = $jenis === 'esai'
-            ? ['NO', 'SOAL', 'SKOR MAKSIMAL', 'GAMBAR']
+            ? ['NO', 'SOAL', 'GAMBAR']
             : ['NO', 'SOAL', 'A', 'B', 'C', 'D', 'E', 'KUNCI', 'GAMBAR'];
         $hasil = [];
 
@@ -924,7 +969,7 @@ class ImporSoalTest extends TestCase
             ? ['NO', 'SOAL', 'SKOR MAKSIMAL', 'GAMBAR', 'CERITA']
             : ['NO', 'SOAL', 'A', 'B', 'C', 'D', 'E', 'KUNCI', 'GAMBAR', 'CERITA'];
         $contoh = $jenis === 'esai'
-            ? ['1', 'Jelaskan tiga dampak letak geografis Indonesia terhadap iklimnya.', '10']
+            ? ['1', 'Jelaskan tiga dampak letak geografis Indonesia terhadap iklimnya.', 'SKOR MAKSIMAL' => '10']
             : ['1', 'Ibu kota Provinsi Sumatera Utara adalah', 'Medan', 'Binjai', 'Pematang Siantar', 'Tebing Tinggi', '', 'A'];
 
         $kertas->fromArray(array_map(fn ($nama) => strlen($nama) === 1 ? 'PILIHAN '.$nama : $nama, $bagian), null, 'A7');

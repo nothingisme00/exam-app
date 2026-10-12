@@ -127,6 +127,13 @@ class PengawasController extends Controller
             'catatan.required_if' => 'Alasan lainnya wajib disertai catatan.',
         ]);
 
+        // Operator boleh membuang jawaban lebih awal. Sesudahnya siswa yang
+        // dibuka kembali mengulang tanpa jawaban di server, dan nilainya
+        // dihitung ulang dari kosong. Audit 12 Oktober 2026.
+        if ($peserta->paket->jawaban_dibuang_pada !== null) {
+            return response()->json(['message' => 'Jawaban ujian ini sudah dibuang, jadi tidak bisa dibuka kembali.'], 422);
+        }
+
         $menit = KeadaanPeserta::menitBukaKembali($peserta);
 
         if ($menit === null) {

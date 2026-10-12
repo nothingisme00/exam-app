@@ -2,7 +2,6 @@
 import { Link, router } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 import Kosong from '../../Komponen/Kosong.vue'
-import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { tempelTeks } from '../../soal/tempel.js'
 
@@ -22,7 +21,6 @@ const JENIS = { pg: 'pilihan ganda', pgk: 'PG kompleks', esai: 'esai' }
 
 const ganda = props.jenis === 'pgk'
 const berpilihan = props.jenis === 'pg' || ganda
-const esai = props.jenis === 'esai'
 
 const daftar = ref(props.soal.map((satu) => ({ ...satu, pilihan: [...satu.pilihan] })))
 
@@ -63,22 +61,18 @@ const menyimpan = ref(false)
 // Aturannya sama dengan yang diperiksa server saat menyimpan. Diulang di sini
 // supaya kesalahan yang baru diperbaiki guru langsung hilang dari daftar.
 //
-// Bobot PG dan PGK dihitung saat paket dikunci, jadi hanya skor esai yang
-// diperiksa. Kunci yang terbaca salah dari Excel dikosongkan server, dan
-// pesannya dari server dipakai sampai guru menandai kunci sendiri, supaya
-// kunci F tidak terbaca "KUNCI masih kosong". Pesan berkas, misalnya SAMA
-// tanpa cerita sebelumnya atau dua gambar di satu soal, hanya bisa dibetulkan
-// di Excel, jadi tetap tampil dan menahan Simpan.
+// Bobot tidak diperiksa: bobot PG dan PGK dihitung saat paket dikunci, dan
+// tiap esai bernilai 10 sejak 12 Oktober 2026. Kunci yang terbaca salah dari
+// Excel dikosongkan server, dan pesannya dari server dipakai sampai guru
+// menandai kunci sendiri, supaya kunci F tidak terbaca "KUNCI masih kosong".
+// Pesan berkas, misalnya SAMA tanpa cerita sebelumnya atau dua gambar di satu
+// soal, hanya bisa dibetulkan di Excel, jadi tetap tampil dan menahan Simpan.
 function periksa(satu) {
     const pesan = []
     const teks = (satu.teks ?? '').trim()
-    const skor = Number(satu.bobot)
 
     if (teks === '') pesan.push('SOAL masih kosong')
     pesan.push(...(satu.pesan_berkas ?? []))
-    if (esai && (! Number.isInteger(skor) || skor < 1 || skor > 100)) {
-        pesan.push('skor maksimalnya harus angka 1 sampai 100')
-    }
 
     if (berpilihan) {
         const pilihan = satu.pilihan.map((teks) => (teks ?? '').trim())
@@ -138,7 +132,6 @@ function simpan() {
             teks: satu.teks,
             pilihan: satu.pilihan,
             kunci: satu.kunci,
-            bobot: esai ? Number(satu.bobot) : null,
             gambar: satu.gambar,
             cerita: satu.cerita,
             gambar_cerita: satu.gambar_cerita,
@@ -266,18 +259,8 @@ function simpan() {
                             </li>
                         </ul>
 
-                        <!-- Hanya esai. Bobot PG dihitung saat paket dikunci. -->
-                        <template v-if="esai">
-                            <label v-if="dibuka.has(satu.baris)" class="mt-3 block sm:w-40">
-                                <span class="block text-base font-medium">Skor maksimal</span>
-                                <input v-model="satu.bobot" type="number" min="1" max="100" class="isian mt-1">
-                            </label>
-
-                            <div v-else class="mt-3 flex flex-wrap gap-2">
-                                <Lencana warna="netral">Skor maksimal {{ satu.bobot }}</Lencana>
-                            </div>
-                        </template>
-
+                        <!-- Tanpa skor maksimal esai sejak 12 Oktober 2026.
+                             Skornya diberi guru sesudah ujian. -->
                         <ul v-if="bermasalah(satu)" class="mt-3 space-y-1">
                             <li v-for="pesan in periksa(satu)" :key="pesan" class="text-base text-red-700">
                                 {{ pesan }}

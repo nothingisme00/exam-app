@@ -64,22 +64,33 @@ class PaketUjianTest extends TestCase
         );
     }
 
-    public function test_soal_esai_masuk_paket_beserta_skor_tertingginya(): void
+    // Guru tidak lagi menulis skor tertinggi esai sejak 12 Oktober 2026. Tiap
+    // esai bernilai 10, dan bobot yang masih ikut terkirim diabaikan.
+    public function test_soal_esai_masuk_paket_bernilai_sepuluh_tanpa_skor_tertinggi(): void
     {
         $paket = $this->buatPaketDraf();
 
         $this->actingAs($this->guru)->post('/guru/paket/'.$paket->id.'/soal', [
             'jenis' => 'esai',
             'teks' => 'Jelaskan cara mencari luas segitiga beserta contohnya.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->actingAs($this->guru)->post('/guru/paket/'.$paket->id.'/soal', [
+            'jenis' => 'esai',
+            'teks' => 'Jelaskan cara mencari keliling lingkaran.',
             'bobot' => 15,
-        ])->assertRedirect();
+        ])->assertRedirect()->assertSessionHasNoErrors();
 
-        $soal = $paket->soal()->firstOrFail();
+        $soal = $paket->soal()->orderBy('paket_soal.urutan')->get();
 
-        $this->assertSame('esai', $soal->jenis);
-        $this->assertEquals(15, $soal->bobot);
-        $this->assertEquals(15, $soal->pivot->bobot);
-        $this->assertCount(0, $soal->pilihan);
+        $this->assertCount(2, $soal);
+
+        foreach ($soal as $satu) {
+            $this->assertSame('esai', $satu->jenis);
+            $this->assertEquals(10, $satu->bobot);
+            $this->assertEquals(10, $satu->pivot->bobot);
+            $this->assertCount(0, $satu->pilihan);
+        }
     }
 
     // Bobot dihitung otomatis saat operator mengunci, jadi guru hanya

@@ -84,7 +84,6 @@ class BankSoalController extends Controller
             'jenis' => $soal->jenis,
             'teks' => $soal->teks,
             'gambar' => GambarSoal::alamat($soal->gambar),
-            'bobot' => (float) $soal->pivot->bobot,
             'cerita' => $soal->stimulus === null ? null : [
                 'teks' => $soal->stimulus->teks,
                 'gambar' => GambarSoal::alamat($soal->stimulus->gambar),

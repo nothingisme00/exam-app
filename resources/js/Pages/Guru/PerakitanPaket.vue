@@ -62,8 +62,6 @@ const perJenis = computed(() => Object.entries(SEBUTAN_JENIS)
     .map((satu) => satu.jumlah + ' ' + satu.nama)
     .join(' · '))
 
-const angka = (nilai) => Number(nilai.toFixed(2)).toLocaleString('id-ID')
-
 const HURUF = ['A', 'B', 'C', 'D', 'E']
 
 // Soal yang kartu detailnya sedang terbuka, dengan ceritanya dicari lewat
@@ -120,8 +118,10 @@ const alasanBelumKirim = computed(() => {
     const esai = susunan.value.filter((satu) => satu.jenis === 'esai')
     const skorEsai = esai.reduce((total, satu) => total + Number(satu.bobot), 0)
 
+    // Tiap esai bernilai 10 dan guru tidak bisa mengubahnya, jadi yang
+    // dikurangi jumlah esainya, bukan skornya.
     if (dikerjakan.value > esai.length && skorEsai >= 100) {
-        return 'Skor esai sudah ' + angka(skorEsai) + ', kurangi supaya soal lain bernilai'
+        return 'Esai terlalu banyak, kurangi supaya soal lain bernilai'
     }
 
     if (tulis.value?.adaIsian) {
@@ -228,8 +228,13 @@ async function kirim() {
                     />
                 </template>
 
-                <template v-if="susunan.length" #daftar>
+                <!-- Hapus paket ikut celah daftar supaya duduk di kolom kiri.
+                     Kalau di luar TulisSoal, di layar lebar ia turun ke bawah
+                     pratinjau yang lebih tinggi dan menyisakan lubang di bawah
+                     kartu soal. -->
+                <template #daftar>
                     <DaftarSoal
+                        v-if="susunan.length"
                         :soal="susunan"
                         :cerita="cerita"
                         :dikerjakan="paket.jumlah_soal_dikerjakan"
@@ -240,14 +245,14 @@ async function kirim() {
                         @tambah-ke-cerita="tulis.pasangCerita($event)"
                         @hapus-cerita="hapusCerita"
                     />
+
+                    <!-- Berbahaya dan jarang dipakai, jadi sengaja paling bawah dan
+                         selalu lewat kartu konfirmasi. -->
+                    <div class="border-t border-slate-200 pt-4" :class="{ 'mt-6': susunan.length }">
+                        <button type="button" class="tombol tombol-bahaya tombol-kecil" @click="hapusPaket">Hapus paket</button>
+                    </div>
                 </template>
             </TulisSoal>
-
-            <!-- Berbahaya dan jarang dipakai, jadi sengaja paling bawah dan
-                 selalu lewat kartu konfirmasi. -->
-            <div class="mt-8 border-t border-slate-200 pt-4">
-                <button type="button" class="tombol tombol-bahaya tombol-kecil" @click="hapusPaket">Hapus paket</button>
-            </div>
         </template>
 
         <!-- Paket yang sudah diajukan atau terkunci hanya bisa dibaca. -->
@@ -287,9 +292,7 @@ async function kirim() {
                         </span>
                         <span class="min-w-0 grow">
                             <span class="line-clamp-2 text-base">{{ satu.teks }}</span>
-                            <span v-if="satu.jenis === 'esai'" class="mt-1 block text-sm text-slate-600">
-                                Esai · skor maksimal {{ angka(Number(satu.bobot)) }}
-                            </span>
+                            <span v-if="satu.jenis === 'esai'" class="mt-1 block text-sm text-slate-600">Esai</span>
                             <!-- Satu baris saja, teks kunci yang panjang dipotong. -->
                             <span v-else class="mt-1 block truncate text-sm text-slate-600">
                                 <span class="font-medium text-emerald-700">Kunci {{ kunciBaca(satu).huruf }}</span>

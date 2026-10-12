@@ -385,6 +385,23 @@ class PengawasTest extends TestCase
         $this->mulaiUjian($token);
     }
 
+    // Operator boleh membuang jawaban lebih awal. Kalau sesudahnya siswa
+    // dibuka kembali, ia mengulang tanpa jawaban di server dan nilainya
+    // dihitung ulang dari kosong. Audit 12 Oktober 2026.
+    public function test_buka_kembali_ditolak_sesudah_jawaban_dibuang(): void
+    {
+        $this->mulaiUjian();
+        $this->peserta->forceFill(['status' => 'dikumpulkan', 'dikumpulkan_pada' => now(), 'nilai' => 80])->save();
+        $this->paket->forceFill(['jawaban_dibuang_pada' => now()])->save();
+
+        $this->bukaKembali($this->panitia)->assertStatus(422);
+
+        $this->peserta->refresh();
+        $this->assertSame('dikumpulkan', $this->peserta->status);
+        $this->assertSame('80.00', $this->peserta->nilai);
+        $this->assertSame(0, BukaKembali::count());
+    }
+
     public function test_buka_kembali_di_ruang_berjalan_tidak_menyentuh_token(): void
     {
         $this->mulaiUjian();
