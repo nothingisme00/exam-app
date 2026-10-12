@@ -228,8 +228,13 @@ async function kirim() {
                     />
                 </template>
 
-                <template v-if="susunan.length" #daftar>
+                <!-- Hapus paket ikut celah daftar supaya duduk di kolom kiri.
+                     Kalau di luar TulisSoal, di layar lebar ia turun ke bawah
+                     pratinjau yang lebih tinggi dan menyisakan lubang di bawah
+                     kartu soal. -->
+                <template #daftar>
                     <DaftarSoal
+                        v-if="susunan.length"
                         :soal="susunan"
                         :cerita="cerita"
                         :dikerjakan="paket.jumlah_soal_dikerjakan"
@@ -240,14 +245,14 @@ async function kirim() {
                         @tambah-ke-cerita="tulis.pasangCerita($event)"
                         @hapus-cerita="hapusCerita"
                     />
+
+                    <!-- Berbahaya dan jarang dipakai, jadi sengaja paling bawah dan
+                         selalu lewat kartu konfirmasi. -->
+                    <div class="border-t border-slate-200 pt-4" :class="{ 'mt-6': susunan.length }">
+                        <button type="button" class="tombol tombol-bahaya tombol-kecil" @click="hapusPaket">Hapus paket</button>
+                    </div>
                 </template>
             </TulisSoal>
-
-            <!-- Berbahaya dan jarang dipakai, jadi sengaja paling bawah dan
-                 selalu lewat kartu konfirmasi. -->
-            <div class="mt-8 border-t border-slate-200 pt-4">
-                <button type="button" class="tombol tombol-bahaya tombol-kecil" @click="hapusPaket">Hapus paket</button>
-            </div>
         </template>
 
         <!-- Paket yang sudah diajukan atau terkunci hanya bisa dibaca. -->
