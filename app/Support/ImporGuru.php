@@ -73,13 +73,15 @@ class ImporGuru
             }
 
             foreach ($pesan as $isi) {
-                $kesalahan[] = ['baris' => $baris, 'pesan' => $isi];
+                $kesalahan[] = ['baris' => $baris, 'pesan' => $isi, 'berkas' => $satu['berkas'] ?? null];
             }
 
-            // Nama yang diulang di dalam satu berkas ikut dilewati. Tanpa ini
-            // sekali unggah sudah membuat dua akun yang sama persis.
+            // Nama yang diulang di dalam satu unggahan ikut dilewati, termasuk
+            // di berkas lain. Tanpa ini sekali unggah sudah membuat dua akun
+            // yang sama persis.
             $guru[] = [
                 'baris' => $baris,
+                'berkas' => $satu['berkas'] ?? null,
                 'nama' => $nama,
                 'terdaftar' => $terdaftar[$kunci] ?? null,
                 'kembar' => $nama === '' ? null : ($sudahMuncul[$kunci] ?? null),
@@ -87,7 +89,7 @@ class ImporGuru
             ];
 
             if ($nama !== '') {
-                $sudahMuncul[$kunci] ??= $baris;
+                $sudahMuncul[$kunci] ??= ImporSiswa::letak($satu);
             }
         }
 

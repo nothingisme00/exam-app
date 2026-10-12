@@ -78,7 +78,7 @@ class ImporSiswa
             $isi = self::rapikan($satu['jurusan'] ?? '');
 
             if ($kunci !== '' && $isi !== '') {
-                $jurusan[$kunci] ??= ['nama' => $isi, 'baris' => (int) ($satu['baris'] ?? 0)];
+                $jurusan[$kunci] ??= ['nama' => $isi, 'letak' => self::letak($satu)];
             }
         }
 
@@ -103,7 +103,7 @@ class ImporSiswa
             } elseif (mb_strlen($nisn) > 50) {
                 $pesan[] = 'NISN terlalu panjang';
             } elseif (isset($sudahMuncul[$nisn])) {
-                $pesan[] = 'NISN '.$nisn.' sudah ada di baris '.$sudahMuncul[$nisn];
+                $pesan[] = 'NISN '.$nisn.' sudah ada di '.$sudahMuncul[$nisn];
             }
 
             if ($nama === '') {
@@ -126,20 +126,21 @@ class ImporSiswa
             if (mb_strlen($isiJurusan) > 50) {
                 $pesan[] = 'jurusan terlalu panjang, paling banyak 50 huruf';
             } elseif ($isiJurusan !== '' && isset($jurusan[$kunci]) && $isiJurusan !== $jurusan[$kunci]['nama']) {
-                $pesan[] = 'jurusan kelas '.$namaKelas.' ditulis '.$isiJurusan.', di baris '
-                    .$jurusan[$kunci]['baris'].' ditulis '.$jurusan[$kunci]['nama'];
+                $pesan[] = 'jurusan kelas '.$namaKelas.' ditulis '.$isiJurusan.', di '
+                    .$jurusan[$kunci]['letak'].' ditulis '.$jurusan[$kunci]['nama'];
             }
 
             foreach ($pesan as $isi) {
-                $kesalahan[] = ['baris' => $baris, 'pesan' => $isi];
+                $kesalahan[] = ['baris' => $baris, 'pesan' => $isi, 'berkas' => $satu['berkas'] ?? null];
             }
 
             if ($nisn !== '') {
-                $sudahMuncul[$nisn] ??= $baris;
+                $sudahMuncul[$nisn] ??= self::letak($satu);
             }
 
             $siswa[] = [
                 'baris' => $baris,
+                'berkas' => $satu['berkas'] ?? null,
                 'nisn' => $nisn,
                 'nama' => $nama,
                 'kelas' => $lama['nama'] ?? $kelasBaru[$kunci]['nama'] ?? $namaKelas,
@@ -230,6 +231,13 @@ class ImporSiswa
                 'id' => $satu->id, 'nama' => $satu->nama, 'tingkat' => $satu->tingkat,
             ]])
             ->all();
+    }
+
+    // Tempat satu baris disebut di pesan. Nama berkas hanya ikut kalau yang
+    // diunggah lebih dari satu berkas, karena nomor barisnya bisa sama.
+    public static function letak(array $satu): string
+    {
+        return ltrim(($satu['berkas'] ?? '').' baris '.(int) ($satu['baris'] ?? 0));
     }
 
     // X TKJ 1, x tkj 1, dan X  TKJ 1 dianggap kelas yang sama.

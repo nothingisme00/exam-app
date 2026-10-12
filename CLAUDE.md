@@ -387,8 +387,10 @@ lengkapnya di `DESIGN.md` bagian beranda staf. Yang gampang rusak:
 4. **Ketuk soal di daftar soal HP menggulir ke papan nomor dan
    pratinjau,** karena di bawah 1280 piksel keduanya tidak di samping
    daftar. Tanpa itu ketukannya seperti tidak berbuat apa apa.
-5. **Pilih berkas lewat `Komponen/PilihBerkas.vue`,** bukan kotak bawaan
-   browser yang menulis "Choose File".
+5. **Pilih berkas tanpa kotak bawaan browser** yang menulis "Choose File":
+   isian `sr-only` di dalam `<label>`, seperti `Komponen/UnggahExcel.vue`
+   untuk Excel di tiga layar impor. `PilihBerkas.vue` dihapus 12 Oktober
+   2026 karena tidak ada lagi yang memakainya.
 6. **Batas HP 640 piksel di JavaScript hanya lewat `resources/js/layar.js`**
    (`layarSm`, sama dengan `sm:`). Dipakai kalau sesuatu harus digambar di
    tempat lain di HP, bukan sekadar disembunyikan. Jangan membuat
@@ -682,10 +684,9 @@ lewat `sidik_teks`.
 **Gambar dikecilkan di browser guru sebelum dikirim** lewat
 `resources/js/gambar.js`, sejak 29 September 2026. Foto kamera HP sering
 melewati batas unggah PHP 2 MB dan dibuang sebelum aplikasi sempat
-melihatnya. Hasilnya WebP selebar 800 piksel dengan nama berkas asli, karena
-impor Excel mencocokkan kolom GAMBAR lewat nama. Jangan mengganti namanya.
-Ketiga pintu gambar (tulis soal, soal cerita, unggah template) wajib lewat
-sana. Pintu keempat sejak 12 Oktober 2026, gambar yang ditempel langsung di
+melihatnya. Hasilnya WebP selebar 800 piksel. Pintu gambar di browser (tulis
+soal, soal cerita, dan logo sekolah) wajib lewat sana. Unggah gambar terpisah
+di impor Excel sudah dihapus 12 Oktober 2026. Pintu keempat sejak 12 Oktober 2026, gambar yang ditempel langsung di
 template Excel, tidak lewat browser dan dikecilkan server lewat
 `GambarSoal::simpanIsi`. Folder `public/storage` dibuat lewat PowerShell seperti di `README.md`,
 bukan `artisan storage:link` yang di Windows mengaku berhasil padahal gagal.
@@ -1622,7 +1623,7 @@ Hal lain yang gampang rusak:
 5. **Indeks `peserta_siswa`.** Setiap kiriman jawaban mencari kepesertaan
    lewat `siswa_id`, dan tanpa indeks ini tabelnya dibaca utuh.
 6. **Semua pintu gambar memakai `GambarSoal::ATURAN`,** yaitu tulis soal,
-   soal cerita, unggah impor, dan logo. Gambar yang ditempel di template
+   soal cerita, dan logo. Gambar yang ditempel di template
    Excel tidak lewat aturan unggah, jadi `GambarSoal::simpanIsi` memeriksa
    sisinya sendiri sebelum dibuka GD. Nama gambar yang dikirim balik dari
    layar pratinjau impor diperiksa `GambarSoal::sah`. Gambar pipih dijaga
@@ -3285,15 +3286,17 @@ Hal yang gampang rusak:
     isian satu per satu, bukan meneruskan kiriman utuh, jadi `bab`, `level`,
     dan `tingkat` kiriman layar diabaikan. Skor esai juga tidak dibaca lagi,
     tiap esai bernilai 10.
-11. **Gambar cocok tanpa akhiran,** karena Windows menyembunyikannya. Nama
-    lengkap tetap didahulukan.
+11. **Nama berkas di GAMBAR tidak dicocokkan lagi** sejak unggah gambar
+    terpisah dihapus di hari yang sama. Tulisan di GAMBAR tanpa gambar
+    tertempel jadi `pesan_berkas` yang menyuruh menempel gambarnya.
 12. **Cerita dirapikan spasinya** di `rapikanCerita` sebelum dibandingkan,
     baris baru tetap dijaga.
 
 **Malamnya gambar boleh ditempel langsung di Excel,** atas pertanyaan
 pemilik produk. Pemilik produk memilih batas berkas template naik dari 2 MB ke
 10 MB, dan gambar di baris CERITA jadi gambar cerita. Cara lama, nama berkas
-di GAMBAR lalu unggah gambar, tetap jalan. PRD 7.2 dan bagian 15 sudah
+di GAMBAR lalu unggah gambar, dihapus di hari yang sama, lihat bagian unggah
+gambar terpisah dihapus di akhir berkas. PRD 7.2 dan bagian 15 sudah
 diperbarui. Hal yang gampang rusak:
 
 13. **Gambar dipasangkan lewat sel pojok kiri atasnya** di
@@ -3321,6 +3324,8 @@ diperbarui. Hal yang gampang rusak:
     `upload_max_filesize` dan `post_max_size` di `deploy/siapkan-server.sh`,
     dan `client_max_body_size` di `deploy/nginx.conf`. Server yang sudah
     terpasang dan laptop ini diubah sendiri, langkahnya di `README.md`.
+    Batas satu kiriman 20 MB juga dibaca `BATAS_KIRIMAN` di
+    `resources/js/berkas.js`, lihat bagian unggah banyak berkas.
 
 Yang sengaja belum dibuat: berkas Excel berkata sandi atau rusak yang lolos
 aturan `mimes` masih berakhir di halaman galat, karena tidak ada contoh untuk
@@ -3463,3 +3468,120 @@ jadi menunggu keputusan pemilik produk.
 
 Tesnya di `AnalisisButirTest`, `Api\PengawasTest`, `SiswaKartuTest`,
 `MapelKelasTest`, `TahunAjaranTest`, dan `BuangJawabanLamaTest`.
+
+## Perubahan 12 Oktober 2026: unggah sampai tiga berkas Excel
+
+**Langkah "2. Pilih berkas yang sudah diisi" menerima sampai tiga berkas
+sekaligus, bisa diseret ke halaman, dan menampilkan batang kemajuan unggah,**
+atas permintaan pemilik produk. Berlaku di Unggah Excel soal guru, Impor
+siswa, dan Impor guru. Pemilik produk memilih dari pertanyaan: ketiga layar
+ikut, total satu kiriman tetap 20 MB tanpa mengubah server, dan satu batang
+kemajuan untuk semua berkas. Batang per berkas ditawarkan dan tidak dipilih.
+PRD 7.1 dan 7.2 sudah diperbarui. Tidak ada migrasi.
+
+Di impor soal, tiga berkas biasanya tiga template berlainan jenis. Soalnya
+jadi satu daftar Periksa soal dengan judul per berkas, dan tiap soal disimpan
+dengan jenisnya sendiri.
+
+Hal yang gampang rusak:
+
+1. **Satu komponen `Komponen/UnggahExcel.vue`** untuk ketiga layar, lewat
+   `v-model` larik berkas, `kemajuan` dari `isian.progress` Inertia, dan
+   `mengirim`. Logikanya di `resources/js/berkas.js` (`tambahBerkas`,
+   `melebihiKiriman`, `ukuran`, `pesanSalah`), diuji `tests/js/berkas.test.js`.
+   Berkas yang diseret tidak disaring atribut `accept`, jadi `tambahBerkas`
+   yang membuang selain xlsx.
+2. **Seluruh kotak putus putus adalah `<label>` isian berkasnya,** tanpa
+   tombol Pilih berkas Excel, atas permintaan pemilik produk sore 12 Oktober
+   2026 dengan contoh gambar: ikon unggah, judul tebal, keterangan kecil, latar
+   `merek-50` dan bingkai `merek-200`. Kotaknya tampil di HP juga karena ia
+   sendiri tombolnya. Ikon `unggah` ditambah di `Ikon.vue`. `PilihBerkas.vue`
+   sudah dihapus karena sesudah unggah gambar terpisah hilang tidak ada lagi
+   yang memakainya.
+3. **Hanya tulisan "atau tarik berkas" yang `pointer-fine:`.** Di HP
+   keterangannya cukup batas jumlah berkas. Chromium tanpa layar melapor
+   `pointer: fine` walaupun jendelanya 360 piksel, jadi tulisan itu tetap
+   terlihat waktu diperiksa lewat browse.
+4. **Ketiga kiriman memakai `showProgress: false`,** supaya pop up Mohon
+   tunggu tidak muncul bersamaan dengan batang kemajuan. Kemajuannya tetap
+   jalan, karena `useForm` mengisi `progress` dari `xhr.upload.onprogress`
+   untuk setiap kiriman FormData.
+5. **`BATAS_KIRIMAN` 18 MB, bukan 20.** Dua MB disisakan untuk gambar dan
+   pembungkus kiriman. Kiriman yang melewati `post_max_size` ditolak Laravel
+   dengan 413 sebelum sampai ke aplikasi, tanpa pesan yang bisa dibaca orang,
+   jadi tombol kirim mati lebih dulu. Kalau batas server diubah, ubah angka
+   ini juga.
+6. **Nama berkas hanya ditulis kalau berkasnya lebih dari satu.** Server
+   mengisi `berkas` di tiap soal, baris, dan kesalahan, `null` untuk berkas
+   tunggal, jadi kalimat berkas tunggal tidak berubah sama sekali. Rujukan
+   antarbaris di impor operator lewat `ImporSiswa::letak`, misalnya "NISN
+   sudah ada di kelas-x.xlsx baris 9", dan `kembar` di impor guru sekarang
+   berisi teks itu, bukan angka baris. NISN dan nama guru yang kembar di dua
+   berkas tetap tertangkap.
+7. **Jenis soal dikirim per soal.** Alamat simpan impor membaca
+   `soal.*.jenis`, dan `ValidasiSoalImpor::periksa` tidak lagi menerima jenis
+   terpisah. Prop `jenis` di `PratinjauImpor.vue` sudah dibuang.
+8. **Soal di layar periksa dikenali lewat `ke`,** urutannya saat tiba, bukan
+   `baris`, karena nomor baris dari dua berkas bisa sama. Dipakai `:key`,
+   `id`, `dibuka`, `lompat`, `buang`, dan nama radio kunci. Tabel impor
+   operator memakai urutan sebagai kunci karena alasan yang sama.
+9. **Tombol unduh template berupa ubin `pilihan-tindakan`** dengan ikon
+   `unduh` di ubin `merek-50`, judul tebal, dan keterangan Unduh .xlsx, di
+   ketiga layar impor. Atas permintaan pemilik produk di hari yang sama supaya
+   langkah pertama lebih terlihat. Dulu tombol sekunder biasa. Di HP ketiga
+   template guru bertumpuk, bukan tiga kotak sebaris.
+10. **Berkas yang bukan template ditolak semua sekaligus dengan namanya,**
+    misalnya "Berkas siswa.xlsx bukan template soal", walaupun berkas lain
+    terbaca. Gambar tempelan dari berkas yang sudah terbaca sebelum penolakan
+    ditinggalkan untuk disapu `ujian:bersihkan-gambar`.
+
+Diperiksa lewat browse di 1366 dan 360 piksel: unggah PG dan Esai sekaligus,
+seret lepas berkas bukan Excel dan berkas keempat, kemajuan yang ditiru lewat
+`XMLHttpRequest.send` karena browse tidak bisa memperlambat jaringan, isi
+kiriman simpan, dan Impor siswa dua berkas dengan NISN kembar. Belum dicoba
+menyeret berkas sungguhan dari Windows Explorer, karena browse hanya bisa
+meniru peristiwa seretnya.
+
+Tesnya di `tests/Feature/Guru/ImporSoalTest.php`, `ImporSiswaTest`,
+`ImporGuruTest`, dan `tests/js/berkas.test.js`.
+
+## Perubahan 12 Oktober 2026: unggah gambar terpisah dihapus
+
+**Halaman Unggah Excel tinggal dua langkah,** unduh template lalu pilih
+berkas. Bagian "Gambar yang ditulis namanya (kalau ada)" dihapus atas
+keputusan pemilik produk, yang khawatir dua cara memasukkan gambar
+membingungkan guru: yang sudah menempel gambar di Excel bisa mengira harus
+mengunggahnya lagi. Ini membatalkan kalimat "cara lama tetap jalan" di PRD 7.2
+dan lampiran template, yang sudah diperbarui. Tidak ada migrasi.
+
+Cara lama itu menulis nama berkas gambar di GAMBAR lalu mengunggah gambarnya
+terpisah, dan server mencocokkan lewat nama. Template baru sejak sore hari
+yang sama sudah tidak pernah menyebutnya.
+
+Hal yang gampang rusak:
+
+1. **Tulisan di GAMBAR tanpa gambar tertempel jadi `pesan_berkas`,**
+   "GAMBAR berisi nama grafik.png. Tempel gambarnya langsung di Excel", di
+   `BacaTemplateSoal::jalankan`. Pesan itu menahan Simpan di layar periksa,
+   jadi berkas lama tidak pernah tersimpan dengan soal yang kehilangan
+   gambarnya diam diam. Kunci `nama_gambar` sudah tidak dikirim.
+2. **`BacaTemplateSoal::jalankan` hanya menerima jalur berkas.** Parameter
+   gambar, pencocokan tanpa akhiran, `pasangGambar`, dan
+   `ImporSoalController::simpanGambar` sudah dihapus. Gambar soal impor hanya
+   datang dari tempelan Excel lewat `GambarSoal::simpanIsi`.
+3. **`resources/js/gambar.js` tetap,** karena dipakai tulis soal, soal
+   cerita, dan logo sekolah. Hanya alasan lama mempertahankan nama berkas yang
+   dibuang dari komentarnya dan tesnya.
+4. **`Komponen/PilihBerkas.vue` dihapus,** karena pemakai terakhirnya adalah
+   pemilih gambar ini.
+
+**Yang belum dicoba dan wajib dicoba pemilik produk sebelum uji coba di
+sekolah:** tempel satu gambar di template memakai program yang benar benar
+dipakai guru, misalnya WPS Office atau Excel di laptop mereka, unggah, dan
+pastikan gambarnya tampil di layar periksa. Sejauh ini baru Excel 2016 yang
+dicoba. Google Sheets dan "Place in Cell" Excel 365 juga belum. Kalau ada
+program yang tempelannya tidak terbaca, unggah gambar terpisah bisa
+dikembalikan dari git, commit sebelum perubahan ini.
+
+Tesnya `test_nama_gambar_di_kolom_gambar_disuruh_ditempel` di
+`tests/Feature/Guru/ImporSoalTest.php`.

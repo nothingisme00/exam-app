@@ -7,7 +7,6 @@ import { tempelTeks } from '../../soal/tempel.js'
 
 const props = defineProps({
     paket: { type: Object, required: true },
-    jenis: { type: String, required: true },
     namaBerkas: { type: String, required: true },
     soal: { type: Array, required: true },
     kesalahan: { type: Array, required: true },
@@ -15,14 +14,21 @@ const props = defineProps({
 
 const HURUF = ['A', 'B', 'C', 'D', 'E']
 
-// Jenisnya dibaca server dari berkas, jadi disebut di bilah atas supaya guru
-// tahu berkas mana yang terbaca.
+// Jenisnya dibaca server dari berkas, jadi disebut supaya guru tahu berkas
+// mana yang terbaca. Sejak 12 Oktober 2026 satu unggahan boleh berisi sampai
+// tiga berkas berlainan jenis, jadi jenis dibaca per soal.
 const JENIS = { pg: 'pilihan ganda', pgk: 'PG kompleks', esai: 'esai' }
 
-const ganda = props.jenis === 'pgk'
-const berpilihan = props.jenis === 'pg' || ganda
+const ganda = (satu) => satu.jenis === 'pgk'
+const berpilihan = (satu) => satu.jenis !== 'esai'
 
-const daftar = ref(props.soal.map((satu) => ({ ...satu, pilihan: [...satu.pilihan] })))
+// Nomor baris dari dua berkas bisa sama, jadi tiap soal dikenali lewat
+// urutannya saat tiba, ke.
+const daftar = ref(props.soal.map((satu, ke) => ({ ...satu, ke, pilihan: [...satu.pilihan] })))
+
+// Nama berkas hanya terisi kalau berkasnya lebih dari satu.
+const awalBerkas = (nomor) => daftar.value[nomor].berkas && daftar.value[nomor].berkas !== daftar.value[nomor - 1]?.berkas
+const jenisSemua = computed(() => [...new Set(daftar.value.map((satu) => satu.jenis))])
 
 // Soal yang CERITA-nya sama persis jadi satu kelompok saat disimpan. Cerita
 // yang ditulis SAMA di Excel sudah diganti server dengan cerita sebelumnya.
@@ -37,13 +43,13 @@ const awalCerita = (nomor) => {
 }
 
 function kunciTerpilih(satu, nomor) {
-    return ganda ? (satu.kunci ?? []).includes(nomor) : satu.kunci === nomor
+    return ganda(satu) ? (satu.kunci ?? []).includes(nomor) : satu.kunci === nomor
 }
 
 function tandaiKunci(satu, nomor) {
     satu.pesan_kunci = null
 
-    if (! ganda) {
+    if (! ganda(satu)) {
         satu.kunci = nomor
 
         return
@@ -55,7 +61,7 @@ function tandaiKunci(satu, nomor) {
         ? sudah.filter((satu) => satu !== nomor)
         : [...sudah, nomor].sort((a, b) => a - b)
 }
-const dibuka = ref(new Set(props.soal.filter((satu) => satu.kesalahan.length).map((satu) => satu.baris)))
+const dibuka = ref(new Set(daftar.value.filter((satu) => satu.kesalahan.length).map((satu) => satu.ke)))
 const menyimpan = ref(false)
 
 // Aturannya sama dengan yang diperiksa server saat menyimpan. Diulang di sini
@@ -65,8 +71,9 @@ const menyimpan = ref(false)
 // tiap esai bernilai 10 sejak 12 Oktober 2026. Kunci yang terbaca salah dari
 // Excel dikosongkan server, dan pesannya dari server dipakai sampai guru
 // menandai kunci sendiri, supaya kunci F tidak terbaca "KUNCI masih kosong".
-// Pesan berkas, misalnya SAMA tanpa cerita sebelumnya atau dua gambar di satu
-// soal, hanya bisa dibetulkan di Excel, jadi tetap tampil dan menahan Simpan.
+// Pesan berkas, misalnya SAMA tanpa cerita sebelumnya, dua gambar di satu
+// soal, atau nama gambar yang tidak ditempel, hanya bisa dibetulkan di Excel,
+// jadi tetap tampil dan menahan Simpan.
 function periksa(satu) {
     const pesan = []
     const teks = (satu.teks ?? '').trim()
@@ -74,9 +81,9 @@ function periksa(satu) {
     if (teks === '') pesan.push('SOAL masih kosong')
     pesan.push(...(satu.pesan_berkas ?? []))
 
-    if (berpilihan) {
+    if (berpilihan(satu)) {
         const pilihan = satu.pilihan.map((teks) => (teks ?? '').trim())
-        const kunci = ganda ? (satu.kunci ?? []) : (satu.kunci === null || satu.kunci === undefined ? [] : [satu.kunci])
+        const kunci = ganda(satu) ? (satu.kunci ?? []) : (satu.kunci === null || satu.kunci === undefined ? [] : [satu.kunci])
 
         if (pilihan.filter((teks) => teks !== '').length < 2) {
             pesan.push('pilihan jawabannya kurang dari dua')
@@ -93,15 +100,11 @@ function periksa(satu) {
         }
     }
 
-    if (satu.nama_gambar && ! satu.gambar) {
-        pesan.push('gambar ' + satu.nama_gambar + ' belum diunggah bersama berkasnya')
-    }
-
     return pesan
 }
 
 const kesalahanSekarang = computed(() =>
-    daftar.value.flatMap((satu) => periksa(satu).map((pesan) => ({ baris: satu.baris, pesan }))))
+    daftar.value.flatMap((satu) => periksa(satu).map((pesan) => ({ ke: satu.ke, baris: satu.baris, berkas: satu.berkas, pesan }))))
 
 const siap = computed(() => daftar.value.length > 0 && kesalahanSekarang.value.length === 0)
 
@@ -109,26 +112,26 @@ function bermasalah(satu) {
     return periksa(satu).length > 0
 }
 
-function buka(baris) {
-    dibuka.value.has(baris) ? dibuka.value.delete(baris) : dibuka.value.add(baris)
+function buka(ke) {
+    dibuka.value.has(ke) ? dibuka.value.delete(ke) : dibuka.value.add(ke)
     dibuka.value = new Set(dibuka.value)
 }
 
-function lompat(baris) {
-    dibuka.value = new Set(dibuka.value).add(baris)
-    document.getElementById('soal-' + baris)?.scrollIntoView({ block: 'center' })
+function lompat(ke) {
+    dibuka.value = new Set(dibuka.value).add(ke)
+    document.getElementById('soal-' + ke)?.scrollIntoView({ block: 'center' })
 }
 
-function buang(baris) {
-    daftar.value = daftar.value.filter((satu) => satu.baris !== baris)
+function buang(ke) {
+    daftar.value = daftar.value.filter((satu) => satu.ke !== ke)
 }
 
 function simpan() {
     menyimpan.value = true
 
     router.post('/guru/paket/' + props.paket.id + '/impor', {
-        jenis: props.jenis,
         soal: daftar.value.map((satu) => ({
+            jenis: satu.jenis,
             teks: satu.teks,
             pilihan: satu.pilihan,
             kunci: satu.kunci,
@@ -141,7 +144,11 @@ function simpan() {
 </script>
 
 <template>
-    <Utama judul="Periksa soal" :keterangan="namaBerkas + ' · ' + daftar.length + ' soal ' + JENIS[jenis]" lebar="max-w-4xl">
+    <Utama
+        judul="Periksa soal"
+        :keterangan="namaBerkas + ' · ' + daftar.length + ' soal' + (jenisSemua.length === 1 ? ' ' + JENIS[jenisSemua[0]] : '')"
+        lebar="max-w-4xl"
+    >
         <Link :href="'/guru/paket/' + paket.id" class="tombol tombol-sekunder tombol-kecil mb-2">Batal</Link>
 
         <div
@@ -158,9 +165,9 @@ function simpan() {
                     <button
                         type="button"
                         class="tombol tombol-sekunder tombol-kecil w-full justify-start text-left"
-                        @click="lompat(satu.baris)"
+                        @click="lompat(satu.ke)"
                     >
-                        Baris {{ satu.baris }} · {{ satu.pesan }}
+                        {{ satu.berkas ? satu.berkas + ' baris' : 'Baris' }} {{ satu.baris }} · {{ satu.pesan }}
                     </button>
                 </li>
             </ul>
@@ -180,7 +187,10 @@ function simpan() {
         <!-- Rumus yang ditempel dari Word saat memperbaiki soal ikut
              diterjemahkan, sama dengan halaman tulis soal. -->
         <ul class="space-y-3" @paste="tempelTeks">
-            <template v-for="(satu, nomor) in daftar" :key="satu.baris">
+            <template v-for="(satu, nomor) in daftar" :key="satu.ke">
+            <li v-if="awalBerkas(nomor)" class="pt-2">
+                <h2 class="judul-kelompok">{{ satu.berkas }} · {{ JENIS[satu.jenis] }}</h2>
+            </li>
             <li v-if="awalCerita(nomor)" class="rounded-xl border border-merek-200 bg-merek-50 p-4">
                 <p class="text-base font-semibold text-merek-800">{{ namaCerita(satu) }}</p>
                 <p class="mt-1 line-clamp-3 whitespace-pre-line text-base">{{ satu.cerita }}</p>
@@ -193,7 +203,7 @@ function simpan() {
 
             </li>
             <li
-                :id="'soal-' + satu.baris"
+                :id="'soal-' + satu.ke"
                 class="rounded-xl border bg-white p-4 sm:p-6"
                 :class="[bermasalah(satu) ? 'border-red-300' : 'border-slate-200', { 'ml-6': satu.cerita?.trim() }]"
             >
@@ -202,7 +212,7 @@ function simpan() {
 
                     <div class="min-w-0 grow">
                         <!-- Alt+Enter di sel Excel jadi baris baru. -->
-                        <p v-if="! dibuka.has(satu.baris)" class="text-base whitespace-pre-line">{{ satu.teks }}</p>
+                        <p v-if="! dibuka.has(satu.ke)" class="text-base whitespace-pre-line">{{ satu.teks }}</p>
 
                         <textarea
                             v-else
@@ -219,9 +229,9 @@ function simpan() {
                             class="mt-2 max-h-40 rounded-lg border border-slate-200"
                         >
 
-                        <ul v-if="berpilihan" class="mt-3 space-y-2">
+                        <ul v-if="berpilihan(satu)" class="mt-3 space-y-2">
                             <li v-for="(huruf, urut) in HURUF" :key="huruf" class="flex items-center gap-2">
-                                <template v-if="dibuka.has(satu.baris)">
+                                <template v-if="dibuka.has(satu.ke)">
                                     <label
                                         class="flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-lg border px-3"
                                         :class="kunciTerpilih(satu, urut)
@@ -229,8 +239,8 @@ function simpan() {
                                             : 'border-slate-300'"
                                     >
                                         <input
-                                            :type="ganda ? 'checkbox' : 'radio'"
-                                            :name="'kunci-' + satu.baris"
+                                            :type="ganda(satu) ? 'checkbox' : 'radio'"
+                                            :name="'kunci-' + satu.ke"
                                             class="h-5 w-5"
                                             :checked="kunciTerpilih(satu, urut)"
                                             @change="tandaiKunci(satu, urut)"
@@ -271,14 +281,14 @@ function simpan() {
                             <button
                                 type="button"
                                 class="tombol tombol-sekunder tombol-kecil"
-                                @click="buka(satu.baris)"
+                                @click="buka(satu.ke)"
                             >
-                                {{ dibuka.has(satu.baris) ? 'Selesai' : 'Perbaiki' }}
+                                {{ dibuka.has(satu.ke) ? 'Selesai' : 'Perbaiki' }}
                             </button>
                             <button
                                 type="button"
                                 class="tombol tombol-bahaya tombol-kecil"
-                                @click="buang(satu.baris)"
+                                @click="buang(satu.ke)"
                             >
                                 Buang
                             </button>

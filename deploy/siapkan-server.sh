@@ -147,8 +147,8 @@ KOLAM
 
 # OPcache tidak memeriksa ulang berkas, jadi pasang.sh wajib memuat ulang
 # PHP-FPM sesudah kode baru masuk. Batas unggah 10 MB sejak 12 Oktober 2026,
-# karena guru boleh menempel gambar langsung di template Excel. Gambar yang
-# diunggah terpisah tetap dikecilkan di browser guru. Satu kiriman 20 MB,
+# karena guru boleh menempel gambar langsung di template Excel. Gambar dari
+# halaman tulis soal tetap dikecilkan di browser guru. Satu kiriman 20 MB,
 # sama dengan client_max_body_size di nginx.conf.
 cat > /etc/php/8.4/fpm/conf.d/99-ujian.ini <<'INI'
 expose_php = Off

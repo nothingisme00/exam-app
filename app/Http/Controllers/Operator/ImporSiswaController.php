@@ -43,23 +43,32 @@ class ImporSiswaController extends Controller
         }
 
         $request->validate(
-            ['berkas' => ['required', 'file', 'mimes:xlsx,xls', 'max:2048']],
+            ['berkas' => ['required', 'array', 'max:3'], 'berkas.*' => ['file', 'mimes:xlsx,xls', 'max:2048']],
             [
                 'berkas.required' => 'Pilih dulu berkas templatenya.',
-                'berkas.mimes' => 'Berkasnya harus Excel dengan akhiran xlsx.',
-                'berkas.max' => 'Berkasnya paling besar 2 MB. Hapus lembar lain di dalamnya lalu unggah lagi.',
+                'berkas.max' => 'Paling banyak 3 berkas sekali unggah.',
+                'berkas.*.file' => 'Pilih dulu berkas templatenya.',
+                'berkas.*.mimes' => 'Ada berkas yang bukan Excel. Pakai berkas berakhiran xlsx.',
+                'berkas.*.max' => 'Ada berkas yang lebih dari 2 MB. Hapus lembar lain di dalamnya lalu unggah lagi.',
             ],
         );
 
-        $hasil = ImporSiswa::periksa(
-            ImporSiswa::baca($request->file('berkas')->getRealPath()),
-            $request->user()->sekolah_id,
-        );
+        // Sampai tiga berkas sekaligus, misalnya satu per jenjang. Nama berkas
+        // hanya ditulis kalau berkasnya lebih dari satu, karena nomor baris
+        // dari dua berkas bisa sama.
+        $berkas = $request->file('berkas');
+        $daftar = [];
+
+        foreach ($berkas as $satu) {
+            foreach (ImporSiswa::baca($satu->getRealPath()) as $baris) {
+                $daftar[] = [...$baris, 'berkas' => count($berkas) > 1 ? $satu->getClientOriginalName() : null];
+            }
+        }
 
         return Inertia::render('Operator/ImporSiswa', [
             'adaTahunAjaran' => true,
-            'namaBerkas' => $request->file('berkas')->getClientOriginalName(),
-            'hasil' => $hasil,
+            'namaBerkas' => implode(', ', array_map(fn ($satu) => $satu->getClientOriginalName(), $berkas)),
+            'hasil' => ImporSiswa::periksa($daftar, $request->user()->sekolah_id),
         ]);
     }
 

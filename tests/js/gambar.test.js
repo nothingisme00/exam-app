@@ -52,13 +52,6 @@ describe('mengecilkan gambar sebelum dikirim', () => {
         expect(digambar).toEqual([[320, 240]])
     })
 
-    // Impor Excel mencocokkan gambar dengan kolom GAMBAR lewat nama berkasnya.
-    it('mempertahankan nama berkas asli', async () => {
-        tiruBrowser({ lebar: 4000, tinggi: 3000 })
-
-        expect((await kecilkanGambar(foto())).name).toBe('Grafik1.JPG')
-    })
-
     it('menurunkan mutu sampai di bawah batas', async () => {
         const { mutuDicoba } = tiruBrowser({
             lebar: 800,

@@ -33,20 +33,30 @@ class ImporGuruController extends Controller
     public function baca(Request $request): Response
     {
         $request->validate(
-            ['berkas' => ['required', 'file', 'mimes:xlsx,xls', 'max:2048']],
+            ['berkas' => ['required', 'array', 'max:3'], 'berkas.*' => ['file', 'mimes:xlsx,xls', 'max:2048']],
             [
                 'berkas.required' => 'Pilih dulu berkas templatenya.',
-                'berkas.mimes' => 'Berkasnya harus Excel dengan akhiran xlsx.',
-                'berkas.max' => 'Berkasnya paling besar 2 MB. Hapus lembar lain di dalamnya lalu unggah lagi.',
+                'berkas.max' => 'Paling banyak 3 berkas sekali unggah.',
+                'berkas.*.file' => 'Pilih dulu berkas templatenya.',
+                'berkas.*.mimes' => 'Ada berkas yang bukan Excel. Pakai berkas berakhiran xlsx.',
+                'berkas.*.max' => 'Ada berkas yang lebih dari 2 MB. Hapus lembar lain di dalamnya lalu unggah lagi.',
             ],
         );
 
+        // Sama dengan impor siswa: nama berkas hanya ditulis kalau berkasnya
+        // lebih dari satu.
+        $berkas = $request->file('berkas');
+        $daftar = [];
+
+        foreach ($berkas as $satu) {
+            foreach (ImporGuru::baca($satu->getRealPath()) as $baris) {
+                $daftar[] = [...$baris, 'berkas' => count($berkas) > 1 ? $satu->getClientOriginalName() : null];
+            }
+        }
+
         return Inertia::render('Operator/ImporGuru', [
-            'namaBerkas' => $request->file('berkas')->getClientOriginalName(),
-            'hasil' => ImporGuru::periksa(
-                ImporGuru::baca($request->file('berkas')->getRealPath()),
-                $request->user()->sekolah_id,
-            ),
+            'namaBerkas' => implode(', ', array_map(fn ($satu) => $satu->getClientOriginalName(), $berkas)),
+            'hasil' => ImporGuru::periksa($daftar, $request->user()->sekolah_id),
         ]);
     }
 

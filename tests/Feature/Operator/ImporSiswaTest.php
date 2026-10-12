@@ -63,34 +63,61 @@ class ImporSiswaTest extends TestCase
         $berkas = UploadedFile::fake()->create('siswa.xlsx', 3000, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 
         $this->actingAs($this->operator)
-            ->post('/operator/siswa/impor', ['berkas' => $berkas])
-            ->assertSessionHasErrors('berkas');
+            ->post('/operator/siswa/impor', ['berkas' => [$berkas]])
+            ->assertSessionHasErrors(['berkas.0' => 'Ada berkas yang lebih dari 2 MB. Hapus lembar lain di dalamnya lalu unggah lagi.']);
     }
 
     public function test_semua_kesalahan_tampil_sekaligus_dengan_nomor_baris(): void
     {
         $this->actingAs($this->operator)->post('/operator/siswa/impor', [
-            'berkas' => $this->berkas([
+            'berkas' => [$this->berkas([
                 ['1', '0051234567', 'Siti Rahma', 'X TKJ 1', 'TKJ'],
                 ['2', '0051234568', '', 'x  tkj 1', ''],
                 ['3', '0051234569', 'Budi', 'TKJ 3', ''],
                 ['4', '0051234567', 'Siti Kembar', 'X TKJ 1', ''],
                 ['5', '0051234570', 'Dewi', 'X TKJ 1', 'DKV'],
                 ['6', '0051234571', 'Eka', 'XI TKJ 1', ''],
-            ]),
+            ])],
         ])->assertInertia(fn (AssertableInertia $halaman) => $halaman
             ->component('Operator/ImporSiswa')
             ->where('hasil.kesalahan', [
-                ['baris' => 10, 'pesan' => 'kolom NAMA masih kosong'],
-                ['baris' => 11, 'pesan' => 'nama kelas TKJ 3 harus diawali jenjang, misalnya X TKJ 1 atau 7A'],
-                ['baris' => 12, 'pesan' => 'NISN 0051234567 sudah ada di baris 9'],
-                ['baris' => 13, 'pesan' => 'jurusan kelas X TKJ 1 ditulis DKV, di baris 9 ditulis TKJ'],
+                ['baris' => 10, 'pesan' => 'kolom NAMA masih kosong', 'berkas' => null],
+                ['baris' => 11, 'pesan' => 'nama kelas TKJ 3 harus diawali jenjang, misalnya X TKJ 1 atau 7A', 'berkas' => null],
+                ['baris' => 12, 'pesan' => 'NISN 0051234567 sudah ada di baris 9', 'berkas' => null],
+                ['baris' => 13, 'pesan' => 'jurusan kelas X TKJ 1 ditulis DKV, di baris 9 ditulis TKJ', 'berkas' => null],
             ])
             ->where('hasil.siswa.1.kelas_id', $this->kelas->id)
             ->where('hasil.siswa.5.kelas_baru', true)
             ->where('hasil.siswa.5.tingkat', 11));
 
         $this->assertSame(0, Pengguna::where('peran', Peran::Siswa)->count());
+    }
+
+    // Operator boleh membagi siswa ke beberapa berkas, misalnya satu per
+    // jenjang. Nomor baris dari dua berkas bisa sama, jadi pesannya menyebut
+    // nama berkas, dan NISN kembar antar berkas tetap tertangkap.
+    public function test_beberapa_berkas_sekaligus_menyebut_nama_berkasnya(): void
+    {
+        $this->actingAs($this->operator)->post('/operator/siswa/impor', [
+            'berkas' => [
+                $this->berkas([['1', '0051234567', 'Siti Rahma', 'X TKJ 1', '']], 'kelas-x.xlsx'),
+                $this->berkas([['1', '0051234567', 'Siti Kembar', 'XI TKJ 1', '']], 'kelas-xi.xlsx'),
+            ],
+        ])->assertInertia(fn (AssertableInertia $halaman) => $halaman
+            ->where('namaBerkas', 'kelas-x.xlsx, kelas-xi.xlsx')
+            ->where('hasil.siswa.0.berkas', 'kelas-x.xlsx')
+            ->where('hasil.kesalahan', [
+                ['baris' => 9, 'pesan' => 'NISN 0051234567 sudah ada di kelas-x.xlsx baris 9', 'berkas' => 'kelas-xi.xlsx'],
+            ]));
+    }
+
+    public function test_paling_banyak_tiga_berkas_sekali_unggah(): void
+    {
+        $berkas = fn () => $this->berkas([['1', '0051234567', 'Siti Rahma', 'X TKJ 1', '']]);
+
+        $this->actingAs($this->operator)
+            ->post('/operator/siswa/impor', ['berkas' => [$berkas(), $berkas(), $berkas(), $berkas()]])
+            ->assertSessionHasErrors(['berkas' => 'Paling banyak 3 berkas sekali unggah.']);
     }
 
     public function test_jenjang_dibaca_dari_awal_nama_kelas(): void
@@ -244,7 +271,7 @@ class ImporSiswaTest extends TestCase
         return IOFactory::load($jalur);
     }
 
-    private function berkas(array $baris): UploadedFile
+    private function berkas(array $baris, string $nama = 'Siswa.xlsx'): UploadedFile
     {
         $lembar = TemplateSiswa::buat(collect(['X TKJ 1']));
         $kertas = $lembar->getActiveSheet();
@@ -258,6 +285,6 @@ class ImporSiswaTest extends TestCase
         $jalur = tempnam(sys_get_temp_dir(), 'uji').'.xlsx';
         (new Xlsx($lembar))->save($jalur);
 
-        return new UploadedFile($jalur, 'Siswa.xlsx', null, null, true);
+        return new UploadedFile($jalur, $nama, null, null, true);
     }
 }

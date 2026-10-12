@@ -49,16 +49,16 @@ class ImporGuruTest extends TestCase
     public function test_semua_kesalahan_tampil_sekaligus_dengan_nomor_baris(): void
     {
         $this->actingAs($this->operator)->post('/operator/staf/impor', [
-            'berkas' => $this->berkas([
+            'berkas' => [$this->berkas([
                 ['1', 'Budi Santoso'],
                 ['2', ''],
                 ['3', str_repeat('a', 151)],
-            ]),
+            ])],
         ])->assertInertia(fn (AssertableInertia $halaman) => $halaman
             ->component('Operator/ImporGuru')
             ->where('hasil.kesalahan', [
-                ['baris' => 10, 'pesan' => 'kolom NAMA masih kosong'],
-                ['baris' => 11, 'pesan' => 'nama terlalu panjang, paling banyak 150 huruf'],
+                ['baris' => 10, 'pesan' => 'kolom NAMA masih kosong', 'berkas' => null],
+                ['baris' => 11, 'pesan' => 'nama terlalu panjang, paling banyak 150 huruf', 'berkas' => null],
             ])
             ->where('hasil.guru.0.salah', false));
 
@@ -126,16 +126,29 @@ class ImporGuruTest extends TestCase
         $this->simpan(['Budi Santoso']);
 
         $this->actingAs($this->operator)->post('/operator/staf/impor', [
-            'berkas' => $this->berkas([
+            'berkas' => [$this->berkas([
                 ['1', 'Budi Santoso'],
                 ['2', 'Sari Honorer'],
                 ['3', 'Sari Honorer'],
-            ]),
+            ])],
         ])->assertInertia(fn (AssertableInertia $halaman) => $halaman
             ->where('hasil.guru.0.terdaftar', 'Budi Santoso')
             ->where('hasil.guru.1.terdaftar', null)
             ->where('hasil.guru.1.kembar', null)
-            ->where('hasil.guru.2.kembar', 10));
+            ->where('hasil.guru.2.kembar', 'baris 10'));
+    }
+
+    public function test_nama_kembar_di_berkas_lain_menyebut_nama_berkasnya(): void
+    {
+        $this->actingAs($this->operator)->post('/operator/staf/impor', [
+            'berkas' => [
+                $this->berkas([['1', 'Sari Honorer']], 'guru-a.xlsx'),
+                $this->berkas([['1', 'Sari Honorer']], 'guru-b.xlsx'),
+            ],
+        ])->assertInertia(fn (AssertableInertia $halaman) => $halaman
+            ->where('namaBerkas', 'guru-a.xlsx, guru-b.xlsx')
+            ->where('hasil.guru.1.berkas', 'guru-b.xlsx')
+            ->where('hasil.guru.1.kembar', 'guru-a.xlsx baris 9'));
     }
 
     public function test_simpan_memeriksa_ulang_kiriman_dari_layar(): void
@@ -157,7 +170,7 @@ class ImporGuruTest extends TestCase
         ]);
     }
 
-    private function berkas(array $baris): UploadedFile
+    private function berkas(array $baris, string $nama = 'Guru.xlsx'): UploadedFile
     {
         $lembar = TemplateGuru::buat();
         $kertas = $lembar->getActiveSheet();
@@ -171,6 +184,6 @@ class ImporGuruTest extends TestCase
         $jalur = tempnam(sys_get_temp_dir(), 'uji').'.xlsx';
         (new Xlsx($lembar))->save($jalur);
 
-        return new UploadedFile($jalur, 'Guru.xlsx', null, null, true);
+        return new UploadedFile($jalur, $nama, null, null, true);
     }
 }

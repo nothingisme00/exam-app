@@ -1,8 +1,9 @@
 <script setup>
 import { Link, useForm } from '@inertiajs/vue3'
-import { computed, ref } from 'vue'
-import { kecilkanGambar } from '../../gambar.js'
-import PilihBerkas from '../../Komponen/PilihBerkas.vue'
+import { computed } from 'vue'
+import { melebihiKiriman, pesanSalah } from '../../berkas.js'
+import Ikon from '../../Komponen/Ikon.vue'
+import UnggahExcel from '../../Komponen/UnggahExcel.vue'
 import Utama from '../../Layouts/Utama.vue'
 
 const props = defineProps({
@@ -13,43 +14,19 @@ const JENIS = { pg: 'Pilihan ganda', pgk: 'PG kompleks', esai: 'Esai' }
 
 // Jenis soal tidak dipilih di sini sejak 12 Oktober 2026, karena server
 // membacanya dari berkas. Dulu berkas PG biasa yang dikirim sebagai PG
-// kompleks tersimpan diam diam sebagai PG kompleks.
-const isian = useForm({
-    berkas: null,
-    gambar: [],
-})
+// kompleks tersimpan diam diam sebagai PG kompleks. Sejak hari yang sama
+// sampai tiga berkas sekaligus, satu untuk tiap template.
+//
+// Unggah gambar terpisah dihapus di hari yang sama, karena gambar cukup
+// ditempel langsung di Excel dan dua cara memasukkan gambar membingungkan guru.
+const isian = useForm({ berkas: [] })
 
-const namaBerkas = ref('')
-const jumlahGambar = ref(0)
-const menyiapkanGambar = ref(false)
+const salahBerkas = computed(() => pesanSalah(isian.errors, 'berkas'))
 
-// Kesalahan gambar datang per berkas, misalnya gambar.3.
-const salahGambar = computed(() => Object.entries(isian.errors).find(([kunci]) => kunci.startsWith('gambar'))?.[1])
-
-function pilihBerkas(peristiwa) {
-    isian.berkas = peristiwa.target.files[0] ?? null
-    namaBerkas.value = isian.berkas?.name ?? ''
-}
-
-// Satu per satu, bukan serentak. Dua puluh foto kamera yang dibuka bersamaan
-// bisa menghabiskan memori laptop guru.
-async function pilihGambar(peristiwa) {
-    const asli = Array.from(peristiwa.target.files)
-    const hasil = []
-
-    menyiapkanGambar.value = true
-
-    for (const satu of asli) {
-        hasil.push(await kecilkanGambar(satu))
-    }
-
-    isian.gambar = hasil
-    jumlahGambar.value = hasil.length
-    menyiapkanGambar.value = false
-}
-
+// Tanpa pop up Mohon tunggu, karena batang kemajuan di bawah berkas sudah
+// jadi tanda memuatnya.
 function kirim() {
-    isian.post('/guru/paket/' + props.paket.id + '/unggah', { forceFormData: true })
+    isian.post('/guru/paket/' + props.paket.id + '/unggah', { forceFormData: true, showProgress: false })
 }
 </script>
 
@@ -60,47 +37,41 @@ function kirim() {
         <form class="kartu space-y-5" @submit.prevent="kirim">
             <div>
                 <p class="text-base font-medium">1. Unduh template</p>
-                <div class="mt-2 grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
+                <!-- Ubin berikon sejak 12 Oktober 2026, atas permintaan pemilik
+                     produk supaya langkah pertama ini lebih terlihat. -->
+                <div class="mt-2 grid gap-2 sm:grid-cols-3">
                     <a
                         v-for="(nama, kunci) in JENIS"
                         :key="kunci"
                         :href="'/guru/paket/template/' + kunci"
-                        class="tombol tombol-sekunder tombol-kecil px-2 text-center text-sm leading-tight sm:px-4 sm:text-base"
+                        class="pilihan-tindakan"
                     >
-                        {{ nama }}
+                        <span class="ubin-tindakan bg-merek-50 text-merek-700"><Ikon nama="unduh" /></span>
+                        <span class="block min-w-0 grow">
+                            <span class="block font-semibold">{{ nama }}</span>
+                            <span class="block text-sm text-slate-600">Unduh .xlsx</span>
+                        </span>
                     </a>
                 </div>
             </div>
 
             <div>
                 <label for="berkas" class="block text-base font-medium">2. Pilih berkas yang sudah diisi</label>
-                <PilihBerkas id="berkas" label="Pilih berkas Excel" accept=".xlsx,.xls" :terpilih="namaBerkas" @pilih="pilihBerkas" />
-                <p v-if="isian.errors.berkas" class="mt-1 text-base text-red-700">{{ isian.errors.berkas }}</p>
-            </div>
-
-            <div>
-                <!-- Hanya untuk gambar yang ditulis namanya di GAMBAR. Gambar
-                     yang ditempel langsung di Excel sudah ikut berkasnya,
-                     sejak 12 Oktober 2026. -->
-                <label for="gambar" class="block text-base font-medium">Gambar yang ditulis namanya (kalau ada)</label>
-                <p class="mt-1 text-base text-slate-600">Gambar yang ditempel di Excel sudah ikut terbaca.</p>
-                <PilihBerkas
-                    id="gambar"
-                    label="Pilih gambar"
-                    accept="image/*"
-                    multiple
-                    :terpilih="menyiapkanGambar ? 'Menyiapkan gambar' : (jumlahGambar ? jumlahGambar + ' gambar dipilih' : '')"
-                    @pilih="pilihGambar"
+                <UnggahExcel
+                    id="berkas"
+                    v-model="isian.berkas"
+                    :kemajuan="isian.progress"
+                    :mengirim="isian.processing"
+                    :salah="salahBerkas"
                 />
-                <p v-if="salahGambar" class="mt-1 text-base text-red-700">{{ salahGambar }}</p>
             </div>
 
             <button
                 type="submit"
                 class="tombol tombol-utama w-full sm:w-auto"
-                :disabled="isian.processing || menyiapkanGambar || ! isian.berkas"
+                :disabled="isian.processing || ! isian.berkas.length || melebihiKiriman(isian.berkas)"
             >
-                {{ isian.processing ? 'Membaca berkas' : 'Baca berkas' }}
+                {{ isian.processing ? (isian.progress?.percentage === 100 ? 'Membaca berkas' : 'Mengunggah') : 'Baca berkas' }}
             </button>
         </form>
     </Utama>

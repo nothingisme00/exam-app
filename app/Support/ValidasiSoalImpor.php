@@ -9,12 +9,14 @@ use Illuminate\Validation\ValidationException;
 // itu, jadi tidak boleh dipercaya begitu saja.
 class ValidasiSoalImpor
 {
-    public static function periksa(string $jenis, array $soal): void
+    // Jenis dibaca per soal, karena satu impor boleh berisi berkas PG, PG
+    // kompleks, dan esai sekaligus.
+    public static function periksa(array $soal): void
     {
         $kesalahan = [];
 
         foreach ($soal as $nomor => $satu) {
-            foreach (self::periksaSatu($jenis, $satu) as $pesan) {
+            foreach (self::periksaSatu($satu['jenis'], $satu) as $pesan) {
                 $kesalahan['soal.'.$nomor][] = 'Soal nomor '.($nomor + 1).' '.$pesan.'.';
             }
         }
@@ -34,7 +36,7 @@ class ValidasiSoalImpor
         }
 
         if (($satu['gambar'] ?? null) !== null && ! GambarSoal::sah($satu['gambar'])) {
-            $pesan[] = 'gambarnya belum terunggah, unggah ulang berkas gambarnya';
+            $pesan[] = 'gambarnya tidak terbaca, unggah ulang berkas Excelnya';
         }
 
         if (($satu['gambar_cerita'] ?? null) !== null && ! GambarSoal::sah($satu['gambar_cerita'])) {

@@ -22,20 +22,13 @@ class BacaTemplateSoal
     // Jenis soal dibaca dari berkasnya, bukan dipilih guru. Dulu berkas PG
     // biasa yang dibaca sebagai PG kompleks tersimpan diam diam sebagai PG
     // kompleks. Jenisnya null kalau berkas itu bukan template soal.
-    public static function jalankan(string $jalur, array $gambar = []): array
+    public static function jalankan(string $jalur): array
     {
         // Bukan setReadDataOnly(true). Di mode itu PhpSpreadsheet membuang
         // format sel, jadi x² dan H₂O yang diformat guru di Excel terbaca x2
         // dan H2O. TeksRumus yang mengubahnya jadi huruf pangkat.
         $pembaca = IOFactory::createReaderForFile($jalur);
         $kertas = $pembaca->load($jalur)->getActiveSheet();
-
-        // Windows menyembunyikan akhiran nama berkas, jadi guru menulis
-        // "grafik" untuk grafik.png. Nama lengkap tetap didahulukan.
-        $gambar += array_combine(
-            array_map(fn (string $nama) => pathinfo($nama, PATHINFO_FILENAME), array_keys($gambar)),
-            $gambar,
-        );
 
         $tidakDikenali = ['jenis' => null, 'soal' => [], 'kesalahan' => []];
         $judul = self::cariJudul($kertas);
@@ -93,11 +86,20 @@ class BacaTemplateSoal
 
             $ceritaSebelumnya = ['teks' => $isi['cerita'], 'gambar' => $tempel['cerita']];
 
+            // Cara lama menulis nama berkas gambar di GAMBAR lalu mengunggahnya
+            // terpisah dihapus 12 Oktober 2026, karena dua cara memasukkan
+            // gambar membingungkan guru. Berkas yang terlanjur diisi begitu
+            // disuruh menempel gambarnya.
+            if ($tempel['soal'] === null && $isi['gambar'] !== '') {
+                $pesanBerkas[] = 'GAMBAR berisi nama '.$isi['gambar'].'. Tempel gambarnya langsung di Excel';
+            }
+
             $satu = $jenis === 'esai'
                 ? self::susunEsai($isi, $baris)
                 : self::susunPilihanGanda($isi, $baris, $jenis);
 
-            $satu = self::pasangGambar($satu, $isi['gambar'], $gambar, $tempel['soal']);
+            $satu['gambar'] = $tempel['soal'];
+            $satu['gambar_alamat'] = GambarSoal::alamat($tempel['soal']);
             $satu['gambar_cerita'] = $tempel['cerita'];
             $satu['gambar_cerita_alamat'] = GambarSoal::alamat($tempel['cerita']);
             $satu['pesan_berkas'] = $pesanBerkas;
@@ -445,31 +447,5 @@ class BacaTemplateSoal
             'cerita' => $isi['cerita'] ?: null,
             'kesalahan' => $kesalahan,
         ];
-    }
-
-    // Gambar yang ditempel di Excel menang atas nama berkas di GAMBAR, jadi
-    // nama berkasnya tidak dicari lagi.
-    private static function pasangGambar(array $satu, string $disebut, array $gambar, ?string $tempel): array
-    {
-        $satu['gambar'] = $tempel;
-        $satu['gambar_alamat'] = GambarSoal::alamat($tempel);
-        $satu['nama_gambar'] = $tempel === null && $disebut !== '' ? $disebut : null;
-
-        if ($satu['nama_gambar'] === null) {
-            return $satu;
-        }
-
-        $kunci = mb_strtolower($disebut);
-
-        if (! isset($gambar[$kunci])) {
-            $satu['kesalahan'][] = 'gambar '.$disebut.' belum diunggah bersama berkasnya';
-
-            return $satu;
-        }
-
-        $satu['gambar'] = $gambar[$kunci];
-        $satu['gambar_alamat'] = GambarSoal::alamat($gambar[$kunci]);
-
-        return $satu;
     }
 }

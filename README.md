@@ -101,7 +101,7 @@ post_max_size = 20M
 ```
 
 Tanpa itu template di atas 2 MB ditolak dengan pesan berkasnya terlalu besar.
-Gambar yang diunggah terpisah tetap dikecilkan di browser lewat
+Gambar dari halaman tulis soal tetap dikecilkan di browser lewat
 `resources/js/gambar.js`.
 
 ## Perintah yang sering dipakai

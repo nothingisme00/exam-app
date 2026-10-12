@@ -10,6 +10,7 @@ use App\Support\TemplateSoal;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\RichText\RichText;
@@ -99,7 +100,7 @@ class ImporSoalTest extends TestCase
 
         $this->actingAs($this->guru)
             ->post('/guru/paket/'.$this->paket->id.'/unggah', [
-                'berkas' => $berkas,
+                'berkas' => [$berkas],
             ])
             ->assertInertia(
                 fn (AssertableInertia $halaman) => $halaman
@@ -143,11 +144,11 @@ class ImporSoalTest extends TestCase
         ], null, 'A7');
 
         $this->actingAs($this->guru)
-            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $this->simpanBerkas($lembar)])
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => [$this->simpanBerkas($lembar)]])
             ->assertSessionHasNoErrors()
             ->assertInertia(
                 fn (AssertableInertia $halaman) => $halaman
-                    ->where('jenis', 'pg')
+                    ->where('soal.0.jenis', 'pg')
                     ->has('soal', 1)
                     ->has('kesalahan', 0)
                     ->where('soal.0.baris', 9)
@@ -167,10 +168,9 @@ class ImporSoalTest extends TestCase
         ]);
 
         $this->actingAs($this->guru)
-            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['jenis' => 'pgk', 'berkas' => $berkas])
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['jenis' => 'pgk', 'berkas' => [$berkas]])
             ->assertInertia(
                 fn (AssertableInertia $halaman) => $halaman
-                    ->where('jenis', 'pg')
                     ->where('soal.0.jenis', 'pg')
                     ->where('soal.0.kunci', 0)
             );
@@ -182,8 +182,85 @@ class ImporSoalTest extends TestCase
         $lembar->getActiveSheet()->fromArray([['NO', 'NISN', 'NAMA'], ['1', '0051234567', 'Siti Rahma']]);
 
         $this->actingAs($this->guru)
-            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $this->simpanBerkas($lembar)])
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => [$this->simpanBerkas($lembar)]])
             ->assertSessionHasErrors('berkas');
+    }
+
+    // Tiga template terpisah, jadi guru yang sudah mengisi PG dan esai di
+    // rumah mengunggah keduanya sekaligus. Soalnya jadi satu daftar periksa,
+    // tiap soal membawa jenis dan nama berkasnya sendiri.
+    public function test_berkas_pg_dan_esai_sekaligus_jadi_satu_daftar(): void
+    {
+        $pg = $this->simpanBerkas($this->templateLembar('pg', [
+            ['1', 'Berapa hasil 7 dikali 8?', '54', '56', '', '', '', 'B'],
+        ]), 'soal-pg.xlsx');
+        $esai = $this->simpanBerkas($this->templateLembar('esai', [
+            ['1', 'Jelaskan cara mencari luas segitiga.'],
+        ]), 'soal-esai.xlsx');
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => [$pg, $esai]])
+            ->assertInertia(fn (AssertableInertia $halaman) => $halaman
+                ->component('Guru/PratinjauImpor')
+                ->where('namaBerkas', 'soal-pg.xlsx, soal-esai.xlsx')
+                ->has('soal', 2)
+                ->where('soal.0.jenis', 'pg')
+                ->where('soal.0.berkas', 'soal-pg.xlsx')
+                ->where('soal.1.jenis', 'esai')
+                ->where('soal.1.berkas', 'soal-esai.xlsx'));
+
+        $this->actingAs($this->guru)->post('/guru/paket/'.$this->paket->id.'/impor', [
+            'soal' => [
+                ['jenis' => 'pg', 'teks' => 'Berapa hasil 7 dikali 8?', 'pilihan' => ['54', '56', '', '', ''], 'kunci' => 1],
+                ['jenis' => 'esai', 'teks' => 'Jelaskan cara mencari luas segitiga.'],
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(['pg', 'esai'], $this->paket->soal()->orderBy('paket_soal.urutan')->pluck('jenis')->all());
+    }
+
+    public function test_berkas_tunggal_tidak_membawa_nama_berkas_di_tiap_soal(): void
+    {
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', [
+                'berkas' => [$this->templateTerisi('pg', [['1', 'Soal apa saja.', 'A', 'B', '', '', '', 'A']])],
+            ])
+            ->assertInertia(fn (AssertableInertia $halaman) => $halaman->where('soal.0.berkas', null));
+    }
+
+    public function test_paling_banyak_tiga_berkas_sekali_unggah(): void
+    {
+        $berkas = fn () => $this->templateTerisi('pg', [['1', 'Soal apa saja.', 'A', 'B', '', '', '', 'A']]);
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => [$berkas(), $berkas(), $berkas(), $berkas()]])
+            ->assertSessionHasErrors(['berkas' => 'Paling banyak 3 berkas sekali unggah.']);
+    }
+
+    // Semua berkas yang salah disebut sekaligus, supaya guru tidak bolak balik
+    // mengunggah untuk menemukan yang berikutnya.
+    public function test_berkas_yang_bukan_template_disebut_namanya(): void
+    {
+        $siswa = new Spreadsheet;
+        $siswa->getActiveSheet()->fromArray([['NO', 'NISN', 'NAMA'], ['1', '0051234567', 'Siti Rahma']]);
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => [
+                $this->simpanBerkas($this->templateLembar('pg', [['1', 'Soal apa saja.', 'A', 'B', '', '', '', 'A']]), 'soal.xlsx'),
+                $this->simpanBerkas($siswa, 'siswa.xlsx'),
+            ]])
+            ->assertSessionHasErrors(['berkas' => 'Berkas siswa.xlsx bukan template soal. Unduh template dari halaman ini lalu isi lagi.']);
+
+        $this->assertSame(0, Soal::count());
+    }
+
+    // Layar periksa bisa mengirim apa saja, termasuk jenis yang tidak ada.
+    public function test_jenis_soal_dari_layar_periksa_diperiksa(): void
+    {
+        $this->simpanImpor('tka', [['teks' => 'Soal apa saja.', 'pilihan' => ['A', 'B'], 'kunci' => 0]])
+            ->assertSessionHasErrors('soal.0.jenis');
+
+        $this->assertSame(0, Soal::count());
     }
 
     // Berkas yang diunduh sebelum 12 Oktober 2026 masih punya MATERI dan
@@ -202,10 +279,10 @@ class ImporSoalTest extends TestCase
         ], null, 'A7');
 
         $this->actingAs($this->guru)
-            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $this->simpanBerkas($lembar)])
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => [$this->simpanBerkas($lembar)]])
             ->assertInertia(
                 fn (AssertableInertia $halaman) => $halaman
-                    ->where('jenis', 'esai')
+                    ->where('soal.0.jenis', 'esai')
                     ->has('kesalahan', 0)
                     ->has('soal', 1)
                     ->where('soal.0.teks', 'Jelaskan cara mencari luas segitiga.')
@@ -229,7 +306,7 @@ class ImporSoalTest extends TestCase
         ], null, 'A7');
 
         $this->actingAs($this->guru)
-            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $this->simpanBerkas($lembar)])
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => [$this->simpanBerkas($lembar)]])
             ->assertInertia(
                 fn (AssertableInertia $halaman) => $halaman
                     ->has('soal', 1)
@@ -251,7 +328,7 @@ class ImporSoalTest extends TestCase
         );
 
         $this->actingAs($this->guru)
-            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $this->simpanBerkas($lembar)])
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => [$this->simpanBerkas($lembar)]])
             ->assertInertia(
                 fn (AssertableInertia $halaman) => $halaman
                     ->has('soal', 1)
@@ -270,7 +347,7 @@ class ImporSoalTest extends TestCase
         $kertas->setCellValue('A1', 'Soal UTS Matematika kelas X, Pak Budi');
 
         $this->actingAs($this->guru)
-            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $this->simpanBerkas($lembar)])
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => [$this->simpanBerkas($lembar)]])
             ->assertInertia(
                 fn (AssertableInertia $halaman) => $halaman
                     ->has('soal', 1)
@@ -288,7 +365,7 @@ class ImporSoalTest extends TestCase
 
         $this->actingAs($this->guru)
             ->post('/guru/paket/'.$this->paket->id.'/unggah', [
-                'berkas' => $berkas,
+                'berkas' => [$berkas],
             ])
             ->assertInertia(function (AssertableInertia $halaman) {
                 $kesalahan = collect($halaman->toArray()['props']['kesalahan']);
@@ -304,7 +381,11 @@ class ImporSoalTest extends TestCase
             });
     }
 
-    public function test_gambar_dicocokkan_lewat_nama_berkas(): void
+    // Cara lama menulis nama gambar di GAMBAR lalu mengunggahnya terpisah
+    // dihapus 12 Oktober 2026. Berkas yang terlanjur diisi begitu disuruh
+    // menempel gambarnya, dan pesannya ikut menahan Simpan karena tidak bisa
+    // dibetulkan di layar periksa.
+    public function test_nama_gambar_di_kolom_gambar_disuruh_ditempel(): void
     {
         $berkas = $this->templateTerisi('pg', [
             ['1', 'Perhatikan grafik berikut.', 'Naik', 'Turun', '', '', '', 'A', 'grafik.png'],
@@ -312,52 +393,14 @@ class ImporSoalTest extends TestCase
 
         $this->actingAs($this->guru)
             ->post('/guru/paket/'.$this->paket->id.'/unggah', [
-                'berkas' => $berkas,
-                'gambar' => [UploadedFile::fake()->image('grafik.png', 1600, 900)],
+                'berkas' => [$berkas],
             ])
-            ->assertInertia(
-                fn (AssertableInertia $halaman) => $halaman
-                    ->has('kesalahan', 0)
-                    ->whereNot('soal.0.gambar', null)
-            );
-    }
-
-    // Windows menyembunyikan akhiran nama berkas, jadi guru melihat "Grafik 1"
-    // dan menulis itu di kolom GAMBAR.
-    public function test_gambar_yang_ditulis_tanpa_akhiran_tetap_cocok(): void
-    {
-        $berkas = $this->templateTerisi('pg', [
-            ['1', 'Perhatikan grafik berikut.', 'Naik', 'Turun', '', '', '', 'A', 'Grafik 1'],
-        ]);
-
-        $this->actingAs($this->guru)
-            ->post('/guru/paket/'.$this->paket->id.'/unggah', [
-                'berkas' => $berkas,
-                'gambar' => [UploadedFile::fake()->image('grafik 1.JPG', 400, 300)],
-            ])
-            ->assertInertia(
-                fn (AssertableInertia $halaman) => $halaman
-                    ->has('kesalahan', 0)
-                    ->whereNot('soal.0.gambar', null)
-            );
-    }
-
-    public function test_gambar_yang_disebut_tetapi_tidak_diunggah_jadi_kesalahan(): void
-    {
-        $berkas = $this->templateTerisi('pg', [
-            ['1', 'Perhatikan grafik berikut.', 'Naik', 'Turun', '', '', '', 'A', 'grafik.png'],
-        ]);
-
-        $this->actingAs($this->guru)
-            ->post('/guru/paket/'.$this->paket->id.'/unggah', [
-                'berkas' => $berkas,
-            ])
-            ->assertInertia(function (AssertableInertia $halaman) {
-                $kesalahan = $halaman->toArray()['props']['kesalahan'];
-
-                $this->assertCount(1, $kesalahan);
-                $this->assertStringContainsString('grafik.png', $kesalahan[0]['pesan']);
-            });
+            ->assertInertia(fn (AssertableInertia $halaman) => $halaman
+                ->has('kesalahan', 1)
+                ->where('kesalahan.0.pesan', 'GAMBAR berisi nama grafik.png. Tempel gambarnya langsung di Excel')
+                ->where('soal.0.pesan_berkas', ['GAMBAR berisi nama grafik.png. Tempel gambarnya langsung di Excel'])
+                ->where('soal.0.gambar', null)
+                ->missing('soal.0.nama_gambar'));
     }
 
     // Template esai tanpa SKOR MAKSIMAL sejak 12 Oktober 2026, jadi esai
@@ -370,14 +413,13 @@ class ImporSoalTest extends TestCase
 
         $this->actingAs($this->guru)
             ->post('/guru/paket/'.$this->paket->id.'/unggah', [
-                'berkas' => $berkas,
+                'berkas' => [$berkas],
             ])
             ->assertInertia(
                 fn (AssertableInertia $halaman) => $halaman
-                    ->where('jenis', 'esai')
+                    ->where('soal.0.jenis', 'esai')
                     ->has('kesalahan', 0)
                     ->has('soal', 1)
-                    ->where('soal.0.jenis', 'esai')
                     ->missing('soal.0.bobot')
             );
     }
@@ -390,7 +432,7 @@ class ImporSoalTest extends TestCase
         ]);
 
         $this->actingAs($this->guru)
-            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $berkas])
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => [$berkas]])
             ->assertInertia(
                 fn (AssertableInertia $halaman) => $halaman
                     ->has('kesalahan', 0)
@@ -409,7 +451,7 @@ class ImporSoalTest extends TestCase
         ]);
 
         $this->actingAs($this->guru)
-            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $berkas])
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => [$berkas]])
             ->assertInertia(
                 fn (AssertableInertia $halaman) => $halaman
                     ->where('soal.0.cerita', "Ani pergi ke pasar.\nIa membeli apel.")
@@ -429,7 +471,7 @@ class ImporSoalTest extends TestCase
         ]);
 
         $this->actingAs($this->guru)
-            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $berkas])
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => [$berkas]])
             ->assertInertia(
                 fn (AssertableInertia $halaman) => $halaman
                     ->where('soal.0.cerita', 'Ani pergi ke pasar.')
@@ -453,14 +495,11 @@ class ImporSoalTest extends TestCase
             'cerita' => $cerita,
         ];
 
-        $this->actingAs($this->guru)->post('/guru/paket/'.$this->paket->id.'/impor', [
-            'jenis' => 'pg',
-            'soal' => [
-                $soal('Pertama', 'Ani pergi ke pasar.'),
-                $soal('Lepas', null),
-                $soal('Kedua', ' Ani pergi ke pasar. '),
-                $soal('Lain', 'Tabel penjualan.'),
-            ],
+        $this->simpanImpor('pg', [
+            $soal('Pertama', 'Ani pergi ke pasar.'),
+            $soal('Lepas', null),
+            $soal('Kedua', ' Ani pergi ke pasar. '),
+            $soal('Lain', 'Tabel penjualan.'),
         ])->assertSessionHas('berhasil');
 
         $this->assertSame(2, $this->paket->stimulus()->count());
@@ -475,21 +514,18 @@ class ImporSoalTest extends TestCase
 
     public function test_menyimpan_pratinjau_memasukkan_semua_soal_ke_paket(): void
     {
-        $this->actingAs($this->guru)->post('/guru/paket/'.$this->paket->id.'/impor', [
-            'jenis' => 'pg',
-            'soal' => [
-                [
-                    'teks' => 'Berapa hasil 7 dikali 8?',
-                    'pilihan' => ['54', '56', '63', '48', ''],
-                    'kunci' => 1,
-                    'gambar' => null,
-                ],
-                [
-                    'teks' => 'Berapa hasil 9 dikali 9?',
-                    'pilihan' => ['81', '18', '', '', ''],
-                    'kunci' => 0,
-                    'gambar' => null,
-                ],
+        $this->simpanImpor('pg', [
+            [
+                'teks' => 'Berapa hasil 7 dikali 8?',
+                'pilihan' => ['54', '56', '63', '48', ''],
+                'kunci' => 1,
+                'gambar' => null,
+            ],
+            [
+                'teks' => 'Berapa hasil 9 dikali 9?',
+                'pilihan' => ['81', '18', '', '', ''],
+                'kunci' => 0,
+                'gambar' => null,
             ],
         ])->assertSessionHas('berhasil');
 
@@ -505,19 +541,16 @@ class ImporSoalTest extends TestCase
     // dan bab, level, serta tingkat sudah tidak ditanyakan sejak 21 September.
     public function test_menyimpan_hanya_memakai_isian_yang_memang_ditanyakan(): void
     {
-        $this->actingAs($this->guru)->post('/guru/paket/'.$this->paket->id.'/impor', [
-            'jenis' => 'pg',
-            'soal' => [[
-                'teks' => 'Berapa hasil 7 dikali 8?',
-                'pilihan' => ['54', '56', '', '', ''],
-                'kunci' => 1,
-                'bobot' => 50,
-                'bab' => 'Perkalian',
-                'level' => 'pengetahuan',
-                'tingkat' => 12,
-                'gambar' => null,
-            ]],
-        ])->assertSessionHas('berhasil');
+        $this->simpanImpor('pg', [[
+            'teks' => 'Berapa hasil 7 dikali 8?',
+            'pilihan' => ['54', '56', '', '', ''],
+            'kunci' => 1,
+            'bobot' => 50,
+            'bab' => 'Perkalian',
+            'level' => 'pengetahuan',
+            'tingkat' => 12,
+            'gambar' => null,
+        ]])->assertSessionHas('berhasil');
 
         $soal = Soal::firstOrFail();
 
@@ -531,12 +564,9 @@ class ImporSoalTest extends TestCase
     // Tiap esai bernilai 10, dan skor yang masih ikut terkirim diabaikan.
     public function test_menyimpan_esai_hasil_impor_bernilai_sepuluh(): void
     {
-        $this->actingAs($this->guru)->post('/guru/paket/'.$this->paket->id.'/impor', [
-            'jenis' => 'esai',
-            'soal' => [
-                ['teks' => 'Jelaskan cara mencari luas segitiga.', 'gambar' => null],
-                ['teks' => 'Jelaskan cara mencari keliling lingkaran.', 'bobot' => 25, 'gambar' => null],
-            ],
+        $this->simpanImpor('esai', [
+            ['teks' => 'Jelaskan cara mencari luas segitiga.', 'gambar' => null],
+            ['teks' => 'Jelaskan cara mencari keliling lingkaran.', 'bobot' => 25, 'gambar' => null],
         ])->assertSessionHasNoErrors()->assertSessionHas('berhasil');
 
         $this->assertSame(['10.00', '10.00'], $this->paket->soal()->orderBy('paket_soal.urutan')->get()->pluck('pivot.bobot')->all());
@@ -544,11 +574,8 @@ class ImporSoalTest extends TestCase
 
     public function test_menyimpan_ditolak_kalau_masih_ada_yang_salah(): void
     {
-        $this->actingAs($this->guru)->post('/guru/paket/'.$this->paket->id.'/impor', [
-            'jenis' => 'pg',
-            'soal' => [
-                ['teks' => '', 'pilihan' => ['54', '56', '', '', ''], 'kunci' => 1, 'bobot' => 1],
-            ],
+        $this->simpanImpor('pg', [
+            ['teks' => '', 'pilihan' => ['54', '56', '', '', ''], 'kunci' => 1, 'bobot' => 1],
         ])->assertSessionHasErrors();
 
         $this->assertSame(0, Soal::count());
@@ -559,16 +586,13 @@ class ImporSoalTest extends TestCase
     // soal tidak bisa menunjuk berkas lain seperti logo sekolah lain atau ../.
     public function test_nama_gambar_yang_bukan_buatan_aplikasi_ditolak(): void
     {
-        $this->actingAs($this->guru)->post('/guru/paket/'.$this->paket->id.'/impor', [
-            'jenis' => 'pg',
-            'soal' => [[
-                'teks' => 'Perhatikan gambar berikut.',
-                'pilihan' => ['54', '56', '', '', ''],
-                'kunci' => 1,
-                'bobot' => 1,
-                'gambar' => 'soal/../../../.env',
-            ]],
-        ])->assertSessionHasErrors();
+        $this->simpanImpor('pg', [[
+            'teks' => 'Perhatikan gambar berikut.',
+            'pilihan' => ['54', '56', '', '', ''],
+            'kunci' => 1,
+            'bobot' => 1,
+            'gambar' => 'soal/../../../.env',
+        ]])->assertSessionHasErrors();
 
         $this->assertSame(0, Soal::count());
     }
@@ -582,8 +606,8 @@ class ImporSoalTest extends TestCase
         $berkas = UploadedFile::fake()->create('soal.xlsx', 11000, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 
         $this->actingAs($this->guru)
-            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $berkas])
-            ->assertSessionHasErrors(['berkas' => 'Berkasnya paling besar 10 MB. Kecilkan gambar di dalamnya atau bagi soalnya ke dua berkas.']);
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => [$berkas]])
+            ->assertSessionHasErrors(['berkas.0' => 'Ada berkas yang lebih dari 10 MB. Kecilkan gambar di dalamnya atau bagi soalnya ke dua berkas.']);
     }
 
     public function test_gambar_yang_ditempel_di_excel_jadi_gambar_soal(): void
@@ -594,13 +618,12 @@ class ImporSoalTest extends TestCase
         $this->tempelGambar($lembar, 1, 'GAMBAR', 1600);
 
         $this->actingAs($this->guru)
-            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $this->simpanBerkas($lembar)])
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => [$this->simpanBerkas($lembar)]])
             ->assertInertia(function (AssertableInertia $halaman) {
                 $soal = $halaman->toArray()['props']['soal'][0];
 
                 $this->assertSame([], $halaman->toArray()['props']['kesalahan']);
                 $this->assertTrue(GambarSoal::sah($soal['gambar']), 'Tersimpan lewat GambarSoal, jadi sudah WebP.');
-                $this->assertNull($soal['nama_gambar']);
                 $this->assertNull($soal['gambar_cerita']);
             });
     }
@@ -615,7 +638,7 @@ class ImporSoalTest extends TestCase
         $this->tempelGambar($lembar, 1, 'GAMBAR', dalamSel: true);
 
         $this->actingAs($this->guru)
-            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $this->simpanBerkas($lembar)])
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => [$this->simpanBerkas($lembar)]])
             ->assertInertia(function (AssertableInertia $halaman) {
                 $this->assertSame([], $halaman->toArray()['props']['kesalahan']);
                 $this->assertTrue(GambarSoal::sah($halaman->toArray()['props']['soal'][0]['gambar']));
@@ -631,7 +654,7 @@ class ImporSoalTest extends TestCase
         $this->tempelGambar($lembar, 1, 'CERITA');
 
         $this->actingAs($this->guru)
-            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $this->simpanBerkas($lembar)])
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => [$this->simpanBerkas($lembar)]])
             ->assertInertia(function (AssertableInertia $halaman) {
                 [$satu, $dua] = $halaman->toArray()['props']['soal'];
 
@@ -650,7 +673,7 @@ class ImporSoalTest extends TestCase
         $this->tempelGambar($lembar, 1, 'A', 500);
 
         $this->actingAs($this->guru)
-            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $this->simpanBerkas($lembar)])
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => [$this->simpanBerkas($lembar)]])
             ->assertInertia(
                 fn (AssertableInertia $halaman) => $halaman
                     ->where('soal.0.pesan_berkas', ['ada lebih dari satu gambar di soal ini, sisakan satu'])
@@ -667,7 +690,7 @@ class ImporSoalTest extends TestCase
         $this->tempelGambar($lembar, 1, 'CERITA');
 
         $this->actingAs($this->guru)
-            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $this->simpanBerkas($lembar)])
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => [$this->simpanBerkas($lembar)]])
             ->assertInertia(
                 fn (AssertableInertia $halaman) => $halaman
                     ->where('soal.0.gambar_cerita', null)
@@ -687,28 +710,11 @@ class ImporSoalTest extends TestCase
             'gambar_cerita' => $gambarCerita,
         ];
 
-        $this->actingAs($this->guru)->post('/guru/paket/'.$this->paket->id.'/impor', [
-            'jenis' => 'pg',
-            'soal' => [$soal('Paling tinggi?', $nama), $soal('Paling rendah?', $nama)],
-        ])->assertSessionHas('berhasil');
+        $this->simpanImpor('pg', [$soal('Paling tinggi?', $nama), $soal('Paling rendah?', $nama)])->assertSessionHas('berhasil');
 
         $this->assertSame([$nama], $this->paket->stimulus()->pluck('gambar')->all());
 
-        $this->actingAs($this->guru)->post('/guru/paket/'.$this->paket->id.'/impor', [
-            'jenis' => 'pg',
-            'soal' => [$soal('Paling tinggi?', 'soal/../../../.env')],
-        ])->assertSessionHasErrors();
-    }
-
-    public function test_gambar_impor_yang_sisinya_melewati_batas_ditolak(): void
-    {
-        Storage::fake('public');
-        $berkas = UploadedFile::fake()->create('soal.xlsx', 10, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-
-        $this->actingAs($this->guru)->post('/guru/paket/'.$this->paket->id.'/unggah', [
-            'berkas' => $berkas,
-            'gambar' => [UploadedFile::fake()->image('peta.png', 6000, 10)],
-        ])->assertSessionHasErrors('gambar.0');
+        $this->simpanImpor('pg', [$soal('Paling tinggi?', 'soal/../../../.env')])->assertSessionHasErrors();
     }
 
     public function test_nama_gambar_buatan_aplikasi_tetap_diterima(): void
@@ -716,16 +722,13 @@ class ImporSoalTest extends TestCase
         Storage::fake('public');
         $nama = GambarSoal::simpan(UploadedFile::fake()->image('peta.png', 1200, 900));
 
-        $this->actingAs($this->guru)->post('/guru/paket/'.$this->paket->id.'/impor', [
-            'jenis' => 'pg',
-            'soal' => [[
-                'teks' => 'Perhatikan gambar berikut.',
-                'pilihan' => ['54', '56', '', '', ''],
-                'kunci' => 1,
-                'bobot' => 1,
-                'gambar' => $nama,
-            ]],
-        ])->assertSessionHasNoErrors();
+        $this->simpanImpor('pg', [[
+            'teks' => 'Perhatikan gambar berikut.',
+            'pilihan' => ['54', '56', '', '', ''],
+            'kunci' => 1,
+            'bobot' => 1,
+            'gambar' => $nama,
+        ]])->assertSessionHasNoErrors();
 
         $this->assertSame($nama, Soal::value('gambar'));
     }
@@ -737,7 +740,7 @@ class ImporSoalTest extends TestCase
         $paket = $this->buatPaketDraf(['dibuat_oleh' => $this->buatAkun(Peran::Guru, 'sari')->id]);
 
         $this->actingAs($this->guru)->post('/guru/paket/'.$paket->id.'/unggah', [
-            'berkas' => $this->templateTerisi('pg', [['1', 'Soal apa saja.', 'A', 'B', '', '', '', 'A']]),
+            'berkas' => [$this->templateTerisi('pg', [['1', 'Soal apa saja.', 'A', 'B', '', '', '', 'A']])],
         ])->assertNotFound();
     }
 
@@ -747,16 +750,13 @@ class ImporSoalTest extends TestCase
     {
         $paket = $this->buatPaketDraf(['status' => 'diajukan']);
 
-        $this->actingAs($this->guru)->post('/guru/paket/'.$paket->id.'/impor', [
-            'jenis' => 'pg',
-            'soal' => [[
-                'teks' => 'Berapa hasil 7 dikali 8?',
-                'pilihan' => ['54', '56', '', '', ''],
-                'kunci' => 1,
-                'bobot' => 1,
-                'gambar' => null,
-            ]],
-        ])->assertSessionHas('pesan');
+        $this->simpanImpor('pg', [[
+            'teks' => 'Berapa hasil 7 dikali 8?',
+            'pilihan' => ['54', '56', '', '', ''],
+            'kunci' => 1,
+            'bobot' => 1,
+            'gambar' => null,
+        ]], $paket)->assertSessionHas('pesan');
 
         $this->assertCount(0, $paket->soal()->get());
     }
@@ -774,7 +774,7 @@ class ImporSoalTest extends TestCase
 
         $this->actingAs($this->guru)
             ->post('/guru/paket/'.$this->paket->id.'/unggah', [
-                'berkas' => $berkas,
+                'berkas' => [$berkas],
             ])
             ->assertInertia(
                 fn (AssertableInertia $halaman) => $halaman
@@ -792,7 +792,7 @@ class ImporSoalTest extends TestCase
 
         $this->actingAs($this->guru)
             ->post('/guru/paket/'.$this->paket->id.'/unggah', [
-                'berkas' => $berkas,
+                'berkas' => [$berkas],
             ])
             ->assertInertia(function (AssertableInertia $halaman) {
                 $kesalahan = $halaman->toArray()['props']['kesalahan'];
@@ -810,7 +810,7 @@ class ImporSoalTest extends TestCase
         ]);
 
         $this->actingAs($this->guru)
-            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $berkas])
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => [$berkas]])
             ->assertInertia(
                 fn (AssertableInertia $halaman) => $halaman
                     ->has('kesalahan', 0)
@@ -829,7 +829,7 @@ class ImporSoalTest extends TestCase
         ]);
 
         $this->actingAs($this->guru)
-            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => $berkas])
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => [$berkas]])
             ->assertInertia(
                 fn (AssertableInertia $halaman) => $halaman
                     ->where('soal.0.kunci', [])
@@ -839,18 +839,15 @@ class ImporSoalTest extends TestCase
 
     public function test_menyimpan_pgk_hasil_impor_menyimpan_semua_kuncinya(): void
     {
-        $this->actingAs($this->guru)->post('/guru/paket/'.$this->paket->id.'/impor', [
-            'jenis' => 'pgk',
-            'soal' => [[
-                'teks' => 'Manakah yang termasuk bilangan prima?',
-                'pilihan' => ['2', '4', '5', '9', ''],
-                'kunci' => [0, 2],
-                'bab' => 'Bilangan',
-                'level' => null,
-                'bobot' => 2,
-                'gambar' => null,
-            ]],
-        ])->assertSessionHas('berhasil');
+        $this->simpanImpor('pgk', [[
+            'teks' => 'Manakah yang termasuk bilangan prima?',
+            'pilihan' => ['2', '4', '5', '9', ''],
+            'kunci' => [0, 2],
+            'bab' => 'Bilangan',
+            'level' => null,
+            'bobot' => 2,
+            'gambar' => null,
+        ]])->assertSessionHas('berhasil');
 
         $soal = $this->paket->soal()->with('pilihan')->firstOrFail();
 
@@ -877,7 +874,7 @@ class ImporSoalTest extends TestCase
 
         $this->actingAs($this->guru)
             ->post('/guru/paket/'.$this->paket->id.'/unggah', [
-                'berkas' => $berkas,
+                'berkas' => [$berkas],
             ])
             ->assertInertia(
                 fn (AssertableInertia $halaman) => $halaman
@@ -992,11 +989,20 @@ class ImporSoalTest extends TestCase
             : $kertas->setCellValueExplicit($sel, $nilai, DataType::TYPE_STRING);
     }
 
-    private function simpanBerkas(Spreadsheet $lembar): UploadedFile
+    private function simpanBerkas(Spreadsheet $lembar, string $nama = 'Template.xlsx'): UploadedFile
     {
         $jalur = tempnam(sys_get_temp_dir(), 'uji').'.xlsx';
         (new Xlsx($lembar))->save($jalur);
 
-        return new UploadedFile($jalur, 'Template.xlsx', null, null, true);
+        return new UploadedFile($jalur, $nama, null, null, true);
+    }
+
+    // Layar periksa mengirim jenis di tiap soal, karena satu kiriman boleh
+    // berisi berkas PG, PG kompleks, dan esai sekaligus.
+    private function simpanImpor(string $jenis, array $soal, ?PaketUjian $paket = null): TestResponse
+    {
+        return $this->actingAs($this->guru)->post('/guru/paket/'.($paket ?? $this->paket)->id.'/impor', [
+            'soal' => array_map(fn (array $satu) => ['jenis' => $jenis, ...$satu], $soal),
+        ]);
     }
 }

@@ -524,6 +524,11 @@
                     "state": "passed"
                 },
                 {
+                    "name": "test_buka_kembali_ditolak_sesudah_jawaban_dibuang",
+                    "fullName": "Tests\\Feature\\Api\\PengawasTest::test_buka_kembali_ditolak_sesudah_jawaban_dibuang",
+                    "state": "passed"
+                },
+                {
                     "name": "test_buka_kembali_di_ruang_berjalan_tidak_menyentuh_token",
                     "fullName": "Tests\\Feature\\Api\\PengawasTest::test_buka_kembali_di_ruang_berjalan_tidak_menyentuh_token",
                     "state": "passed"
@@ -1154,6 +1159,11 @@
                     "state": "passed"
                 },
                 {
+                    "name": "test_operator_ditolak_kalau_esai_kosong_belum_pernah_dinilai",
+                    "fullName": "Tests\\Feature\\BuangJawabanLamaTest::test_operator_ditolak_kalau_esai_kosong_belum_pernah_dinilai",
+                    "state": "passed"
+                },
+                {
                     "name": "test_guru_tidak_bisa_membuang_jawaban",
                     "fullName": "Tests\\Feature\\BuangJawabanLamaTest::test_guru_tidak_bisa_membuang_jawaban",
                     "state": "passed"
@@ -1271,6 +1281,21 @@
                 {
                     "name": "test_memperbaiki_kunci_menghitung_ulang_nilai_semua_siswa",
                     "fullName": "Tests\\Feature\\Guru\\AnalisisButirTest::test_memperbaiki_kunci_menghitung_ulang_nilai_semua_siswa",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_perbaiki_kunci_ditolak_sesudah_jawaban_dibuang",
+                    "fullName": "Tests\\Feature\\Guru\\AnalisisButirTest::test_perbaiki_kunci_ditolak_sesudah_jawaban_dibuang",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_perbaiki_kunci_pilihan_ganda_biasa_hanya_satu",
+                    "fullName": "Tests\\Feature\\Guru\\AnalisisButirTest::test_perbaiki_kunci_pilihan_ganda_biasa_hanya_satu",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_perbaiki_kunci_ditolak_kalau_pilihannya_bukan_milik_soal_itu",
+                    "fullName": "Tests\\Feature\\Guru\\AnalisisButirTest::test_perbaiki_kunci_ditolak_kalau_pilihannya_bukan_milik_soal_itu",
                     "state": "passed"
                 }
             ]
@@ -1469,6 +1494,36 @@
                     "state": "passed"
                 },
                 {
+                    "name": "test_berkas_pg_dan_esai_sekaligus_jadi_satu_daftar",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_berkas_pg_dan_esai_sekaligus_jadi_satu_daftar",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_berkas_tunggal_tidak_membawa_nama_berkas_di_tiap_soal",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_berkas_tunggal_tidak_membawa_nama_berkas_di_tiap_soal",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_paling_banyak_tiga_berkas_sekali_unggah",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_paling_banyak_tiga_berkas_sekali_unggah",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_berkas_yang_bukan_template_disebut_namanya",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_berkas_yang_bukan_template_disebut_namanya",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_jenis_soal_dari_layar_periksa_diperiksa",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_jenis_soal_dari_layar_periksa_diperiksa",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_berkas_esai_lama_dengan_skor_maksimal_tetap_terbaca",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_berkas_esai_lama_dengan_skor_maksimal_tetap_terbaca",
+                    "state": "passed"
+                },
+                {
                     "name": "test_berkas_lama_dengan_kolom_materi_dan_level_tetap_terbaca",
                     "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_berkas_lama_dengan_kolom_materi_dan_level_tetap_terbaca",
                     "state": "passed"
@@ -1489,23 +1544,13 @@
                     "state": "passed"
                 },
                 {
-                    "name": "test_gambar_dicocokkan_lewat_nama_berkas",
-                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_gambar_dicocokkan_lewat_nama_berkas",
+                    "name": "test_nama_gambar_di_kolom_gambar_disuruh_ditempel",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_nama_gambar_di_kolom_gambar_disuruh_ditempel",
                     "state": "passed"
                 },
                 {
-                    "name": "test_gambar_yang_ditulis_tanpa_akhiran_tetap_cocok",
-                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_gambar_yang_ditulis_tanpa_akhiran_tetap_cocok",
-                    "state": "passed"
-                },
-                {
-                    "name": "test_gambar_yang_disebut_tetapi_tidak_diunggah_jadi_kesalahan",
-                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_gambar_yang_disebut_tetapi_tidak_diunggah_jadi_kesalahan",
-                    "state": "passed"
-                },
-                {
-                    "name": "test_template_esai_terbaca_beserta_skor_maksimalnya",
-                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_template_esai_terbaca_beserta_skor_maksimalnya",
+                    "name": "test_template_esai_terbaca_tanpa_skor",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_template_esai_terbaca_tanpa_skor",
                     "state": "passed"
                 },
                 {
@@ -1536,6 +1581,11 @@
                 {
                     "name": "test_menyimpan_hanya_memakai_isian_yang_memang_ditanyakan",
                     "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_menyimpan_hanya_memakai_isian_yang_memang_ditanyakan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_menyimpan_esai_hasil_impor_bernilai_sepuluh",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_menyimpan_esai_hasil_impor_bernilai_sepuluh",
                     "state": "passed"
                 },
                 {
@@ -1581,11 +1631,6 @@
                 {
                     "name": "test_menyimpan_gambar_cerita_ke_ceritanya",
                     "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_menyimpan_gambar_cerita_ke_ceritanya",
-                    "state": "passed"
-                },
-                {
-                    "name": "test_gambar_impor_yang_sisinya_melewati_batas_ditolak",
-                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_gambar_impor_yang_sisinya_melewati_batas_ditolak",
                     "state": "passed"
                 },
                 {
@@ -1864,8 +1909,8 @@
                     "state": "passed"
                 },
                 {
-                    "name": "test_soal_esai_masuk_paket_beserta_skor_tertingginya",
-                    "fullName": "Tests\\Feature\\Guru\\PaketUjianTest::test_soal_esai_masuk_paket_beserta_skor_tertingginya",
+                    "name": "test_soal_esai_masuk_paket_bernilai_sepuluh_tanpa_skor_tertinggi",
+                    "fullName": "Tests\\Feature\\Guru\\PaketUjianTest::test_soal_esai_masuk_paket_bernilai_sepuluh_tanpa_skor_tertinggi",
                     "state": "passed"
                 },
                 {
@@ -2374,6 +2419,11 @@
                     "state": "passed"
                 },
                 {
+                    "name": "test_nama_kembar_di_berkas_lain_menyebut_nama_berkasnya",
+                    "fullName": "Tests\\Feature\\Operator\\ImporGuruTest::test_nama_kembar_di_berkas_lain_menyebut_nama_berkasnya",
+                    "state": "passed"
+                },
+                {
                     "name": "test_simpan_memeriksa_ulang_kiriman_dari_layar",
                     "fullName": "Tests\\Feature\\Operator\\ImporGuruTest::test_simpan_memeriksa_ulang_kiriman_dari_layar",
                     "state": "passed"
@@ -2401,6 +2451,16 @@
                 {
                     "name": "test_semua_kesalahan_tampil_sekaligus_dengan_nomor_baris",
                     "fullName": "Tests\\Feature\\Operator\\ImporSiswaTest::test_semua_kesalahan_tampil_sekaligus_dengan_nomor_baris",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_beberapa_berkas_sekaligus_menyebut_nama_berkasnya",
+                    "fullName": "Tests\\Feature\\Operator\\ImporSiswaTest::test_beberapa_berkas_sekaligus_menyebut_nama_berkasnya",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_paling_banyak_tiga_berkas_sekali_unggah",
+                    "fullName": "Tests\\Feature\\Operator\\ImporSiswaTest::test_paling_banyak_tiga_berkas_sekali_unggah",
                     "state": "passed"
                 },
                 {
@@ -2466,6 +2526,11 @@
                 {
                     "name": "test_kelas_tidak_bisa_dibuat_sebelum_ada_tahun_ajaran_yang_dipakai",
                     "fullName": "Tests\\Feature\\Operator\\MapelKelasTest::test_kelas_tidak_bisa_dibuat_sebelum_ada_tahun_ajaran_yang_dipakai",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_mapel_yang_dipakai_paket_kosong_tidak_bisa_dihapus",
+                    "fullName": "Tests\\Feature\\Operator\\MapelKelasTest::test_mapel_yang_dipakai_paket_kosong_tidak_bisa_dihapus",
                     "state": "passed"
                 },
                 {
@@ -2784,6 +2849,11 @@
                     "state": "passed"
                 },
                 {
+                    "name": "test_ubah_siswa_tidak_membuang_kelas_semester_lalu",
+                    "fullName": "Tests\\Feature\\Operator\\SiswaKartuTest::test_ubah_siswa_tidak_membuang_kelas_semester_lalu",
+                    "state": "passed"
+                },
+                {
                     "name": "test_kata_sandi_baru_mengganti_isi_kartu",
                     "fullName": "Tests\\Feature\\Operator\\SiswaKartuTest::test_kata_sandi_baru_mengganti_isi_kartu",
                     "state": "passed"
@@ -2886,6 +2956,11 @@
                 {
                     "name": "test_tahun_ajaran_yang_masih_punya_kelas_tidak_bisa_dihapus",
                     "fullName": "Tests\\Feature\\Operator\\TahunAjaranTest::test_tahun_ajaran_yang_masih_punya_kelas_tidak_bisa_dihapus",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_tahun_ajaran_yang_punya_jadwal_tidak_bisa_dihapus",
+                    "fullName": "Tests\\Feature\\Operator\\TahunAjaranTest::test_tahun_ajaran_yang_punya_jadwal_tidak_bisa_dihapus",
                     "state": "passed"
                 },
                 {

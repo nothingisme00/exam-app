@@ -1,9 +1,11 @@
 <script setup>
 import { Link, router, useForm } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
+import { melebihiKiriman, pesanSalah } from '../../berkas.js'
+import Ikon from '../../Komponen/Ikon.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
-import PilihBerkas from '../../Komponen/PilihBerkas.vue'
+import UnggahExcel from '../../Komponen/UnggahExcel.vue'
 import Utama from '../../Layouts/Utama.vue'
 
 // Satu halaman untuk unggah dan periksa. Hasil periksa hanya ada kalau
@@ -15,7 +17,9 @@ const props = defineProps({
     hasil: { type: Object, default: null },
 })
 
-const isian = useForm({ berkas: null })
+// Sampai tiga berkas sekaligus sejak 12 Oktober 2026, misalnya satu per
+// jenjang. Siswa dari semua berkas jadi satu daftar periksa.
+const isian = useForm({ berkas: [] })
 const menyimpan = ref(false)
 
 const baru = computed(() => props.hasil?.siswa.filter((satu) => ! satu.terdaftar && ! satu.salah) ?? [])
@@ -46,8 +50,9 @@ const perKelas = computed(() => {
 
 const jumlahKelasBaru = computed(() => new Set(baru.value.map((satu) => satu.kelas)).size)
 
+// Tanpa pop up Mohon tunggu, karena batang kemajuan sudah jadi tandanya.
 function kirim() {
-    isian.post('/operator/siswa/impor', { forceFormData: true })
+    isian.post('/operator/siswa/impor', { forceFormData: true, showProgress: false })
 }
 
 function simpan() {
@@ -76,25 +81,34 @@ function simpan() {
             <div class="grid gap-5 sm:grid-cols-2">
                 <div>
                     <p class="text-base font-medium">1. Unduh template</p>
-                    <a href="/operator/siswa/impor/template" class="tombol tombol-sekunder mt-2">Unduh template siswa</a>
+                    <a href="/operator/siswa/impor/template" class="pilihan-tindakan mt-2">
+                        <span class="ubin-tindakan bg-merek-50 text-merek-700"><Ikon nama="unduh" /></span>
+                        <span class="block min-w-0 grow">
+                            <span class="block font-semibold">Template siswa</span>
+                            <span class="block text-sm text-slate-600">Unduh .xlsx</span>
+                        </span>
+                    </a>
                 </div>
 
                 <div>
                     <label for="berkas" class="block text-base font-medium">2. Pilih berkas yang sudah diisi</label>
-                    <PilihBerkas
+                    <UnggahExcel
                         id="berkas"
-                        label="Pilih berkas Excel"
-                        accept=".xlsx,.xls"
-                        :terpilih="isian.berkas?.name ?? ''"
-                        @pilih="isian.berkas = $event.target.files[0] ?? null"
+                        v-model="isian.berkas"
+                        :kemajuan="isian.progress"
+                        :mengirim="isian.processing"
+                        :salah="pesanSalah(isian.errors, 'berkas')"
                     />
-                    <p v-if="isian.errors.berkas" class="mt-1 text-base text-red-700">{{ isian.errors.berkas }}</p>
                 </div>
             </div>
 
             <div class="mt-5 flex justify-end border-t border-slate-200 pt-5">
-                <button type="submit" class="tombol tombol-utama" :disabled="isian.processing || ! isian.berkas">
-                    {{ isian.processing ? 'Membaca berkas' : 'Periksa berkas' }}
+                <button
+                    type="submit"
+                    class="tombol tombol-utama"
+                    :disabled="isian.processing || ! isian.berkas.length || melebihiKiriman(isian.berkas)"
+                >
+                    {{ isian.processing ? (isian.progress?.percentage === 100 ? 'Membaca berkas' : 'Mengunggah') : 'Periksa berkas' }}
                 </button>
             </div>
         </form>
@@ -118,7 +132,7 @@ function simpan() {
                     <p class="font-semibold">{{ jumlahKesalahan }} kesalahan. Perbaiki di Excel, lalu unggah ulang.</p>
                     <ul class="mt-2 space-y-1">
                         <li v-for="(satu, urut) in hasil.kesalahan" :key="urut">
-                            Baris {{ satu.baris }}: {{ satu.pesan }}
+                            {{ satu.berkas ? satu.berkas + ' baris' : 'Baris' }} {{ satu.baris }}: {{ satu.pesan }}
                         </li>
                     </ul>
                 </div>
@@ -141,13 +155,18 @@ function simpan() {
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100">
+                                <!-- Nomor baris dari dua berkas bisa sama, jadi kuncinya
+                                     urutan dan nama berkasnya ditulis di bawah nomor. -->
                                 <tr
-                                    v-for="satu in kelompok.siswa"
-                                    :key="satu.baris"
+                                    v-for="(satu, urut) in kelompok.siswa"
+                                    :key="urut"
                                     class="[&>td]:px-3 [&>td]:py-2.5 [&>td:first-child]:pl-5 [&>td:last-child]:pr-5"
                                     :class="{ 'bg-red-50/60': satu.salah, 'text-slate-400': satu.terdaftar && ! satu.salah }"
                                 >
-                                    <td class="tabular-nums text-slate-400" data-label="Baris">{{ satu.baris }}</td>
+                                    <td class="tabular-nums text-slate-400" data-label="Baris">
+                                        {{ satu.baris }}
+                                        <span v-if="satu.berkas" class="block max-w-32 truncate text-sm" :title="satu.berkas">{{ satu.berkas }}</span>
+                                    </td>
                                     <td class="tabular-nums whitespace-nowrap" data-label="NISN">{{ satu.nisn || '-' }}</td>
                                     <td class="max-sm:order-first max-sm:font-semibold">{{ satu.nama || '-' }}</td>
                                     <td class="whitespace-nowrap text-right">

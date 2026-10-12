@@ -36,8 +36,6 @@ export async function kecilkanGambar(berkas) {
             }
         }
 
-        // Nama asli dipertahankan karena impor Excel mencocokkan gambar
-        // dengan kolom GAMBAR lewat nama berkasnya.
         return new File([hasil], berkas.name, { type: hasil.type })
     } catch {
         // Berkas yang tidak bisa dibaca browser, misalnya HEIC dari iPhone,
