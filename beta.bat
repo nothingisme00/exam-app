@@ -25,11 +25,21 @@ if not exist ".env.production" (
     exit /b 1
 )
 
-where cloudflared >nul 2>&1
-if errorlevel 1 (
+rem Dipanggil lewat letak lengkap, karena jendela yang dibuka dari Explorer
+rem belum mengenal PATH baru sampai Windows dinyalakan ulang.
+set CFEXE=C:\Program Files (x86)\cloudflared\cloudflared.exe
+if not exist "%CFEXE%" (
     echo   GAGAL. cloudflared belum terpasang. Jalankan sekali:
     echo   winget install --id Cloudflare.cloudflared
-    echo   lalu tutup jendela ini dan buka beta.bat lagi.
+    pause
+    exit /b 1
+)
+
+rem Porta sendiri, bukan 8000 milik jalankan.bat. Kalau sudah terpakai,
+rem artisan serve diam diam pindah porta dan tunnel menunjuk server lain.
+netstat -ano | findstr /r /c:":8010 .*LISTENING" >nul
+if not errorlevel 1 (
+    echo   GAGAL. Beta sudah jalan. Matikan dulu lewat matikan.bat.
     pause
     exit /b 1
 )
@@ -56,9 +66,9 @@ set APP_ENV=production
 "%PHPEXE%" artisan migrate --force
 
 echo   3. Menjalankan Laravel, penjadwal, dan tunnel di jendela baru...
-start "Laravel - jangan ditutup" cmd /k %PHPEXE% artisan serve
+start "Beta Laravel - jangan ditutup" cmd /k %PHPEXE% artisan serve --port=8010
 start "Penjadwal - jangan ditutup" cmd /k %PHPEXE% artisan schedule:work
-start "Tunnel - jangan ditutup" cmd /k cloudflared tunnel --url http://127.0.0.1:8000
+start "Tunnel - jangan ditutup" cmd /k ""%CFEXE%" tunnel --url http://127.0.0.1:8010"
 
 echo.
 echo   Selesai. Di jendela Tunnel cari alamat yang berakhiran
