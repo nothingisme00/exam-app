@@ -9,6 +9,7 @@ use App\Support\KodeDuaLangkah;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -16,7 +17,9 @@ use Inertia\Response;
 // Kode 6 angka dari HP untuk superadmin, keputusan pemilik produk 13 Oktober
 // 2026. Superadmin bisa memperpanjang semua sekolah dan masuk sebagai operator
 // mana pun, jadi kata sandi saja terlalu tipis. Kalau HP hilang, kodenya
-// dimatikan dari server lewat ujian:matikan-dua-langkah.
+// dimatikan dari server lewat ujian:matikan-dua-langkah. Kode cadangan
+// sekali pakai menyusul di hari yang sama, supaya HP yang hilang tidak
+// langsung berarti harus membuka server.
 class DuaLangkahController extends Controller
 {
     public const SESI = 'menunggu_kode';
@@ -41,16 +44,24 @@ class DuaLangkahController extends Controller
             : redirect('/masuk');
     }
 
+    // Satu isian untuk dua macam kode: 6 angka berarti kode dari HP, selain
+    // itu dibaca sebagai kode cadangan.
     public function masuk(Request $request): RedirectResponse
     {
-        $kode = $request->validate(['kode' => ['required', 'digits:6']], [], ['kode' => 'kode'])['kode'];
+        $kode = $request->validate(['kode' => ['required', 'string', 'max:20']], [], ['kode' => 'kode'])['kode'];
         $pengguna = $this->menunggu($request);
 
         if ($pengguna === null) {
             return redirect('/masuk')->with('pesan', 'Waktunya habis. Masuk lagi dari awal.');
         }
 
-        if (! $this->pakai($pengguna, KodeDuaLangkah::langkahCocok($pengguna->dua_langkah_rahasia, $kode, $pengguna->dua_langkah_terakhir))) {
+        $cadangan = preg_match('/^\d{6}$/', $kode) !== 1;
+
+        if ($cadangan && ! $this->pakaiCadangan($pengguna, $kode)) {
+            throw ValidationException::withMessages(['kode' => 'Kode cadangan belum cocok atau sudah pernah dipakai.']);
+        }
+
+        if (! $cadangan && ! $this->pakai($pengguna, KodeDuaLangkah::langkahCocok($pengguna->dua_langkah_rahasia, $kode, $pengguna->dua_langkah_terakhir))) {
             throw ValidationException::withMessages(['kode' => 'Kode belum cocok. Ketik kode yang sedang tampil di HP.']);
         }
 
@@ -59,7 +70,18 @@ class DuaLangkahController extends Controller
         $request->session()->regenerate();
         $pengguna->forceFill(['terakhir_masuk_pada' => now()])->save();
 
-        return redirect()->route($pengguna->peran->beranda());
+        $tujuan = redirect()->route($pengguna->peran->beranda());
+
+        if (! $cadangan) {
+            return $tujuan;
+        }
+
+        $sisa = count($pengguna->fresh()->dua_langkah_cadangan ?? []);
+        JejakSuperadminPencatat::catat($request, 'kode_cadangan_dipakai', "Masuk memakai kode cadangan. Sisa {$sisa}.");
+
+        return $tujuan->with('pesan', $sisa > 2
+            ? "Kode cadangan terpakai. Sisa {$sisa}."
+            : "Kode cadangan terpakai. Sisa {$sisa}. Buat kode baru di Pengaturan.");
     }
 
     public function siapkan(Request $request): Response|RedirectResponse
@@ -89,15 +111,48 @@ class DuaLangkahController extends Controller
             throw ValidationException::withMessages(['kode' => 'Kode belum cocok. Ketik kode yang sedang tampil di HP.']);
         }
 
+        $kodeCadangan = KodeDuaLangkah::cadanganBaru();
+
         $request->user()->forceFill([
             'dua_langkah_rahasia' => $rahasia,
             'dua_langkah_terakhir' => $langkah,
+            'dua_langkah_cadangan' => array_map(KodeDuaLangkah::sidikCadangan(...), $kodeCadangan),
         ])->save();
         $request->session()->forget('calon_dua_langkah');
 
         JejakSuperadminPencatat::catat($request, 'dua_langkah_dinyalakan', 'Kode dari HP dinyalakan.');
 
-        return redirect('/superadmin')->with('berhasil', 'Kode dari HP sudah menyala.');
+        return redirect('/superadmin/dua-langkah/cadangan')->with('kode_cadangan', $kodeCadangan);
+    }
+
+    // Kode aslinya hanya ada di flash sesi untuk satu permintaan ini. Memuat
+    // ulang halaman tidak menampilkannya lagi, karena yang tersimpan tinggal
+    // sidiknya.
+    public function cadangan(Request $request): Response|RedirectResponse
+    {
+        $kode = $request->session()->get('kode_cadangan');
+
+        return $kode
+            ? Inertia::render('Superadmin/KodeCadangan', ['kode' => $kode])
+            : redirect('/superadmin/pengaturan');
+    }
+
+    // Kode lama langsung tidak berlaku, termasuk yang belum dipakai.
+    public function buatCadangan(Request $request): RedirectResponse
+    {
+        if ($request->user()->dua_langkah_rahasia === null) {
+            return redirect('/superadmin/dua-langkah');
+        }
+
+        $kode = KodeDuaLangkah::cadanganBaru();
+
+        $request->user()->forceFill([
+            'dua_langkah_cadangan' => array_map(KodeDuaLangkah::sidikCadangan(...), $kode),
+        ])->save();
+
+        JejakSuperadminPencatat::catat($request, 'kode_cadangan_dibuat', 'Kode cadangan baru dibuat.');
+
+        return redirect('/superadmin/dua-langkah/cadangan')->with('kode_cadangan', $kode);
     }
 
     private function menunggu(Request $request): ?Pengguna
@@ -122,5 +177,18 @@ class DuaLangkahController extends Controller
         return $langkah !== null && Pengguna::whereKey($pengguna->id)
             ->where(fn ($isi) => $isi->whereNull('dua_langkah_terakhir')->orWhere('dua_langkah_terakhir', '<', $langkah))
             ->update(['dua_langkah_terakhir' => $langkah]) === 1;
+    }
+
+    // Dicoret dari larik dalam satu pernyataan bersyarat, dengan alasan yang
+    // sama dengan pakai.
+    private function pakaiCadangan(Pengguna $pengguna, string $kode): bool
+    {
+        $sidik = KodeDuaLangkah::sidikCadangan($kode);
+
+        return DB::update(
+            'update pengguna set dua_langkah_cadangan = dua_langkah_cadangan - ?::text, updated_at = now()
+             where id = ? and dua_langkah_cadangan @> jsonb_build_array(?::text)',
+            [$sidik, $pengguna->id, $sidik],
+        ) === 1;
     }
 }

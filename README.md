@@ -267,7 +267,10 @@ bisa dipakai masuk sebagai root (`ssh-copy-id root@ALAMAT_IP`).
    `~/sandi-database.txt`.
 
    Masuk pertama kali sebagai superadmin langsung diminta memindai QR dengan
-   Google Authenticator. Kalau HP itu hilang atau diganti:
+   Google Authenticator, lalu diberi delapan kode cadangan sekali pakai.
+   Simpan kodenya di pengelola kata sandi. Kalau HP hilang, masuk dengan salah
+   satu kode itu lewat tombol Pakai kode cadangan, lalu buat kode baru di
+   Pengaturan. Kalau kode cadangannya juga hilang:
 
    ```bash
    php artisan ujian:matikan-dua-langkah USERNAME

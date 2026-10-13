@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Superadmin;
 
 use App\Http\Controllers\Controller;
 use App\Support\JejakSuperadminPencatat;
+use App\Support\KodeDuaLangkah;
 use App\Support\Pengaturan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,10 +15,16 @@ use Inertia\Response;
 // mengubahnya tidak perlu menyentuh kode lagi.
 class PengaturanController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        $cadangan = $request->user()->dua_langkah_cadangan;
+
         return Inertia::render('Superadmin/Pengaturan', [
             'nilai' => Pengaturan::semua(),
+            // Hanya jumlahnya, sidiknya tidak pernah dikirim ke layar.
+            'kodeHpMenyala' => $request->user()->dua_langkah_rahasia !== null,
+            'sisaCadangan' => $cadangan === null ? null : count($cadangan),
+            'jumlahCadangan' => KodeDuaLangkah::JUMLAH_CADANGAN,
         ]);
     }
 

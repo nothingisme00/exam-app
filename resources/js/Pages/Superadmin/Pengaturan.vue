@@ -1,10 +1,14 @@
 <script setup>
-import { useForm } from '@inertiajs/vue3'
+import { router, useForm } from '@inertiajs/vue3'
 import Isian from '../../Komponen/Isian.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { tanya } from '../../tanya.js'
 
 const props = defineProps({
     nilai: { type: Object, required: true },
+    kodeHpMenyala: { type: Boolean, default: false },
+    sisaCadangan: { type: Number, default: null },
+    jumlahCadangan: { type: Number, required: true },
 })
 
 const isian = useForm({
@@ -19,6 +23,14 @@ const isian = useForm({
 
 function simpan() {
     isian.put('/superadmin/pengaturan', { preserveScroll: true })
+}
+
+async function buatCadangan() {
+    if (props.sisaCadangan !== null && ! await tanya('Kode cadangan lama tidak bisa dipakai lagi.', { tombol: 'Buat kode baru' })) {
+        return
+    }
+
+    router.post('/superadmin/dua-langkah/cadangan')
 }
 </script>
 
@@ -118,5 +130,18 @@ function simpan() {
                 Simpan pengaturan
             </button>
         </form>
+
+        <section v-if="kodeHpMenyala" class="kartu mt-6 flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h2 class="text-lg font-semibold">Kode cadangan</h2>
+                <p class="text-base" :class="sisaCadangan === null || sisaCadangan <= 2 ? 'text-amber-800' : 'text-slate-600'">
+                    {{ sisaCadangan === null ? 'Belum dibuat' : `Sisa ${sisaCadangan} dari ${jumlahCadangan}` }}
+                </p>
+            </div>
+
+            <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="buatCadangan">
+                Buat kode baru
+            </button>
+        </section>
     </Utama>
 </template>

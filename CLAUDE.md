@@ -3942,8 +3942,9 @@ Alurnya di `DuaLangkahController`. Hal yang gampang rusak:
 6. **QR digambar di browser lewat `qrcode-generator`** (npm, versi tetap), bukan
    `bacon/bacon-qr-code`, karena Composer tidak ada di laptop ini. Pustakanya
    hanya masuk potongan `DuaLangkah`, sekitar 22 KB.
-7. **HP hilang:** `php artisan ujian:matikan-dua-langkah USERNAME` dari server.
-   Tidak ada kode cadangan.
+7. **HP hilang:** pakai kode cadangan, lihat bagian berikutnya. Kalau
+   cadangannya juga hilang, `php artisan ujian:matikan-dua-langkah USERNAME`
+   dari server, yang ikut membuang kode cadangannya.
 8. `config('app.superadmin_dua_langkah')` bawaannya true. Hanya `phpunit.xml`
    yang mematikannya, dan `DuaLangkahTest` menyalakannya sendiri.
 
@@ -3954,3 +3955,45 @@ kodenya lagi, jadi pemilik produk memindai QR dengan HP sendiri saat masuk
 berikutnya. Tesnya di `DuaLangkahTest`, `KodeDuaLangkahTest`,
 `Superadmin/LanggananTest`, `BanyakSekolahTest`, `BatasAkunTest`, dan
 `BayarLanggananTest`.
+
+## Perubahan 13 Oktober 2026: kode cadangan superadmin
+
+Pemilik produk bertanya bagaimana kalau superadmin tidak bisa membuka
+Google Authenticator. Jalan keluar satu satunya waktu itu perintah server, dan
+pemilik produk memilih menambah kode cadangan sekali pakai supaya HP yang
+hilang tidak langsung berarti membuka server. PRD bagian 12 sudah diperbarui.
+Migrasinya `2026_10_13_000400_tambah_kode_cadangan_ke_pengguna`.
+
+**Delapan kode sepuluh huruf, misalnya `hkrt4-8297m`,** dibuat
+`KodeDuaLangkah::cadanganBaru` saat kode dari HP dinyalakan, dan bisa dibuat
+ulang dari kartu Kode cadangan di Pengaturan superadmin. Halaman
+`Superadmin/KodeCadangan.vue` menampilkannya sekali dengan tombol Salin. Di
+layar masuk, tombol "HP tidak ada? Pakai kode cadangan" di `MasukKode.vue`
+mengganti papan ketik dan isiannya. Hal yang gampang rusak:
+
+1. **Yang disimpan hanya sidik HMAC-SHA256 dengan `APP_KEY`,** lewat
+   `KodeDuaLangkah::sidikCadangan`, di kolom jsonb `dua_langkah_cadangan` yang
+   `hidden`. Kode aslinya hanya lewat flash sesi `kode_cadangan` untuk satu
+   permintaan, jadi memuat ulang halamannya mengalihkan ke Pengaturan.
+   Mengganti `APP_KEY` membuat semua kode cadangan tidak berlaku.
+2. **Satu isian untuk dua macam kode.** `DuaLangkahController::masuk`
+   membaca 6 angka sebagai kode dari HP, selain itu sebagai kode cadangan.
+   Tanda hubung, spasi, dan huruf besar diabaikan sidiknya. Pembatas
+   `throttle:5,1,kode` dipakai bersama.
+3. **Kode dicoret lewat satu `update` bersyarat** di `pakaiCadangan`, memakai
+   `@> jsonb_build_array(?::text)`, bukan operator `?` yang bertabrakan
+   dengan tanda isian PDO. Polanya sama dengan `pakai`.
+4. **Pengaturan hanya menerima jumlah sisanya** (`sisaCadangan`), tidak
+   pernah sidiknya. Kosong berarti belum dibuat, untuk akun yang menyalakan
+   kode sebelum fitur ini.
+5. **Masuk dengan kode cadangan tercatat di Jejak** (`kode_cadangan_dipakai`)
+   dan membalas `pesan` sisa kodenya. Mulai sisa dua pesannya ikut menyuruh
+   membuat kode baru.
+6. **Tidak ada tombol Cetak,** karena `Utama.vue` belum punya gaya cetak dan
+   bilah sampingnya ikut tercetak. Kotak kodenya `select-all`, dan Salin
+   memakai clipboard yang hanya ada di HTTPS dan localhost.
+
+Diperiksa lewat browser di 360 dan 1366 piksel: menyalakan kode dari HP,
+halaman delapan kode, memuat ulang, masuk dengan kode cadangan berhuruf besar,
+pesan Sisa 7, dan kartu di Pengaturan. Tesnya di `DuaLangkahTest` dan
+`KodeDuaLangkahTest`.

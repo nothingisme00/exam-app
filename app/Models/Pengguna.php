@@ -26,7 +26,7 @@ class Pengguna extends Authenticatable
         'kata_sandi_kartu', 'email', 'aktif',
     ];
 
-    protected $hidden = ['kata_sandi', 'kata_sandi_kartu', 'remember_token', 'dua_langkah_rahasia'];
+    protected $hidden = ['kata_sandi', 'kata_sandi_kartu', 'remember_token', 'dua_langkah_rahasia', 'dua_langkah_cadangan'];
 
     protected function casts(): array
     {
@@ -36,6 +36,7 @@ class Pengguna extends Authenticatable
             'kata_sandi' => 'hashed',
             'kata_sandi_kartu' => 'encrypted',
             'dua_langkah_rahasia' => 'encrypted',
+            'dua_langkah_cadangan' => 'array',
             'terakhir_masuk_pada' => 'datetime',
         ];
     }

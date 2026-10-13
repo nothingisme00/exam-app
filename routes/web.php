@@ -102,6 +102,9 @@ Route::middleware(['auth', 'peran:superadmin', 'dua-langkah'])->prefix('superadm
     Route::get('jejak', [JejakController::class, 'index']);
     Route::get('pengaturan', [PengaturanController::class, 'index']);
     Route::put('pengaturan', [PengaturanController::class, 'update']);
+    // Kode cadangan hanya tampil sekali, tepat sesudah dibuat.
+    Route::get('dua-langkah/cadangan', [DuaLangkahController::class, 'cadangan']);
+    Route::post('dua-langkah/cadangan', [DuaLangkahController::class, 'buatCadangan']);
 
     Route::get('langganan', [LanggananController::class, 'index']);
 

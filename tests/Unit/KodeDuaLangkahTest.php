@@ -45,4 +45,16 @@ class KodeDuaLangkahTest extends TestCase
         $this->assertMatchesRegularExpression('/^[A-Z2-7]{32}$/', $rahasia);
         $this->assertSame(6, strlen(KodeDuaLangkah::kode($rahasia, 1)));
     }
+
+    public function test_kode_cadangan_delapan_dan_tidak_kembar(): void
+    {
+        $kode = KodeDuaLangkah::cadanganBaru();
+
+        $this->assertCount(KodeDuaLangkah::JUMLAH_CADANGAN, $kode);
+        $this->assertCount(count($kode), array_unique($kode));
+
+        foreach ($kode as $satu) {
+            $this->assertMatchesRegularExpression('/^[acdefghjkmnpqrtuvwxy2-9]{5}-[acdefghjkmnpqrtuvwxy2-9]{5}$/', $satu);
+        }
+    }
 }

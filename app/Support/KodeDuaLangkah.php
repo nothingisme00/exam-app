@@ -12,6 +12,12 @@ class KodeDuaLangkah
 
     public const LANGKAH_DETIK = 30;
 
+    // Tanpa i, l, o, s, z, b, 0, dan 1, sama dengan username buatan
+    // KataSandiKartu, supaya kode yang dicatat tangan tidak salah baca.
+    private const HURUF_CADANGAN = 'acdefghjkmnpqrtuvwxy23456789';
+
+    public const JUMLAH_CADANGAN = 8;
+
     // 160 bit, panjang yang disarankan RFC 4226.
     public static function rahasiaBaru(): string
     {
@@ -22,6 +28,33 @@ class KodeDuaLangkah
         }
 
         return implode('', array_map(fn (string $lima) => self::HURUF[bindec($lima)], str_split($bit, 5)));
+    }
+
+    // Kode cadangan sekali pakai untuk masuk tanpa HP, misalnya hkrt4-8297m.
+    // Sepuluh huruf, sekitar 48 bit, jadi lima tebakan semenit tidak berarti.
+    public static function cadanganBaru(): array
+    {
+        $kode = [];
+
+        while (count($kode) < self::JUMLAH_CADANGAN) {
+            $acak = '';
+
+            for ($i = 0; $i < 10; $i++) {
+                $acak .= self::HURUF_CADANGAN[random_int(0, strlen(self::HURUF_CADANGAN) - 1)];
+            }
+
+            $kode[$acak] = substr($acak, 0, 5).'-'.substr($acak, 5);
+        }
+
+        return array_values($kode);
+    }
+
+    // Yang disimpan hanya sidik ini. Dikunci APP_KEY seperti rahasianya,
+    // jadi salinan database yang bocor saja tidak cukup untuk menebaknya.
+    // Tanda hubung, spasi, dan huruf besar diabaikan.
+    public static function sidikCadangan(string $kode): string
+    {
+        return hash_hmac('sha256', strtolower(preg_replace('/[\s-]+/', '', $kode)), config('app.key'));
     }
 
     public static function alamat(string $rahasia, string $akun): string

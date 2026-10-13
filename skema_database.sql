@@ -5,6 +5,11 @@
 -- migrasi Laravel.
 --
 -- Perubahan setelah versi 1:
+-- 13 Oktober 2026, kode cadangan superadmin.
+-- pengguna.dua_langkah_cadangan ditambah, larik sidik HMAC delapan kode sekali
+-- pakai untuk masuk tanpa HP. Kode aslinya tidak pernah disimpan. Definisinya
+-- di migrasi 2026_10_13_000400.
+--
 -- 13 Oktober 2026, kode dari HP untuk superadmin.
 -- pengguna.dua_langkah_rahasia dan pengguna.dua_langkah_terakhir ditambah.
 -- Kata sandi superadmin saja terlalu tipis untuk akun yang bisa memperpanjang
@@ -137,6 +142,7 @@ CREATE TABLE pengguna (
     remember_token      varchar(100),
     dua_langkah_rahasia text,           -- kunci kode dari HP superadmin, dikunci kunci aplikasi
     dua_langkah_terakhir bigint,        -- langkah waktu kode terakhir, supaya kode tidak dipakai dua kali
+    dua_langkah_cadangan jsonb,         -- sidik kode cadangan sekali pakai yang belum dipakai
     terakhir_masuk_pada timestamptz,
     created_at          timestamptz NOT NULL DEFAULT now(),
     updated_at          timestamptz NOT NULL DEFAULT now(),

@@ -6,7 +6,8 @@ use App\Enums\Peran;
 use App\Models\Pengguna;
 use Illuminate\Console\Command;
 
-// Jalan keluar kalau HP superadmin hilang atau diganti. Sengaja hanya dari
+// Jalan terakhir kalau HP superadmin hilang dan kode cadangannya juga habis
+// atau ikut hilang. Kode cadangannya ikut dibuang. Sengaja hanya dari
 // server, karena siapapun yang bisa mematikannya dari layar juga bisa
 // melewatinya. Sesudah ini, masuk berikutnya langsung diminta menyalakan lagi.
 class MatikanDuaLangkah extends Command
@@ -27,7 +28,11 @@ class MatikanDuaLangkah extends Command
             return self::FAILURE;
         }
 
-        $pengguna->forceFill(['dua_langkah_rahasia' => null, 'dua_langkah_terakhir' => null])->save();
+        $pengguna->forceFill([
+            'dua_langkah_rahasia' => null,
+            'dua_langkah_terakhir' => null,
+            'dua_langkah_cadangan' => null,
+        ])->save();
 
         $this->info('Kode dari HP '.$pengguna->identitas.' sudah dimatikan. Masuk lagi untuk memindai QR baru.');
 
