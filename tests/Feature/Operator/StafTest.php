@@ -112,6 +112,39 @@ class StafTest extends TestCase
         $this->assertSame('hkrt48217', $guru->fresh()->identitas);
     }
 
+    public function test_operator_tidak_bisa_mematikan_akunnya_sendiri(): void
+    {
+        $this->actingAs($this->operator)->get("/operator/staf/{$this->operator->id}")->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('sendiri', true)
+        );
+
+        $this->actingAs($this->operator)->put("/operator/staf/{$this->operator->id}", [
+            'nama' => 'Operator Baru',
+            'identitas' => 'operator',
+            'aktif' => false,
+        ])->assertSessionHas('berhasil');
+
+        $this->assertTrue($this->operator->fresh()->aktif);
+        $this->assertSame('Operator Baru', $this->operator->fresh()->nama);
+    }
+
+    public function test_operator_tetap_bisa_mematikan_akun_operator_lain(): void
+    {
+        $lain = $this->buatAkun(Peran::Operator, 'oplain');
+
+        $this->actingAs($this->operator)->get("/operator/staf/{$lain->id}")->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('sendiri', false)
+        );
+
+        $this->actingAs($this->operator)->put("/operator/staf/{$lain->id}", [
+            'nama' => $lain->nama,
+            'identitas' => 'oplain',
+            'aktif' => false,
+        ])->assertSessionHas('berhasil');
+
+        $this->assertFalse($lain->fresh()->aktif);
+    }
+
     public function test_daftar_akun_menghitung_paket_buatan_guru(): void
     {
         $this->guru('Budi Santoso', 'hkrt48217', 'sandibudi');

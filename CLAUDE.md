@@ -1677,7 +1677,11 @@ Hal lain yang gampang rusak:
 1. ~~Hak guru tidak dibatasi tahun ajaran.~~ Tertutup 3 Oktober 2026, karena
    hak guru sekarang hanya atas paket buatannya sendiri.
 2. Operator bisa mereset kata sandi operator lain di sekolah yang sama, dan
-   mematikan akunnya, termasuk akunnya sendiri.
+   mematikan akunnya. Akunnya sendiri tidak lagi sejak 13 Oktober 2026:
+   sakelar Akun masih aktif tidak digambar di rinci akun sendiri (prop
+   `sendiri`), dan `StafController::update` membuang `aktif` lewat
+   `excludeIf`. Menyalakan dan mematikan operator lewat superadmin. Tesnya
+   di `StafTest`.
 3. Halaman `/masuk` menampilkan daftar semua sekolah pelanggan.
 4. ~~Superadmin belum memakai verifikasi dua langkah.~~ Tertutup 13 Oktober
    2026, lihat bagian kode dari HP di akhir berkas.

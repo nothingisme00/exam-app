@@ -58,6 +58,7 @@ class StafController extends Controller
                 'sebutan' => $staf->peran->label(),
                 'aktif' => $staf->aktif,
             ],
+            'sendiri' => $staf->is($request->user()),
         ]);
     }
 
@@ -97,7 +98,10 @@ class StafController extends Controller
             // Username guru dibuat sistem, jadi operator tidak bisa
             // menggantinya dengan namanya.
             'identitas' => [Rule::excludeIf($staf->peran === Peran::Guru), 'required', ...$this->aturanIdentitas($request, $staf)],
-            'aktif' => ['required', 'boolean'],
+            // Operator tidak boleh mematikan akunnya sendiri, keputusan pemilik
+            // produk 13 Oktober 2026. Begitu tersimpan ia langsung dikeluarkan
+            // AkunMasihAktif dan hanya superadmin yang bisa menyalakannya lagi.
+            'aktif' => [Rule::excludeIf($staf->is($request->user())), 'required', 'boolean'],
         ], $this->pesan(), $this->sebutan());
 
         $staf->update($isian);

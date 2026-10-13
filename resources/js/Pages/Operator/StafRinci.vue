@@ -7,6 +7,7 @@ import { tanya } from '../../tanya.js'
 
 const props = defineProps({
     staf: { type: Object, required: true },
+    sendiri: { type: Boolean, default: false },
 })
 
 const guru = props.staf.peran === 'guru'
@@ -87,7 +88,7 @@ async function sandiGuruBaru() {
                 >
             </Isian>
 
-            <label class="flex min-h-11 cursor-pointer items-center gap-3">
+            <label v-if="! sendiri" class="flex min-h-11 cursor-pointer items-center gap-3">
                 <input v-model="akun.aktif" type="checkbox" role="switch" class="sakelar">
                 <span class="text-base">Akun masih aktif</span>
             </label>
