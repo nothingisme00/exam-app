@@ -22,6 +22,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectGuestsTo('/masuk');
         $middleware->redirectUsersTo('/');
+        // Cloudflare Tunnel untuk beta di laptop meneruskan dari 127.0.0.1. Di
+        // VPS Nginx memanggil PHP-FPM langsung, jadi baris ini tidak berpengaruh.
+        $middleware->trustProxies(at: '127.0.0.1');
         $middleware->append(TajukKeamanan::class);
         // AuthenticateSession mengeluarkan sesi dan cookie ingat saya yang
         // membawa kata sandi lama, begitu kata sandinya diganti siapapun.

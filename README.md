@@ -177,6 +177,41 @@ lewat migrasi `username_untuk_akun_lama`, karena dulu ia masuk dengan NISN.
 Kata sandinya tetap. Username yang berlaku ada di kartu ujiannya, menu Siswa di
 layar operator.
 
+## Beta lewat internet tanpa domain
+
+Laptop ini jadi server, dan Cloudflare Tunnel gratis memberi alamat HTTPS
+sementara seperti `https://kata-acak.trycloudflare.com`. Tanpa akun dan tanpa
+domain. HTTPS wajib, karena tanpa itu browser tidak menyalakan service worker
+dan memuat ulang ujian saat jaringan mati tidak ikut teruji.
+
+Datanya di database terpisah `ujian_beta` dan setelannya di `.env.production`
+(tidak masuk git), jadi data dev tidak tersentuh. Mode debug dan devtools
+Inertia mati di sana.
+
+**Sekali saja.** `cloudflared` dan database `ujian_beta` sudah dipasang 13
+Oktober 2026. Yang tersisa membuat superadmin:
+
+```powershell
+$env:APP_ENV='production'; C:\php84\php.exe artisan ujian:buat-superadmin
+```
+
+Lalu masuk sebagai superadmin dan buat sekolah beserta operatornya.
+
+**Menyalakan.** Klik dua kali `beta.bat`. Di jendela Tunnel cari alamat
+berakhiran `.trycloudflare.com`, itu yang dibagikan. Mematikan tetap lewat
+`matikan.bat`.
+
+Batasannya:
+
+1. `artisan serve` di Windows melayani satu permintaan sekaligus. Cukup untuk
+   satu kelas sekitar 40 siswa. Selama impor siswa berjalan, yang lain
+   menunggu. Uji 500 serentak tetap butuh VPS.
+2. Laptop wajib menyala, tidak tidur, dan tersambung internet.
+3. Alamatnya berganti tiap `beta.bat` dijalankan ulang, jadi link pengawas dan
+   alamat masuk dibagikan ulang.
+4. Jangan menyalakan `jalankan.bat` bersamaan. `npm run dev` membuat
+   `public/hot` lagi dan HP orang lain mendapat layar putih.
+
 ## Memasang di server
 
 Keputusan 30 September 2026, alasannya ada di PRD bagian 5.2 dan 5.3.
