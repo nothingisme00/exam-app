@@ -906,7 +906,9 @@ ini, karena hari yang terlewat tidak perlu ikut dibayar.
 
 Kolom `sekolah.berlangganan_sampai` tetap dipakai sebagai tanggal berlaku
 yang sesungguhnya, karena middleware `langganan` membacanya di setiap
-permintaan dan tidak boleh menghitung ulang riwayat tiap kali.
+permintaan dan tidak boleh menghitung ulang riwayat tiap kali. Sejak 13
+Oktober 2026 kolom itu hanya ditulis `PerpanjangLangganan`, lihat bagian
+langganan superadmin di akhir berkas.
 
 **Batas paket tidak pernah memblokir.** Sekolah yang melewati batas siswanya
 hanya ditandai di layar superadmin. Memblokir penambahan siswa di tengah
@@ -941,9 +943,9 @@ mengembalikannya ke layar superadmin. Soal dari paket yang masih disegel
 dibuang dari berkas lewat `SegelPaket::tersegel`, karena operator pun tidak
 boleh membacanya.
 
-**Pembayarannya sendiri masih di luar aplikasi.** Yang dicatat baru tanggal,
-harga, cara bayar, dan catatan bebas. Belum ada sambungan ke penyedia
-pembayaran maupun tagihan otomatis, dan itu keputusan sadar.
+**Sejak 13 Oktober 2026 sekolah membayar sendiri lewat payment gateway,**
+lihat bagian langganan dibayar lewat payment gateway di akhir berkas.
+Pencatatan tangan di sini tetap ada untuk sekolah yang transfer biasa.
 
 ## Jangan menyimpan objek di cache
 
@@ -1136,7 +1138,8 @@ Yang **tetap** ditulis sebagai kalimat: pesan salah, akibat yang tidak bisa
 dibatalkan (hitung ulang nilai, buka kembali), keadaan (isi disegel, jawaban
 mentah sudah dibuang), siapa yang harus bertindak (Operator belum memasukkan
 ...), aturan berkas Excel (Isi mulai baris 9), dan perintah untuk pengawas di
-hari ujian. Layar siswa dan superadmin tidak ikut aturan ini.
+hari ujian. Layar siswa tidak ikut aturan ini. Layar superadmin ikut sejak
+13 Oktober 2026, atas permintaan pemilik produk.
 
 Empat hal di layar menulis soal yang gampang rusak kalau dirombak:
 
@@ -1676,7 +1679,8 @@ Hal lain yang gampang rusak:
 2. Operator bisa mereset kata sandi operator lain di sekolah yang sama, dan
    mematikan akunnya, termasuk akunnya sendiri.
 3. Halaman `/masuk` menampilkan daftar semua sekolah pelanggan.
-4. Superadmin belum memakai verifikasi dua langkah.
+4. ~~Superadmin belum memakai verifikasi dua langkah.~~ Tertutup 13 Oktober
+   2026, lihat bagian kode dari HP di akhir berkas.
 5. Kalau kelak memakai Cloudflare di depan VPS, wajib menyetel trusted proxies
    untuk alamat Cloudflare. Tanpa itu jeda masuk menghitung semua orang sebagai
    satu IP. Sejak 13 Oktober 2026 `bootstrap/app.php` hanya mempercayai
@@ -3765,3 +3769,184 @@ Hal yang gampang rusak:
 
 Tesnya `test_kartu_ujian_berkop_tanpa_alamat_masuk` di
 `tests/Feature/Operator/SiswaKartuTest.php`.
+
+## Perubahan 13 Oktober 2026: pesan salah berbahasa Indonesia
+
+Pemilik produk melihat layar masuk menulis "validation.required". Aplikasi
+memakai `APP_LOCALE=id`, tetapi folder `lang/` tidak pernah dibuat, jadi
+setiap aturan isian tanpa pesan khusus menampilkan kodenya mentah di semua
+layar. Halaman galat juga masih bawaan Laravel berbahasa Inggris. Tidak ada
+migrasi.
+
+1. **Satu kalimat pendek: isiannya dan batasnya,** misalnya "Username wajib
+   diisi." atau "Nama maksimal 100 huruf.", sama dengan
+   `BatasAkun::PESAN_USERNAME`. Tanpa saran seperti "Muat ulang halaman lalu
+   coba lagi", tanpa contoh, tanpa "hubungi operator". Versi pertama di hari
+   yang sama memakai kalimat kedua berisi saran, dan pemilik produk menilainya
+   terlalu panjang dan terasa buatan AI. Halaman galat ikut aturan ini,
+   misalnya "Halaman tidak ditemukan."
+2. **`lang/id/validation.php` berisi pesan semua aturan yang dipakai,** dan
+   nama kolom di
+   `attributes` ditulis seperti label layarnya (`nomor_induk` jadi NISN).
+   Kolom yang tidak terdaftar ditulis Laravel dengan garis bawah jadi spasi.
+   Aturan baru yang belum ada di berkas itu wajib ditambahkan, dan
+   `PesanSalahTest` ikut diberi barisnya. `lang/id/pagination.php` untuk
+   tombol halaman di Jejak superadmin.
+3. **Halaman galat di `resources/views/errors`.** `4xx` dan `5xx` menulis
+   pesannya, `halaman` bentuknya. Berkas per kode (403, 404, 419, 429, 500,
+   503, dan seterusnya) wajib ada walaupun hanya `@include`, karena tampilan
+   bawaan Laravel per kode menang atas cadangan `4xx`.
+4. **Pesan asli galat tidak pernah ditampilkan, kecuali 409.** Pesan 404
+   bawaan menyebut nama model, dan pesan 5xx bisa berisi rincian dalam. 409
+   satu satunya yang ditulis aplikasi sendiri (Belum ada tahun ajaran).
+5. **419 kembali ke halaman sebelumnya dengan `pesan` kuning** lewat
+   `respond` di `bootstrap/app.php`, kecuali alamat `api/*` dan JSON yang
+   tetap 419 supaya mesin ujian tidak berubah.
+
+Tesnya di `tests/Feature/PesanSalahTest.php`.
+
+## Perubahan 13 Oktober 2026: langganan dibayar lewat payment gateway
+
+Pemilik produk ingin menjual aplikasi dengan langganan dan belum paham cara
+kerjanya, jadi dijelaskan dulu dengan perumpamaan mesin tiket parkir. Ia
+memilih: sekolah bayar **per semester**, diperpanjang **otomatis** begitu
+lunas, mendaftar ke gateway **perorangan dengan KTP**, dan **biaya admin
+ditanggung sekolah**. Ini membatalkan "pembayaran di luar aplikasi, keputusan
+sadar" di bagian layar superadmin. PRD bagian 3 sudah diperbarui. Migrasinya
+`2026_10_13_000200_tambah_referensi_bayar_ke_langganan`.
+
+Alurnya: operator membuka bagian Langganan di menu Pengaturan
+(`Komponen/AturLangganan.vue`), memilih cara bayar dan surel bukti, lalu
+dialihkan lewat `Inertia::location` ke halaman bayar Tripay. Tripay memanggil
+`POST /bayar/kabar`, dan kabar lunas dicatat lewat
+`PerpanjangLangganan::tambah` tanpa pencatat. Kalau kabar itu tidak pernah
+tiba, superadmin masih bisa mencatatnya dengan tangan.
+
+**Yang belum dikerjakan pemilik produk,** dan tanpa ini tombol Bayar mati:
+
+1. Mendaftar Tripay sebagai perorangan, dan memastikan syarat serta tarifnya.
+   Saat diputuskan, pencarian belum menemukan sumber resmi soal itu.
+2. Menyetel biaya kanal dibebankan ke pelanggan di dasbor Tripay.
+3. Mengisi `TRIPAY_*` di `.env` (lihat `.env.example`). Alamat callback
+   tidak perlu diisi di dasbor, karena dikirim `callback_url` di tiap tagihan.
+4. Membuat paket 6 bulan di menu Paket superadmin dan memasangnya di tiap
+   sekolah lewat Paket sekolah ini di tab Langganan rincian sekolah.
+5. Mencoba sekali di mode uji (sandbox) lewat alamat beta Cloudflare Tunnel.
+   Belum pernah dicoba ke Tripay sungguhan. Tesnya memakai `Http::fake`.
+
+Hal yang gampang rusak:
+
+1. **Satu satunya kelas yang mengenal gateway adalah
+   `App\Support\PembayaranGateway`.** Ganti gateway berarti ganti kelas ini
+   saja. Daftar kanal `METODE` ditulis tetap dan wajib dicocokkan dengan kanal
+   yang menyala di dasbor merchant.
+2. **`POST /operator/langganan/bayar` sengaja di luar middleware `langganan`,**
+   karena sekolah yang masanya habis justru yang paling perlu membayar.
+   Tetap di dalam `perawatan` dan `peran:operator`. Ada tesnya.
+3. **`/bayar/kabar` tanpa akun dan tanpa CSRF** (`preventRequestForgery` di
+   `bootstrap/app.php`). Pengamannya hanya `kabarSah`, HMAC-SHA256 isi mentah
+   dengan private key, dibandingkan lewat `hash_equals`. Jangan dilonggarkan.
+4. **Tidak ada tabel tagihan.** Nomor sekolah dan paket ikut di `merchant_ref`
+   (`L-{sekolah}-{paket}-{acak}`) yang kembali di kabar bertanda tangan.
+5. **Kabar ganda ditahan indeks unik `langganan.referensi_bayar`,** bukan
+   dengan memeriksa lebih dulu. Pelanggarannya ditangkap dan tetap dibalas
+   berhasil, supaya Tripay berhenti mengulang. Kabar yang bukan lunas juga
+   dibalas berhasil.
+6. **Harga yang dicatat adalah harga paket saat kabar tiba,** bukan
+   `amount_received`. Ditandai `ponytail:` di controllernya.
+7. **Pengingat di beranda operator** muncul kalau sisa hari kurang dari atau
+   sama dengan `ambang_peringatan_hari` superadmin. Angkanya dari
+   `PerpanjangLangganan::ringkasan`, dipakai juga kartu Langganan.
+8. **Tombol Bayar mati tanpa paket aktif berharga, atau tanpa kunci di
+   `.env`.** Kartunya lalu menulis Hubungi pengelola aplikasi.
+9. Kuitansi PDF sengaja belum dibuat, karena Tripay mengirim bukti bayar ke
+   surel yang diisi operator.
+10. **`PerpanjangLangganan::tambah` membaca ulang sekolah dengan
+    `lockForUpdate` di dalam transaksi.** Dulu tanggal mulai dihitung dari
+    model yang dikirim pemanggil, jadi dua pembayaran yang tiba bersamaan
+    menyambung dari tanggal lama yang sama dan satu semester hilang. Tes
+    berurutan di `BayarLanggananTest` tidak bisa membuktikan balapan ini.
+11. **Masa uji coba lewat `LANGGANAN_TANPA_BATAS=true`** (`app.langganan_tanpa_batas`),
+    permintaan pemilik produk di hari yang sama. Menyala di `.env` laptop dan
+    `.env.production` beta. Yang dilewati hanya middleware `langganan`, jadi
+    pembayaran, pengingat, dan lencana Sudah habis tetap tampil. `deploy/pasang.sh`
+    menolak memasang kalau sakelarnya menyala.
+
+Diperiksa lewat browse di 1366 dan 360 piksel dengan kunci dan paket sementara
+yang sudah dihapus lagi. Tesnya di `tests/Feature/Operator/BayarLanggananTest.php`.
+
+## Perubahan 13 Oktober 2026: langganan superadmin dirapikan, dan kode dari HP
+
+Pemilik produk minta layar langganan superadmin diperiksa supaya mudah dipakai,
+jelas tanpa kalimat panjang, alurnya benar, dan aman. Ia memutuskan sekolah
+baru wajib diberi tanggal berakhir, dan superadmin memakai kode dari Google
+Authenticator. PRD bagian 3 dan 12 sudah diperbarui. Migrasinya
+`2026_10_13_000300_tambah_dua_langkah_ke_pengguna`.
+
+**Tanggal berlaku hanya berubah lewat riwayat, satu pintu
+`PerpanjangLangganan`:** `tambah` (bayar), `awal` (masa awal sekolah baru,
+gratis), `batalkan`. Hal yang gampang rusak:
+
+1. **Formulir Keterangan rincian sekolah tidak boleh membawa
+   `berlangganan_sampai`.** Dulu membawanya, dan formulir yang terbuka sebelum
+   kabar Tripay tiba menimpa perpanjangannya waktu disimpan. Validasi
+   `SekolahController::update` juga tidak menerimanya. Ada tesnya di
+   `BanyakSekolahTest`.
+2. **Sekolah baru wajib `berlangganan_sampai`** (`after_or_equal:today`, dengan
+   pesan sendiri karena pesan bawaan menulis "today"), dicatat sebagai baris
+   Masa awal seharga 0. Sekolah lama yang tanggalnya kosong tetap tanpa batas.
+3. **Batalkan hanya periode terakhir yang dicatat tangan** (`alasanTolakBatal`).
+   Urutan "terakhir" wajib sama di sana dan di `SekolahController::riwayat`
+   (`sampai` lalu `id`, turun). Sesudah dibatalkan, tanggal mundur ke
+   `max(sampai)` sisanya, atau `mulai` kurang sehari kalau tidak ada sisa, jadi
+   tidak pernah jadi tanpa batas.
+4. **Paket sekolah dipilih lewat `PUT /superadmin/sekolah/{sekolah}/paket`**,
+   tanpa mencatat periode. Tombol Bayar operator butuh paket ini.
+5. **Paket yang tidak ditawarkan tetap bisa dibayar** sekolah lamanya.
+   `PerpanjangLangganan::ringkasan` tidak membaca `aktif`. Hapus paket yang
+   pernah dipakai hanya berhenti menawarkan, dan layar Paket menulisnya jujur
+   lewat `bisa_dihapus`.
+6. **Kata sandi operator dari superadmin dibuat sistem** (`KataSandiKartu::guru`)
+   dan tampil di kartu `pesan`, tidak disimpan apa adanya.
+7. **Semua kiriman di `SekolahRinci.vue` memakai `preserveState: true`.** Tanpa
+   itu tiap Simpan memasang ulang halaman dan tab kembali ke Langganan. Hash
+   alamat sempat direncanakan dan tidak dipakai, karena `back()` membuangnya.
+8. **Pesan langganan habis di middleware dibedakan menurut peran.** Operator
+   disuruh membayar di Pengaturan dan diberi `kontak_bantuan` kalau ada, guru
+   disuruh meminta operator.
+9. **Kabar Tripay yang tanda tangannya salah dicatat `Log::warning`.**
+10. **`phpunit.xml` mengunci `LANGGANAN_TANPA_BATAS`, `TRIPAY_*`, dan
+    `SUPERADMIN_DUA_LANGKAH`.** Sakelar uji coba di `.env` laptop sempat ikut
+    terbaca tes dan membuat tes penguncian langganan gagal.
+
+**Kode dari HP superadmin (TOTP RFC 6238).** `App\Support\KodeDuaLangkah` ditulis
+sendiri dan diuji dengan contoh RFC di `tests/Unit/KodeDuaLangkahTest.php`.
+Alurnya di `DuaLangkahController`. Hal yang gampang rusak:
+
+1. **Wajib lewat middleware `dua-langkah`** di kelompok `/superadmin`.
+   Superadmin tanpa kode diarahkan ke `/superadmin/dua-langkah`, yang berada di
+   kelompok terpisah tanpa middleware itu. Selama belum dinyalakan, kata sandi
+   saja cukup untuk masuk, jadi nyalakan begitu server dipasang.
+2. **`LoginController::store` mengeluarkan lagi superadmin yang punya kode**
+   lewat `DuaLangkahController::tunggu`. Ia belum masuk sampai `/masuk/kode`
+   cocok. Sesi menunggu berlaku 5 menit, tebakan dibatasi `throttle:5,1,kode`.
+3. **Langkah yang sudah dipakai ditolak lewat satu `update` bersyarat** di
+   `pakai`, supaya dua kiriman bersamaan dengan kode sama tidak sama sama lolos.
+4. **Rahasia disimpan cast `encrypted` dan `hidden`.** Rahasia calon menunggu
+   di sesi sampai kodenya cocok, supaya memuat ulang tidak mengganti QR.
+5. **Waktu dibaca lewat `now()`, bukan `time()`,** supaya `travel` di tes ikut.
+6. **QR digambar di browser lewat `qrcode-generator`** (npm, versi tetap), bukan
+   `bacon/bacon-qr-code`, karena Composer tidak ada di laptop ini. Pustakanya
+   hanya masuk potongan `DuaLangkah`, sekitar 22 KB.
+7. **HP hilang:** `php artisan ujian:matikan-dua-langkah USERNAME` dari server.
+   Tidak ada kode cadangan.
+8. `config('app.superadmin_dua_langkah')` bawaannya true. Hanya `phpunit.xml`
+   yang mematikannya, dan `DuaLangkahTest` menyalakannya sendiri.
+
+Diperiksa lewat browse di 1366 dan 360 piksel di server kedua berpekerja 4
+(porta 8011): penyiapan QR, masuk dengan kode, rincian sekolah, tab yang tetap
+sesudah Simpan, dan halaman Langganan. Akun superadmin laptop sudah dimatikan
+kodenya lagi, jadi pemilik produk memindai QR dengan HP sendiri saat masuk
+berikutnya. Tesnya di `DuaLangkahTest`, `KodeDuaLangkahTest`,
+`Superadmin/LanggananTest`, `BanyakSekolahTest`, `BatasAkunTest`, dan
+`BayarLanggananTest`.

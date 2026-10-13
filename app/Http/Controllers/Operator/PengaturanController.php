@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Operator;
 
 use App\Http\Controllers\Controller;
 use App\Models\TahunAjaran;
+use App\Support\PerpanjangLangganan;
 use App\Support\TampilanSekolah;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -35,6 +36,8 @@ class PengaturanController extends Controller
             'bawaan' => TampilanSekolah::BAWAAN,
             'pilihanWarna' => TampilanSekolah::WARNA,
             'alamatMasuk' => TampilanSekolah::alamatMasuk($sekolah),
+            'langganan' => PerpanjangLangganan::ringkasan($sekolah),
+            'surelOperator' => $request->user()->email,
         ]);
     }
 }

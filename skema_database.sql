@@ -5,6 +5,17 @@
 -- migrasi Laravel.
 --
 -- Perubahan setelah versi 1:
+-- 13 Oktober 2026, kode dari HP untuk superadmin.
+-- pengguna.dua_langkah_rahasia dan pengguna.dua_langkah_terakhir ditambah.
+-- Kata sandi superadmin saja terlalu tipis untuk akun yang bisa memperpanjang
+-- semua sekolah. Definisinya di migrasi 2026_10_13_000300.
+--
+-- 13 Oktober 2026, langganan dibayar lewat payment gateway.
+-- langganan.referensi_bayar ditambah, unik dan boleh kosong. Gateway bisa
+-- mengirim kabar lunas yang sama berkali kali, dan indeks unik menjamin satu
+-- pembayaran hanya memperpanjang sekali. Kosong untuk periode yang dicatat
+-- tangan. Definisinya di migrasi 2026_10_13_000200.
+--
 -- 5 Oktober 2026, ketentuan paket per jenis ujian.
 -- periode_setoran.jumlah_soal_min berganti nama jadi jumlah_soal_ditulis dan
 -- boleh kosong, lalu jumlah_soal_dikerjakan dan durasi_menit ditambah di
@@ -124,6 +135,8 @@ CREATE TABLE pengguna (
     email               varchar(150),
     aktif               boolean NOT NULL DEFAULT true,
     remember_token      varchar(100),
+    dua_langkah_rahasia text,           -- kunci kode dari HP superadmin, dikunci kunci aplikasi
+    dua_langkah_terakhir bigint,        -- langkah waktu kode terakhir, supaya kode tidak dipakai dua kali
     terakhir_masuk_pada timestamptz,
     created_at          timestamptz NOT NULL DEFAULT now(),
     updated_at          timestamptz NOT NULL DEFAULT now(),
@@ -476,7 +489,8 @@ CREATE TABLE langganan (
     dibayar_pada date,
     cara_bayar   varchar(40),
     catatan      text,
-    dicatat_oleh bigint REFERENCES pengguna (id) ON DELETE SET NULL,
+    dicatat_oleh bigint REFERENCES pengguna (id) ON DELETE SET NULL, -- kosong kalau dari gateway
+    referensi_bayar varchar(60) UNIQUE,      -- nomor transaksi gateway
     created_at   timestamptz NOT NULL DEFAULT now(),
     updated_at   timestamptz NOT NULL DEFAULT now(),
     CHECK (sampai >= mulai)

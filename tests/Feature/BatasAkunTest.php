@@ -137,9 +137,13 @@ class BatasAkunTest extends TestCase
             'kata_sandi' => BatasAkun::PESAN_KATA_SANDI,
         ]);
 
+        // Kata sandi operator dari superadmin dibuat sistem sejak 13 Oktober
+        // 2026, jadi hasilnya yang dijaga masuk batas.
         $this->actingAs($pemilik)
-            ->put('/superadmin/sekolah/'.$sekolah->id.'/operator/'.$operator->id.'/kata-sandi', ['kata_sandi' => self::SANDI_PANJANG])
-            ->assertSessionHasErrors(['kata_sandi' => BatasAkun::PESAN_KATA_SANDI]);
+            ->put('/superadmin/sekolah/'.$sekolah->id.'/operator/'.$operator->id.'/kata-sandi');
+        $kataSandi = str(session('pesan'))->afterLast(': ')->value();
+        $this->assertMatchesRegularExpression('/^[a-z]+\d{2}$/', $kataSandi);
+        $this->assertTrue(strlen($kataSandi) >= 8 && strlen($kataSandi) <= 20);
 
         $this->assertFalse(Sekolah::where('nama', 'SMK Bina Karya')->exists());
         $this->assertSame(2, Pengguna::count());

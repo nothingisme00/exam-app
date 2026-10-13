@@ -40,5 +40,15 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <!-- Sakelar masa uji coba dan kunci Tripay di .env laptop tidak boleh
+             ikut terbaca, kalau tidak tes penguncian langganan lulus atau
+             gagal tergantung isi .env. -->
+        <env name="LANGGANAN_TANPA_BATAS" value="false"/>
+        <env name="TRIPAY_API_KEY" value=""/>
+        <env name="TRIPAY_PRIVATE_KEY" value=""/>
+        <env name="TRIPAY_KODE_MERCHANT" value=""/>
+        <!-- Kode dari HP superadmin dimatikan untuk tes lama yang masuk lewat
+             actingAs. Tes DuaLangkahTest menyalakannya sendiri. -->
+        <env name="SUPERADMIN_DUA_LANGKAH" value="false"/>
     </php>
 </phpunit>

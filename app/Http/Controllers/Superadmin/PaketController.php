@@ -19,10 +19,13 @@ class PaketController extends Controller
     public function index(): Response
     {
         return Inertia::render('Superadmin/Paket', [
-            'daftar' => PaketLangganan::withCount('sekolah')
+            'daftar' => PaketLangganan::withCount(['sekolah', 'langganan'])
                 ->orderBy('harga')
                 ->get()
                 ->map(fn (PaketLangganan $satu) => [
+                    // Sama dengan syarat di destroy. Yang sudah dipakai hanya
+                    // bisa berhenti ditawarkan, jadi tombolnya ikut berganti.
+                    'bisa_dihapus' => $satu->sekolah_count === 0 && $satu->langganan_count === 0,
                     'id' => $satu->id,
                     'nama' => $satu->nama,
                     'harga' => $satu->harga,
@@ -63,7 +66,7 @@ class PaketController extends Controller
 
             JejakSuperadminPencatat::catat($request, 'paket_dimatikan', "Paket {$paket->nama} dimatikan.");
 
-            return back()->with('pesan', 'Paket ini sudah pernah dipakai, jadi dimatikan saja supaya riwayatnya tetap utuh.');
+            return back()->with('berhasil', 'Paket berhenti ditawarkan.');
         }
 
         $nama = $paket->nama;

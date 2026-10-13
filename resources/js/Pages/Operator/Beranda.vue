@@ -14,6 +14,7 @@ const props = defineProps({
     ringkasan: { type: Object, required: true },
     perluTindakan: { type: Array, required: true },
     paket: { type: Array, required: true },
+    langganan: { type: Object, required: true },
 })
 
 const persenTerkumpul = computed(() =>
@@ -51,6 +52,18 @@ const keteranganTenggat = computed(() => {
             >
                 {{ kurangDataInduk }}
                 <Link href="/operator/pengaturan" class="tombol tombol-sekunder tombol-kecil">Atur data induk</Link>
+            </p>
+
+            <p
+                v-if="langganan.sisa_hari !== null && langganan.sisa_hari <= langganan.ambang_hari"
+                class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-base text-amber-900"
+            >
+                {{ langganan.sisa_hari < 0
+                    ? 'Langganan sudah habis ' + langganan.berlaku_sampai + '.'
+                    : 'Langganan berakhir ' + langganan.berlaku_sampai + '.' }}
+                <Link href="/operator/pengaturan#langganan" class="tombol tombol-sekunder tombol-kecil">
+                    {{ langganan.bisa_bayar ? 'Bayar' : 'Lihat' }}
+                </Link>
             </p>
 
             <Kosong v-if="! paket.length" judul="Belum ada paket" ikon="paket">

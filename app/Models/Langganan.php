@@ -14,7 +14,7 @@ class Langganan extends Model
 
     protected $fillable = [
         'sekolah_id', 'paket_id', 'nama_paket', 'mulai', 'sampai', 'harga',
-        'dibayar_pada', 'cara_bayar', 'catatan', 'dicatat_oleh',
+        'dibayar_pada', 'cara_bayar', 'catatan', 'dicatat_oleh', 'referensi_bayar',
     ];
 
     protected function casts(): array

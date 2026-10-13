@@ -2,7 +2,9 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\Peran;
 use App\Models\Pengguna;
+use App\Support\Pengaturan;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -23,15 +25,18 @@ class LanggananSekolah
         $sekolah = $pengguna->sekolah;
 
         if ($sekolah === null
+            || config('app.langganan_tanpa_batas')
             || $sekolah->langgananBerlaku()
             || $request->isMethodSafe()) {
             return $next($request);
         }
 
-        return back()->with(
-            'pesan',
-            'Masa berlangganan sekolah ini sudah habis, jadi data belum bisa diubah. '
-            .'Hubungi pengelola aplikasi untuk memperpanjang.',
-        );
+        $kontak = Pengaturan::ambil('kontak_bantuan');
+
+        return back()->with('pesan', 'Masa berlangganan sudah habis, jadi data belum bisa diubah. '.(
+            $pengguna->peran === Peran::Operator
+                ? 'Bayar lewat menu Pengaturan'.($kontak !== '' ? ", atau hubungi {$kontak}." : '.')
+                : 'Minta operator sekolah memperpanjangnya.'
+        ));
     }
 }

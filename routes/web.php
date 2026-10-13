@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\PengawasController;
 use App\Http\Controllers\Api\UjianController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DuaLangkahController;
 use App\Http\Controllers\Guru\AkunController;
 use App\Http\Controllers\Guru\BankSoalController;
 use App\Http\Controllers\Guru\HasilController;
@@ -13,6 +14,7 @@ use App\Http\Controllers\Operator\ImporGuruController;
 use App\Http\Controllers\Operator\ImporSiswaController;
 use App\Http\Controllers\Operator\KartuController;
 use App\Http\Controllers\Operator\KelasController;
+use App\Http\Controllers\Operator\LanggananController as OperatorLanggananController;
 use App\Http\Controllers\Operator\MapelController;
 use App\Http\Controllers\Operator\PaketUjianController as OperatorPaketController;
 use App\Http\Controllers\Operator\PapanSetoranController;
@@ -40,6 +42,16 @@ Route::get('/', [DashboardController::class, 'index'])->name('mula');
 Route::middleware('guest')->group(function () {
     Route::get('masuk', [LoginController::class, 'create'])->name('masuk');
     Route::post('masuk', [LoginController::class, 'store']);
+    // Kode dari HP superadmin. Lima tebakan semenit, dan sesi menunggunya
+    // habis dalam lima menit, jadi sejuta kemungkinan tidak bisa dicoba habis.
+    Route::get('masuk/kode', [DuaLangkahController::class, 'minta']);
+    Route::post('masuk/kode', [DuaLangkahController::class, 'masuk'])->middleware('throttle:5,1,kode');
+});
+
+// Di luar middleware dua-langkah, karena di sinilah kodenya dinyalakan.
+Route::middleware(['auth', 'peran:superadmin'])->prefix('superadmin')->group(function () {
+    Route::get('dua-langkah', [DuaLangkahController::class, 'siapkan']);
+    Route::post('dua-langkah', [DuaLangkahController::class, 'nyalakan'])->middleware('throttle:5,1,kode');
 });
 
 Route::middleware('auth')->group(function () {
@@ -79,7 +91,7 @@ Route::middleware('auth')->prefix('pengawas')->group(function () {
 
 // Superadmin adalah pemilik sistem, bukan warga sekolah manapun. Dia tidak
 // punya satupun alamat yang menyentuh soal, jawaban, atau nilai.
-Route::middleware(['auth', 'peran:superadmin'])->prefix('superadmin')->group(function () {
+Route::middleware(['auth', 'peran:superadmin', 'dua-langkah'])->prefix('superadmin')->group(function () {
     Route::get('/', [DashboardController::class, 'superadmin'])->name('superadmin.beranda');
 
     Route::get('paket', [PaketController::class, 'index']);
@@ -100,11 +112,21 @@ Route::middleware(['auth', 'peran:superadmin'])->prefix('superadmin')->group(fun
     Route::put('sekolah/{sekolah}/arsip', [SekolahController::class, 'arsip']);
     Route::delete('sekolah/{sekolah}', [SekolahController::class, 'destroy']);
     Route::post('sekolah/{sekolah}/langganan', [LanggananController::class, 'store']);
+    Route::put('sekolah/{sekolah}/paket', [SekolahController::class, 'paket']);
     Route::delete('sekolah/{sekolah}/langganan/{langganan}', [LanggananController::class, 'destroy']);
     Route::post('sekolah/{sekolah}/operator', [SekolahController::class, 'operatorBaru']);
     Route::put('sekolah/{sekolah}/operator/{operator}/kata-sandi', [SekolahController::class, 'kataSandiOperator']);
     Route::put('sekolah/{sekolah}/operator/{operator}/aktif', [SekolahController::class, 'matikanOperator']);
 });
+
+// Membayar langganan sengaja tanpa middleware langganan, karena sekolah yang
+// masanya sudah habis justru yang paling perlu membayar.
+Route::post('operator/langganan/bayar', [OperatorLanggananController::class, 'bayar'])
+    ->middleware(['auth', 'peran:operator', 'perawatan', 'throttle:10,1,bayar']);
+
+// Kabar lunas dari payment gateway. Tanpa akun, dan dikecualikan dari CSRF di
+// bootstrap/app.php. Pengamannya tanda tangan di PembayaranGateway::kabarSah.
+Route::post('bayar/kabar', [OperatorLanggananController::class, 'kabar']);
 
 Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix('operator')->group(function () {
     Route::get('/', [DashboardController::class, 'operator'])->name('operator.beranda');

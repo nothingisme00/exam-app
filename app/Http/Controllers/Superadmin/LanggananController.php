@@ -40,7 +40,29 @@ class LanggananController extends Controller
         return Inertia::render('Superadmin/Langganan', [
             'jatuhTempo' => $sekolah,
             'pemasukan' => $this->pemasukan(),
+            'terbaru' => $this->terbaru(),
         ]);
+    }
+
+    // Supaya pemilik tahu sekolah mana yang barusan membayar lewat Tripay,
+    // bukan hanya jumlah per bulannya.
+    private function terbaru(): array
+    {
+        return Langganan::query()
+            ->whereNotNull('dibayar_pada')
+            ->with('sekolah:id,nama')
+            ->orderByDesc('dibayar_pada')->orderByDesc('id')
+            ->limit(10)
+            ->get()
+            ->map(fn (Langganan $satu) => [
+                'id' => $satu->id,
+                'sekolah' => $satu->sekolah?->nama,
+                'harga' => $satu->harga,
+                'dibayar_pada' => $satu->dibayar_pada->translatedFormat('j M Y'),
+                'cara_bayar' => $satu->cara_bayar,
+                'tripay' => $satu->referensi_bayar !== null,
+            ])
+            ->all();
     }
 
     public function store(Request $request, Sekolah $sekolah): RedirectResponse
@@ -76,16 +98,17 @@ class LanggananController extends Controller
     }
 
     // Periode yang salah ketik harus bisa dibatalkan, kalau tidak satu salah
-    // klik akan menempel selamanya di riwayat pembayaran.
+    // klik akan menempel selamanya di riwayat pembayaran. Aturannya di
+    // PerpanjangLangganan.
     public function destroy(Request $request, Sekolah $sekolah, Langganan $langganan): RedirectResponse
     {
         abort_unless($langganan->sekolah_id === $sekolah->id, 404);
 
-        $langganan->delete();
+        if ($alasan = PerpanjangLangganan::alasanTolakBatal($langganan)) {
+            return back()->with('pesan', $alasan);
+        }
 
-        $sekolah->update([
-            'berlangganan_sampai' => $sekolah->langganan()->max('sampai'),
-        ]);
+        PerpanjangLangganan::batalkan($langganan);
 
         JejakSuperadminPencatat::catat(
             $request,

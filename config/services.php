@@ -28,6 +28,16 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // Pembayaran langganan sekolah, lihat App\Support\PembayaranGateway.
+    // Alamat mode uji https://tripay.co.id/api-sandbox, sungguhan
+    // https://tripay.co.id/api.
+    'tripay' => [
+        'alamat' => env('TRIPAY_ALAMAT', 'https://tripay.co.id/api-sandbox'),
+        'api_key' => env('TRIPAY_API_KEY'),
+        'private_key' => env('TRIPAY_PRIVATE_KEY'),
+        'kode_merchant' => env('TRIPAY_KODE_MERCHANT'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

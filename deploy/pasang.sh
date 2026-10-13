@@ -22,6 +22,9 @@ tolak() {
 grep -qx 'APP_ENV=production' .env || tolak "APP_ENV di .env harus production. Perbaiki dulu .env."
 grep -qx 'APP_DEBUG=false' .env || tolak "APP_DEBUG di .env harus false. Perbaiki dulu .env."
 grep -qx 'SESSION_SECURE_COOKIE=true' .env || tolak "SESSION_SECURE_COOKIE di .env harus true. Perbaiki dulu .env."
+# Sakelar masa uji coba pembayaran. Menyala di server berarti langganan yang
+# habis tidak pernah mengunci siapapun.
+! grep -qx 'LANGGANAN_TANPA_BATAS=true' .env || tolak "LANGGANAN_TANPA_BATAS di .env harus dihapus atau false. Perbaiki dulu .env."
 
 # Pada pemasangan pertama tabelnya belum ada.
 if [ "${1:-}" != "--paksa" ] && [ "$(psql -d ujian -tAc "SELECT to_regclass('sesi_ujian') IS NOT NULL")" = "t" ]; then

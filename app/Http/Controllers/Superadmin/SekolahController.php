@@ -12,8 +12,10 @@ use App\Support\BatasAkun;
 use App\Support\DaftarSekolah;
 use App\Support\HapusSekolah;
 use App\Support\JejakSuperadminPencatat;
+use App\Support\KataSandiKartu;
 use App\Support\PemakaianSekolah;
 use App\Support\Pengaturan;
+use App\Support\PerpanjangLangganan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +33,8 @@ class SekolahController extends Controller
     {
         return Inertia::render('Superadmin/Sekolah', [
             'daftar' => DaftarSekolah::ringkas(),
+            'paket' => PaketLangganan::where('aktif', true)->orderBy('harga')->get(['id', 'nama', 'harga', 'lama_bulan']),
+            'hariIni' => now()->toDateString(),
         ]);
     }
 
@@ -40,25 +44,36 @@ class SekolahController extends Controller
             'nama' => ['required', 'string', 'max:150'],
             'npsn' => ['nullable', 'string', 'max:20'],
             'alamat' => ['nullable', 'string'],
-            'berlangganan_sampai' => ['nullable', 'date'],
+            // Wajib sejak 13 Oktober 2026, keputusan pemilik produk. Kosong
+            // dulu berarti tanpa batas, jadi sekolah baru tidak pernah perlu membayar.
+            'berlangganan_sampai' => ['required', 'date', 'after_or_equal:today'],
+            'paket_id' => ['nullable', 'integer', 'exists:paket_langganan,id'],
             'operator_nama' => ['required', 'string', 'max:150'],
             'operator_identitas' => ['required', ...BatasAkun::username()],
             'operator_kata_sandi' => ['required', ...BatasAkun::kataSandi()],
-        ], BatasAkun::pesan('operator_identitas', 'operator_kata_sandi'), [
+        ], [
+            ...BatasAkun::pesan('operator_identitas', 'operator_kata_sandi'),
+            // Pesan bawaannya menulis "sebelum today".
+            'berlangganan_sampai.after_or_equal' => 'Berlaku sampai tidak boleh sebelum hari ini.',
+        ], [
             'nama' => 'nama sekolah',
             'operator_nama' => 'nama operator',
             'operator_identitas' => 'nama pengguna operator',
             'operator_kata_sandi' => 'kata sandi operator',
+            'berlangganan_sampai' => 'berlaku sampai',
+            'paket_id' => 'paket',
         ]);
 
-        $sekolah = DB::transaction(function () use ($isian) {
+        $sekolah = DB::transaction(function () use ($isian, $request) {
             $sekolah = Sekolah::create([
                 'nama' => $isian['nama'],
                 'npsn' => $isian['npsn'] ?? null,
                 'alamat' => $isian['alamat'] ?? null,
-                'berlangganan_sampai' => $isian['berlangganan_sampai'] ?? null,
+                'paket_id' => $isian['paket_id'] ?? null,
                 'aktif' => true,
             ]);
+
+            PerpanjangLangganan::awal($sekolah, $isian['berlangganan_sampai'], $request->user());
 
             Pengguna::create([
                 'sekolah_id' => $sekolah->id,
@@ -88,29 +103,43 @@ class SekolahController extends Controller
                 'kode' => $sekolah->kode,
                 'aktif' => $sekolah->aktif,
                 'paket_id' => $sekolah->paket_id,
-                'berlangganan_sampai' => $sekolah->berlangganan_sampai?->toDateString(),
-                'berlaku_terbaca' => $sekolah->berlangganan_sampai?->translatedFormat('j F Y'),
                 'catatan_langganan' => $sekolah->catatan_langganan,
                 'diarsipkan' => $sekolah->diarsipkan_pada !== null,
             ],
+            // Lencana dan kalimat yang sama persis dengan Beranda.
+            'keadaan' => DaftarSekolah::satu($sekolah),
             'operator' => $this->operator($sekolah),
             'riwayat' => $this->riwayat($sekolah),
             'pemakaian' => PemakaianSekolah::untuk($sekolah),
+            // Paket yang ditawarkan, ditambah paket sekolah ini walaupun sudah
+            // tidak ditawarkan, supaya pilihannya tidak tampak kosong.
             'paket' => PaketLangganan::where('aktif', true)
+                ->when($sekolah->paket_id, fn ($isi, $id) => $isi->orWhere('id', $id))
                 ->orderBy('harga')
-                ->get(['id', 'nama', 'harga', 'lama_bulan']),
+                ->get()
+                ->map(fn (PaketLangganan $satu) => [
+                    'id' => $satu->id,
+                    'nama' => $satu->nama,
+                    'harga' => $satu->harga,
+                    'lama_bulan' => $satu->lama_bulan,
+                    'aktif' => $satu->aktif,
+                    'sampai_baru' => PerpanjangLangganan::sampaiBerikutnya($sekolah, $satu->lama_bulan)->translatedFormat('j F Y'),
+                ]),
             'lamaBawaan' => Pengaturan::angka('lama_langganan_bawaan_bulan'),
+            'hariIni' => now()->toDateString(),
         ]);
     }
 
     // Terbaru di atas, karena yang dicari hampir selalu pembayaran terakhir.
+    // Urutannya sama dengan PerpanjangLangganan::alasanTolakBatal, jadi
+    // baris pertama satu satunya yang mungkin bisa dibatalkan.
     private function riwayat(Sekolah $sekolah): array
     {
         return $sekolah->langganan()
             ->with('pencatat')
-            ->orderByDesc('sampai')
+            ->orderByDesc('sampai')->orderByDesc('id')
             ->get()
-            ->map(fn (Langganan $satu) => [
+            ->map(fn (Langganan $satu, int $urutan) => [
                 'id' => $satu->id,
                 'nama_paket' => $satu->nama_paket,
                 'mulai' => $satu->mulai->translatedFormat('j F Y'),
@@ -120,9 +149,31 @@ class SekolahController extends Controller
                 'cara_bayar' => $satu->cara_bayar,
                 'catatan' => $satu->catatan,
                 'dicatat_oleh' => $satu->pencatat?->nama,
-                'berjalan' => $satu->sampai->endOfDay()->isFuture() && $satu->mulai->startOfDay()->isPast(),
+                'referensi' => $satu->referensi_bayar,
+                'bisa_dibatalkan' => $urutan === 0 && $satu->referensi_bayar === null,
+                'berjalan' => $satu->sampai->copy()->endOfDay()->isFuture() && $satu->mulai->copy()->startOfDay()->isPast(),
             ])
             ->all();
+    }
+
+    // Paket yang dibayar sekolah lewat tombol Bayar operator. Tidak mencatat
+    // periode apapun.
+    public function paket(Request $request, Sekolah $sekolah): RedirectResponse
+    {
+        $isian = $request->validate([
+            'paket_id' => ['nullable', 'integer', 'exists:paket_langganan,id'],
+        ], [], ['paket_id' => 'paket']);
+
+        $sekolah->update(['paket_id' => $isian['paket_id'] ?? null]);
+
+        JejakSuperadminPencatat::catat(
+            $request,
+            'paket_sekolah_diubah',
+            'Paket diganti '.($sekolah->paket?->nama ?? 'tanpa paket').'.',
+            $sekolah,
+        );
+
+        return back()->with('berhasil', 'Paket sekolah sudah disimpan.');
     }
 
     // Alamat aplikasi seperti /masuk dan /siswa selalu menang atas alamat
@@ -149,7 +200,9 @@ class SekolahController extends Controller
             'npsn' => ['nullable', 'string', 'max:20'],
             'alamat' => ['nullable', 'string'],
             'aktif' => ['required', 'boolean'],
-            'berlangganan_sampai' => ['nullable', 'date'],
+            // Tanggal berlaku sengaja tidak di sini, hanya lewat riwayat di
+            // PerpanjangLangganan. Formulir ini bisa terbuka lama, dan dulu
+            // menyimpannya menimpa perpanjangan Tripay yang masuk sesudahnya.
             'catatan_langganan' => ['nullable', 'string'],
             // Pola yang sama dengan batasan rute di routes/web.php. Kode di
             // luar pola itu tersimpan tetapi tidak pernah bisa dibuka.
@@ -200,20 +253,20 @@ class SekolahController extends Controller
     }
 
     // Operator yang lupa kata sandinya tidak punya siapapun di sekolahnya yang
-    // bisa menolong, jadi hanya lewat sini jalannya.
+    // bisa menolong, jadi hanya lewat sini jalannya. Dibuat sistem sejak 13
+    // Oktober 2026, sama dengan reset kata sandi guru di layar operator, dan
+    // tidak disimpan apa adanya. Kartu pesan bertahan sampai ditutup, supaya
+    // sempat dicatat.
     public function kataSandiOperator(Request $request, Sekolah $sekolah, Pengguna $operator): RedirectResponse
     {
         $this->pastikanOperator($sekolah, $operator);
 
-        $isian = $request->validate([
-            'kata_sandi' => ['required', ...BatasAkun::kataSandi()],
-        ], BatasAkun::pesan(null, 'kata_sandi'), ['kata_sandi' => 'kata sandi']);
-
-        $operator->forceFill(['kata_sandi' => $isian['kata_sandi']])->save();
+        $kataSandi = KataSandiKartu::guru();
+        $operator->forceFill(['kata_sandi' => $kataSandi])->save();
 
         JejakSuperadminPencatat::catat($request, 'sandi_operator_diganti', "Kata sandi {$operator->identitas} diganti.", $sekolah);
 
-        return back()->with('berhasil', 'Kata sandi operator sudah diganti.');
+        return back()->with('pesan', "Kata sandi baru {$operator->nama}: {$kataSandi}");
     }
 
     public function matikanOperator(Request $request, Sekolah $sekolah, Pengguna $operator): RedirectResponse

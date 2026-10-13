@@ -50,6 +50,10 @@ Superadmin adalah pemilik sistem, bukan warga sekolah manapun, jadi
 soal, jawaban, maupun nilai, karena pemilik aplikasi tidak boleh punya
 kemampuan mengubah nilai sekolah yang membayarnya.
 
+**Langganan dibayar sekolah sendiri lewat payment gateway,** keputusan pemilik produk 13 Oktober 2026, menggantikan keputusan awal bahwa pembayaran di luar aplikasi. Sekolah membayar per semester. Operator membuka bagian Langganan di menu Pengaturan, memilih cara bayar (VA atau QRIS), lalu membayar di halaman bayar milik gateway. Begitu lunas, langganannya bertambah satu semester tanpa dicatat tangan, menyambung dari akhir masa yang masih berjalan. Biaya admin gateway dibayar sekolah. Uangnya masuk ke saldo gateway atas nama pemilik produk sebagai perorangan, lalu ditarik ke rekening pribadinya. Gatewaynya Tripay. Superadmin tetap bisa mencatat pembayaran tangan untuk sekolah yang transfer biasa. Sebulan sebelum habis, beranda operator menampilkan pengingat. Masa yang habis tetap hanya membuat layar operator dan guru hanya baca, dan tombol Bayar justru tetap bisa ditekan.
+
+**Tanggal berlaku hanya berubah lewat riwayat langganan** (13 Oktober 2026). Sekolah baru wajib diberi tanggal berakhir saat didaftarkan, dicatat sebagai masa awal gratis, karena sekolah tanpa tanggal dulu berlaku tanpa batas dan tidak pernah perlu membayar. Superadmin memilih paket tiap sekolah tanpa mencatat pembayaran. Pembatalan hanya untuk periode terakhir yang dicatat tangan, dan pembayaran lewat Tripay tidak bisa dibatalkan. Paket yang berhenti ditawarkan tetap bisa dibayar sekolah yang sudah memakainya.
+
 Peleburan admin dan panitia menghilangkan satu hal dari bagian 7.6, yaitu
 tingkat wewenang paling atas untuk sesi yang sudah ditutup resmi. Sekarang
 tinggal dua tingkat, yaitu pengawas dan operator.
@@ -707,6 +711,7 @@ Satu kalimat mengikat seluruh rancangan keamanan: **semua keputusan yang menentu
 | Soal bocor sebelum ujian, hampir selalu oleh orang dalam | Paket terkunci tidak bisa dibaca siapapun termasuk pembuatnya sampai waktu mulai, termasuk lewat rekap nilai, analisis butir, dan koreksi esai di layar Hasil guru. Kuncinya juga tidak bisa diubah dari layar itu sebelum ujian. Setiap percobaan melihat tercatat |
 | Siswa melihat kunci di penyimpanan browser | Kunci tidak pernah dikirim ke perangkat. Urutan pilihan wajib teracak agar tidak membocorkan pola, dan nomor pilihan yang ikut terkirim juga tidak berurutan sesuai tulisan guru |
 | Satu akun dikerjakan dua orang | Token ruangan dari pengawas, satu sesi aktif per akun, percobaan masuk kedua langsung muncul di layar pengawas |
+| Kata sandi superadmin bocor, lalu dipakai memperpanjang semua sekolah gratis atau masuk sebagai operator | Superadmin wajib memakai kode 6 angka dari Google Authenticator setiap masuk, sejak 13 Oktober 2026. Kalau HP-nya hilang, kodenya hanya bisa dimatikan dari server |
 | Siswa sesi berikutnya di PC lab yang sama membaca soal dan jawaban siswa sebelumnya | Isi perangkat hanya dibuka untuk pemiliknya, dan teks soal dibuang begitu perangkat itu tidak bisa lagi melanjutkan tanpa token. Lihat bagian 9.1 |
 | Siswa memotret atau menangkap layar soal lalu menyebarkannya | Nama dan kelas siswa tercetak tipis menutupi seluruh layar pengerjaan, jadi foto yang tersebar menunjuk pemotretnya. Lihat bagian 11.2 |
 | Siswa membuka aplikasi lain di HP | Dicatat sebagai jumlah keluar halaman lalu ditampilkan di papan pantau dan rekap nilai. Tidak ada hukuman otomatis karena telepon masuk dan layar yang mati sendiri memicu kejadian yang sama |

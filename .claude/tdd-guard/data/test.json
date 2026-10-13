@@ -1,6 +1,31 @@
 {
     "testModules": [
         {
+            "moduleId": "tests/Unit/KodeDuaLangkahTest.php",
+            "tests": [
+                {
+                    "name": "test_kode_sama_dengan_contoh_rfc_6238",
+                    "fullName": "Tests\\Unit\\KodeDuaLangkahTest::test_kode_sama_dengan_contoh_rfc_6238",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_jam_hp_boleh_meleset_satu_langkah",
+                    "fullName": "Tests\\Unit\\KodeDuaLangkahTest::test_jam_hp_boleh_meleset_satu_langkah",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_kode_yang_sudah_dipakai_ditolak",
+                    "fullName": "Tests\\Unit\\KodeDuaLangkahTest::test_kode_yang_sudah_dipakai_ditolak",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_rahasia_baru_32_huruf_base32_dan_bisa_dibaca_balik",
+                    "fullName": "Tests\\Unit\\KodeDuaLangkahTest::test_rahasia_baru_32_huruf_base32_dan_bisa_dibaca_balik",
+                    "state": "passed"
+                }
+            ]
+        },
+        {
             "moduleId": "tests/Unit/TeksRumusTest.php",
             "tests": [
                 {
@@ -964,8 +989,13 @@
                     "state": "passed"
                 },
                 {
-                    "name": "test_superadmin_memperpanjang_langganan_sekolah",
-                    "fullName": "Tests\\Feature\\BanyakSekolahTest::test_superadmin_memperpanjang_langganan_sekolah",
+                    "name": "test_sekolah_baru_wajib_diberi_tanggal_berakhir",
+                    "fullName": "Tests\\Feature\\BanyakSekolahTest::test_sekolah_baru_wajib_diberi_tanggal_berakhir",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_simpan_keterangan_tidak_mengubah_tanggal_berlaku",
+                    "fullName": "Tests\\Feature\\BanyakSekolahTest::test_simpan_keterangan_tidak_mengubah_tanggal_berlaku",
                     "state": "passed"
                 },
                 {
@@ -2356,6 +2386,81 @@
             ]
         },
         {
+            "moduleId": "tests/Feature/Operator/BayarLanggananTest.php",
+            "tests": [
+                {
+                    "name": "test_bayar_membuat_tagihan_dan_membuka_halaman_bayar",
+                    "fullName": "Tests\\Feature\\Operator\\BayarLanggananTest::test_bayar_membuat_tagihan_dan_membuka_halaman_bayar",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_sekolah_yang_langganannya_habis_tetap_bisa_membayar",
+                    "fullName": "Tests\\Feature\\Operator\\BayarLanggananTest::test_sekolah_yang_langganannya_habis_tetap_bisa_membayar",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_gateway_menolak_kembali_dengan_pesan",
+                    "fullName": "Tests\\Feature\\Operator\\BayarLanggananTest::test_gateway_menolak_kembali_dengan_pesan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_tanpa_paket_tidak_bisa_membayar",
+                    "fullName": "Tests\\Feature\\Operator\\BayarLanggananTest::test_tanpa_paket_tidak_bisa_membayar",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_guru_tidak_bisa_membayar",
+                    "fullName": "Tests\\Feature\\Operator\\BayarLanggananTest::test_guru_tidak_bisa_membayar",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_kabar_lunas_memperpanjang_menyambung",
+                    "fullName": "Tests\\Feature\\Operator\\BayarLanggananTest::test_kabar_lunas_memperpanjang_menyambung",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_kabar_yang_sama_dua_kali_hanya_satu_periode",
+                    "fullName": "Tests\\Feature\\Operator\\BayarLanggananTest::test_kabar_yang_sama_dua_kali_hanya_satu_periode",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_dua_pembayaran_berbeda_menyambung_dua_semester",
+                    "fullName": "Tests\\Feature\\Operator\\BayarLanggananTest::test_dua_pembayaran_berbeda_menyambung_dua_semester",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_masa_uji_coba_langganan_habis_tidak_mengunci",
+                    "fullName": "Tests\\Feature\\Operator\\BayarLanggananTest::test_masa_uji_coba_langganan_habis_tidak_mengunci",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_tanda_tangan_salah_ditolak_dan_dicatat",
+                    "fullName": "Tests\\Feature\\Operator\\BayarLanggananTest::test_tanda_tangan_salah_ditolak_dan_dicatat",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_paket_yang_tidak_ditawarkan_tetap_bisa_dibayar_sekolah_lamanya",
+                    "fullName": "Tests\\Feature\\Operator\\BayarLanggananTest::test_paket_yang_tidak_ditawarkan_tetap_bisa_dibayar_sekolah_lamanya",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_kabar_belum_lunas_diabaikan",
+                    "fullName": "Tests\\Feature\\Operator\\BayarLanggananTest::test_kabar_belum_lunas_diabaikan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_pengaturan_dan_beranda_membawa_ringkasan_langganan",
+                    "fullName": "Tests\\Feature\\Operator\\BayarLanggananTest::test_pengaturan_dan_beranda_membawa_ringkasan_langganan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_tanpa_kunci_gateway_tombol_bayar_mati",
+                    "fullName": "Tests\\Feature\\Operator\\BayarLanggananTest::test_tanpa_kunci_gateway_tombol_bayar_mati",
+                    "state": "passed"
+                }
+            ]
+        },
+        {
             "moduleId": "tests/Feature/Operator/BerandaOperatorTest.php",
             "tests": [
                 {
@@ -3506,6 +3611,41 @@
             ]
         },
         {
+            "moduleId": "tests/Feature/PesanSalahTest.php",
+            "tests": [
+                {
+                    "name": "test_layar_masuk_kosong_menyebut_isian_yang_kurang",
+                    "fullName": "Tests\\Feature\\PesanSalahTest::test_layar_masuk_kosong_menyebut_isian_yang_kurang",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_tiap_aturan_yang_dipakai_punya_pesan_indonesia",
+                    "fullName": "Tests\\Feature\\PesanSalahTest::test_tiap_aturan_yang_dipakai_punya_pesan_indonesia",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_halaman_galat_berbahasa_indonesia_tanpa_rincian_dalam",
+                    "fullName": "Tests\\Feature\\PesanSalahTest::test_halaman_galat_berbahasa_indonesia_tanpa_rincian_dalam",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_halaman_kedaluwarsa_kembali_dengan_pesan",
+                    "fullName": "Tests\\Feature\\PesanSalahTest::test_halaman_kedaluwarsa_kembali_dengan_pesan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_galat_419_alamat_ujian_tetap_json",
+                    "fullName": "Tests\\Feature\\PesanSalahTest::test_galat_419_alamat_ujian_tetap_json",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_nama_kolom_ditulis_seperti_label_di_layar",
+                    "fullName": "Tests\\Feature\\PesanSalahTest::test_nama_kolom_ditulis_seperti_label_di_layar",
+                    "state": "passed"
+                }
+            ]
+        },
+        {
             "moduleId": "tests/Feature/RelasiModelTest.php",
             "tests": [
                 {
@@ -3646,6 +3786,51 @@
             ]
         },
         {
+            "moduleId": "tests/Feature/Superadmin/DuaLangkahTest.php",
+            "tests": [
+                {
+                    "name": "test_superadmin_tanpa_kode_wajib_menyalakannya_dulu",
+                    "fullName": "Tests\\Feature\\Superadmin\\DuaLangkahTest::test_superadmin_tanpa_kode_wajib_menyalakannya_dulu",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_rahasia_tersimpan_terkunci_di_database",
+                    "fullName": "Tests\\Feature\\Superadmin\\DuaLangkahTest::test_rahasia_tersimpan_terkunci_di_database",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_masuk_berhenti_di_kode_sampai_kodenya_benar",
+                    "fullName": "Tests\\Feature\\Superadmin\\DuaLangkahTest::test_masuk_berhenti_di_kode_sampai_kodenya_benar",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_kode_yang_sama_tidak_bisa_dipakai_dua_kali",
+                    "fullName": "Tests\\Feature\\Superadmin\\DuaLangkahTest::test_kode_yang_sama_tidak_bisa_dipakai_dua_kali",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_menunggu_kode_habis_dalam_lima_menit",
+                    "fullName": "Tests\\Feature\\Superadmin\\DuaLangkahTest::test_menunggu_kode_habis_dalam_lima_menit",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_tebakan_kode_dibatasi",
+                    "fullName": "Tests\\Feature\\Superadmin\\DuaLangkahTest::test_tebakan_kode_dibatasi",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_operator_tidak_terpengaruh",
+                    "fullName": "Tests\\Feature\\Superadmin\\DuaLangkahTest::test_operator_tidak_terpengaruh",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_perintah_mematikan_kode_kalau_hp_hilang",
+                    "fullName": "Tests\\Feature\\Superadmin\\DuaLangkahTest::test_perintah_mematikan_kode_kalau_hp_hilang",
+                    "state": "passed"
+                }
+            ]
+        },
+        {
             "moduleId": "tests/Feature/Superadmin/HapusSekolahTest.php",
             "tests": [
                 {
@@ -3721,6 +3906,36 @@
                 {
                     "name": "test_layar_langganan_hanya_memuat_yang_jatuh_tempo",
                     "fullName": "Tests\\Feature\\Superadmin\\LanggananTest::test_layar_langganan_hanya_memuat_yang_jatuh_tempo",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_hanya_periode_terakhir_yang_bisa_dibatalkan",
+                    "fullName": "Tests\\Feature\\Superadmin\\LanggananTest::test_hanya_periode_terakhir_yang_bisa_dibatalkan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_membatalkan_periode_terakhir_yang_tersisa_tidak_jadi_tanpa_batas",
+                    "fullName": "Tests\\Feature\\Superadmin\\LanggananTest::test_membatalkan_periode_terakhir_yang_tersisa_tidak_jadi_tanpa_batas",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_pembayaran_tripay_tidak_bisa_dibatalkan",
+                    "fullName": "Tests\\Feature\\Superadmin\\LanggananTest::test_pembayaran_tripay_tidak_bisa_dibatalkan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_superadmin_memilih_paket_sekolah_tanpa_mencatat_periode",
+                    "fullName": "Tests\\Feature\\Superadmin\\LanggananTest::test_superadmin_memilih_paket_sekolah_tanpa_mencatat_periode",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_pilihan_paket_menyebut_tanggal_berlaku_barunya",
+                    "fullName": "Tests\\Feature\\Superadmin\\LanggananTest::test_pilihan_paket_menyebut_tanggal_berlaku_barunya",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_pembayaran_terbaru_dan_paket_terpakai_tidak_bisa_dihapus",
+                    "fullName": "Tests\\Feature\\Superadmin\\LanggananTest::test_pembayaran_terbaru_dan_paket_terpakai_tidak_bisa_dihapus",
                     "state": "passed"
                 }
             ]

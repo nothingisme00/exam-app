@@ -6,6 +6,7 @@ use App\Models\Pengguna;
 use App\Support\BerandaOperator;
 use App\Support\DaftarSekolah;
 use App\Support\PekerjaanGuru;
+use App\Support\PerpanjangLangganan;
 use App\Support\TampilanSekolah;
 use App\Support\TanggalPenting;
 use Illuminate\Http\RedirectResponse;
@@ -47,7 +48,10 @@ class DashboardController extends Controller
     // kemajuan soalnya. Perhitungannya ada di BerandaOperator.
     public function operator(Request $request): Response
     {
-        return Inertia::render('Operator/Beranda', BerandaOperator::untuk($request->user()->sekolah_id));
+        return Inertia::render('Operator/Beranda', [
+            ...BerandaOperator::untuk($request->user()->sekolah_id),
+            'langganan' => PerpanjangLangganan::ringkasan($request->user()->sekolah),
+        ]);
     }
 
     // Daftar pekerjaan, bukan dasbor statistik. Isinya disusun PekerjaanGuru.

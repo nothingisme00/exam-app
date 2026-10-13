@@ -7,11 +7,13 @@ use App\Http\Middleware\LanggananSekolah;
 use App\Http\Middleware\ModePerawatan;
 use App\Http\Middleware\PesertaUjianAktif;
 use App\Http\Middleware\TajukKeamanan;
+use App\Http\Middleware\WajibDuaLangkah;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\AuthenticateSession;
+use Symfony\Component\HttpFoundation\Response;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -26,6 +28,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // VPS Nginx memanggil PHP-FPM langsung, jadi baris ini tidak berpengaruh.
         $middleware->trustProxies(at: '127.0.0.1');
         $middleware->append(TajukKeamanan::class);
+        // Kabar lunas dari payment gateway tidak membawa token CSRF. Pengamannya
+        // tanda tangan di PembayaranGateway::kabarSah.
+        $middleware->preventRequestForgery(except: ['bayar/kabar']);
         // AuthenticateSession mengeluarkan sesi dan cookie ingat saya yang
         // membawa kata sandi lama, begitu kata sandinya diganti siapapun.
         $middleware->web(append: [AuthenticateSession::class, AkunMasihAktif::class, HandleInertiaRequests::class]);
@@ -34,10 +39,20 @@ return Application::configure(basePath: dirname(__DIR__))
             'peserta' => PesertaUjianAktif::class,
             'langganan' => LanggananSekolah::class,
             'perawatan' => ModePerawatan::class,
+            'dua-langkah' => WajibDuaLangkah::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+        // Sesi habis karena halaman terlalu lama terbuka, biasanya layar masuk.
+        // Dulu berakhir di halaman "419 Page Expired" berbahasa Inggris.
+        $exceptions->respond(function (Response $response, Throwable $e, Request $request) {
+            if ($response->getStatusCode() === 419 && ! $request->is('api/*') && ! $request->expectsJson()) {
+                return back()->with('pesan', 'Halaman kedaluwarsa. Coba lagi.');
+            }
+
+            return $response;
+        });
     })->create();

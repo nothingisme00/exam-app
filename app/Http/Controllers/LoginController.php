@@ -109,10 +109,20 @@ class LoginController extends Controller
 
         Cache::forget($kunci);
         Cache::forget($kunci.':boleh');
-        $request->session()->regenerate();
 
         /** @var Pengguna $pengguna */
         $pengguna = Auth::user();
+
+        // Superadmin yang sudah menyalakan kode dari HP belum benar benar
+        // masuk sampai kodenya diketik. Yang belum menyalakan masuk biasa,
+        // lalu middleware dua-langkah menyuruhnya menyalakan.
+        if ($pengguna->peran === Peran::Superadmin
+            && config('app.superadmin_dua_langkah')
+            && $pengguna->dua_langkah_rahasia !== null) {
+            return DuaLangkahController::tunggu($request, $pengguna);
+        }
+
+        $request->session()->regenerate();
         $pengguna->forceFill(['terakhir_masuk_pada' => now()])->save();
 
         // HP guru diingat supaya username dan kata sandi hanya diketik lagi

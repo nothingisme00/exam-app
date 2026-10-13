@@ -167,7 +167,7 @@ superadmin pertama dibuat lewat `php artisan ujian:buat-superadmin`.
 
 | Peran | Yang diketik saat masuk | Kata sandi |
 | --- | --- | --- |
-| Pemilik sistem | `superadmin` | `rahasia123` |
+| Pemilik sistem | `superadmin` | `rahasia123`, lalu kode dari Google Authenticator |
 | Operator sekolah | `operator` | `rahasia123` |
 | Guru | `budi` | `rahasia123` |
 | Siswa | `kmnt23456` | `rahasia123` |
@@ -265,6 +265,15 @@ bisa dipakai masuk sebagai root (`ssh-copy-id root@ALAMAT_IP`).
 
    Di `.env` isi `APP_URL` dan `DB_PASSWORD`. Kata sandi database ada di
    `~/sandi-database.txt`.
+
+   Masuk pertama kali sebagai superadmin langsung diminta memindai QR dengan
+   Google Authenticator. Kalau HP itu hilang atau diganti:
+
+   ```bash
+   php artisan ujian:matikan-dua-langkah USERNAME
+   ```
+
+   Sesudah itu masuk lagi dan pindai QR baru.
 
 4. Salin isi `.env` ke pengelola kata sandi. Yang paling penting adalah
    `APP_KEY`, karena kata sandi kartu siswa terenkripsi dengan kunci itu dan

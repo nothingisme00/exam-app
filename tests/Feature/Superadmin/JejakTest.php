@@ -33,6 +33,7 @@ class JejakTest extends TestCase
     {
         $this->actingAs($this->pemilik)->post('/superadmin/sekolah', [
             'nama' => 'SMK Bina Karya',
+            'berlangganan_sampai' => now()->addMonth()->toDateString(),
             'operator_nama' => 'Ibu Sari',
             'operator_identitas' => 'sari',
             'operator_kata_sandi' => 'rahasia123',

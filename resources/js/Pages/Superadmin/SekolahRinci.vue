@@ -1,49 +1,68 @@
 <script setup>
-import { Link, router, useForm } from '@inertiajs/vue3'
+import { router, useForm } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
-import { KATA_SANDI, USERNAME } from '../../batasAkun.js'
+import { USERNAME, KATA_SANDI } from '../../batasAkun.js'
 import Ikon from '../../Komponen/Ikon.vue'
 import Isian from '../../Komponen/Isian.vue'
+import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { tanya } from '../../tanya.js'
 
 const props = defineProps({
     sekolah: { type: Object, required: true },
+    keadaan: { type: Object, required: true },
     operator: { type: Array, required: true },
     riwayat: { type: Array, required: true },
     pemakaian: { type: Object, required: true },
     paket: { type: Array, required: true },
     lamaBawaan: { type: Number, default: 12 },
+    hariIni: { type: String, required: true },
 })
+
+// Semua kiriman di halaman ini memakai preserveState, supaya tab yang sedang
+// dibuka tidak kembali ke Langganan setiap kali menyimpan.
+const tetap = { preserveScroll: true, preserveState: true }
 
 const tab = ref('langganan')
 const awalAlamat = window.location.host + '/'
 
+const WARNA_KEADAAN = { berlaku: 'hijau', hampir: 'kuning', habis: 'merah', belum: 'kuning', dimatikan: 'merah', arsip: 'netral' }
+const SEBUTAN_KEADAAN = { berlaku: 'Berlaku', hampir: 'Segera habis', habis: 'Habis', belum: 'Belum berlangganan', dimatikan: 'Dimatikan', arsip: 'Diarsipkan' }
+
+const kelasPil = computed(() => ({
+    habis: 'bg-red-50 text-red-800',
+    dimatikan: 'bg-red-50 text-red-800',
+    hampir: 'bg-amber-50 text-amber-900',
+    belum: 'bg-amber-50 text-amber-900',
+}[props.keadaan.keadaan] ?? ''))
+
+// Tanggal berlaku sengaja tidak ada di formulir ini. Tanggal hanya berubah
+// lewat riwayat langganan, lihat PerpanjangLangganan.
 const data = useForm({
     nama: props.sekolah.nama,
     npsn: props.sekolah.npsn ?? '',
     alamat: props.sekolah.alamat ?? '',
     kode: props.sekolah.kode ?? '',
     aktif: props.sekolah.aktif,
-    berlangganan_sampai: props.sekolah.berlangganan_sampai ?? '',
     catatan_langganan: props.sekolah.catatan_langganan ?? '',
 })
 
+const paketSekolah = ref(props.sekolah.paket_id)
+
 const perpanjang = useForm({
-    paket_id: props.paket.length > 0 ? props.paket[0].id : null,
+    paket_id: props.sekolah.paket_id ?? props.paket[0]?.id ?? 'lainnya',
     nama_paket: '',
     lama_bulan: props.lamaBawaan,
     harga: 0,
-    dibayar_pada: '',
-    cara_bayar: '',
+    dibayar_pada: props.hariIni,
+    cara_bayar: 'Transfer bank',
     catatan: '',
 })
 
 const akun = useForm({ nama: '', identitas: '', kata_sandi: '' })
 
 const terbukaOperator = ref(false)
-const sandi = ref({})
 
 const pakaiPaket = computed(() => perpanjang.paket_id !== null && perpanjang.paket_id !== 'lainnya')
 
@@ -52,7 +71,11 @@ function rupiah(angka) {
 }
 
 function simpan() {
-    data.put('/superadmin/sekolah/' + props.sekolah.id, { preserveScroll: true })
+    data.put('/superadmin/sekolah/' + props.sekolah.id, tetap)
+}
+
+function simpanPaket() {
+    router.put('/superadmin/sekolah/' + props.sekolah.id + '/paket', { paket_id: paketSekolah.value }, tetap)
 }
 
 function kirimPerpanjang() {
@@ -62,22 +85,20 @@ function kirimPerpanjang() {
             paket_id: pakaiPaket.value ? isi.paket_id : null,
         }))
         .post('/superadmin/sekolah/' + props.sekolah.id + '/langganan', {
-            preserveScroll: true,
-            onSuccess: () => perpanjang.reset('dibayar_pada', 'cara_bayar', 'catatan'),
+            ...tetap,
+            onSuccess: () => perpanjang.reset('catatan'),
         })
 }
 
 async function batalkanPeriode(satu) {
-    if (await tanya('Batalkan periode ' + satu.nama_paket + '? Tanggal berlaku sekolah ikut mundur.', { tombol: 'Batalkan periode', bahaya: true })) {
-        router.delete('/superadmin/sekolah/' + props.sekolah.id + '/langganan/' + satu.id, {
-            preserveScroll: true,
-        })
+    if (await tanya('Batalkan periode ' + satu.nama_paket + ' (' + satu.mulai + ' sampai ' + satu.sampai + ')?', { tombol: 'Batalkan periode', bahaya: true })) {
+        router.delete('/superadmin/sekolah/' + props.sekolah.id + '/langganan/' + satu.id, tetap)
     }
 }
 
 function tambahOperator() {
     akun.post('/superadmin/sekolah/' + props.sekolah.id + '/operator', {
-        preserveScroll: true,
+        ...tetap,
         onSuccess: () => {
             akun.reset()
             terbukaOperator.value = false
@@ -85,29 +106,27 @@ function tambahOperator() {
     })
 }
 
-function gantiSandi(satu) {
-    router.put(
-        '/superadmin/sekolah/' + props.sekolah.id + '/operator/' + satu.id + '/kata-sandi',
-        { kata_sandi: sandi.value[satu.id] },
-        { preserveScroll: true, onSuccess: () => (sandi.value[satu.id] = '') },
-    )
+async function sandiBaru(satu) {
+    if (await tanya('Buat kata sandi baru untuk ' + satu.nama + '? Kata sandi lamanya langsung tidak berlaku.', { tombol: 'Buat kata sandi baru' })) {
+        router.put('/superadmin/sekolah/' + props.sekolah.id + '/operator/' + satu.id + '/kata-sandi', {}, tetap)
+    }
 }
 
-function ubahAktif(satu) {
-    router.put(
-        '/superadmin/sekolah/' + props.sekolah.id + '/operator/' + satu.id + '/aktif',
-        {},
-        { preserveScroll: true },
-    )
+async function ubahAktif(satu) {
+    if (satu.aktif && ! await tanya('Matikan akun ' + satu.nama + '? Ia tidak bisa masuk sampai dinyalakan lagi.', { tombol: 'Matikan', bahaya: true })) {
+        return
+    }
+
+    router.put('/superadmin/sekolah/' + props.sekolah.id + '/operator/' + satu.id + '/aktif', {}, tetap)
 }
 
 async function ubahArsip() {
     const pesan = props.sekolah.diarsipkan
         ? 'Pulihkan sekolah ini? Akunnya bisa masuk lagi.'
-        : 'Arsipkan sekolah ini? Pastikan operator sudah mengunduh data sekolahnya. Seluruh akunnya langsung keluar, tetapi datanya tetap utuh.'
+        : 'Arsipkan sekolah ini? Seluruh akunnya langsung keluar. Datanya tetap utuh.'
 
     if (await tanya(pesan, props.sekolah.diarsipkan ? { tombol: 'Pulihkan' } : { tombol: 'Arsipkan', bahaya: true })) {
-        router.put('/superadmin/sekolah/' + props.sekolah.id + '/arsip', {}, { preserveScroll: true })
+        router.put('/superadmin/sekolah/' + props.sekolah.id + '/arsip', {}, tetap)
     }
 }
 
@@ -125,17 +144,19 @@ async function hapusSekolah() {
 
 <template>
     <Utama :judul="sekolah.nama" lebar="max-w-4xl">
-        <template #aksi>
-            <Link href="/superadmin/sekolah" class="tombol tombol-sekunder tombol-kecil">
-                Kembali ke daftar
-            </Link>
+        <template #status>
+            <span class="pil" :class="kelasPil">
+                {{ keadaan.berlaku_terbaca && ! ['arsip', 'dimatikan'].includes(keadaan.keadaan)
+                    ? 'Berlaku sampai ' + keadaan.berlaku_terbaca
+                    : SEBUTAN_KEADAAN[keadaan.keadaan] }}
+            </span>
         </template>
 
         <p
             v-if="sekolah.diarsipkan"
             class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-base text-amber-900"
         >
-            Sekolah ini diarsipkan. Datanya utuh, tetapi tidak ada akun yang bisa masuk.
+            Diarsipkan. Tidak ada akun yang bisa masuk.
         </p>
 
         <div class="mb-6 flex flex-wrap gap-2">
@@ -150,40 +171,51 @@ async function hapusSekolah() {
                 type="button"
                 class="tombol tombol-kecil"
                 :class="tab === satu[0] ? 'tombol-utama' : 'tombol-sekunder'"
+                :aria-pressed="tab === satu[0]"
                 @click="tab = satu[0]"
             >
                 {{ satu[1] }}
             </button>
         </div>
 
-        <section v-if="tab === 'langganan'">
-            <p class="kartu mb-4 text-base">
-                <span class="font-semibold">
-                    {{ sekolah.berlaku_terbaca
-                        ? 'Berlaku sampai ' + sekolah.berlaku_terbaca
-                        : 'Belum pernah berlangganan' }}
-                </span>
-            </p>
+        <section v-if="tab === 'langganan'" class="space-y-6">
+            <div class="kartu space-y-4">
+                <div class="flex flex-wrap items-center gap-2">
+                    <Lencana :warna="WARNA_KEADAAN[keadaan.keadaan]">{{ SEBUTAN_KEADAAN[keadaan.keadaan] }}</Lencana>
+                    <span class="text-base text-slate-700">{{ keadaan.kabar }}</span>
+                </div>
 
-            <form class="kartu mb-6 space-y-4" @submit.prevent="kirimPerpanjang">
-                <h2 class="text-lg font-semibold">Perpanjang</h2>
-                <p class="text-base text-slate-600">
-                    Periode baru menyambung dari akhir periode yang masih berjalan, jadi sisa
-                    hari yang sudah dibayar tidak hilang.
-                </p>
+                <form class="flex flex-col gap-2 sm:flex-row sm:items-end" @submit.prevent="simpanPaket">
+                    <Isian v-slot="{ id }" class="grow" label="Paket sekolah ini">
+                        <select :id="id" v-model="paketSekolah" class="isian mt-2">
+                            <option :value="null">Tanpa paket</option>
+                            <option v-for="satu in paket" :key="satu.id" :value="satu.id">
+                                {{ satu.nama }} · {{ rupiah(satu.harga) }} / {{ satu.lama_bulan }} bulan{{ satu.aktif ? '' : ' · tidak ditawarkan' }}
+                            </option>
+                        </select>
+                    </Isian>
+
+                    <button type="submit" class="tombol tombol-sekunder" :disabled="paketSekolah === sekolah.paket_id">
+                        Simpan
+                    </button>
+                </form>
+            </div>
+
+            <form class="kartu space-y-4" @submit.prevent="kirimPerpanjang">
+                <h2 class="text-lg font-semibold">Catat pembayaran</h2>
 
                 <Isian v-slot="{ id }" label="Paket" :kesalahan="perpanjang.errors.paket_id">
                     <select :id="id" v-model="perpanjang.paket_id" class="isian mt-2">
                         <option v-for="satu in paket" :key="satu.id" :value="satu.id">
-                            {{ satu.nama }} · {{ rupiah(satu.harga) }} · {{ satu.lama_bulan }} bulan
+                            {{ satu.nama }} · {{ rupiah(satu.harga) }} · sampai {{ satu.sampai_baru }}
                         </option>
                         <option value="lainnya">Lainnya, isi sendiri</option>
                     </select>
                 </Isian>
 
-                <template v-if="! pakaiPaket">
+                <div v-if="! pakaiPaket" class="grid gap-4 sm:grid-cols-3">
                     <Isian v-slot="{ id }" label="Nama" :kesalahan="perpanjang.errors.nama_paket">
-                        <input :id="id" v-model="perpanjang.nama_paket" type="text" class="isian mt-2">
+                        <input :id="id" v-model="perpanjang.nama_paket" type="text" placeholder="Diskon" class="isian mt-2">
                     </Isian>
 
                     <Isian v-slot="{ id }" label="Lama bulan" :kesalahan="perpanjang.errors.lama_bulan">
@@ -192,8 +224,9 @@ async function hapusSekolah() {
 
                     <Isian v-slot="{ id }" label="Harga" :kesalahan="perpanjang.errors.harga">
                         <input :id="id" v-model.number="perpanjang.harga" type="number" min="0" class="isian mt-2">
+                        <p class="mt-1 text-sm text-slate-600 tabular-nums">{{ rupiah(perpanjang.harga) }}</p>
                     </Isian>
-                </template>
+                </div>
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <Isian v-slot="{ id }" label="Dibayar pada" :kesalahan="perpanjang.errors.dibayar_pada">
@@ -201,57 +234,67 @@ async function hapusSekolah() {
                     </Isian>
 
                     <Isian v-slot="{ id }" label="Cara bayar" :kesalahan="perpanjang.errors.cara_bayar">
-                        <input :id="id" v-model="perpanjang.cara_bayar" type="text" class="isian mt-2">
+                        <input :id="id" v-model="perpanjang.cara_bayar" type="text" list="pilihan-cara-bayar" maxlength="40" class="isian mt-2">
+                        <datalist id="pilihan-cara-bayar">
+                            <option value="Transfer bank" />
+                            <option value="Tunai" />
+                            <option value="QRIS" />
+                        </datalist>
                     </Isian>
                 </div>
 
                 <Isian v-slot="{ id }" label="Catatan" :kesalahan="perpanjang.errors.catatan">
-                    <textarea :id="id" v-model="perpanjang.catatan" rows="2" class="isian mt-2" />
+                    <textarea :id="id" v-model="perpanjang.catatan" rows="2" placeholder="Tidak wajib" class="isian mt-2" />
                 </Isian>
 
                 <button type="submit" class="tombol tombol-utama" :disabled="perpanjang.processing">
-                    Tambah periode
+                    Catat pembayaran
                 </button>
             </form>
 
-            <h2 class="mb-3 text-lg font-semibold">Riwayat</h2>
+            <div>
+                <h2 class="mb-3 text-lg font-semibold">Riwayat</h2>
 
-            <p v-if="riwayat.length === 0" class="kartu text-base text-slate-600">
-                Belum ada periode yang tercatat.
-            </p>
+                <Kosong v-if="riwayat.length === 0" judul="Belum ada periode" ikon="langganan" />
 
-            <ul v-else class="space-y-3">
-                <li v-for="satu in riwayat" :key="satu.id" class="kartu">
-                    <div class="sm:flex sm:items-start sm:gap-4">
-                        <div class="min-w-0 grow">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <p class="text-base font-semibold">{{ satu.nama_paket }}</p>
-                                <Lencana v-if="satu.berjalan" warna="hijau">Sedang berjalan</Lencana>
+                <ul v-else class="daftar">
+                    <li v-for="satu in riwayat" :key="satu.id" class="p-4">
+                        <div class="sm:flex sm:items-start sm:gap-4">
+                            <div class="min-w-0 grow">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <p class="text-base font-semibold">{{ satu.nama_paket }}</p>
+                                    <Lencana v-if="satu.berjalan" warna="hijau">Berjalan</Lencana>
+                                    <Lencana v-if="satu.referensi" warna="biru">Tripay</Lencana>
+                                </div>
+
+                                <p class="mt-1 text-base text-slate-700">
+                                    {{ satu.mulai }} sampai {{ satu.sampai }} ·
+                                    <span class="tabular-nums">{{ satu.harga > 0 ? rupiah(satu.harga) : 'Gratis' }}</span>
+                                </p>
+
+                                <p class="mt-1 text-sm text-slate-600">
+                                    <template v-if="satu.dibayar_pada">Dibayar {{ satu.dibayar_pada }}</template>
+                                    <template v-else-if="satu.harga > 0">Belum tercatat dibayar</template>
+                                    <template v-if="satu.cara_bayar"> · {{ satu.cara_bayar }}</template>
+                                    <template v-if="satu.referensi"> · Ref {{ satu.referensi }}</template>
+                                    <template v-else-if="satu.dicatat_oleh"> · dicatat {{ satu.dicatat_oleh }}</template>
+                                </p>
+
+                                <p v-if="satu.catatan && ! satu.referensi" class="mt-1 text-sm text-slate-600">{{ satu.catatan }}</p>
                             </div>
 
-                            <p class="mt-1 text-base text-slate-700">
-                                {{ satu.mulai }} sampai {{ satu.sampai }} · {{ rupiah(satu.harga) }}
-                            </p>
-
-                            <p class="mt-1 text-base text-slate-600">
-                                {{ satu.dibayar_pada ? 'Dibayar ' + satu.dibayar_pada : 'Belum tercatat dibayar' }}
-                                <template v-if="satu.cara_bayar"> lewat {{ satu.cara_bayar }}</template>
-                                <template v-if="satu.dicatat_oleh"> · dicatat {{ satu.dicatat_oleh }}</template>
-                            </p>
-
-                            <p v-if="satu.catatan" class="mt-1 text-base text-slate-600">{{ satu.catatan }}</p>
+                            <button
+                                v-if="satu.bisa_dibatalkan"
+                                type="button"
+                                class="tombol tombol-bahaya tombol-kecil mt-3 sm:mt-0 sm:shrink-0"
+                                @click="batalkanPeriode(satu)"
+                            >
+                                Batalkan
+                            </button>
                         </div>
-
-                        <button
-                            type="button"
-                            class="tombol tombol-bahaya tombol-kecil mt-3 sm:mt-0 sm:shrink-0"
-                            @click="batalkanPeriode(satu)"
-                        >
-                            Batalkan
-                        </button>
-                    </div>
-                </li>
-            </ul>
+                    </li>
+                </ul>
+            </div>
         </section>
 
         <section v-else-if="tab === 'pemakaian'">
@@ -259,9 +302,7 @@ async function hapusSekolah() {
                 v-if="pemakaian.lewat_batas"
                 class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-base text-amber-900"
             >
-                Sekolah ini melewati batas paket {{ pemakaian.nama_paket }}. Sistem sengaja tidak
-                menghalanginya, karena yang dirugikan kalau diblokir adalah siswanya. Tagih lewat
-                orangnya.
+                Melewati batas paket {{ pemakaian.nama_paket }}.
             </p>
 
             <dl class="kartu grid gap-4 sm:grid-cols-2">
@@ -282,12 +323,12 @@ async function hapusSekolah() {
         </section>
 
         <section v-else-if="tab === 'operator'">
-            <div class="mb-3 sm:flex sm:items-center sm:gap-4">
-                <h2 class="grow text-lg font-semibold">Akun operator</h2>
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-lg font-semibold">Akun operator</h2>
 
                 <button
                     type="button"
-                    class="tombol tombol-sekunder tombol-kecil mt-3 sm:mt-0"
+                    class="tombol tombol-sekunder tombol-kecil"
                     @click="terbukaOperator = true"
                 >
                     <Ikon nama="tambah" kelas="h-5 w-5" />
@@ -333,73 +374,56 @@ async function hapusSekolah() {
                 </div>
             </form>
 
-            <p v-if="operator.length === 0" class="kartu text-base text-slate-600">
-                Sekolah ini belum punya operator, jadi belum ada yang bisa memakainya.
-            </p>
+            <Kosong v-if="operator.length === 0" judul="Belum ada operator" ikon="guru" />
 
-            <ul v-else class="space-y-3">
-                <li v-for="satu in operator" :key="satu.id" class="kartu">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <p class="text-base font-semibold">{{ satu.nama }}</p>
-                        <Lencana :warna="satu.aktif ? 'hijau' : 'netral'">
-                            {{ satu.aktif ? 'Aktif' : 'Dimatikan' }}
-                        </Lencana>
-                    </div>
+            <ul v-else class="daftar">
+                <li v-for="satu in operator" :key="satu.id" class="p-4">
+                    <div class="sm:flex sm:items-center sm:gap-4">
+                        <div class="min-w-0 grow">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <p class="text-base font-semibold">{{ satu.nama }}</p>
+                                <Lencana :warna="satu.aktif ? 'hijau' : 'netral'">
+                                    {{ satu.aktif ? 'Aktif' : 'Dimatikan' }}
+                                </Lencana>
+                            </div>
 
-                    <p class="mt-1 text-base text-slate-600">
-                        {{ satu.identitas }} ·
-                        {{ satu.terakhir_masuk ? 'terakhir masuk ' + satu.terakhir_masuk : 'belum pernah masuk' }}
-                    </p>
-
-                    <div class="mt-3 sm:flex sm:items-end sm:gap-3">
-                        <div class="grow">
-                            <Isian v-slot="{ id }" label="Kata sandi baru">
-                                <input
-                                    :id="id"
-                                    v-model="sandi[satu.id]"
-                                    type="text"
-                                    :maxlength="KATA_SANDI.max"
-                                    :placeholder="KATA_SANDI.petunjuk"
-                                    class="isian mt-2"
-                                >
-                            </Isian>
+                            <p class="mt-1 text-sm text-slate-600">
+                                {{ satu.identitas }} ·
+                                {{ satu.terakhir_masuk ? 'terakhir masuk ' + satu.terakhir_masuk : 'belum pernah masuk' }}
+                            </p>
                         </div>
 
-                        <!-- Mati selama terlalu pendek, karena baris ini tidak
-                             menampilkan pesan salah dari server. -->
-                        <button
-                            type="button"
-                            class="tombol tombol-sekunder tombol-kecil mt-3 sm:mt-0"
-                            :disabled="(sandi[satu.id] ?? '').length < KATA_SANDI.min"
-                            @click="gantiSandi(satu)"
-                        >
-                            Ganti
-                        </button>
+                        <div class="mt-3 flex flex-wrap gap-2 sm:mt-0 sm:shrink-0">
+                            <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="sandiBaru(satu)">
+                                Kata sandi baru
+                            </button>
 
-                        <button
-                            type="button"
-                            class="tombol tombol-bahaya tombol-kecil mt-3 sm:mt-0"
-                            @click="ubahAktif(satu)"
-                        >
-                            {{ satu.aktif ? 'Matikan' : 'Nyalakan' }}
-                        </button>
+                            <button
+                                type="button"
+                                class="tombol tombol-kecil"
+                                :class="satu.aktif ? 'tombol-bahaya' : 'tombol-sekunder'"
+                                @click="ubahAktif(satu)"
+                            >
+                                {{ satu.aktif ? 'Matikan' : 'Nyalakan' }}
+                            </button>
+                        </div>
                     </div>
                 </li>
             </ul>
         </section>
 
-        <section v-else>
+        <section v-else class="space-y-6">
             <form class="kartu space-y-4" @submit.prevent="simpan">
                 <Isian v-slot="{ id }" label="Nama sekolah" :kesalahan="data.errors.nama">
                     <input :id="id" v-model="data.nama" type="text" class="isian mt-2">
                 </Isian>
 
                 <Isian v-slot="{ id }" label="NPSN" :kesalahan="data.errors.npsn">
-                    <input :id="id" v-model="data.npsn" type="text" class="isian mt-2">
+                    <input :id="id" v-model="data.npsn" type="text" placeholder="Tidak wajib" class="isian mt-2">
                 </Isian>
 
-                <!-- Alamat masuk sekolah ini, dicetak di kartu ujian. Layar
-                     masuknya langsung memakai logo dan warna sekolah. -->
+                <!-- Alamat masuk sekolah ini. Layar masuknya langsung memakai
+                     logo dan warna sekolah. -->
                 <Isian v-slot="{ id }" label="Alamat masuk" :kesalahan="data.errors.kode">
                     <div class="mt-2 flex items-center gap-2">
                         <span class="shrink-0 text-base text-slate-600">{{ awalAlamat }}</span>
@@ -409,48 +433,42 @@ async function hapusSekolah() {
                             type="text"
                             maxlength="30"
                             autocapitalize="off"
-                            class="isian"
+                            class="isian min-w-0"
                             placeholder="gim"
                         >
                     </div>
                 </Isian>
 
                 <Isian v-slot="{ id }" label="Alamat" :kesalahan="data.errors.alamat">
-                    <textarea :id="id" v-model="data.alamat" rows="2" class="isian mt-2" />
+                    <textarea :id="id" v-model="data.alamat" rows="2" placeholder="Tidak wajib" class="isian mt-2" />
                 </Isian>
 
                 <Isian v-slot="{ id }" label="Catatan" :kesalahan="data.errors.catatan_langganan">
-                    <textarea :id="id" v-model="data.catatan_langganan" rows="2" class="isian mt-2" />
+                    <textarea :id="id" v-model="data.catatan_langganan" rows="2" placeholder="Tidak wajib" class="isian mt-2" />
                 </Isian>
 
-                <label class="flex min-h-12 items-center gap-3">
-                    <input v-model="data.aktif" type="checkbox" role="switch" class="sakelar">
-                    <span class="text-base">Sekolah ini boleh dipakai</span>
-                </label>
-
-                <p class="text-base text-slate-600">
-                    Mematikannya membuat seluruh akun sekolah ini tidak bisa masuk, termasuk siswa
-                    yang sedang ujian. Masa langganan yang habis tidak sekeras itu, hanya membuat
-                    datanya tidak bisa diubah.
-                </p>
+                <div>
+                    <label class="flex min-h-12 items-center gap-3">
+                        <input v-model="data.aktif" type="checkbox" role="switch" class="sakelar">
+                        <span class="text-base">Sekolah ini boleh dipakai</span>
+                    </label>
+                    <p class="text-sm text-slate-600">Dimatikan berarti semua akun tidak bisa masuk, termasuk siswa yang sedang ujian.</p>
+                </div>
 
                 <button type="submit" class="tombol tombol-utama" :disabled="data.processing">
                     Simpan perubahan
                 </button>
             </form>
 
-            <div class="kartu mt-6 space-y-3">
+            <div class="kartu space-y-3">
                 <h2 class="text-lg font-semibold">Berhenti berlangganan</h2>
 
                 <p class="text-base text-slate-600">
-                    Minta operator sekolah mengunduh datanya dulu dari halaman Tampilan sekolah,
-                    baru arsipkan. Mengarsipkan tidak menghapus apapun dan bisa dibatalkan.
+                    Minta operator mengunduh data sekolah dulu. Arsip bisa dipulihkan.
                 </p>
 
                 <p v-if="sekolah.diarsipkan" class="text-base text-slate-600">
-                    Menghapus membebaskan penyimpanan server, termasuk jawaban siswa dan gambar
-                    soalnya. Berkas Excel yang diunduh operator tidak memuat jawaban siswa, jadi
-                    bukan pengganti data yang terhapus.
+                    Menghapus ikut membuang jawaban siswa, yang tidak ada di berkas unduhan.
                 </p>
 
                 <div class="flex flex-wrap gap-3">

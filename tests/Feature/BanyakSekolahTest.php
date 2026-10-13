@@ -91,6 +91,14 @@ class BanyakSekolahTest extends TestCase
         $sekolah = Sekolah::where('nama', 'SMK Bina Karya')->firstOrFail();
 
         $this->assertTrue($sekolah->langgananBerlaku());
+        // Tanggalnya tercatat di riwayat sebagai masa awal, supaya pembatalan
+        // periode nanti tidak membuat sekolah ini tanpa batas.
+        $this->assertDatabaseHas('langganan', [
+            'sekolah_id' => $sekolah->id,
+            'nama_paket' => 'Masa awal',
+            'harga' => 0,
+            'sampai' => now()->addYear()->toDateString(),
+        ]);
         $this->assertDatabaseHas('pengguna', [
             'sekolah_id' => $sekolah->id,
             'identitas' => 'sari',
@@ -227,20 +235,45 @@ class BanyakSekolahTest extends TestCase
         );
     }
 
-    public function test_superadmin_memperpanjang_langganan_sekolah(): void
+    public function test_sekolah_baru_wajib_diberi_tanggal_berakhir(): void
+    {
+        $pemilik = $this->akun(null, Peran::Superadmin, 'pemilik');
+
+        $this->actingAs($pemilik)->post('/superadmin/sekolah', [
+            'nama' => 'SMK Bina Karya',
+            'operator_nama' => 'Ibu Sari',
+            'operator_identitas' => 'sari',
+            'operator_kata_sandi' => 'rahasia123',
+        ])->assertSessionHasErrors('berlangganan_sampai');
+
+        $this->actingAs($pemilik)->post('/superadmin/sekolah', [
+            'nama' => 'SMK Bina Karya',
+            'berlangganan_sampai' => now()->subDay()->toDateString(),
+            'operator_nama' => 'Ibu Sari',
+            'operator_identitas' => 'sari',
+            'operator_kata_sandi' => 'rahasia123',
+        ])->assertSessionHasErrors(['berlangganan_sampai' => 'Berlaku sampai tidak boleh sebelum hari ini.']);
+
+        $this->assertFalse(Sekolah::where('nama', 'SMK Bina Karya')->exists());
+    }
+
+    // Formulir Keterangan bisa terbuka lama. Dulu menyimpannya mengirim tanggal
+    // lama dan menimpa perpanjangan Tripay yang masuk sesudah halaman dibuka.
+    public function test_simpan_keterangan_tidak_mengubah_tanggal_berlaku(): void
     {
         $sekolah = $this->sekolah('SMK Aaa');
-        $sekolah->update(['berlangganan_sampai' => now()->subDay()]);
+        $sekolah->update(['berlangganan_sampai' => '2027-06-30']);
         $pemilik = $this->akun(null, Peran::Superadmin, 'pemilik');
 
         $this->actingAs($pemilik)->put('/superadmin/sekolah/'.$sekolah->id, [
             'nama' => $sekolah->nama,
             'aktif' => true,
-            'berlangganan_sampai' => now()->addYear()->toDateString(),
+            'berlangganan_sampai' => '2026-12-31',
             'catatan_langganan' => 'Dibayar tunai 20 September 2026.',
         ])->assertRedirect();
 
-        $this->assertTrue($sekolah->fresh()->langgananBerlaku());
+        $this->assertSame('2027-06-30', $sekolah->fresh()->berlangganan_sampai->toDateString());
+        $this->assertSame('Dibayar tunai 20 September 2026.', $sekolah->fresh()->catatan_langganan);
     }
 
     // Operator yang lupa kata sandinya tidak punya siapapun di sekolahnya yang
@@ -251,16 +284,18 @@ class BanyakSekolahTest extends TestCase
         $operator = $this->akun($sekolah, Peran::Operator, 'sari');
         $pemilik = $this->akun(null, Peran::Superadmin, 'pemilik');
 
+        // Dibuat sistem dan tampil sekali di kartu pesan.
         $this->actingAs($pemilik)
-            ->put('/superadmin/sekolah/'.$sekolah->id.'/operator/'.$operator->id.'/kata-sandi', [
-                'kata_sandi' => 'sandibaru123',
-            ])->assertRedirect();
+            ->put('/superadmin/sekolah/'.$sekolah->id.'/operator/'.$operator->id.'/kata-sandi')
+            ->assertRedirect();
+        $kataSandi = str(session('pesan'))->afterLast(': ')->value();
 
+        $this->assertDatabaseHas('jejak_superadmin', ['aksi' => 'sandi_operator_diganti']);
         $this->post('/keluar');
 
         $this->post('/masuk', [
             'identitas' => 'sari',
-            'kata_sandi' => 'sandibaru123',
+            'kata_sandi' => $kataSandi,
             'sekolah_id' => $sekolah->id,
         ])->assertRedirect('/operator');
     }

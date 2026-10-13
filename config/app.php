@@ -70,6 +70,15 @@ return [
     // lewat pengaturan timezone di sambungan pgsql.
     'timezone' => env('APP_TIMEZONE', 'Asia/Jakarta'),
 
+    // Masa uji coba pembayaran, keputusan pemilik produk 13 Oktober 2026.
+    // Menyala berarti sekolah yang langganannya habis tetap bisa menyimpan.
+    // Pembayaran dan pengingatnya tetap jalan. Wajib mati di server sungguhan.
+    'langganan_tanpa_batas' => (bool) env('LANGGANAN_TANPA_BATAS', false),
+
+    // Kode dari HP untuk superadmin, keputusan pemilik produk 13 Oktober 2026.
+    // Hanya dimatikan phpunit.xml untuk tes lama yang masuk lewat actingAs.
+    'superadmin_dua_langkah' => (bool) env('SUPERADMIN_DUA_LANGKAH', true),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

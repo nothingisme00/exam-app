@@ -1,6 +1,7 @@
 <script setup>
 import { Link } from '@inertiajs/vue3'
 import Kalender from '../../Komponen/Kalender.vue'
+import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
 
@@ -38,10 +39,7 @@ function rupiah(angka) {
 </script>
 
 <template>
-    <Utama
-        judul="Beranda"
-        keterangan="Sekolah yang perlu ditindaki ada di paling atas."
-    >
+    <Utama judul="Beranda">
         <template #status>
             <span class="pil">
                 {{ perlu.length === 0 ? 'Semua tenang' : perlu.length + ' perlu ditindaki' }}
@@ -51,9 +49,7 @@ function rupiah(angka) {
         <section class="mb-8">
             <h2 class="judul-kelompok mb-3">Perlu ditindaki</h2>
 
-            <p v-if="perlu.length === 0" class="kartu text-base text-slate-600">
-                Tidak ada yang perlu ditindaki. Semua langganan masih berlaku.
-            </p>
+            <Kosong v-if="perlu.length === 0" judul="Semua langganan berlaku" beres />
 
             <ul v-else class="space-y-4">
                 <li
@@ -144,14 +140,6 @@ function rupiah(angka) {
                         <dd class="text-base font-semibold">{{ rupiah(ringkasan.pemasukan_bulan_ini) }}</dd>
                     </div>
                 </dl>
-            </div>
-
-            <div class="kartu">
-                <h2 class="text-base font-semibold">Sekolah berhenti berlangganan?</h2>
-                <p class="mt-2 text-base text-slate-600">
-                    Minta operatornya mengunduh data sekolah dulu, baru arsipkan.
-                    Mengarsipkan tidak menghapus apapun dan bisa dibatalkan.
-                </p>
             </div>
         </template>
     </Utama>
