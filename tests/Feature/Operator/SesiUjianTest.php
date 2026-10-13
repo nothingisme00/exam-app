@@ -32,7 +32,6 @@ class SesiUjianTest extends TestCase
     public function test_panitia_membuat_sesi_untuk_satu_ruang(): void
     {
         $this->actingAs($this->panitia)->post('/operator/sesi', [
-            'nama' => 'UAS Ganjil Sesi 1 Ruang 3',
             'ruangan' => 'Ruang 3',
             'pengawas_id' => $this->guru->id,
             'jadwal_mulai' => '2026-12-01 07:30',
@@ -44,6 +43,60 @@ class SesiUjianTest extends TestCase
         $this->assertSame('terjadwal', $sesi->status);
         $this->assertSame($this->tahun->id, $sesi->tahun_ajaran_id);
         $this->assertNull($sesi->token, 'Token baru terbit saat pengawas membuka sesi.');
+        // Nama tidak ditanyakan sejak 13 Oktober 2026. Jadwal susulan belum
+        // punya paket, jadi belum ada jenis ujiannya.
+        $this->assertSame('Ruang 3 · 07:30', $sesi->nama);
+    }
+
+    public function test_nama_jadwal_mendapat_jenis_ujian_begitu_diisi_siswa(): void
+    {
+        $sesi = $this->buatSesi();
+        $siswa = $this->isiKelas($this->kelas, ['Ahmad Fauzi']);
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/'.$sesi->id.'/peserta', [
+            'paket_id' => $this->paketTerkunci('Paket DKV')->id,
+            'siswa_id' => [$siswa[0]->id],
+        ]);
+
+        $this->assertSame('UAS · Ruang 3 · '.$sesi->jadwal_mulai->format('H:i'), $sesi->fresh()->nama);
+    }
+
+    public function test_nama_jadwal_ikut_berganti_saat_ruang_dan_jam_diubah(): void
+    {
+        $sesi = $this->buatSesi();
+        $this->pesertaDi($sesi, 'belum_masuk');
+
+        $this->actingAs($this->panitia)
+            ->put('/operator/sesi/'.$sesi->id, [...$this->isianJadwal($sesi), 'ruangan' => 'Lab 2'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('UAS · Lab 2 · 07:30', $sesi->fresh()->nama);
+    }
+
+    // Daftar Jadwal ujian dikelompokkan per hari di layar, dan tiap baris
+    // menyebut mapel dari paket siswanya.
+    public function test_daftar_jadwal_menyebut_hari_jam_dan_mapel(): void
+    {
+        $sesi = $this->buatSesi();
+        $sesi->forceFill(['jadwal_mulai' => '2026-12-01 07:30', 'jadwal_selesai' => '2026-12-01 09:00'])->save();
+        $siswa = $this->isiKelas($this->kelas, ['Ahmad Fauzi', 'Siti Rahma', 'Budi Pratama']);
+
+        $mtk = $this->paketTerkunci('Paket MTK');
+        $bin = $this->paketTerkunci('Paket BIN');
+        $bin->forceFill(['mapel_id' => $this->mapelLain()->id])->save();
+
+        foreach ([[$siswa[0], $mtk], [$siswa[1], $mtk], [$siswa[2], $bin]] as [$orang, $paket]) {
+            $sesi->peserta()->create(['siswa_id' => $orang->id, 'paket_id' => $paket->id, 'status' => 'belum_masuk']);
+        }
+
+        $this->actingAs($this->panitia)->get('/operator/sesi')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->component('Operator/SesiUjian')
+                ->where('daftar.0.hari', 'Selasa, 1 Desember 2026')
+                ->where('daftar.0.jam', '07:30 sampai 09:00')
+                ->where('daftar.0.mapel', ['Bahasa Indonesia', 'Matematika'])
+                ->where('daftar.0.jumlah_peserta', 3)
+        );
     }
 
     // Pengawas dipasang lewat link. Menyimpan jadwal tidak boleh mengosongkan
@@ -54,21 +107,18 @@ class SesiUjianTest extends TestCase
         $sesi->forceFill(['pengawas_id' => $this->guru->id])->save();
 
         $this->actingAs($this->panitia)->put('/operator/sesi/'.$sesi->id, [
-            'nama' => 'Nama baru',
             'ruangan' => $sesi->ruangan,
             'pengawas_id' => null,
             'jadwal_mulai' => $sesi->jadwal_mulai->format('Y-m-d H:i'),
             'jadwal_selesai' => $sesi->jadwal_selesai->format('Y-m-d H:i'),
         ])->assertSessionHasNoErrors();
 
-        $this->assertSame('Nama baru', $sesi->fresh()->nama);
         $this->assertSame($this->guru->id, $sesi->fresh()->pengawas_id);
     }
 
     public function test_jadwal_selesai_harus_sesudah_jadwal_mulai(): void
     {
         $this->actingAs($this->panitia)->post('/operator/sesi', [
-            'nama' => 'Sesi terbalik',
             'ruangan' => 'Ruang 3',
             'jadwal_mulai' => '2026-12-01 09:00',
             'jadwal_selesai' => '2026-12-01 07:30',
@@ -80,7 +130,6 @@ class SesiUjianTest extends TestCase
     public function test_satu_ruang_tidak_boleh_dipakai_dua_sesi_pada_jam_yang_sama(): void
     {
         $isian = [
-            'nama' => 'UAS Sesi 1 Ruang 3',
             'ruangan' => 'Ruang 3',
             'jadwal_mulai' => '2026-12-01 07:30',
             'jadwal_selesai' => '2026-12-01 09:00',
@@ -89,7 +138,7 @@ class SesiUjianTest extends TestCase
         $this->actingAs($this->panitia)->post('/operator/sesi', $isian);
 
         $this->actingAs($this->panitia)
-            ->post('/operator/sesi', [...$isian, 'nama' => 'Sesi kembar'])
+            ->post('/operator/sesi', $isian)
             ->assertSessionHasErrors('ruangan');
 
         $this->assertSame(1, SesiUjian::count());
@@ -222,6 +271,7 @@ class SesiUjianTest extends TestCase
         $this->assertSame(2, $sesi->peserta()->count());
         // Jam selesai dari durasi paket, 90 menit, bukan diisi operator.
         $this->assertSame('2026-12-01 09:00', $sesi->jadwal_selesai->format('Y-m-d H:i'));
+        $this->assertSame('UAS · Ruang 1 · 07:30', $sesi->nama);
     }
 
     // Satu ruang hanya punya satu token, jadi paket kedua di ruang dan jam yang
@@ -553,7 +603,6 @@ class SesiUjianTest extends TestCase
     private function isianJadwal(SesiUjian $sesi): array
     {
         return [
-            'nama' => $sesi->nama,
             'ruangan' => $sesi->ruangan,
             'jadwal_mulai' => '2026-12-10 07:30',
             'jadwal_selesai' => '2026-12-10 09:00',

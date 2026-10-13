@@ -5,9 +5,9 @@
 // Belum setor paling atas, karena itu yang harus ditindaklanjuti.
 const URUTAN_STATUS = { belum: 0, sebagian: 1, sudah: 2 }
 
-const ANGKA = ['jumlah_soal', 'minimal', 'kurang']
+const ANGKA = ['jumlah_soal', 'minimal', 'kurang', 'tingkat_angka']
 
-export function saring(tagihan, { status = 'semua', jenis = 'semua', cari = '' } = {}) {
+export function saring(tagihan, { status = 'semua', jenis = 'semua', jenjang = 'semua', cari = '' } = {}) {
     const kata = cari.trim().toLowerCase()
 
     return tagihan.filter((satu) => {
@@ -19,11 +19,15 @@ export function saring(tagihan, { status = 'semua', jenis = 'semua', cari = '' }
             return false
         }
 
+        if (jenjang !== 'semua' && satu.tingkat_angka !== jenjang) {
+            return false
+        }
+
         if (kata === '') {
             return true
         }
 
-        return [satu.guru, satu.mapel, satu.paket]
+        return [satu.guru, satu.mapel, satu.paket, satu.tingkat]
             .some((isi) => String(isi ?? '').toLowerCase().includes(kata))
     })
 }

@@ -1864,6 +1864,11 @@
                     "state": "passed"
                 },
                 {
+                    "name": "test_mapel_jurusan_hanya_untuk_kelas_jurusannya",
+                    "fullName": "Tests\\Feature\\Guru\\PaketBaruTest::test_mapel_jurusan_hanya_untuk_kelas_jurusannya",
+                    "state": "passed"
+                },
+                {
                     "name": "test_mapel_dan_kelas_sekolah_lain_ditolak",
                     "fullName": "Tests\\Feature\\Guru\\PaketBaruTest::test_mapel_dan_kelas_sekolah_lain_ditolak",
                     "state": "passed"
@@ -2519,6 +2524,16 @@
                     "state": "passed"
                 },
                 {
+                    "name": "test_mapel_jurusan_memakai_jurusan_dari_data_kelas",
+                    "fullName": "Tests\\Feature\\Operator\\MapelKelasTest::test_mapel_jurusan_memakai_jurusan_dari_data_kelas",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_jurusan_yang_tidak_ada_di_kelas_sekolah_ini_ditolak",
+                    "fullName": "Tests\\Feature\\Operator\\MapelKelasTest::test_jurusan_yang_tidak_ada_di_kelas_sekolah_ini_ditolak",
+                    "state": "passed"
+                },
+                {
                     "name": "test_kelas_ikut_tahun_ajaran_yang_sedang_dipakai",
                     "fullName": "Tests\\Feature\\Operator\\MapelKelasTest::test_kelas_ikut_tahun_ajaran_yang_sedang_dipakai",
                     "state": "passed"
@@ -2699,6 +2714,21 @@
                     "state": "passed"
                 },
                 {
+                    "name": "test_nama_jadwal_mendapat_jenis_ujian_begitu_diisi_siswa",
+                    "fullName": "Tests\\Feature\\Operator\\SesiUjianTest::test_nama_jadwal_mendapat_jenis_ujian_begitu_diisi_siswa",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_nama_jadwal_ikut_berganti_saat_ruang_dan_jam_diubah",
+                    "fullName": "Tests\\Feature\\Operator\\SesiUjianTest::test_nama_jadwal_ikut_berganti_saat_ruang_dan_jam_diubah",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_daftar_jadwal_menyebut_hari_jam_dan_mapel",
+                    "fullName": "Tests\\Feature\\Operator\\SesiUjianTest::test_daftar_jadwal_menyebut_hari_jam_dan_mapel",
+                    "state": "passed"
+                },
+                {
                     "name": "test_menyimpan_jadwal_tidak_mengubah_pengawas",
                     "fullName": "Tests\\Feature\\Operator\\SesiUjianTest::test_menyimpan_jadwal_tidak_mengubah_pengawas",
                     "state": "passed"
@@ -2869,8 +2899,8 @@
                     "state": "passed"
                 },
                 {
-                    "name": "test_kartu_ujian_mencetak_alamat_masuk_sekolah",
-                    "fullName": "Tests\\Feature\\Operator\\SiswaKartuTest::test_kartu_ujian_mencetak_alamat_masuk_sekolah",
+                    "name": "test_kartu_ujian_berkop_tanpa_alamat_masuk",
+                    "fullName": "Tests\\Feature\\Operator\\SiswaKartuTest::test_kartu_ujian_berkop_tanpa_alamat_masuk",
                     "state": "passed"
                 },
                 {

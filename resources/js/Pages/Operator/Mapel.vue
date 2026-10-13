@@ -9,12 +9,15 @@ import { tanya } from '../../tanya.js'
 
 defineProps({
     daftar: { type: Array, required: true },
+    // Jurusan yang sudah tertulis di data kelas, misalnya DKV dan TKJ.
+    pilihanJurusan: { type: Array, required: true },
 })
 
 const sunting = ref(null)
 const terbuka = ref(false)
 
-const isian = useForm({ kode: '', nama: '' })
+// Mapel umum menyimpan jurusan kosong.
+const isian = useForm({ kode: '', nama: '', jurusan: null })
 
 function tambah() {
     sunting.value = null
@@ -28,6 +31,7 @@ function ubah(mapel) {
     isian.clearErrors()
     isian.kode = mapel.kode
     isian.nama = mapel.nama
+    isian.jurusan = mapel.jurusan
     terbuka.value = true
 }
 
@@ -81,6 +85,21 @@ async function hapus(mapel) {
                 :kesalahan="isian.errors.kode"
             />
 
+            <!-- Satu kotak pilihan, bukan tombol berjajar, karena tombol Umum dan
+                 Jurusan terbaca sama dengan Simpan dan Batal di bawahnya.
+                 Keputusan pemilik produk 13 Oktober 2026. -->
+            <Isian v-slot="{ id, salah }" v-model="isian.jurusan" label="Kategori" :kesalahan="isian.errors.jurusan">
+                <select :id="id" v-model="isian.jurusan" class="isian mt-2" :class="{ 'isian-salah': salah }">
+                    <option :value="null">Umum</option>
+                    <optgroup v-if="pilihanJurusan.length" label="Jurusan">
+                        <option v-for="satu in pilihanJurusan" :key="satu" :value="satu">{{ satu }}</option>
+                    </optgroup>
+                </select>
+                <p v-if="! pilihanJurusan.length" class="mt-2 text-base text-slate-600">
+                    Jurusan kelas belum diisi. Isi dulu lewat menu Siswa.
+                </p>
+            </Isian>
+
             <div class="flex flex-col gap-2 sm:flex-row">
                 <button type="submit" class="tombol tombol-utama" :disabled="isian.processing">
                     Simpan
@@ -101,6 +120,7 @@ async function hapus(mapel) {
                     <p class="text-base font-semibold">{{ mapel.nama }}</p>
                     <p class="meta mt-1">
                         <span>Kode {{ mapel.kode }}</span>
+                        <span>{{ mapel.jurusan ? 'Jurusan ' + mapel.jurusan : 'Umum' }}</span>
                         <span>{{ mapel.jumlah_soal }} soal</span>
                         <span>{{ mapel.jumlah_paket }} paket tahun ini</span>
                     </p>

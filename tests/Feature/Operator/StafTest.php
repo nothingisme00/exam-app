@@ -36,6 +36,7 @@ class StafTest extends TestCase
         $guru = Pengguna::where('peran', Peran::Guru)->sole();
 
         $this->assertMatchesRegularExpression('/^[a-z]{4}[2-9]{5}$/', $guru->identitas);
+        $this->assertMatchesRegularExpression('/^[a-z]+[2-9]{2}$/', $guru->kata_sandi_kartu);
         $this->assertTrue(Hash::check($guru->kata_sandi_kartu, $guru->kata_sandi));
     }
 
@@ -87,11 +88,14 @@ class StafTest extends TestCase
     {
         $guru = $this->guru('Budi Santoso', 'hkrt48217', 'sandibudi');
 
-        $this->actingAs($this->operator)->put("/operator/staf/{$guru->id}/kata-sandi")->assertSessionHas('berhasil');
+        $balasan = $this->actingAs($this->operator)->put("/operator/staf/{$guru->id}/kata-sandi");
 
         $baru = $guru->fresh();
 
+        // Muncul di kartu popup supaya operator langsung bisa memberi tahu Budi.
+        $balasan->assertSessionHas('pesan', "Kata sandi baru Budi Santoso: {$baru->kata_sandi_kartu}");
         $this->assertNotSame('sandibudi', $baru->kata_sandi_kartu);
+        $this->assertMatchesRegularExpression('/^[a-z]+[2-9]{2}$/', $baru->kata_sandi_kartu);
         $this->assertTrue(Hash::check($baru->kata_sandi_kartu, $baru->kata_sandi));
     }
 

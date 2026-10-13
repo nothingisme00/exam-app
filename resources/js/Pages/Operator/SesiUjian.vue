@@ -1,24 +1,37 @@
 <script setup>
 import { Link, useForm } from '@inertiajs/vue3'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Isian from '../../Komponen/Isian.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
-import { sebutUjian } from '../../sebutan.js'
 
-defineProps({
+const props = defineProps({
     tahunAjaran: { type: Object, default: null },
     daftar: { type: Array, required: true },
 })
 
 const terbuka = ref(false)
 
-// Pengawas tidak dipilih di sini. Ia dipasang lewat link pengawas di halaman
-// rinci sesi, karena pengawas bisa orang luar yang tidak punya akun.
+// Server sudah mengurutkan menurut jam mulai, jadi cukup dikelompokkan
+// berurutan per hari.
+const perHari = computed(() => props.daftar.reduce((kelompok, jadwal) => {
+    const akhir = kelompok[kelompok.length - 1]
+
+    if (akhir?.hari === jadwal.hari) {
+        akhir.jadwal.push(jadwal)
+    } else {
+        kelompok.push({ hari: jadwal.hari, jadwal: [jadwal] })
+    }
+
+    return kelompok
+}, []))
+
+// Nama jadwal tidak ditanyakan, server menulisnya dari ruang dan jam.
+// Pengawas juga tidak dipilih di sini. Ia dipasang lewat link pengawas di
+// halaman rinci jadwal, karena pengawas bisa orang luar yang tidak punya akun.
 const isian = useForm({
-    nama: '',
     ruangan: '',
     jadwal_mulai: '',
     jadwal_selesai: '',
@@ -56,16 +69,7 @@ function simpan() {
                  ruang campuran dan ujian susulan, yang pesertanya dipilih
                  sendiri. -->
             <form v-if="terbuka" class="kartu space-y-4" @submit.prevent="simpan">
-                <h2 class="text-lg font-semibold">Sesi kosong</h2>
-
-                <p class="text-sm text-slate-600">Untuk ujian susulan atau ruang campuran.</p>
-
-                <Isian
-                    v-model="isian.nama"
-                    label="Nama sesi"
-                    :placeholder="sebutUjian('UAS') + ' Ganjil Sesi 1 Ruang 3'"
-                    :kesalahan="isian.errors.nama"
-                />
+                <h2 class="text-lg font-semibold">Jadwal susulan atau ruang campuran</h2>
 
                 <div class="grid gap-4 sm:grid-cols-3">
                     <Isian v-model="isian.ruangan" label="Ruangan" :kesalahan="isian.errors.ruangan" />
@@ -81,44 +85,48 @@ function simpan() {
 
                 <div class="flex flex-col gap-2 sm:flex-row">
                     <button type="submit" class="tombol tombol-utama" :disabled="isian.processing">
-                        Buat lalu tempatkan peserta
+                        Buat lalu pilih siswa
                     </button>
                     <button type="button" class="tombol tombol-sekunder" @click="terbuka = false">Batal</button>
                 </div>
             </form>
 
-            <section>
-                <div class="flex items-baseline justify-between gap-3">
-                    <h2 class="judul-kelompok">Ujian terjadwal</h2>
+            <div v-if="! terbuka" class="flex justify-end">
+                <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="terbuka = true">
+                    Jadwal susulan
+                </button>
+            </div>
 
-                    <button v-if="! terbuka" type="button" class="tombol tombol-sekunder tombol-kecil" @click="terbuka = true">
-                        Buat sesi kosong
-                    </button>
-                </div>
+            <Kosong v-if="daftar.length === 0" judul="Belum ada ujian terjadwal" ikon="sesi">
+                <template #aksi>
+                    <Link href="/operator/sesi/jadwalkan" class="tombol tombol-utama">Jadwalkan ujian</Link>
+                </template>
+            </Kosong>
 
-                <Kosong v-if="daftar.length === 0" class="mt-3" judul="Belum ada ujian terjadwal" ikon="sesi">
-                    <template #aksi>
-                        <Link href="/operator/sesi/jadwalkan" class="tombol tombol-utama">Jadwalkan ujian</Link>
-                    </template>
-                </Kosong>
+            <section v-for="kelompok in perHari" :key="kelompok.hari">
+                <h2 class="judul-kelompok">{{ kelompok.hari }}</h2>
 
-                <ul v-else class="daftar mt-3">
-                    <li v-for="sesi in daftar" :key="sesi.id" class="p-4 sm:flex sm:items-center sm:gap-4">
+                <ul class="daftar mt-3">
+                    <li v-for="jadwal in kelompok.jadwal" :key="jadwal.id" class="p-4 sm:flex sm:items-center sm:gap-4">
                         <div class="min-w-0 grow">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <p class="text-base font-semibold">{{ sesi.nama }}</p>
-                                <Lencana :warna="LENCANA[sesi.status].warna">{{ LENCANA[sesi.status].kata }}</Lencana>
+                            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                <p class="text-base font-semibold">
+                                    <span class="whitespace-nowrap">{{ jadwal.jam }}</span>
+                                    · {{ jadwal.ruangan }}
+                                </p>
+                                <Lencana :warna="LENCANA[jadwal.status].warna">{{ LENCANA[jadwal.status].kata }}</Lencana>
                             </div>
-                            <p class="meta mt-1">
-                                <span>{{ sesi.ruangan }}</span>
-                                <span>{{ sesi.mulai }} sampai {{ sesi.selesai }}</span>
-                                <span>{{ sesi.jumlah_peserta }} peserta</span>
-                                <span>Pengawas {{ sesi.pengawas ?? 'belum ditentukan' }}</span>
+                            <p class="mt-1 text-base">
+                                {{ jadwal.mapel.length ? jadwal.mapel.join(', ') : 'Belum ada siswa' }}
+                            </p>
+                            <p class="mt-1 flex flex-wrap gap-x-3 text-base text-slate-600">
+                                <span v-if="jadwal.jumlah_peserta" class="whitespace-nowrap">{{ jadwal.jumlah_peserta }} siswa</span>
+                                <span>Pengawas {{ jadwal.pengawas ?? 'belum ada' }}</span>
                             </p>
                         </div>
 
                         <Link
-                            :href="'/operator/sesi/' + sesi.id"
+                            :href="'/operator/sesi/' + jadwal.id"
                             class="tombol tombol-sekunder tombol-kecil mt-3 sm:mt-0 sm:shrink-0"
                         >
                             Buka

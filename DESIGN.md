@@ -814,7 +814,8 @@ PENTING: satu sesi berarti SATU RUANG pada satu waktu, bukan satu kelas. Satu
 ruang boleh berisi siswa dari beberapa kelas yang mengerjakan paket berbeda beda.
 
 Bagian pertama, membuat sesi:
-- Nama sesi, nama ruangan, tanggal, jam mulai, jam selesai
+- Nama ruangan, tanggal, jam mulai, jam selesai. Nama sesi tidak ditanyakan
+  sejak 13 Oktober 2026, server menulisnya dari jenis ujian, ruang, dan jam
 - Pilihan pengawas dari daftar guru
 
 Bagian kedua, menempatkan peserta. Ini bagian yang harus dibuat cepat:
@@ -857,14 +858,15 @@ Satu halaman A4 berisi 8 kartu, dua kolom empat baris, dengan garis potong tipis
 di antaranya.
 
 Setiap kartu berisi:
-- Nama sekolah kecil di atas
-- Judul "KARTU UJIAN"
-- Nama siswa, ukuran besar
-- Kelas
-- NISN, ditulis dengan huruf monospace agar angkanya mudah dibaca
-- Kata sandi, ditulis dengan huruf monospace ukuran besar dengan jarak antar
-  huruf yang lega, supaya tidak tertukar antara huruf O dan angka 0
-- Kalimat kecil di bawah: "Token ujian diberikan pengawas di ruangan"
+- Kop seperti daftar hadir: logo sekolah di kiri kalau ada, lalu di tengah
+  "KARTU PESERTA UJIAN", nama sekolah, dan "Tahun Pelajaran 2026/2027",
+  ditutup garis tebal
+- Data berderet dengan titik dua: Nama (tebal), Kelas, NISN, Username,
+  Kata sandi
+- Username dan kata sandi ditulis dengan huruf monospace tebal yang lebih
+  besar dengan jarak antar huruf yang lega
+- Catatan kartu dari Tampilan sekolah di bawah garis putus putus
+- Tanpa alamat masuk, keputusan pemilik produk 13 Oktober 2026
 
 Sertakan gaya cetak @media print yang menghilangkan bayangan dan warna latar,
 serta tombol "Cetak" yang tidak ikut tercetak.

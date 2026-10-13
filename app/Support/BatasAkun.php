@@ -4,7 +4,8 @@ namespace App\Support;
 
 // Batas panjang username dan kata sandi, satu aturan untuk semua akun dan
 // semua layar, keputusan pemilik produk 12 Oktober 2026. Username dan kata
-// sandi buatan sistem (9 dan 8 huruf) sudah masuk batas ini.
+// sandi buatan sistem (username 9 huruf, kata sandi siswa 8 huruf, kata
+// sandi guru 10 sampai 15 huruf) sudah masuk batas ini.
 //
 // Kembar dengan resources/js/batasAkun.js, yang memasang maxlength di layar.
 // Kalau satu diubah, ubah yang lain.

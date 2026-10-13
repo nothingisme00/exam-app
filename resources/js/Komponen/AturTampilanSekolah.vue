@@ -70,7 +70,7 @@ async function hapusLogo() {
 
         <form class="mt-4 space-y-6" @submit.prevent="simpan">
             <section class="kartu space-y-4">
-                <h3 class="text-lg font-semibold">Jati diri</h3>
+                <h3 class="text-lg font-semibold">Identitas sekolah</h3>
 
                 <div>
                     <p class="text-base font-medium">Logo</p>
@@ -103,7 +103,7 @@ async function hapusLogo() {
                 </div>
 
                 <!-- Kodenya ditetapkan pengelola aplikasi, bukan operator,
-                     karena ikut tercetak di kartu ujian yang sudah dibagikan. -->
+                     karena ikut tercetak di tabel akun guru yang sudah dibagikan. -->
                 <div>
                     <p class="text-base font-medium">Alamat masuk</p>
                     <p class="mt-1 text-base break-all text-slate-700">{{ alamatMasuk }}</p>
@@ -116,7 +116,7 @@ async function hapusLogo() {
                         type="text"
                         maxlength="40"
                         class="isian mt-2"
-                        :placeholder="namaSekolah"
+                        placeholder="Nama Sekolah"
                     >
                 </Isian>
 
@@ -149,7 +149,7 @@ async function hapusLogo() {
             <!-- Ikut berubah saat operator mengetik dan memilih warna, sebelum
                  disimpan. Hanya gambaran, jadi disembunyikan dari pembaca
                  layar. Dulu di kolom kanan halaman, dan sejak tampilan sekolah
-                 jadi satu bagian di Pengaturan ia duduk di bawah Jati diri
+                 jadi satu bagian di Pengaturan ia duduk di bawah Identitas sekolah
                  dengan lebar dipatok supaya tidak melar selebar halaman. -->
             <section class="kartu max-w-sm" :data-warna="isian.warna">
                 <h3 class="judul-kelompok">Pratinjau layar masuk</h3>

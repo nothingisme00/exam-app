@@ -46,6 +46,7 @@ const isian = useForm({
 
 const status = ref('semua')
 const jenis = ref('semua')
+const jenjang = ref('semua')
 const cari = ref('')
 
 const kolom = ref('status')
@@ -57,26 +58,42 @@ const LENCANA = {
     sudah: { warna: 'hijau', kata: 'Sudah setor' },
 }
 
-const KEADAAN = [['semua', 'Semua'], ['belum', 'Belum setor'], ['sebagian', 'Sebagian'], ['sudah', 'Sudah setor']]
+const KEADAAN = [['semua', 'Semua status'], ['belum', 'Belum setor'], ['sebagian', 'Sebagian'], ['sudah', 'Sudah setor']]
 
 // Soal diurutkan menurut kekurangannya dan mulai dari yang paling kurang,
 // karena itu yang dicari operator saat menekan judul kolomnya.
 const KOLOM = [
-    { kunci: 'paket', nama: 'Paket' },
+    { kunci: 'tingkat_angka', nama: 'Jenjang' },
     { kunci: 'guru', nama: 'Guru' },
+    { kunci: 'paket', nama: 'Paket' },
     { kunci: 'kurang', nama: 'Soal', turunDulu: true },
-    { kunci: 'status', nama: 'Keadaan' },
+    { kunci: 'status', nama: 'Status' },
 ]
 
 // Pilihan jenis ujian hanya muncul kalau tagihannya memang berisi lebih dari
-// satu jenis. Ia menyaring batang kemajuan, angka di tombol, dan tabel.
+// satu jenis. Ia menyaring batang kemajuan, angka di pilihan status, dan tabel.
 const jenisAda = computed(() => props.jenisUjian.filter((satu) => props.tagihan.some((baris) => baris.jenis_ujian === satu)))
 const sejenis = computed(() => saring(props.tagihan, { jenis: jenis.value }))
 const angka = computed(() => ringkas(sejenis.value))
 const persenSoal = computed(() => (angka.value.target > 0 ? Math.round((angka.value.terkumpul / angka.value.target) * 100) : 0))
 
+// Jenjang menyaring tabel saja, seperti kotak cari, jadi angka di pilihan
+// status dan batang kemajuan tidak ikut berubah. Paket lama tanpa jenjang
+// tidak punya pilihan sendiri dan tetap tampil di Semua jenjang.
+const jenjangAda = computed(() => {
+    const ada = new Map()
+
+    for (const satu of props.tagihan) {
+        if (satu.tingkat_angka) {
+            ada.set(satu.tingkat_angka, satu.tingkat)
+        }
+    }
+
+    return [...ada].sort(([a], [b]) => a - b)
+})
+
 const baris = computed(() => urutkan(
-    saring(sejenis.value, { status: status.value, cari: cari.value }),
+    saring(sejenis.value, { status: status.value, jenjang: jenjang.value, cari: cari.value }),
     kolom.value,
     naik.value,
 ))
@@ -295,30 +312,24 @@ async function hapus() {
                         </div>
                     </div>
 
-                    <!-- Angka per keadaan duduk di tombol penyaringnya sendiri,
-                         keputusan pemilik produk 5 Oktober 2026, menggantikan
-                         kartu tiga angka. Jadi tiap angka tetap menyaring
-                         tabelnya dan tidak ada angka yang ditulis dua kali. -->
-                    <div class="mt-4 flex flex-col gap-3 xl:flex-row xl:items-center">
-                        <div class="flex flex-wrap gap-2" role="group" aria-label="Keadaan">
-                            <button
-                                v-for="[kunci, nama] in KEADAAN"
-                                :key="kunci"
-                                type="button"
-                                class="tombol tombol-kecil"
-                                :class="status === kunci ? 'tombol-utama' : 'tombol-sekunder'"
-                                :aria-pressed="status === kunci"
-                                @click="status = kunci"
-                            >
-                                {{ nama }}
-                                <span class="font-bold tabular-nums">{{ angka.jumlah[kunci] }}</span>
-                            </button>
-                        </div>
-
+                    <!-- Status, jenjang, dan cari satu baris, permintaan
+                         pemilik produk 13 Oktober 2026. Status dulu deretan
+                         tombol berangka dan terlipat dua baris. Angkanya ikut
+                         pindah ke pilihannya, jadi tetap tidak ditulis dua kali. -->
+                    <div class="mt-4 flex flex-col gap-2 sm:flex-row">
+                        <select v-model="status" class="isian sm:w-52 sm:shrink-0" aria-label="Status">
+                            <option v-for="[kunci, nama] in KEADAAN" :key="kunci" :value="kunci">
+                                {{ nama }} ({{ angka.jumlah[kunci] }})
+                            </option>
+                        </select>
+                        <select v-model="jenjang" class="isian sm:w-48 sm:shrink-0" aria-label="Jenjang">
+                            <option value="semua">Semua jenjang</option>
+                            <option v-for="[angkaJenjang, nama] in jenjangAda" :key="angkaJenjang" :value="angkaJenjang">{{ nama }}</option>
+                        </select>
                         <input
                             v-model="cari"
                             type="search"
-                            class="isian xl:ml-auto xl:w-72"
+                            class="isian"
                             placeholder="Cari guru, mapel, paket"
                             aria-label="Cari guru, mapel, atau paket"
                         >
@@ -331,8 +342,10 @@ async function hapus() {
                     <template v-else>
                         <!-- Di HP tiap paket satu kartu, sama dengan
                              TabelPaket. Dulu tabel sembilan kolom yang di HP
-                             jadi sembilan baris label per paket. -->
-                        <ul class="daftar mt-3 sm:hidden">
+                             jadi sembilan baris label per paket. Tabelnya
+                             mulai md, bukan sm, sejak kolom Jenjang kembali,
+                             karena di 700 piksel enam kolom tidak muat. -->
+                        <ul class="daftar mt-3 md:hidden">
                             <li v-for="satu in baris" :key="satu.id" class="p-4">
                                 <div class="flex items-start justify-between gap-3">
                                     <p class="min-w-0 text-base font-semibold">{{ satu.paket }}</p>
@@ -353,7 +366,7 @@ async function hapus() {
                             </li>
                         </ul>
 
-                        <div class="wadah-tabel mt-3 hidden sm:block">
+                        <div class="wadah-tabel mt-3 hidden md:block">
                             <table class="w-full border-collapse text-left text-base">
                                 <thead>
                                     <tr class="kepala-tabel [&>th:last-child]:pr-4">
@@ -365,6 +378,9 @@ async function hapus() {
                                             >
                                                 {{ satu.nama }}
                                                 <span v-if="kolom === satu.kunci" aria-hidden="true">{{ naik ? '↑' : '↓' }}</span>
+                                                <!-- Tanpa ini judul kolom terbaca tulisan biasa dan
+                                                     operator tidak tahu bisa ditekan. -->
+                                                <span v-else aria-hidden="true" class="text-slate-400">↕</span>
                                             </button>
                                         </th>
                                         <th class="w-px"><span class="sr-only">Tindakan</span></th>
@@ -377,15 +393,16 @@ async function hapus() {
                                         :key="satu.id"
                                         class="transition-colors hover:bg-slate-50 [&>td]:px-3 [&>td]:py-3 [&>td]:align-middle [&>td:first-child]:pl-5 [&>td:last-child]:pr-4"
                                     >
+                                        <td class="whitespace-nowrap">{{ satu.tingkat ?? '-' }}</td>
+                                        <td>{{ satu.guru }}</td>
                                         <td>
                                             <p class="font-semibold">{{ satu.paket }}</p>
                                             <p class="meta">
-                                                <span v-for="isi in [satu.mapel, satu.tingkat, sebutUjian(satu.jenis_ujian)].filter(Boolean)" :key="isi">
+                                                <span v-for="isi in [satu.mapel, sebutUjian(satu.jenis_ujian)].filter(Boolean)" :key="isi">
                                                     {{ isi }}
                                                 </span>
                                             </p>
                                         </td>
-                                        <td>{{ satu.guru }}</td>
                                         <td class="whitespace-nowrap tabular-nums">
                                             <div class="flex items-center gap-2">
                                                 <div class="h-1.5 w-14 overflow-hidden rounded-full bg-slate-100">

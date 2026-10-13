@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Operator;
 
 use App\Http\Controllers\Controller;
+use App\Models\Kelas;
 use App\Models\Mapel;
 use App\Models\TahunAjaran;
 use Illuminate\Http\RedirectResponse;
@@ -15,9 +16,10 @@ class MapelController extends Controller
 {
     public function index(Request $request): Response
     {
-        $tahun = TahunAjaran::aktif($request->user()->sekolah_id);
+        $sekolahId = $request->user()->sekolah_id;
+        $tahun = TahunAjaran::aktif($sekolahId);
 
-        $daftar = Mapel::where('sekolah_id', $request->user()->sekolah_id)
+        $daftar = Mapel::where('sekolah_id', $sekolahId)
             ->withCount(['soal', 'paketUjian' => fn ($kueri) => $kueri->where('tahun_ajaran_id', $tahun?->id)])
             ->orderBy('nama')
             ->get()
@@ -25,11 +27,22 @@ class MapelController extends Controller
                 'id' => $mapel->id,
                 'kode' => $mapel->kode,
                 'nama' => $mapel->nama,
+                'jurusan' => $mapel->jurusan,
                 'jumlah_soal' => $mapel->soal_count,
                 'jumlah_paket' => $mapel->paket_ujian_count,
             ]);
 
-        return Inertia::render('Operator/Mapel', ['daftar' => $daftar]);
+        return Inertia::render('Operator/Mapel', [
+            'daftar' => $daftar,
+            // Jurusan mapel dipilih dari jurusan kelas, supaya mapel DKV pasti
+            // cocok dengan kelas X DKV 1 dan tidak tertulis dkv atau
+            // Desain Komunikasi Visual.
+            'pilihanJurusan' => Kelas::where('sekolah_id', $sekolahId)
+                ->whereNotNull('jurusan')
+                ->distinct()
+                ->orderBy('jurusan')
+                ->pluck('jurusan'),
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -78,10 +91,16 @@ class MapelController extends Controller
                     ->ignore($kecuali),
             ],
             'nama' => ['required', 'string', 'max:100'],
+            // Kosong berarti mapel umum.
+            'jurusan' => [
+                'nullable', 'string',
+                Rule::exists('kelas', 'jurusan')->where('sekolah_id', $request->user()->sekolah_id),
+            ],
         ], [
             'kode.unique' => 'Kode itu sudah dipakai mata pelajaran lain. Pakai kode yang berbeda.',
             'kode.required' => 'Tulis kode singkatnya, contohnya MTK.',
             'nama.required' => 'Tulis nama mata pelajarannya.',
+            'jurusan.exists' => 'Pilih jurusan dari daftar.',
         ], [
             'kode' => 'kode',
             'nama' => 'nama mata pelajaran',

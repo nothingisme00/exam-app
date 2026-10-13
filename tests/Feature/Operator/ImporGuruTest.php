@@ -75,6 +75,7 @@ class ImporGuruTest extends TestCase
 
         $this->assertCount(2, $guru);
         $guru->each(fn (Pengguna $satu) => $this->assertMatchesRegularExpression('/^[a-z]{4}[2-9]{5}$/', $satu->identitas));
+        $guru->each(fn (Pengguna $satu) => $this->assertMatchesRegularExpression('/^[a-z]+[2-9]{2}$/', $satu->kata_sandi_kartu));
         $this->assertTrue(Hash::check($guru->first()->kata_sandi_kartu, $guru->first()->kata_sandi));
     }
 

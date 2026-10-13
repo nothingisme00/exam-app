@@ -343,6 +343,25 @@ body {
             color: var(--color-slate-400);
         }
 
+        /* Pilihan bertingkat sejak 13 Oktober 2026, misalnya Umum lalu
+           Jurusan berisi DKV dan TKJ. Judul kelompoknya kecil abu, dan
+           pilihan di dalamnya menjorok supaya terbaca sebagai anaknya. Tanpa
+           ini judulnya terbaca seperti satu pilihan lagi. Selektor pilihan
+           di bawahnya sengaja lebih lemah dari :checked dan :hover di atas. */
+        select.isian optgroup {
+            padding-top: 0.5rem;
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--color-slate-500);
+        }
+
+        select.isian optgroup option {
+            padding-inline-start: 1.75rem;
+            font-size: 1rem;
+            font-weight: 400;
+            color: var(--color-slate-900);
+        }
+
         @media (prefers-reduced-motion: reduce) {
             select.isian::picker-icon,
             select.isian::picker(select) {

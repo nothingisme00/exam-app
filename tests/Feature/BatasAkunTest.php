@@ -36,6 +36,15 @@ class BatasAkunTest extends TestCase
 
         $this->assertTrue($username >= BatasAkun::USERNAME_MIN && $username <= BatasAkun::USERNAME_MAX);
         $this->assertTrue($sandi >= BatasAkun::KATA_SANDI_MIN && $sandi <= BatasAkun::KATA_SANDI_MAX);
+
+        // Kata sandi guru dirangkai dari daftar kata, jadi diulang supaya
+        // kata terpendek dan terpanjang ikut terambil.
+        for ($i = 0; $i < 500; $i++) {
+            $guru = KataSandiKartu::guru();
+
+            $this->assertMatchesRegularExpression('/^[a-z]+[2-9]{2}$/', $guru);
+            $this->assertTrue(strlen($guru) >= BatasAkun::KATA_SANDI_MIN && strlen($guru) <= BatasAkun::KATA_SANDI_MAX);
+        }
     }
 
     public function test_masuk_menolak_isian_di_luar_batas(): void

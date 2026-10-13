@@ -4,6 +4,7 @@ namespace Tests\Feature\Guru;
 
 use App\Enums\Peran;
 use App\Models\Kelas;
+use App\Models\Mapel;
 use App\Models\PaketUjian;
 use App\Models\PeriodeSetoran;
 use App\Models\TahunAjaran;
@@ -117,6 +118,45 @@ class PaketBaruTest extends TestCase
             ->assertSessionHasErrors('kelas_ids');
 
         $this->assertSame(0, PaketUjian::count());
+    }
+
+    // Keputusan pemilik produk 13 Oktober 2026: mapel jurusan hanya untuk
+    // kelas jurusannya. Layar sudah menyaring kelasnya, ini penjaga
+    // terakhir di server.
+    public function test_mapel_jurusan_hanya_untuk_kelas_jurusannya(): void
+    {
+        $this->tetapkanKetentuan('UAS', 40, 35, 90);
+        $this->kelas->update(['jurusan' => 'DKV']);
+        $this->kelasLain->update(['jurusan' => 'TKJ']);
+        $kelasTanpaJurusan = Kelas::create([
+            'sekolah_id' => $this->guru->sekolah_id, 'tahun_ajaran_id' => $this->tahun->id, 'nama' => 'XII 3', 'tingkat' => 12,
+        ]);
+        $desain = Mapel::create(['sekolah_id' => $this->guru->sekolah_id, 'kode' => 'DG', 'nama' => 'Desain Grafis', 'jurusan' => 'DKV']);
+
+        $this->actingAs($this->guru)->get('/guru/paket/baru')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('mapel.0.jurusan', 'DKV')
+                ->where('jenjang.0.kelas.0.jurusan', null)
+                ->where('jenjang.0.kelas.1.jurusan', 'DKV')
+        );
+
+        foreach ([[$this->kelas->id, $this->kelasLain->id], [$kelasTanpaJurusan->id]] as $kelasIds) {
+            $this->actingAs($this->guru)
+                ->post('/guru/paket', $this->isian(['mapel_id' => $desain->id, 'kelas_ids' => $kelasIds]))
+                ->assertSessionHasErrors('kelas_ids');
+        }
+        $this->assertSame(0, PaketUjian::count());
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket', $this->isian(['mapel_id' => $desain->id, 'kelas_ids' => [$this->kelas->id]]))
+            ->assertSessionHasNoErrors();
+
+        // Mapel umum tetap boleh untuk kelas jurusan manapun.
+        $this->actingAs($this->guru)
+            ->post('/guru/paket', $this->isian(['kelas_ids' => [$this->kelasLain->id, $kelasTanpaJurusan->id]]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(2, PaketUjian::count());
     }
 
     public function test_mapel_dan_kelas_sekolah_lain_ditolak(): void

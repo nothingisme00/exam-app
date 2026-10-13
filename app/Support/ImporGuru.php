@@ -112,7 +112,7 @@ class ImporGuru
             $username = [];
 
             foreach ($baru as $satu) {
-                $kataSandi = KataSandiKartu::buat();
+                $kataSandi = KataSandiKartu::guru();
                 $username[] = KataSandiKartu::usernameBaru($sekolahId, $username);
 
                 Pengguna::create([

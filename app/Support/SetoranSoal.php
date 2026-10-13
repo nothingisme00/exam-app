@@ -31,6 +31,9 @@ class SetoranSoal
                 'paket' => $paket->nama,
                 'jenis_ujian' => $paket->jenis_ujian,
                 'tingkat' => PaketUjian::namaTingkat($paket->tingkat),
+                // Kolom Jenjang diurutkan lewat angkanya, karena tulisan romawi
+                // menaruh Kelas IX sebelum Kelas VII.
+                'tingkat_angka' => $paket->tingkat,
                 'jumlah_soal' => $paket->soal_count,
                 'minimal' => $paket->jumlah_soal_ditulis,
                 'kurang' => max(0, $paket->jumlah_soal_ditulis - $paket->soal_count),

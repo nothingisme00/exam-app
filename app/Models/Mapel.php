@@ -10,7 +10,7 @@ class Mapel extends Model
 {
     protected $table = 'mapel';
 
-    protected $fillable = ['sekolah_id', 'kode', 'nama'];
+    protected $fillable = ['sekolah_id', 'kode', 'nama', 'jurusan'];
 
     public function sekolah(): BelongsTo
     {

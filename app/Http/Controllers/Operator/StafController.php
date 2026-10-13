@@ -75,7 +75,7 @@ class StafController extends Controller
         $sekolahId = $request->user()->sekolah_id;
 
         if ($guru) {
-            $kataSandi = KataSandiKartu::buat();
+            $kataSandi = KataSandiKartu::guru();
             $isian['identitas'] = KataSandiKartu::usernameBaru($sekolahId);
             $isian['kata_sandi'] = $kataSandi;
             $isian['kata_sandi_kartu'] = $kataSandi;
@@ -105,17 +105,19 @@ class StafController extends Controller
         return back()->with('berhasil', 'Akun sudah diperbarui.');
     }
 
-    // Kata sandi baru guru dibuat sistem dan langsung terbaca di tabel akun
-    // guru. Kata sandi operator diketik lalu disampaikan langsung.
+    // Kata sandi baru guru dibuat sistem, muncul di kartu popup supaya
+    // operator bisa langsung memberi tahu gurunya, dan tetap terbaca di tabel
+    // akun guru. Lewat pesan, bukan berhasil yang hilang sendiri sebelum
+    // sempat dibaca. Kata sandi operator diketik lalu disampaikan langsung.
     public function kataSandi(Request $request, Pengguna $staf): RedirectResponse
     {
         $this->pastikanStaf($request, $staf);
 
         if ($staf->peran === Peran::Guru) {
-            $kataSandi = KataSandiKartu::buat();
+            $kataSandi = KataSandiKartu::guru();
             $staf->update(['kata_sandi' => $kataSandi, 'kata_sandi_kartu' => $kataSandi]);
 
-            return back()->with('berhasil', "Kata sandi baru {$staf->nama} ada di tabel akun guru.");
+            return back()->with('pesan', "Kata sandi baru {$staf->nama}: {$kataSandi}");
         }
 
         $isian = $request->validate(

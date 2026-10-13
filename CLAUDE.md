@@ -432,7 +432,7 @@ yang tipis, isinya `Komponen/AturTahunAjaran.vue` dan
    `GET /operator/tampilan` sudah tidak ada.
 2. **Semua pengiriman memakai `preserveScroll`,** karena halamannya panjang
    dan tanpa itu menyimpan tampilan melempar operator kembali ke atas.
-3. **Pratinjau layar masuk duduk di bawah kartu Jati diri,** bukan di kolom
+3. **Pratinjau layar masuk duduk di bawah kartu Identitas sekolah,** bukan di kolom
    kanan lewat celah `samping` seperti dulu, dan lebarnya dipatok `max-w-sm`
    supaya tidak melar selebar halaman.
 4. **Judul bagian `h2`, judul kartu di dalamnya `h3`,** karena judul halaman
@@ -532,7 +532,8 @@ di `Operator\SesiUjianController`. Hal yang gampang rusak:
 5. **Tombol Jadwalkan duduk di celah `kaki`,** di luar `<form>`, jadi
    formulirnya diberi id dan tombolnya memakai atribut `form`.
 6. **Membuat sesi kosong tetap ada** di halaman Jadwal ujian sebagai tombol
-   kecil, untuk ujian susulan dan ruang campuran. Jangan dihapus.
+   kecil Jadwal susulan, untuk ujian susulan dan ruang campuran. Jangan
+   dihapus.
 
 **Papan setoran soal berbentuk papan analitik** sejak 4 Oktober 2026, atas
 permintaan pemilik produk. Sejak 5 Oktober 2026 dua bagian: Ketentuan, satu
@@ -548,11 +549,30 @@ kolom Paket, Guru, Soal, Keadaan, Lihat yang mengikuti `TabelPaket.vue`. Kartu
 tiga angka (guru belum selesai, soal terkumpul, paket lengkap per jenis) dan
 kolom Mapel, Jenis, Jenjang, Target, Kurang sudah dibuang. Pemilik produk
 memilih angka di tombol dari dua pratinjau, bukan tiga kotak angka besar.
+**Kolom Jenjang kembali 13 Oktober 2026** atas permintaan pemilik produk, dan
+urutan kolomnya jadi Jenjang, Guru, Paket, Soal, Status. Judul Keadaan berganti
+Status atas tulisan pemilik produk sendiri.
+Jenjang berisi "Kelas XII" saja, bukan nama kelas tujuan seperti
+XII DKV 1 yang ditawarkan dan tidak dipilih. Jenjang di tulisan kecil bawah
+nama paket ikut dibuang supaya tidak tertulis dua kali, kecuali di kartu HP
+yang tidak punya kolom. Diurutkan lewat `tingkat_angka`, bukan tulisannya,
+karena tulisan romawi menaruh Kelas IX sebelum Kelas VII. Di hari yang sama
+ditambah kotak pilihan jenjang di samping kotak cari, lewat `jenjang` di
+`saring`. Seperti kotak cari, ia hanya menyaring tabel, tidak mengubah angka di
+pilihan status maupun batang kemajuan. Paket tanpa jenjang hanya tampil di
+Semua jenjang. Judul kolom yang tidak sedang dipakai mengurutkan bertanda ↕
+abu, supaya terbaca bisa ditekan.
+
+**Penyaring status jadi kotak pilihan 13 Oktober 2026,** atas permintaan
+pemilik produk supaya Status, Jenjang, dan kotak cari muat satu baris. Dulu
+deretan empat tombol berangka yang terlipat dua baris. Ini membatalkan
+pilihan 5 Oktober tentang angka di tombol.
 Hal yang gampang rusak:
 
-1. **Angka per keadaan duduk di tombol penyaringnya sendiri,** jadi tiap
-   angka tetap menyaring tabelnya tanpa ditulis dua kali. Jangan
-   mengembalikan kartu angka terpisah di atasnya.
+1. **Angka per keadaan duduk di pilihan penyaringnya sendiri,** "Belum setor
+   (1)", jadi tiap angka tetap menyaring tabelnya tanpa ditulis dua kali.
+   Jangan mengembalikan kartu angka terpisah di atasnya. Angkanya hanya
+   terbaca saat kotaknya dibuka, dan itu diterima pemilik produk.
 2. **Tenggat dibaca semua, bukan `->first()`.** `periode_setoran` berisi satu
    baris per jenis ujian, dan layar yang hanya membaca baris pertama membuat
    sekolah yang mengisi UTS dan UAS kehilangan salah satunya. Beranda operator
@@ -568,7 +588,7 @@ Hal yang gampang rusak:
    pengurutan lewat judul kolom hanya ada di layar lebar. Penyaring dan
    kotak cari tetap jalan di HP. Pilihan jenis ujian hanya tampil kalau
    tagihannya berisi lebih dari satu jenis ujian, dan bentuknya kotak
-   bersambung supaya tidak terbaca satu kelompok dengan tombol keadaan.
+   bersambung di samping judul, terpisah dari baris penyaring tabel.
 5. **Ketentuan tidak satu kartu dengan angka,** sejak 5 Oktober 2026. Dulu
    tenggat duduk di kolom seperempat lebar di samping tiga angka, tulisannya
    terlipat per kata, dan pemilik produk menilainya berantakan. Sekarang
@@ -1657,8 +1677,12 @@ Hal lain yang gampang rusak:
    mematikan akunnya, termasuk akunnya sendiri.
 3. Halaman `/masuk` menampilkan daftar semua sekolah pelanggan.
 4. Superadmin belum memakai verifikasi dua langkah.
-5. Kalau kelak memakai Cloudflare, wajib menyetel trusted proxies. Tanpa itu
-   jeda masuk menghitung semua orang sebagai satu IP.
+5. Kalau kelak memakai Cloudflare di depan VPS, wajib menyetel trusted proxies
+   untuk alamat Cloudflare. Tanpa itu jeda masuk menghitung semua orang sebagai
+   satu IP. Sejak 13 Oktober 2026 `bootstrap/app.php` hanya mempercayai
+   `127.0.0.1`, untuk Cloudflare Tunnel beta di laptop (`beta.bat`, README
+   bagian Beta). Tanpa baris itu alamat aset tertulis `http://` dan diblokir
+   browser di alamat tunnel.
 
 ## Perubahan 3 Oktober 2026: operator cukup mengisi data, guru membuat paket
 
@@ -2487,8 +2511,8 @@ Hal yang gampang rusak di `Pages/Pengawas/PapanPantau.vue`:
    bilah atas yang menempel di HP pengawas.
 
 **`HariIni.vue` tetap memakai tombol penyaring berangka**
-`Komponen/SaringKeadaan.vue`, pola yang sama dengan tombol keadaan Setoran
-soal. Keempatnya selalu tampil walaupun nol supaya letaknya tidak melompat,
+`Komponen/SaringKeadaan.vue`, pola yang dulu juga dipakai Setoran soal sampai
+diganti kotak pilihan 13 Oktober 2026. Keempatnya selalu tampil walaupun nol supaya letaknya tidak melompat,
 dan angkanya dihitung **sebelum** saringan keadaan, kalau tidak memilih
 Terputus membuat angka tombol lain jadi nol. Pilihan ruang di halaman itu
 jadi kotak pilihan di samping kotak cari, karena dua kelompok pil bertumpuk
@@ -3585,3 +3609,159 @@ dikembalikan dari git, commit sebelum perubahan ini.
 
 Tesnya `test_nama_gambar_di_kolom_gambar_disuruh_ditempel` di
 `tests/Feature/Guru/ImporSoalTest.php`.
+
+## Perubahan 13 Oktober 2026: kata sandi guru mudah diingat
+
+Pemilik produk minta reset kata sandi guru dengan kata sandi baru yang tetap
+acak tetapi mudah diingat. Resetnya sudah ada sejak 3 Oktober, yaitu tombol
+Buat kata sandi baru di rinci guru milik operator, jadi yang diganti hanya
+bentuk kata sandinya dan cara menampilkannya. PRD 7.1 sudah diperbarui. Tidak
+ada migrasi.
+
+**Kata sandi guru buatan sistem berupa dua kata lalu dua angka,** misalnya
+manggamerah47, lewat `KataSandiKartu::guru()`. Pemilik produk memilihnya dari
+dua pilihan. Yang tidak dipilih: satu kata lalu empat angka seperti
+mangga4729. Berlaku di ketiga pintu guru, yaitu `StafController::store`,
+`StafController::kataSandi`, dan `ImporGuru::simpan`.
+
+**Sesudah reset, kata sandinya langsung muncul** di kartu popup "Kata sandi
+baru Budi Santoso: manggamerah47", dan tetap tercatat di tabel akun guru.
+
+Hal yang gampang rusak:
+
+1. **Siswa tetap `KataSandiKartu::buat()`,** delapan huruf acak, karena
+   kata sandinya dibaca dari kartu, bukan diingat.
+2. **Daftar kata `BENDA` dan `SIFAT` hanya huruf a sampai z,** empat sampai
+   tujuh huruf, jadi hasilnya 10 sampai 15 huruf dan masuk `BatasAkun`. Angka
+   memakai `ANGKA_USERNAME` tanpa 0 dan 1. Kata yang bisa terbaca kasar kalau
+   digabung, misalnya burung, pisang, susu, melon, dan besar, sengaja dibuang.
+   Jangan menambahkannya. `BatasAkunTest` mengulang 500 kali untuk menjaga
+   panjang dan bentuknya.
+3. **Balasan reset memakai `pesan`, bukan `berhasil`,** karena `berhasil`
+   melayang lalu hilang sendiri sebelum operator sempat mencatat kata
+   sandinya. `pesan` jadi kartu bertombol Mengerti di `Utama.vue`.
+4. **Kata sandi ini jauh lebih mudah ditebak dari yang lama,** sekitar 100
+   ribu kemungkinan lawan ratusan miliar. Yang menahan tebakan adalah username
+   acak yang juga harus diketahui dan jeda masuk di `LoginController`. Jangan
+   memendekkan daftar kata atau membuang angkanya.
+5. Kata sandi guru lama tidak diganti. Bentuk baru hanya untuk akun baru dan
+   reset sesudah tanggal ini.
+
+Tesnya di `tests/Feature/BatasAkunTest.php`, `Operator/StafTest`, dan
+`Operator/ImporGuruTest`.
+
+## Perubahan 13 Oktober 2026: mapel umum dan jurusan
+
+SMK punya mapel umum seperti Matematika dan mapel jurusan seperti Desain
+Grafis yang hanya untuk kelas DKV. Pemilik produk memilih empat hal dari
+pertanyaan berbentuk contoh:
+
+1. **Layar guru cukup satu kotak Mata pelajaran yang dipilah**, berjudul Umum
+   lalu satu judul per jurusan. Dua tombol Umum dan Jurusan di atas kotak
+   ditawarkan dan tidak dipilih.
+2. **Jurusan dipilih operator dari data kelas,** bukan diketik.
+3. **Satu mapel satu jurusan.** PKK DKV dan PKK TKJ dua mapel.
+4. **Mapel jurusan hanya menampilkan kelas jurusan itu.** Semua kelas dengan
+   kelas jurusan lain memudar ditawarkan dan tidak dipilih.
+
+PRD 7.1 dan 7.3 sudah diperbarui. Migrasinya
+`2026_10_13_000100_tambah_jurusan_ke_mapel`. Hal yang gampang rusak:
+
+1. **Satu kolom `mapel.jurusan`, kosong berarti Umum.** Tidak ada kolom
+   kategori. Di formulir `Operator/Mapel.vue` kategorinya satu kotak pilihan
+   bertingkat: Umum, lalu `optgroup` Jurusan berisi DKV, TKJ, dan
+   seterusnya yang menjorok, atas permintaan pemilik produk supaya umum dan
+   jurusan terbedakan di dalam daftarnya. Dua tombol
+   berjajar Umum dan Jurusan sempat dibuat di hari yang sama, dan pemilik
+   produk menilainya ambigu karena bentuknya sama dengan Simpan dan Batal
+   tepat di bawahnya. Jangan kembali ke tombol berjajar di formulir yang
+   tombol tindakannya dekat.
+2. **Jurusan dicocokkan persis dengan `kelas.jurusan`.** Pilihannya prop
+   `pilihanJurusan` dari jurusan semua kelas sekolah itu, dan
+   `MapelController::periksa` menolak jurusan lain lewat `Rule::exists`.
+   Kalau jurusan kelas diganti lewat impor atau formulir kelas, mapelnya
+   tidak ikut berganti dan kelasnya hilang dari pilihan guru.
+3. **Penjaga terakhir di `Guru\PaketUjianController::store`,** sesudah
+   pemeriksaan satu jenjang. Kelas tanpa jurusan juga ditolak untuk mapel
+   jurusan.
+4. **Kotak mapel guru polos kalau belum ada satu pun mapel jurusan,** lewat
+   `kelompokMapel` yang bernilai null. Sekolah tanpa jurusan tidak melihat
+   judul Umum sama sekali.
+5. **`jenjangTampil`, bukan `jenjang`,** dipakai template dan
+   `tingkatTerpilih` di `Guru/PaketBaru.vue`. Kelas yang tersaring saat mapel
+   diganti dilepas lewat `watch`, supaya tidak terkirim tanpa terlihat.
+6. **Judul `optgroup` digaya di `app.css`** di dalam blok `base-select`,
+   kecil abu, dan pilihan di dalamnya menjorok 1,75rem. Tanpa itu judulnya
+   terbaca seperti satu pilihan lagi. Berlaku untuk semua kotak pilihan
+   berkelompok, termasuk kotak mapel guru. Selektor pilihan di dalamnya
+   sengaja lebih lemah dari `:checked` dan `:hover`. Chrome lama di HP
+   memakai daftar bawaannya sendiri, dan itu belum dilihat di HP sungguhan.
+
+Bank soal, setoran soal, rekap, impor soal, dan daftar paket tidak berubah.
+
+Diperiksa lewat browse di 360 dan 1366 piksel dengan kelas TKJ sementara di
+database dev yang sudah dihapus lagi. Tesnya di `MapelKelasTest` dan
+`PaketBaruTest`.
+
+## Perubahan 13 Oktober 2026: nama jadwal otomatis dan daftar per hari
+
+Pemilik produk bingung untuk apa isian Nama sesi. Isian itu hanya label: kop
+daftar hadir, judul papan pantau, halaman masuk link pengawas, dan beranda
+siswa. Semua isinya sudah ada di ruang dan jam. Pemilik produk memilih dua hal.
+Tidak ada migrasi.
+
+1. **Nama jadwal tidak ditanyakan lagi,** baik di formulir Jadwal susulan
+   maupun di rinci jadwal. Server menulisnya `UAS · Ruang 3 · 07:30`, atau
+   `Ruang 3 · 07:30` kalau belum ada siswanya. Tetap ada tetapi tidak wajib
+   ditawarkan dan tidak dipilih.
+2. **Daftar Jadwal ujian dikelompokkan per hari.** Tiap baris menyebut jam,
+   ruang, keadaan, mapel dari paket siswanya, jumlah siswa, dan pengawas.
+   Tombol "Buat sesi kosong" jadi "Jadwal susulan".
+
+Hal yang gampang rusak:
+
+1. **Satu pembuat nama, `namaSesi` di `Operator\SesiUjianController`,**
+   dipanggil `store`, `simpanJadwal` (hanya sesi baru, yang ditumpangi tidak
+   diganti), `update`, dan `tambahPeserta`. Jenis ujiannya dari paket siswa
+   pertama. Pintu baru yang mengubah ruang, jam, atau siswa jadwal wajib ikut
+   memanggilnya.
+2. **Kolom `sesi_ujian.nama` tetap NOT NULL,** jadi nama diisi sebelum baris
+   pertama disimpan. Nama lama yang diketik operator baru berganti begitu
+   jadwalnya disimpan ulang atau ditambah siswa.
+3. **Mapel daftar satu query** lewat join peserta, paket, dan mapel di `index`.
+   Jangan memuat `peserta.paket.mapel`, karena itu membaca semua baris peserta.
+4. **Daftar wajib urut `jadwal_mulai`,** karena `perHari` di
+   `Operator/SesiUjian.vue` hanya mengelompokkan berurutan.
+
+Tesnya di `tests/Feature/Operator/SesiUjianTest.php`.
+
+## Perubahan 13 Oktober 2026: kartu ujian berkop
+
+Pemilik produk minta kartu ujian berbentuk seperti kartu ujian sekolah pada
+umumnya dengan tempat logo, dan baris "Masuk lewat" dibuang. Dipilih dari dua
+pratinjau: kop dan tabel, tanpa kotak foto 3x4. Sekolah tanpa logo cukup
+tulisan di tengah, kotak kosong bertulisan Logo tidak dipilih. Tidak ada
+migrasi.
+
+Kartunya di `resources/views/kartu.blade.php`: kop berlogo, judul KARTU
+PESERTA UJIAN, nama sekolah, dan Tahun Pelajaran dari `kelas.tahunAjaran`,
+lalu Nama, Kelas, NISN, Username, dan Kata sandi berderet dengan titik dua.
+Hal yang gampang rusak:
+
+1. **Kopnya kembar dengan `daftar-hadir.blade.php`,** termasuk pengimbang
+   selebar logo di kanan yang hanya digambar kalau logonya ada. Tanpa
+   pengimbang tulisan kop bergeser ke kanan.
+2. **Delapan kartu per lembar A4** dengan `@page` 10 mm, ditakar lewat PDF
+   Chrome tanpa layar dengan logo dan nama sekolah yang terlipat dua baris.
+   Hurufnya diperbesar sedikit di hari yang sama atas permintaan pemilik
+   produk, jadi tinggi kartu 65 mm dari batas sekitar 67 mm. Nama sekolah
+   12,5 piksel, karena di 13 piksel ia terlipat tiga baris dan kartunya 70
+   mm. Kalau menambah baris atau membesarkan huruf lagi, takar ulang. Lebih
+   besar dari ini berarti enam kartu per lembar, dan itu perlu ditanyakan.
+3. **Alamat masuk tidak dicetak lagi.** `TampilanSekolah::alamatMasuk` tetap
+   ada karena dipakai tabel akun guru. Di pemasangan banyak sekolah, siswa
+   yang membuka `/masuk` tanpa kode sekolah tetap ditanya sekolahnya.
+4. Di layar di bawah 600 piksel kartunya satu kolom. Kertas tetap dua kolom.
+
+Tesnya `test_kartu_ujian_berkop_tanpa_alamat_masuk` di
+`tests/Feature/Operator/SiswaKartuTest.php`.

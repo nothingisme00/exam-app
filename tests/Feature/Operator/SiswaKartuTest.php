@@ -162,9 +162,9 @@ class SiswaKartuTest extends TestCase
             ->assertSee('Bawa kartu ini setiap hari ujian.');
     }
 
-    // Siswa perlu tahu alamat masuk sekolahnya, dan kartu adalah satu satunya
-    // kertas yang pasti dia pegang di pagi hari ujian.
-    public function test_kartu_ujian_mencetak_alamat_masuk_sekolah(): void
+    // Kartu berkop sejak 13 Oktober 2026 atas permintaan pemilik produk, dan
+    // alamat masuk sengaja tidak dicetak lagi.
+    public function test_kartu_ujian_berkop_tanpa_alamat_masuk(): void
     {
         [$admin, $kelas] = $this->dataAwal();
         $admin->sekolah->update(['kode' => 'uji']);
@@ -175,8 +175,10 @@ class SiswaKartuTest extends TestCase
 
         $this->actingAs($admin)->get("/operator/kartu/{$kelas->id}")
             ->assertOk()
-            ->assertSee('Masuk lewat')
-            ->assertSee('/uji');
+            ->assertSee('KARTU PESERTA UJIAN')
+            ->assertSee('Tahun Pelajaran 2026/2027')
+            ->assertDontSee('Masuk lewat')
+            ->assertDontSee('/uji');
     }
 
     public function test_kartu_ujian_membawa_logo_sekolah(): void

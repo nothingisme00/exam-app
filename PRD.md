@@ -162,11 +162,15 @@ Karena kata sandi dicetak dan dibagikan, sistem tidak punya fitur lupa kata sand
 
 **Akun guru** (keputusan pemilik produk 3 Oktober 2026) lewat satu berkas Excel berisi nama guru saja, biasanya diisi TU atau operator Dapodik, atau satu per satu dari formulir. Username dan kata sandi dibuat sistem. Operator bisa membuka **tabel akun guru** kapan saja lalu menyimpannya sebagai PDF untuk dibagikan. Ini berarti kata sandi guru disimpan terkunci seperti kata sandi kartu siswa. Pemilik produk memilihnya dengan sadar walaupun siapapun yang memegang tabel itu bisa masuk sebagai guru dan membaca soalnya, jadi tabel itu diperlakukan sebagai dokumen rahasia.
 
+**Kata sandi guru mudah diingat** (keputusan pemilik produk 13 Oktober 2026). Kata sandi guru buatan sistem berupa dua kata sehari hari lalu dua angka, misalnya manggamerah47, baik saat akun dibuat lewat formulir, impor Excel, maupun saat operator menekan Buat kata sandi baru. Kata sandi siswa tetap delapan huruf acak seperti k7m2pq9x, karena dibaca dari kartu. Sesudah operator menekan Buat kata sandi baru, kata sandinya langsung muncul di layar supaya bisa disampaikan ke gurunya, dan tetap tercatat di tabel akun guru.
+
 Guru boleh mengganti kata sandinya sendiri dari halaman Akun saya, tidak wajib. Begitu diganti, kata sandinya tidak lagi terbaca di tabel. HP guru diingat sesudah masuk pertama, jadi kata sandi hanya diketik lagi saat ganti perangkat. Siswa tidak diingat, karena PC lab dipakai bergantian.
 
 Masuk tanpa akun, misalnya hanya mengetik nama atau nama dan kelas, ditolak karena keduanya bukan rahasia dan siswa bisa membuka soal guru lewat situ.
 
 **Siapa mengajar apa dihapus** pada 3 Oktober 2026. Operator tidak lagi memasangkan guru, mapel, dan kelas. Guru memilih mapel dan kelas tujuan sendiri saat membuat paket, lihat bagian 7.3.
+
+**Mapel umum dan mapel jurusan** (keputusan pemilik produk 13 Oktober 2026). Operator menandai tiap mapel sebagai Umum atau Jurusan. Mapel jurusan menyebut satu jurusan yang dipilih dari jurusan di data kelas hasil impor siswa, bukan diketik, supaya mapel DKV pasti cocok dengan kelas X DKV 1. Satu mapel satu jurusan, jadi PKK untuk DKV dan PKK untuk TKJ dibuat dua mapel karena isinya berbeda. Mapel yang tidak ditandai adalah mapel umum.
 
 ### 7.2 Menulis soal
 
@@ -209,6 +213,8 @@ Paket adalah tempat soal ditulis. Bank soal hanya jalan pintas untuk menyalin so
 **Guru yang membuat paket** (keputusan pemilik produk 3 Oktober 2026, menggantikan keputusan 27 September bahwa operator yang membuat). Guru memilih mapel dari daftar operator, jenis ujian, dan kelas tujuan, lalu menulis soal dan mengajukan. Durasi dan jumlah soal datang dari ketentuan jenis ujian yang ditetapkan operator di awal tahun, jadi paket baru lahir sudah bertarget dan guru langsung tahu berapa soal yang ditulis, berapa yang dikerjakan siswa, dan berapa yang jadi pengacak. Sejak 10 Oktober 2026 paket belum bisa dibuat selama operator belum menetapkan target soal jenis ujian itu (keputusan pemilik produk). Soal dikerjakan siswa yang kosong berarti semua soal, dan durasi boleh menyusul. Operator masih bisa mengubahnya per paket saat memeriksa, kapan saja selama paket belum dikunci, lalu mengunci. Paket tanpa durasi tidak bisa dikunci. Target soal yang dikosongkan operator di paket itu artinya guru menulis sebanyak yang dia mau.
 
 **Kelas tujuan dan jenjang paket.** Satu paket boleh untuk beberapa kelas, asal satu jenjang, disimpan di tabel `paket_kelas`. Jenjang paket diisi dari kelas itu. Jenjang tampil di semua daftar paket supaya dua paket satu mapel tidak tertukar, dan bank soal memilah soal lama lewat jenjang paket asalnya.
+
+**Mapel jurusan hanya untuk kelas jurusannya** (keputusan pemilik produk 13 Oktober 2026). Kalau operator sudah mengisi mapel jurusan, kotak mapel di layar Paket baru dipilah dengan judul Umum lalu satu judul per jurusan. Kalau belum, kotaknya polos seperti biasa. Memilih mapel jurusan hanya menampilkan kelas jurusan itu sebagai kelas tujuan, dan kelas jurusan lain ditolak walaupun dikirim langsung. Mapel umum tetap untuk semua kelas.
 
 **Soal pengacak.** Operator menentukan dua angka: berapa soal ditulis guru dan berapa soal dikerjakan siswa, keduanya menghitung semua jenis soal. Kedua angka itu boleh ditetapkan sekali per jenis ujian lewat ketentuan di tabel `periode_setoran` lalu diwarisi tiap paket baru, atau ditulis operator per paket. Kelebihannya jadi pengacak. Tiap siswa mendapat jumlah soal yang sama tetapi kumpulannya diundi sekali saat dia mulai, lalu disimpan di `peserta_ujian.soal_terpilih`. Esai tidak diundi, semua siswa mendapat semua esai.
 

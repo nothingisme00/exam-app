@@ -171,6 +171,9 @@ CREATE TABLE mapel (
     sekolah_id  bigint NOT NULL REFERENCES sekolah (id) ON DELETE CASCADE,
     kode        varchar(20) NOT NULL,
     nama        varchar(100) NOT NULL,
+    -- Kosong berarti mapel umum. Mapel jurusan memakai salah satu isi
+    -- kelas.jurusan dan hanya untuk kelas jurusan itu (13 Oktober 2026).
+    jurusan     varchar(50),
     created_at  timestamptz NOT NULL DEFAULT now(),
     updated_at  timestamptz NOT NULL DEFAULT now(),
     UNIQUE (sekolah_id, kode)
@@ -307,7 +310,7 @@ CREATE TABLE paket_soal (
 CREATE TABLE sesi_ujian (
     id                bigserial PRIMARY KEY,
     tahun_ajaran_id   bigint NOT NULL REFERENCES tahun_ajaran (id) ON DELETE RESTRICT,
-    nama              varchar(100) NOT NULL,   -- 'UAS Ganjil Sesi 1 Ruang 3'
+    nama              varchar(100) NOT NULL,   -- 'UAS · Ruang 3 · 07:30', ditulis server, tidak diketik operator
     ruangan           varchar(50) NOT NULL,
     pengawas_id       bigint REFERENCES pengguna (id) ON DELETE SET NULL,
     jadwal_mulai      timestamptz NOT NULL,

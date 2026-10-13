@@ -28,9 +28,40 @@ const isian = useForm({
     kelas_ids: [],
 })
 
+// Mapel jurusan hanya untuk kelas jurusannya, keputusan pemilik produk 13
+// Oktober 2026. Kotak mapel dipilah Umum, DKV, TKJ hanya kalau operator sudah
+// mengisi mapel jurusan. Kalau belum, kotaknya polos seperti dulu.
+const kelompokMapel = computed(() => {
+    if (! props.mapel.some((satu) => satu.jurusan)) {
+        return null
+    }
+
+    const jurusan = [...new Set(props.mapel.map((satu) => satu.jurusan).filter(Boolean))].sort()
+
+    return [
+        { judul: 'Umum', mapel: props.mapel.filter((satu) => ! satu.jurusan) },
+        ...jurusan.map((nama) => ({ judul: nama, mapel: props.mapel.filter((satu) => satu.jurusan === nama) })),
+    ].filter((kelompok) => kelompok.mapel.length)
+})
+
+const jurusanMapel = computed(() => props.mapel.find((satu) => satu.id === isian.mapel_id)?.jurusan ?? null)
+
+const jenjangTampil = computed(() => jurusanMapel.value === null
+    ? props.jenjang
+    : props.jenjang
+        .map((satu) => ({ ...satu, kelas: satu.kelas.filter((kelas) => kelas.jurusan === jurusanMapel.value) }))
+        .filter((satu) => satu.kelas.length))
+
+// Kelas yang tersaring saat mapel diganti ikut dilepas, supaya tidak terkirim
+// tanpa terlihat.
+watch(jenjangTampil, (baru) => {
+    const tampil = baru.flatMap((satu) => satu.kelas.map((kelas) => kelas.id))
+    isian.kelas_ids = isian.kelas_ids.filter((id) => tampil.includes(id))
+})
+
 // Semua kelas satu paket wajib satu jenjang. Memilih kelas dari jenjang lain
 // mengganti pilihan, bukan menambah, supaya server tidak perlu menolaknya.
-const tingkatTerpilih = computed(() => props.jenjang.find((satu) => satu.kelas.some((kelas) => isian.kelas_ids.includes(kelas.id))))
+const tingkatTerpilih = computed(() => jenjangTampil.value.find((satu) => satu.kelas.some((kelas) => isian.kelas_ids.includes(kelas.id))))
 
 function pilihKelas(tingkat, id) {
     if (tingkatTerpilih.value && tingkatTerpilih.value.tingkat !== tingkat) {
@@ -125,7 +156,14 @@ const kurang = computed(() => {
             <Isian v-slot="{ id, salah }" v-model="isian.mapel_id" label="Mata pelajaran" :kesalahan="isian.errors.mapel_id">
                 <select :id="id" v-model="isian.mapel_id" class="isian mt-2" :class="{ 'isian-salah': salah }">
                     <option :value="null" disabled>Pilih mapel</option>
-                    <option v-for="satu in mapel" :key="satu.id" :value="satu.id">{{ satu.nama }}</option>
+                    <template v-if="kelompokMapel">
+                        <optgroup v-for="kelompok in kelompokMapel" :key="kelompok.judul" :label="kelompok.judul">
+                            <option v-for="satu in kelompok.mapel" :key="satu.id" :value="satu.id">{{ satu.nama }}</option>
+                        </optgroup>
+                    </template>
+                    <template v-else>
+                        <option v-for="satu in mapel" :key="satu.id" :value="satu.id">{{ satu.nama }}</option>
+                    </template>
                 </select>
             </Isian>
 
@@ -164,8 +202,10 @@ const kurang = computed(() => {
                      kelas dipilih, tetapi tetap bisa diklik untuk mengganti
                      pilihan. Pengganti kalimat "Boleh lebih dari satu kelas,
                      asal satu jenjang." yang dinilai pemilik produk lebay. -->
+                <p v-if="! jenjangTampil.length" class="mt-2 text-base text-slate-600">Belum ada kelas {{ jurusanMapel }}.</p>
+
                 <div
-                    v-for="satu in jenjang"
+                    v-for="satu in jenjangTampil"
                     :key="satu.tingkat"
                     class="mt-4 transition-opacity duration-150 hover:opacity-100 motion-reduce:transition-none"
                     :class="{ 'opacity-50': tingkatTerpilih && tingkatTerpilih.tingkat !== satu.tingkat }"

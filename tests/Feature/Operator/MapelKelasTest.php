@@ -7,6 +7,7 @@ use App\Models\Kelas;
 use App\Models\Mapel;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
+use App\Models\Sekolah;
 use App\Models\TahunAjaran;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\MembuatAkun;
@@ -39,6 +40,55 @@ class MapelKelasTest extends TestCase
             ->assertSessionHasErrors('kode');
 
         $this->assertSame(1, Mapel::count());
+    }
+
+    // Keputusan pemilik produk 13 Oktober 2026: mapel jurusan menyebut
+    // jurusannya, dipilih dari jurusan yang sudah tertulis di data kelas.
+    // Mapel tanpa jurusan adalah mapel umum.
+    public function test_mapel_jurusan_memakai_jurusan_dari_data_kelas(): void
+    {
+        $admin = $this->buatAkun(Peran::Operator, 'admin');
+        $tahun = TahunAjaran::create([
+            'sekolah_id' => $admin->sekolah_id, 'nama' => '2026/2027', 'semester' => 1, 'aktif' => true,
+        ]);
+        Kelas::create([
+            'sekolah_id' => $admin->sekolah_id, 'tahun_ajaran_id' => $tahun->id, 'nama' => 'X DKV 1', 'tingkat' => 10, 'jurusan' => 'DKV',
+        ]);
+
+        $this->actingAs($admin)
+            ->post('/operator/mapel', ['kode' => 'DG', 'nama' => 'Desain Grafis', 'jurusan' => 'DKV'])
+            ->assertSessionHas('berhasil');
+        $this->actingAs($admin)
+            ->post('/operator/mapel', ['kode' => 'MTK', 'nama' => 'Matematika', 'jurusan' => null])
+            ->assertSessionHas('berhasil');
+
+        $this->assertDatabaseHas('mapel', ['kode' => 'DG', 'jurusan' => 'DKV']);
+        $this->assertDatabaseHas('mapel', ['kode' => 'MTK', 'jurusan' => null]);
+
+        $this->actingAs($admin)->get('/operator/mapel')->assertInertia(
+            fn ($halaman) => $halaman
+                ->where('pilihanJurusan', ['DKV'])
+                ->where('daftar.0.jurusan', 'DKV')
+        );
+    }
+
+    public function test_jurusan_yang_tidak_ada_di_kelas_sekolah_ini_ditolak(): void
+    {
+        $admin = $this->buatAkun(Peran::Operator, 'admin');
+
+        $lain = Sekolah::create(['nama' => 'SMK Lain', 'aktif' => true]);
+        $tahunLain = TahunAjaran::create([
+            'sekolah_id' => $lain->id, 'nama' => '2026/2027', 'semester' => 1, 'aktif' => true,
+        ]);
+        Kelas::create([
+            'sekolah_id' => $lain->id, 'tahun_ajaran_id' => $tahunLain->id, 'nama' => 'X TKJ 1', 'tingkat' => 10, 'jurusan' => 'TKJ',
+        ]);
+
+        $this->actingAs($admin)
+            ->post('/operator/mapel', ['kode' => 'JD', 'nama' => 'Jaringan Dasar', 'jurusan' => 'TKJ'])
+            ->assertSessionHasErrors('jurusan');
+
+        $this->assertSame(0, Mapel::count());
     }
 
     public function test_kelas_ikut_tahun_ajaran_yang_sedang_dipakai(): void

@@ -30,23 +30,36 @@ class SesiUjianController extends Controller
     {
         $tahun = TahunAjaran::aktif($request->user()->sekolah_id);
 
-        $daftar = $tahun
+        $sesi = $tahun
             ? SesiUjian::where('tahun_ajaran_id', $tahun->id)
                 ->with('pengawas:id,nama')
                 ->withCount('peserta')
                 ->orderBy('jadwal_mulai')
+                ->orderBy('ruangan')
                 ->get()
-                ->map(fn (SesiUjian $sesi) => [
-                    'id' => $sesi->id,
-                    'nama' => $sesi->nama,
-                    'ruangan' => $sesi->ruangan,
-                    'pengawas' => $sesi->pengawas?->nama,
-                    'mulai' => $sesi->jadwal_mulai->translatedFormat('j F Y, H:i'),
-                    'selesai' => $sesi->jadwal_selesai->translatedFormat('H:i'),
-                    'status' => $sesi->status,
-                    'jumlah_peserta' => $sesi->peserta_count,
-                ])
             : collect();
+
+        // Mapel tiap jadwal dari paket siswanya, satu query untuk semua jadwal.
+        // Memuat peserta.paket.mapel akan membaca seluruh baris peserta.
+        $mapel = PesertaUjian::whereIn('sesi_id', $sesi->pluck('id'))
+            ->join('paket_ujian', 'paket_ujian.id', '=', 'peserta_ujian.paket_id')
+            ->join('mapel', 'mapel.id', '=', 'paket_ujian.mapel_id')
+            ->distinct()
+            ->orderBy('mapel.nama')
+            ->get(['peserta_ujian.sesi_id', 'mapel.nama'])
+            ->groupBy('sesi_id');
+
+        // Layar mengelompokkan menurut hari, jadi urutannya wajib jadwal_mulai.
+        $daftar = $sesi->map(fn (SesiUjian $satu) => [
+            'id' => $satu->id,
+            'ruangan' => $satu->ruangan,
+            'pengawas' => $satu->pengawas?->nama,
+            'hari' => $satu->jadwal_mulai->translatedFormat('l, j F Y'),
+            'jam' => $satu->jadwal_mulai->format('H:i').' sampai '.$satu->jadwal_selesai->format('H:i'),
+            'mapel' => $mapel->get($satu->id, collect())->pluck('nama')->all(),
+            'status' => $satu->status,
+            'jumlah_peserta' => $satu->peserta_count,
+        ]);
 
         return Inertia::render('Operator/SesiUjian', [
             'tahunAjaran' => $tahun ? ['nama' => $tahun->nama, 'semester' => $tahun->semester] : null,
@@ -58,11 +71,13 @@ class SesiUjianController extends Controller
     {
         $tahun = $this->tahunAktif($request);
 
-        $sesi = SesiUjian::create([
+        $sesi = new SesiUjian([
             ...$this->periksa($request, $tahun),
             'tahun_ajaran_id' => $tahun->id,
-            'status' => 'terjadwal',
         ]);
+        $sesi->status = 'terjadwal';
+        $sesi->nama = $this->namaSesi($request, $sesi);
+        $sesi->save();
 
         return redirect('/operator/sesi/'.$sesi->id)
             ->with('berhasil', 'Sesi dibuat. Sekarang tempatkan pesertanya.');
@@ -165,16 +180,19 @@ class SesiUjianController extends Controller
         }
 
         $jumlah = DB::transaction(function () use ($request, $isian, $paket, $tahun, $mulai, &$sesi) {
-            $sesi ??= SesiUjian::create([
-                'tahun_ajaran_id' => $tahun->id,
-                'nama' => $this->namaSesi($request, $paket, $isian['ruangan']),
-                'ruangan' => $isian['ruangan'],
-                'jadwal_mulai' => $mulai,
-                // Jam selesai dari durasi paket. Mengunci paket sudah menolak
-                // paket tanpa durasi, jadi angkanya pasti ada.
-                'jadwal_selesai' => $mulai->copy()->addMinutes($paket->durasi_menit),
-                'status' => 'terjadwal',
-            ]);
+            if (! $sesi) {
+                $sesi = new SesiUjian([
+                    'tahun_ajaran_id' => $tahun->id,
+                    'ruangan' => $isian['ruangan'],
+                    'jadwal_mulai' => $mulai,
+                    // Jam selesai dari durasi paket. Mengunci paket sudah menolak
+                    // paket tanpa durasi, jadi angkanya pasti ada.
+                    'jadwal_selesai' => $mulai->copy()->addMinutes($paket->durasi_menit),
+                ]);
+                $sesi->status = 'terjadwal';
+                $sesi->nama = $this->namaSesi($request, $sesi, $paket->jenis_ujian);
+                $sesi->save();
+            }
 
             $sudahAda = $sesi->peserta()->pluck('siswa_id')->all();
             $baru = array_values(array_diff($isian['siswa_id'], $sudahAda));
@@ -194,11 +212,25 @@ class SesiUjianController extends Controller
             ->with('berhasil', $jumlah.' siswa sudah dijadwalkan di '.$sesi->ruangan.'.');
     }
 
-    private function namaSesi(Request $request, PaketUjian $paket, string $ruangan): string
+    // Nama jadwal tidak ditanyakan sejak 13 Oktober 2026, karena isinya sudah
+    // ada di ruang dan jam. Ditulis ulang setiap ruang, jam, atau siswanya
+    // berubah. Jenis ujian dari paket siswa pertama, kosong untuk jadwal
+    // susulan yang belum diisi siswa.
+    private function namaSesi(Request $request, SesiUjian $sesi, ?string $jenis = null): string
     {
+        $jenis ??= $sesi->exists
+            ? $sesi->peserta()
+                ->join('paket_ujian', 'paket_ujian.id', '=', 'peserta_ujian.paket_id')
+                ->value('paket_ujian.jenis_ujian')
+            : null;
+
         $sebutan = TampilanSekolah::sebutan($request->user()->sekolah);
 
-        return ($sebutan[$paket->jenis_ujian] ?? $paket->jenis_ujian).' · '.$ruangan;
+        return collect([
+            $jenis ? ($sebutan[$jenis] ?? $jenis) : null,
+            $sesi->ruangan,
+            $sesi->jadwal_mulai->format('H:i'),
+        ])->filter()->join(' · ');
     }
 
     public function lihat(Request $request, SesiUjian $sesi): Response
@@ -281,7 +313,7 @@ class SesiUjianController extends Controller
 
         $isian = $this->periksa($request, $sesi->tahunAjaran, $sesi);
 
-        DB::transaction(function () use ($sesi, $isian) {
+        DB::transaction(function () use ($request, $sesi, $isian) {
             if ($sesi->status === 'ditutup') {
                 // Pengawas membukanya lagi seperti jadwal baru, jadi daftar
                 // hadir diisi ulang dan token baru terbit saat itu.
@@ -293,10 +325,12 @@ class SesiUjianController extends Controller
                 $sesi->peserta()->update(['sampai_jam_sesi' => false, 'dari_rumah' => false]);
             }
 
-            $sesi->fill($isian)->save();
+            $sesi->fill($isian);
+            $sesi->nama = $this->namaSesi($request, $sesi);
+            $sesi->save();
         });
 
-        return back()->with('berhasil', 'Sesi sudah diperbarui.');
+        return back()->with('berhasil', 'Jadwal sudah diperbarui.');
     }
 
     // Jadwal boleh dihapus operator, keputusan pemilik produk 5 Oktober 2026.
@@ -355,6 +389,8 @@ class SesiUjianController extends Controller
             ]);
         }
 
+        $sesi->update(['nama' => $this->namaSesi($request, $sesi)]);
+
         $terlewat = count($isian['siswa_id']) - count($baru);
 
         $balik = back()->with('berhasil', count($baru).' peserta sudah ditempatkan.');
@@ -406,16 +442,13 @@ class SesiUjianController extends Controller
     private function periksa(Request $request, TahunAjaran $tahun, ?SesiUjian $kecuali = null): array
     {
         $isian = $request->validate([
-            'nama' => ['required', 'string', 'max:100'],
             'ruangan' => ['required', 'string', 'max:50'],
             'jadwal_mulai' => ['required', 'date'],
             'jadwal_selesai' => ['required', 'date', 'after:jadwal_mulai'],
         ], [
-            'nama.required' => 'Beri nama sesinya, contohnya UAS Ganjil Sesi 1 Ruang 3.',
             'ruangan.required' => 'Tulis nama ruangannya.',
             'jadwal_selesai.after' => 'Jam selesai harus lebih lambat daripada jam mulai.',
         ], [
-            'nama' => 'nama sesi',
             'ruangan' => 'ruangan',
             'jadwal_mulai' => 'jadwal mulai',
             'jadwal_selesai' => 'jadwal selesai',

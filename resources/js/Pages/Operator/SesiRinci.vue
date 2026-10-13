@@ -22,8 +22,8 @@ const props = defineProps({
     kelas: { type: Array, required: true },
 })
 
+// Nama jadwal tidak ditanyakan, server menulisnya ulang dari ruang dan jam.
 const jadwal = useForm({
-    nama: props.sesi.nama,
     ruangan: props.sesi.ruangan,
     jadwal_mulai: props.sesi.jadwal_mulai,
     jadwal_selesai: props.sesi.jadwal_selesai,
@@ -166,7 +166,7 @@ async function hapusJadwal() {
 <template>
     <Utama
         :judul="sesi.nama"
-        :keterangan="sesi.ruangan + ' · ' + jumlahPeserta + ' peserta'"
+        :keterangan="jumlahPeserta + ' siswa'"
         lebar="max-w-5xl"
     >
         <template #aksi>
@@ -188,8 +188,6 @@ async function hapusJadwal() {
             <h2 class="text-lg font-semibold">Jadwal dan ruangan</h2>
 
             <fieldset :disabled="! jadwalBisaDiubah" class="space-y-4">
-                <Isian v-model="jadwal.nama" label="Nama sesi" :kesalahan="jadwal.errors.nama" />
-
                 <div class="grid gap-4 sm:grid-cols-3">
                     <Isian v-model="jadwal.ruangan" label="Ruangan" :kesalahan="jadwal.errors.ruangan" />
 
@@ -326,7 +324,7 @@ async function hapusJadwal() {
             </div>
 
             <p v-if="kelompok.length === 0" class="mt-4 text-base text-slate-600">
-                Belum ada peserta di sesi ini.
+                Belum ada siswa di jadwal ini.
             </p>
 
             <div v-for="satu in kelompok" :key="satu.paket_id" class="mt-4">

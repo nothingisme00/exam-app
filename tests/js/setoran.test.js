@@ -4,9 +4,9 @@ import { ringkas, saring, urutkan } from '../../resources/js/setoran.js'
 // Papan setoran soal. Operator memakainya untuk mencari guru yang harus
 // ditagih, jadi yang dijaga di sini adalah urutan dan penyaringnya.
 const TAGIHAN = [
-    { guru: 'Budi', mapel: 'Matematika', paket: 'UAS Matematika', jenis_ujian: 'UAS', jumlah_soal: 30, minimal: 30, kurang: 0, status: 'sudah' },
-    { guru: 'Ani', mapel: 'Fisika', paket: 'UAS Fisika', jenis_ujian: 'UAS', jumlah_soal: 0, minimal: 25, kurang: 25, status: 'belum' },
-    { guru: 'Candra', mapel: 'Kimia', paket: 'UTS Kimia', jenis_ujian: 'UTS', jumlah_soal: 12, minimal: 20, kurang: 8, status: 'sebagian' },
+    { guru: 'Budi', mapel: 'Matematika', paket: 'UAS Matematika', jenis_ujian: 'UAS', tingkat: 'Kelas IX', tingkat_angka: 9, jumlah_soal: 30, minimal: 30, kurang: 0, status: 'sudah' },
+    { guru: 'Ani', mapel: 'Fisika', paket: 'UAS Fisika', jenis_ujian: 'UAS', tingkat: 'Kelas XII', tingkat_angka: 12, jumlah_soal: 0, minimal: 25, kurang: 25, status: 'belum' },
+    { guru: 'Candra', mapel: 'Kimia', paket: 'UTS Kimia', jenis_ujian: 'UTS', tingkat: 'Kelas VII', tingkat_angka: 7, jumlah_soal: 12, minimal: 20, kurang: 8, status: 'sebagian' },
 ]
 
 describe('menyaring papan setoran', () => {
@@ -26,6 +26,12 @@ describe('menyaring papan setoran', () => {
         expect(saring(TAGIHAN, { cari: 'uas ' }).map((satu) => satu.guru)).toEqual(['Budi', 'Ani'])
         expect(saring(TAGIHAN, { cari: '   ' })).toHaveLength(3)
     })
+
+    it('jenjang menyaring lewat angkanya dan bisa digabung penyaring lain', () => {
+        expect(saring(TAGIHAN, { jenjang: 12 }).map((satu) => satu.guru)).toEqual(['Ani'])
+        expect(saring(TAGIHAN, { jenjang: 12, status: 'sudah' })).toHaveLength(0)
+        expect(saring(TAGIHAN, { cari: 'kelas ix' }).map((satu) => satu.guru)).toEqual(['Budi'])
+    })
 })
 
 describe('mengurutkan papan setoran', () => {
@@ -36,6 +42,10 @@ describe('mengurutkan papan setoran', () => {
 
     it('status diurutkan menurut artinya, bukan abjad', () => {
         expect(urutkan(TAGIHAN, 'status').map((satu) => satu.status)).toEqual(['belum', 'sebagian', 'sudah'])
+    })
+
+    it('jenjang diurutkan menurut angkanya, bukan tulisan romawinya', () => {
+        expect(urutkan(TAGIHAN, 'tingkat_angka').map((satu) => satu.tingkat)).toEqual(['Kelas VII', 'Kelas IX', 'Kelas XII'])
     })
 
     it('kolom tulisan diurutkan menurut abjad', () => {

@@ -21,9 +21,37 @@ class KataSandiKartu
 
     private const ANGKA_USERNAME = '23456789';
 
+    // Kata sandi guru dua kata lalu dua angka, misalnya manggamerah47, supaya
+    // gampang diingat dan diucapkan operator, keputusan pemilik produk 13
+    // Oktober 2026. Siswa tetap memakai buat() karena kata sandinya dibaca
+    // dari kartu. Kata yang bisa terbaca kasar kalau digabung sengaja tidak
+    // ada di daftar.
+    private const BENDA = [
+        'apel', 'mangga', 'jeruk', 'nanas', 'salak', 'anggur', 'kelapa', 'pepaya', 'jambu', 'durian',
+        'tomat', 'wortel', 'jagung', 'buku', 'meja', 'kursi', 'pensil', 'kapal', 'sepeda', 'kereta',
+        'bulan', 'bintang', 'gunung', 'sungai', 'pantai', 'awan', 'hujan', 'pelangi', 'kucing', 'kelinci',
+        'rusa', 'gajah', 'ikan', 'kuda', 'bebek', 'angsa', 'penyu', 'lebah', 'semut', 'mawar',
+        'melati', 'padi', 'bambu', 'daun', 'pohon', 'batu', 'pasir', 'ombak', 'kopi', 'roti',
+        'madu', 'payung', 'topi', 'sepatu', 'jendela', 'lampu', 'pintu', 'bola', 'gitar', 'piano',
+        'radio',
+    ];
+
+    private const SIFAT = [
+        'merah', 'biru', 'hijau', 'kuning', 'ungu', 'putih', 'hitam', 'jingga', 'emas', 'perak',
+        'manis', 'segar', 'cerah', 'ramah', 'rajin', 'pintar', 'tenang', 'harum', 'sejuk', 'terang',
+        'lincah', 'gagah', 'indah', 'baru', 'ceria', 'lucu', 'kuat',
+    ];
+
     public static function buat(): string
     {
         return self::acak(self::HURUF, self::PANJANG);
+    }
+
+    public static function guru(): string
+    {
+        return self::BENDA[random_int(0, count(self::BENDA) - 1)]
+            .self::SIFAT[random_int(0, count(self::SIFAT) - 1)]
+            .self::acak(self::ANGKA_USERNAME, 2);
     }
 
     // Empat huruf lalu lima angka, misalnya hkrt48297. Keunikannya diperiksa

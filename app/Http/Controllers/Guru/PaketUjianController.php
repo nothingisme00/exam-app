@@ -74,7 +74,7 @@ class PaketUjianController extends Controller
 
         return Inertia::render('Guru/PaketBaru', [
             'adaTahunAjaran' => $tahun !== null,
-            'mapel' => Mapel::where('sekolah_id', $sekolahId)->orderBy('nama')->get(['id', 'nama']),
+            'mapel' => Mapel::where('sekolah_id', $sekolahId)->orderBy('nama')->get(['id', 'nama', 'jurusan']),
             'jenisUjian' => PaketUjian::JENIS_UJIAN,
             // Ketentuan tiap jenis ujian tahun ini, hanya untuk diberitahukan
             // ke guru. Jenis yang belum ditetapkan operator tidak ada di sini.
@@ -82,12 +82,12 @@ class PaketUjianController extends Controller
                 ->get(['jenis_ujian', 'jumlah_soal_ditulis', 'jumlah_soal_dikerjakan', 'durasi_menit']) : [],
             'jenjang' => $tahun ? Kelas::where('tahun_ajaran_id', $tahun->id)
                 ->orderBy('tingkat')->orderBy('nama')
-                ->get(['id', 'nama', 'tingkat'])
+                ->get(['id', 'nama', 'tingkat', 'jurusan'])
                 ->groupBy('tingkat')
                 ->map(fn ($kelas, $tingkat) => [
                     'tingkat' => $tingkat,
                     'nama' => PaketUjian::namaTingkat($tingkat),
-                    'kelas' => $kelas->map(fn (Kelas $satu) => ['id' => $satu->id, 'nama' => $satu->nama])->values(),
+                    'kelas' => $kelas->map(fn (Kelas $satu) => ['id' => $satu->id, 'nama' => $satu->nama, 'jurusan' => $satu->jurusan])->values(),
                 ])
                 ->values() : [],
         ]);
@@ -122,6 +122,14 @@ class PaketUjianController extends Controller
 
         if ($tingkat->count() > 1) {
             throw ValidationException::withMessages(['kelas_ids' => 'Pilih kelas dari satu jenjang saja. Buat paket lain untuk jenjang berikutnya.']);
+        }
+
+        // Mapel jurusan hanya untuk kelas yang jurusannya persis sama, keputusan
+        // pemilik produk 13 Oktober 2026. Layar sudah menyaring kelasnya.
+        $jurusan = Mapel::whereKey($isian['mapel_id'])->value('jurusan');
+
+        if ($jurusan !== null && Kelas::whereIn('id', $isian['kelas_ids'])->where('jurusan', $jurusan)->count() !== count(array_unique($isian['kelas_ids']))) {
+            throw ValidationException::withMessages(['kelas_ids' => 'Pilih kelas '.$jurusan.' saja untuk mapel ini.']);
         }
 
         // Aturan paketnya datang dari ketentuan jenis ujian yang ditetapkan

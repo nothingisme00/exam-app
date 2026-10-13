@@ -34,10 +34,9 @@ class KartuController extends Controller
             'sekolah' => $sekolah->nama,
             'logo' => TampilanSekolah::merek($sekolah)['logo'],
             'kelas' => $kelas,
+            'tahunAjaran' => $kelas->tahunAjaran->nama,
             'siswa' => $siswa,
             'catatan' => TampilanSekolah::isi($sekolah)['catatan_kartu'],
-            // Tanpa https:// supaya pendek dan gampang diketik dari kertas.
-            'alamatMasuk' => preg_replace('#^https?://#', '', TampilanSekolah::alamatMasuk($sekolah)),
         ]);
     }
 }
