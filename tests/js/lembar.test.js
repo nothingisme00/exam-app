@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gantiJenis, hapusPilihan, lembarKosong, tahanPosisi, tandaiKunci, yangKurang } from '../../resources/js/soal/lembar.js'
+import { gantiJenis, hapusPilihan, lembarDariSoal, lembarKosong, tahanPosisi, tandaiKunci, yangKurang } from '../../resources/js/soal/lembar.js'
 
 // Lembar soal yang diisi guru. Logikanya ditaruh di berkas sendiri supaya
 // bisa diuji tanpa membuka halaman, karena kesalahan di sini membuat kunci
@@ -112,6 +112,29 @@ describe('lembar soal', () => {
         esai.teks = 'Jelaskan'
         expect(yangKurang(esai)).toBe(null)
         expect(esai).not.toHaveProperty('bobot')
+    })
+
+    // Soal tersimpan yang diketuk di papan nomor kembali ke formulir. Kunci
+    // dan gembok ditulis sebagai nomor pilihan, jadi salah baca di sini
+    // membuat kunci pindah ke pilihan lain begitu guru menekan simpan.
+    it('mengembalikan soal tersimpan jadi lembar', () => {
+        const pilihan = [
+            { teks: '2', benar: true, tetap: false },
+            { teks: '4', benar: false, tetap: false },
+            { teks: '5', benar: true, tetap: false },
+            { teks: 'Semua benar', benar: false, tetap: true },
+        ]
+
+        const pg = lembarDariSoal({ id: 7, jenis: 'pg', teks: 'Bilangan prima?', pilihan: pilihan.map((satu, urut) => ({ ...satu, benar: urut === 2 })), stimulus_id: 3 })
+        expect(pg).toMatchObject({ jenis: 'pg', teks: 'Bilangan prima?', pilihan: ['2', '4', '5', 'Semua benar'], kunci: 2, tetap: [3], stimulus_id: 3 })
+        expect(yangKurang(pg)).toBe(null)
+
+        const pgk = lembarDariSoal({ id: 8, jenis: 'pgk', teks: 'Pilih yang prima', pilihan, stimulus_id: null })
+        expect(pgk.kunci).toEqual([0, 2])
+
+        // Esai yang diganti jadi pilihan ganda langsung punya lima pilihan.
+        const esai = lembarDariSoal({ id: 9, jenis: 'esai', teks: 'Jelaskan', pilihan: [], stimulus_id: null })
+        expect(esai).toMatchObject({ kunci: null, tetap: [], pilihan: ['', '', '', '', ''] })
     })
 
     // Keputusan pemilik produk 3 Oktober 2026: langsung A sampai E, sama

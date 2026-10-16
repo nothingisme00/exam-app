@@ -3,8 +3,9 @@ import { useForm } from '@inertiajs/vue3'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { kecilkanGambar } from '../gambar.js'
 import { bacaDraf, dariDataUrl, keDataUrl, simpanDraf } from '../soal/draf.js'
-import { gantiJenis, hapusPilihan, kunciTerpilih, lembarKosong, PALING_SEDIKIT, tahanPosisi, tandaiKunci, yangKurang } from '../soal/lembar.js'
+import { gantiJenis, hapusPilihan, kunciTerpilih, lembarDariSoal, lembarKosong, PALING_SEDIKIT, tahanPosisi, tandaiKunci, yangKurang } from '../soal/lembar.js'
 import { bisaDitulis, ketikKecil, tempelTeks } from '../soal/tempel.js'
+import { layarSm } from '../layar.js'
 import { tanya } from '../tanya.js'
 import PapanRumus from './PapanRumus.vue'
 import PratinjauSiswa from './PratinjauSiswa.vue'
@@ -15,12 +16,12 @@ const props = defineProps({
     acakPilihan: { type: Boolean, default: false },
     cerita: { type: Array, default: () => [] },
     target: { type: Number, default: null },
-    // Soal tersimpan yang dipilih dari papan nomor, lengkap dengan nomornya.
-    // Selama terisi, pratinjau menampilkan soal itu, bukan isian formulir.
-    lihat: { type: Object, default: null },
+    // Soal tersimpan yang dipilih dari papan nomor atau daftar soal, lengkap
+    // dengan nomornya. Selama terisi, formulir berisi soal itu untuk diubah.
+    sunting: { type: Object, default: null },
 })
 
-const emit = defineEmits(['mengetik'])
+const emit = defineEmits(['selesai', 'batal'])
 
 // Huruf mengikuti kebiasaan naskah ujian, dan jumlahnya dibatasi lima supaya
 // tetap sama dengan template Excel. Dua jalur input harus menghasilkan soal
@@ -37,7 +38,9 @@ const draf = bacaDraf(props.paketId)
 const dikembalikan = ref(Boolean(draf))
 
 function isiDariDraf() {
-    const kosong = { ...lembarKosong(draf?.jenis), cerita: '', gambar_cerita: null }
+    // hapus_gambar hanya dipakai saat mengubah soal lama, tetapi wajib ada
+    // sejak awal karena useForm hanya mengirim kunci yang ada di isian awal.
+    const kosong = { ...lembarKosong(draf?.jenis), hapus_gambar: false }
 
     try {
         return ! draf ? kosong : {
@@ -46,10 +49,7 @@ function isiDariDraf() {
             pilihan: draf.pilihan ?? kosong.pilihan,
             kunci: draf.kunci ?? kosong.kunci,
             tetap: draf.tetap ?? [],
-            stimulus_id: props.cerita.some((satu) => satu.id === draf.stimulus_id) ? draf.stimulus_id : null,
-            cerita: draf.cerita ?? '',
             gambar: draf.gambar ? dariDataUrl(draf.gambar) : null,
-            gambar_cerita: draf.gambar_cerita ? dariDataUrl(draf.gambar_cerita) : null,
         }
     } catch {
         return kosong
@@ -62,90 +62,38 @@ const isian = useForm(isiDariDraf())
 const gambarBaru = ref(isian.gambar ? draf.gambar : null)
 const menyiapkanGambar = ref(false)
 
-// Cerita untuk beberapa soal ditulis di formulir ini juga, lalu tersimpan
-// bersama soal pertamanya. Sesudah itu ceritanya tetap menempel untuk soal
-// berikutnya sampai guru menekan Selesai. Dulu cerita ditulis di kotak
-// terpisah lalu dipilih dari daftar, dan pemilik produk menilainya terlalu
-// banyak langkah untuk guru.
-const pakaiCerita = ref(Boolean(draf?.pakai_cerita))
-const gambarCeritaBaru = ref(isian.gambar_cerita ? draf.gambar_cerita : null)
-const menyiapkanGambarCerita = ref(false)
-
 // Soal selanjutnya yang ditekan saat jaringan mati. Isiannya tetap di layar
 // dan di draf, tinggal ditekan lagi begitu jaringan kembali.
 const terputus = ref(false)
 
-const ceritaAktif = computed(() => props.cerita.find((satu) => satu.id === isian.stimulus_id) ?? null)
+// Formulir ini hanya menulis soal lepas sejak 16 Oktober 2026. Soal
+// dihubungkan ke cerita sesudah tersimpan, dari kartu Buat soal cerita di
+// daftar soal. Cerita hanya tampil di sini untuk soal lama yang diubah.
+const ceritaAktif = computed(() => props.cerita.find((satu) => satu.id === props.sunting?.stimulus_id) ?? null)
 
 const berpilihan = computed(() => isian.jenis !== 'esai')
 const ganda = computed(() => isian.jenis === 'pgk')
 const bolehTambah = computed(() => isian.pilihan.length < PALING_BANYAK)
 const bolehHapus = computed(() => isian.pilihan.length > PALING_SEDIKIT)
-const kurang = computed(() => (pakaiCerita.value && ! ceritaAktif.value && ! isian.cerita.trim()
-    ? 'Tulis ceritanya'
-    : yangKurang(isian)))
+const kurang = computed(() => yangKurang(isian))
 
 // Di layar selebar laptop pratinjau selalu tampil di kolom kanan. Di layar
 // yang lebih sempit ia baru dibuka kalau diminta, supaya form tidak memanjang.
 const pratinjauTerbuka = ref(false)
 
-const ceritaDari = (id) => props.cerita.find((satu) => satu.id === id) ?? null
-
-const pratinjau = computed(() => props.lihat
-    ? {
-        jenis: props.lihat.jenis,
-        teks: props.lihat.teks,
-        pilihan: props.lihat.pilihan.map((satu) => satu.teks),
-        gambar: props.lihat.gambar,
-        nomor: props.lihat.nomor,
-        stimulus: ceritaDari(props.lihat.stimulus_id),
-    }
-    : {
-        jenis: isian.jenis,
-        teks: isian.teks,
-        pilihan: isian.pilihan,
-        gambar: gambarBaru.value,
-        nomor: props.nomorBerikut,
-        stimulus: ! pakaiCerita.value
-            ? null
-            : (ceritaAktif.value ?? (isian.cerita.trim() ? { teks: isian.cerita, gambar: gambarCeritaBaru.value } : null)),
-    })
-
-// Di layar sempit pratinjau tertutup, jadi dibuka sendiri begitu guru memilih
-// nomor. Begitu guru mengetik lagi, pratinjau kembali ke isian formulir.
-//
-// Di bawah 1280 piksel pratinjau tidak di samping daftar soal, jadi soal yang
-// diketuk di daftar tampil jauh di atas layar. Tanpa digulir ke sana, guru
-// di HP mengira ketukannya tidak berbuat apa apa.
-const kotakPratinjau = useTemplateRef('kotakPratinjau')
-
-watch(() => props.lihat, async (satu) => {
-    if (! satu) {
-        return
-    }
-
-    pratinjauTerbuka.value = true
-
-    if (! window.matchMedia('(min-width: 80rem)').matches) {
-        await nextTick()
-        kotakPratinjau.value?.scrollIntoView({ block: 'start', behavior: 'smooth' })
-    }
-})
+const pratinjau = computed(() => ({
+    jenis: isian.jenis,
+    teks: isian.teks,
+    pilihan: isian.pilihan,
+    gambar: gambarBaru.value,
+    nomor: props.sunting?.nomor ?? props.nomorBerikut,
+    stimulus: ceritaAktif.value,
+}))
 
 // Gembok dan hapus per pilihan jarang dipakai dan menghimpit kotak pilihan
 // sampai tinggal 78 piksel di HP 320 piksel. Di HP keduanya baru muncul
 // lewat tautan Tahan atau hapus pilihan. Di layar lebar selalu tampil.
 const aturPilihan = ref(false)
-
-watch(() => isian.data(), () => emit('mengetik'), { deep: true })
-
-// Cerita yang sedang menempel bisa dihapus dari daftar soal. Formulirnya
-// kembali ke cerita baru, bukan menunjuk cerita yang sudah tidak ada.
-watch(() => props.cerita, () => {
-    if (isian.stimulus_id && ! ceritaAktif.value) {
-        isian.stimulus_id = null
-    }
-})
 
 // Kursor langsung di kotak pertanyaan. Guru yang mengetik puluhan soal tidak
 // perlu meraih tetikus tiap kali lembar berikutnya terbuka.
@@ -193,15 +141,15 @@ function catatKotak(peristiwa) {
 }
 
 // Papan klip yang hanya berisi gambar, misalnya tangkapan layar rumus
-// bertumpuk, jadi gambar soal atau gambar cerita. Kalau ada teksnya juga,
-// seperti sel Excel yang ikut membawa gambar, yang dipakai teksnya.
+// bertumpuk, jadi gambar soal. Kalau ada teksnya juga, seperti sel Excel
+// yang ikut membawa gambar, yang dipakai teksnya.
 function tempel(peristiwa) {
     const data = peristiwa.clipboardData
     const gambar = [...data.files].find((satu) => satu.type.startsWith('image/'))
 
     if (gambar && bisaDitulis(peristiwa.target) && ! data.getData('text/plain').trim()) {
         peristiwa.preventDefault()
-        peristiwa.target.id === 'cerita' ? pasangGambarCerita(gambar) : pasangGambar(gambar)
+        pasangGambar(gambar)
 
         return
     }
@@ -228,8 +176,10 @@ async function pasangGambar(asli) {
     menyiapkanGambar.value = false
 }
 
+// Gambar soal lama ada di server, jadi membuangnya perlu dikabarkan.
 function buangGambar() {
     isian.gambar = null
+    isian.hapus_gambar = Boolean(props.sunting)
     gambarBaru.value = null
 
     if (kotakGambar.value) {
@@ -237,56 +187,70 @@ function buangGambar() {
     }
 }
 
-function pilihGambarCerita(peristiwa) {
-    if (peristiwa.target.files[0]) {
-        pasangGambarCerita(peristiwa.target.files[0])
-    }
-}
-
-async function pasangGambarCerita(asli) {
-    menyiapkanGambarCerita.value = true
-    isian.gambar_cerita = await kecilkanGambar(asli)
-    gambarCeritaBaru.value = await keDataUrl(isian.gambar_cerita)
-    menyiapkanGambarCerita.value = false
-}
-
-function buangGambarCerita() {
-    isian.gambar_cerita = null
-    gambarCeritaBaru.value = null
-}
-
-function kosongkanCeritaBaru() {
-    isian.cerita = ''
-    buangGambarCerita()
-}
-
-// Mematikan sakelar melepas cerita dari soal berikutnya. Cerita yang sudah
-// tersimpan tetap ada beserta soal soalnya.
-function aturCerita(nyala) {
-    pakaiCerita.value = nyala
-
-    if (! nyala) {
-        isian.stimulus_id = null
-        kosongkanCeritaBaru()
-    }
-}
-
-// Dari tautan Tambah soal di judul cerita pada daftar soal.
-function pasangCerita(id) {
-    aturCerita(true)
-    isian.stimulus_id = id
-    kotakTeks.value?.scrollIntoView({ block: 'center' })
-    kotakTeks.value?.focus({ preventScroll: true })
-}
-
 // Dibaca tombol Kirim di halaman paket. Soal yang setengah ditulis hilang
 // begitu paketnya terkirim, jadi Kirim menunggu formulir ini kosong.
 const adaIsian = computed(() => Boolean(isian.teks.trim()
     || isian.pilihan.some((teks) => teks.trim())
-    || gambarBaru.value
-    || (pakaiCerita.value && ! isian.stimulus_id && (isian.cerita.trim() || gambarCeritaBaru.value))))
+    || gambarBaru.value))
 
-defineExpose({ pasangCerita, adaIsian })
+// Soal baru yang setengah jadi disisihkan selama guru mengubah soal lama,
+// lalu kembali utuh sesudah Simpan atau Batal, pilihan pemilik produk 16
+// Oktober 2026. Draf perangkatnya tidak ditimpa selama disisihkan, jadi yang
+// hilang kalau halamannya tertutup hanya perubahan soal lama yang belum
+// disimpan. Soal aslinya tetap utuh di server.
+let sisihan = null
+let awalSunting = ''
+const formulir = useTemplateRef('formulir')
+
+function isiLembar(data, gambar) {
+    isian.clearErrors()
+    Object.assign(isian, data)
+    gambarBaru.value = gambar
+    peringatanTempel.value = null
+    terputus.value = false
+    arahKetik.value = null
+}
+
+watch(() => props.sunting?.id, async (id) => {
+    if (! id) {
+        if (sisihan) {
+            isiLembar(sisihan.data, sisihan.gambarBaru)
+            sisihan = null
+        }
+
+        return
+    }
+
+    if (! sisihan) {
+        tulisDraf()
+        sisihan = { data: isian.data(), gambarBaru: gambarBaru.value }
+    }
+
+    isiLembar({ ...lembarDariSoal(props.sunting), hapus_gambar: false }, props.sunting.gambar)
+    awalSunting = JSON.stringify(isian.data())
+
+    // Daftar soal ada di bawah formulir, jadi formulirnya digulir masuk
+    // layar. Kursor hanya dipasang di layar lebar, karena di HP papan ketik
+    // langsung naik menutupi soal yang mau diperiksa.
+    await nextTick()
+    formulir.value?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+
+    if (layarSm.value) {
+        kotakTeks.value?.focus({ preventScroll: true })
+    }
+})
+
+// Dipanggil halaman paket sebelum pindah ke soal lain atau kembali ke soal
+// baru, supaya perubahan yang belum disimpan tidak hilang karena salah ketuk.
+async function bolehPindah() {
+    if (! props.sunting || JSON.stringify(isian.data()) === awalSunting) {
+        return true
+    }
+
+    return tanya('Buang perubahan soal ' + props.sunting.nomor + '?', { tombol: 'Buang', bahaya: true })
+}
+
+defineExpose({ adaIsian, bolehPindah })
 
 // Draf ditulis setengah detik sesudah guru berhenti mengetik, supaya HP murah
 // tidak menulis gambar ratusan KB tiap ketukan. Yang masih menunggu jeda
@@ -297,6 +261,11 @@ let jedaDraf = null
 function tulisDraf() {
     clearTimeout(jedaDraf)
     jedaDraf = null
+
+    if (sisihan) {
+        return
+    }
+
     simpanDraf(props.paketId, adaIsian.value
         ? {
             jenis: isian.jenis,
@@ -304,16 +273,12 @@ function tulisDraf() {
             pilihan: isian.pilihan,
             kunci: isian.kunci,
             tetap: isian.tetap,
-            stimulus_id: isian.stimulus_id,
-            cerita: isian.cerita,
-            pakai_cerita: pakaiCerita.value,
             gambar: gambarBaru.value,
-            gambar_cerita: gambarCeritaBaru.value,
         }
         : null)
 }
 
-watch([() => isian.data(), pakaiCerita, gambarBaru, gambarCeritaBaru], () => {
+watch([() => isian.data(), gambarBaru], () => {
     clearTimeout(jedaDraf)
     jedaDraf = setTimeout(tulisDraf, 500)
 }, { deep: true })
@@ -339,7 +304,6 @@ async function kosongkan() {
         return
     }
 
-    aturCerita(false)
     lembarBerikutnya()
     dikembalikan.value = false
 }
@@ -365,15 +329,15 @@ function lembarBerikutnya() {
 }
 
 function simpan() {
-    if (kurang.value || isian.processing || menyiapkanGambar.value || menyiapkanGambarCerita.value) {
+    if (kurang.value || isian.processing || menyiapkanGambar.value) {
         return
     }
 
-    const ceritaBaru = pakaiCerita.value && ! isian.stimulus_id
+    const diubah = props.sunting
 
     terputus.value = false
 
-    isian.post('/guru/paket/' + props.paketId + '/soal', {
+    isian.post('/guru/paket/' + props.paketId + '/soal' + (diubah ? '/' + diubah.id : ''), {
         forceFormData: true,
         preserveScroll: true,
         // False supaya Inertia tidak meneruskannya sebagai galat. Isiannya
@@ -383,20 +347,19 @@ function simpan() {
 
             return false
         },
-        onSuccess: (halaman) => {
+        onSuccess: () => {
+            // Draf soal baru yang disisihkan jangan ikut dihapus.
+            if (diubah) {
+                emit('selesai')
+
+                return
+            }
+
             // Saat itu juga, bukan menunggu jeda. Kalau halamannya tertutup
             // dalam setengah detik, soal yang sudah tersimpan kembali sebagai
             // draf dan tersimpan dua kali.
             simpanDraf(props.paketId, null)
             dikembalikan.value = false
-
-            // Cerita baru selalu yang terakhir dibuat, jadi paling akhir di
-            // daftar. Soal berikutnya langsung memakainya.
-            if (ceritaBaru) {
-                isian.stimulus_id = halaman.props.cerita.at(-1)?.id ?? null
-                kosongkanCeritaBaru()
-            }
-
             lembarBerikutnya()
         },
     })
@@ -406,7 +369,8 @@ function simpan() {
 <template>
     <div class="gap-6 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
         <form
-            class="kartu space-y-6 xl:col-start-1 xl:row-start-1"
+            ref="formulir"
+            class="kartu scroll-mt-24 space-y-6 xl:col-start-1 xl:row-start-1"
             @submit.prevent="simpan"
             @keydown.ctrl.enter.prevent="simpan"
             @keydown.meta.enter.prevent="simpan"
@@ -415,7 +379,7 @@ function simpan() {
             @beforeinput="ketikKecil($event, arahKetik)"
         >
             <div
-                v-if="dikembalikan"
+                v-if="dikembalikan && ! sunting"
                 role="status"
                 class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2"
             >
@@ -437,68 +401,18 @@ function simpan() {
                 </button>
             </div>
 
-            <!-- Cerita sengaja tidak dilepas sesudah menyimpan, karena guru
-                 biasanya menulis beberapa soal untuk satu cerita. -->
-            <div class="space-y-3">
-                <label class="flex min-h-11 w-fit cursor-pointer items-center gap-3">
-                    <input
-                        type="checkbox"
-                        role="switch"
-                        class="sakelar"
-                        :checked="pakaiCerita"
-                        @change="aturCerita($event.target.checked)"
-                    >
-                    <span class="text-base">Soal cerita</span>
-                </label>
-
-                <div v-if="pakaiCerita && ceritaAktif" class="rounded-xl border border-merek-200 bg-merek-50 p-4">
-                    <div class="flex flex-wrap items-baseline justify-between gap-x-4">
-                        <p class="text-base font-semibold text-merek-800">
-                            {{ ceritaAktif.nama }}
-                            <span class="font-normal text-slate-600">· sudah {{ ceritaAktif.jumlah }} soal</span>
-                        </p>
-                        <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="aturCerita(false)">
-                            Selesai, soal berikutnya bukan soal cerita
-                        </button>
-                    </div>
-                    <p class="mt-1 line-clamp-2 whitespace-pre-line text-base text-slate-700">{{ ceritaAktif.teks }}</p>
-                </div>
-
-                <div v-else-if="pakaiCerita">
-                    <label for="cerita" class="block text-base font-medium">Cerita</label>
-                    <textarea
-                        id="cerita"
-                        v-model="isian.cerita"
-                        rows="4"
-                        class="isian mt-2"
-                        :class="{ 'isian-salah': isian.errors.cerita }"
-                        placeholder="Cerita, tabel, atau kasus untuk beberapa soal. Tersimpan bersama soal ini."
-                    />
-                    <p v-if="isian.errors.cerita" class="mt-1 text-base text-red-700">{{ isian.errors.cerita }}</p>
-
-                    <img v-if="gambarCeritaBaru" :src="gambarCeritaBaru" alt="" class="mt-2 max-h-40 rounded-lg border border-slate-200">
-                    <p v-if="isian.errors.gambar_cerita" class="mt-1 text-base text-red-700">{{ isian.errors.gambar_cerita }}</p>
-
-                    <label v-if="! gambarCeritaBaru" class="tombol tombol-sekunder tombol-kecil mt-2 cursor-pointer">
-                        {{ menyiapkanGambarCerita ? 'Menyiapkan gambar' : 'Tambah gambar cerita' }}
-                        <input type="file" accept="image/*" class="sr-only" @change="pilihGambarCerita">
-                    </label>
-                    <button
-                        v-else
-                        type="button"
-                        class="tombol tombol-sekunder tombol-kecil mt-2"
-                        @click="buangGambarCerita"
-                    >
-                        Buang gambar cerita
-                    </button>
-                </div>
-
-                <p v-if="isian.errors.stimulus_id" class="text-base text-red-700">{{ isian.errors.stimulus_id }}</p>
+            <!-- Soal yang sedang diubah tetap di ceritanya. Cerita diatur dari
+                 daftar soal, jadi kartunya tanpa tombol. -->
+            <div v-if="ceritaAktif" class="rounded-xl border border-merek-200 bg-merek-50 p-4">
+                <p class="text-base font-semibold text-merek-800">{{ ceritaAktif.nama }}</p>
+                <p class="mt-1 line-clamp-2 whitespace-pre-line text-base text-slate-700">{{ ceritaAktif.teks }}</p>
             </div>
 
             <div>
                 <div class="flex items-center justify-between gap-3">
-                    <label for="teks" class="label-kecil block">Soal nomor {{ nomorBerikut }}</label>
+                    <label for="teks" class="label-kecil block">
+                        {{ sunting ? 'Ubah soal nomor ' + sunting.nomor : 'Soal nomor ' + nomorBerikut }}
+                    </label>
                     <button
                         type="button"
                         class="tombol tombol-sekunder tombol-kecil"
@@ -674,28 +588,34 @@ function simpan() {
                     {{ pratinjauTerbuka ? 'Tutup pratinjau' : 'Lihat di HP siswa' }}
                 </button>
 
-                <!-- Tombolnya selalu bertulisan Soal selanjutnya, permintaan
+                <!-- Tombolnya bertulisan Soal selanjutnya, permintaan
                      pemilik produk 3 Oktober 2026, karena sesudah disimpan
                      lembarnya memang langsung kosong untuk soal berikutnya.
-                     Hal pertama yang masih kurang tampil di dekatnya, di atas
+                     Saat mengubah soal lama jadi Simpan perubahan. Hal pertama yang masih kurang tampil di dekatnya, di atas
                      tombol di HP dan di kirinya di layar lebar. -->
                 <div class="col-span-2 flex flex-col gap-1.5 sm:ml-auto sm:flex-row sm:items-center sm:gap-3">
                     <p v-if="kurang" id="yang-kurang" class="text-center text-sm text-slate-600 sm:text-right">{{ kurang }}</p>
+                    <!-- Perubahan soal lama tidak disimpan di perangkat. -->
                     <p v-else-if="terputus" role="status" class="text-center text-sm text-amber-800 sm:text-right">
-                        Belum terkirim, jaringan terputus. Soal ini aman di perangkat ini.
+                        Belum terkirim, jaringan terputus.{{ sunting ? '' : ' Soal ini aman di perangkat ini.' }}
                     </p>
                     <span v-else class="hidden text-sm text-slate-500 2xl:inline">Ctrl+Enter untuk simpan</span>
 
-                    <button
-                        type="submit"
-                        class="tombol w-full sm:w-auto sm:shrink-0"
-                        title="Ctrl+Enter"
-                        :class="kurang ? 'tombol-sekunder text-slate-600' : 'tombol-utama'"
-                        :aria-describedby="kurang ? 'yang-kurang' : undefined"
-                        :disabled="Boolean(kurang) || isian.processing || menyiapkanGambar || menyiapkanGambarCerita"
-                    >
-                        Soal selanjutnya
-                    </button>
+                    <div class="flex gap-2">
+                        <button v-if="sunting" type="button" class="tombol tombol-sekunder grow sm:grow-0" @click="emit('batal')">
+                            Batal
+                        </button>
+                        <button
+                            type="submit"
+                            class="tombol grow sm:shrink-0 sm:grow-0"
+                            title="Ctrl+Enter"
+                            :class="kurang ? 'tombol-sekunder text-slate-600' : 'tombol-utama'"
+                            :aria-describedby="kurang ? 'yang-kurang' : undefined"
+                            :disabled="Boolean(kurang) || isian.processing || menyiapkanGambar"
+                        >
+                            {{ sunting ? 'Simpan perubahan' : 'Soal selanjutnya' }}
+                        </button>
+                    </div>
                 </div>
             </div>
         </form>
@@ -703,7 +623,7 @@ function simpan() {
         <!-- Papan nomor selalu tampil. Yang disembunyikan di layar sempit hanya
              pratinjaunya, supaya formulir tidak memanjang. Di layar lebar ia
              merentang dua baris supaya tetap menempel di samping daftar soal. -->
-        <aside ref="kotakPratinjau" class="mt-3 scroll-mt-24 space-y-3 sm:mt-4 sm:space-y-4 xl:sticky xl:top-6 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:mt-0">
+        <aside class="mt-3 space-y-3 sm:mt-4 sm:space-y-4 xl:sticky xl:top-6 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:mt-0">
             <slot name="nomor" />
 
             <section class="xl:block" :class="{ hidden: ! pratinjauTerbuka }" aria-label="Pratinjau di HP siswa">

@@ -1,6 +1,7 @@
 <script setup>
 import { Link, router } from '@inertiajs/vue3'
 import { computed, ref, useTemplateRef, watch } from 'vue'
+import AturCerita from '../../Komponen/AturCerita.vue'
 import DaftarSoal from '../../Komponen/DaftarSoal.vue'
 import DetailSoal from '../../Komponen/DetailSoal.vue'
 import Ikon from '../../Komponen/Ikon.vue'
@@ -26,14 +27,7 @@ const alamat = '/guru/paket/' + props.paket.id
 
 const susunan = ref(props.soal.map((satu) => ({ ...satu })))
 
-// Cerita ditulis langsung di formulir tulis soal. Di sini hanya jumlah soal
-// tiap cerita dan hapusnya, dari judul cerita di daftar soal.
 const tulis = useTemplateRef('tulis')
-
-const ceritaLengkap = computed(() => props.cerita.map((satu) => ({
-    ...satu,
-    jumlah: susunan.value.filter((soal) => soal.stimulus_id === satu.id).length,
-})))
 
 async function hapusCerita(satu) {
     if (await tanya('Hapus ' + satu.nama + '? Soalnya tetap ada dan jadi soal lepas.', { tombol: 'Hapus', bahaya: true })) {
@@ -41,15 +35,36 @@ async function hapusCerita(satu) {
     }
 }
 
-// Urutan soal yang ditampilkan di pratinjau lewat papan nomor. Dikosongkan
-// tiap kali daftar soal berubah, karena urutannya bisa bergeser.
-const dilihat = ref(null)
-const soalDilihat = computed(() => (dilihat.value === null ? null : { ...susunan.value[dilihat.value], nomor: dilihat.value + 1 }))
+// Soal yang sedang diubah di formulir, diketuk dari papan nomor atau daftar
+// soal. Dicatat lewat id, bukan urutan, supaya tetap soal yang sama walaupun
+// urutannya bergeser. Soal yang dikeluarkan otomatis lepas dari formulir.
+const disunting = ref(null)
+const urutDisunting = computed(() => {
+    const urut = susunan.value.findIndex((satu) => satu.id === disunting.value)
+
+    return urut === -1 ? null : urut
+})
+const soalDisunting = computed(() => (urutDisunting.value === null ? null : { ...susunan.value[urutDisunting.value], nomor: urutDisunting.value + 1 }))
 
 watch(() => props.soal, (baru) => {
     susunan.value = baru.map((satu) => ({ ...satu }))
-    dilihat.value = null
 })
+
+async function pilih(urut) {
+    const id = urut === null ? null : susunan.value[urut].id
+
+    if (id !== disunting.value && await tulis.value.bolehPindah()) {
+        disunting.value = id
+    }
+}
+
+// Kartu Buat soal cerita atau Ubah cerita dari daftar soal. Isinya cerita
+// yang diubah, null untuk cerita baru, dan undefined kalau kartunya tertutup.
+const ceritaDiatur = ref(undefined)
+
+function aturCerita(id) {
+    ceritaDiatur.value = id === null ? null : props.cerita.find((satu) => satu.id === id)
+}
 
 // Target dari operator, boleh kosong. Tanpa target cukup berisi satu soal.
 const target = computed(() => props.paket.jumlah_soal_ditulis ?? 1)
@@ -212,19 +227,20 @@ async function kirim() {
                 ref="tulis"
                 :paket-id="paket.id"
                 :nomor-berikut="susunan.length + 1"
-                :cerita="ceritaLengkap"
+                :cerita="cerita"
                 :target="target"
-                :lihat="soalDilihat"
+                :sunting="soalDisunting"
                 acak-pilihan
-                @mengetik="dilihat = null"
+                @selesai="disunting = null"
+                @batal="pilih(null)"
             >
                 <template #nomor>
                     <NomorSoal
                         :jumlah="susunan.length"
                         :target="paket.jumlah_soal_ditulis"
                         :dikerjakan="paket.jumlah_soal_dikerjakan"
-                        :dilihat="dilihat"
-                        @pilih="dilihat = $event"
+                        :disunting="urutDisunting"
+                        @pilih="pilih"
                     />
                 </template>
 
@@ -238,12 +254,20 @@ async function kirim() {
                         :soal="susunan"
                         :cerita="cerita"
                         :dikerjakan="paket.jumlah_soal_dikerjakan"
-                        :dilihat="dilihat"
-                        @pilih="dilihat = $event"
+                        :disunting="urutDisunting"
+                        @pilih="pilih"
                         @ubah="ubahSusunan"
                         @keluarkan="keluarkan"
-                        @tambah-ke-cerita="tulis.pasangCerita($event)"
+                        @atur-cerita="aturCerita"
                         @hapus-cerita="hapusCerita"
+                    />
+
+                    <AturCerita
+                        v-if="ceritaDiatur !== undefined"
+                        :alamat="alamat"
+                        :soal="susunan"
+                        :cerita="ceritaDiatur"
+                        @tutup="ceritaDiatur = undefined"
                     />
 
                     <!-- Berbahaya dan jarang dipakai, jadi sengaja paling bawah dan

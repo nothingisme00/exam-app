@@ -66,7 +66,7 @@ describe('draf soal di perangkat guru', () => {
 
         simpanDraf(7, soal)
 
-        expect(bacaDraf(7)).toEqual({ ...soal, gambar: null, gambar_cerita: null })
+        expect(bacaDraf(7)).toEqual({ ...soal, gambar: null })
     })
 
     it('Keluar hanya membuang draf soal', () => {

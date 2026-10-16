@@ -221,7 +221,11 @@ Route::middleware(['auth', 'peran:guru', 'langganan', 'perawatan'])->prefix('gur
     Route::get('paket/template/{jenis}', [ImporSoalController::class, 'template']);
     Route::get('paket/{paket}', [PaketUjianController::class, 'lihat']);
     Route::post('paket/{paket}/soal', [PaketUjianController::class, 'tulisSoal']);
+    // POST, bukan PUT, karena kirimannya bisa membawa berkas gambar.
+    Route::post('paket/{paket}/soal/{soal}', [PaketUjianController::class, 'ubahSoal']);
     Route::delete('paket/{paket}/soal/{soal}', [PaketUjianController::class, 'hapusSoal']);
+    Route::post('paket/{paket}/cerita', [PaketUjianController::class, 'simpanCerita']);
+    Route::post('paket/{paket}/cerita/{stimulus}', [PaketUjianController::class, 'simpanCerita']);
     Route::delete('paket/{paket}/cerita/{stimulus}', [PaketUjianController::class, 'hapusCerita']);
     Route::get('paket/{paket}/unggah', [ImporSoalController::class, 'formulir']);
     Route::post('paket/{paket}/unggah', [ImporSoalController::class, 'baca']);

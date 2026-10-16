@@ -4,6 +4,8 @@ namespace Tests\Feature\Guru;
 
 use App\Models\PaketUjian;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\MembuatBankSoal;
@@ -297,6 +299,129 @@ class PaketUjianTest extends TestCase
             fn (AssertableInertia $halaman) => $halaman
                 ->where('soal.0.pilihan', [['teks' => '54', 'benar' => false, 'tetap' => false], ['teks' => '56', 'benar' => true, 'tetap' => false]])
         );
+    }
+
+    // Nomor di papan nomor diketuk, soalnya muncul lagi di formulir, lalu
+    // disimpan di barisnya sendiri. Permintaan pemilik produk 16 Oktober 2026.
+    public function test_guru_mengubah_soal_yang_sudah_ditulis(): void
+    {
+        $paket = $this->buatPaketDraf();
+        $this->tulisSoal($paket, ['teks' => 'Soal satu']);
+        $this->tulisSoal($paket, ['teks' => 'Soal dua']);
+        $soal = $paket->soal()->orderBy('pivot_urutan')->firstOrFail();
+
+        $this->ubahSoal($paket, $soal->id, [
+            'teks' => 'Berapakah 6 dikali 9?',
+            'pilihan' => ['54', '56', '63'],
+            'kunci' => 0,
+        ])->assertSessionHas('berhasil');
+
+        $isi = $paket->soal()->orderBy('pivot_urutan')->get();
+
+        $this->assertSame([$soal->id, 'Berapakah 6 dikali 9?'], [$isi[0]->id, $isi[0]->teks]);
+        $this->assertSame(1, $isi[0]->pivot->urutan);
+        $this->assertSame('54', $isi[0]->pilihan()->where('benar', true)->value('teks'));
+        $this->assertSame(3, $isi[0]->pilihan()->count());
+        $this->assertSame('Soal dua', $isi[1]->teks);
+    }
+
+    // Bobot di paket_soal ikut berganti, karena layar Kirim dan BobotOtomatis
+    // membaca bobot esai dari sana.
+    public function test_pilihan_ganda_yang_diubah_jadi_esai_bernilai_sepuluh(): void
+    {
+        $paket = $this->buatPaketDraf();
+        $this->tulisSoal($paket);
+        $soal = $paket->soal()->firstOrFail();
+
+        $this->ubahSoal($paket, $soal->id, ['jenis' => 'esai', 'teks' => 'Jelaskan perkalian.', 'kunci' => null])
+            ->assertSessionHasNoErrors();
+
+        $soal = $paket->soal()->firstOrFail();
+
+        $this->assertSame('esai', $soal->jenis);
+        $this->assertEquals(10, $soal->bobot);
+        $this->assertEquals(10, $soal->pivot->bobot);
+        $this->assertSame(0, $soal->pilihan()->count());
+    }
+
+    public function test_gambar_soal_tetap_diganti_atau_dibuang_saat_diubah(): void
+    {
+        Storage::fake('public');
+        $paket = $this->buatPaketDraf();
+        $this->tulisSoal($paket, ['gambar' => UploadedFile::fake()->image('grafik.png', 400, 300)]);
+        $soal = $paket->soal()->firstOrFail();
+        $lama = $soal->gambar;
+
+        $this->ubahSoal($paket, $soal->id, ['teks' => 'Tanpa menyentuh gambar']);
+        $this->assertSame($lama, $soal->fresh()->gambar);
+
+        $this->ubahSoal($paket, $soal->id, ['gambar' => UploadedFile::fake()->image('peta.png', 500, 300)]);
+        $this->assertNotSame($lama, $soal->fresh()->gambar);
+        $this->assertNotNull($soal->fresh()->gambar);
+
+        $this->ubahSoal($paket, $soal->id, ['hapus_gambar' => true]);
+        $this->assertNull($soal->fresh()->gambar);
+    }
+
+    // Soal tetap di ceritanya. Kiriman cerita dari layar tidak dibaca.
+    public function test_soal_cerita_tetap_di_ceritanya_saat_diubah(): void
+    {
+        $paket = $this->buatPaketDraf();
+        $cerita = $paket->stimulus()->create(['teks' => 'Budi membeli 3 apel.']);
+        $this->tulisSoal($paket, ['stimulus_id' => $cerita->id]);
+        $soal = $paket->soal()->firstOrFail();
+
+        $this->ubahSoal($paket, $soal->id, ['teks' => 'Berapa apel Budi?', 'stimulus_id' => null, 'cerita' => 'Cerita selundupan'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($soal->stimulus_id, $soal->fresh()->stimulus_id);
+        $this->assertSame(1, $paket->stimulus()->count());
+    }
+
+    public function test_soal_paket_yang_sudah_diajukan_tidak_bisa_diubah(): void
+    {
+        $paket = $this->buatPaketDraf();
+        $this->tulisSoal($paket, ['teks' => 'Soal asli']);
+        $soal = $paket->soal()->firstOrFail();
+        $paket->update(['status' => 'diajukan']);
+
+        $this->ubahSoal($paket, $soal->id, ['teks' => 'Soal selundupan'])->assertSessionHas('pesan');
+
+        $this->assertSame('Soal asli', $soal->fresh()->teks);
+    }
+
+    public function test_soal_milik_paket_lain_tidak_bisa_diubah_lewat_paket_ini(): void
+    {
+        $paket = $this->buatPaketDraf();
+        $lain = $this->buatPaketDraf(['nama' => 'UTS Ganjil Matematika', 'jenis_ujian' => 'UTS']);
+        $this->tulisSoal($lain, ['teks' => 'Soal paket lain']);
+
+        $this->ubahSoal($paket, $lain->soal()->firstOrFail()->id, ['teks' => 'Soal selundupan'])->assertNotFound();
+    }
+
+    // Hanya mungkin di data dari sebelum 29 September 2026, waktu bank soal
+    // masih memakai satu baris soal bersama. Menimpanya ikut mengubah paket lain.
+    public function test_soal_yang_dipakai_paket_lain_tidak_ditimpa(): void
+    {
+        $paket = $this->buatPaketDraf();
+        $this->tulisSoal($paket, ['teks' => 'Soal bersama']);
+        $soal = $paket->soal()->firstOrFail();
+        $this->kunciKeDalamPaket($soal);
+
+        $this->ubahSoal($paket, $soal->id, ['teks' => 'Soal diubah'])->assertSessionHas('pesan');
+
+        $this->assertSame('Soal bersama', $soal->fresh()->teks);
+    }
+
+    private function ubahSoal(PaketUjian $paket, int $soal, array $ganti = []): TestResponse
+    {
+        return $this->actingAs($this->guru)->post('/guru/paket/'.$paket->id.'/soal/'.$soal, [
+            'jenis' => 'pg',
+            'teks' => 'Berapakah hasil dari 7 dikali 8?',
+            'pilihan' => ['54', '56'],
+            'kunci' => 1,
+            ...$ganti,
+        ]);
     }
 
     private function tulisSoal(PaketUjian $paket, array $ganti = []): TestResponse

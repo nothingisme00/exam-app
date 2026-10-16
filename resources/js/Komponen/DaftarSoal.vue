@@ -1,8 +1,8 @@
 <script setup>
 // Daftar soal di bawah formulir menulis soal. Satu baris per soal, dengan
 // kuncinya langsung terbaca, supaya guru bisa memeriksa tanpa membuka soal
-// satu per satu. Klik baris menampilkan soalnya di pratinjau, sama dengan
-// klik papan nomor, dan klik lagi untuk kembali ke isian formulir.
+// satu per satu. Klik baris membuka soalnya di formulir untuk diubah, sama
+// dengan klik papan nomor, dan klik lagi untuk kembali ke soal baru.
 //
 // Soal satu cerita tampil sebagai satu blok di bawah judul ceritanya dan
 // digeser utuh, karena siswa selalu menerimanya berurutan.
@@ -23,12 +23,12 @@ import { ditahan, geserBlok, geserDalamBlok, susunBlok } from '../soal/urutan.js
 const props = defineProps({
     soal: { type: Array, required: true },
     cerita: { type: Array, default: () => [] },
-    dilihat: { type: Number, default: null },
+    disunting: { type: Number, default: null },
     // Jumlah soal yang dikerjakan siswa, kosong berarti semua soal.
     dikerjakan: { type: Number, default: null },
 })
 
-const emit = defineEmits(['pilih', 'ubah', 'keluarkan', 'tambahKeCerita', 'hapusCerita'])
+const emit = defineEmits(['pilih', 'ubah', 'keluarkan', 'aturCerita', 'hapusCerita'])
 
 const JENIS = { pg: 'PG', pgk: 'PG kompleks', esai: 'Esai' }
 
@@ -44,6 +44,7 @@ const namaCerita = (id) => ceritaDari(id)?.nama ?? 'Cerita'
 
 const tertahan = (urut) => ditahan(blok.value[blokSoal.value[urut]])
 const jumlahTertahan = computed(() => blok.value.filter(ditahan).reduce((jumlah, satu) => jumlah + satu.soal.length, 0))
+const adaSoalLepas = computed(() => props.soal.some((satu) => ! satu.stimulus_id))
 
 const kartuTetap = ref(false)
 
@@ -130,13 +131,16 @@ function diUjung(urut, arah) {
         </div>
 
         <div v-show="daftarTampil" id="isi-daftar-soal">
-            <button
-                type="button"
-                class="tombol tombol-sekunder tombol-kecil mt-3 w-full sm:w-auto"
-                @click="kartuTetap = true"
-            >
-                <span>Pilih soal yang tidak diacak<template v-if="jumlahTertahan"> ({{ jumlahTertahan }})</template></span>
-            </button>
+            <!-- Soal dihubungkan ke cerita sesudah ditulis, keputusan pemilik
+                 produk 16 Oktober 2026. Hanya muncul kalau masih ada soal lepas. -->
+            <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="kartuTetap = true">
+                    <span>Pilih soal yang tidak diacak<template v-if="jumlahTertahan"> ({{ jumlahTertahan }})</template></span>
+                </button>
+                <button v-if="adaSoalLepas" type="button" class="tombol tombol-sekunder tombol-kecil" @click="emit('aturCerita', null)">
+                    Buat soal cerita
+                </button>
+            </div>
 
             <AturTidakDiacak
                 v-if="kartuTetap"
@@ -162,12 +166,15 @@ function diUjung(urut, arah) {
                         </p>
 
                         <div class="flex shrink-0 items-center">
+                            <!-- Teks, gambar, dan soal anggotanya diatur di kartu
+                                 yang sama dengan Buat soal cerita. -->
                             <button
                                 type="button"
                                 class="tombol tombol-sekunder tombol-kecil mr-2"
-                                @click="emit('tambahKeCerita', satu.stimulus_id)"
+                                :aria-label="'Ubah ' + namaCerita(satu.stimulus_id)"
+                                @click="emit('aturCerita', satu.stimulus_id)"
                             >
-                                Tambah soal
+                                Ubah
                             </button>
                             <div class="sm:flex" :class="atur ? 'flex' : 'hidden'">
                                 <button
@@ -211,20 +218,20 @@ function diUjung(urut, arah) {
 
                     <li
                         class="flex items-center gap-x-2 rounded-xl pr-1"
-                        :class="[dilihat === urut ? 'bg-merek-50' : 'hover:bg-slate-50', { 'ml-6': satu.stimulus_id }]"
+                        :class="[disunting === urut ? 'bg-merek-50' : 'hover:bg-slate-50', { 'ml-6': satu.stimulus_id }]"
                     >
                         <button
                             type="button"
                             class="flex min-w-0 flex-1 items-start gap-3 rounded-xl px-2 py-2.5 text-left"
-                            :aria-pressed="dilihat === urut"
-                            title="Lihat di pratinjau"
-                            @click="emit('pilih', dilihat === urut ? null : urut)"
+                            :aria-pressed="disunting === urut"
+                            title="Ubah soal ini"
+                            @click="emit('pilih', disunting === urut ? null : urut)"
                         >
                             <span
                                 class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border text-sm font-semibold tabular-nums"
                                 :class="[
                                     tertahan(urut) ? 'border-amber-500 bg-amber-100 text-amber-900' : 'border-emerald-600 bg-emerald-100 text-emerald-900',
-                                    { 'ring-2 ring-merek-700 ring-offset-1': dilihat === urut },
+                                    { 'ring-2 ring-merek-700 ring-offset-1': disunting === urut },
                                 ]"
                             >
                                 {{ urut + 1 }}

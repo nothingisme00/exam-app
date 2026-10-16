@@ -31,7 +31,7 @@ export function simpanDraf(paketId, isi) {
         } catch {
             // Penyimpanan situs penuh. Gambar yang besar dibuang supaya
             // tulisannya tetap selamat, gambarnya masih ada di galeri guru.
-            localStorage.setItem(AWALAN + paketId, JSON.stringify({ ...isi, gambar: null, gambar_cerita: null }))
+            localStorage.setItem(AWALAN + paketId, JSON.stringify({ ...isi, gambar: null }))
         }
     } catch {
         // Diabaikan. Soalnya hanya tidak kembali kalau halamannya tertutup.

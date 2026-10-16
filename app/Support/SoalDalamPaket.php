@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\Soal;
+use App\Models\Stimulus;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -23,6 +24,15 @@ use Illuminate\Validation\Validator;
 // tidak punya cara melihatnya lagi.
 class SoalDalamPaket
 {
+    private const PESAN_GAMBAR = [
+        'gambar.image' => 'Berkas itu bukan gambar. Pakai JPG, PNG, atau WebP.',
+        'gambar.max' => 'Gambarnya terlalu besar. Paling besar 4 MB.',
+        'gambar.dimensions' => GambarSoal::PESAN_SISI,
+        // Berkas yang melewati upload_max_filesize dibuang PHP sebelum
+        // sampai ke sini, jadi aturan max di atas tidak pernah sempat jalan.
+        'gambar.uploaded' => 'Gambarnya terlalu besar untuk dikirim. Potong atau kecilkan dulu gambarnya.',
+    ];
+
     public static function periksa(Request $request): array
     {
         $pemeriksa = validator($request->all(), [
@@ -32,8 +42,6 @@ class SoalDalamPaket
             'pilihan.*' => ['nullable', 'string'],
             'kunci' => ['required_if:jenis,pg,pgk'],
             'stimulus_id' => ['nullable', 'integer'],
-            'cerita' => ['nullable', 'string'],
-            'gambar_cerita' => ['nullable', ...GambarSoal::ATURAN],
             'tetap' => ['nullable', 'array'],
             'tetap.*' => ['integer', 'between:0,4'],
             'gambar' => ['nullable', ...GambarSoal::ATURAN],
@@ -43,16 +51,7 @@ class SoalDalamPaket
             'teks.required' => 'Tulis pertanyaannya.',
             'kunci.required_if' => 'Tandai mana jawaban yang benar.',
             'jenis.in' => 'Jenis soal itu belum ada.',
-            'gambar.image' => 'Berkas itu bukan gambar. Pakai JPG, PNG, atau WebP.',
-            'gambar.max' => 'Gambarnya terlalu besar. Paling besar 4 MB.',
-            'gambar.dimensions' => GambarSoal::PESAN_SISI,
-            // Berkas yang melewati upload_max_filesize dibuang PHP sebelum
-            // sampai ke sini, jadi aturan max di atas tidak pernah sempat jalan.
-            'gambar.uploaded' => 'Gambarnya terlalu besar untuk dikirim. Potong atau kecilkan dulu gambarnya.',
-            'gambar_cerita.image' => 'Berkas itu bukan gambar. Pakai JPG, PNG, atau WebP.',
-            'gambar_cerita.max' => 'Gambarnya terlalu besar. Paling besar 4 MB.',
-            'gambar_cerita.dimensions' => GambarSoal::PESAN_SISI,
-            'gambar_cerita.uploaded' => 'Gambarnya terlalu besar untuk dikirim. Potong atau kecilkan dulu gambarnya.',
+            ...self::PESAN_GAMBAR,
         ], [
             'teks' => 'pertanyaan',
             'kunci' => 'kunci jawaban',
@@ -64,14 +63,9 @@ class SoalDalamPaket
         return $pemeriksa->validate();
     }
 
-    // Satu tempat saja, karena pemanggilnya ikut memakainya untuk memutuskan
-    // apakah gambar cerita perlu disimpan ke cakram. Dua syarat yang terpisah
-    // akan menyimpang dan gambar yatim kembali menumpuk.
-    public static function ceritaBaru(array $isian): bool
-    {
-        return empty($isian['stimulus_id']) && trim($isian['cerita'] ?? '') !== '';
-    }
-
+    // Cerita sudah ada sebelum soalnya ditulis, lewat impor Excel atau salinan
+    // bank soal. Formulir tulis soal tidak lagi membuat cerita sejak 16
+    // Oktober 2026, karena soal dihubungkan ke cerita lewat aturCerita.
     public static function tulis(PaketUjian $paket, Pengguna $guru, array $isian, ?string $gambar = null): Soal
     {
         // Cerita milik paket lain tidak boleh dipakai, kalau tidak soal di paket
@@ -81,16 +75,6 @@ class SoalDalamPaket
         }
 
         return DB::transaction(function () use ($paket, $guru, $isian, $gambar) {
-            // Cerita baru ditulis bersama soal pertamanya dalam satu
-            // transaksi, jadi soal yang ditolak tidak meninggalkan cerita
-            // tanpa soal.
-            if (self::ceritaBaru($isian)) {
-                $isian['stimulus_id'] = $paket->stimulus()->create([
-                    'teks' => trim($isian['cerita']),
-                    'gambar' => $isian['gambar_cerita'] ?? null,
-                ])->id;
-            }
-
             $soal = PenulisSoal::tulis(new Soal([
                 'sekolah_id' => $paket->sekolah_id,
                 'pembuat_id' => $guru->id,
@@ -114,6 +98,88 @@ class SoalDalamPaket
             UrutanSoal::rapikan($paket);
 
             return $soal;
+        });
+    }
+
+    // Soal tetap di ceritanya, apapun kiriman cerita dari layar. Bobot di
+    // paket ikut berganti, supaya pilihan ganda yang jadi esai bernilai 10.
+    // Gambar baru menang atas hapus_gambar, dan tanpa keduanya gambar tetap.
+    public static function ubah(PaketUjian $paket, Soal $soal, array $isian, ?string $gambar, bool $hapusGambar): void
+    {
+        DB::transaction(function () use ($paket, $soal, $isian, $gambar, $hapusGambar) {
+            if ($hapusGambar) {
+                $soal->gambar = null;
+            }
+
+            PenulisSoal::tulis($soal, [
+                ...$isian,
+                'stimulus_id' => $soal->stimulus_id,
+                'mapel_id' => $paket->mapel_id,
+                'bobot' => self::bobotBawaan($isian['jenis']),
+                'gambar' => $gambar,
+            ]);
+
+            $paket->soal()->updateExistingPivot($soal->id, ['bobot' => $soal->bobot]);
+        });
+    }
+
+    // Soal dihubungkan ke cerita sesudah ditulis, keputusan pemilik produk 16
+    // Oktober 2026. Satu pintu untuk cerita baru dan cerita lama: teksnya,
+    // gambarnya, dan soal mana anggotanya. Soal milik cerita lain tidak bisa
+    // dipindah lewat sini, supaya kiriman dari layar yang basi tidak diam
+    // diam merampas soal cerita lain.
+    public static function aturCerita(PaketUjian $paket, ?Stimulus $cerita, Request $request): void
+    {
+        $pemeriksa = validator($request->all(), [
+            'teks' => ['required', 'string'],
+            'gambar' => ['nullable', ...GambarSoal::ATURAN],
+            'hapus_gambar' => ['nullable', 'boolean'],
+            'soal' => ['required', 'array', 'min:1'],
+            'soal.*' => ['integer'],
+        ], [
+            'teks.required' => 'Tulis ceritanya.',
+            'soal.required' => 'Pilih paling sedikit satu soal.',
+            'soal.min' => 'Pilih paling sedikit satu soal.',
+            ...self::PESAN_GAMBAR,
+        ]);
+
+        $pemeriksa->after(function (Validator $satu) use ($paket, $cerita, $request) {
+            $id = array_unique(array_map('intval', (array) $request->input('soal', [])));
+
+            $boleh = $paket->soal()->whereKey($id)
+                ->where(fn ($soal) => $soal->whereNull('soal.stimulus_id')
+                    ->when($cerita, fn ($soal) => $soal->orWhere('soal.stimulus_id', $cerita->id)))
+                ->count();
+
+            if ($id !== [] && $boleh !== count($id)) {
+                $satu->errors()->add('soal', 'Ada soal yang tidak bisa dipilih. Muat ulang halaman ini lalu pilih lagi.');
+            }
+        });
+
+        $isian = $pemeriksa->validate();
+        $id = array_unique(array_map('intval', $isian['soal']));
+        // Disimpan sesudah semua pemeriksaan lolos, supaya kiriman yang
+        // ditolak tidak meninggalkan berkas gambar yatim.
+        $gambar = $request->hasFile('gambar') ? GambarSoal::simpan($request->file('gambar')) : null;
+
+        DB::transaction(function () use ($paket, $cerita, $isian, $id, $gambar) {
+            $cerita ??= $paket->stimulus()->make();
+            $cerita->teks = trim($isian['teks']);
+
+            if ($gambar) {
+                $cerita->gambar = $gambar;
+            } elseif (! empty($isian['hapus_gambar'])) {
+                $cerita->gambar = null;
+            }
+
+            $cerita->save();
+
+            // Anggota lama yang tidak dicentang lagi kembali jadi soal lepas.
+            Soal::where('stimulus_id', $cerita->id)->whereKeyNot($id)->update(['stimulus_id' => null]);
+            Soal::whereKey($id)->update(['stimulus_id' => $cerita->id]);
+
+            // Soal satu cerita dikumpulkan di tempat anggota pertamanya.
+            UrutanSoal::rapikan($paket);
         });
     }
 

@@ -384,9 +384,10 @@ lengkapnya di `DESIGN.md` bagian beranda staf. Yang gampang rusak:
 3. **Satu tombol Ubah per baris** di Siswa, Mapel, dan Tahun ajaran, di HP
    maupun laptop. Hapus dan Kata sandi baru ada di dalam formulir Ubah,
    keputusan pemilik produk 3 Oktober 2026.
-4. **Ketuk soal di daftar soal HP menggulir ke papan nomor dan
-   pratinjau,** karena di bawah 1280 piksel keduanya tidak di samping
-   daftar. Tanpa itu ketukannya seperti tidak berbuat apa apa.
+4. **Ketuk soal di daftar soal menggulir ke formulir,** karena sejak 16
+   Oktober 2026 ketukan itu membuka soalnya di formulir untuk diubah, dan
+   daftarnya ada di bawah formulir. Tanpa itu ketukannya seperti tidak
+   berbuat apa apa.
 5. **Pilih berkas tanpa kotak bawaan browser** yang menulis "Choose File":
    isian `sr-only` di dalam `<label>`, seperti `Komponen/UnggahExcel.vue`
    untuk Excel di tiga layar impor. `PilihBerkas.vue` dihapus 12 Oktober
@@ -395,9 +396,7 @@ lengkapnya di `DESIGN.md` bagian beranda staf. Yang gampang rusak:
    (`layarSm`, sama dengan `sm:`). Dipakai kalau sesuatu harus digambar di
    tempat lain di HP, bukan sekadar disembunyikan. Jangan membuat
    `matchMedia` 640 piksel sendiri di halaman. Batas 1024 piksel untuk
-   bilah samping juga di sana (`layarLg`) sejak 3 Oktober 2026. Satu
-   pembacaan sekali jalan memang ada: 1280 piksel untuk menggulir ke
-   pratinjau di `TulisSoal.vue`.
+   bilah samping juga di sana (`layarLg`) sejak 3 Oktober 2026.
 7. **Tulis soal paket guru di HP:** tombol jenis soal jadi satu baris
    tiga kotak, atas pilihan pemilik produk 3 Oktober 2026.
 8. **Papan nomor soal dan daftar soal terlipat di HP,** atas permintaan
@@ -405,7 +404,7 @@ lengkapnya di `DESIGN.md` bagian beranda staf. Yang gampang rusak:
    (`<h2>` berisi `<button aria-expanded>`) dengan ringkasan jumlah soal
    dan panah, dan isinya `v-show` lewat `layarSm`. Di layar lebar selalu
    terbuka tanpa tombol. Keduanya mulai tertutup tiap halaman dibuka, tidak
-   diingat. Ketuk soal di daftar tetap menggulir ke papan dan pratinjau.
+   diingat. Ketuk soal di daftar tetap menggulir ke formulir.
 
 Kolom kanan baru
 muncul di 1280 piksel ke atas, di bawah itu ia turun ke bawah isi utama.
@@ -1081,15 +1080,10 @@ paket, soalnya menunjuk lewat `soal.stimulus_id`. Di layar guru selalu
 disebut **cerita**. Sebutan "bacaan" sempat dipakai 3 Oktober 2026 lalu
 dibatalkan pemilik produk di hari yang sama, jadi jangan dipakai lagi.
 
-Sejak 3 Oktober 2026 cerita ditulis langsung di formulir tulis soal lewat
-sakelar Soal cerita, atas permintaan pemilik produk supaya guru tidak perlu
-tiga langkah. Cerita baru dikirim sebagai `cerita` dan `gambar_cerita`
-bersama soal pertamanya, dan `SoalDalamPaket::tulis` membuatnya dalam
-transaksi yang sama. Sesudah tersimpan ceritanya tetap menempel untuk soal
-berikutnya sampai guru menekan Selesai. Menambah soal ke cerita lama lewat
-tombol Tambah soal di judul cerita pada daftar soal, yang memanggil
-`pasangCerita` di `TulisSoal`. Alamat `POST /cerita` sudah dihapus, `DELETE`
-tetap.
+Sejak 16 Oktober 2026 soal dihubungkan ke cerita sesudah ditulis, dari
+kartu `Komponen/AturCerita.vue` di daftar soal. Ini membatalkan keputusan 3
+Oktober 2026 yang menulis cerita di formulir tulis soal lewat sakelar Soal
+cerita, lihat bagian cerita dihubungkan sesudah ditulis di akhir berkas.
 
 Template Excel punya kolom CERITA paling kanan. Baris yang ceritanya sama
 persis jadi satu cerita di `ImporSoalController::simpan`. Sejak 12 Oktober
@@ -1163,9 +1157,11 @@ Empat hal di layar menulis soal yang gampang rusak kalau dirombak:
 **Papan nomor soal** di kolom kanan di atas pratinjau, sejak 29 September
 2026, lewat `Komponen/NomorSoal.vue` dan `soal/nomor.js`. Hijau tersimpan,
 biru sedang ditulis, putih belum, sama artinya dengan papan nomor siswa.
-Kemajuan terhadap target ada di sini, bukan di bilah atas. Klik nomor tersimpan menampilkan soal itu di pratinjau lewat
-prop `lihat` di TulisSoal, dan begitu guru mengetik lagi pratinjaunya kembali
-ke isian formulir. Isian yang sedang diketik tidak pernah disentuh.
+Kemajuan terhadap target ada di sini, bukan di bilah atas. Sejak 16 Oktober
+2026 klik nomor tersimpan membuka soal itu di formulir untuk diubah, lihat
+bagian soal yang sudah ditulis bisa diubah lagi di akhir berkas. Tombol
+Kembali ke soal n di bawah papan dihapus di hari yang sama atas permintaan
+pemilik produk, jadi keterangan warna selalu tampil.
 
 **Daftar soal ringkas** di kolom kiri di bawah formulir, lewat
 `Komponen/DaftarSoal.vue` dan celah `daftar` di TulisSoal. Kolom kanan
@@ -1184,9 +1180,8 @@ dan keluarkan berupa ikon, masing masing dengan `aria-label` dan `title`.
    `AnalisisButir::perBab` sudah dihapus 11 Oktober 2026 bersama Rekap per
    bab. Jenjang sekarang dibaca dari `paket_ujian.tingkat`, jadi
    `soal.tingkat` tetap tidak dipakai.
-2. **Menyunting soal yang sudah ditulis.** Belum ada. Guru hanya bisa
-   mengeluarkan soal dari paket lalu menulisnya ulang. Ini akibat langsung
-   hilangnya layar sunting bank soal dan perlu diputuskan apakah dibuatkan.
+2. ~~Menyunting soal yang sudah ditulis.~~ Dikerjakan 16 Oktober 2026, lihat
+   bagian soal yang sudah ditulis bisa diubah lagi di akhir berkas.
 ## Perubahan 29 September 2026: bank soal otomatis dan jenjang paket
 
 Satu guru biasanya mengajar mapel yang sama di beberapa jenjang. Pemilik
@@ -1543,8 +1538,9 @@ sama dengan nomor yang dilihat siswa. Pasangannya di layar adalah
 `resources/js/soal/urutan.js`, diuji `tests/js/urutan.test.js`.
 
 **Blok cerita.** Soal satu cerita selalu bersebelahan di `paket_soal`.
-`UrutanSoal::rapikan` dipanggil setiap soal ditulis, disusun, atau
-dikeluarkan, jadi soal cerita baru masuk di akhir bloknya. Paket lama yang
+`UrutanSoal::rapikan` dipanggil setiap soal ditulis, disusun, dikeluarkan,
+atau dimasukkan ke cerita, jadi soal yang dimasukkan ke cerita pindah ke
+akhir bloknya. Paket lama yang
 terpencar tetap tampil sebagai blok karena `lihat` membaca lewat `urutkan`.
 Di `DaftarSoal.vue` cerita punya baris judul, digeser utuh, dan anggotanya
 hanya bergeser di dalam ceritanya.
@@ -1598,7 +1594,7 @@ Empat hal yang gampang rusak:
    kali `shuffleArray`, jadi seed lama menghasilkan urutan yang sama.
 4. **Cerita ditahan kalau salah satu anggotanya ditahan,** di server dan di
    layar (`ditahan` di `soal/urutan.js`). Layar menyetel semua anggota sekaligus, dan
-   soal baru yang ditulis ke cerita itu ikut tertahan tanpa disetel.
+   soal yang dimasukkan ke cerita itu ikut tertahan tanpa disetel.
 
 Penanda `tetap` tidak dikirim ke perangkat. Bank soal tidak menyalinnya,
 karena salinan selalu masuk di akhir paket tujuan. Template Excel belum
@@ -4126,3 +4122,114 @@ muncul di 00:00 saat server mati, jaringan pulih dalam semenit langsung
 terkumpul bersama jawabannya, dan jaringan pulih sesudah lewat semenit menulis
 "Ada 1 jawaban yang belum terkirim. Panggil pengawas." Tesnya di
 `tests/js/mesin.test.js` dan `tests/js/pesan.test.js`.
+
+## Perubahan 16 Oktober 2026: soal yang sudah ditulis bisa diubah lagi
+
+Pemilik produk minta nomor soal yang diklik memunculkan soal itu lagi supaya
+bisa diubah. Ini menutup butir "Menyunting soal yang sudah ditulis" yang lama
+tercatat belum dikerjakan. Pemilik produk memilih soal baru yang setengah jadi
+disisihkan dulu, seperti kertas yang digeser ke samping meja. Dua pilihan lain
+tidak dipilih: ditanya dulu lalu dikosongkan, dan wajib menyimpan soal baru
+dulu. PRD 7.2 sudah diperbarui. Tidak ada migrasi.
+
+Guru mengetuk nomor hijau di papan nomor atau baris di daftar soal. Formulir
+berisi soal itu, label jadi "Ubah soal nomor 2", dan tombolnya Batal serta
+Simpan perubahan. Pratinjau HP siswa yang dulu menampilkan soal tersimpan
+secara baca saja sudah tidak ada, karena pratinjaunya kini mengikuti formulir.
+Alamatnya `POST /guru/paket/{paket}/soal/{soal}`
+(`Guru\PaketUjianController::ubahSoal`, `SoalDalamPaket::ubah`). Hal yang
+gampang rusak:
+
+1. **Diubah di barisnya sendiri, bukan versi baru.** Paket draf tidak pernah
+   punya peserta, karena operator tidak bisa mengembalikan paket yang sudah
+   dipakai, dan bank soal selalu menyalin. Soal yang dipakai paket lain atau
+   sudah punya jawaban ditolak dengan `pesan`, dan itu hanya mungkin di data
+   dari sebelum 29 September 2026. Jangan melonggarkan penjaga itu tanpa
+   membuat versi baru sesuai aturan 4.
+2. **Cerita tidak pernah dibaca dari kiriman.** `ubah` memakai
+   `$soal->stimulus_id`. Cerita dan anggotanya diatur dari kartu
+   `AturCerita.vue` di daftar soal sejak sore hari yang sama.
+3. **Bobot `paket_soal` ikut ditulis ulang,** supaya PG yang diganti jadi
+   esai bernilai 10 di Kirim dan `BobotOtomatis`.
+4. **`hapus_gambar` wajib ada di isian awal `useForm`,** karena `data()`
+   Inertia hanya membaca kunci yang ada sejak formulir dibuat. Gambar baru
+   menang atas `hapus_gambar`, dan tanpa keduanya gambar lama tetap.
+5. **Soal yang diubah dicatat lewat id di `PerakitanPaket.vue`, bukan urutan,**
+   supaya tetap soal yang sama walaupun daftar disusun ulang. Soal yang
+   dikeluarkan lepas sendiri dari formulir.
+6. **Soal baru disisihkan di memori `TulisSoal`, draf perangkatnya tidak
+   ditimpa.** `tulisDraf` berhenti selama `sisihan` terisi, dan jeda draf
+   yang masih menunggu ditulis dulu sebelum disisihkan. Perubahan soal lama
+   tidak disimpan di perangkat, jadi tulisan jaringan terputus tidak lagi
+   menyebut aman di perangkat. `onSuccess` mengubah soal lama tidak boleh
+   memanggil `simpanDraf(null)`, nanti draf soal baru ikut terhapus.
+7. **Pindah soal atau Batal lewat `bolehPindah`,** yang membandingkan isian
+   dengan saat soal dibuka lewat `JSON.stringify` dan menanyakan "Buang
+   perubahan soal 2?" kalau berbeda.
+8. **Kursor hanya dipasang mulai 640 piksel,** supaya papan ketik HP tidak
+   langsung menutupi soal yang mau diperiksa.
+9. **`lembarDariSoal` di `soal/lembar.js`** membaca kunci dan gembok dari
+   urutan pilihan yang sudah urut huruf dari server.
+
+Diperiksa lewat browse di 1366 dan 360 piksel di paket 10 database dev: buka
+dari papan nomor dan dari daftar soal, Batal dengan perubahan memunculkan
+kartu Buang, Batal tanpa perubahan langsung kembali, Simpan perubahan
+tersimpan dengan kunci tetap, dan soal baru setengah jadi kembali utuh beserta
+drafnya di perangkat. Soal yang dicoba adalah soal cerita, dan kartu
+ceritanya tampil tanpa tombol. Teks soal 1 paket itu dikembalikan seperti
+semula sesudahnya. Mengganti dan membuang gambar belum dicoba lewat browser,
+hanya lewat tes. Tesnya di `tests/Feature/Guru/PaketUjianTest.php`,
+`IsolasiSekolahTest`, dan `tests/js/lembar.test.js`.
+
+## Perubahan 16 Oktober 2026: cerita dihubungkan sesudah ditulis
+
+Pemilik produk tidak mau tombol "Selesai, soal berikutnya bukan soal cerita"
+ada di dalam kartu cerita di formulir tulis soal, dan memilih dari tiga
+pilihan: soal ditulis lepas dulu, lalu dihubungkan ke cerita dari daftar
+soal. Dua yang tidak dipilih: satu kotak pilihan Cerita di atas formulir yang
+bertahan untuk soal berikutnya, dan sakelar Soal cerita saja tanpa tombol
+Selesai. Ini membatalkan keputusan 3 Oktober 2026 yang menulis cerita di
+formulir supaya guru tidak perlu tiga langkah. PRD 7.3 sudah diperbarui.
+Tidak ada migrasi.
+
+Formulir tulis soal tidak punya urusan cerita lagi: sakelar, kotak cerita,
+gambar cerita, kartu cerita yang menempel, dan tombol Selesai sudah dibuang,
+jadi semua soal baru lahir lepas. Di daftar soal ada tombol Buat soal cerita
+(hanya kalau masih ada soal lepas), dan tombol Tambah soal di judul cerita
+berganti Ubah. Keduanya membuka `Komponen/AturCerita.vue`: kotak Cerita,
+gambar cerita, lalu daftar soal berkotak centang. Alamatnya
+`POST /guru/paket/{paket}/cerita` dan `POST /guru/paket/{paket}/cerita/{stimulus}`,
+satu method `Guru\PaketUjianController::simpanCerita`, isinya
+`SoalDalamPaket::aturCerita`. Hal yang gampang rusak:
+
+1. **Hanya soal lepas dan anggota cerita itu yang boleh dicentang,** di kartu
+   maupun di server. Kiriman yang menyebut soal cerita lain atau soal paket
+   lain ditolak di `soal`, supaya layar yang basi tidak diam diam merampas
+   soal cerita lain.
+2. **Anggota lama yang tidak dicentang kembali jadi soal lepas,** lalu
+   `UrutanSoal::rapikan` mengumpulkan soal satu cerita di tempat anggota
+   pertamanya. Paling sedikit satu soal, karena cerita kosong dihapus lewat
+   ikon tong sampah.
+3. **Gambar cerita disimpan sesudah semua pemeriksaan lolos,** supaya
+   kiriman yang ditolak tidak meninggalkan berkas yatim. Gambar baru menang
+   atas `hapus_gambar`, sama dengan `SoalDalamPaket::ubah`. Pesan gambar
+   dipakai bersama lewat `SoalDalamPaket::PESAN_GAMBAR`.
+4. **`SoalDalamPaket::tulis` tetap menerima `stimulus_id`,** karena impor
+   Excel membuat ceritanya sendiri lalu menunjuknya, begitu juga salinan bank
+   soal. Yang dibuang hanya isian `cerita` dan `gambar_cerita` beserta
+   `ceritaBaru()`.
+5. **Kotak cerita di kartu ikut tempel rumus dan tempel gambar,** sama dengan
+   formulir tulis soal, lewat `tempelTeks`.
+6. **Draf soal di perangkat tidak lagi menyimpan cerita.** Draf lama yang
+   masih membawa `cerita` atau `pakai_cerita` cukup diabaikan.
+
+Nama cerita tetap dihitung dari semua baris `stimulus` paket itu, termasuk
+cerita kosong yang soalnya sudah dikeluarkan. Paket 10 di database dev punya
+dua cerita kosong seperti itu, jadi cerita yang terlihat bernama Cerita 3.
+Belum diubah.
+
+Diperiksa lewat browse di 1366 dan 360 piksel di paket 10: formulir tanpa
+sakelar, dua soal lepas ditulis lalu dijadikan cerita, Ubah cerita menambah
+dan melepas soal, dan soal cerita yang diubah menampilkan kartu ceritanya.
+Data ujinya sudah dibuang lagi. Tesnya di `tests/Feature/Api/SoalCeritaTest.php`,
+`PaketUjianTest`, `IsolasiSekolahTest`, dan `tests/js/draf.test.js`.

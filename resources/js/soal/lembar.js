@@ -7,6 +7,23 @@ export function lembarKosong(jenis = 'pg') {
     return { jenis, teks: '', pilihan: ['', '', '', '', ''], kunci: null, tetap: [], stimulus_id: null, gambar: null }
 }
 
+// Soal tersimpan dikembalikan jadi lembar supaya bisa diubah. Pilihannya
+// sudah urut huruf dari server, jadi kunci dan gembok dibaca dari urutannya.
+// Esai diberi lima pilihan kosong supaya bisa langsung diganti jadi PG.
+export function lembarDariSoal(soal) {
+    const nomor = (syarat) => soal.pilihan.flatMap((satu, urut) => (syarat(satu) ? [urut] : []))
+    const kunci = nomor((satu) => satu.benar)
+
+    return {
+        ...lembarKosong(soal.jenis),
+        teks: soal.teks,
+        pilihan: soal.pilihan.length ? soal.pilihan.map((satu) => satu.teks) : lembarKosong().pilihan,
+        kunci: soal.jenis === 'pgk' ? kunci : (kunci[0] ?? null),
+        tetap: nomor((satu) => satu.tetap),
+        stimulus_id: soal.stimulus_id,
+    }
+}
+
 export function hapusPilihan(lembar, nomor) {
     if (lembar.pilihan.length <= PALING_SEDIKIT) {
         return

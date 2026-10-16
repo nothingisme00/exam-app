@@ -7,16 +7,16 @@ import { daftarNomor } from '../soal/nomor.js'
 // Papan nomor di layar menulis soal. Warnanya sama artinya dengan papan nomor
 // di layar siswa: hijau tersimpan, putih belum. Hijau di sini bukan tindakan.
 //
-// Nomor tersimpan bisa diklik untuk menampilkan soalnya di pratinjau HP siswa,
-// dan nomor yang sedang ditulis untuk kembali ke isian formulir.
+// Nomor tersimpan bisa diklik untuk mengubah soalnya di formulir, dan nomor
+// yang sedang ditulis untuk kembali ke soal baru.
 const props = defineProps({
     jumlah: { type: Number, required: true },
     // Kosong kalau operator belum memberi target. Papannya cukup sampai nomor
     // yang sedang ditulis.
     target: { type: Number, default: null },
     dikerjakan: { type: Number, default: null },
-    // Urutan soal yang sedang tampil di pratinjau, atau null untuk isian formulir.
-    dilihat: { type: Number, default: null },
+    // Urutan soal yang sedang diubah, atau null untuk soal baru.
+    disunting: { type: Number, default: null },
 })
 
 const emit = defineEmits(['pilih'])
@@ -30,7 +30,7 @@ const WARNA = {
 }
 
 function tampil(satu) {
-    return satu.keadaan === 'sedang' ? props.dilihat === null : props.dilihat === satu.nomor - 1
+    return satu.keadaan === 'sedang' ? props.disunting === null : props.disunting === satu.nomor - 1
 }
 
 // Di HP papannya terlipat dan judulnya jadi tombol pembuka, supaya formulir,
@@ -89,7 +89,7 @@ const ringkasan = computed(() => (props.target ? props.jumlah + ' dari ' + props
                         :aria-pressed="tampil(satu)"
                         :aria-label="satu.keadaan === 'sedang'
                             ? 'Kembali ke soal ' + satu.nomor + ' yang sedang ditulis'
-                            : 'Lihat soal ' + satu.nomor"
+                            : 'Ubah soal ' + satu.nomor"
                         @click="emit('pilih', satu.keadaan === 'sedang' ? null : satu.nomor - 1)"
                     >
                         {{ satu.nomor }}
@@ -97,16 +97,7 @@ const ringkasan = computed(() => (props.target ? props.jumlah + ' dari ' + props
                 </li>
             </ol>
 
-            <button
-                v-if="dilihat !== null"
-                type="button"
-                class="tombol tombol-sekunder tombol-kecil mt-1"
-                @click="emit('pilih', null)"
-            >
-                Kembali ke soal {{ jumlah + 1 }}
-            </button>
-
-            <div v-else class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
+            <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
                 <span class="flex items-center gap-1.5">
                     <span class="block h-3.5 w-3.5 rounded border" :class="WARNA.ditulis" />
                     Tersimpan

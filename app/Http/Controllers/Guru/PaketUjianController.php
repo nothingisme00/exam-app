@@ -248,23 +248,56 @@ class PaketUjianController extends Controller
             return $tolak;
         }
 
-        $isian = SoalDalamPaket::periksa($request);
-
-        // Hanya disimpan kalau ceritanya memang baru. Soal yang menumpang
-        // cerita lama tidak pernah memakai gambar ini, dan dulu berkasnya
-        // tetap mendarat di cakram lalu yatim seketika.
-        $isian['gambar_cerita'] = SoalDalamPaket::ceritaBaru($isian) && $request->hasFile('gambar_cerita')
-            ? GambarSoal::simpan($request->file('gambar_cerita'))
-            : null;
-
         SoalDalamPaket::tulis(
             $paket,
             $request->user(),
-            $isian,
+            SoalDalamPaket::periksa($request),
             $request->hasFile('gambar') ? GambarSoal::simpan($request->file('gambar')) : null,
         );
 
         return back()->with('berhasil', 'Soal tersimpan.');
+    }
+
+    // Satu method untuk cerita baru dan cerita lama, karena kartunya sama.
+    public function simpanCerita(Request $request, PaketUjian $paket, ?Stimulus $stimulus = null): RedirectResponse
+    {
+        if ($tolak = $this->tolakKalauBukanDraf($request, $paket)) {
+            return $tolak;
+        }
+
+        abort_if($stimulus && $stimulus->paket_id !== $paket->id, 404);
+
+        SoalDalamPaket::aturCerita($paket, $stimulus, $request);
+
+        return back()->with('berhasil', 'Cerita tersimpan.');
+    }
+
+    // Soal di paket draf belum pernah diujikan, karena operator tidak bisa
+    // mengembalikan paket yang sudah punya peserta dan bank soal selalu
+    // menyalin. Jadi soalnya diubah di barisnya sendiri, bukan versi baru.
+    public function ubahSoal(Request $request, PaketUjian $paket, Soal $soal): RedirectResponse
+    {
+        if ($tolak = $this->tolakKalauBukanDraf($request, $paket)) {
+            return $tolak;
+        }
+
+        abort_unless($paket->soal()->whereKey($soal->id)->exists(), 404);
+
+        // Hanya mungkin di data dari sebelum 29 September 2026, waktu bank
+        // soal masih memakai satu baris soal bersama.
+        if ($soal->paketUjian()->count() > 1 || $soal->pernahDiujikan()) {
+            return back()->with('pesan', 'Soal ini dipakai paket lain. Keluarkan lalu tulis ulang.');
+        }
+
+        SoalDalamPaket::ubah(
+            $paket,
+            $soal,
+            SoalDalamPaket::periksa($request),
+            $request->hasFile('gambar') ? GambarSoal::simpan($request->file('gambar')) : null,
+            $request->boolean('hapus_gambar'),
+        );
+
+        return back()->with('berhasil', 'Perubahan tersimpan.');
     }
 
     // Soal soalnya tidak ikut terhapus, hanya lepas dari cerita dan jadi soal
