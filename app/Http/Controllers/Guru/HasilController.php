@@ -15,7 +15,9 @@ use App\Support\KoreksiEsai;
 use App\Support\PenilaiOtomatis;
 use App\Support\RekapNilaiExcel;
 use App\Support\SegelPaket;
+use App\Support\TampilanSekolah;
 use App\Support\UrutanSoal;
+use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -291,6 +293,7 @@ class HasilController extends Controller
         $butir = AnalisisButir::hitung($paket);
         $rekap = AnalisisButir::rekap($paket);
         $selesai = collect($rekap)->whereNotNull('nilai');
+        $esaiBelum = $this->esaiBelumDikoreksi($paket);
 
         return Inertia::render('Guru/RekapNilai', [
             'paket' => [
@@ -310,7 +313,8 @@ class HasilController extends Controller
             'pesertaCukup' => count($rekap) >= AnalisisButir::PESERTA_MINIMAL,
             'pesertaMinimal' => AnalisisButir::PESERTA_MINIMAL,
             'jumlahPerluDiperiksa' => collect($butir)->where('perlu_diperiksa', true)->count(),
-            'esaiBelumDikoreksi' => $this->esaiBelumDikoreksi($paket),
+            'esaiBelumDikoreksi' => $esaiBelum,
+            'belumBisaCetak' => $this->alasanBelumBisaCetak($paket, $esaiBelum),
             // Analisis butir soal dan kolom jumlah benar dihitung dari jawaban
             // mentah, jadi keduanya tidak tersedia lagi sesudah dibuang. Nilai
             // dan skor tetap terbaca karena tersimpan di peserta_ujian.
@@ -409,6 +413,61 @@ class HasilController extends Controller
             RekapNilaiExcel::namaBerkas($paket),
             ['content-type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
         );
+    }
+
+    // Daftar nilai kertas untuk wali kelas, keputusan pemilik produk 16 Oktober
+    // 2026: satu kelas satu lembar, tanda tangan guru saja. Urut nama, karena
+    // urutan nilai terbaca seperti peringkat.
+    public function cetak(Request $request, PaketUjian $paket): View|RedirectResponse
+    {
+        $this->pastikanBolehAtasPaket($request, $paket);
+
+        if ($tolak = $this->tolakKalauTersegel($request, $paket)) {
+            return $tolak;
+        }
+
+        if ($alasan = $this->alasanBelumBisaCetak($paket, $this->esaiBelumDikoreksi($paket))) {
+            return redirect('/guru/hasil/'.$paket->id.'/rekap')->with('pesan', $alasan);
+        }
+
+        $rekap = collect(AnalisisButir::rekap($paket))
+            ->map(fn (array $satu) => [
+                ...$satu,
+                'keterangan' => $satu['status'] === 'dikumpulkan'
+                    ? RekapNilaiExcel::catatan($satu)
+                    : 'Tidak ikut ujian',
+            ])
+            ->sortBy([['kelas', 'asc'], ['nama', 'asc']]);
+
+        $sekolah = $request->user()->sekolah;
+        $tahun = $paket->tahunAjaran;
+
+        return view('laporan-nilai', [
+            'sekolah' => $sekolah->nama,
+            'logo' => TampilanSekolah::merek($sekolah)['logo'],
+            'paket' => $paket,
+            'jenis' => TampilanSekolah::sebutan($sekolah)[$paket->jenis_ujian] ?? $paket->jenis_ujian,
+            'tahunAjaran' => 'Semester '.($tahun->semester === 1 ? 'Ganjil' : 'Genap').' · Tahun Pelajaran '.$tahun->nama,
+            'guru' => $request->user()->nama,
+            'jumlahSoal' => $paket->jumlah_soal_dikerjakan ?? $paket->soal()->count(),
+            // Jumlah benar dihitung dari jawaban mentah, jadi kolomnya hilang
+            // sesudah dibuang. Nilainya tetap ada di peserta_ujian.
+            'adaBenar' => $paket->jawaban_dibuang_pada === null,
+            'kelas' => $rekap->groupBy('kelas'),
+            'jumlah' => $rekap->count(),
+        ]);
+    }
+
+    // Lembar yang beredar tidak boleh berisi nilai yang masih bisa berubah.
+    // Paket tanpa esai juga menunggu ujiannya selesai, karena siswa yang
+    // masih mengerjakan atau ruang susulan belum punya nilai.
+    private function alasanBelumBisaCetak(PaketUjian $paket, int $esaiBelum): ?string
+    {
+        if (KoreksiEsai::alasanBelumBisa($paket)) {
+            return 'Laporan bisa dicetak sesudah ujiannya selesai.';
+        }
+
+        return $esaiBelum > 0 ? $esaiBelum.' jawaban esai belum dikoreksi.' : null;
     }
 
     // Analisis butir menampilkan semua soal beserta kuncinya, jadi layar Hasil

@@ -3997,3 +3997,132 @@ Diperiksa lewat browser di 360 dan 1366 piksel: menyalakan kode dari HP,
 halaman delapan kode, memuat ulang, masuk dengan kode cadangan berhuruf besar,
 pesan Sisa 7, dan kartu di Pengaturan. Tesnya di `DuaLangkahTest` dan
 `KodeDuaLangkahTest`.
+
+## Perubahan 16 Oktober 2026: daftar nilai cetak
+
+Pemilik produk minta guru bisa mencetak nilai siswa sesudah selesai memeriksa,
+bentuknya mirip daftar hadir. Ia memilih empat hal: satu kelas satu lembar,
+kolom Benar ikut (lama mengerjakan dan nilai berhuruf tidak dipilih), tombol
+mati sampai esai selesai (boleh dicetak kapan saja tidak dipilih), dan tanda
+tangan guru saja (kepala sekolah tidak dipilih). PRD 7.8 sudah diperbarui.
+Tidak ada migrasi.
+
+Tombol Cetak daftar nilai di kartu ringkasan `Guru/RekapNilai.vue`, alamatnya
+`GET /guru/hasil/{paket}/cetak` (`HasilController::cetak`), halamannya
+`resources/views/laporan-nilai.blade.php`. Hal yang gampang rusak:
+
+1. **Kop dan kotak keterangan kembar dengan `daftar-hadir.blade.php`.** Kalau
+   satu diubah, ubah yang lain.
+2. **Kelas dibaca di tahun ajaran paket,** lewat kunci `kelas` yang ditambah ke
+   `AnalisisButir::rekap`, bukan tahun ajaran aktif. Paket semester lalu tetap
+   tercetak dengan kelas waktu ujiannya.
+3. **Keterangan satu sumber dengan kolom CATATAN Excel,** lewat
+   `RekapNilaiExcel::catatan` yang sekarang public. Siswa yang tidak
+   mengumpulkan ditulis Tidak ikut ujian dan tidak ikut rata rata.
+4. **Satu alasan tombol mati, `alasanBelumBisaCetak`,** dipakai prop
+   `belumBisaCetak` dan alamat cetaknya. Isinya `KoreksiEsai::alasanBelumBisa`
+   ditambah esai yang belum diberi skor, dengan kalimat sendiri karena paket
+   tanpa esai juga ikut ditahan. Akibatnya ruang susulan yang jamnya belum
+   lewat ikut menahan cetak, dan itu disengaja.
+5. **Urut kelas lalu nama,** tanpa nilai tertinggi atau terendah, karena DESIGN.md
+   melarang peringkat. Nomor mulai dari 1 di tiap kelas.
+6. **Kolom Benar hilang sesudah jawaban dibuang,** sama dengan layar rekap.
+7. Tiap kelas `.lembar` sendiri dengan `break-before: page`. Baris setinggi
+   tulisannya, tanpa `--tinggi-baris`, karena tidak ada kolom tanda tangan.
+   **Jarak sel 0,3 mm wajib tetap rapat.** Dengan 1 mm, kelas 36 siswa
+   melempar keterangan dan tanda tangan sendirian ke lembar kedua. Ditakar
+   lewat PDF Chrome tanpa layar: 40 siswa, empat di antaranya dua baris karena
+   nama dan keterangan panjang, masih selembar bersama tanda tangan. Kalau kop,
+   blok keterangan, atau ukuran huruf diubah, takar ulang.
+
+Tesnya di `tests/Feature/Guru/LaporanNilaiTest.php`, `IsolasiSekolahTest`, dan
+`PaketTerkunciTest`.
+
+## Perubahan 16 Oktober 2026: soal yang sedang ditulis tersimpan di perangkat
+
+Pemilik produk bertanya apakah tulis soal punya simpan otomatis, karena
+jaringan sekolah sering mati. Soal yang sudah ditekan Soal selanjutnya memang
+sudah di server, tetapi soal yang sedang diketik hilang kalau halamannya
+tertutup, dan menekan tombol saat jaringan mati tidak memberi kabar apa pun.
+Pemilik produk memilih soal yang sedang diketik aman di perangkat. Menumpuk
+beberapa soal saat jaringan mati lalu mengirimnya sendiri ditawarkan dan tidak
+dipilih. Penjelasan yang berhasil: soal yang sudah disimpan sudah masuk map di
+kantor, soal yang sedang diketik masih kertas di meja guru, dan sekarang
+kertasnya dijepit. PRD 7.2 sudah diperbarui. Tidak ada perubahan server.
+
+Satu pintunya `resources/js/soal/draf.js`, diuji `tests/js/draf.test.js`,
+dipakai `Komponen/TulisSoal.vue`. Kuncinya `draf-soal-{paket}` di
+`localStorage`, satu draf per paket. Hal yang gampang rusak:
+
+1. **Draf dibaca di `setup`, bukan `onMounted`,** lalu jadi isi awal
+   `useForm`. Cerita yang sudah dihapus dibuang dari `stimulus_id`. Draf yang
+   rusak jatuh ke lembar kosong lewat `try`, bukan menghentikan halaman.
+2. **Gambar disimpan sebagai data URL,** dan `gambarBaru` serta
+   `gambarCeritaBaru` sekarang data URL, bukan alamat blob. Satu nilai yang
+   sama dipakai pratinjau dan draf, lalu `dariDataUrl` mengembalikannya jadi
+   berkas untuk FormData. Kalau penyimpanan penuh, draf ditulis ulang tanpa
+   gambar supaya tulisannya tetap selamat.
+3. **Ditulis 500 ms sesudah berhenti mengetik,** dan yang masih menunggu
+   langsung ditulis saat `visibilitychange` ke tersembunyi dan saat komponen
+   dilepas. Android mematikan Chrome di latar tanpa kesempatan lagi.
+4. **`onSuccess` menghapus draf saat itu juga,** bukan menunggu jeda. Kalau
+   halamannya tertutup dalam setengah detik sesudah menyimpan, soal yang sama
+   kembali sebagai draf dan tersimpan dua kali.
+5. **`onNetworkError` mengembalikan false** supaya Inertia tidak
+   meneruskannya sebagai galat, lalu menulis "Belum terkirim, jaringan
+   terputus. Soal ini aman di perangkat ini." di tempat `yangKurang`. Tombol
+   simpan `sm:shrink-0`, kalau tidak tulisan itu menjepitnya jadi dua baris.
+6. **Draf yang dikembalikan ikut menahan Kirim,** karena `adaIsian` sudah
+   membacanya. Pita kuning "Soal yang belum tersimpan dikembalikan." punya
+   tombol Kosongkan yang lewat `tanya`.
+7. **Ketiga tombol Keluar memanggil `buangSemuaDraf`:** `Utama.vue`,
+   `Guru/Akun.vue`, dan `Perawatan.vue`. Tombol Keluar baru wajib ikut.
+8. Halaman paket guru tetap tidak disimpan service worker, jadi membukanya
+   saat jaringan mati tetap gagal. Drafnya muncul begitu halaman dibuka lagi
+   saat jaringan kembali. Draf hanya di perangkat itu.
+
+Diperiksa lewat browse di 1366 dan 360 piksel: soal bergambar kembali sesudah
+dimuat ulang, server kedua di porta 8010 dimatikan lalu tombol ditekan,
+tulisan terputus muncul dan isian tetap, server dinyalakan lagi lalu tombol
+ditekan dan soal tersimpan sekali beserta gambarnya, dan Keluar membuang
+drafnya. Tombol Kosongkan belum diklik lewat browser.
+
+## Perubahan 16 Oktober 2026: waktu habis saat jaringan mati
+
+Pemilik produk bertanya bagaimana layar siswa menangani jaringan putus dan HP
+mati. Hampir semuanya sudah ditangani mesin ujian. Satu celah ditemukan dan
+dibetulkan atas pilihan pemilik produk: waktu habis tepat saat WiFi mati. Dulu
+`detik()` di `Siswa/Ujian.vue` mengumpulkan sekali saja di 00:00, pesannya
+hanya tampil di jendela Kumpulkan yang tertutup, soal masih bisa diubah, dan
+kalau WiFi pulih lebih dari semenit kemudian server membalas `waktu_habis`
+sementara jawaban menit terakhir tertinggal di HP tanpa ada yang tahu. PRD 9.6
+sudah diperbarui. Tidak ada perubahan server.
+
+Hal yang gampang rusak:
+
+1. **Denyut mengumpulkan sesudah waktu habis.** `putaran()` di
+   `ujian/mesin.js` memanggil `kumpulkan` kalau `sisaDetik()` nol, selain itu
+   `sinkron`. `kumpulkan` menaikkan `gagalBerturut`, jadi coba ulangnya ikut
+   jeda 5, 10, 20, 40 detik beserta acakan, supaya 500 HP yang waktunya habis
+   bersamaan tidak menyerbu server saat jaringan pulih. Denyut berhenti begitu
+   `keadaan.selesai` atau `kodeBerhenti` terisi.
+2. **Pindah ke layar selesai lewat `keadaan.selesai`,** di pendengar mesin,
+   bukan di fungsi `kumpulkan` halaman, karena kumpulan yang diterima bisa
+   datang dari denyut. Urutan PRD 9.6 tetap: `bersihkan` dulu, baru tanda
+   selesai.
+3. **Layar Waktu habis** muncul selama `sisa === 0` tanpa kode berhenti, dan
+   menggantikan seluruh layar soal termasuk tanda air. Soal tidak bisa diubah
+   lagi sesudah 00:00.
+4. **Layar kode berhenti menyebut jawaban yang tertinggal** lewat
+   `pesanTertinggal(isi.tertunda)` di `ujian/pesan.js`, untuk kode apapun.
+   Jalan pulihnya Buka kembali lalu token, dan `gabungkan` di `mesin.mulai`
+   mengirim jawaban itu. Jangan membuang jawaban yang belum terkirim di
+   `berhenti`. Kalimat baru untuk siswa ditulis di `pesan.js` supaya ikut
+   dijaga `tests/js/pesan.test.js`.
+
+Diperiksa lewat browse di 360 piksel dengan server kedua porta 8010 dan ruang
+yang jam selesainya beberapa detik lagi (`sampai_jam_sesi`): layar Waktu habis
+muncul di 00:00 saat server mati, jaringan pulih dalam semenit langsung
+terkumpul bersama jawabannya, dan jaringan pulih sesudah lewat semenit menulis
+"Ada 1 jawaban yang belum terkirim. Panggil pengawas." Tesnya di
+`tests/js/mesin.test.js` dan `tests/js/pesan.test.js`.

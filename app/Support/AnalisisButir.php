@@ -191,7 +191,12 @@ class AnalisisButir
             ->countBy('peserta_id');
 
         return $paket->peserta()
-            ->with(['siswa:id,nama,identitas,nomor_induk', 'dikumpulkanOleh:id,nama'])
+            ->with([
+                'siswa:id,nama,identitas,nomor_induk',
+                // Siswa yang naik kelas punya kelas di beberapa tahun ajaran.
+                'siswa.kelas' => fn ($kelas) => $kelas->where('tahun_ajaran_id', $paket->tahun_ajaran_id),
+                'dikumpulkanOleh:id,nama',
+            ])
             ->get()
             ->sortByDesc(fn (PesertaUjian $satu) => $satu->nilai ?? -1)
             ->values()
@@ -200,6 +205,7 @@ class AnalisisButir
                 'nama' => $satu->siswa->nama,
                 'identitas' => $satu->siswa->identitas,
                 'nomor_induk' => $satu->siswa->nomor_induk,
+                'kelas' => $satu->siswa->kelas->first()?->nama ?? '',
                 'status' => $satu->status,
                 'nilai' => $satu->nilai === null ? null : (float) $satu->nilai,
                 'skor' => $satu->skor === null ? null : (float) $satu->skor,

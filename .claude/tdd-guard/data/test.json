@@ -1,0 +1,470 @@
+{
+    "testModules": [
+        {
+            "moduleId": "tests/Feature/Api/KumpulkanOlehPengawasTest.php",
+            "tests": [
+                {
+                    "name": "test_pengawas_mengumpulkan_ujian_siswa_yang_terlempar",
+                    "fullName": "Tests\\Feature\\Api\\KumpulkanOlehPengawasTest::test_pengawas_mengumpulkan_ujian_siswa_yang_terlempar",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_perangkat_siswa_berhenti_sesudah_dikumpulkan_pengawas",
+                    "fullName": "Tests\\Feature\\Api\\KumpulkanOlehPengawasTest::test_perangkat_siswa_berhenti_sesudah_dikumpulkan_pengawas",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_menekan_dua_kali_tidak_mengubah_apapun",
+                    "fullName": "Tests\\Feature\\Api\\KumpulkanOlehPengawasTest::test_menekan_dua_kali_tidak_mengubah_apapun",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_guru_yang_bukan_pengawas_ruang_itu_ditolak",
+                    "fullName": "Tests\\Feature\\Api\\KumpulkanOlehPengawasTest::test_guru_yang_bukan_pengawas_ruang_itu_ditolak",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_setelah_sesi_ditutup_hanya_operator_yang_boleh",
+                    "fullName": "Tests\\Feature\\Api\\KumpulkanOlehPengawasTest::test_setelah_sesi_ditutup_hanya_operator_yang_boleh",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_siswa_yang_belum_mulai_tidak_bisa_dikumpulkan",
+                    "fullName": "Tests\\Feature\\Api\\KumpulkanOlehPengawasTest::test_siswa_yang_belum_mulai_tidak_bisa_dikumpulkan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_buka_kembali_menghapus_penanda_pengumpul",
+                    "fullName": "Tests\\Feature\\Api\\KumpulkanOlehPengawasTest::test_buka_kembali_menghapus_penanda_pengumpul",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_papan_pantau_menyebut_jumlah_soal_dan_pengumpulnya",
+                    "fullName": "Tests\\Feature\\Api\\KumpulkanOlehPengawasTest::test_papan_pantau_menyebut_jumlah_soal_dan_pengumpulnya",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_menutup_sesi_mengumpulkan_siswa_yang_waktunya_sudah_habis",
+                    "fullName": "Tests\\Feature\\Api\\KumpulkanOlehPengawasTest::test_menutup_sesi_mengumpulkan_siswa_yang_waktunya_sudah_habis",
+                    "state": "passed"
+                }
+            ]
+        },
+        {
+            "moduleId": "tests/Feature/Api/MulaiUjianTest.php",
+            "tests": [
+                {
+                    "name": "test_mulai_menerbitkan_token_sesi_dan_mengirim_paket",
+                    "fullName": "Tests\\Feature\\Api\\MulaiUjianTest::test_mulai_menerbitkan_token_sesi_dan_mengirim_paket",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_paket_membawa_nomor_siswa_pemiliknya",
+                    "fullName": "Tests\\Feature\\Api\\MulaiUjianTest::test_paket_membawa_nomor_siswa_pemiliknya",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_menebak_token_berulang_kali_ditahan",
+                    "fullName": "Tests\\Feature\\Api\\MulaiUjianTest::test_menebak_token_berulang_kali_ditahan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_salah_ketik_token_tidak_memakan_jatah_kiriman_jawaban",
+                    "fullName": "Tests\\Feature\\Api\\MulaiUjianTest::test_salah_ketik_token_tidak_memakan_jatah_kiriman_jawaban",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_paket_tidak_pernah_memuat_penanda_jawaban_benar",
+                    "fullName": "Tests\\Feature\\Api\\MulaiUjianTest::test_paket_tidak_pernah_memuat_penanda_jawaban_benar",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_waktu_selesai_dihitung_dari_durasi_paket",
+                    "fullName": "Tests\\Feature\\Api\\MulaiUjianTest::test_waktu_selesai_dihitung_dari_durasi_paket",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_token_ruangan_yang_salah_ditolak",
+                    "fullName": "Tests\\Feature\\Api\\MulaiUjianTest::test_token_ruangan_yang_salah_ditolak",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_sesi_yang_belum_dibuka_pengawas_ditolak",
+                    "fullName": "Tests\\Feature\\Api\\MulaiUjianTest::test_sesi_yang_belum_dibuka_pengawas_ditolak",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_di_luar_jadwal_ditolak",
+                    "fullName": "Tests\\Feature\\Api\\MulaiUjianTest::test_di_luar_jadwal_ditolak",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_masuk_ulang_yang_diizinkan_pengawas_tidak_menghitung_ulang_waktu_selesai",
+                    "fullName": "Tests\\Feature\\Api\\MulaiUjianTest::test_masuk_ulang_yang_diizinkan_pengawas_tidak_menghitung_ulang_waktu_selesai",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_masuk_dari_perangkat_kedua_ditolak_dan_tercatat",
+                    "fullName": "Tests\\Feature\\Api\\MulaiUjianTest::test_masuk_dari_perangkat_kedua_ditolak_dan_tercatat",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_setelah_pengawas_mengizinkan_perangkat_baru_boleh_masuk",
+                    "fullName": "Tests\\Feature\\Api\\MulaiUjianTest::test_setelah_pengawas_mengizinkan_perangkat_baru_boleh_masuk",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_yang_bukan_peserta_sesi_itu_ditolak",
+                    "fullName": "Tests\\Feature\\Api\\MulaiUjianTest::test_yang_bukan_peserta_sesi_itu_ditolak",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_yang_sudah_mengumpulkan_tidak_bisa_mulai_lagi",
+                    "fullName": "Tests\\Feature\\Api\\MulaiUjianTest::test_yang_sudah_mengumpulkan_tidak_bisa_mulai_lagi",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_urutan_soal_sama_setiap_kali_siswa_yang_sama_masuk",
+                    "fullName": "Tests\\Feature\\Api\\MulaiUjianTest::test_urutan_soal_sama_setiap_kali_siswa_yang_sama_masuk",
+                    "state": "passed"
+                }
+            ]
+        },
+        {
+            "moduleId": "tests/Feature/Api/PengawasTest.php",
+            "tests": [
+                {
+                    "name": "test_papan_pantau_menampilkan_status_tiap_peserta",
+                    "fullName": "Tests\\Feature\\Api\\PengawasTest::test_papan_pantau_menampilkan_status_tiap_peserta",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_siswa_terlambat_mendapat_dua_pilihan_menit",
+                    "fullName": "Tests\\Feature\\Api\\PengawasTest::test_siswa_terlambat_mendapat_dua_pilihan_menit",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_perangkat_yang_lebih_dua_menit_diam_ditandai_terputus",
+                    "fullName": "Tests\\Feature\\Api\\PengawasTest::test_perangkat_yang_lebih_dua_menit_diam_ditandai_terputus",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_menit_diam_hanya_untuk_yang_terputus",
+                    "fullName": "Tests\\Feature\\Api\\PengawasTest::test_menit_diam_hanya_untuk_yang_terputus",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_tanda_buka_kembali_pengawas_mengikuti_wewenangnya",
+                    "fullName": "Tests\\Feature\\Api\\PengawasTest::test_tanda_buka_kembali_pengawas_mengikuti_wewenangnya",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_yang_bermasalah_naik_ke_atas_lalu_urut_nama",
+                    "fullName": "Tests\\Feature\\Api\\PengawasTest::test_yang_bermasalah_naik_ke_atas_lalu_urut_nama",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_yang_bukan_pengawas_sesi_itu_ditolak",
+                    "fullName": "Tests\\Feature\\Api\\PengawasTest::test_yang_bukan_pengawas_sesi_itu_ditolak",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_papan_pantau_tidak_mengirim_nisn",
+                    "fullName": "Tests\\Feature\\Api\\PengawasTest::test_papan_pantau_tidak_mengirim_nisn",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_izinkan_masuk_ulang_mengosongkan_token_sesi",
+                    "fullName": "Tests\\Feature\\Api\\PengawasTest::test_izinkan_masuk_ulang_mengosongkan_token_sesi",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_pengawas_membuka_kembali_ujian_yang_belum_dikumpulkan",
+                    "fullName": "Tests\\Feature\\Api\\PengawasTest::test_pengawas_membuka_kembali_ujian_yang_belum_dikumpulkan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_salah_tekan_kumpulkan_mendapat_lagi_sisa_waktunya",
+                    "fullName": "Tests\\Feature\\Api\\PengawasTest::test_salah_tekan_kumpulkan_mendapat_lagi_sisa_waktunya",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_sisa_waktu_ujian_panjang_tersimpan_utuh",
+                    "fullName": "Tests\\Feature\\Api\\PengawasTest::test_sisa_waktu_ujian_panjang_tersimpan_utuh",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_dibuka_dua_kali_sebelum_masuk_tidak_menambah_menit",
+                    "fullName": "Tests\\Feature\\Api\\PengawasTest::test_dibuka_dua_kali_sebelum_masuk_tidak_menambah_menit",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_siswa_yang_masih_mengirim_tidak_bisa_dibuka_kembali",
+                    "fullName": "Tests\\Feature\\Api\\PengawasTest::test_siswa_yang_masih_mengirim_tidak_bisa_dibuka_kembali",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_siswa_yang_belum_masuk_tidak_bisa_dibuka_kembali",
+                    "fullName": "Tests\\Feature\\Api\\PengawasTest::test_siswa_yang_belum_masuk_tidak_bisa_dibuka_kembali",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_menit_buka_kembali_tampil_di_papan_pantau",
+                    "fullName": "Tests\\Feature\\Api\\PengawasTest::test_menit_buka_kembali_tampil_di_papan_pantau",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_pengawas_tidak_boleh_membuka_ujian_yang_sudah_dikumpulkan",
+                    "fullName": "Tests\\Feature\\Api\\PengawasTest::test_pengawas_tidak_boleh_membuka_ujian_yang_sudah_dikumpulkan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_panitia_boleh_membuka_ujian_yang_sudah_dikumpulkan",
+                    "fullName": "Tests\\Feature\\Api\\PengawasTest::test_panitia_boleh_membuka_ujian_yang_sudah_dikumpulkan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_buka_kembali_mengosongkan_skor_esai_yang_sudah_dinilai",
+                    "fullName": "Tests\\Feature\\Api\\PengawasTest::test_buka_kembali_mengosongkan_skor_esai_yang_sudah_dinilai",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_buka_kembali_di_ruang_ditutup_ikut_membuka_ruangnya",
+                    "fullName": "Tests\\Feature\\Api\\PengawasTest::test_buka_kembali_di_ruang_ditutup_ikut_membuka_ruangnya",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_buka_kembali_ditolak_sesudah_jawaban_dibuang",
+                    "fullName": "Tests\\Feature\\Api\\PengawasTest::test_buka_kembali_ditolak_sesudah_jawaban_dibuang",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_buka_kembali_di_ruang_berjalan_tidak_menyentuh_token",
+                    "fullName": "Tests\\Feature\\Api\\PengawasTest::test_buka_kembali_di_ruang_berjalan_tidak_menyentuh_token",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_alasan_lainnya_wajib_disertai_catatan",
+                    "fullName": "Tests\\Feature\\Api\\PengawasTest::test_alasan_lainnya_wajib_disertai_catatan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_lebih_dari_dua_kali_ditolak_dan_meminta_admin",
+                    "fullName": "Tests\\Feature\\Api\\PengawasTest::test_lebih_dari_dua_kali_ditolak_dan_meminta_admin",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_salinan_beku_menyimpan_jawaban_pada_detik_sebelum_dibuka",
+                    "fullName": "Tests\\Feature\\Api\\PengawasTest::test_salinan_beku_menyimpan_jawaban_pada_detik_sebelum_dibuka",
+                    "state": "passed"
+                }
+            ]
+        },
+        {
+            "moduleId": "tests/Feature/Api/PindahPerangkatTest.php",
+            "tests": [
+                {
+                    "name": "test_mulai_pertama_kali_belum_membawa_jawaban",
+                    "fullName": "Tests\\Feature\\Api\\PindahPerangkatTest::test_mulai_pertama_kali_belum_membawa_jawaban",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_perangkat_baru_menerima_jawaban_yang_sudah_tersimpan",
+                    "fullName": "Tests\\Feature\\Api\\PindahPerangkatTest::test_perangkat_baru_menerima_jawaban_yang_sudah_tersimpan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_jawaban_yang_dibawa_tidak_membocorkan_skor",
+                    "fullName": "Tests\\Feature\\Api\\PindahPerangkatTest::test_jawaban_yang_dibawa_tidak_membocorkan_skor",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_jawaban_yang_diganti_di_perangkat_baru_diterima",
+                    "fullName": "Tests\\Feature\\Api\\PindahPerangkatTest::test_jawaban_yang_diganti_di_perangkat_baru_diterima",
+                    "state": "passed"
+                }
+            ]
+        },
+        {
+            "moduleId": "tests/Feature/Api/SinkronUjianTest.php",
+            "tests": [
+                {
+                    "name": "test_perubahan_tersimpan_dan_nomornya_dikembalikan",
+                    "fullName": "Tests\\Feature\\Api\\SinkronUjianTest::test_perubahan_tersimpan_dan_nomornya_dikembalikan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_soal_yang_diulang_dalam_satu_kiriman_hanya_ditulis_sekali",
+                    "fullName": "Tests\\Feature\\Api\\SinkronUjianTest::test_soal_yang_diulang_dalam_satu_kiriman_hanya_ditulis_sekali",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_jumlah_query_tidak_ikut_naik_bersama_jumlah_jawaban",
+                    "fullName": "Tests\\Feature\\Api\\SinkronUjianTest::test_jumlah_query_tidak_ikut_naik_bersama_jumlah_jawaban",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_kabar_tanpa_jawaban_memperbarui_terakhir_sinkron_tanpa_mencari_soal",
+                    "fullName": "Tests\\Feature\\Api\\SinkronUjianTest::test_kabar_tanpa_jawaban_memperbarui_terakhir_sinkron_tanpa_mencari_soal",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_siswa_yang_dimatikan_di_tengah_ujian_dibalas_tanpa_dialihkan",
+                    "fullName": "Tests\\Feature\\Api\\SinkronUjianTest::test_siswa_yang_dimatikan_di_tengah_ujian_dibalas_tanpa_dialihkan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_kiriman_yang_sama_dua_kali_menghasilkan_keadaan_yang_sama",
+                    "fullName": "Tests\\Feature\\Api\\SinkronUjianTest::test_kiriman_yang_sama_dua_kali_menghasilkan_keadaan_yang_sama",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_versi_lokal_yang_lebih_kecil_diabaikan",
+                    "fullName": "Tests\\Feature\\Api\\SinkronUjianTest::test_versi_lokal_yang_lebih_kecil_diabaikan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_soal_di_luar_paket_siswa_ditolak",
+                    "fullName": "Tests\\Feature\\Api\\SinkronUjianTest::test_soal_di_luar_paket_siswa_ditolak",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_pilihan_yang_bukan_milik_soal_itu_dibuang",
+                    "fullName": "Tests\\Feature\\Api\\SinkronUjianTest::test_pilihan_yang_bukan_milik_soal_itu_dibuang",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_jawaban_esai_tersimpan_sebagai_teks",
+                    "fullName": "Tests\\Feature\\Api\\SinkronUjianTest::test_jawaban_esai_tersimpan_sebagai_teks",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_sinkron_ditolak_setelah_waktu_habis",
+                    "fullName": "Tests\\Feature\\Api\\SinkronUjianTest::test_sinkron_ditolak_setelah_waktu_habis",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_kelonggaran_satu_menit_diberikan_untuk_keterlambatan_jaringan",
+                    "fullName": "Tests\\Feature\\Api\\SinkronUjianTest::test_kelonggaran_satu_menit_diberikan_untuk_keterlambatan_jaringan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_tanpa_token_sesi_ditolak",
+                    "fullName": "Tests\\Feature\\Api\\SinkronUjianTest::test_tanpa_token_sesi_ditolak",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_jawaban_esai_yang_kepanjangan_dipotong_bukan_ditolak",
+                    "fullName": "Tests\\Feature\\Api\\SinkronUjianTest::test_jawaban_esai_yang_kepanjangan_dipotong_bukan_ditolak",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_jawaban_esai_sepanjang_batas_tidak_dipotong",
+                    "fullName": "Tests\\Feature\\Api\\SinkronUjianTest::test_jawaban_esai_sepanjang_batas_tidak_dipotong",
+                    "state": "passed"
+                }
+            ]
+        },
+        {
+            "moduleId": "tests/Feature/Pengawas/LinkPengawasTest.php",
+            "tests": [
+                {
+                    "name": "test_operator_membuat_link_dan_guru_tidak_bisa",
+                    "fullName": "Tests\\Feature\\Pengawas\\LinkPengawasTest::test_operator_membuat_link_dan_guru_tidak_bisa",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_membuka_link_meminta_nama",
+                    "fullName": "Tests\\Feature\\Pengawas\\LinkPengawasTest::test_membuka_link_meminta_nama",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_mengirim_nama_membuat_pengawas_lalu_masuk_ke_papan_pantau",
+                    "fullName": "Tests\\Feature\\Pengawas\\LinkPengawasTest::test_mengirim_nama_membuat_pengawas_lalu_masuk_ke_papan_pantau",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_hp_lain_ditolak_sesudah_link_dibuka",
+                    "fullName": "Tests\\Feature\\Pengawas\\LinkPengawasTest::test_hp_lain_ditolak_sesudah_link_dibuka",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_hp_yang_sama_bisa_masuk_lagi",
+                    "fullName": "Tests\\Feature\\Pengawas\\LinkPengawasTest::test_hp_yang_sama_bisa_masuk_lagi",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_mengganti_link_mematikan_link_lama_dan_mengeluarkan_pengawasnya",
+                    "fullName": "Tests\\Feature\\Pengawas\\LinkPengawasTest::test_mengganti_link_mematikan_link_lama_dan_mengeluarkan_pengawasnya",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_pengawas_lewat_link_menandai_hadir_dan_mengumpulkan_atas_namanya",
+                    "fullName": "Tests\\Feature\\Pengawas\\LinkPengawasTest::test_pengawas_lewat_link_menandai_hadir_dan_mengumpulkan_atas_namanya",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_pengawas_lewat_link_hanya_memegang_ruangnya_sendiri",
+                    "fullName": "Tests\\Feature\\Pengawas\\LinkPengawasTest::test_pengawas_lewat_link_hanya_memegang_ruangnya_sendiri",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_sesudah_jam_tugas_pengawas_kehilangan_akses",
+                    "fullName": "Tests\\Feature\\Pengawas\\LinkPengawasTest::test_sesudah_jam_tugas_pengawas_kehilangan_akses",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_pengawas_tetap_memegang_ruang_sampai_siswa_terakhir_selesai",
+                    "fullName": "Tests\\Feature\\Pengawas\\LinkPengawasTest::test_pengawas_tetap_memegang_ruang_sampai_siswa_terakhir_selesai",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_link_ruang_yang_dibuka_lagi_berlaku_sejam_sejak_dibuka",
+                    "fullName": "Tests\\Feature\\Pengawas\\LinkPengawasTest::test_link_ruang_yang_dibuka_lagi_berlaku_sejam_sejak_dibuka",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_link_belum_bisa_dibuka_jauh_sebelum_jam_tugas",
+                    "fullName": "Tests\\Feature\\Pengawas\\LinkPengawasTest::test_link_belum_bisa_dibuka_jauh_sebelum_jam_tugas",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_link_sesi_yang_sudah_ditutup_tidak_berlaku",
+                    "fullName": "Tests\\Feature\\Pengawas\\LinkPengawasTest::test_link_sesi_yang_sudah_ditutup_tidak_berlaku",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_pengawas_yang_menutup_ruangnya_diantar_ke_halaman_selesai",
+                    "fullName": "Tests\\Feature\\Pengawas\\LinkPengawasTest::test_pengawas_yang_menutup_ruangnya_diantar_ke_halaman_selesai",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_operator_yang_membuka_link_tidak_mengklaimnya",
+                    "fullName": "Tests\\Feature\\Pengawas\\LinkPengawasTest::test_operator_yang_membuka_link_tidak_mengklaimnya",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_langganan_habis_tidak_menghalangi_membuat_link",
+                    "fullName": "Tests\\Feature\\Pengawas\\LinkPengawasTest::test_langganan_habis_tidak_menghalangi_membuat_link",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_beranda_pengawas_dari_link_tidak_menampilkan_ruang_yang_ditutup",
+                    "fullName": "Tests\\Feature\\Pengawas\\LinkPengawasTest::test_beranda_pengawas_dari_link_tidak_menampilkan_ruang_yang_ditutup",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_beranda_pengawas_lewat_link_menuju_pengawasan",
+                    "fullName": "Tests\\Feature\\Pengawas\\LinkPengawasTest::test_beranda_pengawas_lewat_link_menuju_pengawasan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_pengawas_lewat_link_tidak_mendapat_menu",
+                    "fullName": "Tests\\Feature\\Pengawas\\LinkPengawasTest::test_pengawas_lewat_link_tidak_mendapat_menu",
+                    "state": "passed"
+                }
+            ]
+        }
+    ],
+    "reason": "passed"
+}

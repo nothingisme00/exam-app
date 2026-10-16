@@ -60,6 +60,9 @@ export function buatMesin({ acak = Math.random } = {}) {
         selisihJam: 0,
         tertunda: 0,
         kodeBerhenti: null,
+        // Server sudah menerima kumpulan. Bisa datang dari tombol siswa atau
+        // dari denyut sesudah waktu habis, jadi layar membaca tanda ini.
+        selesai: false,
     }
 
     let pendengar = () => {}
@@ -230,8 +233,45 @@ export function buatMesin({ acak = Math.random } = {}) {
         return true
     }
 
+    // Urutannya tidak boleh dibalik. Kirim dulu, tunggu konfirmasi, baru
+    // layar selesai muncul dan data lokal dihapus.
+    async function kumpulkan() {
+        const hasil = await kirim('/api/ujian/kumpulkan', { perubahan: antrian(), keluar: jumlahKeluar() }, {
+            'X-Token-Sesi': keadaan.sesi.token_sesi,
+        })
+
+        if (! hasil.berhasil) {
+            gagalBerturut += 1
+
+            if (KODE_BERHENTI.includes(hasil.kode)) {
+                await berhenti(hasil.kode)
+            }
+
+            kabarkan()
+
+            return hasil
+        }
+
+        clearTimeout(denyut)
+        gagalBerturut = 0
+        await bersihkan()
+        keadaan.selesai = true
+        kabarkan()
+
+        return hasil
+    }
+
+    // Waktu habis berarti mengumpulkan, bukan sekadar mengirim. Dulu hanya
+    // dicoba sekali di detik nol, jadi waktu habis saat jaringan mati
+    // meninggalkan jawaban menit terakhir di HP tanpa ada yang tahu.
+    // Keputusan pemilik produk 16 Oktober 2026.
+    function putaran() {
+        return sisaDetik() === 0 ? kumpulkan() : sinkron()
+    }
+
     // Saat jaringan sekolah pulih, lima ratus perangkat mencoba mengirim pada
-    // detik yang sama. Jeda yang makin panjang menahan gelombang itu.
+    // detik yang sama. Jeda yang makin panjang menahan gelombang itu, termasuk
+    // coba ulang mengumpulkan sesudah waktu habis.
     function jadwalkan() {
         clearTimeout(denyut)
 
@@ -244,8 +284,11 @@ export function buatMesin({ acak = Math.random } = {}) {
         // menolak menulis, tidak boleh memutus denyut. Kalau putus, jawaban
         // berikutnya tidak pernah terkirim dan tidak ada yang sadar.
         denyut = setTimeout(async () => {
-            await sinkron().catch(() => false)
-            jadwalkan()
+            await putaran().catch(() => false)
+
+            if (! keadaan.selesai && ! keadaan.kodeBerhenti) {
+                jadwalkan()
+            }
         }, jeda * 1000)
     }
 
@@ -372,27 +415,7 @@ export function buatMesin({ acak = Math.random } = {}) {
             await perbaruiSesi({ jumlah_keluar: keadaan.sesi.jumlah_keluar })
         },
 
-        // Urutannya tidak boleh dibalik. Kirim dulu, tunggu konfirmasi, baru
-        // layar selesai muncul dan data lokal dihapus.
-        async kumpulkan() {
-            const hasil = await kirim('/api/ujian/kumpulkan', { perubahan: antrian(), keluar: jumlahKeluar() }, {
-                'X-Token-Sesi': keadaan.sesi.token_sesi,
-            })
-
-            if (! hasil.berhasil) {
-                if (KODE_BERHENTI.includes(hasil.kode)) {
-                    await berhenti(hasil.kode)
-                    kabarkan()
-                }
-
-                return hasil
-            }
-
-            clearTimeout(denyut)
-            await bersihkan()
-
-            return hasil
-        },
+        kumpulkan,
 
         nyalakan() {
             jadwalkan()

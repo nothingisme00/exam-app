@@ -1,0 +1,161 @@
+<?php
+
+namespace Tests\Feature\Guru;
+
+use App\Enums\Peran;
+use App\Models\Jawaban;
+use App\Models\Kelas;
+use App\Models\Pengguna;
+use App\Models\Soal;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia;
+use Tests\Concerns\MembuatSesiUjian;
+use Tests\TestCase;
+
+// Daftar nilai kertas untuk wali kelas, keputusan pemilik produk 16 Oktober
+// 2026: satu kelas satu lembar, tanda tangan guru saja, dan baru bisa dicetak
+// sesudah ujiannya selesai dan semua esai diberi skor.
+class LaporanNilaiTest extends TestCase
+{
+    use MembuatSesiUjian;
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->siapkanSesi();
+
+        $this->peserta->forceFill(['status' => 'dikumpulkan', 'dikumpulkan_pada' => now(), 'nilai' => 80])->save();
+        $this->sesi->forceFill(['status' => 'ditutup'])->save();
+    }
+
+    private function alamat(): string
+    {
+        return '/guru/hasil/'.$this->paket->id.'/cetak';
+    }
+
+    private function tempatkan(string $nama, Kelas $kelas, array $isi = []): void
+    {
+        $siswa = Pengguna::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'peran' => Peran::Siswa,
+            'nama' => $nama,
+            'identitas' => '00599'.random_int(10000, 99999),
+            'kata_sandi' => 'rahasia123',
+        ]);
+
+        $kelas->siswa()->attach($siswa->id, ['nomor_absen' => 2]);
+
+        $this->sesi->peserta()->create([
+            'siswa_id' => $siswa->id,
+            'paket_id' => $this->paket->id,
+            'status' => 'dikumpulkan',
+            'hadir' => true,
+            ...$isi,
+        ]);
+    }
+
+    public function test_tiap_kelas_satu_lembar_urut_nama(): void
+    {
+        $dua = Kelas::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'tahun_ajaran_id' => $this->tahun->id,
+            'nama' => 'XII DKV 2',
+            'tingkat' => 12,
+        ]);
+
+        $this->tempatkan('Andi Saputra', $this->kelas, ['nilai' => 70]);
+        $this->tempatkan('Bayu Pratama', $dua, ['nilai' => 90]);
+
+        $this->actingAs($this->guru)->get($this->alamat())
+            ->assertOk()
+            ->assertSeeInOrder([
+                'DAFTAR NILAI PESERTA UJIAN', 'Semester Ganjil · Tahun Pelajaran 2026/2027',
+                'Mata pelajaran', 'Matematika', 'XII DKV 1',
+                'Nomor', 'NISN', 'Nama', 'Benar', 'Nilai', 'Keterangan',
+                'Andi Saputra', 'Siti Rahma', 'Rata rata nilai kelas', '75', '('.$this->guru->nama.')',
+                'DAFTAR NILAI PESERTA UJIAN', 'XII DKV 2', 'Bayu Pratama', '90',
+            ]);
+    }
+
+    public function test_siswa_yang_tidak_masuk_tidak_ikut_rata_rata(): void
+    {
+        $this->tempatkan('Andi Saputra', $this->kelas, ['status' => 'belum_masuk', 'hadir' => false]);
+
+        $this->actingAs($this->guru)->get($this->alamat())
+            ->assertOk()
+            ->assertSeeInOrder(['Andi Saputra', 'Tidak ikut ujian', 'Siti Rahma'])
+            ->assertSeeTextInOrder([
+                'Jumlah siswa', '2 orang',
+                'Mengikuti ujian', '1 orang',
+                'Tidak mengikuti ujian', '1 orang',
+                'Rata rata nilai kelas', '80',
+            ]);
+    }
+
+    public function test_keterangan_sama_dengan_catatan_excel(): void
+    {
+        $this->peserta->forceFill(['dari_rumah' => true, 'jumlah_keluar' => 2])->save();
+
+        $this->actingAs($this->guru)->get($this->alamat())
+            ->assertSee('Dari rumah, Keluar halaman 2 kali');
+    }
+
+    public function test_belum_bisa_dicetak_selama_ruang_belum_ditutup(): void
+    {
+        $this->sesi->forceFill(['status' => 'berjalan'])->save();
+
+        $this->actingAs($this->guru)->get($this->alamat())
+            ->assertRedirect('/guru/hasil/'.$this->paket->id.'/rekap')
+            ->assertSessionHas('pesan', 'Laporan bisa dicetak sesudah ujiannya selesai.');
+
+        $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/rekap')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('belumBisaCetak', 'Laporan bisa dicetak sesudah ujiannya selesai.')
+        );
+    }
+
+    public function test_belum_bisa_dicetak_selama_esai_belum_diberi_skor(): void
+    {
+        $esai = Soal::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'mapel_id' => $this->mapel->id,
+            'jenis' => 'esai',
+            'teks' => 'Jelaskan cara mencari luas segitiga.',
+            'bobot' => 10,
+            'status' => 'aktif',
+            'pembuat_id' => $this->guru->id,
+        ]);
+        $this->paket->soal()->attach($esai->id, ['urutan' => 9, 'bobot' => 10]);
+
+        $this->actingAs($this->guru)->get($this->alamat())
+            ->assertRedirect('/guru/hasil/'.$this->paket->id.'/rekap')
+            ->assertSessionHas('pesan', '1 jawaban esai belum dikoreksi.');
+
+        Jawaban::where('soal_id', $esai->id)->update(['skor' => 7]);
+
+        $this->actingAs($this->guru)->get($this->alamat())->assertOk();
+        $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/rekap')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('belumBisaCetak', null)
+        );
+    }
+
+    // Jumlah benar dihitung dari jawaban mentah, jadi kolomnya hilang sesudah
+    // dibuang. Nilainya tetap tercetak.
+    public function test_kolom_benar_hilang_sesudah_jawaban_dibuang(): void
+    {
+        $this->paket->forceFill(['jawaban_dibuang_pada' => now()])->save();
+
+        $this->actingAs($this->guru)->get($this->alamat())
+            ->assertOk()
+            ->assertDontSee('<th class="angka">Benar</th>', false)
+            ->assertSeeInOrder(['Siti Rahma', '80']);
+    }
+
+    public function test_guru_lain_ditolak(): void
+    {
+        $lain = $this->buatAkun(Peran::Guru, 'guru-lain');
+
+        $this->actingAs($lain)->get($this->alamat())->assertNotFound();
+    }
+}

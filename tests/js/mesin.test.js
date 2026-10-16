@@ -18,8 +18,8 @@ async function siapkan() {
     buatMesin = (await import('../../resources/js/ujian/mesin.js')).buatMesin
 }
 
-async function mesinBerjalan(opsi = {}) {
-    jaringan.aturBalasan('/api/ujian/mulai', PAKET)
+async function mesinBerjalan(opsi = {}, paket = PAKET) {
+    jaringan.aturBalasan('/api/ujian/mulai', paket)
 
     const mesin = buatMesin(opsi)
 
@@ -366,6 +366,73 @@ describe('mesin ujian', () => {
     // Pengawas bisa mengumpulkan atas nama siswa. Perangkat yang masih
     // terbuka harus berhenti, bukan terus mengirim diam diam sehingga siswa
     // mengira jawabannya masih diterima.
+    // Waktu habis tepat saat WiFi ruangan mati. Dulu HP mencoba mengumpulkan
+    // sekali saja di detik nol, dan jawaban menit terakhir tertinggal di HP
+    // tanpa ada yang tahu. Keputusan pemilik produk 16 Oktober 2026.
+    it('waktu habis saat jaringan mati terus mencoba mengumpulkan sampai diterima', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+
+        const mesin = await mesinBerjalan({ acak: () => 0 }, { ...PAKET, waktu_selesai: PAKET.waktu_server })
+        const percobaan = () => globalThis.fetch.mock.calls
+            .filter(([alamat]) => alamat === '/api/ujian/kumpulkan').length
+
+        try {
+            await mesin.jawab(101, { pilihan_ids: [9011] })
+            jaringan.matikan()
+            mesin.nyalakan()
+            await tuntaskan()
+
+            expect(mesin.sisaDetik()).toBe(0)
+
+            await vi.advanceTimersByTimeAsync(20000)
+            await tuntaskan()
+
+            expect(percobaan()).toBe(1)
+
+            // Jeda coba ulang ikut makin panjang, supaya ratusan HP yang
+            // waktunya habis bersamaan tidak menyerbu server saat pulih.
+            await vi.advanceTimersByTimeAsync(10000)
+            await tuntaskan()
+
+            expect(percobaan()).toBe(2)
+            expect(mesin.keadaan.selesai).toBeFalsy()
+
+            jaringan.hidupkan()
+            await vi.advanceTimersByTimeAsync(20000)
+            await tuntaskan()
+
+            expect(percobaan()).toBe(3)
+            expect(mesin.keadaan.selesai).toBe(true)
+            expect(jaringan.panggilan.at(-1).isi.perubahan.map((satu) => satu.soal_id)).toEqual([101])
+            expect(await penyimpanan.bacaJawaban()).toEqual([])
+
+            await vi.advanceTimersByTimeAsync(60000)
+            await tuntaskan()
+
+            expect(percobaan()).toBe(3)
+        } finally {
+            mesin.matikan()
+            vi.useRealTimers()
+        }
+    })
+
+    // Jaringan pulih lebih dari semenit sesudah waktu habis. Jawabannya tetap
+    // di HP supaya terkirim lewat token sesudah pengawas menekan Buka kembali,
+    // dan layar menyebut jumlahnya.
+    it('waktu habis yang ditolak server menyisakan jawaban yang belum terkirim', async () => {
+        const mesin = await mesinBerjalan({}, { ...PAKET, waktu_selesai: PAKET.waktu_server })
+
+        await mesin.jawab(101, { pilihan_ids: [9011] })
+        await mesin.jawab(102, { teks: 'Setengah alas kali tinggi.' })
+        jaringan.aturBalasan('/api/ujian/kumpulkan', { kode: 'waktu_habis' }, 422)
+
+        await mesin.kumpulkan()
+
+        expect(mesin.keadaan.kodeBerhenti).toBe('waktu_habis')
+        expect(mesin.keadaan.tertunda).toBe(2)
+        expect((await penyimpanan.bacaJawaban()).map((satu) => satu.soal_id).sort()).toEqual([101, 102])
+    })
+
     it('berhenti kalau ujiannya sudah dikumpulkan dari luar', async () => {
         const mesin = await mesinBerjalan()
 

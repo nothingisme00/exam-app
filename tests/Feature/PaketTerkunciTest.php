@@ -125,6 +125,7 @@ class PaketTerkunciTest extends TestCase
         $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/koreksi/'.$esai->id)->assertRedirect('/guru/hasil');
         $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/peserta/'.$this->peserta->id)->assertRedirect('/guru/hasil');
         $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/unduh')->assertRedirect('/guru/hasil');
+        $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/cetak')->assertRedirect('/guru/hasil');
     }
 
     // Kunci yang sudah diperiksa operator saat mengunci tidak boleh berubah

@@ -3,6 +3,7 @@ import { router, useForm, usePage } from '@inertiajs/vue3'
 import { KATA_SANDI } from '../../batasAkun.js'
 import Isian from '../../Komponen/Isian.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { buangSemuaDraf } from '../../soal/draf.js'
 
 defineProps({
     akun: { type: Object, required: true },
@@ -87,7 +88,7 @@ function simpan() {
         </form>
 
         <!-- Di laptop Keluar sudah ada di bilah samping. -->
-        <button type="button" class="tombol tombol-sekunder mt-6 w-full lg:hidden" @click="router.post('/keluar')">
+        <button type="button" class="tombol tombol-sekunder mt-6 w-full lg:hidden" @click="buangSemuaDraf(); router.post('/keluar')">
             Keluar
         </button>
     </Utama>

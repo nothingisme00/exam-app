@@ -1,9 +1,11 @@
 <script setup>
 import { useForm } from '@inertiajs/vue3'
-import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { kecilkanGambar } from '../gambar.js'
+import { bacaDraf, dariDataUrl, keDataUrl, simpanDraf } from '../soal/draf.js'
 import { gantiJenis, hapusPilihan, kunciTerpilih, lembarKosong, PALING_SEDIKIT, tahanPosisi, tandaiKunci, yangKurang } from '../soal/lembar.js'
 import { bisaDitulis, ketikKecil, tempelTeks } from '../soal/tempel.js'
+import { tanya } from '../tanya.js'
 import PapanRumus from './PapanRumus.vue'
 import PratinjauSiswa from './PratinjauSiswa.vue'
 
@@ -28,8 +30,36 @@ const PALING_BANYAK = 5
 
 const JENIS = { pg: 'Pilihan ganda', pgk: 'PG kompleks', esai: 'Esai' }
 
-const isian = useForm({ ...lembarKosong(), cerita: '', gambar_cerita: null })
-const gambarBaru = ref(null)
+// Soal yang belum tersimpan dari kunjungan sebelumnya, misalnya Chrome HP
+// tertutup sendiri saat jaringan mati. Dibaca di setup, bukan onMounted,
+// supaya formulirnya tidak sempat tampil kosong lalu terisi sendiri.
+const draf = bacaDraf(props.paketId)
+const dikembalikan = ref(Boolean(draf))
+
+function isiDariDraf() {
+    const kosong = { ...lembarKosong(draf?.jenis), cerita: '', gambar_cerita: null }
+
+    try {
+        return ! draf ? kosong : {
+            ...kosong,
+            teks: draf.teks ?? '',
+            pilihan: draf.pilihan ?? kosong.pilihan,
+            kunci: draf.kunci ?? kosong.kunci,
+            tetap: draf.tetap ?? [],
+            stimulus_id: props.cerita.some((satu) => satu.id === draf.stimulus_id) ? draf.stimulus_id : null,
+            cerita: draf.cerita ?? '',
+            gambar: draf.gambar ? dariDataUrl(draf.gambar) : null,
+            gambar_cerita: draf.gambar_cerita ? dariDataUrl(draf.gambar_cerita) : null,
+        }
+    } catch {
+        return kosong
+    }
+}
+
+const isian = useForm(isiDariDraf())
+// Data URL, bukan alamat blob, supaya gambar yang sama bisa ikut tersimpan
+// di draf dan langsung tampil lagi sesudah halamannya dibuka ulang.
+const gambarBaru = ref(isian.gambar ? draf.gambar : null)
 const menyiapkanGambar = ref(false)
 
 // Cerita untuk beberapa soal ditulis di formulir ini juga, lalu tersimpan
@@ -37,9 +67,13 @@ const menyiapkanGambar = ref(false)
 // berikutnya sampai guru menekan Selesai. Dulu cerita ditulis di kotak
 // terpisah lalu dipilih dari daftar, dan pemilik produk menilainya terlalu
 // banyak langkah untuk guru.
-const pakaiCerita = ref(false)
-const gambarCeritaBaru = ref(null)
+const pakaiCerita = ref(Boolean(draf?.pakai_cerita))
+const gambarCeritaBaru = ref(isian.gambar_cerita ? draf.gambar_cerita : null)
 const menyiapkanGambarCerita = ref(false)
+
+// Soal selanjutnya yang ditekan saat jaringan mati. Isiannya tetap di layar
+// dan di draf, tinggal ditekan lagi begitu jaringan kembali.
+const terputus = ref(false)
 
 const ceritaAktif = computed(() => props.cerita.find((satu) => satu.id === isian.stimulus_id) ?? null)
 
@@ -190,7 +224,7 @@ function pilihGambar(peristiwa) {
 async function pasangGambar(asli) {
     menyiapkanGambar.value = true
     isian.gambar = await kecilkanGambar(asli)
-    gambarBaru.value = URL.createObjectURL(isian.gambar)
+    gambarBaru.value = await keDataUrl(isian.gambar)
     menyiapkanGambar.value = false
 }
 
@@ -212,14 +246,18 @@ function pilihGambarCerita(peristiwa) {
 async function pasangGambarCerita(asli) {
     menyiapkanGambarCerita.value = true
     isian.gambar_cerita = await kecilkanGambar(asli)
-    gambarCeritaBaru.value = URL.createObjectURL(isian.gambar_cerita)
+    gambarCeritaBaru.value = await keDataUrl(isian.gambar_cerita)
     menyiapkanGambarCerita.value = false
+}
+
+function buangGambarCerita() {
+    isian.gambar_cerita = null
+    gambarCeritaBaru.value = null
 }
 
 function kosongkanCeritaBaru() {
     isian.cerita = ''
-    isian.gambar_cerita = null
-    gambarCeritaBaru.value = null
+    buangGambarCerita()
 }
 
 // Mematikan sakelar melepas cerita dari soal berikutnya. Cerita yang sudah
@@ -250,6 +288,62 @@ const adaIsian = computed(() => Boolean(isian.teks.trim()
 
 defineExpose({ pasangCerita, adaIsian })
 
+// Draf ditulis setengah detik sesudah guru berhenti mengetik, supaya HP murah
+// tidak menulis gambar ratusan KB tiap ketukan. Yang masih menunggu jeda
+// langsung ditulis begitu halaman disembunyikan, karena Android mematikan
+// Chrome di latar tanpa memberi kesempatan lagi.
+let jedaDraf = null
+
+function tulisDraf() {
+    clearTimeout(jedaDraf)
+    jedaDraf = null
+    simpanDraf(props.paketId, adaIsian.value
+        ? {
+            jenis: isian.jenis,
+            teks: isian.teks,
+            pilihan: isian.pilihan,
+            kunci: isian.kunci,
+            tetap: isian.tetap,
+            stimulus_id: isian.stimulus_id,
+            cerita: isian.cerita,
+            pakai_cerita: pakaiCerita.value,
+            gambar: gambarBaru.value,
+            gambar_cerita: gambarCeritaBaru.value,
+        }
+        : null)
+}
+
+watch([() => isian.data(), pakaiCerita, gambarBaru, gambarCeritaBaru], () => {
+    clearTimeout(jedaDraf)
+    jedaDraf = setTimeout(tulisDraf, 500)
+}, { deep: true })
+
+function tulisKalauTersembunyi() {
+    if (document.visibilityState === 'hidden' && jedaDraf) {
+        tulisDraf()
+    }
+}
+
+onMounted(() => document.addEventListener('visibilitychange', tulisKalauTersembunyi))
+
+onBeforeUnmount(() => {
+    document.removeEventListener('visibilitychange', tulisKalauTersembunyi)
+
+    if (jedaDraf) {
+        tulisDraf()
+    }
+})
+
+async function kosongkan() {
+    if (! await tanya('Kosongkan soal ini?', { tombol: 'Kosongkan', bahaya: true })) {
+        return
+    }
+
+    aturCerita(false)
+    lembarBerikutnya()
+    dikembalikan.value = false
+}
+
 // Inertia memakai ulang komponen halaman yang namanya sama, jadi sesudah
 // menyimpan isian lamanya masih menempel. Tanpa dikosongkan sendiri, guru
 // akan mengetik soal berikutnya di atas soal yang baru saja dia simpan.
@@ -277,10 +371,25 @@ function simpan() {
 
     const ceritaBaru = pakaiCerita.value && ! isian.stimulus_id
 
+    terputus.value = false
+
     isian.post('/guru/paket/' + props.paketId + '/soal', {
         forceFormData: true,
         preserveScroll: true,
+        // False supaya Inertia tidak meneruskannya sebagai galat. Isiannya
+        // tidak disentuh, jadi guru cukup menekan lagi.
+        onNetworkError: () => {
+            terputus.value = true
+
+            return false
+        },
         onSuccess: (halaman) => {
+            // Saat itu juga, bukan menunggu jeda. Kalau halamannya tertutup
+            // dalam setengah detik, soal yang sudah tersimpan kembali sebagai
+            // draf dan tersimpan dua kali.
+            simpanDraf(props.paketId, null)
+            dikembalikan.value = false
+
             // Cerita baru selalu yang terakhir dibuat, jadi paling akhir di
             // daftar. Soal berikutnya langsung memakainya.
             if (ceritaBaru) {
@@ -305,6 +414,15 @@ function simpan() {
             @focusin="catatKotak"
             @beforeinput="ketikKecil($event, arahKetik)"
         >
+            <div
+                v-if="dikembalikan"
+                role="status"
+                class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2"
+            >
+                <p class="text-base text-amber-900">Soal yang belum tersimpan dikembalikan.</p>
+                <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="kosongkan">Kosongkan</button>
+            </div>
+
             <div class="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:gap-2" role="group" aria-label="Jenis soal">
                 <button
                     v-for="(nama, kunci) in JENIS"
@@ -369,7 +487,7 @@ function simpan() {
                         v-else
                         type="button"
                         class="tombol tombol-sekunder tombol-kecil mt-2"
-                        @click="isian.gambar_cerita = null; gambarCeritaBaru = null"
+                        @click="buangGambarCerita"
                     >
                         Buang gambar cerita
                     </button>
@@ -563,11 +681,14 @@ function simpan() {
                      tombol di HP dan di kirinya di layar lebar. -->
                 <div class="col-span-2 flex flex-col gap-1.5 sm:ml-auto sm:flex-row sm:items-center sm:gap-3">
                     <p v-if="kurang" id="yang-kurang" class="text-center text-sm text-slate-600 sm:text-right">{{ kurang }}</p>
+                    <p v-else-if="terputus" role="status" class="text-center text-sm text-amber-800 sm:text-right">
+                        Belum terkirim, jaringan terputus. Soal ini aman di perangkat ini.
+                    </p>
                     <span v-else class="hidden text-sm text-slate-500 2xl:inline">Ctrl+Enter untuk simpan</span>
 
                     <button
                         type="submit"
-                        class="tombol w-full sm:w-auto"
+                        class="tombol w-full sm:w-auto sm:shrink-0"
                         title="Ctrl+Enter"
                         :class="kurang ? 'tombol-sekunder text-slate-600' : 'tombol-utama'"
                         :aria-describedby="kurang ? 'yang-kurang' : undefined"

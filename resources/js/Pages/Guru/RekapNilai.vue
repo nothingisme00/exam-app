@@ -1,6 +1,7 @@
 <script setup>
 import { Link, router } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
+import Ikon from '../../Komponen/Ikon.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { sebutUjian } from '../../sebutan.js'
@@ -15,6 +16,7 @@ const props = defineProps({
     jumlahPerluDiperiksa: { type: Number, required: true },
     esaiBelumDikoreksi: { type: Number, required: true },
     jawabanDibuang: { type: Boolean, default: false },
+    belumBisaCetak: { type: String, default: null },
 })
 
 const HURUF = ['A', 'B', 'C', 'D', 'E']
@@ -125,13 +127,29 @@ function simpanKunci(satu) {
                     </div>
                 </dl>
 
-                <a
-                    :href="'/guru/hasil/' + paket.id + '/unduh'"
-                    class="tombol tombol-sekunder tombol-kecil mt-4 w-full md:mt-0 md:w-auto md:shrink-0"
-                >
-                    Unduh rekap Excel
-                </a>
+                <div class="mt-4 flex flex-col gap-2 sm:flex-row md:mt-0 md:shrink-0">
+                    <!-- Tautan biasa, karena tujuannya halaman cetak di luar Inertia.
+                         Mati sampai nilainya tidak bisa berubah lagi, keputusan
+                         pemilik produk 16 Oktober 2026. -->
+                    <button v-if="belumBisaCetak" type="button" class="tombol tombol-sekunder tombol-kecil" disabled>
+                        <Ikon nama="cetak" kelas="h-5 w-5" />
+                        Cetak daftar nilai
+                    </button>
+                    <a
+                        v-else
+                        :href="'/guru/hasil/' + paket.id + '/cetak'"
+                        target="_blank"
+                        class="tombol tombol-sekunder tombol-kecil"
+                    >
+                        <Ikon nama="cetak" kelas="h-5 w-5" />
+                        Cetak daftar nilai
+                    </a>
+                    <a :href="'/guru/hasil/' + paket.id + '/unduh'" class="tombol tombol-sekunder tombol-kecil">
+                        Unduh rekap Excel
+                    </a>
+                </div>
             </div>
+            <p v-if="belumBisaCetak" class="mt-2 text-sm text-slate-600">{{ belumBisaCetak }}</p>
 
             <input
                 v-if="rekap.length > 10"

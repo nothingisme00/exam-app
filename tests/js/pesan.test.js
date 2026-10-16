@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PESAN_KODE, PESAN_TERTUNDA, bentukWaktu, terjemahkan } from '../../resources/js/ujian/pesan.js'
+import { PESAN_KODE, PESAN_TERTUNDA, PESAN_WAKTU_HABIS, bentukWaktu, pesanTertinggal, terjemahkan } from '../../resources/js/ujian/pesan.js'
 
 // Satu siswa yang melihat kata gagal akan membuat satu ruangan ikut panik
 // dalam waktu kurang dari satu menit. Aturan ini dijaga tes supaya tidak
@@ -8,7 +8,7 @@ describe('kalimat untuk layar siswa', () => {
     const TERLARANG = ['gagal', 'error', 'galat', 'invalid', 'failed']
 
     it('tidak pernah memakai kata gagal atau error', () => {
-        const semua = [...Object.values(PESAN_KODE), PESAN_TERTUNDA, terjemahkan('entah apa')]
+        const semua = [...Object.values(PESAN_KODE), PESAN_TERTUNDA, PESAN_WAKTU_HABIS, pesanTertinggal(3), terjemahkan('entah apa')]
 
         semua.forEach((kalimat) => {
             TERLARANG.forEach((kata) => {

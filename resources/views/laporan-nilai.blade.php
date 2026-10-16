@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Daftar nilai {{ $paket->nama }}</title>
+    {{-- Halaman cetak berdiri sendiri tanpa Tailwind, sama seperti daftar
+         hadir. Kop dan kotak keterangannya kembar dengan daftar-hadir.blade.php,
+         kalau satu diubah ubah yang lain. --}}
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            padding: 16px;
+            background: #f8fafc;
+            color: #0f172a;
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 13px;
+        }
+
+        .atas { max-width: 800px; margin: 0 auto 16px; }
+        .atas h1 { margin: 0 0 4px; font-size: 20px; }
+        .atas p { margin: 0; color: #475569; font-size: 16px; }
+
+        .tombol {
+            display: inline-block;
+            margin-top: 12px;
+            padding: 12px 20px;
+            border: 0;
+            border-radius: 8px;
+            background: #1d4ed8;
+            color: #fff;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .lembar {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 24px;
+            border: 1px solid #cbd5e1;
+            background: #fff;
+        }
+
+        /* Tiap kelas mulai di lembar baru, supaya bisa diserahkan ke wali
+           kelasnya masing masing. */
+        .lembar + .lembar { margin-top: 16px; break-before: page; }
+
+        p { margin: 0; }
+
+        .kop { display: flex; align-items: center; gap: 4mm; margin-bottom: 3mm; padding-bottom: 2mm; border-bottom: 2px solid #0f172a; }
+        .kop img, .kop .pengimbang { flex: none; width: 14mm; height: 14mm; object-fit: contain; }
+        .kop .teks { flex: 1; text-align: center; }
+        .kop .sekolah { font-size: 14px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+        .kop .judul { font-size: 16px; font-weight: 700; }
+
+        table { width: 100%; border-collapse: collapse; }
+
+        .info { margin-bottom: 3mm; }
+        .info td { padding: .3mm 0; vertical-align: top; }
+        .info .label { width: 30mm; }
+        .info .label-kanan { width: 24mm; }
+        .info .isi-kanan { width: 36mm; }
+
+        .daftar { font-size: 12px; }
+        /* Jarak sel dirapatkan supaya kelas 40 siswa muat selembar bersama
+           blok keterangan dan tanda tangan. Dengan 1 mm, kelas 36 siswa
+           melempar tanda tangan sendirian ke lembar kedua. */
+        .daftar th, .daftar td { border: 1px solid #0f172a; padding: .3mm 1.5mm; vertical-align: middle; line-height: 1.2; }
+        .daftar th { height: 7mm; background: #dbeafe; text-align: center; }
+        tr { break-inside: avoid; }
+
+        .no { width: 14mm; text-align: center; }
+        .nisn { width: 24mm; }
+        .angka { width: 16mm; text-align: center; }
+        .ket { width: 56mm; }
+
+        .bawah { display: flex; justify-content: space-between; gap: 8mm; margin-top: 4mm; break-inside: avoid; }
+        .jumlah { width: auto; }
+        .jumlah td { padding: .3mm 1mm .3mm 0; }
+        .isian { display: inline-block; min-width: 12mm; border-bottom: 1px solid #0f172a; text-align: center; }
+        .tanda-tangan { width: 60mm; text-align: center; }
+        .tanda-tangan .ruang { height: 14mm; }
+
+        @media print {
+            body { background: #fff; padding: 0; }
+            .atas { display: none; }
+            .lembar { max-width: none; padding: 0; border: 0; }
+            .lembar + .lembar { margin-top: 0; }
+            th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
+
+        @page { size: A4 portrait; margin: 10mm; }
+    </style>
+</head>
+<body>
+    <div class="atas">
+        <h1>Daftar nilai {{ $paket->nama }}</h1>
+        <p>{{ $kelas->count() }} kelas, {{ $jumlah }} siswa. Tiap kelas dicetak di lembar sendiri.</p>
+        <button type="button" class="tombol" onclick="window.print()">Cetak</button>
+    </div>
+
+    @foreach ($kelas as $namaKelas => $siswa)
+        @php($ikut = $siswa->whereNotNull('nilai'))
+        <div class="lembar">
+            <div class="kop">
+                @if ($logo)<img src="{{ $logo }}" alt="">@endif
+                <div class="teks">
+                    <p class="sekolah">{{ $sekolah }}</p>
+                    <p class="judul">DAFTAR NILAI PESERTA UJIAN</p>
+                    <p>{{ $jenis }} · {{ $tahunAjaran }}</p>
+                </div>
+                @if ($logo)<div class="pengimbang"></div>@endif
+            </div>
+
+            <table class="info">
+                <tr>
+                    <td class="label">Mata pelajaran</td>
+                    <td>: {{ $paket->mapel->nama }}</td>
+                    <td class="label-kanan">Kelas</td>
+                    <td class="isi-kanan">: {{ $namaKelas !== '' ? $namaKelas : '-' }}</td>
+                </tr>
+                <tr>
+                    <td class="label">Guru</td>
+                    <td>: {{ $guru }}</td>
+                    <td class="label-kanan">Jumlah soal</td>
+                    <td class="isi-kanan">: {{ $jumlahSoal }}</td>
+                </tr>
+            </table>
+
+            <table class="daftar">
+                <thead>
+                    <tr>
+                        <th class="no">Nomor</th>
+                        <th class="nisn">NISN</th>
+                        <th>Nama</th>
+                        @if ($adaBenar)<th class="angka">Benar</th>@endif
+                        <th class="angka">Nilai</th>
+                        <th class="ket">Keterangan</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($siswa as $satu)
+                        <tr>
+                            <td class="no">{{ $loop->iteration }}</td>
+                            <td class="nisn">{{ $satu['nomor_induk'] ?? $satu['identitas'] }}</td>
+                            <td>{{ $satu['nama'] }}</td>
+                            @if ($adaBenar)<td class="angka">{{ $satu['nilai'] === null ? '-' : $satu['jumlah_benar'] }}</td>@endif
+                            <td class="angka">{{ $satu['nilai'] ?? '-' }}</td>
+                            <td class="ket">{{ $satu['keterangan'] }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+
+            <div class="bawah">
+                <div>
+                    <p>Keterangan:</p>
+                    <table class="jumlah">
+                        <tr>
+                            <td>1. Jumlah siswa</td>
+                            <td>: <span class="isian">{{ $siswa->count() }}</span> orang</td>
+                        </tr>
+                        <tr>
+                            <td>2. Mengikuti ujian</td>
+                            <td>: <span class="isian">{{ $ikut->count() }}</span> orang</td>
+                        </tr>
+                        <tr>
+                            <td>3. Tidak mengikuti ujian</td>
+                            <td>: <span class="isian">{{ $siswa->count() - $ikut->count() }}</span> orang</td>
+                        </tr>
+                        <tr>
+                            <td>4. Rata rata nilai kelas</td>
+                            <td>: <span class="isian">{{ $ikut->isEmpty() ? '-' : round($ikut->avg('nilai'), 2) }}</span></td>
+                        </tr>
+                    </table>
+                </div>
+
+                <div class="tanda-tangan">
+                    <p>{{ now()->translatedFormat('j F Y') }}</p>
+                    <p>Guru mata pelajaran</p>
+                    <div class="ruang"></div>
+                    <p>({{ $guru }})</p>
+                </div>
+            </div>
+        </div>
+    @endforeach
+</body>
+</html>

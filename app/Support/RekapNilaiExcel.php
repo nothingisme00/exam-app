@@ -65,8 +65,9 @@ class RekapNilaiExcel
     }
 
     // Nilai siswa dari rumah dihitung sama, hanya diberi tanda, keputusan
-    // pemilik produk 5 Oktober 2026.
-    private static function catatan(array $satu): string
+    // pemilik produk 5 Oktober 2026. Dipakai juga kolom Keterangan di laporan
+    // nilai cetak, supaya kertas dan Excel tidak berbeda pendapat.
+    public static function catatan(array $satu): string
     {
         return implode(', ', array_filter([
             $satu['dari_rumah'] ? 'Dari rumah' : null,

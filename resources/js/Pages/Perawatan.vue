@@ -1,6 +1,7 @@
 <script setup>
 import { router } from '@inertiajs/vue3'
 import Tamu from '../Layouts/Tamu.vue'
+import { buangSemuaDraf } from '../soal/draf.js'
 
 defineProps({
     pesan: { type: String, default: '' },
@@ -8,6 +9,7 @@ defineProps({
 })
 
 function keluar() {
+    buangSemuaDraf()
     router.post('/keluar')
 }
 </script>

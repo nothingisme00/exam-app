@@ -192,6 +192,8 @@ Soal tetap milik sekolah dan mapel, bukan milik pribadi guru, dengan catatan sia
 
 **Dua jalur input yang setara,** keduanya bermuara ke paket yang sama. Mengetik langsung di halaman paket, atau mengunduh template Excel, mengisinya di rumah tanpa internet, lalu mengunggahnya dari halaman paket itu juga. Jangan sembunyikan unggah template di dalam menu, karena justru itu jalur yang paling banyak dipakai.
 
+**Soal yang sedang diketik tersimpan di perangkat guru** (keputusan pemilik produk 16 Oktober 2026). Soal masuk server saat guru menekan Soal selanjutnya. Sebelum itu, soal yang sedang diketik beserta gambarnya ikut tersimpan di HP atau laptop guru, jadi kembali lagi kalau halamannya tertutup atau HP mati. Menekan Soal selanjutnya saat jaringan mati menulis bahwa soalnya belum terkirim tetapi aman di perangkat, dan guru menekan lagi saat jaringan kembali. Yang disimpan hanya satu soal itu. Menulis beberapa soal saat jaringan mati lalu mengirimnya sendiri ditawarkan dan tidak dipilih. Keluar membuang simpanan itu, supaya soal setengah jadi tidak tertinggal di PC lab yang dipakai bergantian.
+
 **Mengetik soal bentuknya seperti mengisi formulir.** Guru memilih jenis soalnya, dan kolom jawaban muncul menyesuaikan jenis itu. Sesudah satu soal disimpan, lembar berikutnya langsung kosong dan kursor kembali ke kotak pertanyaan, karena guru menulis puluhan soal berturut turut.
 
 **Tiga template terpisah** yaitu pilihan ganda, pilihan ganda kompleks, dan esai. Bukan tiga sheet dalam satu berkas, karena tab di bawah layar Excel adalah hal yang paling sering tidak disadari guru. Bentuk kolomnya ada di lampiran.
@@ -359,6 +361,8 @@ Karena yang mengoreksi adalah guru pembuat soalnya sendiri, tidak perlu kolom pa
 **Siswa** hanya melihat nilainya sendiri beserta jumlah benar dari total. Peringkat kelas tidak ditampilkan.
 
 **Rekap nilai untuk guru** berupa tabel nama siswa, nilai akhir, jumlah benar, lama pengerjaan, dan penanda kalau ujiannya pernah dibuka kembali, ditambah tombol ekspor.
+
+**Daftar nilai cetak** (keputusan pemilik produk 16 Oktober 2026). Dari rekap nilai guru bisa mencetak daftar nilai untuk wali kelas, bentuknya seperti daftar hadir: kop sekolah, satu kelas satu lembar, kolom Nomor, NISN, Nama, Benar, Nilai, dan Keterangan, lalu jumlah siswa, yang mengikuti ujian, yang tidak, rata rata nilai kelas, dan tanda tangan guru mata pelajaran. Urut nama, tanpa nilai tertinggi atau terendah. Tombolnya mati sampai ujiannya selesai, termasuk ruang susulan, dan semua esai sudah diberi skor, supaya lembar yang beredar tidak pernah berisi nilai yang masih bisa berubah.
 
 Bentuk berkas ekspor harus persis mengikuti format impor e-Rapor Kemendikdasmen yang dipakai sekolah. Berkas templatenya belum tersedia dan harus diminta ke sekolah sebelum modul ini dikerjakan.
 
@@ -528,6 +532,8 @@ Kalau siswa memasukkan token lagi di perangkat yang sama, jawaban di perangkat y
 Urutannya tidak boleh dibalik. Kirim seluruh jawaban ke server, tunggu konfirmasi berhasil, baru tampilkan layar selesai dan hapus data lokal.
 
 Kalau pengiriman gagal, yang muncul bukan pesan kesalahan melainkan keterangan bahwa jawaban sudah aman tersimpan dan sedang dikirim, dengan tombol coba lagi.
+
+**Waktu habis saat jaringan mati** (keputusan pemilik produk 16 Oktober 2026). Begitu hitung mundur sampai 00:00, soal tidak bisa diubah lagi dan layar menulis bahwa jawaban tersimpan di perangkat dan sedang dikirim, jangan tutup halaman ini. Perangkat terus mencoba mengumpulkan dengan jeda yang sama seperti sinkronisasi sampai server menerimanya. Kalau server menolak karena kelonggaran satu menit sudah lewat, jawaban yang belum terkirim tetap di perangkat dan layar menyebut jumlahnya beserta perintah memanggil pengawas. Pengawas menekan Buka kembali, siswa memasukkan token, dan jawaban itu ikut terkirim lewat aturan di bagian 9.5. Akibat yang diterima sadar: siswa juga mendapat lagi sisa waktu sejak perangkatnya terakhir mengirim. Dulu perangkat hanya mencoba sekali di detik nol, dan jawaban menit terakhir tertinggal di perangkat tanpa ada yang tahu.
 
 ### 9.7 Yang terlihat di layar
 

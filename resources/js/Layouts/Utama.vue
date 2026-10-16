@@ -3,6 +3,7 @@ import { Link, router, usePage } from '@inertiajs/vue3'
 import { computed, nextTick, onMounted, onUnmounted, ref, useSlots, useTemplateRef, watch } from 'vue'
 import { bacaBilahTertutup, bacaPil, simpanBilahTertutup, simpanPil } from '../bilah.js'
 import { layarLg, layarSm, papanKetikTerbuka } from '../layar.js'
+import { buangSemuaDraf } from '../soal/draf.js'
 import { jawabPertanyaan, pertanyaan } from '../tanya.js'
 import Ikon from '../Komponen/Ikon.vue'
 import IkonMenu from '../Komponen/IkonMenu.vue'
@@ -250,7 +251,10 @@ function pilihMenu(peristiwa, urut = null) {
     }
 }
 
+// Soal setengah jadi tidak boleh tertinggal di PC lab yang dipakai
+// bergantian, jadi drafnya ikut dibuang.
 function keluar() {
+    buangSemuaDraf()
     router.post('/keluar')
 }
 

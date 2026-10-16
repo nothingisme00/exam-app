@@ -238,6 +238,7 @@ Route::middleware(['auth', 'peran:guru', 'langganan', 'perawatan'])->prefix('gur
     Route::get('hasil', [HasilController::class, 'index']);
     Route::get('hasil/{paket}/rekap', [HasilController::class, 'rekap']);
     Route::get('hasil/{paket}/unduh', [HasilController::class, 'unduh']);
+    Route::get('hasil/{paket}/cetak', [HasilController::class, 'cetak']);
     Route::post('hasil/{paket}/perbaiki-kunci', [HasilController::class, 'perbaikiKunci']);
     Route::get('hasil/{paket}/koreksi', [HasilController::class, 'mulaiKoreksi']);
     Route::get('hasil/{paket}/koreksi/{soal}', [HasilController::class, 'koreksi']);

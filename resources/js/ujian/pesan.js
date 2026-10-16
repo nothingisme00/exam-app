@@ -18,6 +18,15 @@ export const PESAN_KODE = {
 
 export const PESAN_TERTUNDA = 'Jawaban Anda tersimpan di perangkat dan sedang dikirim.'
 
+// Layar sesudah 00:00 selagi HP masih mencoba mengumpulkan.
+export const PESAN_WAKTU_HABIS = PESAN_TERTUNDA + ' Jangan tutup halaman ini.'
+
+// Jawaban yang masih di HP waktu ujiannya berhenti. Terkirim lewat token
+// sesudah pengawas menekan Buka kembali, jadi siswa harus memanggilnya.
+export function pesanTertinggal(jumlah) {
+    return 'Ada ' + jumlah + ' jawaban yang belum terkirim. Panggil pengawas.'
+}
+
 export function terjemahkan(kode) {
     return PESAN_KODE[kode] ?? 'Sambungan ke server belum tersambung. Jawaban Anda tetap aman di perangkat.'
 }

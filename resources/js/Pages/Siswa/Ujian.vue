@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import { buatMesin } from '../../ujian/mesin.js'
-import { bentukWaktu, terjemahkan } from '../../ujian/pesan.js'
+import { bentukWaktu, PESAN_WAKTU_HABIS, pesanTertinggal, terjemahkan } from '../../ujian/pesan.js'
 
 // Jam berganti kuning sekali di lima menit terakhir, bukan merah, karena
 // merah tidak pernah muncul di layar siswa. PRD 11.3.
@@ -45,6 +45,9 @@ const soalSekarang = computed(() => isi.value.soal[nomor.value] ?? null)
 const jumlah = computed(() => isi.value.soal.length)
 const belumTerjawab = computed(() => isi.value.soal.filter((satu) => ! terisi(satu.id)).length)
 const waktuMenipis = computed(() => sisa.value !== null && sisa.value <= AMBANG_MENIPIS_DETIK)
+// Sesudah 00:00 soal tidak bisa diubah lagi, dan mesin terus mencoba
+// mengumpulkan sampai diterima atau ditolak.
+const waktuHabis = computed(() => sisa.value === 0 && ! isi.value.kodeBerhenti)
 
 // Hitungan keterangan papan nomor, mengikuti warna kotaknya. Ragu menang atas
 // terisi, sama dengan warnaPapan.
@@ -131,11 +134,7 @@ async function kumpulkan() {
         catatanKumpul.value = hasil.kode
             ? terjemahkan(hasil.kode)
             : 'Jawaban Anda sudah aman tersimpan di perangkat dan sedang dikirim. Coba sekali lagi.'
-
-        return
     }
-
-    window.location.href = '/siswa/selesai'
 }
 
 function detik() {
@@ -158,8 +157,14 @@ function saatTersembunyi() {
 }
 
 onMounted(async () => {
+    // Kumpulan yang diterima bisa datang dari tombol siswa atau dari denyut
+    // mesin sesudah waktu habis, jadi pindahnya di sini, bukan di kumpulkan.
     mesin.dengarkan((keadaan) => {
         isi.value = keadaan
+
+        if (keadaan.selesai) {
+            window.location.href = '/siswa/selesai'
+        }
     })
 
     const ada = await mesin.muatDariPerangkat(props.siswaId).catch(() => false)
@@ -201,6 +206,11 @@ onUnmounted(() => {
         <div v-else-if="isi.kodeBerhenti" class="mx-auto max-w-lg px-4 py-16 text-center">
             <h1 class="text-2xl font-semibold">Pengerjaan dihentikan</h1>
             <p class="mt-2 text-base text-slate-600">{{ terjemahkan(isi.kodeBerhenti) }}</p>
+            <!-- Jawaban yang masih di HP baru terkirim lewat token sesudah
+                 pengawas menekan Buka kembali, jadi jumlahnya disebut. -->
+            <p v-if="isi.tertunda > 0" class="mt-2 text-base font-semibold text-amber-900">
+                {{ pesanTertinggal(isi.tertunda) }}
+            </p>
             <a
                 v-if="isi.kodeBerhenti === 'sudah_dikumpulkan'"
                 href="/siswa"
@@ -208,9 +218,14 @@ onUnmounted(() => {
             >
                 Kembali ke daftar ujian
             </a>
-            <p v-else class="mt-2 text-base text-slate-600">
+            <p v-else-if="isi.tertunda === 0" class="mt-2 text-base text-slate-600">
                 Jawaban Anda tetap tersimpan. Panggil pengawas.
             </p>
+        </div>
+
+        <div v-else-if="siap && waktuHabis" class="mx-auto max-w-lg px-4 py-16 text-center">
+            <h1 class="text-2xl font-semibold">Waktu habis</h1>
+            <p class="mt-2 text-base text-slate-600">{{ PESAN_WAKTU_HABIS }}</p>
         </div>
 
         <template v-else-if="siap">

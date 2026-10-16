@@ -108,6 +108,7 @@ class IsolasiSekolahTest extends TestCase
             ['post', "/guru/paket/{$draf}/unggah"],
             ['get', "/guru/hasil/{$terkunci}/rekap"],
             ['get', "/guru/hasil/{$terkunci}/unduh"],
+            ['get', "/guru/hasil/{$terkunci}/cetak"],
             ['post', "/guru/hasil/{$terkunci}/rilis"],
             ['post', "/guru/hasil/{$terkunci}/perbaiki-kunci"],
             ['get', "/guru/hasil/{$terkunci}/koreksi"],
