@@ -20,8 +20,8 @@ import KartuPopup from '../Komponen/KartuPopup.vue'
 // halamannya kembali menjadi satu kolom di tengah.
 //
 // Guru di bawah 1024 piksel memakai nav bawah, bukan bilah samping,
-// keputusan pemilik produk 11 Oktober 2026. Menunya cuma tiga pintu, jadi
-// muat sebaris di bawah layar HP.
+// keputusan pemilik produk 11 Oktober 2026. Menunya empat pintu sejak Nilai
+// ditambah 28 Oktober 2026, jadi masih muat sebaris di bawah layar HP.
 //
 // Judul duduk rata kanan di bilah atas putih. Celah pita memberi pita putih
 // kedua di bawahnya. Celah kaki memberi bilah bawah yang menempel, untuk
@@ -432,7 +432,7 @@ watch(() => halaman.props, (props) => {
             <div class="space-y-1 px-2 pt-1 pb-3">
                 <!-- Guru boleh mengganti kata sandi dari tabel akun guru.
                      Sengaja di blok akun, bukan butir menu, supaya menu guru
-                     tetap tiga pintu sesuai PRD 11.5. -->
+                     tidak bertambah lagi, sesuai PRD 11.5. -->
                 <Link
                     v-if="pengguna.peran === 'guru'"
                     href="/guru/akun"
@@ -498,7 +498,7 @@ watch(() => halaman.props, (props) => {
 
                         <!-- Guru dengan nav bawah tidak punya tombol tiga
                              garis. Tempatnya dipakai Akun saya, supaya nav
-                             bawah tetap tiga pintu sesuai PRD 11.5. Keluar
+                             bawah tidak bertambah lagi, sesuai PRD 11.5. Keluar
                              ada di halaman itu. Bentuknya bulatan huruf awal
                              nama, dan bercincin selama halamannya dibuka. -->
                         <Link

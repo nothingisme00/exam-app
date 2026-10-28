@@ -26,6 +26,10 @@ class TampilanSekolah
         'pesan_selesai' => 'Terima kasih. Anda boleh meninggalkan ruangan setelah diizinkan pengawas.',
         'pesan_masuk' => 'Siswa memakai username dan kata sandi yang tertulis di kartu ujian. Kartu hilang, mintalah kartu baru ke pengawas.',
         'catatan_kartu' => 'Simpan kartu ini. Kartu hilang, mintalah kartu baru ke pengawas.',
+        // Tanda tangan rapor, PRD bagian 7.11.
+        'kepala_sekolah' => '',
+        'nip_kepala_sekolah' => '',
+        'kota' => '',
     ];
 
     // Paletnya ada di resources/css/app.css. Hijau, merah, kuning, jingga,

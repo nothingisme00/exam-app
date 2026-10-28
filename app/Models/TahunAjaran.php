@@ -10,13 +10,15 @@ class TahunAjaran extends Model
 {
     protected $table = 'tahun_ajaran';
 
-    protected $fillable = ['sekolah_id', 'nama', 'semester', 'aktif'];
+    protected $fillable = ['sekolah_id', 'nama', 'semester', 'aktif', 'tanggal_rapor_tengah', 'tanggal_rapor_akhir'];
 
     protected function casts(): array
     {
         return [
             'semester' => 'integer',
             'aktif' => 'boolean',
+            'tanggal_rapor_tengah' => 'date',
+            'tanggal_rapor_akhir' => 'date',
         ];
     }
 

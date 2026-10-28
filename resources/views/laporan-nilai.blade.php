@@ -6,7 +6,8 @@
     <title>Daftar nilai {{ $paket->nama }}</title>
     {{-- Halaman cetak berdiri sendiri tanpa Tailwind, sama seperti daftar
          hadir. Kop dan kotak keterangannya kembar dengan daftar-hadir.blade.php,
-         kalau satu diubah ubah yang lain. --}}
+         dan kopnya juga dengan rapor.blade.php, kalau satu diubah ubah yang
+         lain. --}}
     <style>
         * { box-sizing: border-box; }
 

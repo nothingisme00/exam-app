@@ -40,8 +40,8 @@ superadmin ditambah di atas keduanya.
 | Peran | Wewenang |
 | --- | --- |
 | Superadmin | Daftar sekolah, akun operator tiap sekolah, alamat masuk tiap sekolah, dan masa berlangganan. Tidak punya satupun jalan menuju soal, jawaban, atau nilai, termasuk lewat unduhan data sekolah |
-| Operator | Seluruh pekerjaan satu sekolah. Tahun ajaran, kelas, daftar mapel, akun guru, data siswa, mengatur aturan paket lalu mengunci, menjadwalkan sesi, menempatkan peserta, merilis nilai, memantau pengumpulan soal, membuka ujian yang sudah dikumpulkan, mengatur tampilan sekolah, mengunduh seluruh data sekolahnya |
-| Guru | Membuat paket sendiri dengan memilih mapel dan kelas tujuan, menulis soalnya, mengoreksi esai, melihat hasil paketnya |
+| Operator | Seluruh pekerjaan satu sekolah. Tahun ajaran, kelas beserta wali kelasnya, daftar mapel, akun guru, data siswa, mengatur aturan paket lalu mengunci, menjadwalkan sesi, menempatkan peserta, merilis nilai, memantau pengumpulan soal dan kemajuan rapor, membuka ujian yang sudah dikumpulkan, mengatur tampilan sekolah, mengunduh seluruh data sekolahnya |
+| Guru | Membuat paket sendiri dengan memilih mapel dan kelas tujuan, menulis soalnya, mengoreksi esai, melihat hasil paketnya, mengisi buku nilai mapel yang dia ajar. Guru yang menjadi wali kelas juga menyusun dan mencetak rapor kelasnya (bagian 7.11) |
 | Siswa | Mengerjakan ujian, melihat nilai setelah dirilis |
 | Pengawas | Memegang papan pantau satu ruang selama jam tugasnya. Akunnya dibuat sendiri lewat link dari operator |
 
@@ -366,6 +366,8 @@ Karena yang mengoreksi adalah guru pembuat soalnya sendiri, tidak perlu kolom pa
 
 **Daftar nilai cetak** (keputusan pemilik produk 16 Oktober 2026). Dari rekap nilai guru bisa mencetak daftar nilai untuk wali kelas, bentuknya seperti daftar hadir: kop sekolah, satu kelas satu lembar, kolom Nomor, NISN, Nama, Benar, Nilai, dan Keterangan, lalu jumlah siswa, yang mengikuti ujian, yang tidak, rata rata nilai kelas, dan tanda tangan guru mata pelajaran. Urut nama, tanpa nilai tertinggi atau terendah. Tombolnya mati sampai ujiannya selesai, termasuk ruang susulan, dan semua esai sudah diberi skor, supaya lembar yang beredar tidak pernah berisi nilai yang masih bisa berubah.
 
+Rapor wali kelas yang memakai nilai ini ada di bagian 7.11.
+
 Bentuk berkas ekspor harus persis mengikuti format impor e-Rapor Kemendikdasmen yang dipakai sekolah. Berkas templatenya belum tersedia dan harus diminta ke sekolah sebelum modul ini dikerjakan.
 
 **Analisis butir soal.**
@@ -430,6 +432,29 @@ Empat pesan yang dibaca siswa menolak kata gagal dan error, sesuai bagian 9.7. P
 Logo diperkecil sampai sisi terpanjangnya 256 piksel dan disimpan sebagai WebP, dengan latar transparan tetap transparan. SVG tidak diterima karena bisa berisi kode.
 
 Isian yang dikosongkan kembali ke kalimat bawaan. Sebutan ujian hanya mengganti tulisan. Yang tersimpan tetap UTS dan UAS, dan nama paket yang sudah dibuat tidak ikut berubah.
+
+### 7.11 Buku nilai dan rapor
+
+Keputusan pemilik produk 28 Oktober 2026. Wali kelas mencetak rapor siswanya dari aplikasi ini, dan nilai UTS serta UAS masuk ke rapor dengan sendirinya. Nilainya juga akan dipindah ke e-Rapor Kemendikdasmen lewat berkas ekspor di bagian 7.8, yang tetap menunggu templatenya.
+
+**Buku nilai.** Satu buku untuk satu mapel di satu kelas pada satu semester, misalnya Matematika XII DKV 1. Guru mengambil sendiri buku nilai mapel yang dia ajar lewat menu Nilai. Satu buku hanya dipegang satu guru. Guru lain yang mencoba mengambil buku yang sama mendapat tulisan siapa pemegangnya. Operator hanya turun tangan kalau ada yang salah ambil, dengan melepaskan buku itu supaya bisa diambil guru yang benar. Nilai di dalamnya tidak hilang. Mapel jurusan hanya untuk kelas jurusan itu, sama dengan aturan paket ujian.
+
+Isinya:
+
+1. **Nilai harian** dalam beberapa kolom yang dinamai guru, misalnya Harian 1 atau Tugas 1. Nilai harian siswa adalah rata rata semua kolom, dan **kolom yang kosong dihitung nol**.
+2. **UTS dan UAS** yang terisi sendiri dari ujian di aplikasi ini, dari paket bermapel sama di tahun ajaran yang sama, siapapun pembuat paketnya. Siswa yang ikut susulan memakai nilai pengumpulan terakhirnya. Nilai yang masih ditahan karena esai belum dikoreksi dianggap kosong. Guru boleh mengetik angka pengganti, misalnya hasil remedial atau susulan di luar aplikasi, dan angka dari aplikasi tetap tercatat dan tampil di sampingnya.
+3. **Bobot** harian, UTS, dan UAS ditetapkan guru di tiap buku, jumlahnya 100, bawaannya 40, 30, dan 30. Nilai akhir adalah rata rata berbobot dari bagian yang terisi, dibulatkan. Bagian yang kosong tidak ikut dihitung, jadi buku yang UAS-nya masih kosong tetap bisa dikirim.
+4. **Kalimat capaian** yang terisi otomatis. Guru menulis tiga kalimat sekali per buku, untuk nilai di atas batas atas, di antara batas, dan di bawah batas bawah. Batasnya bawaan 85 dan 70 dan boleh diubah guru. Kalimat satu siswa boleh diganti.
+
+**Kirim.** Guru menekan Kirim tengah semester sesudah UTS dan Kirim akhir semester sesudah UAS. Saat dikirim nilai akhir dan kalimat tiap siswa dibekukan, dan rapor hanya membaca salinan beku itu. Sesudah Kirim tengah semester buku tetap bisa diisi karena nilai harian berjalan terus. Sesudah Kirim akhir semester buku terkunci. Wali kelas bisa mengembalikan buku yang sudah dikirim supaya guru memperbaikinya.
+
+**Rapor.** Wali kelas dipilih operator di tiap kelas, di formulir kelas pada layar Siswa. Wali kelas melihat semua mapel kelasnya beserta keadaannya, termasuk mapel yang punya paket ujian untuk kelas itu tetapi bukunya belum diambil guru siapapun. Untuk tiap siswa wali kelas mengisi ketidakhadiran (sakit, izin, tanpa keterangan), catatan wali kelas, ekstrakurikuler dengan predikat Sangat baik, Baik, atau Cukup, dan di akhir semester genap keputusan Naik atau Tidak naik, atau Lulus atau Tidak lulus untuk kelas terakhir. Rapor tengah semester dan akhir semester sama bentuk dan alurnya, dan rapor tengah semester memakai nilai harian dan UTS saja.
+
+Rapor baru bisa dicetak kalau semua buku kelas itu sudah dikirim untuk jenis rapornya dan tidak ada mapel yang belum dipegang. Bentuknya format umum Kurikulum Merdeka: identitas siswa beserta fase, tabel mapel umum lalu kejuruan dengan nilai akhir dan capaian kompetensi, ekstrakurikuler, ketidakhadiran, catatan wali kelas, kenaikan kelas kalau ada, lalu tanda tangan orang tua, wali kelas, dan kepala sekolah. Nama dan NIP kepala sekolah serta kota diisi operator di Pengaturan, dan tanggal rapor tengah dan akhir semester diisi operator di tahun ajaran.
+
+Operator memantau kemajuan rapor semua kelas di satu papan, seperti papan setoran soal.
+
+Yang sengaja tidak dibuat: siswa dan orang tua tidak melihat rapor di aplikasi, rapor hanya dicetak. Nilai harian tidak bisa diunggah dari Excel. Peringkat kelas tidak ada di rapor.
 
 ---
 
@@ -692,7 +717,9 @@ Beranda pengawasan operator hanya berisi ruang yang ujian hari ini, semua ruang,
 
 Halaman utamanya daftar pekerjaan, bukan statistik. Contohnya "soal UTS Matematika X belum dikumpulkan, batas 5 Oktober" dan "esai UAS DKV XII menunggu koreksi, 112 jawaban". Paket ujian dan hasil dicapai lewat menu. Di sampingnya kalender bulanan yang menandai batas pengumpulan soal dan jadwal ujian paket guru itu, keputusan pemilik produk 3 Oktober 2026 menggantikan dua pintu yang dulu mengulang menu.
 
-Di HP dan tablet menu guru berupa nav bawah dengan tiga pintu yang sama, keputusan pemilik produk 11 Oktober 2026. Akun saya berupa bulatan huruf awal nama guru di pojok kiri bilah atas, bukan pintu keempat, dan Keluar ada di dalamnya. Di sampingnya nama sekolah dan judul halaman, dengan garis warna sekolah di paling atas. Di laptop menunya tetap bilah samping.
+Sejak 28 Oktober 2026 menu guru punya pintu keempat, Nilai, berisi buku nilai guru itu dan, bagi wali kelas, rapor kelasnya (bagian 7.11).
+
+Di HP dan tablet menu guru berupa nav bawah dengan pintu yang sama, keputusan pemilik produk 11 Oktober 2026. Akun saya berupa bulatan huruf awal nama guru di pojok kiri bilah atas, bukan pintu keempat, dan Keluar ada di dalamnya. Di sampingnya nama sekolah dan judul halaman, dengan garis warna sekolah di paling atas. Di laptop menunya tetap bilah samping.
 
 Layar koreksi esai dirancang untuk kecepatan. Soal menempel di atas, jawaban siswa muncul satu per satu dengan satu kotak skor dan tombol berikutnya, dan nama siswa tersembunyi. Pintunya tombol Koreksi esai di daftar Hasil dan tombol Mulai koreksi di halaman utama, yang langsung membuka soal esai pertama yang masih menunggu. Keduanya baru muncul sesudah semua ruang ujiannya ditutup, lihat bagian 7.7. Sesudah semua jawaban satu soal dinilai, guru tetap bisa melihatnya lagi dan mengganti skor yang salah ketuk.
 
@@ -783,6 +810,7 @@ Empat hal saja yang dicatat permanen. Mencatat semuanya membuat catatan tidak te
 | 3 | Mesin ujian: layar siswa, IndexedDB, sinkronisasi, waktu, papan pantau pengawas, buka kembali | 3 minggu |
 | 4 | Koreksi otomatis, koreksi esai, rilis nilai, rekap dan ekspor, analisis butir soal | 1 minggu |
 | 5 | Uji coba satu kelas lalu serentak seratus siswa, pelatihan pengawas | 1 minggu |
+| 6 | Buku nilai guru, rapor wali kelas, papan rapor operator (bagian 7.11). Ekspor e-Rapor tetap menunggu template | 2 minggu |
 
 Migrasi ditulis sekaligus di tahap nol, tidak sepotong sepotong menyusul, karena mengubah skema setelah ada data jauh lebih mahal.
 

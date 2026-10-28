@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue'
 import Isian from '../../Komponen/Isian.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { kelompokkanMapel } from '../../mapel.js'
 import { sebutUjian } from '../../sebutan.js'
 
 // Guru membuat paketnya sendiri sejak 3 Oktober 2026: mapel, jenis ujian,
@@ -28,21 +29,7 @@ const isian = useForm({
     kelas_ids: [],
 })
 
-// Mapel jurusan hanya untuk kelas jurusannya, keputusan pemilik produk 13
-// Oktober 2026. Kotak mapel dipilah Umum, DKV, TKJ hanya kalau operator sudah
-// mengisi mapel jurusan. Kalau belum, kotaknya polos seperti dulu.
-const kelompokMapel = computed(() => {
-    if (! props.mapel.some((satu) => satu.jurusan)) {
-        return null
-    }
-
-    const jurusan = [...new Set(props.mapel.map((satu) => satu.jurusan).filter(Boolean))].sort()
-
-    return [
-        { judul: 'Umum', mapel: props.mapel.filter((satu) => ! satu.jurusan) },
-        ...jurusan.map((nama) => ({ judul: nama, mapel: props.mapel.filter((satu) => satu.jurusan === nama) })),
-    ].filter((kelompok) => kelompok.mapel.length)
-})
+const kelompokMapel = computed(() => kelompokkanMapel(props.mapel))
 
 const jurusanMapel = computed(() => props.mapel.find((satu) => satu.id === isian.mapel_id)?.jurusan ?? null)
 

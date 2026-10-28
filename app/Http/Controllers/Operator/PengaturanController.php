@@ -31,6 +31,8 @@ class PengaturanController extends Controller
                     'semester' => $tahun->semester,
                     'aktif' => $tahun->aktif,
                     'jumlah_kelas' => $tahun->kelas_count,
+                    'tanggal_rapor_tengah' => $tahun->tanggal_rapor_tengah?->toDateString(),
+                    'tanggal_rapor_akhir' => $tahun->tanggal_rapor_akhir?->toDateString(),
                 ]),
             'nilai' => TampilanSekolah::isi($sekolah),
             'bawaan' => TampilanSekolah::BAWAAN,

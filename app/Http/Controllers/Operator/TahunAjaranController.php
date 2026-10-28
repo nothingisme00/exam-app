@@ -18,9 +18,8 @@ class TahunAjaranController extends Controller
         $isian = $this->periksa($request);
 
         TahunAjaran::create([
+            ...$isian,
             'sekolah_id' => $request->user()->sekolah_id,
-            'nama' => $isian['nama'],
-            'semester' => $isian['semester'],
             'aktif' => false,
         ]);
 
@@ -81,12 +80,17 @@ class TahunAjaranController extends Controller
                     ->ignore($kecuali),
             ],
             'semester' => ['required', 'integer', Rule::in([1, 2])],
+            // Tanggal di tanda tangan rapor wali kelas, PRD bagian 7.11.
+            'tanggal_rapor_tengah' => ['nullable', 'date'],
+            'tanggal_rapor_akhir' => ['nullable', 'date'],
         ], [
             'nama.unique' => 'Tahun ajaran dengan semester itu sudah ada.',
             'nama.required' => 'Tulis tahun ajarannya, contohnya 2026/2027.',
         ], [
             'nama' => 'tahun ajaran',
             'semester' => 'semester',
+            'tanggal_rapor_tengah' => 'tanggal rapor tengah semester',
+            'tanggal_rapor_akhir' => 'tanggal rapor akhir semester',
         ]);
     }
 }

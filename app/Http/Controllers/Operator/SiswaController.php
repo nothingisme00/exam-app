@@ -38,6 +38,7 @@ class SiswaController extends Controller
                     'nama' => $satu->nama,
                     'tingkat' => $satu->tingkat,
                     'jurusan' => $satu->jurusan,
+                    'wali_kelas_id' => $satu->wali_kelas_id,
                     'jumlah_siswa' => $satu->siswa_count,
                 ])
             : collect();
@@ -47,6 +48,9 @@ class SiswaController extends Controller
         return Inertia::render('Operator/Siswa', [
             'tahunAjaran' => $tahun ? ['nama' => $tahun->nama, 'semester' => $tahun->semester] : null,
             'kelas' => $kelas,
+            'guru' => Pengguna::where('sekolah_id', $request->user()->sekolah_id)
+                ->where('peran', Peran::Guru)->where('aktif', true)
+                ->orderBy('nama')->get(['id', 'nama']),
             'kelasTerpilih' => $terpilih,
             'siswa' => $terpilih ? $this->siswa($terpilih['id']) : [],
         ]);

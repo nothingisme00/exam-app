@@ -6,9 +6,11 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DuaLangkahController;
 use App\Http\Controllers\Guru\AkunController;
 use App\Http\Controllers\Guru\BankSoalController;
+use App\Http\Controllers\Guru\BukuNilaiController;
 use App\Http\Controllers\Guru\HasilController;
 use App\Http\Controllers\Guru\ImporSoalController;
 use App\Http\Controllers\Guru\PaketUjianController;
+use App\Http\Controllers\Guru\RaporController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\Operator\ImporGuruController;
 use App\Http\Controllers\Operator\ImporSiswaController;
@@ -19,6 +21,7 @@ use App\Http\Controllers\Operator\MapelController;
 use App\Http\Controllers\Operator\PaketUjianController as OperatorPaketController;
 use App\Http\Controllers\Operator\PapanSetoranController;
 use App\Http\Controllers\Operator\PengaturanController as OperatorPengaturanController;
+use App\Http\Controllers\Operator\RaporController as OperatorRaporController;
 use App\Http\Controllers\Operator\SesiUjianController;
 use App\Http\Controllers\Operator\SiswaController;
 use App\Http\Controllers\Operator\StafController;
@@ -160,6 +163,9 @@ Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix(
     Route::post('setoran', [PapanSetoranController::class, 'simpan']);
     Route::delete('setoran/{jenis}', [PapanSetoranController::class, 'hapus']);
 
+    Route::get('rapor', [OperatorRaporController::class, 'index']);
+    Route::post('rapor/lepaskan/{buku}', [OperatorRaporController::class, 'lepaskan']);
+
     // Tahun ajaran dan tampilan sekolah berbagi satu layar Pengaturan sejak
     // 4 Oktober 2026, jadi keduanya tidak punya GET sendiri lagi.
     Route::get('pengaturan', [OperatorPengaturanController::class, 'index']);
@@ -249,6 +255,22 @@ Route::middleware(['auth', 'peran:guru', 'langganan', 'perawatan'])->prefix('gur
     Route::post('hasil/{paket}/koreksi/{soal}', [HasilController::class, 'simpanSkor']);
     Route::post('hasil/{paket}/rilis', [HasilController::class, 'rilis']);
     Route::get('hasil/{paket}/peserta/{peserta}', [HasilController::class, 'lembar']);
+
+    Route::get('nilai', [BukuNilaiController::class, 'index']);
+    Route::post('nilai', [BukuNilaiController::class, 'ambil']);
+    Route::get('nilai/{buku}', [BukuNilaiController::class, 'lihat']);
+    Route::put('nilai/{buku}/aturan', [BukuNilaiController::class, 'aturan']);
+    Route::post('nilai/{buku}/kolom', [BukuNilaiController::class, 'tambahKolom']);
+    Route::put('nilai/{buku}/kolom/{kolom}', [BukuNilaiController::class, 'ubahKolom']);
+    Route::delete('nilai/{buku}/kolom/{kolom}', [BukuNilaiController::class, 'hapusKolom']);
+    Route::post('nilai/{buku}/isi', [BukuNilaiController::class, 'isi']);
+    Route::post('nilai/{buku}/capaian', [BukuNilaiController::class, 'capaian']);
+    Route::post('nilai/{buku}/kirim', [BukuNilaiController::class, 'kirim']);
+
+    Route::get('rapor/{kelas}', [RaporController::class, 'lihat']);
+    Route::get('rapor/{kelas}/cetak', [RaporController::class, 'cetak']);
+    Route::post('rapor/{kelas}/kembalikan/{buku}', [RaporController::class, 'kembalikan']);
+    Route::put('rapor/{kelas}/siswa/{siswa}', [RaporController::class, 'simpanSiswa']);
 });
 
 // Tujuh alamat mesin ujian. Ditulis di berkas web supaya identitas siswa tetap

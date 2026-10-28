@@ -16,7 +16,7 @@ defineProps({
 const sunting = ref(null)
 const terbuka = ref(false)
 
-const isian = useForm({ nama: '', semester: 1 })
+const isian = useForm({ nama: '', semester: 1, tanggal_rapor_tengah: '', tanggal_rapor_akhir: '' })
 
 function tambah() {
     sunting.value = null
@@ -30,6 +30,8 @@ function ubah(tahun) {
     isian.clearErrors()
     isian.nama = tahun.nama
     isian.semester = tahun.semester
+    isian.tanggal_rapor_tengah = tahun.tanggal_rapor_tengah ?? ''
+    isian.tanggal_rapor_akhir = tahun.tanggal_rapor_akhir ?? ''
     terbuka.value = true
 }
 
@@ -103,6 +105,16 @@ async function hapus(tahun) {
                     <option :value="2">Semester 2, genap</option>
                 </select>
             </Isian>
+
+            <!-- Tanggal di tanda tangan rapor wali kelas. -->
+            <div class="grid gap-4 sm:grid-cols-2">
+                <Isian v-slot="{ id, salah }" v-model="isian.tanggal_rapor_tengah" label="Tanggal rapor tengah semester" :kesalahan="isian.errors.tanggal_rapor_tengah">
+                    <input :id="id" v-model="isian.tanggal_rapor_tengah" type="date" class="isian mt-2" :class="{ 'isian-salah': salah }">
+                </Isian>
+                <Isian v-slot="{ id, salah }" v-model="isian.tanggal_rapor_akhir" label="Tanggal rapor akhir semester" :kesalahan="isian.errors.tanggal_rapor_akhir">
+                    <input :id="id" v-model="isian.tanggal_rapor_akhir" type="date" class="isian mt-2" :class="{ 'isian-salah': salah }">
+                </Isian>
+            </div>
 
             <div class="flex flex-col gap-2 sm:flex-row">
                 <button type="submit" class="tombol tombol-utama" :disabled="isian.processing">

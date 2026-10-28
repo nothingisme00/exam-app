@@ -100,9 +100,8 @@ class MapelKelasTest extends TestCase
             'sekolah_id' => $admin->sekolah_id, 'nama' => '2026/2027', 'semester' => 1, 'aktif' => true,
         ]);
 
-        // Wali kelas tidak lagi diisi dari layar sejak 4 Oktober 2026, karena
-        // tidak ada satupun layar yang membacanya. Kolomnya masih ada, tetapi
-        // kiriman untuk kolom itu diabaikan.
+        // Wali kelas dipilih lagi sejak 28 Oktober 2026, karena rapor wali
+        // kelas membacanya.
         $this->actingAs($admin)->post('/operator/kelas', [
             'nama' => 'XII DKV 1',
             'tingkat' => 12,
@@ -113,8 +112,22 @@ class MapelKelasTest extends TestCase
         $this->assertDatabaseHas('kelas', [
             'nama' => 'XII DKV 1',
             'tahun_ajaran_id' => $tahun->id,
-            'wali_kelas_id' => null,
+            'wali_kelas_id' => $guru->id,
         ]);
+    }
+
+    public function test_wali_kelas_hanya_guru_sekolah_ini(): void
+    {
+        $admin = $this->buatAkun(Peran::Operator, 'admin');
+        $siswa = $this->buatAkun(Peran::Siswa, 'siti');
+
+        TahunAjaran::create([
+            'sekolah_id' => $admin->sekolah_id, 'nama' => '2026/2027', 'semester' => 1, 'aktif' => true,
+        ]);
+
+        $this->actingAs($admin)->post('/operator/kelas', [
+            'nama' => 'XII DKV 1', 'tingkat' => 12, 'wali_kelas_id' => $siswa->id,
+        ])->assertSessionHasErrors('wali_kelas_id');
     }
 
     public function test_kelas_tidak_bisa_dibuat_sebelum_ada_tahun_ajaran_yang_dipakai(): void

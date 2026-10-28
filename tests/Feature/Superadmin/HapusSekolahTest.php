@@ -3,6 +3,7 @@
 namespace Tests\Feature\Superadmin;
 
 use App\Enums\Peran;
+use App\Models\BukuNilai;
 use App\Models\Jawaban;
 use App\Models\JejakSuperadmin;
 use App\Models\PaketUjian;
@@ -11,7 +12,9 @@ use App\Models\PesertaUjian;
 use App\Models\Sekolah;
 use App\Models\SesiUjian;
 use App\Models\Soal;
+use App\Support\NilaiRapor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Concerns\MembuatSesiUjian;
 use Tests\TestCase;
 
@@ -84,6 +87,27 @@ class HapusSekolahTest extends TestCase
         $this->assertSame(0, PaketUjian::count(), 'paket_ujian');
         $this->assertSame(0, Soal::count(), 'soal');
         $this->assertSame(0, Pengguna::where('sekolah_id', $this->sekolah->id)->count(), 'pengguna');
+    }
+
+    // buku_nilai.mapel_id sengaja NO ACTION, bukan RESTRICT, jadi ikut terhapus
+    // lewat rantai CASCADE dari sekolah tanpa langkah tambahan di HapusSekolah.
+    public function test_buku_nilai_dan_rapor_ikut_terhapus(): void
+    {
+        $buku = BukuNilai::create([
+            'sekolah_id' => $this->sekolah->id, 'kelas_id' => $this->kelas->id,
+            'mapel_id' => $this->mapel->id, 'guru_id' => $this->guru->id,
+        ]);
+        $kolom = $buku->kolom()->create(['nama' => 'Harian 1', 'urutan' => 1]);
+        DB::table('nilai_harian')->insert(['kolom_id' => $kolom->id, 'siswa_id' => $this->siswa->id, 'nilai' => 80]);
+        NilaiRapor::kirim($buku, 'akhir');
+        DB::table('rapor_siswa')->insert(['kelas_id' => $this->kelas->id, 'siswa_id' => $this->siswa->id, 'jenis' => 'akhir']);
+
+        $this->arsipkan();
+        $this->hapus()->assertSessionHas('berhasil');
+
+        foreach (['buku_nilai', 'kolom_nilai', 'nilai_harian', 'nilai_rapor', 'rapor_siswa'] as $tabel) {
+            $this->assertSame(0, DB::table($tabel)->count(), $tabel);
+        }
     }
 
     // Jaring yang paling penting. Satu sekolah terhapus tidak boleh menyentuh

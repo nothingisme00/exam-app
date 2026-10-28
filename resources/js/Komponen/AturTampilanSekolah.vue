@@ -35,6 +35,9 @@ const isian = useForm({
     pesan_selesai: milikSekolah('pesan_selesai'),
     catatan_kartu: milikSekolah('catatan_kartu'),
     pesan_guru: milikSekolah('pesan_guru'),
+    kepala_sekolah: props.nilai.kepala_sekolah ?? '',
+    nip_kepala_sekolah: props.nilai.nip_kepala_sekolah ?? '',
+    kota: props.nilai.kota ?? '',
 })
 
 function simpan() {
@@ -144,6 +147,13 @@ async function hapusLogo() {
 
                     <p v-if="isian.errors.warna" class="mt-1 text-base text-red-700">{{ isian.errors.warna }}</p>
                 </fieldset>
+
+                <!-- Tanda tangan rapor wali kelas, PRD bagian 7.11. -->
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <Isian v-model="isian.kepala_sekolah" label="Kepala sekolah" placeholder="Nama lengkap dan gelar" :kesalahan="isian.errors.kepala_sekolah" />
+                    <Isian v-model="isian.nip_kepala_sekolah" label="NIP kepala sekolah" placeholder="Tidak wajib" :kesalahan="isian.errors.nip_kepala_sekolah" />
+                    <Isian v-model="isian.kota" label="Kota" placeholder="Bekasi" :kesalahan="isian.errors.kota" />
+                </div>
             </section>
 
             <!-- Ikut berubah saat operator mengetik dan memilih warna, sebelum

@@ -34,6 +34,9 @@ class TampilanController extends Controller
             // Ruang di kartu ujian sempit, dua kartu sebaris di kertas A4.
             'catatan_kartu' => ['nullable', 'string', 'max:150', self::TANPA_KATA_PANIK],
             'pesan_guru' => ['nullable', 'string', 'max:500'],
+            'kepala_sekolah' => ['nullable', 'string', 'max:150'],
+            'nip_kepala_sekolah' => ['nullable', 'string', 'max:30'],
+            'kota' => ['nullable', 'string', 'max:50'],
         ], [
             'not_regex' => 'Ganti kata gagal atau error. Kata itu membuat siswa panik saat ujian.',
         ]);

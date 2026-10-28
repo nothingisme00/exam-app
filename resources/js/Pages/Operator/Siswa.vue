@@ -12,6 +12,7 @@ const props = defineProps({
     kelas: { type: Array, required: true },
     kelasTerpilih: { type: Object, default: null },
     siswa: { type: Array, required: true },
+    guru: { type: Array, required: true },
 })
 
 const sunting = ref(null)
@@ -26,7 +27,7 @@ const isian = useForm({ nama: '', nomor_induk: '', kelas_id: null, nomor_absen: 
 const suntingKelas = ref(null)
 const terbukaKelas = ref(false)
 
-const isianKelas = useForm({ nama: '', tingkat: 10, jurusan: '' })
+const isianKelas = useForm({ nama: '', tingkat: 10, jurusan: '', wali_kelas_id: null })
 
 // Tujuh karena KelasController sudah mengizinkan 7 sampai 13, dan aplikasinya
 // dipakai sekolah lain yang bisa jadi SMP.
@@ -88,6 +89,7 @@ function ubahKelas() {
     isianKelas.nama = props.kelasTerpilih.nama
     isianKelas.tingkat = props.kelasTerpilih.tingkat
     isianKelas.jurusan = props.kelasTerpilih.jurusan ?? ''
+    isianKelas.wali_kelas_id = props.kelasTerpilih.wali_kelas_id
     terbukaKelas.value = true
 }
 
@@ -209,6 +211,23 @@ async function hapus(satu) {
                     :kesalahan="isianKelas.errors.jurusan"
                 />
             </div>
+
+            <Isian
+                v-slot="{ id, salah }"
+                v-model="isianKelas.wali_kelas_id"
+                label="Wali kelas"
+                :kesalahan="isianKelas.errors.wali_kelas_id"
+            >
+                <select
+                    :id="id"
+                    v-model="isianKelas.wali_kelas_id"
+                    class="isian mt-2"
+                    :class="{ 'isian-salah': salah }"
+                >
+                    <option :value="null">Belum ada</option>
+                    <option v-for="satu in guru" :key="satu.id" :value="satu.id">{{ satu.nama }}</option>
+                </select>
+            </Isian>
 
             <div class="flex flex-col gap-2 sm:flex-row">
                 <button type="submit" class="tombol tombol-utama" :disabled="isianKelas.processing">

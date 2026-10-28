@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Enums\Peran;
+use App\Models\BukuNilai;
+use App\Models\KolomNilai;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\Sekolah;
@@ -28,9 +30,14 @@ class IsolasiSekolahTest extends TestCase
         'pengguna', 'tahun_ajaran', 'mapel', 'kelas', 'anggota_kelas', 'paket_kelas',
         'paket_ujian', 'paket_soal', 'soal', 'pilihan_soal', 'stimulus',
         'sesi_ujian', 'peserta_ujian', 'jawaban', 'buka_kembali', 'log_audit',
+        'buku_nilai', 'kolom_nilai', 'nilai_harian', 'nilai_buku', 'nilai_rapor', 'rapor_siswa', 'ekskul_siswa',
     ];
 
     private PaketUjian $draf;
+
+    private BukuNilai $buku;
+
+    private KolomNilai $kolom;
 
     private Stimulus $cerita;
 
@@ -47,6 +54,15 @@ class IsolasiSekolahTest extends TestCase
         $this->draf = $this->buatPaketDraf(['nama' => 'Paket draf']);
         $this->draf->soal()->attach($this->soalPaket[0]->id, ['urutan' => 1, 'bobot' => 1]);
         $this->cerita = $this->draf->stimulus()->create(['teks' => 'Bacaan pendek.']);
+
+        // Buku nilai yang sudah dikirim, di kelas yang wali kelasnya guru itu.
+        $this->kelas->update(['wali_kelas_id' => $this->guru->id]);
+        $this->buku = BukuNilai::create([
+            'sekolah_id' => $this->guru->sekolah_id, 'kelas_id' => $this->kelas->id,
+            'mapel_id' => $this->mapel->id, 'guru_id' => $this->guru->id,
+            'dikirim_tengah_pada' => now(),
+        ]);
+        $this->kolom = $this->buku->kolom()->create(['nama' => 'Harian 1', 'urutan' => 1]);
 
         $tetangga = Sekolah::create(['nama' => 'SMK Tetangga', 'aktif' => true]);
 
@@ -84,6 +100,7 @@ class IsolasiSekolahTest extends TestCase
             ['put', "/operator/tahun-ajaran/{$this->tahun->id}"],
             ['delete', "/operator/tahun-ajaran/{$this->tahun->id}"],
             ['post', "/operator/tahun-ajaran/{$this->tahun->id}/aktifkan"],
+            ['post', "/operator/rapor/lepaskan/{$this->buku->id}"],
         ]);
     }
 
@@ -118,6 +135,18 @@ class IsolasiSekolahTest extends TestCase
             ['get', "/guru/hasil/{$terkunci}/koreksi/{$soal}"],
             ['post', "/guru/hasil/{$terkunci}/koreksi/{$soal}"],
             ['get', "/guru/hasil/{$terkunci}/peserta/{$this->peserta->id}"],
+            ['get', "/guru/nilai/{$this->buku->id}"],
+            ['put', "/guru/nilai/{$this->buku->id}/aturan"],
+            ['post', "/guru/nilai/{$this->buku->id}/kolom"],
+            ['put', "/guru/nilai/{$this->buku->id}/kolom/{$this->kolom->id}"],
+            ['delete', "/guru/nilai/{$this->buku->id}/kolom/{$this->kolom->id}"],
+            ['post', "/guru/nilai/{$this->buku->id}/isi"],
+            ['post', "/guru/nilai/{$this->buku->id}/capaian"],
+            ['post', "/guru/nilai/{$this->buku->id}/kirim"],
+            ['get', "/guru/rapor/{$this->kelas->id}"],
+            ['get', "/guru/rapor/{$this->kelas->id}/cetak"],
+            ['post', "/guru/rapor/{$this->kelas->id}/kembalikan/{$this->buku->id}"],
+            ['put', "/guru/rapor/{$this->kelas->id}/siswa/{$this->siswa->id}"],
         ]);
     }
 

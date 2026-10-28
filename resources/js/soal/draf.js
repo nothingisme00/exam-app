@@ -39,7 +39,8 @@ export function simpanDraf(paketId, isi) {
 }
 
 // Dipanggil tombol Keluar, supaya soal setengah jadi tidak tertinggal di PC
-// lab yang dipakai bergantian.
+// lab yang dipakai bergantian. Ikut membuang draf-nilai- dari buku nilai
+// (resources/js/nilai.js), jadi yang dicari awalan draf- saja.
 export function buangSemuaDraf() {
     try {
         const kunci = []
@@ -48,7 +49,7 @@ export function buangSemuaDraf() {
             kunci.push(localStorage.key(urut))
         }
 
-        kunci.filter((satu) => satu?.startsWith(AWALAN)).forEach((satu) => localStorage.removeItem(satu))
+        kunci.filter((satu) => satu?.startsWith('draf-')).forEach((satu) => localStorage.removeItem(satu))
     } catch {
         // Diabaikan.
     }

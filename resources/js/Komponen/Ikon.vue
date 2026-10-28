@@ -37,6 +37,16 @@ const BENTUK = {
 
     sesi: ['M12 21a9 9 0 100-18 9 9 0 000 18z', 'M12 7.5V12l3 2'],
 
+    // Buku nilai: buku terbuka dengan garis baris.
+    nilai: [
+        'M3 5.5C5.5 4.5 8.5 4.5 12 6c3.5-1.5 6.5-1.5 9-.5V19c-2.5-1-5.5-1-9 .5-3.5-1.5-6.5-1.5-9-.5z',
+        'M12 6v13.5',
+        'M6 9.5h3',
+        'M15 9.5h3',
+        'M6 13h3',
+        'M15 13h3',
+    ],
+
     setoran: [
         'M6 4h12v17H6z',
         'M9.5 4V2.8h5V4z',

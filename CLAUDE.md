@@ -457,11 +457,11 @@ alamat lainnya tetap. Hal yang gampang rusak:
 2. **Membuka salah satu formulir menutup yang lain.** Formulir siswa dan
    formulir kelas duduk di halaman yang sama, dan dua formulir terbuka
    sekaligus membingungkan.
-3. **Wali kelas sudah tidak diisi dari layar,** karena tidak ada satupun
-   layar yang membacanya. Kolom `kelas.wali_kelas_id` dan relasi modelnya
-   dibiarkan, dan `KelasController::periksa` tidak lagi memvalidasinya, jadi
-   nilai yang sudah tersimpan tidak ikut terhapus saat kelas diubah. Ada
-   tesnya di `MapelKelasTest`.
+3. **Wali kelas dipilih lagi di formulir kelas sejak 28 Oktober 2026,**
+   karena rapor wali kelas membacanya. Sempat tidak diisi dari layar sejak 4
+   Oktober. `KelasController::periksa` hanya menerima guru aktif sekolah itu.
+   Lihat bagian buku nilai dan rapor di akhir berkas. Ada tesnya di
+   `MapelKelasTest`.
 4. **Pilihan tingkat 7 sampai 13,** sama dengan yang sudah diizinkan
    validasinya, supaya pelanggan SMP atau MTs bisa memakainya.
 
@@ -3180,7 +3180,8 @@ tanpa menu. Pemilik produk memilih lima hal dari pilihan yang ditawarkan:
 3. **Akun saya jadi tombol di pojok kiri bilah atas,** di tempat tombol
    tiga garis, berupa bulatan huruf awal nama sejak butir 5. Keluar dan nama sekolah pindah ke halaman Akun saya. Akun
    sebagai butir keempat ditawarkan dan tidak dipilih, supaya nav bawah tetap
-   tiga pintu sesuai PRD 11.5.
+   tiga pintu sesuai PRD 11.5. Sejak 28 Oktober 2026 butir keempatnya Nilai,
+   lihat bagian buku nilai dan rapor di akhir berkas.
 4. **Navnya putih dengan ikon aktif di pil biru muda** (`merek-100`, tulisan
    `merek-800` tebal, butir lain `slate-600`). Versi pertama berwarna biru
    tua `merek-800` seperti bilah samping dengan pil putih, dan pemilik produk
@@ -4233,3 +4234,128 @@ sakelar, dua soal lepas ditulis lalu dijadikan cerita, Ubah cerita menambah
 dan melepas soal, dan soal cerita yang diubah menampilkan kartu ceritanya.
 Data ujinya sudah dibuang lagi. Tesnya di `tests/Feature/Api/SoalCeritaTest.php`,
 `PaketUjianTest`, `IsolasiSekolahTest`, dan `tests/js/draf.test.js`.
+
+## Perubahan 28 Oktober 2026: buku nilai guru dan rapor wali kelas
+
+Pemilik produk minta fitur semacam e-Rapor untuk wali kelas yang memakai nilai
+dari aplikasi ini. Ini memperluas cakupan aplikasi, jadi PRD 3, 7.8, 11.5, 14,
+dan 16 diperbarui dan ada bagian baru 7.11. Migrasinya
+`2026_10_28_000100_tambah_buku_nilai_dan_rapor`, dan alasan tiap tabelnya di
+`skema_database.sql` bagian 11. Ekspor ke e-Rapor Kemendikdasmen tetap
+menunggu template.
+
+Perumpamaan yang dipakai dengan pemilik produk: **buku nilai** adalah satu
+mapel di satu kelas, misalnya Matematika XII DKV 1. Guru mengambilnya dari
+rak, mengisinya, lalu menyerahkannya ke wali kelas lewat Kirim.
+
+Keputusan pemilik produk, ditanyakan satu per satu: rapor dicetak dari
+aplikasi ini dan nilainya juga dipindah ke e-Rapor resmi, nilai harian diketik
+guru di beberapa kolom dan **kolom kosong dihitung nol**, bobot harian, UTS,
+dan UAS ditetapkan guru per buku, guru mengambil bukunya sendiri, guru boleh
+mengganti angka UTS dan UAS dengan angka aslinya tetap tercatat, buku yang UAS
+siswanya kosong **tetap bisa dikirim**, kalimat capaian terisi dari tiga
+rentang nilai (bawaan 85 dan 70, boleh diubah guru) dan bisa diganti per
+siswa, wali kelas dipilih operator, ekskul diisi wali kelas dengan predikat
+Sangat baik, Baik, Cukup, guru menekan Kirim dan wali kelas bisa Kembalikan,
+ada rapor tengah semester dengan alur yang sama, tanda tangan kepala sekolah
+dan tanggal diisi operator, siswa tidak melihat rapor di aplikasi, nilai
+harian tanpa Excel, operator punya papan kemajuan, dan formatnya umum
+Kurikulum Merdeka.
+
+Satu menu baru untuk guru, **Nilai**, jadi nav bawah guru empat butir, lima di
+hari mengawas. Operator mendapat butir **Rapor** di kelompok Ujian, dan menu
+operator di 1366x720 masih muat tanpa terpotong (diukur 580 dari 580 piksel).
+
+Hal yang gampang rusak:
+
+1. **Rumus kembar di `App\Support\NilaiRapor` dan `resources/js/nilai.js`,**
+   dengan contoh tes yang sama di `tests/Unit/NilaiRaporTest.php` dan
+   `tests/js/nilai.test.js`. Layar memakai salinan JS supaya nilai akhir
+   langsung berubah saat diketik. Yang masuk rapor selalu hitungan server.
+2. **Rapor hanya membaca `nilai_rapor`,** salinan beku yang ditulis saat Kirim.
+   Kirim tengah semester tidak mengunci buku, karena nilai harian berjalan
+   terus. Kirim akhir semester mengunci lewat `dikirim_akhir_pada`, dan
+   penulisan sesudahnya ditolak server lewat `tolakKalauTerkunci`, bukan hanya
+   dimatikan di layar. Kembalikan menghapus salinan jenis itu.
+3. **UTS dan UAS dibaca `NilaiRapor::nilaiUjian` lewat `DISTINCT ON`,** dari
+   paket bermapel sama di tahun ajaran kelas itu siapapun pembuatnya, status
+   dikumpulkan, pengumpulan terakhir menang. Nilai kosong berarti esai belum
+   dikoreksi dan tertulis Menunggu koreksi esai. Tidak menunggu tanda
+   dirilis. Angka pengganti ada di `nilai_buku`, tidak pernah menimpa
+   `peserta_ujian`.
+4. **`BukuNilai::$attributes` wajib sama dengan DEFAULT di skema.** Model yang
+   baru dibuat tidak membaca ulang nilai bawaan database, dan tanpa itu
+   bobotnya kosong sehingga nilai akhir terhitung kosong. Ini ketahuan dari
+   tes rapor.
+5. **Satu buku satu guru dijaga `UNIQUE (kelas_id, mapel_id)`.** `ambil`
+   mengambil alih buku yang dilepas operator lewat `update` bersyarat
+   `guru_id` kosong, lalu membuat buku di dalam `DB::transaction` supaya
+   pelanggaran indeks unik tidak merusak transaksi luar di PostgreSQL. Sesudah
+   itu pemegangnya dibaca ulang dan guru lain diberi tahu namanya.
+6. **Isi nilai satu kolom sekali buka** (`Guru/BukuNilai.vue`), bukan tabel
+   yang digeser ke samping. Enter turun ke siswa berikutnya, isiannya
+   `type="text" inputmode="numeric"`, dan `saringAngka` membuang selain angka
+   serta membatasi 100. Fokus otomatis hanya mulai 640 piksel.
+7. **Simpan sendiri lewat antrean** di `nilai.js`: dikirim sekaligus 800 ms
+   sesudah berhenti mengetik dengan `preserveState`, disimpan di
+   `localStorage` kunci `draf-nilai-{buku}` sampai server menerima, dan
+   `onNetworkError` mencoba lagi tiap sepuluh detik dengan pita kuning.
+   `buangTerkirim` hanya membuang perubahan yang angkanya sama dengan yang
+   dikirim. `buangSemuaDraf` di `soal/draf.js` sekarang membuang semua kunci
+   berawalan `draf-`, termasuk draf nilai.
+8. **Buku yang tidak bisa diubah selalu menampilkan Ringkasan** lewat
+   `tabTampil`. Dulu tab Isi nilai tetap tampil sesudah Kirim akhir ditekan di
+   halaman yang sama. Ketahuan lewat browse.
+9. **Judul halaman buku berisi mapel dan kelas,** karena keterangan judul
+   disembunyikan di HP dan guru yang memegang beberapa kelas harus tahu buku
+   mana yang terbuka.
+10. **Mapel yang belum dipegang dibaca dari `paket_kelas`** di
+    `KemajuanRapor::untuk`, yaitu mapel yang punya paket untuk kelas itu tetapi
+    belum punya buku. Tidak ada daftar mapel per kelas yang diisi operator.
+    Satu pintu ini dipakai layar wali kelas dan papan operator.
+11. **Cetak rapor menunggu semua buku terkirim dan tidak ada mapel yang belum
+    dipegang,** lewat `KemajuanRapor::alasanBelumBisaCetak`, sama di tombol
+    dan di alamat cetaknya.
+12. **Kenaikan hanya disimpan di rapor akhir semester genap.** Kelas terakhir
+    menulis Lulus: IX, XIII, dan XII kecuali sekolahnya punya kelas XIII.
+13. **Kepala sekolah, NIP, dan kota di `sekolah.tampilan`,** tanggal rapor di
+    `tahun_ajaran.tanggal_rapor_tengah` dan `tanggal_rapor_akhir`.
+14. **`rapor.blade.php` satu siswa satu `.lembar`.** Kopnya kembar dengan
+    `laporan-nilai.blade.php` dan `daftar-hadir.blade.php`. Ditakar lewat PDF
+    Chrome tanpa layar: dua mapel muat selembar, 16 mapel dengan kalimat
+    capaian tiga baris jadi dua halaman, kepala tabel terulang, dan tanda
+    tangan tidak terbelah. Huruf sengaja tidak dikecilkan.
+15. **Hapus mapel memeriksa buku nilai,** karena `buku_nilai.mapel_id` tanpa
+    CASCADE. Sengaja NO ACTION, bukan RESTRICT, supaya `HapusSekolah` lewat
+    CASCADE tetap jalan.
+16. **`log_audit` tidak ditambah,** sesuai PRD 12.
+17. **`isi` melewati perubahan yang tidak sah, bukan menolaknya,** yaitu siswa
+    yang bukan anggota kelas dan kolom yang bukan milik buku itu. Ditemukan saat
+    pemeriksaan bug hari yang sama: antrean basi di HP, misalnya kolom yang
+    dihapus dari laptop, dulu dibalas 422 dan dikirim ulang tiap 800 ms
+    selamanya. Layar juga membuang perubahan yang ditolak validasi lewat
+    `onError`, mengirim paling banyak 200 sekali kirim, dan tidak menjalankan
+    simpan otomatis di buku yang tidak bisa diubah.
+18. **Kenaikan mengikuti jenjang di server.** Kelas terakhir hanya menerima
+    Lulus dan Tidak lulus, kelas lain hanya Naik dan Tidak naik. Dulu kiriman
+    langsung bisa menyimpan Naik untuk XII dan rapornya tercetak "Naik ke"
+    tanpa kelas.
+19. **Butir ekskul ditulis nama dan predikatnya saja,** bukan disebar utuh.
+    Validasi Laravel sudah membuang kunci lain di tiap butir, dan itu sudah
+    dibuktikan dengan membalik perbaikannya sebentar, jadi ini lapis kedua
+    supaya tidak bergantung pada setelan itu. Tesnya
+    `test_butir_ekskul_tidak_bisa_menunjuk_kelas_lain`.
+
+Yang sengaja tidak dibuat: unggah nilai harian dari Excel, rapor di layar
+siswa, peringkat kelas, dan pencatat siapa yang mengembalikan buku.
+
+Diperiksa lewat browse di 360 dan 1366 piksel dengan data dev: operator
+memilih wali kelas, mengisi kepala sekolah dan tanggal rapor, guru mengambil
+buku, mengetik nilai, server porta 8010 dimatikan di tengah mengetik lalu
+dinyalakan dan nilainya terkirim sendiri, Kirim tengah dan akhir, wali kelas
+mengisi ketidakhadiran, catatan, dan ekskul, lalu mencetak ke PDF. Data
+ujinya tertinggal di database dev: dua buku nilai XII DKV 1 milik Budi yang
+sudah terkirim. Tesnya di `tests/Feature/Guru/BukuNilaiTest.php`,
+`tests/Feature/Guru/RaporTest.php`, `tests/Feature/Operator/PapanRaporTest.php`,
+`MapelKelasTest`, `BerandaTest`, `IsolasiSekolahTest`, `HapusSekolahTest`,
+`tests/Unit/NilaiRaporTest.php`, dan `tests/js/nilai.test.js`.

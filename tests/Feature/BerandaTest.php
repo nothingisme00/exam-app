@@ -106,15 +106,17 @@ class BerandaTest extends TestCase
     {
         $this->siapkanSesi();
 
+        // Empat pintu tetap sejak Nilai ditambah 28 Oktober 2026.
         $this->actingAs($this->guru)->get('/guru')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman
-                ->where('tautan.0.butir.3.nama', 'Pengawasan')
+                ->where('tautan.0.butir.3.nama', 'Nilai')
+                ->where('tautan.0.butir.4.nama', 'Pengawasan')
         );
 
         $this->sesi->update(['pengawas_id' => null]);
 
         $this->actingAs($this->guru)->get('/guru')->assertInertia(
-            fn (AssertableInertia $halaman) => $halaman->has('tautan.0.butir', 3)
+            fn (AssertableInertia $halaman) => $halaman->has('tautan.0.butir', 4)
         );
     }
 

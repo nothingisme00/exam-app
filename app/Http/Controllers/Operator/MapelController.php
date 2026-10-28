@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Operator;
 
 use App\Http\Controllers\Controller;
+use App\Models\BukuNilai;
 use App\Models\Kelas;
 use App\Models\Mapel;
 use App\Models\TahunAjaran;
@@ -74,6 +75,11 @@ class MapelController extends Controller
         // Paket kosong pun menahan mapelnya lewat kunci asing RESTRICT.
         if ($mapel->paketUjian()->exists()) {
             return back()->with('pesan', 'Mata pelajaran ini sudah dipakai paket ujian, jadi tidak bisa dihapus.');
+        }
+
+        // Buku nilai juga menahan mapelnya, dan isinya nilai rapor siswa.
+        if (BukuNilai::where('mapel_id', $mapel->id)->exists()) {
+            return back()->with('pesan', 'Mata pelajaran ini sudah punya buku nilai, jadi tidak bisa dihapus.');
         }
 
         $mapel->delete();

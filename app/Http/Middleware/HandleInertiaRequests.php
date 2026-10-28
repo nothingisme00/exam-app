@@ -49,6 +49,9 @@ class HandleInertiaRequests extends Middleware
             ['Paket ujian', '/operator/paket', 'operator/paket*', 'paket'],
             ['Jadwal ujian', '/operator/sesi', 'operator/sesi*', 'sesi'],
             ['Setoran soal', '/operator/setoran', 'operator/setoran*', 'setoran'],
+            // Kemajuan rapor semua kelas, 28 Oktober 2026. Ini memakai satu
+            // dari dua butir sisa tinggi menu di laptop 1366x720.
+            ['Rapor', '/operator/rapor', 'operator/rapor*', 'nilai'],
         ]],
         // Guru dan siswa ikut data induk, bukan kelompok sendiri. Tiga
         // kelompok membuat menunya melebihi tinggi layar laptop 768 piksel
@@ -66,12 +69,14 @@ class HandleInertiaRequests extends Middleware
         ]],
     ];
 
-    // Tiga pintu saja sesuai PRD bagian 11.5.
+    // Empat pintu sesuai PRD bagian 11.5. Nilai ditambah 28 Oktober 2026,
+    // berisi buku nilai dan, bagi wali kelas, rapor kelasnya.
     private const MENU_GURU = [
         ['', [
             ['Beranda', '/guru', 'guru', 'beranda'],
             ['Paket ujian', '/guru/paket', 'guru/paket*', 'paket'],
             ['Hasil', '/guru/hasil', 'guru/hasil*', 'hasil'],
+            ['Nilai', '/guru/nilai', ['guru/nilai*', 'guru/rapor*'], 'nilai'],
         ]],
     ];
 
@@ -143,11 +148,11 @@ class HandleInertiaRequests extends Middleware
 
         // PRD bagian 3: pengawas bukan jenis akun melainkan penugasan.
         // Butirnya muncul dan hilang sendiri mengikuti penugasan, supaya
-        // tiga pintu guru tidak bertambah permanen jadi empat.
+        // empat pintu guru tidak bertambah permanen jadi lima.
         //
         // Namanya Pengawasan, sama dengan judul halaman tujuannya, bukan
         // Papan pantau ruang seperti di menu operator. Di HP guru butir ini
-        // jadi satu dari empat di nav bawah, dan nama panjang tidak muat.
+        // jadi satu dari lima di nav bawah, dan nama panjang tidak muat.
         if ($pengguna?->peran === Peran::Guru && self::mengawasHariIni($pengguna)) {
             $menu[0][1][] = ['Pengawasan', '/pengawas', 'pengawas*', 'pantau'];
         }
@@ -157,7 +162,7 @@ class HandleInertiaRequests extends Middleware
             'butir' => array_map(fn (array $satu) => [
                 'nama' => $satu[0],
                 'alamat' => $satu[1],
-                'sedang' => $request->is($satu[2]),
+                'sedang' => $request->is(...(array) $satu[2]),
                 'ikon' => $satu[3],
             ], $kelompok[1]),
         ], $menu);
