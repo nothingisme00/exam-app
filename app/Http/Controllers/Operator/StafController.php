@@ -84,9 +84,16 @@ class StafController extends Controller
 
         Pengguna::create([...$isian, 'sekolah_id' => $sekolahId, 'aktif' => true]);
 
-        return redirect('/operator/staf')->with('berhasil', $guru
-            ? "Akun {$isian['nama']} sudah dibuat. Username dan kata sandinya ada di tabel akun guru."
-            : "Akun {$isian['nama']} sudah dibuat. Beri tahu kata sandinya langsung ke orangnya.");
+        // Guru lewat pesan seperti kata sandi baru, supaya username buatan
+        // sistem terbaca sebelum kartunya ditutup. Pemilik produk pernah
+        // mencoba masuk memakai nama gurunya.
+        if ($guru) {
+            return redirect('/operator/staf')->with('pesan',
+                "Akun {$isian['nama']} sudah dibuat. Username {$isian['identitas']}, kata sandi {$kataSandi}.");
+        }
+
+        return redirect('/operator/staf')->with('berhasil',
+            "Akun {$isian['nama']} sudah dibuat. Beri tahu kata sandinya langsung ke orangnya.");
     }
 
     public function update(Request $request, Pengguna $staf): RedirectResponse

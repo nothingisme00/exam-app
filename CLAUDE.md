@@ -3644,7 +3644,11 @@ Hal yang gampang rusak:
    panjang dan bentuknya.
 3. **Balasan reset memakai `pesan`, bukan `berhasil`,** karena `berhasil`
    melayang lalu hilang sendiri sebelum operator sempat mencatat kata
-   sandinya. `pesan` jadi kartu bertombol Mengerti di `Utama.vue`.
+   sandinya. `pesan` jadi kartu bertombol Mengerti di `Utama.vue`. Sejak 29
+   Oktober 2026 membuat akun guru di `StafController::store` juga begitu,
+   berisi username dan kata sandinya, karena pemilik produk mencoba masuk di
+   beta memakai nama guru dan mengira akunnya rusak. Impor guru tetap ke
+   tabel akun guru.
 4. **Kata sandi ini jauh lebih mudah ditebak dari yang lama,** sekitar 100
    ribu kemungkinan lawan ratusan miliar. Yang menahan tebakan adalah username
    acak yang juga harus diketahui dan jeda masuk di `LoginController`. Jangan

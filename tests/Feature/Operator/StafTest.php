@@ -28,13 +28,16 @@ class StafTest extends TestCase
 
     public function test_guru_baru_mendapat_username_dan_kata_sandi_dari_sistem(): void
     {
-        $this->actingAs($this->operator)->post('/operator/staf', [
+        $balasan = $this->actingAs($this->operator)->post('/operator/staf', [
             'nama' => 'Budi Santoso',
             'peran' => 'guru',
-        ])->assertRedirect('/operator/staf')->assertSessionHas('berhasil');
+        ])->assertRedirect('/operator/staf');
 
         $guru = Pengguna::where('peran', Peran::Guru)->sole();
 
+        // Muncul di kartu popup, karena operator mengetik nama saja dan
+        // username yang dibuat sistem gampang tertukar dengan nama itu.
+        $balasan->assertSessionHas('pesan', "Akun Budi Santoso sudah dibuat. Username {$guru->identitas}, kata sandi {$guru->kata_sandi_kartu}.");
         $this->assertMatchesRegularExpression('/^[a-z]{4}[2-9]{5}$/', $guru->identitas);
         $this->assertMatchesRegularExpression('/^[a-z]+[2-9]{2}$/', $guru->kata_sandi_kartu);
         $this->assertTrue(Hash::check($guru->kata_sandi_kartu, $guru->kata_sandi));
