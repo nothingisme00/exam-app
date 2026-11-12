@@ -26,18 +26,27 @@ class BerandaOperator
     public static function untuk(int $sekolahId): array
     {
         $tahun = TahunAjaran::aktif($sekolahId);
-        $periode = $tahun ? PeriodeSetoran::where('tahun_ajaran_id', $tahun->id)->first() : null;
-        $sisaHari = $periode ? (int) now()->startOfDay()->diffInDays($periode->tenggat, false) : null;
+        // Satu tenggat per jenis ujian. Pil di judul menyebut yang terdekat dan
+        // belum lewat, atau yang terakhir lewat kalau semuanya sudah lewat.
+        $semuaPeriode = $tahun ? PeriodeSetoran::where('tahun_ajaran_id', $tahun->id)->orderBy('tenggat')->get() : collect();
+        $sisaHari = $semuaPeriode->mapWithKeys(fn (PeriodeSetoran $satu) => [
+            $satu->jenis_ujian => (int) now()->startOfDay()->diffInDays($satu->tenggat, false),
+        ]);
+        $periode = $semuaPeriode->first(fn (PeriodeSetoran $satu) => $sisaHari[$satu->jenis_ujian] >= 0)
+            ?? $semuaPeriode->last();
 
         $paket = $tahun ? self::paket($tahun) : collect();
         $bertarget = $paket->whereNotNull('target');
 
+        $kurang = self::kurangDataInduk($sekolahId, $tahun);
+
         return [
-            'kurangDataInduk' => self::kurangDataInduk($sekolahId, $tahun),
+            'kurangDataInduk' => $kurang === [] ? null : 'Belum ada '.self::rangkai(array_keys($kurang)).'.',
+            'alamatDataInduk' => $kurang === [] ? null : reset($kurang),
             'periode' => $periode ? [
                 'jenis_ujian' => $periode->jenis_ujian,
                 'tenggat' => $periode->tenggat->translatedFormat('j M'),
-                'sisa_hari' => $sisaHari,
+                'sisa_hari' => $sisaHari[$periode->jenis_ujian],
             ] : null,
             'ringkasan' => [
                 'terkumpul' => $bertarget->sum(fn (array $satu) => min($satu['jumlah_soal'], $satu['target'])),
@@ -57,35 +66,38 @@ class BerandaOperator
         ];
     }
 
-    // Kalimat untuk pita peringatan, atau null kalau data induk lengkap.
-    public static function kurangDataInduk(int $sekolahId, ?TahunAjaran $tahun): ?string
+    // Yang kurang beserta halaman tempat mengisinya, urut seperti mengisinya.
+    // Tombol pita menuju yang pertama. Dulu selalu ke Pengaturan, padahal
+    // mapel, guru, dan siswa diisi di halamannya sendiri.
+    private static function kurangDataInduk(int $sekolahId, ?TahunAjaran $tahun): array
     {
         $kelas = $tahun ? Kelas::where('tahun_ajaran_id', $tahun->id)->pluck('id') : collect();
         $kurang = [];
 
         if ($tahun === null) {
-            $kurang[] = 'tahun ajaran';
+            $kurang['tahun ajaran'] = '/operator/pengaturan';
         }
 
         if (Mapel::where('sekolah_id', $sekolahId)->count() === 0) {
-            $kurang[] = 'mata pelajaran';
+            $kurang['mata pelajaran'] = '/operator/mapel';
         }
 
+        // Formulir kelas ada di layar Siswa sejak 4 Oktober 2026.
         if ($kelas->isEmpty()) {
-            $kurang[] = 'kelas';
+            $kurang['kelas'] = '/operator/siswa';
         }
 
         if (Pengguna::where('sekolah_id', $sekolahId)->where('peran', Peran::Guru)
             ->where('aktif', true)->count() === 0) {
-            $kurang[] = 'akun guru';
+            $kurang['akun guru'] = '/operator/staf';
         }
 
         if ($kelas->isEmpty() || Pengguna::where('peran', Peran::Siswa)
             ->whereHas('kelas', fn ($isi) => $isi->whereIn('kelas.id', $kelas))->count() === 0) {
-            $kurang[] = 'data siswa';
+            $kurang['data siswa'] = '/operator/siswa';
         }
 
-        return $kurang === [] ? null : 'Belum ada '.self::rangkai($kurang).'.';
+        return $kurang;
     }
 
     private static function paket(TahunAjaran $tahun): Collection
@@ -111,16 +123,15 @@ class BerandaOperator
 
     // Diurutkan menurut kegentingan. Tenggat yang sudah lewat paling atas,
     // karena tiap hari yang lewat mempersempit waktu memeriksa.
-    private static function perluTindakan(Collection $paket, ?int $sisaHari): array
+    // Sisa hari dibaca per jenis ujian paketnya.
+    private static function perluTindakan(Collection $paket, Collection $sisaHari): array
     {
-        $tenggatLewat = $sisaHari !== null && $sisaHari < 0;
-
         $lewat = $paket
-            ->filter(fn (array $satu) => $tenggatLewat && $satu['status'] === 'draf'
+            ->filter(fn (array $satu) => ($sisaHari[$satu['jenis_ujian']] ?? 0) < 0 && $satu['status'] === 'draf'
                 && $satu['target'] !== null && $satu['jumlah_soal'] < $satu['target'])
             ->map(fn (array $satu) => [
                 ...$satu,
-                'alasan' => $satu['jumlah_soal'].'/'.$satu['target'].' soal · lewat tenggat '.(-$sisaHari).' hari',
+                'alasan' => $satu['jumlah_soal'].'/'.$satu['target'].' soal · lewat tenggat '.(-$sisaHari[$satu['jenis_ujian']]).' hari',
                 'tombol' => 'Lihat',
             ]);
 

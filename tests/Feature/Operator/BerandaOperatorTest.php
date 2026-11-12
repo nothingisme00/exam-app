@@ -46,6 +46,24 @@ class BerandaOperatorTest extends TestCase
         $this->guru->update(['aktif' => false]);
 
         $this->assertSame('Belum ada akun guru.', $this->beranda()['kurangDataInduk']);
+        $this->assertSame('/operator/staf', $this->beranda()['alamatDataInduk']);
+    }
+
+    // Tombol Atur data induk dulu selalu menuju Pengaturan, padahal mapel,
+    // guru, dan siswa diisi di halamannya masing masing.
+    public function test_tombol_data_induk_menuju_kekurangan_pertama(): void
+    {
+        $this->mapel->delete();
+        $this->kelas->siswa()->detach();
+
+        $beranda = $this->beranda();
+
+        $this->assertSame('Belum ada mata pelajaran dan data siswa.', $beranda['kurangDataInduk']);
+        $this->assertSame('/operator/mapel', $beranda['alamatDataInduk']);
+
+        // Sekolah tanpa tahun ajaran mulai dari Pengaturan, karena kelas butuh
+        // tahun ajaran aktif.
+        $this->assertSame('/operator/pengaturan', BerandaOperator::untuk($this->guru->sekolah_id + 999)['alamatDataInduk']);
     }
 
     public function test_paket_diajukan_dan_paket_tanpa_target_perlu_tindakan(): void
@@ -80,6 +98,33 @@ class BerandaOperatorTest extends TestCase
 
         $this->assertSame($kurang->id, $tindakan[0]['id']);
         $this->assertSame('2/5 soal · lewat tenggat 2 hari', $tindakan[0]['alasan']);
+    }
+
+    // Tenggat satu baris per jenis ujian. Dulu yang dibaca baris pertama saja,
+    // jadi tenggat UTS yang lewat ikut menandai paket UAS.
+    public function test_tenggat_lewat_dibaca_per_jenis_ujian(): void
+    {
+        $uts = $this->paket('UTS Matematika', ['jenis_ujian' => 'UTS', 'jumlah_soal_ditulis' => 5], 2);
+        $this->paket('UAS Matematika', ['jumlah_soal_ditulis' => 5], 2);
+
+        PeriodeSetoran::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'jenis_ujian' => 'UTS',
+            'tenggat' => now()->subDays(2)->toDateString(),
+        ]);
+        PeriodeSetoran::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'jenis_ujian' => 'UAS',
+            'tenggat' => now()->addDays(10)->toDateString(),
+        ]);
+
+        $beranda = $this->beranda();
+
+        $this->assertSame([$uts->id], array_column($beranda['perluTindakan'], 'id'));
+
+        // Pil di judul menyebut tenggat terdekat yang belum lewat.
+        $this->assertSame('UAS', $beranda['periode']['jenis_ujian']);
+        $this->assertSame(10, $beranda['periode']['sisa_hari']);
     }
 
     // Soal yang melebihi target tidak ikut menaikkan kemajuan, kalau tidak

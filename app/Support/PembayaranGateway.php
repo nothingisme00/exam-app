@@ -58,7 +58,7 @@ class PembayaranGateway
                     'price' => $paket->harga,
                     'quantity' => 1,
                 ]],
-                'return_url' => url('/operator/pengaturan'),
+                'return_url' => url('/operator/pengaturan#langganan'),
                 // Dikirim per tagihan, bukan diisi sekali di dasbor, karena
                 // alamat beta lewat Cloudflare Tunnel berganti tiap dinyalakan.
                 'callback_url' => url('/bayar/kabar'),

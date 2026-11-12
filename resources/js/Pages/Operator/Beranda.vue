@@ -10,6 +10,7 @@ import { sebutUjian } from '../../sebutan.js'
 // barisnya sendiri. Susunannya dari App\Support\BerandaOperator.
 const props = defineProps({
     kurangDataInduk: { type: String, default: null },
+    alamatDataInduk: { type: String, default: null },
     periode: { type: Object, default: null },
     ringkasan: { type: Object, required: true },
     perluTindakan: { type: Array, required: true },
@@ -51,7 +52,7 @@ const keteranganTenggat = computed(() => {
                 class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-base text-amber-900"
             >
                 {{ kurangDataInduk }}
-                <Link href="/operator/pengaturan" class="tombol tombol-sekunder tombol-kecil">Atur data induk</Link>
+                <Link :href="alamatDataInduk" class="tombol tombol-sekunder tombol-kecil">Atur data induk</Link>
             </p>
 
             <p

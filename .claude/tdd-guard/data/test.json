@@ -2299,6 +2299,16 @@
                     "state": "passed"
                 },
                 {
+                    "name": "test_tenggat_tagihan_mengikuti_jenis_ujian_paketnya",
+                    "fullName": "Tests\\Feature\\Guru\\PekerjaanGuruTest::test_tenggat_tagihan_mengikuti_jenis_ujian_paketnya",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_tagihan_tanpa_periode_jenis_ujiannya_tidak_bertenggat",
+                    "fullName": "Tests\\Feature\\Guru\\PekerjaanGuruTest::test_tagihan_tanpa_periode_jenis_ujiannya_tidak_bertenggat",
+                    "state": "passed"
+                },
+                {
                     "name": "test_tagihan_hilang_begitu_soalnya_cukup",
                     "fullName": "Tests\\Feature\\Guru\\PekerjaanGuruTest::test_tagihan_hilang_begitu_soalnya_cukup",
                     "state": "passed"
@@ -2964,6 +2974,11 @@
                     "state": "passed"
                 },
                 {
+                    "name": "test_tombol_data_induk_menuju_kekurangan_pertama",
+                    "fullName": "Tests\\Feature\\Operator\\BerandaOperatorTest::test_tombol_data_induk_menuju_kekurangan_pertama",
+                    "state": "passed"
+                },
+                {
                     "name": "test_paket_diajukan_dan_paket_tanpa_target_perlu_tindakan",
                     "fullName": "Tests\\Feature\\Operator\\BerandaOperatorTest::test_paket_diajukan_dan_paket_tanpa_target_perlu_tindakan",
                     "state": "passed"
@@ -2971,6 +2986,11 @@
                 {
                     "name": "test_paket_kurang_soal_perlu_tindakan_hanya_sesudah_tenggat_lewat",
                     "fullName": "Tests\\Feature\\Operator\\BerandaOperatorTest::test_paket_kurang_soal_perlu_tindakan_hanya_sesudah_tenggat_lewat",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_tenggat_lewat_dibaca_per_jenis_ujian",
+                    "fullName": "Tests\\Feature\\Operator\\BerandaOperatorTest::test_tenggat_lewat_dibaca_per_jenis_ujian",
                     "state": "passed"
                 },
                 {

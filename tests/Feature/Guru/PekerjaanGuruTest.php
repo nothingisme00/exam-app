@@ -50,6 +50,52 @@ class PekerjaanGuruTest extends TestCase
         );
     }
 
+    // Periode setoran satu baris per jenis ujian. Dulu yang dibaca baris
+    // pertama saja, jadi paket UAS memakai tenggat UTS.
+    public function test_tenggat_tagihan_mengikuti_jenis_ujian_paketnya(): void
+    {
+        PeriodeSetoran::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'jenis_ujian' => 'UTS',
+            'tenggat' => now()->addDays(2)->toDateString(),
+        ]);
+        PeriodeSetoran::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'jenis_ujian' => 'UAS',
+            'tenggat' => now()->addDays(20)->toDateString(),
+        ]);
+
+        $this->paketDrafBerisi(3, 40);
+
+        $this->actingAs($this->guru)->get('/guru')->assertInertia(
+            function (AssertableInertia $halaman) {
+                $setoran = collect($halaman->toArray()['props']['pekerjaan'])->firstWhere('jenis', 'setoran');
+
+                $this->assertSame(20, $setoran['sisa_hari']);
+            }
+        );
+    }
+
+    public function test_tagihan_tanpa_periode_jenis_ujiannya_tidak_bertenggat(): void
+    {
+        PeriodeSetoran::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'jenis_ujian' => 'UTS',
+            'tenggat' => now()->addDays(2)->toDateString(),
+        ]);
+
+        $this->paketDrafBerisi(3, 40);
+
+        $this->actingAs($this->guru)->get('/guru')->assertInertia(
+            function (AssertableInertia $halaman) {
+                $setoran = collect($halaman->toArray()['props']['pekerjaan'])->firstWhere('jenis', 'setoran');
+
+                $this->assertNull($setoran['sisa_hari']);
+                $this->assertNull($setoran['tenggat']);
+            }
+        );
+    }
+
     public function test_tagihan_hilang_begitu_soalnya_cukup(): void
     {
         $this->paketDrafBerisi(3, 2);

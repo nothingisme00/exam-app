@@ -20,8 +20,12 @@ const props = defineProps({
 
 // Aturan paket milik operator dan bisa diubah sampai paket dikunci.
 const bisaDiatur = computed(() => ['draf', 'diajukan'].includes(props.paket.status))
-// Paket buatan guru datang tanpa durasi, jadi aturannya langsung terbuka.
-const aturanTerbuka = ref(props.paket.durasi_menit === null && bisaDiatur.value)
+// Terbuka sendiri kalau durasi atau target masih kosong. Tombol Isi target
+// di beranda operator menuju ke sini, dan sejak 5 Oktober 2026 durasinya
+// biasanya sudah terisi dari ketentuan jenis ujian.
+const aturanTerbuka = ref(
+    (props.paket.durasi_menit === null || props.paket.jumlah_soal_ditulis === null) && bisaDiatur.value,
+)
 
 const aturan = useForm({
     nama: props.paket.nama,
