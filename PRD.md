@@ -111,7 +111,7 @@ Sejak banyak sekolah, hitungan itu dikalikan jumlah sekolah yang ujian di jam ya
 
 Kalau tidak ada jawaban yang berubah, HP tetap mengabari server sekitar semenit sekali. Kabar itu tidak menambah puncak di atas, karena hanya dikirim saat HP tidak punya jawaban untuk dikirim.
 
-Tahun pertama kemungkinan hanya di bawah 500 siswa serentak, jadi VPS 2 vCPU 4 GB dipakai sepanjang tahun termasuk pekan ujian. Begitu sekolahnya bertambah, VPS 2 vCPU 4 GB tetap dipakai di bulan biasa, lalu diperbesar ke 8 vCPU 16 GB dua hari sebelum pekan ujian dan diperkecil lagi sesudahnya. Angka ini diukur lewat uji beban di README bagian Uji beban sebelum sekolah pertama masuk, bukan ditebak. Kalau uji beban menunjukkan database yang jadi leher botol, sesi dan cache dipindah ke berkas lewat setelan, masih tanpa Redis.
+Tahun pertama kemungkinan hanya di bawah 500 siswa serentak, jadi VPS 2 vCPU 4 GB dipakai sepanjang tahun termasuk pekan ujian. Begitu sekolahnya bertambah, VPS 2 vCPU 4 GB tetap dipakai di bulan biasa, lalu diperbesar ke 8 vCPU 16 GB dua hari sebelum pekan ujian dan diperkecil lagi sesudahnya. Angka ini diukur lewat uji beban di PANDUAN.md bagian Uji beban sebelum sekolah pertama masuk, bukan ditebak. Kalau uji beban menunjukkan database yang jadi leher botol, sesi dan cache dipindah ke berkas lewat setelan, masih tanpa Redis.
 
 ### 5.4 Umur data
 
@@ -942,6 +942,6 @@ Nama guru, mata pelajaran, dan kelas tidak ditulis di template. Itu data satu be
 - [ ] Berkas template impor nilai e-Rapor dari sekolah, untuk menyamakan bentuk ekspor
 - [ ] Satu guru menyiapkan 50 soal sungguhan lengkap dengan gambar sebagai data uji
 - [ ] Pendaftaran VPS dan domain. Jenis VPS sudah diputuskan di bagian 5.2, tinggal memilih penyedia yang memenuhi tiga syaratnya
-- [ ] Uji beban 2.500 perangkat di server sebelum sekolah pertama masuk, lihat README bagian Uji beban
+- [ ] Uji beban 2.500 perangkat di server sebelum sekolah pertama masuk, lihat PANDUAN.md bagian Uji beban
 - [x] ~~Batas maksimal tambahan waktu pada tombol buka kembali, usulan 30 menit~~. Diputuskan 9 Oktober 2026 tanpa pilihan menit, lihat bagian 7.6
 - [ ] Buka kembali sesudah ruang ditutup. Siswanya tidak bisa masuk karena token ruang sudah dihapus, dan tertahan mengerjakan sampai operator menekan kumpulkan sekarang

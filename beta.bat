@@ -20,7 +20,7 @@ if not exist "%PHPEXE%" (
 )
 
 if not exist ".env.production" (
-    echo   GAGAL. Berkas .env.production belum ada. Lihat README bagian Beta.
+    echo   GAGAL. Berkas .env.production belum ada. Lihat PANDUAN.md bagian Beta.
     pause
     exit /b 1
 )

@@ -20,7 +20,7 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        // Akun di sini berkata sandi rahasia123 yang tertulis di README. Di
+        // Akun di sini berkata sandi rahasia123 yang tertulis di PANDUAN.md. Di
         // server sungguhan superadmin dibuat lewat ujian:buat-superadmin.
         if (app()->isProduction()) {
             throw new RuntimeException('Data awal hanya untuk laptop. Di server, jalankan php artisan ujian:buat-superadmin.');

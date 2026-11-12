@@ -1,13 +1,12 @@
-# Aplikasi Ujian Sekolah
+# Panduan menjalankan dan memasang
 
-SMK Swasta Galang Insan Mandiri. Dipakai untuk UTS dan UAS.
+Cara menyalakan aplikasi di laptop, beta lewat internet, memasang di server,
+dan memulihkan cadangan. Dipindah dari `README.md` pada 12 November 2026
+supaya halaman depan repo tetap ringkas.
 
 Sumber kebenaran ada di tiga berkas. `PRD.md` untuk keputusan produk,
 `skema_database.sql` untuk bentuk database, dan `DESIGN.md` untuk tampilan.
 Kalau kode dan ketiga berkas itu berbeda, yang salah adalah kodenya.
-
-Tahap pengerjaan ada di PRD bagian 14. Tahap nol sampai tahap empat sudah jalan,
-kecuali impor siswa dari Excel yang ditunda. Alasannya ada di `CLAUDE.md`.
 
 ## Yang dibutuhkan di komputer ini
 

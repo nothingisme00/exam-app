@@ -19,7 +19,7 @@ use Illuminate\Support\Str;
 use RuntimeException;
 
 // Data karangan untuk uji beban di server sebelum sekolah sungguhan masuk.
-// Cara memakainya ada di README bagian Uji beban.
+// Cara memakainya ada di PANDUAN.md bagian Uji beban.
 //
 // Bentuknya meniru puncak yang diperhitungkan PRD bagian 5.3, yaitu lima
 // sekolah yang ujian di jam yang sama, 500 siswa masing masing, 30 siswa per

@@ -193,7 +193,7 @@ cat <<SELESAI
 Server siap. Mulai sekarang masuk sebagai pengelola, bukan root:
   ssh pengelola@$DOMAIN
 
-Langkah berikutnya ada di README bagian "Memasang di server":
+Langkah berikutnya ada di PANDUAN.md bagian "Memasang di server":
 1. Tempel kunci di bawah ini ke GitHub, Settings, Deploy keys, tanpa izin tulis:
 $(cat /home/ujian/.ssh/id_ed25519.pub)
 2. Kata sandi database ada di /home/ujian/sandi-database.txt.

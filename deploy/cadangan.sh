@@ -6,7 +6,7 @@
 #   sudo -iu ujian bash /var/www/ujian/deploy/cadangan.sh
 #
 # Tujuannya remote rclone bernama "cadangan", jenis crypt, yang dibuat sekali
-# lewat rclone config. Caranya ada di README. Kata sandi remote itu dan APP_KEY
+# lewat rclone config. Caranya ada di PANDUAN.md. Kata sandi remote itu dan APP_KEY
 # wajib disimpan di pengelola kata sandi, bukan di server ini. Tanpa keduanya
 # cadangan tidak bisa dibuka, dan kata sandi kartu siswa tidak bisa dibaca.
 

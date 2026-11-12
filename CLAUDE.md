@@ -18,7 +18,7 @@ PHP dan PostgreSQL tidak ada di PATH dan tidak terdaftar sebagai layanan Windows
 - PostgreSQL 18 ada di `%USERPROFILE%\pgsql18`, memakai porta 5433, dan harus
   dinyalakan sendiri setiap komputer dihidupkan
 
-Cara menyalakan dan daftar perintah ada di `README.md`.
+Cara menyalakan dan daftar perintah ada di `PANDUAN.md`.
 
 ## Tampilan
 
@@ -490,7 +490,16 @@ permintaan pemilik produk supaya beranda hanya berisi urusan soal. Isinya
 dari atas:
 
 1. Pil tenggat setoran di judul, merah kalau sudah lewat.
-2. Pita kuning kalau data induk belum lengkap, satu baris saja.
+2. Pita kuning kalau data induk belum lengkap, satu baris saja. Tombol Atur
+   data induk menuju halaman kekurangan **pertama** lewat prop
+   `alamatDataInduk` dari `BerandaOperator::kurangDataInduk`: Pengaturan
+   untuk tahun ajaran, Mata pelajaran, Siswa untuk kelas dan siswa, Guru.
+   Sampai 12 November 2026 tombolnya selalu ke Pengaturan, dan pemilik produk
+   mendarat di Tampilan sekolah padahal yang kurang mapel dan siswa. Hari itu
+   seluruh tautan ikut disisir. Dua lagi yang dibetulkan: Isi target membuka
+   panel aturan `PeriksaPaket.vue` kalau target kosong walaupun durasi terisi,
+   dan `return_url` Tripay menuju `#langganan`. Tombol baru yang menunjuk
+   halaman lain wajib dicek tulisannya terhadap isi halaman tujuannya.
 3. Satu baris kemajuan, yaitu soal terkumpul dibanding total target.
    Soal yang melebihi target sengaja tidak dihitung, supaya satu paket
    yang kelebihan tidak menutupi paket lain yang masih kosong.
@@ -574,8 +583,13 @@ Hal yang gampang rusak:
    terbaca saat kotaknya dibuka, dan itu diterima pemilik produk.
 2. **Tenggat dibaca semua, bukan `->first()`.** `periode_setoran` berisi satu
    baris per jenis ujian, dan layar yang hanya membaca baris pertama membuat
-   sekolah yang mengisi UTS dan UAS kehilangan salah satunya. Beranda operator
-   masih membaca yang pertama saja.
+   sekolah yang mengisi UTS dan UAS kehilangan salah satunya. Sejak 12
+   November 2026 beranda operator dan beranda guru juga membaca per jenis
+   ujian. Dulu tenggat UTS yang lewat ikut menandai paket UAS lewat tenggat
+   di Perlu tindakan, dan tagihan guru untuk paket UAS menyebut tenggat UTS.
+   Pil tenggat di judul beranda operator menyebut tenggat terdekat yang belum
+   lewat, atau yang terakhir lewat kalau semuanya sudah lewat. Tesnya di
+   `BerandaOperatorTest` dan `PekerjaanGuruTest`.
 3. **Urutan, penyaring, dan angka ada di `resources/js/setoran.js`,** bukan
    di dalam komponennya, dan diuji `tests/js/setoran.test.js`. Keadaan
    diurutkan menurut artinya yaitu belum, sebagian, sudah, bukan abjad.
@@ -707,7 +721,7 @@ melihatnya. Hasilnya WebP selebar 800 piksel. Pintu gambar di browser (tulis
 soal, soal cerita, dan logo sekolah) wajib lewat sana. Unggah gambar terpisah
 di impor Excel sudah dihapus 12 Oktober 2026. Pintu keempat sejak 12 Oktober 2026, gambar yang ditempel langsung di
 template Excel, tidak lewat browser dan dikecilkan server lewat
-`GambarSoal::simpanIsi`. Folder `public/storage` dibuat lewat PowerShell seperti di `README.md`,
+`GambarSoal::simpanIsi`. Folder `public/storage` dibuat lewat PowerShell seperti di `PANDUAN.md`,
 bukan `artisan storage:link` yang di Windows mengaku berhasil padahal gagal.
 
 Satu utang kecil yang tercatat: gambar yang sudah diunggah tetapi pratinjau
@@ -1605,7 +1619,7 @@ punya kolomnya.
 
 Pemilik produk minta aplikasi ringan dan tanpa celah keamanan sebelum dipakai
 2 sampai 5 sekolah. Hostingnya sudah diputuskan di PRD bagian 5.2 dan 5.3,
-skripnya di folder `deploy/`, dan langkahnya di README bagian Memasang di
+skripnya di folder `deploy/`, dan langkahnya di PANDUAN.md bagian Memasang di
 server. Tidak ada aplikasi yang bisa dijamin tanpa celah. Yang dijaga adalah
 celah yang sudah diketahui ditutup dan ada tesnya.
 
@@ -1685,7 +1699,7 @@ Hal lain yang gampang rusak:
 5. Kalau kelak memakai Cloudflare di depan VPS, wajib menyetel trusted proxies
    untuk alamat Cloudflare. Tanpa itu jeda masuk menghitung semua orang sebagai
    satu IP. Sejak 13 Oktober 2026 `bootstrap/app.php` hanya mempercayai
-   `127.0.0.1`, untuk Cloudflare Tunnel beta di laptop (`beta.bat`, README
+   `127.0.0.1`, untuk Cloudflare Tunnel beta di laptop (`beta.bat`, PANDUAN.md
    bagian Beta). Tanpa baris itu alamat aset tertulis `http://` dan diblokir
    browser di alamat tunnel.
 
@@ -3353,7 +3367,7 @@ diperbarui. Hal yang gampang rusak:
 18. **Batas 10 MB ada di tiga tempat:** `max:10240` di `ImporSoalController`,
     `upload_max_filesize` dan `post_max_size` di `deploy/siapkan-server.sh`,
     dan `client_max_body_size` di `deploy/nginx.conf`. Server yang sudah
-    terpasang dan laptop ini diubah sendiri, langkahnya di `README.md`.
+    terpasang dan laptop ini diubah sendiri, langkahnya di `PANDUAN.md`.
     Batas satu kiriman 20 MB juga dibaca `BATAS_KIRIMAN` di
     `resources/js/berkas.js`, lihat bagian unggah banyak berkas.
 

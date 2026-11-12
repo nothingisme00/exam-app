@@ -18,7 +18,7 @@ PHP dan PostgreSQL tidak ada di PATH dan tidak terdaftar sebagai layanan Windows
 - PostgreSQL 18 ada di `%USERPROFILE%\pgsql18`, memakai porta 5433, dan harus
   dinyalakan sendiri setiap komputer dihidupkan
 
-Cara menyalakan dan daftar perintah ada di `README.md`.
+Cara menyalakan dan daftar perintah ada di `PANDUAN.md`.
 
 ## Tampilan
 

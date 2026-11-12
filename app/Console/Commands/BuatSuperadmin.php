@@ -8,7 +8,7 @@ use App\Support\BatasAkun;
 use Illuminate\Console\Command;
 
 // Di server sungguhan data awal ditolak, karena akunnya berkata sandi
-// rahasia123 yang tertulis di README. Superadmin pertama dibuat di sini, dan
+// rahasia123 yang tertulis di PANDUAN.md. Superadmin pertama dibuat di sini, dan
 // kata sandinya diketik tersembunyi sehingga tidak tertinggal di riwayat
 // terminal maupun berkas manapun.
 class BuatSuperadmin extends Command

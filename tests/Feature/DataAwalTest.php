@@ -27,7 +27,7 @@ class DataAwalTest extends TestCase
     }
 
     // Data awal berisi akun superadmin berkata sandi rahasia123 yang tertulis
-    // di README. Di server sungguhan itu sama dengan pintu yang terbuka.
+    // di PANDUAN.md. Di server sungguhan itu sama dengan pintu yang terbuka.
     public function test_data_awal_menolak_jalan_di_server_sungguhan(): void
     {
         $this->app['env'] = 'production';
