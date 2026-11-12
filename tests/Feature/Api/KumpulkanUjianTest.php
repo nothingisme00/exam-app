@@ -55,9 +55,12 @@ class KumpulkanUjianTest extends TestCase
 
         $this->travel(1)->minutes();
 
+        // Jawaban baru yang tidak ikut disimpan tidak dibalas berhasil, supaya
+        // perangkat tidak menghapusnya. Kiriman ulang yang sama persis tetap
+        // berhasil, lihat KumpulkanOlehPengawasTest.
         $this->kirimSinkron($this->tokenSesi, [$this->jawab(1, benar: true)], 'kumpulkan')
-            ->assertOk()
-            ->assertJsonPath('status', 'dikumpulkan');
+            ->assertStatus(422)
+            ->assertJson(['kode' => 'sudah_dikumpulkan']);
 
         $this->peserta->refresh();
 

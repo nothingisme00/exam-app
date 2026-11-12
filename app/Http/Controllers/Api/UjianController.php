@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\PesertaUjianAktif;
 use App\Models\Jawaban;
 use App\Models\PesertaUjian;
 use App\Support\KumpulkanPeserta;
@@ -101,6 +102,14 @@ class UjianController extends Controller
         $peserta = $this->peserta($request);
 
         if ($peserta->status === 'dikumpulkan') {
+            // Pengerjaannya ditutup pengawas atau penutup otomatis lebih dulu.
+            // Jawaban yang belum pernah sampai tidak boleh dibalas berhasil,
+            // karena perangkat lalu menghapusnya. Kode berhenti membuat
+            // perangkat menyimpannya dan menyuruh memanggil pengawas.
+            if (PenerimaJawaban::adaYangBelumTersimpan($peserta, $this->perubahan($request))) {
+                return PesertaUjianAktif::tolak('sudah_dikumpulkan');
+            }
+
             return response()->json([...$this->keadaan($peserta), 'diterima' => []]);
         }
 

@@ -253,7 +253,7 @@ CREATE TABLE paket_ujian (
     tahun_ajaran_id bigint NOT NULL REFERENCES tahun_ajaran (id) ON DELETE RESTRICT,
     mapel_id        bigint NOT NULL REFERENCES mapel (id) ON DELETE RESTRICT,
     nama            varchar(150) NOT NULL,
-    jenis_ujian     varchar(20) NOT NULL,    -- UTS atau UAS
+    jenis_ujian     varchar(20) NOT NULL,    -- UTS, UAS, atau UH (ulangan harian, dipegang guru)
     -- Jenjang seperti kelas.tingkat, diisi dari kelas tujuan yang dipilih
     -- guru. Bank soal memilah soal lama lewat kolom ini. Kosong hanya untuk
     -- paket lama yang jenjangnya tidak bisa ditebak.
@@ -575,13 +575,20 @@ CREATE TABLE buku_nilai (
 CREATE INDEX buku_nilai_guru ON buku_nilai (guru_id);
 
 -- Kolom nilai harian yang dinamai guru, misalnya Harian 1 atau Tugas 1.
+--
+-- paket_id terisi untuk kolom yang dibuat sendiri dari satu ulangan harian
+-- (30 Oktober 2026). Nilainya dibaca dari peserta_ujian, dan baris
+-- nilai_harian kolom itu berarti angka pengganti guru, misalnya remedial.
+-- Kosong untuk kolom yang diketik guru.
 CREATE TABLE kolom_nilai (
     id            bigserial PRIMARY KEY,
     buku_nilai_id bigint NOT NULL REFERENCES buku_nilai (id) ON DELETE CASCADE,
     nama          varchar(30) NOT NULL,
     urutan        smallint NOT NULL,
+    paket_id      bigint REFERENCES paket_ujian (id) ON DELETE CASCADE,
     created_at    timestamptz NOT NULL DEFAULT now(),
-    updated_at    timestamptz NOT NULL DEFAULT now()
+    updated_at    timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT kolom_nilai_paket UNIQUE (buku_nilai_id, paket_id)
 );
 
 CREATE INDEX kolom_nilai_buku ON kolom_nilai (buku_nilai_id, urutan);

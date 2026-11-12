@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Enums\Peran;
 use App\Models\Pengguna;
+use App\Support\KodeDuaLangkah;
 use Illuminate\Console\Command;
 
 // Jalan terakhir kalau HP superadmin hilang dan kode cadangannya juga habis
@@ -32,7 +33,11 @@ class MatikanDuaLangkah extends Command
             'dua_langkah_rahasia' => null,
             'dua_langkah_terakhir' => null,
             'dua_langkah_cadangan' => null,
+            'remember_token' => null,
         ])->save();
+
+        // HP yang hilang biasanya masih memegang sesi yang masuk.
+        KodeDuaLangkah::hapusSesiLain($pengguna->id);
 
         $this->info('Kode dari HP '.$pengguna->identitas.' sudah dimatikan. Masuk lagi untuk memindai QR baru.');
 

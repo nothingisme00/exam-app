@@ -3,6 +3,7 @@
 namespace Tests\Feature\Superadmin;
 
 use App\Enums\Peran;
+use App\Http\Middleware\WajibDuaLangkah;
 use App\Models\Pengguna;
 use App\Support\KodeDuaLangkah;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -61,6 +62,16 @@ class DuaLangkahTest extends TestCase
         $this->post('/keluar');
 
         return $kode;
+    }
+
+    // Sesi yang sudah lulus kode, tanpa harus mengetiknya lewat layar masuk.
+    private function sebagaiPemilikLulusKode(): static
+    {
+        $pemilik = $this->pemilik->fresh();
+
+        return $this->actingAs($pemilik)->withSession([
+            WajibDuaLangkah::SESI => KodeDuaLangkah::sidikSesi($pemilik->dua_langkah_rahasia),
+        ]);
     }
 
     private function masukSandi()
@@ -178,7 +189,7 @@ class DuaLangkahTest extends TestCase
     {
         $kode = $this->nyalakanDenganCadangan();
 
-        $this->actingAs($this->pemilik->fresh())->get('/superadmin/dua-langkah/cadangan')
+        $this->sebagaiPemilikLulusKode()->get('/superadmin/dua-langkah/cadangan')
             ->assertRedirect('/superadmin/pengaturan');
 
         $mentah = Pengguna::query()->toBase()->where('id', $this->pemilik->id)->value('dua_langkah_cadangan');
@@ -231,13 +242,12 @@ class DuaLangkahTest extends TestCase
     public function test_membuat_ulang_membatalkan_kode_lama(): void
     {
         $lama = $this->nyalakanDenganCadangan();
-        $pemilik = $this->pemilik->fresh();
         $baru = [];
 
-        $this->actingAs($pemilik)->get('/superadmin/pengaturan')
+        $this->sebagaiPemilikLulusKode()->get('/superadmin/pengaturan')
             ->assertInertia(fn ($halaman) => $halaman->where('sisaCadangan', 8)->missing('dua_langkah_cadangan'));
 
-        $this->actingAs($pemilik)->followingRedirects()->post('/superadmin/dua-langkah/cadangan')
+        $this->sebagaiPemilikLulusKode()->followingRedirects()->post('/superadmin/dua-langkah/cadangan')
             ->assertInertia(function ($halaman) use (&$baru) {
                 $baru = $halaman->toArray()['props']['kode'];
             });
@@ -247,6 +257,46 @@ class DuaLangkahTest extends TestCase
         $this->masukSandi();
         $this->post('/masuk/kode', ['kode' => $lama[0]])->assertSessionHasErrors('kode');
         $this->post('/masuk/kode', ['kode' => $baru[0]])->assertRedirect('/superadmin');
+    }
+
+    // Kode dulu dicatat per akun. Sesi yang masuk dengan kata sandi saja
+    // sebelum kode dinyalakan otomatis naik jadi akses penuh begitu pemiliknya
+    // menyalakan kode di perangkat lain. Audit November 2026.
+    public function test_sesi_kata_sandi_saja_tidak_naik_sesudah_kode_dinyalakan(): void
+    {
+        $this->masukSandi()->assertRedirect('/superadmin');
+        $this->nyalakan();
+        // Permintaan berikutnya memuat akun dari database, seperti proses baru.
+        $this->app['auth']->forgetGuards();
+
+        $this->get('/superadmin')->assertRedirect('/masuk');
+        $this->assertGuest();
+    }
+
+    public function test_menyalakan_ditolak_kalau_kode_sudah_ada(): void
+    {
+        $this->actingAs($this->pemilik)->get('/superadmin/dua-langkah');
+        $calon = session('calon_dua_langkah');
+        $this->nyalakan();
+
+        $this->actingAs($this->pemilik->fresh())->post('/superadmin/dua-langkah', ['kode' => $this->kodeSekarang($calon)]);
+
+        $this->assertSame(self::RAHASIA, $this->pemilik->fresh()->dua_langkah_rahasia);
+    }
+
+    // HP hilang biasanya masih memegang sesi yang masuk. Sesi itu tidak boleh
+    // menyalakan kode miliknya sendiri sesudah kodenya dimatikan dari server.
+    public function test_sesi_lama_keluar_sesudah_kode_dimatikan(): void
+    {
+        $this->nyalakan();
+        $this->masukSandi();
+        $this->post('/masuk/kode', ['kode' => $this->kodeSekarang()])->assertRedirect('/superadmin');
+
+        $this->artisan('ujian:matikan-dua-langkah', ['username' => 'pemilik'])->assertSuccessful();
+        $this->app['auth']->forgetGuards();
+
+        $this->get('/superadmin/dua-langkah')->assertRedirect('/masuk');
+        $this->assertGuest();
     }
 
     public function test_perintah_server_ikut_membuang_kode_cadangan(): void

@@ -1,0 +1,115 @@
+import React from "react";
+import { Audio } from "@remotion/media";
+import { AbsoluteFill, interpolate, staticFile, useCurrentFrame } from "remotion";
+import { Latar } from "./Bingkai";
+import { FPS, JEPIT, MEMANTUL, MENDARAT, WARNA } from "./tema";
+
+export const DURASI_KARTU = 3.4;
+const JUMLAH_BAB = 8;
+
+// Kartu pembuka tiap bab: angka bab, judul, dan deretan titik kemajuan.
+export const KartuBab: React.FC<{ nomor: number; judul: string; mulai?: number }> = ({ nomor, judul, mulai = 0 }) => {
+  const frame = useCurrentFrame();
+  const d = frame / FPS;
+  const keluar = interpolate(d, [DURASI_KARTU - 0.6, DURASI_KARTU], [0, 1], JEPIT);
+  const angka = interpolate(d, [0.1, 0.8], [0, 1], { ...JEPIT, easing: MEMANTUL });
+  const judulMasuk = interpolate(d, [0.4, 1.2], [0, 1], { ...JEPIT, easing: MENDARAT });
+  const garis = interpolate(d, [0.6, 1.6], [nomor - 2, nomor - 1], { ...JEPIT, easing: MENDARAT });
+
+  return (
+    <Latar detikGlobal={(mulai + frame) / FPS}>
+      <Audio src={staticFile("suara/desir.wav")} volume={0.4} />
+      <AbsoluteFill
+        style={{
+          justifyContent: "center",
+          alignItems: "center",
+          color: "#ffffff",
+          opacity: 1 - keluar,
+          translate: `0 ${-24 * keluar}px`,
+        }}
+      >
+        <div
+          style={{
+            fontSize: 30,
+            fontWeight: 600,
+            letterSpacing: 1,
+            opacity: interpolate(d, [0.2, 0.7], [0, 0.8], JEPIT),
+            marginBottom: 34,
+          }}
+        >
+          Langkah {nomor} dari {JUMLAH_BAB}
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 40 }}>
+          <div
+            style={{
+              width: 150,
+              height: 150,
+              borderRadius: "50%",
+              backgroundColor: "#ffffff",
+              color: WARNA.merek700,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontSize: 80,
+              fontWeight: 800,
+              scale: String(angka),
+              boxShadow: "0 20px 50px rgba(8, 20, 50, 0.35)",
+            }}
+          >
+            {nomor}
+          </div>
+          <div style={{ overflow: "hidden", paddingBottom: 8 }}>
+            <div
+              style={{
+                fontSize: 96,
+                fontWeight: 800,
+                translate: `0 ${(1 - judulMasuk) * 110}px`,
+                opacity: judulMasuk,
+              }}
+            >
+              {judul}
+            </div>
+          </div>
+        </div>
+
+        <div style={{ position: "relative", marginTop: 70, width: 560, height: 24 }}>
+          <div style={{ position: "absolute", left: 12, right: 12, top: 10, height: 4, backgroundColor: "rgba(255,255,255,0.25)", borderRadius: 2 }} />
+          <div
+            style={{
+              position: "absolute",
+              left: 12,
+              top: 10,
+              height: 4,
+              width: `${(Math.max(0, garis) / (JUMLAH_BAB - 1)) * 536}px`,
+              backgroundColor: "#ffffff",
+              borderRadius: 2,
+            }}
+          />
+          {Array.from({ length: JUMLAH_BAB }, (_, i) => {
+            const selesai = i < nomor - 1;
+            const kini = i === nomor - 1;
+            const nyala = kini ? interpolate(d, [1.2, 1.6], [0, 1], { ...JEPIT, easing: MEMANTUL }) : 0;
+            return (
+              <div
+                key={i}
+                style={{
+                  position: "absolute",
+                  left: (i / (JUMLAH_BAB - 1)) * 536,
+                  top: 0,
+                  width: 24,
+                  height: 24,
+                  borderRadius: "50%",
+                  backgroundColor: selesai || nyala > 0.5 ? "#ffffff" : WARNA.merek800,
+                  border: "3px solid #ffffff",
+                  opacity: selesai || kini ? 1 : 0.45,
+                  scale: kini ? String(1 + 0.35 * nyala) : "1",
+                  boxShadow: kini ? `0 0 0 ${10 * nyala}px rgba(255,255,255,0.18)` : undefined,
+                }}
+              />
+            );
+          })}
+        </div>
+      </AbsoluteFill>
+    </Latar>
+  );
+};

@@ -182,6 +182,22 @@ class AnalisisButirTest extends TestCase
         $this->assertSame($this->pilihanBenar($soal), $soal->pilihan()->where('benar', true)->value('id'));
     }
 
+    // Paket diajukan sedang diperiksa operator, termasuk kuncinya. Mengubah
+    // kunci di sana membuat operator mengunci kunci yang tidak pernah dia
+    // lihat. Audit November 2026.
+    public function test_perbaiki_kunci_ditolak_untuk_paket_diajukan(): void
+    {
+        $this->paket->forceFill(['status' => 'diajukan'])->save();
+        $soal = $this->soalPaket[0];
+
+        $this->actingAs($this->guru)->post('/guru/hasil/'.$this->paket->id.'/perbaiki-kunci', [
+            'soal_id' => $soal->id,
+            'pilihan_id' => [$this->pilihanSalah($soal)],
+        ])->assertSessionHas('pesan');
+
+        $this->assertSame($this->pilihanBenar($soal), $soal->pilihan()->where('benar', true)->value('id'));
+    }
+
     // Keputusan pemilik produk 12 Oktober 2026: pilihan ganda biasa tetap satu
     // kunci, sama dengan saat menulis soal.
     public function test_perbaiki_kunci_pilihan_ganda_biasa_hanya_satu(): void

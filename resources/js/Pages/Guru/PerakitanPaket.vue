@@ -25,6 +25,9 @@ const SEBUTAN_JENIS = { pg: 'Pilihan ganda', pgk: 'PG kompleks', esai: 'Esai' }
 
 const alamat = '/guru/paket/' + props.paket.id
 
+// Ulangan harian tidak dikirim ke operator. Gurunya sendiri yang menjadwalkan.
+const ulangan = props.paket.jenis_ujian === 'UH'
+
 const susunan = ref(props.soal.map((satu) => ({ ...satu })))
 
 const tulis = useTemplateRef('tulis')
@@ -170,6 +173,12 @@ async function hapusPaket() {
 }
 
 async function kirim() {
+    if (ulangan) {
+        router.visit(alamat + '/jadwal')
+
+        return
+    }
+
     if (await tanya('Kirim ' + susunan.value.length + ' soal ke operator? Isinya dikunci selama diperiksa.', { tombol: 'Kirim' })) {
         router.post(alamat + '/ajukan')
     }
@@ -210,7 +219,7 @@ async function kirim() {
                     :disabled="alasanBelumKirim !== null"
                     @click="kirim"
                 >
-                    Kirim
+                    {{ ulangan ? 'Jadwalkan' : 'Kirim' }}
                 </button>
             </div>
         </template>
@@ -282,11 +291,14 @@ async function kirim() {
         <!-- Paket yang sudah diajukan atau terkunci hanya bisa dibaca. -->
         <template v-else>
             <div class="kartu">
-                <Lencana :warna="paket.status === 'diajukan' ? 'kuning' : 'netral'">
-                    {{ paket.status === 'diajukan'
-                        ? 'Menunggu diperiksa operator'
-                        : 'Terkunci' + (paket.dikunci_pada ? ' sejak ' + paket.dikunci_pada : '') }}
-                </Lencana>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <Lencana :warna="paket.status === 'diajukan' ? 'kuning' : 'netral'">
+                        {{ paket.status === 'diajukan'
+                            ? 'Menunggu diperiksa operator'
+                            : (ulangan ? 'Dijadwalkan' : 'Terkunci') + (paket.dikunci_pada ? ' sejak ' + paket.dikunci_pada : '') }}
+                    </Lencana>
+                    <Link v-if="ulangan" :href="alamat + '/jadwal'" class="tombol tombol-sekunder tombol-kecil">Jadwal</Link>
+                </div>
 
                 <dl class="mt-3 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-3">
                     <!-- Kalau labelnya terlipat dua baris, angkanya didorong

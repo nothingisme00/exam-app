@@ -66,7 +66,11 @@ class SoalDalamPaket
     // Cerita sudah ada sebelum soalnya ditulis, lewat impor Excel atau salinan
     // bank soal. Formulir tulis soal tidak lagi membuat cerita sejak 16
     // Oktober 2026, karena soal dihubungkan ke cerita lewat aturCerita.
-    public static function tulis(PaketUjian $paket, Pengguna $guru, array $isian, ?string $gambar = null): Soal
+    //
+    // Penulis banyak soal sekaligus (impor dan salinan bank) memberi rapikan
+    // false lalu merapikan sekali di akhir. Dirapikan tiap soal membuat
+    // jumlah UPDATE tumbuh kuadratik. Audit November 2026.
+    public static function tulis(PaketUjian $paket, Pengguna $guru, array $isian, ?string $gambar = null, bool $rapikan = true): Soal
     {
         // Cerita milik paket lain tidak boleh dipakai, kalau tidak soal di paket
         // ini akan menampilkan cerita dari paket yang belum tentu dibuka.
@@ -74,7 +78,7 @@ class SoalDalamPaket
             throw ValidationException::withMessages(['stimulus_id' => 'Cerita itu bukan milik paket ini.']);
         }
 
-        return DB::transaction(function () use ($paket, $guru, $isian, $gambar) {
+        return DB::transaction(function () use ($paket, $guru, $isian, $gambar, $rapikan) {
             $soal = PenulisSoal::tulis(new Soal([
                 'sekolah_id' => $paket->sekolah_id,
                 'pembuat_id' => $guru->id,
@@ -95,7 +99,9 @@ class SoalDalamPaket
             ]);
 
             // Soal cerita baru pindah ke akhir bloknya, bukan di akhir paket.
-            UrutanSoal::rapikan($paket);
+            if ($rapikan) {
+                UrutanSoal::rapikan($paket);
+            }
 
             return $soal;
         });
@@ -121,6 +127,18 @@ class SoalDalamPaket
 
             $paket->soal()->updateExistingPivot($soal->id, ['bobot' => $soal->bobot]);
         });
+    }
+
+    // Hanya mungkin di data dari sebelum 29 September 2026, waktu bank soal
+    // masih memakai satu baris soal bersama.
+    public static function adaYangDipakaiPaketLain(array $idSoal): bool
+    {
+        return DB::table('paket_soal')
+            ->select('soal_id')
+            ->whereIn('soal_id', $idSoal)
+            ->groupBy('soal_id')
+            ->havingRaw('count(*) > 1')
+            ->exists();
     }
 
     // Soal dihubungkan ke cerita sesudah ditulis, keputusan pemilik produk 16
@@ -153,6 +171,12 @@ class SoalDalamPaket
 
             if ($id !== [] && $boleh !== count($id)) {
                 $satu->errors()->add('soal', 'Ada soal yang tidak bisa dipilih. Muat ulang halaman ini lalu pilih lagi.');
+            }
+
+            // Cerita ditulis di baris soal, jadi soal yang dipakai paket lain
+            // ikut berganti cerita di paket itu. Sama dengan ubahSoal.
+            if ($id !== [] && self::adaYangDipakaiPaketLain($id)) {
+                $satu->errors()->add('soal', 'Ada soal yang dipakai paket lain. Keluarkan lalu tulis ulang.');
             }
         });
 
@@ -225,8 +249,10 @@ class SoalDalamPaket
                     'pilihan' => $pilihan->pluck('teks')->all(),
                     'kunci' => $pilihan->filter->benar->keys()->all(),
                     'tetap' => $pilihan->filter->tetap->keys()->all(),
-                ], $soal->gambar);
+                ], $soal->gambar, rapikan: false);
             }
+
+            UrutanSoal::rapikan($tujuan);
 
             return $sumber->count();
         });

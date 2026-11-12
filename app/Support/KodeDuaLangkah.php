@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use Illuminate\Support\Facades\DB;
+
 // Kode 6 angka dari Google Authenticator untuk superadmin, keputusan pemilik
 // produk 13 Oktober 2026. Ditulis sendiri mengikuti RFC 6238 (TOTP dengan
 // HMAC-SHA1, langkah 30 detik), karena pustakanya hanya membungkus 40 baris
@@ -52,6 +54,27 @@ class KodeDuaLangkah
     // Yang disimpan hanya sidik ini. Dikunci APP_KEY seperti rahasianya,
     // jadi salinan database yang bocor saja tidak cukup untuk menebaknya.
     // Tanda hubung, spasi, dan huruf besar diabaikan.
+    // Tanda di sesi bahwa sesi itu sendiri sudah lulus kode untuk rahasia
+    // yang sedang berlaku. Dipakai WajibDuaLangkah.
+    public static function sidikSesi(string $rahasia): string
+    {
+        return hash_hmac('sha256', 'sesi|'.$rahasia, config('app.key'));
+    }
+
+    // Sesi lain akun itu, misalnya browser di HP yang hilang. Hanya sesi di
+    // database yang bisa dicabut dari sini.
+    public static function hapusSesiLain(int $penggunaId, ?string $kecuali = null): void
+    {
+        if (config('session.driver') !== 'database') {
+            return;
+        }
+
+        DB::table(config('session.table', 'sessions'))
+            ->where('user_id', $penggunaId)
+            ->when($kecuali, fn ($isi) => $isi->where('id', '!=', $kecuali))
+            ->delete();
+    }
+
     public static function sidikCadangan(string $kode): string
     {
         return hash_hmac('sha256', strtolower(preg_replace('/[\s-]+/', '', $kode)), config('app.key'));

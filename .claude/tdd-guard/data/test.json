@@ -31,6 +31,36 @@
             ]
         },
         {
+            "moduleId": "tests/Unit/NilaiRaporTest.php",
+            "tests": [
+                {
+                    "name": "test_harian_dibagi_jumlah_kolom",
+                    "fullName": "Tests\\Unit\\NilaiRaporTest::test_harian_dibagi_jumlah_kolom",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_nilai_akhir",
+                    "fullName": "Tests\\Unit\\NilaiRaporTest::test_nilai_akhir",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_kalimat_capaian",
+                    "fullName": "Tests\\Unit\\NilaiRaporTest::test_kalimat_capaian",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_angka_pengganti_uts_menang",
+                    "fullName": "Tests\\Unit\\NilaiRaporTest::test_angka_pengganti_uts_menang",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_kolom_ulangan_harian",
+                    "fullName": "Tests\\Unit\\NilaiRaporTest::test_kolom_ulangan_harian",
+                    "state": "passed"
+                }
+            ]
+        },
+        {
             "moduleId": "tests/Unit/TeksRumusTest.php",
             "tests": [
                 {
@@ -279,6 +309,16 @@
                     "state": "passed"
                 },
                 {
+                    "name": "test_jawaban_baru_sesudah_dikumpulkan_pengawas_ditolak",
+                    "fullName": "Tests\\Feature\\Api\\KumpulkanOlehPengawasTest::test_jawaban_baru_sesudah_dikumpulkan_pengawas_ditolak",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_kiriman_ulang_jawaban_yang_sudah_tersimpan_tetap_diterima",
+                    "fullName": "Tests\\Feature\\Api\\KumpulkanOlehPengawasTest::test_kiriman_ulang_jawaban_yang_sudah_tersimpan_tetap_diterima",
+                    "state": "passed"
+                },
+                {
                     "name": "test_menekan_dua_kali_tidak_mengubah_apapun",
                     "fullName": "Tests\\Feature\\Api\\KumpulkanOlehPengawasTest::test_menekan_dua_kali_tidak_mengubah_apapun",
                     "state": "passed"
@@ -356,6 +396,11 @@
                 {
                     "name": "test_mulai_menerbitkan_token_sesi_dan_mengirim_paket",
                     "fullName": "Tests\\Feature\\Api\\MulaiUjianTest::test_mulai_menerbitkan_token_sesi_dan_mengirim_paket",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_mulai_membaca_peserta_terkunci_dan_menulis_di_dalam_kunci",
+                    "fullName": "Tests\\Feature\\Api\\MulaiUjianTest::test_mulai_membaca_peserta_terkunci_dan_menulis_di_dalam_kunci",
                     "state": "passed"
                 },
                 {
@@ -1061,6 +1106,26 @@
             ]
         },
         {
+            "moduleId": "tests/Feature/BatasBarisImporTest.php",
+            "tests": [
+                {
+                    "name": "test_impor_siswa_menolak_berkas_terlalu_panjang",
+                    "fullName": "Tests\\Feature\\BatasBarisImporTest::test_impor_siswa_menolak_berkas_terlalu_panjang",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_impor_guru_menolak_berkas_terlalu_panjang",
+                    "fullName": "Tests\\Feature\\BatasBarisImporTest::test_impor_guru_menolak_berkas_terlalu_panjang",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_template_soal_menolak_berkas_terlalu_panjang",
+                    "fullName": "Tests\\Feature\\BatasBarisImporTest::test_template_soal_menolak_berkas_terlalu_panjang",
+                    "state": "passed"
+                }
+            ]
+        },
+        {
             "moduleId": "tests/Feature/BerandaTest.php",
             "tests": [
                 {
@@ -1339,6 +1404,11 @@
                     "state": "passed"
                 },
                 {
+                    "name": "test_perbaiki_kunci_ditolak_untuk_paket_diajukan",
+                    "fullName": "Tests\\Feature\\Guru\\AnalisisButirTest::test_perbaiki_kunci_ditolak_untuk_paket_diajukan",
+                    "state": "passed"
+                },
+                {
                     "name": "test_perbaiki_kunci_pilihan_ganda_biasa_hanya_satu",
                     "fullName": "Tests\\Feature\\Guru\\AnalisisButirTest::test_perbaiki_kunci_pilihan_ganda_biasa_hanya_satu",
                     "state": "passed"
@@ -1431,6 +1501,106 @@
                 {
                     "name": "test_jumlah_query_tidak_ikut_naik_bersama_jumlah_paket_asal",
                     "fullName": "Tests\\Feature\\Guru\\BankSoalTest::test_jumlah_query_tidak_ikut_naik_bersama_jumlah_paket_asal",
+                    "state": "passed"
+                }
+            ]
+        },
+        {
+            "moduleId": "tests/Feature/Guru/BukuNilaiTest.php",
+            "tests": [
+                {
+                    "name": "test_ulangan_harian_jadi_kolom_harian_sendiri",
+                    "fullName": "Tests\\Feature\\Guru\\BukuNilaiTest::test_ulangan_harian_jadi_kolom_harian_sendiri",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_angka_pengganti_ulangan_menang_dan_uts_tidak_tertimpa",
+                    "fullName": "Tests\\Feature\\Guru\\BukuNilaiTest::test_angka_pengganti_ulangan_menang_dan_uts_tidak_tertimpa",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_kolom_ulangan_tidak_bisa_dihapus",
+                    "fullName": "Tests\\Feature\\Guru\\BukuNilaiTest::test_kolom_ulangan_tidak_bisa_dihapus",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_esai_ulangan_yang_belum_dikoreksi_menahan_kirim",
+                    "fullName": "Tests\\Feature\\Guru\\BukuNilaiTest::test_esai_ulangan_yang_belum_dikoreksi_menahan_kirim",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_buku_yang_terkunci_tidak_bertambah_kolom",
+                    "fullName": "Tests\\Feature\\Guru\\BukuNilaiTest::test_buku_yang_terkunci_tidak_bertambah_kolom",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_guru_mengambil_buku_dan_kolom_pertama_dibuat",
+                    "fullName": "Tests\\Feature\\Guru\\BukuNilaiTest::test_guru_mengambil_buku_dan_kolom_pertama_dibuat",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_buku_yang_sudah_dipegang_guru_lain_ditolak",
+                    "fullName": "Tests\\Feature\\Guru\\BukuNilaiTest::test_buku_yang_sudah_dipegang_guru_lain_ditolak",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_buku_yang_dilepas_bisa_diambil_lagi",
+                    "fullName": "Tests\\Feature\\Guru\\BukuNilaiTest::test_buku_yang_dilepas_bisa_diambil_lagi",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_mapel_jurusan_hanya_untuk_kelas_jurusannya",
+                    "fullName": "Tests\\Feature\\Guru\\BukuNilaiTest::test_mapel_jurusan_hanya_untuk_kelas_jurusannya",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_uts_dan_uas_terisi_dari_ujian",
+                    "fullName": "Tests\\Feature\\Guru\\BukuNilaiTest::test_uts_dan_uas_terisi_dari_ujian",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_nilai_yang_masih_menunggu_koreksi_esai_kosong",
+                    "fullName": "Tests\\Feature\\Guru\\BukuNilaiTest::test_nilai_yang_masih_menunggu_koreksi_esai_kosong",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_isi_nilai_harian_dan_angka_pengganti",
+                    "fullName": "Tests\\Feature\\Guru\\BukuNilaiTest::test_isi_nilai_harian_dan_angka_pengganti",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_siswa_kelas_lain_dan_kolom_terhapus_dilewati",
+                    "fullName": "Tests\\Feature\\Guru\\BukuNilaiTest::test_siswa_kelas_lain_dan_kolom_terhapus_dilewati",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_kolom_baru_ditambah_di_ujung",
+                    "fullName": "Tests\\Feature\\Guru\\BukuNilaiTest::test_kolom_baru_ditambah_di_ujung",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_bobot_harus_berjumlah_seratus",
+                    "fullName": "Tests\\Feature\\Guru\\BukuNilaiTest::test_bobot_harus_berjumlah_seratus",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_kirim_ditolak_sebelum_kalimat_capaian_ditulis",
+                    "fullName": "Tests\\Feature\\Guru\\BukuNilaiTest::test_kirim_ditolak_sebelum_kalimat_capaian_ditulis",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_kirim_membekukan_lalu_kirim_akhir_mengunci",
+                    "fullName": "Tests\\Feature\\Guru\\BukuNilaiTest::test_kirim_membekukan_lalu_kirim_akhir_mengunci",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_guru_lain_tidak_bisa_membuka_dan_wali_kelas_hanya_membaca",
+                    "fullName": "Tests\\Feature\\Guru\\BukuNilaiTest::test_guru_lain_tidak_bisa_membuka_dan_wali_kelas_hanya_membaca",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_menu_nilai_menampilkan_rapor_untuk_wali_kelas",
+                    "fullName": "Tests\\Feature\\Guru\\BukuNilaiTest::test_menu_nilai_menampilkan_rapor_untuk_wali_kelas",
                     "state": "passed"
                 }
             ]
@@ -1654,6 +1824,11 @@
                     "state": "passed"
                 },
                 {
+                    "name": "test_berkas_xls_ditolak",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_berkas_xls_ditolak",
+                    "state": "passed"
+                },
+                {
                     "name": "test_gambar_yang_ditempel_di_excel_jadi_gambar_soal",
                     "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_gambar_yang_ditempel_di_excel_jadi_gambar_soal",
                     "state": "passed"
@@ -1731,6 +1906,16 @@
                 {
                     "name": "test_pangkat_dan_indeks_berformat_di_sel_terbaca",
                     "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_pangkat_dan_indeks_berformat_di_sel_terbaca",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_menyimpan_impor_merapikan_urutan_sekali",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_menyimpan_impor_merapikan_urutan_sekali",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_impor_menolak_kiriman_di_atas_tiga_ratus_soal",
+                    "fullName": "Tests\\Feature\\Guru\\ImporSoalTest::test_impor_menolak_kiriman_di_atas_tiga_ratus_soal",
                     "state": "passed"
                 }
             ]
@@ -2161,6 +2346,71 @@
             ]
         },
         {
+            "moduleId": "tests/Feature/Guru/RaporTest.php",
+            "tests": [
+                {
+                    "name": "test_bukan_wali_kelas_ditolak",
+                    "fullName": "Tests\\Feature\\Guru\\RaporTest::test_bukan_wali_kelas_ditolak",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_mapel_yang_belum_dipegang_menahan_cetak",
+                    "fullName": "Tests\\Feature\\Guru\\RaporTest::test_mapel_yang_belum_dipegang_menahan_cetak",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_cetak_menunggu_semua_buku_terkirim",
+                    "fullName": "Tests\\Feature\\Guru\\RaporTest::test_cetak_menunggu_semua_buku_terkirim",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_isian_wali_kelas_tersimpan",
+                    "fullName": "Tests\\Feature\\Guru\\RaporTest::test_isian_wali_kelas_tersimpan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_butir_ekskul_tidak_bisa_menunjuk_kelas_lain",
+                    "fullName": "Tests\\Feature\\Guru\\RaporTest::test_butir_ekskul_tidak_bisa_menunjuk_kelas_lain",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_kenaikan_hanya_di_akhir_semester_genap",
+                    "fullName": "Tests\\Feature\\Guru\\RaporTest::test_kenaikan_hanya_di_akhir_semester_genap",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_kembalikan_membuka_buku_lagi",
+                    "fullName": "Tests\\Feature\\Guru\\RaporTest::test_kembalikan_membuka_buku_lagi",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_rapor_tercetak_lengkap",
+                    "fullName": "Tests\\Feature\\Guru\\RaporTest::test_rapor_tercetak_lengkap",
+                    "state": "passed"
+                }
+            ]
+        },
+        {
+            "moduleId": "tests/Feature/Guru/SoalBersamaTest.php",
+            "tests": [
+                {
+                    "name": "test_perbaiki_kunci_menolak_soal_yang_dipakai_paket_lain",
+                    "fullName": "Tests\\Feature\\Guru\\SoalBersamaTest::test_perbaiki_kunci_menolak_soal_yang_dipakai_paket_lain",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_atur_cerita_menolak_soal_yang_dipakai_paket_lain",
+                    "fullName": "Tests\\Feature\\Guru\\SoalBersamaTest::test_atur_cerita_menolak_soal_yang_dipakai_paket_lain",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_hapus_cerita_menolak_kalau_anggotanya_dipakai_paket_lain",
+                    "fullName": "Tests\\Feature\\Guru\\SoalBersamaTest::test_hapus_cerita_menolak_kalau_anggotanya_dipakai_paket_lain",
+                    "state": "passed"
+                }
+            ]
+        },
+        {
             "moduleId": "tests/Feature/Guru/SoalYatimTest.php",
             "tests": [
                 {
@@ -2196,6 +2446,86 @@
             ]
         },
         {
+            "moduleId": "tests/Feature/Guru/UlanganHarianTest.php",
+            "tests": [
+                {
+                    "name": "test_guru_membuat_ulangan_tanpa_ketentuan_operator",
+                    "fullName": "Tests\\Feature\\Guru\\UlanganHarianTest::test_guru_membuat_ulangan_tanpa_ketentuan_operator",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_ulangan_tidak_diajukan_ke_operator",
+                    "fullName": "Tests\\Feature\\Guru\\UlanganHarianTest::test_ulangan_tidak_diajukan_ke_operator",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_menjadwalkan_mengunci_paket_dan_guru_yang_menjaga",
+                    "fullName": "Tests\\Feature\\Guru\\UlanganHarianTest::test_menjadwalkan_mengunci_paket_dan_guru_yang_menjaga",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_siswa_kelas_lain_dilewati",
+                    "fullName": "Tests\\Feature\\Guru\\UlanganHarianTest::test_siswa_kelas_lain_dilewati",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_kelas_di_luar_tujuan_paket_ditolak",
+                    "fullName": "Tests\\Feature\\Guru\\UlanganHarianTest::test_kelas_di_luar_tujuan_paket_ditolak",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_paket_kosong_tidak_bisa_dijadwalkan",
+                    "fullName": "Tests\\Feature\\Guru\\UlanganHarianTest::test_paket_kosong_tidak_bisa_dijadwalkan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_kelas_dan_jam_yang_sama_ditolak",
+                    "fullName": "Tests\\Feature\\Guru\\UlanganHarianTest::test_kelas_dan_jam_yang_sama_ditolak",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_susulan_hanya_untuk_siswa_yang_belum_mengerjakan",
+                    "fullName": "Tests\\Feature\\Guru\\UlanganHarianTest::test_susulan_hanya_untuk_siswa_yang_belum_mengerjakan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_batalkan_jadwal_mengembalikan_paket_ke_draf",
+                    "fullName": "Tests\\Feature\\Guru\\UlanganHarianTest::test_batalkan_jadwal_mengembalikan_paket_ke_draf",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_jadwal_yang_tokennya_sudah_dibuka_tidak_bisa_dibatalkan",
+                    "fullName": "Tests\\Feature\\Guru\\UlanganHarianTest::test_jadwal_yang_tokennya_sudah_dibuka_tidak_bisa_dibatalkan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_jadwal_paket_lain_tidak_bisa_dibatalkan_lewat_paket_ini",
+                    "fullName": "Tests\\Feature\\Guru\\UlanganHarianTest::test_jadwal_paket_lain_tidak_bisa_dibatalkan_lewat_paket_ini",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_jalur_jadwal_hanya_untuk_ulangan_harian",
+                    "fullName": "Tests\\Feature\\Guru\\UlanganHarianTest::test_jalur_jadwal_hanya_untuk_ulangan_harian",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_halaman_jadwal_tidak_membawa_soal_dan_tidak_tercatat",
+                    "fullName": "Tests\\Feature\\Guru\\UlanganHarianTest::test_halaman_jadwal_tidak_membawa_soal_dan_tidak_tercatat",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_guru_mengatur_sendiri_siswa_boleh_melihat_nilai",
+                    "fullName": "Tests\\Feature\\Guru\\UlanganHarianTest::test_guru_mengatur_sendiri_siswa_boleh_melihat_nilai",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_guru_membuka_token_lalu_siswa_mulai",
+                    "fullName": "Tests\\Feature\\Guru\\UlanganHarianTest::test_guru_membuka_token_lalu_siswa_mulai",
+                    "state": "passed"
+                }
+            ]
+        },
+        {
             "moduleId": "tests/Feature/HakPeranTest.php",
             "tests": [
                 {
@@ -2221,6 +2551,16 @@
                 {
                     "name": "test_halaman_depan_mengantar_ke_beranda_sesuai_peran",
                     "fullName": "Tests\\Feature\\HakPeranTest::test_halaman_depan_mengantar_ke_beranda_sesuai_peran",
+                    "state": "passed"
+                }
+            ]
+        },
+        {
+            "moduleId": "tests/Feature/HalamanUpTest.php",
+            "tests": [
+                {
+                    "name": "test_up_membalas_teks_tanpa_skrip_luar_dan_tanpa_sesi",
+                    "fullName": "Tests\\Feature\\HalamanUpTest::test_up_membalas_teks_tanpa_skrip_luar_dan_tanpa_sesi",
                     "state": "passed"
                 }
             ]
@@ -2321,6 +2661,36 @@
             ]
         },
         {
+            "moduleId": "tests/Feature/JedaMasukTest.php",
+            "tests": [
+                {
+                    "name": "test_teman_satu_wifi_tidak_bisa_menahan_perangkat_pemilik_akun",
+                    "fullName": "Tests\\Feature\\JedaMasukTest::test_teman_satu_wifi_tidak_bisa_menahan_perangkat_pemilik_akun",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_kuki_akun_sendiri_tidak_melewati_jeda_akun_lain",
+                    "fullName": "Tests\\Feature\\JedaMasukTest::test_kuki_akun_sendiri_tidak_melewati_jeda_akun_lain",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_banjir_gagal_dari_satu_ip_ditolak_tanpa_mencocokkan_kata_sandi",
+                    "fullName": "Tests\\Feature\\JedaMasukTest::test_banjir_gagal_dari_satu_ip_ditolak_tanpa_mencocokkan_kata_sandi",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_batas_gagal_per_ip_tidak_menyentuh_ip_lain",
+                    "fullName": "Tests\\Feature\\JedaMasukTest::test_batas_gagal_per_ip_tidak_menyentuh_ip_lain",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_baris_cache_kedaluwarsa_disapu",
+                    "fullName": "Tests\\Feature\\JedaMasukTest::test_baris_cache_kedaluwarsa_disapu",
+                    "state": "passed"
+                }
+            ]
+        },
+        {
             "moduleId": "tests/Feature/KataSandiKartuTest.php",
             "tests": [
                 {
@@ -2389,6 +2759,11 @@
                     "state": "passed"
                 },
                 {
+                    "name": "test_permintaan_serentak_hanya_satu_yang_mencocokkan_kata_sandi",
+                    "fullName": "Tests\\Feature\\MasukTest::test_permintaan_serentak_hanya_satu_yang_mencocokkan_kata_sandi",
+                    "state": "passed"
+                },
+                {
                     "name": "test_waktu_masuk_terakhir_dicatat",
                     "fullName": "Tests\\Feature\\MasukTest::test_waktu_masuk_terakhir_dicatat",
                     "state": "passed"
@@ -2411,6 +2786,16 @@
                 {
                     "name": "test_keluar_mengakhiri_sesi_dan_kembali_ke_halaman_masuk",
                     "fullName": "Tests\\Feature\\MasukTest::test_keluar_mengakhiri_sesi_dan_kembali_ke_halaman_masuk",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_keluar_menghapus_riwayat_halaman_di_browser",
+                    "fullName": "Tests\\Feature\\MasukTest::test_keluar_menghapus_riwayat_halaman_di_browser",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_riwayat_halaman_dienkripsi_hanya_lewat_https",
+                    "fullName": "Tests\\Feature\\MasukTest::test_riwayat_halaman_dienkripsi_hanya_lewat_https",
                     "state": "passed"
                 }
             ]
@@ -2534,6 +2919,21 @@
                     "state": "passed"
                 },
                 {
+                    "name": "test_kabar_palsu_tidak_menulis_isian_utuh_ke_log",
+                    "fullName": "Tests\\Feature\\Operator\\BayarLanggananTest::test_kabar_palsu_tidak_menulis_isian_utuh_ke_log",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_kabar_yang_terlalu_besar_ditolak_tanpa_dicatat",
+                    "fullName": "Tests\\Feature\\Operator\\BayarLanggananTest::test_kabar_yang_terlalu_besar_ditolak_tanpa_dicatat",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_kabar_dibatasi_per_menit",
+                    "fullName": "Tests\\Feature\\Operator\\BayarLanggananTest::test_kabar_dibatasi_per_menit",
+                    "state": "passed"
+                },
+                {
                     "name": "test_paket_yang_tidak_ditawarkan_tetap_bisa_dibayar_sekolah_lamanya",
                     "fullName": "Tests\\Feature\\Operator\\BayarLanggananTest::test_paket_yang_tidak_ditawarkan_tetap_bisa_dibayar_sekolah_lamanya",
                     "state": "passed"
@@ -2632,6 +3032,11 @@
                     "name": "test_simpan_memeriksa_ulang_kiriman_dari_layar",
                     "fullName": "Tests\\Feature\\Operator\\ImporGuruTest::test_simpan_memeriksa_ulang_kiriman_dari_layar",
                     "state": "passed"
+                },
+                {
+                    "name": "test_simpan_menolak_lebih_dari_lima_ratus_guru",
+                    "fullName": "Tests\\Feature\\Operator\\ImporGuruTest::test_simpan_menolak_lebih_dari_lima_ratus_guru",
+                    "state": "passed"
                 }
             ]
         },
@@ -2707,6 +3112,11 @@
                     "name": "test_simpan_menolak_kiriman_yang_masih_salah",
                     "fullName": "Tests\\Feature\\Operator\\ImporSiswaTest::test_simpan_menolak_kiriman_yang_masih_salah",
                     "state": "passed"
+                },
+                {
+                    "name": "test_simpan_menolak_lebih_dari_tiga_ribu_siswa",
+                    "fullName": "Tests\\Feature\\Operator\\ImporSiswaTest::test_simpan_menolak_lebih_dari_tiga_ribu_siswa",
+                    "state": "passed"
                 }
             ]
         },
@@ -2739,6 +3149,11 @@
                     "state": "passed"
                 },
                 {
+                    "name": "test_wali_kelas_hanya_guru_sekolah_ini",
+                    "fullName": "Tests\\Feature\\Operator\\MapelKelasTest::test_wali_kelas_hanya_guru_sekolah_ini",
+                    "state": "passed"
+                },
+                {
                     "name": "test_kelas_tidak_bisa_dibuat_sebelum_ada_tahun_ajaran_yang_dipakai",
                     "fullName": "Tests\\Feature\\Operator\\MapelKelasTest::test_kelas_tidak_bisa_dibuat_sebelum_ada_tahun_ajaran_yang_dipakai",
                     "state": "passed"
@@ -2751,6 +3166,21 @@
                 {
                     "name": "test_kelas_yang_masih_ada_siswanya_tidak_bisa_dihapus",
                     "fullName": "Tests\\Feature\\Operator\\MapelKelasTest::test_kelas_yang_masih_ada_siswanya_tidak_bisa_dihapus",
+                    "state": "passed"
+                }
+            ]
+        },
+        {
+            "moduleId": "tests/Feature/Operator/PapanRaporTest.php",
+            "tests": [
+                {
+                    "name": "test_papan_menampilkan_kemajuan_tiap_kelas",
+                    "fullName": "Tests\\Feature\\Operator\\PapanRaporTest::test_papan_menampilkan_kemajuan_tiap_kelas",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_lepaskan_mengosongkan_pemegang",
+                    "fullName": "Tests\\Feature\\Operator\\PapanRaporTest::test_lepaskan_mengosongkan_pemegang",
                     "state": "passed"
                 }
             ]
@@ -3244,8 +3674,13 @@
                     "state": "passed"
                 },
                 {
-                    "name": "test_tanpa_nama_aplikasi_judulnya_nama_sekolah",
-                    "fullName": "Tests\\Feature\\Operator\\TampilanTest::test_tanpa_nama_aplikasi_judulnya_nama_sekolah",
+                    "name": "test_tanpa_nama_aplikasi_judulnya_nama_aplikasi_pengelola",
+                    "fullName": "Tests\\Feature\\Operator\\TampilanTest::test_tanpa_nama_aplikasi_judulnya_nama_aplikasi_pengelola",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_nama_aplikasi_dari_superadmin_sampai_ke_sekolah_yang_belum_mengisi",
+                    "fullName": "Tests\\Feature\\Operator\\TampilanTest::test_nama_aplikasi_dari_superadmin_sampai_ke_sekolah_yang_belum_mengisi",
                     "state": "passed"
                 },
                 {
@@ -3336,6 +3771,46 @@
             ]
         },
         {
+            "moduleId": "tests/Feature/Operator/UlanganHarianOperatorTest.php",
+            "tests": [
+                {
+                    "name": "test_paket_ulangan_tidak_tampil_di_paket_ujian_dan_beranda",
+                    "fullName": "Tests\\Feature\\Operator\\UlanganHarianOperatorTest::test_paket_ulangan_tidak_tampil_di_paket_ujian_dan_beranda",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_alamat_paket_ulangan_milik_operator_ditolak",
+                    "fullName": "Tests\\Feature\\Operator\\UlanganHarianOperatorTest::test_alamat_paket_ulangan_milik_operator_ditolak",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_ruang_ulangan_tidak_tampil_di_jadwal_ujian_dan_tidak_bisa_diubah",
+                    "fullName": "Tests\\Feature\\Operator\\UlanganHarianOperatorTest::test_ruang_ulangan_tidak_tampil_di_jadwal_ujian_dan_tidak_bisa_diubah",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_link_pengawas_tidak_dibuat_untuk_ruang_ulangan",
+                    "fullName": "Tests\\Feature\\Operator\\UlanganHarianOperatorTest::test_link_pengawas_tidak_dibuat_untuk_ruang_ulangan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_paket_uts_tidak_bisa_menumpang_ke_ruang_ulangan",
+                    "fullName": "Tests\\Feature\\Operator\\UlanganHarianOperatorTest::test_paket_uts_tidak_bisa_menumpang_ke_ruang_ulangan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_operator_tidak_bisa_menjadwalkan_paket_ulangan",
+                    "fullName": "Tests\\Feature\\Operator\\UlanganHarianOperatorTest::test_operator_tidak_bisa_menjadwalkan_paket_ulangan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_ruang_ulangan_tetap_tampil_di_pengawasan_operator",
+                    "fullName": "Tests\\Feature\\Operator\\UlanganHarianOperatorTest::test_ruang_ulangan_tetap_tampil_di_pengawasan_operator",
+                    "state": "passed"
+                }
+            ]
+        },
+        {
             "moduleId": "tests/Feature/Operator/UnduhDataTest.php",
             "tests": [
                 {
@@ -3374,6 +3849,11 @@
                     "state": "passed"
                 },
                 {
+                    "name": "test_catatan_percobaan_menyimpan_asal_permintaan",
+                    "fullName": "Tests\\Feature\\PaketTerkunciTest::test_catatan_percobaan_menyimpan_asal_permintaan",
+                    "state": "passed"
+                },
+                {
                     "name": "test_panitia_pun_tidak_bisa_membacanya_setelah_dikunci",
                     "fullName": "Tests\\Feature\\PaketTerkunciTest::test_panitia_pun_tidak_bisa_membacanya_setelah_dikunci",
                     "state": "passed"
@@ -3386,6 +3866,11 @@
                 {
                     "name": "test_segel_terbuka_sendiri_begitu_ujiannya_mulai",
                     "fullName": "Tests\\Feature\\PaketTerkunciTest::test_segel_terbuka_sendiri_begitu_ujiannya_mulai",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_jadwal_lampau_yang_tidak_pernah_dibuka_tidak_membuka_segel",
+                    "fullName": "Tests\\Feature\\PaketTerkunciTest::test_jadwal_lampau_yang_tidak_pernah_dibuka_tidak_membuka_segel",
                     "state": "passed"
                 },
                 {
@@ -3859,6 +4344,11 @@
                     "state": "passed"
                 },
                 {
+                    "name": "test_menyimpan_keterangan_tidak_menyalakan_sekolah_arsip",
+                    "fullName": "Tests\\Feature\\Superadmin\\ArsipTest::test_menyimpan_keterangan_tidak_menyalakan_sekolah_arsip",
+                    "state": "passed"
+                },
+                {
                     "name": "test_operator_yang_sedang_masuk_dikeluarkan_saat_sekolahnya_diarsipkan",
                     "fullName": "Tests\\Feature\\Superadmin\\ArsipTest::test_operator_yang_sedang_masuk_dikeluarkan_saat_sekolahnya_diarsipkan",
                     "state": "passed"
@@ -3959,6 +4449,21 @@
                     "state": "passed"
                 },
                 {
+                    "name": "test_sesi_kata_sandi_saja_tidak_naik_sesudah_kode_dinyalakan",
+                    "fullName": "Tests\\Feature\\Superadmin\\DuaLangkahTest::test_sesi_kata_sandi_saja_tidak_naik_sesudah_kode_dinyalakan",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_menyalakan_ditolak_kalau_kode_sudah_ada",
+                    "fullName": "Tests\\Feature\\Superadmin\\DuaLangkahTest::test_menyalakan_ditolak_kalau_kode_sudah_ada",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_sesi_lama_keluar_sesudah_kode_dimatikan",
+                    "fullName": "Tests\\Feature\\Superadmin\\DuaLangkahTest::test_sesi_lama_keluar_sesudah_kode_dimatikan",
+                    "state": "passed"
+                },
+                {
                     "name": "test_perintah_server_ikut_membuang_kode_cadangan",
                     "fullName": "Tests\\Feature\\Superadmin\\DuaLangkahTest::test_perintah_server_ikut_membuang_kode_cadangan",
                     "state": "passed"
@@ -3981,6 +4486,11 @@
                 {
                     "name": "test_tidak_ada_baris_sisa",
                     "fullName": "Tests\\Feature\\Superadmin\\HapusSekolahTest::test_tidak_ada_baris_sisa",
+                    "state": "passed"
+                },
+                {
+                    "name": "test_buku_nilai_dan_rapor_ikut_terhapus",
+                    "fullName": "Tests\\Feature\\Superadmin\\HapusSekolahTest::test_buku_nilai_dan_rapor_ikut_terhapus",
                     "state": "passed"
                 },
                 {

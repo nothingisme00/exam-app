@@ -52,6 +52,18 @@ class PaketTerkunciTest extends TestCase
         ]);
     }
 
+    // Tautan dari situs lain tetap membawa kuki Lax, jadi seseorang bisa
+    // membuat catatan percobaan atas nama guru. Asal permintaan ikut dicatat
+    // supaya kunjungan dari dalam aplikasi bisa dibedakan. Audit November 2026.
+    public function test_catatan_percobaan_menyimpan_asal_permintaan(): void
+    {
+        $this->actingAs($this->guru)
+            ->withHeader('Sec-Fetch-Site', 'cross-site')
+            ->get('/guru/paket/'.$this->paket->id);
+
+        $this->assertSame('cross-site', LogAudit::where('aksi', 'lihat_paket_terkunci')->value('rincian')['asal'] ?? null);
+    }
+
     public function test_panitia_pun_tidak_bisa_membacanya_setelah_dikunci(): void
     {
         $this->actingAs($this->panitia)->get('/operator/paket/'.$this->paket->id)->assertInertia(
@@ -84,6 +96,27 @@ class PaketTerkunciTest extends TestCase
         );
 
         $this->assertSame(0, LogAudit::count());
+    }
+
+    // Jadwal bertanggal lampau dulu membuka segel walaupun ruangnya tidak
+    // pernah dibuka. Operator bisa membaca soal tanpa tercatat lalu menghapus
+    // jadwalnya supaya tersegel lagi. Audit November 2026.
+    public function test_jadwal_lampau_yang_tidak_pernah_dibuka_tidak_membuka_segel(): void
+    {
+        $bayangan = $this->sesi->replicate()->fill([
+            'ruangan' => 'Ruang Bayangan',
+            'jadwal_mulai' => now()->subDay(),
+            'jadwal_selesai' => now()->subDay()->addHour(),
+        ]);
+        $bayangan->forceFill(['status' => 'terjadwal', 'token' => null, 'token_dibuka_pada' => null])->save();
+        $bayangan->peserta()->create([
+            'siswa_id' => $this->buatAkun(Peran::Siswa, 'siswalain1')->id,
+            'paket_id' => $this->paket->id,
+        ]);
+
+        $this->actingAs($this->panitia)->get('/operator/paket/'.$this->paket->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('isiTersegel', true)->has('soal', 0)
+        );
     }
 
     public function test_paket_terkunci_tanpa_jadwal_tetap_tersegel(): void

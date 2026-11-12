@@ -70,6 +70,40 @@ class KumpulkanOlehPengawasTest extends TestCase
         $this->assertSame($this->guru->id, $this->peserta->fresh()->dikumpulkan_oleh_id);
     }
 
+    // Kalau dibalas berhasil, HP menghapus jawaban yang belum pernah sampai ke
+    // server. Penolakan membuat HP menyimpannya dan menyuruh memanggil
+    // pengawas, lalu Buka kembali mengirimnya.
+    public function test_jawaban_baru_sesudah_dikumpulkan_pengawas_ditolak(): void
+    {
+        $token = $this->mulaiUjian()['token_sesi'];
+        $this->kumpulkanOleh($this->guru)->assertOk();
+
+        $soal = $this->soalPaket[1];
+        $this->kirimSinkron($token, [[
+            'soal_id' => $soal->id,
+            'pilihan_ids' => [$this->pilihanBenar($soal)],
+            'ragu' => false,
+            'versi_lokal' => 1,
+        ]], 'kumpulkan')->assertStatus(422)->assertJson(['kode' => 'sudah_dikumpulkan']);
+
+        $this->assertSame(0, $this->peserta->jawaban()->count());
+    }
+
+    public function test_kiriman_ulang_jawaban_yang_sudah_tersimpan_tetap_diterima(): void
+    {
+        $token = $this->mulaiUjian()['token_sesi'];
+        $soal = $this->soalPaket[0];
+        $jawaban = [[
+            'soal_id' => $soal->id,
+            'pilihan_ids' => [$this->pilihanBenar($soal)],
+            'ragu' => false,
+            'versi_lokal' => 2,
+        ]];
+
+        $this->kirimSinkron($token, $jawaban, 'kumpulkan')->assertOk();
+        $this->kirimSinkron($token, $jawaban, 'kumpulkan')->assertOk()->assertJsonPath('status', 'dikumpulkan');
+    }
+
     public function test_menekan_dua_kali_tidak_mengubah_apapun(): void
     {
         $this->mulaiUjian();

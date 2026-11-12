@@ -79,8 +79,9 @@ class ImporSiswaController extends Controller
         }
 
         $request->validate(
-            ['siswa' => ['required', 'array', 'min:1'], 'siswa.*' => ['array']],
-            ['siswa.required' => 'Tidak ada siswa yang bisa disimpan.'],
+            // Batasnya karena menyimpan memakai set_time_limit(0).
+            ['siswa' => ['required', 'array', 'min:1', 'max:3000'], 'siswa.*' => ['array']],
+            ['siswa.required' => 'Tidak ada siswa yang bisa disimpan.', 'siswa.max' => 'Paling banyak 3000 siswa sekali simpan. Bagi berkasnya lalu unggah lagi.'],
         );
 
         $sekolahId = $request->user()->sekolah_id;

@@ -3,8 +3,10 @@
 namespace App\Support;
 
 use App\Models\BukuNilai;
+use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\PesertaUjian;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -22,6 +24,19 @@ final class NilaiRapor
     public static function harian(array $nilai, int $jumlahKolom): ?float
     {
         return $jumlahKolom === 0 ? null : array_sum($nilai) / $jumlahKolom;
+    }
+
+    // Nilai tiap kolom harian satu siswa. Kolom ulangan harian memakai angka
+    // pengganti guru, kalau kosong angka dari ulangannya. Penjumlahan larik,
+    // bukan array_merge, karena array_merge menomori ulang kunci angka.
+    public static function nilaiHarian(array $baris): array
+    {
+        $ulangan = array_filter(
+            array_map(fn (array $satu) => $satu['aplikasi'], $baris['ulangan'] ?? []),
+            fn ($nilai) => $nilai !== null,
+        );
+
+        return $baris['harian'] + $ulangan;
     }
 
     // Rata rata berbobot dari bagian yang terisi. Bagian yang kosong tidak
@@ -86,20 +101,24 @@ final class NilaiRapor
         $harian = DB::table('nilai_harian')->whereIn('kolom_id', $kolom)->get()->groupBy('siswa_id');
         $tulisan = DB::table('nilai_buku')->where('buku_nilai_id', $buku->id)->get()->keyBy('siswa_id');
         $ujian = self::nilaiUjian($buku);
+        $ulangan = self::nilaiUlangan($buku);
 
         return $buku->kelas->siswa()
             ->orderByRaw('anggota_kelas.nomor_absen nulls last')
             ->orderBy('nama')
             ->get(['pengguna.id', 'nama'])
-            ->map(function (Pengguna $siswa) use ($harian, $tulisan, $ujian) {
+            ->map(function (Pengguna $siswa) use ($harian, $tulisan, $ujian, $ulangan) {
                 $milik = $tulisan->get($siswa->id);
 
                 return [
                     'siswa_id' => $siswa->id,
                     'nama' => $siswa->nama,
                     'nomor_absen' => $siswa->pivot->nomor_absen,
+                    // Untuk kolom ulangan harian, angka di sini adalah angka
+                    // pengganti guru. Angka dari ulangannya ada di 'ulangan'.
                     'harian' => ($harian->get($siswa->id) ?? collect())
                         ->mapWithKeys(fn ($satu) => [$satu->kolom_id => (int) $satu->nilai])->all(),
+                    'ulangan' => $ulangan[$siswa->id] ?? [],
                     'uts' => [...($ujian[$siswa->id]['UTS'] ?? ['aplikasi' => null, 'menunggu' => false]), 'ganti' => self::angka($milik?->uts_ganti)],
                     'uas' => [...($ujian[$siswa->id]['UAS'] ?? ['aplikasi' => null, 'menunggu' => false]), 'ganti' => self::angka($milik?->uas_ganti)],
                     'deskripsi' => $milik?->deskripsi,
@@ -112,7 +131,7 @@ final class NilaiRapor
     public static function hitung(array $aturan, array $baris, int $jumlahKolom, string $jenis): array
     {
         $nilai = self::akhir($aturan['bobot'], [
-            'harian' => self::harian(array_values($baris['harian']), $jumlahKolom),
+            'harian' => self::harian(array_values(self::nilaiHarian($baris)), $jumlahKolom),
             'uts' => $baris['uts']['ganti'] ?? $baris['uts']['aplikasi'],
             'uas' => $baris['uas']['ganti'] ?? $baris['uas']['aplikasi'],
         ], $jenis);
@@ -160,7 +179,68 @@ final class NilaiRapor
             return 'Tulis ketiga kalimat capaian dulu.';
         }
 
-        return null;
+        // Berbeda dengan UTS yang bagiannya dilewati selama menunggu, nilai
+        // ulangan yang belum dikoreksi akan terhitung nol.
+        $menunggu = DB::table('kolom_nilai as k')
+            ->join('peserta_ujian as pu', 'pu.paket_id', '=', 'k.paket_id')
+            ->join('anggota_kelas as ak', fn ($gabung) => $gabung
+                ->on('ak.siswa_id', '=', 'pu.siswa_id')
+                ->where('ak.kelas_id', $buku->kelas_id))
+            ->where('k.buku_nilai_id', $buku->id)
+            ->where('pu.status', 'dikumpulkan')
+            ->whereNull('pu.nilai')
+            ->orderBy('k.urutan')
+            ->value('k.nama');
+
+        return $menunggu ? 'Koreksi esai '.$menunggu.' dulu.' : null;
+    }
+
+    // Satu kolom harian per ulangan harian, dibuat sendiri begitu ada siswa
+    // kelas ini yang mengumpulkan, keputusan pemilik produk 30 Oktober 2026.
+    // Dinamai dari tanggal ulangannya dan boleh diganti guru. Dipanggil
+    // sebelum buku dibaca dan sebelum dikirim. Buku yang sudah dikirim akhir
+    // semester tidak berubah lagi.
+    public static function siapkanKolomUlangan(BukuNilai $buku): void
+    {
+        if ($buku->terkunci()) {
+            return;
+        }
+
+        $baru = PesertaUjian::query()
+            ->join('paket_ujian as p', 'p.id', '=', 'peserta_ujian.paket_id')
+            ->join('sesi_ujian as s', 's.id', '=', 'peserta_ujian.sesi_id')
+            ->join('anggota_kelas as ak', fn ($gabung) => $gabung
+                ->on('ak.siswa_id', '=', 'peserta_ujian.siswa_id')
+                ->where('ak.kelas_id', $buku->kelas_id))
+            ->where('p.sekolah_id', $buku->sekolah_id)
+            ->where('p.tahun_ajaran_id', $buku->kelas->tahun_ajaran_id)
+            ->where('p.mapel_id', $buku->mapel_id)
+            ->where('p.jenis_ujian', PaketUjian::ULANGAN)
+            ->where('peserta_ujian.status', 'dikumpulkan')
+            ->whereNotExists(fn ($ada) => $ada->from('kolom_nilai')
+                ->whereColumn('kolom_nilai.paket_id', 'p.id')
+                ->where('kolom_nilai.buku_nilai_id', $buku->id))
+            ->groupBy('p.id')
+            ->selectRaw('p.id, min(s.jadwal_mulai) as mulai')
+            ->orderBy('mulai')
+            ->toBase()
+            ->get();
+
+        if ($baru->isEmpty()) {
+            return;
+        }
+
+        $urutan = (int) DB::table('kolom_nilai')->where('buku_nilai_id', $buku->id)->max('urutan');
+
+        // Dua kunjungan bersamaan tertahan indeks unik buku dan paket.
+        DB::table('kolom_nilai')->insertOrIgnore($baru->values()->map(fn ($satu, int $urut) => [
+            'buku_nilai_id' => $buku->id,
+            'paket_id' => $satu->id,
+            'nama' => 'UH '.Carbon::parse($satu->mulai)->translatedFormat('j M'),
+            'urutan' => $urutan + $urut + 1,
+        ])->all());
+
+        $buku->unsetRelation('kolom');
     }
 
     private static function angka(mixed $nilai): ?int
@@ -184,6 +264,8 @@ final class NilaiRapor
             ->where('p.sekolah_id', $buku->sekolah_id)
             ->where('p.tahun_ajaran_id', $buku->kelas->tahun_ajaran_id)
             ->where('p.mapel_id', $buku->mapel_id)
+            // Ulangan harian punya kolomnya sendiri, lihat nilaiUlangan.
+            ->whereIn('p.jenis_ujian', PaketUjian::JENIS_UJIAN)
             ->where('peserta_ujian.status', 'dikumpulkan')
             ->selectRaw('DISTINCT ON (peserta_ujian.siswa_id, p.jenis_ujian) peserta_ujian.siswa_id, p.jenis_ujian, peserta_ujian.nilai')
             ->orderBy('peserta_ujian.siswa_id')
@@ -193,6 +275,33 @@ final class NilaiRapor
             ->get()
             ->each(function ($satu) use (&$hasil) {
                 $hasil[$satu->siswa_id][$satu->jenis_ujian] = [
+                    'aplikasi' => $satu->nilai === null ? null : (float) $satu->nilai,
+                    'menunggu' => $satu->nilai === null,
+                ];
+            });
+
+        return $hasil;
+    }
+
+    // Nilai tiap kolom ulangan harian, dari pengumpulan terakhir tiap siswa.
+    // Bentuknya sama dengan UTS dan UAS, supaya layar memperlakukannya sama.
+    private static function nilaiUlangan(BukuNilai $buku): array
+    {
+        $hasil = [];
+
+        PesertaUjian::query()
+            ->join('kolom_nilai as k', fn ($gabung) => $gabung
+                ->on('k.paket_id', '=', 'peserta_ujian.paket_id')
+                ->where('k.buku_nilai_id', $buku->id))
+            ->where('peserta_ujian.status', 'dikumpulkan')
+            ->selectRaw('DISTINCT ON (peserta_ujian.siswa_id, k.id) peserta_ujian.siswa_id, k.id as kolom_id, peserta_ujian.nilai')
+            ->orderBy('peserta_ujian.siswa_id')
+            ->orderBy('k.id')
+            ->orderByDesc('peserta_ujian.dikumpulkan_pada')
+            ->toBase()
+            ->get()
+            ->each(function ($satu) use (&$hasil) {
+                $hasil[$satu->siswa_id][$satu->kolom_id] = [
                     'aplikasi' => $satu->nilai === null ? null : (float) $satu->nilai,
                     'menunggu' => $satu->nilai === null,
                 ];

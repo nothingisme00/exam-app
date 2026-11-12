@@ -9,7 +9,7 @@ import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { layarSm } from '../../layar.js'
 import {
-    bacaAntrean, buangTerkirim, harian, hitung, keNilai, saringAngka, simpanAntrean, tambahAntrean,
+    bacaAntrean, buangTerkirim, harian, hitung, keNilai, nilaiHarian, saringAngka, simpanAntrean, tambahAntrean,
 } from '../../nilai.js'
 import { sebutUjian } from '../../sebutan.js'
 import { tanya } from '../../tanya.js'
@@ -52,6 +52,16 @@ const pilihanKolom = computed(() => [
 ])
 const kolomAktif = ref(pilihanKolom.value[0].nilai)
 const kolomUjian = computed(() => kolomAktif.value === 'uts' || kolomAktif.value === 'uas')
+// Kolom ulangan harian terisi dari ulangannya seperti UTS, tetapi tetap kolom
+// harian yang namanya boleh diganti.
+const kolomUlangan = computed(() => props.kolom.some((satu) => satu.ulangan && String(satu.id) === kolomAktif.value))
+const dariUjian = computed(() => kolomUjian.value || kolomUlangan.value)
+
+function ujianAktif(satu) {
+    return kolomUjian.value
+        ? satu[kolomAktif.value]
+        : (satu.ulangan[kolomAktif.value] ?? { aplikasi: null, menunggu: false })
+}
 
 const antrean = ref(bacaAntrean(props.buku.id))
 const keadaan = ref('')
@@ -88,7 +98,7 @@ const barisEfektif = computed(() => props.baris.map((satu) => {
 
 const ringkasan = computed(() => barisEfektif.value.map((satu) => ({
     ...satu,
-    rataHarian: harian(Object.values(satu.harian), props.kolom.length),
+    rataHarian: harian(Object.values(nilaiHarian(satu)), props.kolom.length),
     ...hitung(props.buku, satu, props.kolom.length, 'akhir'),
 })))
 
@@ -181,7 +191,7 @@ function turun(urut) {
 }
 
 function keteranganUjian(satu) {
-    const ujian = satu[kolomAktif.value]
+    const ujian = ujianAktif(satu)
 
     if (ujian.menunggu) return 'Menunggu koreksi esai'
     if (ujian.aplikasi === null) return 'Belum ada nilai ujian'
@@ -363,7 +373,7 @@ function fokusPertama() {
                         </button>
                     </div>
                 </div>
-                <p v-if="kolomUjian" class="mt-2 text-base text-slate-600">
+                <p v-if="dariUjian" class="mt-2 text-base text-slate-600">
                     Terisi dari ujian. Ketik angka hanya untuk mengganti, misalnya hasil remedial.
                 </p>
             </div>
@@ -379,7 +389,7 @@ function fokusPertama() {
                             <span class="tabular-nums text-slate-400">{{ satu.nomor_absen ?? urut + 1 }}.</span>
                             {{ satu.nama }}
                         </span>
-                        <span v-if="kolomUjian" class="block text-sm text-slate-600">
+                        <span v-if="dariUjian" class="block text-sm text-slate-600">
                             {{ keteranganUjian(satu) }}<template v-if="nilaiTampil(satu, kolomAktif) !== null"> · diganti</template>
                         </span>
                     </label>
@@ -391,7 +401,7 @@ function fokusPertama() {
                         maxlength="3"
                         autocomplete="off"
                         class="isian min-h-11 w-20 shrink-0 px-2 py-1 text-center tabular-nums"
-                        :placeholder="kolomUjian && satu[kolomAktif].aplikasi !== null ? String(angka(satu[kolomAktif].aplikasi)) : ''"
+                        :placeholder="dariUjian && ujianAktif(satu).aplikasi !== null ? String(angka(ujianAktif(satu).aplikasi)) : ''"
                         :value="nilaiTampil(satu, kolomAktif) ?? ''"
                         @input="ketik(satu, $event)"
                         @keydown.enter.prevent="turun(urut)"
@@ -513,7 +523,9 @@ function fokusPertama() {
                 <Isian v-model="isianKolom.nama" label="Nama kolom" placeholder="Tugas 1" :kesalahan="isianKolom.errors.nama" />
             </form>
 
-            <div v-if="! popupKolom.baru" class="mt-4 border-t border-slate-200 pt-2">
+            <!-- Kolom ulangan harian dibuat lagi begitu buku dibuka, jadi
+                 tidak bisa dihapus. -->
+            <div v-if="! popupKolom.baru && ! popupKolom.ulangan" class="mt-4 border-t border-slate-200 pt-2">
                 <button type="button" class="tombol tombol-bahaya tombol-kecil" @click="hapusKolom">Hapus kolom</button>
             </div>
 

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\PaketUjian;
 use App\Models\Sekolah;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -17,6 +18,8 @@ class TampilanSekolah
     public const BAWAAN = [
         'warna' => 'biru',
         'logo' => null,
+        // Kosong berarti nama aplikasi dari Pengaturan superadmin, bukan nama
+        // sekolah, karena aplikasinya dipakai banyak sekolah.
         'nama_aplikasi' => '',
         'sebutan_uts' => 'UTS',
         'sebutan_uas' => 'UAS',
@@ -74,11 +77,11 @@ class TampilanSekolah
     public static function merek(?Sekolah $sekolah): array
     {
         $isi = self::isi($sekolah);
-        $nama = $sekolah ? $sekolah->nama : Pengaturan::ambil('nama_aplikasi');
+        $aplikasi = Pengaturan::ambil('nama_aplikasi');
 
         return [
-            'nama' => $nama,
-            'aplikasi' => $isi['nama_aplikasi'] ?: $nama,
+            'nama' => $sekolah ? $sekolah->nama : $aplikasi,
+            'aplikasi' => $isi['nama_aplikasi'] ?: $aplikasi,
             'warna' => $isi['warna'],
             'logo' => $isi['logo'] ? Storage::disk('public')->url($isi['logo']) : null,
         ];
@@ -133,11 +136,11 @@ class TampilanSekolah
 
     // Sekolah lain menyebut UTS dan UAS dengan nama lain, misalnya PTS dan
     // PAS. Yang tersimpan di database tetap UTS dan UAS, jadi yang berganti
-    // hanya tulisannya di layar.
+    // hanya tulisannya di layar. Ulangan harian tidak bisa diganti sekolah.
     public static function sebutan(?Sekolah $sekolah): array
     {
         $isi = self::isi($sekolah);
 
-        return ['UTS' => $isi['sebutan_uts'], 'UAS' => $isi['sebutan_uas']];
+        return ['UTS' => $isi['sebutan_uts'], 'UAS' => $isi['sebutan_uas'], PaketUjian::ULANGAN => 'Ulangan harian'];
     }
 }

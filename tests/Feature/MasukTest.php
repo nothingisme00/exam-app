@@ -3,8 +3,14 @@
 namespace Tests\Feature;
 
 use App\Enums\Peran;
+use App\Http\Controllers\LoginController;
+use Fiber;
+use Illuminate\Auth\Events\Attempting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\MembuatAkun;
 use Tests\TestCase;
@@ -149,6 +155,50 @@ class MasukTest extends TestCase
         $this->assertGuest();
     }
 
+    // Jeda dulu diperiksa lalu dicatat sesudah kata sandinya dicocokkan,
+    // tanpa memesan apapun di antaranya. Permintaan yang tiba bersamaan sama
+    // sama lolos, jadi satu IP bisa mencoba sekitar 30 kata sandi per menit.
+    // Fiber menahan permintaan pertama tepat sebelum kata sandinya dicocokkan,
+    // seperti proses PHP lain yang masih berjalan. Audit November 2026.
+    public function test_permintaan_serentak_hanya_satu_yang_mencocokkan_kata_sandi(): void
+    {
+        $this->buatAkun(Peran::Guru, 'hkrt48297');
+        $dicocokkan = 0;
+
+        Event::listen(Attempting::class, function (Attempting $percobaan) use (&$dicocokkan) {
+            if ($percobaan->credentials['sekolah_id'] !== null) {
+                $dicocokkan++;
+            }
+
+            if (Fiber::getCurrent() !== null && $dicocokkan === 1 && $percobaan->credentials['sekolah_id'] !== null) {
+                Fiber::suspend();
+            }
+        });
+
+        $kirim = function (): string {
+            try {
+                app(LoginController::class)->store(Request::create('/masuk', 'POST', [
+                    'identitas' => 'hkrt48297',
+                    'kata_sandi' => 'salahsekali1',
+                ], server: ['REMOTE_ADDR' => '203.0.113.7']));
+
+                return 'masuk';
+            } catch (ValidationException $salah) {
+                return $salah->errors()['identitas'][0];
+            }
+        };
+
+        $pertama = new Fiber($kirim);
+        $pertama->start();
+        $lainnya = array_map(fn () => $kirim(), range(1, 9));
+        $pertama->resume();
+
+        $this->assertSame(1, $dicocokkan, 'Hanya satu permintaan yang boleh mencocokkan kata sandi.');
+        foreach ($lainnya as $pesan) {
+            $this->assertStringStartsWith('Tunggu', $pesan);
+        }
+    }
+
     public function test_waktu_masuk_terakhir_dicatat(): void
     {
         $guru = $this->buatAkun(Peran::Guru, 'budi');
@@ -205,5 +255,27 @@ class MasukTest extends TestCase
         $this->actingAs($guru)->post('/keluar')->assertRedirect('/masuk');
 
         $this->assertGuest();
+    }
+
+    // PC lab dipakai bergantian. Tanpa ini tombol Kembali sesudah keluar
+    // menampilkan halaman orang sebelumnya dari riwayat browser, termasuk
+    // nilai dan kata sandi baru yang sempat tampil.
+    public function test_keluar_menghapus_riwayat_halaman_di_browser(): void
+    {
+        $guru = $this->buatAkun(Peran::Guru, "budi");
+
+        $this->actingAs($guru)->post("/keluar");
+
+        $this->assertTrue($this->get("/masuk")->viewData("page")["clearHistory"] ?? false);
+    }
+
+    // Enkripsi riwayat butuh HTTPS. Di HTTP biasa browser tidak punya alat
+    // enkripsinya, dan Inertia berhenti pindah halaman.
+    public function test_riwayat_halaman_dienkripsi_hanya_lewat_https(): void
+    {
+        $guru = $this->buatAkun(Peran::Guru, "budi");
+
+        $this->assertTrue($this->actingAs($guru)->get("https://localhost/guru/akun")->viewData("page")["encryptHistory"] ?? false);
+        $this->assertArrayNotHasKey("encryptHistory", $this->actingAs($guru)->get("http://localhost/guru/akun")->viewData("page"));
     }
 }

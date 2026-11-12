@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-    akhir, buangTerkirim, harian, hitung, kalimat, keNilai, saringAngka, tambahAntrean,
+    akhir, buangTerkirim, harian, hitung, kalimat, keNilai, nilaiHarian, saringAngka, tambahAntrean,
 } from '../../resources/js/nilai.js'
 
 // Contoh yang sama dipakai tests/Unit/NilaiRaporTest.php, karena rumusnya
@@ -78,6 +78,26 @@ describe('hitung satu siswa', () => {
         }
 
         expect(hitung(ATURAN, baris, 2, 'akhir')).toEqual({ nilai: 80, deskripsi: 'Baik.' })
+    })
+
+    // Kolom ulangan harian memakai angka pengganti guru, kalau kosong angka
+    // dari ulangannya, kalau kosong juga nol. Harian (80 + 60 + 90 + 0) / 4.
+    it('memakai nilai ulangan harian', () => {
+        const baris = {
+            harian: { 1: 80, 3: 90 },
+            ulangan: { 2: { aplikasi: 60, menunggu: false }, 3: { aplikasi: 40, menunggu: false } },
+            uts: { aplikasi: 80, ganti: null },
+            uas: { aplikasi: 90, ganti: null },
+            deskripsi: null,
+        }
+
+        expect(nilaiHarian(baris)).toEqual({ 1: 80, 2: 60, 3: 90 })
+        expect(hitung(ATURAN, baris, 4, 'akhir')).toEqual({ nilai: 74, deskripsi: 'Baik.' })
+    })
+
+    // Larik kosong dari PHP sampai ke layar sebagai [], bukan {}.
+    it('aman kalau belum ada ulangan', () => {
+        expect(nilaiHarian({ harian: [], ulangan: [] })).toEqual({})
     })
 })
 

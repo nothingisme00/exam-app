@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -38,5 +40,25 @@ class SesiUjian extends Model
     public function peserta(): HasMany
     {
         return $this->hasMany(PesertaUjian::class, 'sesi_id');
+    }
+
+    // Ruang ulangan harian dikenali lewat paket siswanya, tanpa kolom sendiri.
+    // Aman karena guru selalu membuat ruang baru untuk ulangannya, dan
+    // operator tidak bisa menumpang ke ruang itu maupun memakai paketnya.
+    public function adalahUlangan(): bool
+    {
+        return $this->peserta()->whereRelation('paket', 'jenis_ujian', PaketUjian::ULANGAN)->exists();
+    }
+
+    public function scopeBukanUlangan(Builder $query): void
+    {
+        $query->whereDoesntHave('peserta.paket', fn (Builder $paket) => $paket->where('jenis_ujian', PaketUjian::ULANGAN));
+    }
+
+    // Nama jadwal tidak ditanyakan sejak 13 Oktober 2026, karena isinya sudah
+    // ada di ruang dan jam. Satu tempat untuk operator dan guru.
+    public static function susunNama(?string $sebutan, string $ruangan, CarbonInterface $mulai): string
+    {
+        return collect([$sebutan, $ruangan, $mulai->format('H:i')])->filter()->join(' · ');
     }
 }

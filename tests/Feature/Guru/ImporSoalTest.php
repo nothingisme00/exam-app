@@ -9,6 +9,7 @@ use App\Support\GambarSoal;
 use App\Support\TemplateSoal;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
@@ -19,6 +20,7 @@ use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 use PhpOffice\PhpSpreadsheet\Style\Protection;
 use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xls as XlsLama;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\Concerns\MembuatBankSoal;
 use Tests\TestCase;
@@ -610,6 +612,23 @@ class ImporSoalTest extends TestCase
             ->assertSessionHasErrors(['berkas.0' => 'Ada berkas yang lebih dari 10 MB. Kecilkan gambar di dalamnya atau bagi soalnya ke dua berkas.']);
     }
 
+    // Pembaca xls membuka gambar di dalamnya lewat GD sebelum batas sisi
+    // gambar diperiksa. Template yang diunduh selalu xlsx, jadi xls ditolak,
+    // termasuk berkas xls yang namanya diganti jadi xlsx.
+    public function test_berkas_xls_ditolak(): void
+    {
+        $lembar = $this->templateLembar("pg", [["1", "Ibu kota Indonesia?", "Jakarta", "Bandung", "", "", "", "A"]]);
+
+        foreach (["soal.xls", "soal.xlsx"] as $nama) {
+            $jalur = tempnam(sys_get_temp_dir(), "uji");
+            (new XlsLama($lembar))->save($jalur);
+
+            $this->actingAs($this->guru)
+                ->post("/guru/paket/".$this->paket->id."/unggah", ["berkas" => [new UploadedFile($jalur, $nama, null, null, true)]])
+                ->assertSessionHasErrors(["berkas.0" => "Ada berkas yang bukan Excel. Pakai berkas berakhiran xlsx."]);
+        }
+    }
+
     public function test_gambar_yang_ditempel_di_excel_jadi_gambar_soal(): void
     {
         $lembar = $this->templateLembar('pg', [
@@ -995,6 +1014,47 @@ class ImporSoalTest extends TestCase
         (new Xlsx($lembar))->save($jalur);
 
         return new UploadedFile($jalur, $nama, null, null, true);
+    }
+
+    // Urutan dulu dirapikan sesudah tiap soal, jadi soal cerita yang
+    // berselang seling membuat jumlah UPDATE tumbuh kuadratik: 80 baris jadi
+    // 819 pernyataan. Sekarang dirapikan sekali sesudah semua soal masuk.
+    // Audit November 2026.
+    public function test_menyimpan_impor_merapikan_urutan_sekali(): void
+    {
+        $soal = array_map(fn (int $nomor) => [
+            'teks' => 'Soal '.$nomor,
+            'cerita' => $nomor % 2 === 0 ? 'Cerita A' : null,
+            'gambar' => null,
+        ], range(1, 40));
+
+        $tulisUrutan = 0;
+        DB::listen(function ($query) use (&$tulisUrutan) {
+            if (str_starts_with($query->sql, 'update "paket_soal"')) {
+                $tulisUrutan++;
+            }
+        });
+
+        $this->simpanImpor('esai', $soal)->assertSessionHas('berhasil');
+
+        $this->assertLessThanOrEqual(40, $tulisUrutan);
+        $isi = $this->paket->soal()->orderBy('paket_soal.urutan')->get();
+        $this->assertSame(range(1, 40), $isi->pluck('pivot.urutan')->all());
+        $this->assertSame(20, $isi->whereNotNull('stimulus_id')->count());
+        // Anggota pertamanya soal 2, jadi blok cerita menempati nomor 2 sampai 21.
+        $this->assertSame(
+            range(2, 21),
+            $isi->keys()->filter(fn (int $posisi) => $isi[$posisi]->stimulus_id !== null)->map(fn (int $posisi) => $posisi + 1)->values()->all(),
+            'Soal satu cerita tetap bersebelahan di tempat anggota pertamanya.',
+        );
+    }
+
+    public function test_impor_menolak_kiriman_di_atas_tiga_ratus_soal(): void
+    {
+        $soal = array_map(fn (int $nomor) => ['teks' => 'Soal '.$nomor, 'gambar' => null], range(1, 301));
+
+        $this->simpanImpor('esai', $soal)->assertSessionHasErrors('soal');
+        $this->assertSame(0, $this->paket->soal()->count());
     }
 
     // Layar periksa mengirim jenis di tiap soal, karena satu kiriman boleh

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Operator;
 
 use App\Http\Controllers\Controller;
 use App\Models\TahunAjaran;
+use App\Support\Pengaturan;
 use App\Support\PerpanjangLangganan;
 use App\Support\TampilanSekolah;
 use Illuminate\Http\Request;
@@ -35,7 +36,7 @@ class PengaturanController extends Controller
                     'tanggal_rapor_akhir' => $tahun->tanggal_rapor_akhir?->toDateString(),
                 ]),
             'nilai' => TampilanSekolah::isi($sekolah),
-            'bawaan' => TampilanSekolah::BAWAAN,
+            'bawaan' => [...TampilanSekolah::BAWAAN, 'nama_aplikasi' => Pengaturan::ambil('nama_aplikasi')],
             'pilihanWarna' => TampilanSekolah::WARNA,
             'alamatMasuk' => TampilanSekolah::alamatMasuk($sekolah),
             'langganan' => PerpanjangLangganan::ringkasan($sekolah),

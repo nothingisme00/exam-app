@@ -8,6 +8,7 @@ use App\Models\SesiUjian;
 use App\Support\Pengaturan;
 use App\Support\TampilanSekolah;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -84,6 +85,12 @@ class HandleInertiaRequests extends Middleware
     {
         /** @var Pengguna|null $pengguna */
         $pengguna = $request->user();
+
+        // Riwayat browser dienkripsi supaya tombol Kembali di PC lab sesudah
+        // keluar tidak menampilkan halaman orang sebelumnya. Hanya lewat
+        // HTTPS, karena di HTTP biasa browser tidak punya alat enkripsinya
+        // dan Inertia berhenti pindah halaman.
+        Inertia::encryptHistory($request->secure());
 
         return [
             ...parent::share($request),

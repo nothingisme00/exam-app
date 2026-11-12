@@ -56,4 +56,23 @@ class NilaiRaporTest extends TestCase
 
         $this->assertSame(['nilai' => 80, 'deskripsi' => 'Baik.'], NilaiRapor::hitung(self::ATURAN, $baris, 2, 'akhir'));
     }
+
+    // Kolom ulangan harian memakai angka pengganti guru, kalau kosong angka
+    // dari ulangannya, kalau kosong juga nol. Harian (80 + 60 + 90 + 0) / 4.
+    public function test_kolom_ulangan_harian(): void
+    {
+        $baris = [
+            'harian' => [1 => 80, 3 => 90],
+            'ulangan' => [
+                2 => ['aplikasi' => 60.0, 'menunggu' => false],
+                3 => ['aplikasi' => 40.0, 'menunggu' => false],
+            ],
+            'uts' => ['aplikasi' => 80.0, 'ganti' => null],
+            'uas' => ['aplikasi' => 90.0, 'ganti' => null],
+            'deskripsi' => null,
+        ];
+
+        $this->assertEquals([1 => 80, 3 => 90, 2 => 60], NilaiRapor::nilaiHarian($baris));
+        $this->assertSame(['nilai' => 74, 'deskripsi' => 'Baik.'], NilaiRapor::hitung(self::ATURAN, $baris, 4, 'akhir'));
+    }
 }

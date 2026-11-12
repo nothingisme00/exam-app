@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Peran;
+use App\Http\Middleware\WajibDuaLangkah;
 use App\Models\Pengguna;
 use App\Support\JejakSuperadminPencatat;
 use App\Support\KodeDuaLangkah;
@@ -68,6 +69,7 @@ class DuaLangkahController extends Controller
         $request->session()->forget(self::SESI);
         Auth::login($pengguna);
         $request->session()->regenerate();
+        $request->session()->put(WajibDuaLangkah::SESI, KodeDuaLangkah::sidikSesi($pengguna->dua_langkah_rahasia));
         $pengguna->forceFill(['terakhir_masuk_pada' => now()])->save();
 
         $tujuan = redirect()->route($pengguna->peran->beranda());
@@ -103,7 +105,13 @@ class DuaLangkahController extends Controller
 
     public function nyalakan(Request $request): RedirectResponse
     {
-        $kode = $request->validate(['kode' => ['required', 'digits:6']], [], ['kode' => 'kode'])['kode'];
+        // Sesi lama yang masih memegang rahasia calon tidak boleh menimpa kode
+        // yang sudah dinyalakan pemiliknya di perangkat lain.
+        if ($request->user()->dua_langkah_rahasia !== null) {
+            return redirect('/superadmin');
+        }
+
+        $kode =$request->validate(['kode' => ['required', 'digits:6']], [], ['kode' => 'kode'])['kode'];
         $rahasia = $request->session()->get('calon_dua_langkah');
         $langkah = $rahasia ? KodeDuaLangkah::langkahCocok($rahasia, $kode) : null;
 
@@ -119,6 +127,9 @@ class DuaLangkahController extends Controller
             'dua_langkah_cadangan' => array_map(KodeDuaLangkah::sidikCadangan(...), $kodeCadangan),
         ])->save();
         $request->session()->forget('calon_dua_langkah');
+        $request->session()->regenerate();
+        $request->session()->put(WajibDuaLangkah::SESI, KodeDuaLangkah::sidikSesi($rahasia));
+        KodeDuaLangkah::hapusSesiLain($request->user()->id, $request->session()->getId());
 
         JejakSuperadminPencatat::catat($request, 'dua_langkah_dinyalakan', 'Kode dari HP dinyalakan.');
 

@@ -127,6 +127,8 @@ class BukuNilaiController extends Controller
 
         abort_unless($pemegang || $buku->kelas->wali_kelas_id === $request->user()->id, 404);
 
+        // Sebelum kolom dimuat, supaya kolom ulangan yang baru ikut tampil.
+        NilaiRapor::siapkanKolomUlangan($buku);
         $buku->load(['mapel:id,nama', 'guru:id,nama', 'kolom']);
 
         return Inertia::render('Guru/BukuNilai', [
@@ -140,7 +142,11 @@ class BukuNilaiController extends Controller
                 'akhir' => $buku->dikirim_akhir_pada !== null,
                 ...NilaiRapor::aturan($buku),
             ],
-            'kolom' => $buku->kolom->map(fn (KolomNilai $kolom) => ['id' => $kolom->id, 'nama' => $kolom->nama]),
+            'kolom' => $buku->kolom->map(fn (KolomNilai $kolom) => [
+                'id' => $kolom->id,
+                'nama' => $kolom->nama,
+                'ulangan' => $kolom->paket_id !== null,
+            ]),
             'baris' => NilaiRapor::baris($buku),
             'pemegang' => $pemegang,
             'bolehUbah' => $pemegang && ! $buku->terkunci(),
@@ -220,6 +226,12 @@ class BukuNilaiController extends Controller
 
         if ($tolak = $this->tolakKalauTerkunci($buku)) {
             return $tolak;
+        }
+
+        // Kolom ini dibuat lagi begitu buku dibuka, jadi menghapusnya hanya
+        // membuang angka pengganti guru.
+        if ($kolom->paket_id !== null) {
+            return back()->with('pesan', 'Kolom ulangan harian tidak bisa dihapus. Ganti angkanya kalau perlu.');
         }
 
         $kolom->delete();
@@ -321,6 +333,9 @@ class BukuNilaiController extends Controller
         $this->pastikanPemegang($request, $buku);
 
         $jenis = $request->validate(['jenis' => ['required', Rule::in(NilaiRapor::JENIS)]])['jenis'];
+
+        // Ulangan yang dikumpulkan sesudah buku terakhir dibuka ikut terkirim.
+        NilaiRapor::siapkanKolomUlangan($buku);
 
         if ($alasan = NilaiRapor::alasanBelumKirim($buku, $jenis)) {
             return back()->with('pesan', $alasan);

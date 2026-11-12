@@ -21,8 +21,8 @@ Masalah utama yang harus diselesaikan bukan fitur, melainkan keandalan. Lebih da
 | Siswa serentak saat puncak | Lebih dari 500 |
 | Perangkat siswa | HP pribadi Android kelas bawah dan PC lab |
 | Kondisi jaringan | Internet sekolah sering terputus |
-| Jenis ujian | UTS dan UAS. Bukan ulangan harian, bukan TKA |
-| Frekuensi pemakaian | Tiga sampai empat kali setahun |
+| Jenis ujian | UTS dan UAS, ditambah ulangan harian yang dipegang guru sendiri sejak 30 Oktober 2026 (bagian 7.12). Bukan TKA |
+| Frekuensi pemakaian | UTS dan UAS tiga sampai empat kali setahun. Ulangan harian sekitar sebulan sekali per mapel, satu kelas sekali jalan |
 | Cakupan awal | Satu sekolah, skema siap berkembang ke banyak sekolah |
 | Perawatan | Satu orang, sambil mengajar |
 
@@ -41,7 +41,7 @@ superadmin ditambah di atas keduanya.
 | --- | --- |
 | Superadmin | Daftar sekolah, akun operator tiap sekolah, alamat masuk tiap sekolah, dan masa berlangganan. Tidak punya satupun jalan menuju soal, jawaban, atau nilai, termasuk lewat unduhan data sekolah |
 | Operator | Seluruh pekerjaan satu sekolah. Tahun ajaran, kelas beserta wali kelasnya, daftar mapel, akun guru, data siswa, mengatur aturan paket lalu mengunci, menjadwalkan sesi, menempatkan peserta, merilis nilai, memantau pengumpulan soal dan kemajuan rapor, membuka ujian yang sudah dikumpulkan, mengatur tampilan sekolah, mengunduh seluruh data sekolahnya |
-| Guru | Membuat paket sendiri dengan memilih mapel dan kelas tujuan, menulis soalnya, mengoreksi esai, melihat hasil paketnya, mengisi buku nilai mapel yang dia ajar. Guru yang menjadi wali kelas juga menyusun dan mencetak rapor kelasnya (bagian 7.11) |
+| Guru | Membuat paket sendiri dengan memilih mapel dan kelas tujuan, menulis soalnya, mengoreksi esai, melihat hasil paketnya, mengisi buku nilai mapel yang dia ajar. Guru yang menjadi wali kelas juga menyusun dan mencetak rapor kelasnya (bagian 7.11). Ulangan harian dijadwalkan dan dijaga gurunya sendiri (bagian 7.12) |
 | Siswa | Mengerjakan ujian, melihat nilai setelah dirilis |
 | Pengawas | Memegang papan pantau satu ruang selama jam tugasnya. Akunnya dibuat sendiri lewat link dari operator |
 
@@ -74,6 +74,15 @@ Persiapan (operator)
         → Penjadwalan sesi dan penempatan peserta (operator)
           → Hari ujian (pengawas dan siswa)
             → Koreksi dan rilis nilai (guru dan operator)
+```
+
+Ulangan harian memakai jalur pendek tanpa operator, bagian 7.12:
+
+```
+Menulis soal (guru)
+  → Menjadwalkan untuk satu kelas, paket terkunci (guru)
+    → Menjaga kelas dan membuka token (guru)
+      → Koreksi, rilis, dan nilai masuk buku nilai (guru)
 ```
 
 ---
@@ -220,6 +229,8 @@ Paket adalah tempat soal ditulis. Bank soal hanya jalan pintas untuk menyalin so
 
 **Guru yang membuat paket** (keputusan pemilik produk 3 Oktober 2026, menggantikan keputusan 27 September bahwa operator yang membuat). Guru memilih mapel dari daftar operator, jenis ujian, dan kelas tujuan, lalu menulis soal dan mengajukan. Durasi dan jumlah soal datang dari ketentuan jenis ujian yang ditetapkan operator di awal tahun, jadi paket baru lahir sudah bertarget dan guru langsung tahu berapa soal yang ditulis, berapa yang dikerjakan siswa, dan berapa yang jadi pengacak. Sejak 10 Oktober 2026 paket belum bisa dibuat selama operator belum menetapkan target soal jenis ujian itu (keputusan pemilik produk). Soal dikerjakan siswa yang kosong berarti semua soal, dan durasi boleh menyusul. Operator masih bisa mengubahnya per paket saat memeriksa, kapan saja selama paket belum dikunci, lalu mengunci. Paket tanpa durasi tidak bisa dikunci. Target soal yang dikosongkan operator di paket itu artinya guru menulis sebanyak yang dia mau.
 
+Paket ulangan harian tidak memakai ketentuan operator dan tidak diajukan ke operator, karena gurunya sendiri yang mengunci saat menjadwalkan, lihat bagian 7.12.
+
 **Kelas tujuan dan jenjang paket.** Satu paket boleh untuk beberapa kelas, asal satu jenjang, disimpan di tabel `paket_kelas`. Jenjang paket diisi dari kelas itu. Jenjang tampil di semua daftar paket supaya dua paket satu mapel tidak tertukar, dan bank soal memilah soal lama lewat jenjang paket asalnya.
 
 **Mapel jurusan hanya untuk kelas jurusannya** (keputusan pemilik produk 13 Oktober 2026). Kalau operator sudah mengisi mapel jurusan, kotak mapel di layar Paket baru dipilah dengan judul Umum lalu satu judul per jurusan. Kalau belum, kotaknya polos seperti biasa. Memilih mapel jurusan hanya menampilkan kelas jurusan itu sebagai kelas tujuan, dan kelas jurusan lain ditolak walaupun dikirim langsung. Mapel umum tetap untuk semua kelas.
@@ -247,6 +258,8 @@ Kalau guru boleh mengedit soal di tengah ujian, nilai siswa nomor satu dan siswa
 **Aturan paket** diatur operator, yaitu durasi menit, soal ditulis guru, soal dikerjakan siswa, acak soal, dan apakah siswa boleh melihat nilai setelah dirilis. Urutan pilihan jawaban selalu diacak dan tidak bisa dimatikan, sesuai bagian 16. Guru bisa menahan pilihan tertentu di posisinya lewat tanda gembok, misalnya "Semua jawaban benar" tetap di E, dan pilihan lain tetap diacak di antara tempat yang tersisa.
 
 ### 7.4 Sesi dan penempatan peserta
+
+Bagian ini tentang UTS dan UAS. Ulangan harian dijadwalkan gurunya sendiri, satu kelas satu ruang, lihat bagian 7.12.
 
 Sesi ujian berarti **satu ruang pada satu waktu**, bukan satu kelas, karena ruang di sekolah ini diisi campuran dari beberapa kelas seperti pola UNBK.
 
@@ -412,7 +425,7 @@ Keputusan pemilik produk 30 September 2026. Aplikasi dijual ke sekolah lain, dan
 | --- | --- |
 | Logo | Bilah samping staf, layar masuk, beranda siswa, kartu ujian, daftar hadir |
 | Warna | Semua layar, termasuk layar pengerjaan |
-| Nama aplikasi | Judul layar masuk dan tab browser. Kosong berarti nama sekolah |
+| Nama aplikasi | Judul layar masuk dan tab browser. Kosong berarti nama aplikasi dari Pengaturan superadmin, sejak 29 Oktober 2026. Nama sekolah tetap tampil di bawah judul |
 | Sebutan UTS dan UAS | Semua tempat yang menampilkan jenis ujian, misalnya PTS dan PAS |
 | Petunjuk layar masuk | Di bawah kotak isian layar masuk |
 | Tata tertib | Kotak token di beranda siswa, tepat sebelum mulai |
@@ -455,6 +468,24 @@ Rapor baru bisa dicetak kalau semua buku kelas itu sudah dikirim untuk jenis rap
 Operator memantau kemajuan rapor semua kelas di satu papan, seperti papan setoran soal.
 
 Yang sengaja tidak dibuat: siswa dan orang tua tidak melihat rapor di aplikasi, rapor hanya dicetak. Nilai harian tidak bisa diunggah dari Excel. Peringkat kelas tidak ada di rapor.
+
+**Kolom ulangan harian** (30 Oktober 2026). Nilai ulangan harian bagian 7.12 masuk buku nilai sendiri sebagai kolom harian, satu kolom per ulangan, dinamai dari tanggalnya misalnya UH 14 Okt. Kolomnya muncul begitu ada siswa kelas itu yang mengumpulkan. Polanya sama dengan UTS: angka dari ulangan tampil, dan guru boleh mengetik angka pengganti untuk remedial. Siswa yang tidak ikut dihitung nol seperti kolom harian lain. Nama kolomnya boleh diganti, tetapi kolomnya tidak bisa dihapus. Buku tidak bisa dikirim selama ada esai ulangan yang belum dikoreksi, karena nilainya akan terhitung nol. Buku yang sudah dikirim akhir semester tidak bertambah kolom.
+
+### 7.12 Ulangan harian
+
+Keputusan pemilik produk 30 Oktober 2026. Ulangan harian diadakan guru di jam pelajarannya sendiri, di kelasnya sendiri, dan guru itu sendiri yang menjaga. Karena sekitar sebulan sekali per mapel, jalurnya dibuat pendek dan tidak melewati operator. Kalau lewat operator seperti UTS, operator harus mengunci dan menjadwalkan ratusan paket tiap bulan.
+
+1. **Membuat paket.** Guru memilih jenis Ulangan harian di layar Paket baru. Tidak ada ketentuan operator: tanpa target soal, semua soal dikerjakan siswa, dan tidak ada tenggat setoran. Soal ditulis seperti biasa, termasuk lewat bank soal dan template Excel. Tombol Kirim ke operator diganti Jadwalkan.
+2. **Menjadwalkan.** Satu jadwal untuk satu kelas tujuan: tanggal, jam mulai, dan durasi. Ruangnya kelas itu dan penjaganya guru itu. Jadwal pertama mengunci paketnya dengan pemeriksaan yang sama dengan operator mengunci UTS, termasuk bobot otomatis, dan durasinya tidak bisa diubah lagi. Jadwal berikutnya untuk kelas lain atau untuk susulan. Siswa yang sudah mengumpulkan atau masih punya jadwal yang belum lewat tidak bisa dijadwalkan lagi, sedangkan siswa yang tidak datang di jadwal yang sudah ditutup bisa.
+3. **Membatalkan.** Selama token belum dibuka, guru bisa membatalkan jadwalnya. Kalau paket tidak lagi punya jadwal, paketnya kembali draf supaya soal yang salah ketik bisa diperbaiki.
+4. **Hari ulangan.** Menu Pengawasan muncul di menu guru pada hari itu. Guru membuka papan pantau, mengisi daftar hadir, dan menerbitkan token, sama seperti pengawas UTS. Wewenangnya juga sama dengan pengawas ruang (bagian 7.6).
+5. **Nilai.** Koreksi esai dan rilis lewat layar Hasil seperti biasa. Sakelar Siswa boleh melihat nilai diatur gurunya sendiri di halaman Jadwal. Nilainya masuk buku nilai sendiri, bagian 7.11.
+
+Paket yang sudah dijadwalkan tetap disegel sampai jam ulangan, termasuk bagi gurunya. Halaman Jadwal tidak membawa soal, jadi membukanya tidak tercatat sebagai percobaan membuka paket terkunci.
+
+**Operator tidak melihat ulangan harian** di Paket ujian, Jadwal ujian, Setoran soal, maupun berandanya, dan tidak bisa memakai paketnya atau menumpang ke ruangnya. Ruangnya tetap tampil di Pengawasan pada hari itu, supaya operator bisa menolong siswa, misalnya Buka kembali. Link pengawas tidak bisa dibuat untuk ruang ulangan harian, karena link itu mencopot guru dari ruangnya.
+
+Yang diterima dengan sadar: guru bisa membuka token lebih awal dari jamnya. Siswa tetap baru bisa mulai di jam ulangan, tetapi jadwal itu tidak bisa dibatalkan lagi. Satu paket untuk beberapa kelas di hari yang berjauhan membuat koreksi esai kelas pertama menunggu kelas terakhir selesai, sama dengan UTS. Buat paket per kelas kalau harinya berjauhan.
 
 ---
 
@@ -719,6 +750,8 @@ Halaman utamanya daftar pekerjaan, bukan statistik. Contohnya "soal UTS Matemati
 
 Sejak 28 Oktober 2026 menu guru punya pintu keempat, Nilai, berisi buku nilai guru itu dan, bagi wali kelas, rapor kelasnya (bagian 7.11).
 
+Ulangan harian tidak punya menu sendiri (bagian 7.12). Paketnya ada di Paket ujian, dan yang sudah dijadwalkan dibuka lewat tombol Jadwal di barisnya. Pada hari ulangan guru mendapat pintu Pengawasan.
+
 Di HP dan tablet menu guru berupa nav bawah dengan pintu yang sama, keputusan pemilik produk 11 Oktober 2026. Akun saya berupa bulatan huruf awal nama guru di pojok kiri bilah atas, bukan pintu keempat, dan Keluar ada di dalamnya. Di sampingnya nama sekolah dan judul halaman, dengan garis warna sekolah di paling atas. Di laptop menunya tetap bilah samping.
 
 Layar koreksi esai dirancang untuk kecepatan. Soal menempel di atas, jawaban siswa muncul satu per satu dengan satu kotak skor dan tombol berikutnya, dan nama siswa tersembunyi. Pintunya tombol Koreksi esai di daftar Hasil dan tombol Mulai koreksi di halaman utama, yang langsung membuka soal esai pertama yang masih menunggu. Keduanya baru muncul sesudah semua ruang ujiannya ditutup, lihat bagian 7.7. Sesudah semua jawaban satu soal dinilai, guru tetap bisa melihatnya lagi dan mengganti skor yang salah ketuk.
@@ -730,6 +763,8 @@ Lembar jawaban satu siswa dibuka dari rekap nilai lewat tombol Lihat jawaban, li
 Berandanya menjawab dua hal sekaligus. Persiapan sekolah yang belum selesai, dan pekerjaan yang sedang menunggu yaitu paket yang perlu diperiksa, tenggat pengumpulan soal, dan sesi yang sudah terjadwal. Selama persiapan belum beres, persiapan yang mendapat tombol utama.
 
 Menunya panjang karena operator memegang pekerjaan dua peran, jadi wajib dipilah menjadi ujian dan data induk.
+
+Ulangan harian tidak tampil di layar operator mana pun kecuali Pengawasan, bagian 7.12.
 
 Pengaturan duduk di paling bawah kelompok data induk, karena biasanya hanya dibuka sekali di awal tahun atau saat sekolah mulai berlangganan. Kalau menunya terpotong di layar laptop, butir inilah yang tertutup, bukan butir yang dipakai tiap minggu.
 
@@ -743,11 +778,12 @@ Satu kalimat mengikat seluruh rancangan keamanan: **semua keputusan yang menentu
 
 | Ancaman | Penangkal |
 | --- | --- |
-| Soal bocor sebelum ujian, hampir selalu oleh orang dalam | Paket terkunci tidak bisa dibaca siapapun termasuk pembuatnya sampai waktu mulai, termasuk lewat rekap nilai, analisis butir, dan koreksi esai di layar Hasil guru. Kuncinya juga tidak bisa diubah dari layar itu sebelum ujian. Setiap percobaan melihat tercatat |
+| Soal bocor sebelum ujian, hampir selalu oleh orang dalam | Paket terkunci tidak bisa dibaca siapapun termasuk pembuatnya sampai waktu mulai, termasuk lewat rekap nilai, analisis butir, dan koreksi esai di layar Hasil guru. Segel baru terbuka begitu ruangnya benar benar dibuka, jadi jadwal bertanggal lampau tidak membukanya. Kuncinya juga tidak bisa diubah dari layar itu sebelum ujian. Setiap percobaan melihat tercatat beserta asal permintaannya, supaya tautan jebakan dari situs lain bisa dibedakan |
 | Siswa melihat kunci di penyimpanan browser | Kunci tidak pernah dikirim ke perangkat. Urutan pilihan wajib teracak agar tidak membocorkan pola, dan nomor pilihan yang ikut terkirim juga tidak berurutan sesuai tulisan guru |
 | Satu akun dikerjakan dua orang | Token ruangan dari pengawas, satu sesi aktif per akun, percobaan masuk kedua langsung muncul di layar pengawas |
-| Kata sandi superadmin bocor, lalu dipakai memperpanjang semua sekolah gratis atau masuk sebagai operator | Superadmin wajib memakai kode 6 angka dari Google Authenticator setiap masuk, sejak 13 Oktober 2026. Kalau HP-nya hilang, ia masuk dengan salah satu dari delapan kode cadangan sekali pakai yang dibuat saat kodenya dinyalakan. Kalau kode cadangannya juga hilang, kodenya hanya bisa dimatikan dari server |
+| Kata sandi superadmin bocor, lalu dipakai memperpanjang semua sekolah gratis atau masuk sebagai operator | Superadmin wajib memakai kode 6 angka dari Google Authenticator setiap masuk, sejak 13 Oktober 2026. Kalau HP-nya hilang, ia masuk dengan salah satu dari delapan kode cadangan sekali pakai yang dibuat saat kodenya dinyalakan. Kalau kode cadangannya juga hilang, kodenya hanya bisa dimatikan dari server. Kode berlaku per sesi masuk, bukan per akun, jadi sesi yang hanya memakai kata sandi tidak ikut naik begitu kode dinyalakan di perangkat lain. Kata sandi operator yang dibuat superadmin 16 huruf acak |
 | Siswa sesi berikutnya di PC lab yang sama membaca soal dan jawaban siswa sebelumnya | Isi perangkat hanya dibuka untuk pemiliknya, dan teks soal dibuang begitu perangkat itu tidak bisa lagi melanjutkan tanpa token. Lihat bagian 9.1 |
+| Orang berikutnya di PC lab menekan tombol Kembali sesudah guru atau operator keluar | Riwayat halaman di browser dienkripsi lewat HTTPS dan kuncinya dibuang saat keluar. Draf soal beserta kuncinya dan antrean nilai dibuang saat halaman masuk dibuka. Gambar soal hanya disimpan service worker untuk layar ujian siswa |
 | Siswa memotret atau menangkap layar soal lalu menyebarkannya | Nama dan kelas siswa tercetak tipis menutupi seluruh layar pengerjaan, jadi foto yang tersebar menunjuk pemotretnya. Lihat bagian 11.2 |
 | Siswa membuka aplikasi lain di HP | Dicatat sebagai jumlah keluar halaman lalu ditampilkan di papan pantau dan rekap nilai. Tidak ada hukuman otomatis karena telepon masuk dan layar yang mati sendiri memicu kejadian yang sama |
 | Siswa yang mengerjakan dari rumah dibantu orang lain, membuka buku, atau memakai HP kedua | Tidak ada penangkal, diterima dengan sadar oleh pemilik produk. Izinnya hanya dari operator sesudah pengawas menghapus centangnya, dan nilainya bertanda Dari rumah |
@@ -755,7 +791,8 @@ Satu kalimat mengikat seluruh rancangan keamanan: **semua keputusan yang menentu
 | Memalsukan jawaban lewat alat pengembang | Server menolak jawaban untuk soal yang tidak ada di paket siswa itu |
 | Mengakses data siswa lain lewat alamat API | Kepemilikan diperiksa di setiap permintaan tanpa pengecualian. Menyembunyikan nomor id bukan penangkal |
 | Akun guru dibobol | Pembatasan hak per mapel. Satu akun guru bobol tidak berarti seluruh soal sekolah bobol |
-| Percobaan kata sandi berulang | Jeda yang makin panjang, bukan pembekuan akun |
+| Percobaan kata sandi berulang | Jeda yang makin panjang, bukan pembekuan akun. Satu akun hanya diperiksa satu percobaan sekaligus, jadi permintaan serentak tidak melewati jeda. Perangkat yang pernah berhasil masuk ke akun itu punya jeda sendiri, supaya teman satu wifi sekolah tidak bisa menahan HP pemilik akun |
+| Banjir gagal masuk dengan username asal memenuhi proses server semua sekolah | Lebih dari 100 gagal masuk per menit dari satu IP ditolak sebelum kata sandi diperiksa. Perangkat yang dikenal akunnya tidak ikut dihitung. Siswa yang membanjiri dari wifi sekolah membuat perangkat yang belum dikenal di sekolah itu menunggu sampai semenit, dan itu diterima dengan sadar |
 | Unggahan berkas berbahaya | Jenis berkas diperiksa dari isinya, nama diganti sistem, gambar diproses ulang, disimpan di tempat yang tidak bisa dijalankan |
 | Kode berbahaya di teks soal atau jawaban esai | Semua teks ditampilkan sebagai teks murni. Layar paling berisiko adalah layar koreksi guru |
 | Kehilangan data | Cadangan harian ditambah cadangan sebelum tiap hari ujian, terenkripsi, disimpan di penyedia berbeda, diuji pulih sekali setahun |
@@ -811,6 +848,7 @@ Empat hal saja yang dicatat permanen. Mencatat semuanya membuat catatan tidak te
 | 4 | Koreksi otomatis, koreksi esai, rilis nilai, rekap dan ekspor, analisis butir soal | 1 minggu |
 | 5 | Uji coba satu kelas lalu serentak seratus siswa, pelatihan pengawas | 1 minggu |
 | 6 | Buku nilai guru, rapor wali kelas, papan rapor operator (bagian 7.11). Ekspor e-Rapor tetap menunggu template | 2 minggu |
+| 7 | Ulangan harian yang dipegang guru sendiri, nilainya masuk buku nilai (bagian 7.12) | 1 minggu |
 
 Migrasi ditulis sekaligus di tahap nol, tidak sepotong sepotong menyusul, karena mengubah skema setelah ada data jauh lebih mahal.
 

@@ -217,6 +217,13 @@ class SekolahController extends Controller
             'kode.unique' => 'Kode ini sudah dipakai sekolah lain. Pilih kode lain.',
         ], ['nama' => 'nama sekolah']);
 
+        // Sekolah arsip hanya dinyalakan lewat Pulihkan. Dulu sakelar di
+        // formulir ini diam diam menyalakannya lagi, sedangkan layar tetap
+        // menyebutnya diarsipkan. Audit November 2026.
+        if ($sekolah->diarsipkan_pada !== null) {
+            unset($isian['aktif']);
+        }
+
         $sekolah->update($isian);
 
         JejakSuperadminPencatat::catat($request, 'sekolah_diubah', 'Keterangan sekolah diubah.', $sekolah);
@@ -254,14 +261,15 @@ class SekolahController extends Controller
 
     // Operator yang lupa kata sandinya tidak punya siapapun di sekolahnya yang
     // bisa menolong, jadi hanya lewat sini jalannya. Dibuat sistem sejak 13
-    // Oktober 2026, sama dengan reset kata sandi guru di layar operator, dan
-    // tidak disimpan apa adanya. Kartu pesan bertahan sampai ditutup, supaya
-    // sempat dicatat.
+    // Oktober 2026 dan tidak disimpan apa adanya. Sejak November 2026 berupa
+    // 16 huruf acak, bukan pola dua kata guru, karena username operator
+    // diketik manusia. Kartu pesan bertahan sampai ditutup, supaya sempat
+    // dicatat.
     public function kataSandiOperator(Request $request, Sekolah $sekolah, Pengguna $operator): RedirectResponse
     {
         $this->pastikanOperator($sekolah, $operator);
 
-        $kataSandi = KataSandiKartu::guru();
+        $kataSandi = KataSandiKartu::operator();
         $operator->forceFill(['kata_sandi' => $kataSandi])->save();
 
         JejakSuperadminPencatat::catat($request, 'sandi_operator_diganti', "Kata sandi {$operator->identitas} diganti.", $sekolah);

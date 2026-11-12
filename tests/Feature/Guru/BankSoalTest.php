@@ -376,6 +376,8 @@ class BankSoalTest extends TestCase
             'status' => 'ditutup',
             'token' => str_pad((string) $paket->id, 6, '0', STR_PAD_LEFT),
         ]);
+        // Segel hanya terbuka oleh ruang yang benar benar pernah dibuka.
+        $sesi->forceFill(['token_dibuka_pada' => now()->subMonths(2)])->save();
 
         $sesi->peserta()->create([
             'siswa_id' => $this->guru->id,

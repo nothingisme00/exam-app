@@ -197,6 +197,10 @@ class SesiController extends Controller
 
         abort_unless($orang->peran === Peran::Operator && WewenangPengawas::bolehMemantau($orang, $sesi), 403);
 
+        // Ruang ulangan harian dijaga gurunya sendiri, dan link ini akan
+        // mencopotnya dari ruang itu.
+        abort_if($sesi->adalahUlangan(), 403);
+
         $mengganti = $sesi->kunci_pengawas !== null;
 
         $sesi->forceFill([

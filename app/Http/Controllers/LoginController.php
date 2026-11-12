@@ -11,6 +11,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -24,6 +27,25 @@ class LoginController extends Controller
     private const JEDA = [0, 0, 5, 10, 20, 40, 60];
 
     private const UMUR_CATATAN = 900;
+
+    // Satu sekolah keluar lewat satu IP, jadi jeda yang dikunci username dan
+    // IP bisa dipakai teman satu wifi untuk menahan akun orang lain. Perangkat
+    // yang pernah berhasil masuk ke satu akun diberi kuki penanda, dan gagal
+    // masuk dari perangkat itu dihitung terpisah. Kukinya dikunci Laravel,
+    // jadi tidak bisa dipalsukan. Audit keamanan November 2026.
+    private const KUKI = 'perangkat_masuk';
+
+    private const KUKI_MAKS_AKUN = 20;
+
+    private const UMUR_KUKI_MENIT = 525600;
+
+    // Tiap gagal masuk menahan satu proses server sekitar 0,4 detik, dan
+    // username yang berganti tiap kali tidak pernah kena jeda. Lebih dari ini
+    // per menit dari satu IP ditolak sebelum kata sandi dicocokkan. Perangkat
+    // yang dikenal akunnya tidak ikut dihitung, supaya banjir dari wifi
+    // sekolah tidak menahan HP siswa yang pernah masuk. Angka 100 pilihan
+    // pemilik produk 11 November 2026.
+    private const BATAS_GAGAL_IP = 100;
 
     // Alamat sekolah seperti /gim sudah menunjuk satu sekolah, jadi pilihan
     // sekolah tidak perlu muncul. Pengikatannya di routes/web.php.
@@ -62,8 +84,38 @@ class LoginController extends Controller
             'kata_sandi' => 'kata sandi',
         ]);
 
-        $kunci = $this->kunci($isian['identitas'], $request->ip());
+        $perangkat = $this->perangkat($request);
+        $sidik = sha1(mb_strtolower($isian['identitas']));
+        $dikenal = in_array($sidik, $perangkat['akun'], true);
+        $kunciIp = $dikenal ? null : 'masuk-ip:'.sha1((string) $request->ip());
 
+        if ($kunciIp !== null && RateLimiter::tooManyAttempts($kunciIp, self::BATAS_GAGAL_IP)) {
+            throw ValidationException::withMessages([
+                'identitas' => 'Terlalu banyak percobaan masuk dari jaringan ini. Tunggu '.RateLimiter::availableIn($kunciIp).' detik lalu coba lagi.',
+            ]);
+        }
+
+        $kunci = $this->kunci($isian['identitas'], $dikenal ? 'perangkat:'.$perangkat['id'] : $request->ip());
+
+        // Satu percobaan per username dan IP pada satu waktu. Tanpa pemesanan
+        // ini permintaan yang tiba bersamaan sama sama lolos jeda sebelum
+        // kegagalan pertama sempat dicatat. Cache::add di PostgreSQL satu
+        // pernyataan insertOrIgnore, jadi atomik. Audit November 2026.
+        if (! Cache::add($kunci.':sedang', 1, 10)) {
+            throw ValidationException::withMessages([
+                'identitas' => 'Tunggu sebentar lalu coba lagi.',
+            ]);
+        }
+
+        try {
+            return $this->cobaMasuk($request, $isian, $kunci, $kunciIp, $perangkat, $sidik);
+        } finally {
+            Cache::forget($kunci.':sedang');
+        }
+    }
+
+    private function cobaMasuk(Request $request, array $isian, string $kunci, ?string $kunciIp, array $perangkat, string $sidik): RedirectResponse
+    {
         if ($detik = $this->sisaJeda($kunci)) {
             throw ValidationException::withMessages([
                 'identitas' => "Tunggu {$detik} detik lalu coba lagi.",
@@ -97,6 +149,10 @@ class LoginController extends Controller
         if (! $masuk) {
             $this->catatGagal($kunci);
 
+            if ($kunciIp !== null) {
+                RateLimiter::hit($kunciIp, 60);
+            }
+
             // Yang mengetik angka saja hampir pasti masih memakai NISN atau
             // NIP. Pesannya tidak membaca database, jadi tidak membocorkan
             // apakah nomor itu terdaftar.
@@ -109,6 +165,8 @@ class LoginController extends Controller
 
         Cache::forget($kunci);
         Cache::forget($kunci.':boleh');
+
+        $this->ingatPerangkat($perangkat, $sidik);
 
         /** @var Pengguna $pengguna */
         $pengguna = Auth::user();
@@ -145,7 +203,33 @@ class LoginController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
+        // Sesudah invalidate, karena tandanya disimpan di sesi yang baru.
+        // PC lab dipakai bergantian, dan tanpa ini tombol Kembali menampilkan
+        // halaman orang sebelumnya dari riwayat browser.
+        Inertia::clearHistory();
+
         return redirect($sekolah ? TampilanSekolah::alamatMasuk($sekolah) : route('masuk'));
+    }
+
+    // Isi kuki yang rusak atau belum ada dianggap perangkat baru.
+    private function perangkat(Request $request): array
+    {
+        $isi = json_decode((string) $request->cookie(self::KUKI), true);
+
+        if (is_array($isi) && is_string($isi['id'] ?? null) && is_array($isi['akun'] ?? null)) {
+            return ['id' => $isi['id'], 'akun' => array_values(array_filter($isi['akun'], 'is_string'))];
+        }
+
+        return ['id' => Str::random(40), 'akun' => []];
+    }
+
+    // Akun terakhir di depan. PC lab dipakai bergantian, jadi daftarnya
+    // dibatasi supaya kukinya tidak tumbuh terus.
+    private function ingatPerangkat(array $perangkat, string $sidik): void
+    {
+        $akun = array_slice([$sidik, ...array_diff($perangkat['akun'], [$sidik])], 0, self::KUKI_MAKS_AKUN);
+
+        Cookie::queue(self::KUKI, json_encode(['id' => $perangkat['id'], 'akun' => $akun]), self::UMUR_KUKI_MENIT);
     }
 
     private function kunci(string $identitas, ?string $ip): string
@@ -169,10 +253,9 @@ class LoginController extends Controller
     // membuka jalan untuk menyabotase akun orang lain di pagi hari ujian.
     private function catatGagal(string $kunci): void
     {
-        $gagal = (int) Cache::get($kunci, 0) + 1;
+        Cache::add($kunci, 0, self::UMUR_CATATAN);
+        $gagal = (int) Cache::increment($kunci);
         $jeda = self::JEDA[min($gagal, count(self::JEDA) - 1)];
-
-        Cache::put($kunci, $gagal, self::UMUR_CATATAN);
 
         if ($jeda > 0) {
             Cache::put($kunci.':boleh', now()->addSeconds($jeda)->getTimestamp(), self::UMUR_CATATAN);

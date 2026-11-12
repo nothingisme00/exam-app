@@ -161,6 +161,13 @@ class ImporGuruTest extends TestCase
         $this->assertSame(0, Pengguna::where('peran', Peran::Guru)->count());
     }
 
+    public function test_simpan_menolak_lebih_dari_lima_ratus_guru(): void
+    {
+        $this->simpan(array_map(fn ($urut) => "Guru $urut", range(1, 501)))->assertSessionHasErrors("guru");
+
+        $this->assertSame(0, Pengguna::where("peran", Peran::Guru)->count());
+    }
+
     private function simpan(array $nama)
     {
         return $this->actingAs($this->operator)->post('/operator/staf/impor/simpan', [

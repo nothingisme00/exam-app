@@ -83,6 +83,28 @@ class PenerimaJawaban
         return $perubahan->keys()->all();
     }
 
+    // Apakah kiriman membawa jawaban yang versinya lebih baru dari yang
+    // tersimpan, artinya jawaban itu belum pernah sampai ke server. Kiriman
+    // ulang perangkat sendiri sesudah konfirmasinya hilang selalu membawa
+    // versi yang sudah tersimpan.
+    public static function adaYangBelumTersimpan(PesertaUjian $peserta, array $perubahan): bool
+    {
+        $dikirim = collect($perubahan)
+            ->filter(fn ($satu) => is_array($satu))
+            ->groupBy(fn ($satu) => (int) ($satu['soal_id'] ?? 0))
+            ->map(fn ($kelompok) => $kelompok->max(fn ($satu) => (int) ($satu['versi_lokal'] ?? 0)));
+
+        if ($dikirim->isEmpty()) {
+            return false;
+        }
+
+        $idSoal = $peserta->soalDikerjakan()->pluck('soal.id')->all();
+        $tersimpan = $peserta->jawaban()->pluck('versi_lokal', 'soal_id');
+
+        return $dikirim->contains(fn (int $versi, int $soalId) => in_array($soalId, $idSoal, true)
+            && $versi > ($tersimpan[$soalId] ?? PHP_INT_MIN));
+    }
+
     // Nomor pilihan yang dikirim beserta soal pemiliknya, dalam satu query
     // untuk seluruh kiriman.
     private static function pemilikPilihan(array $perubahan): array

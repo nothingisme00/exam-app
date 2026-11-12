@@ -19,6 +19,13 @@ trait MemilikiPaket
         abort_unless($paket->dibuat_oleh === $request->user()->id, 404);
     }
 
+    protected function pastikanUlangan(Request $request, PaketUjian $paket): void
+    {
+        $this->pastikanBolehAtasPaket($request, $paket);
+
+        abort_unless($paket->adalahUlangan(), 404);
+    }
+
     // Paket yang sudah diajukan atau dikunci tidak boleh kedatangan soal baru,
     // baik lewat layar perakitan maupun lewat impor template.
     protected function tolakKalauBukanDraf(Request $request, PaketUjian $paket): ?RedirectResponse
@@ -29,8 +36,9 @@ trait MemilikiPaket
             return null;
         }
 
-        return back()->with('pesan', match ($paket->status) {
-            'diajukan' => 'Paket ini sedang menunggu operator, jadi belum bisa diubah. Minta operator mengembalikannya dulu.',
+        return back()->with('pesan', match (true) {
+            $paket->adalahUlangan() => 'Ulangan ini sudah dijadwalkan. Batalkan jadwalnya dulu kalau soalnya perlu diperbaiki.',
+            $paket->status === 'diajukan' => 'Paket ini sedang menunggu operator, jadi belum bisa diubah. Minta operator mengembalikannya dulu.',
             default => 'Paket ini sudah dikunci operator. Isinya tidak bisa diubah lagi.',
         });
     }

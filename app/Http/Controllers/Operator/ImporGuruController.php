@@ -63,8 +63,8 @@ class ImporGuruController extends Controller
     public function simpan(Request $request): RedirectResponse
     {
         $request->validate(
-            ['guru' => ['required', 'array', 'min:1'], 'guru.*' => ['array']],
-            ['guru.required' => 'Tidak ada guru yang bisa disimpan.'],
+            ['guru' => ['required', 'array', 'min:1', 'max:500'], 'guru.*' => ['array']],
+            ['guru.required' => 'Tidak ada guru yang bisa disimpan.', 'guru.max' => 'Paling banyak 500 guru sekali simpan. Bagi berkasnya lalu unggah lagi.'],
         );
 
         $sekolahId = $request->user()->sekolah_id;

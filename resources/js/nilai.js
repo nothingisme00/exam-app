@@ -36,9 +36,20 @@ export function kalimat(aturan, nilai, ganti) {
     return aturan.kalimat_bawah
 }
 
+// Nilai tiap kolom harian satu siswa. Kolom ulangan harian memakai angka
+// pengganti guru, kalau kosong angka dari ulangannya. Larik kosong dari PHP
+// tiba sebagai [], jadi keduanya dibaca lewat Object.entries.
+export function nilaiHarian(baris) {
+    const ulangan = Object.entries(baris.ulangan ?? {})
+        .filter(([, satu]) => satu.aplikasi !== null)
+        .map(([kolom, satu]) => [kolom, satu.aplikasi])
+
+    return { ...Object.fromEntries(ulangan), ...Object.fromEntries(Object.entries(baris.harian)) }
+}
+
 export function hitung(aturan, baris, jumlahKolom, jenis) {
     const nilai = akhir(aturan.bobot, {
-        harian: harian(Object.values(baris.harian), jumlahKolom),
+        harian: harian(Object.values(nilaiHarian(baris)), jumlahKolom),
         uts: baris.uts.ganti ?? baris.uts.aplikasi,
         uas: baris.uas.ganti ?? baris.uas.aplikasi,
     }, jenis)

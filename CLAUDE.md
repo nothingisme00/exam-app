@@ -1028,7 +1028,8 @@ terlihat.
 
 **Jenis ujian hanya UTS dan UAS.** TKA dihapus atas keputusan pemilik
 produk. Daftarnya satu di `PaketUjian::JENIS_UJIAN`, dipakai layar paket dan
-layar setoran soal.
+layar setoran soal. Ulangan harian (`PaketUjian::ULANGAN`) ditambah 30
+Oktober 2026 di luar daftar itu, lihat bagian ulangan harian di akhir berkas.
 
 **Guru mengisi soal** di satu halaman lalu menekan Kirim. Wizard dua
 langkah Soal dan Ajukan dihapus 3 Oktober 2026. Guru tidak bisa mengubah bobot, durasi, atau mengatur acak.
@@ -3911,8 +3912,9 @@ gratis), `batalkan`. Hal yang gampang rusak:
    `PerpanjangLangganan::ringkasan` tidak membaca `aktif`. Hapus paket yang
    pernah dipakai hanya berhenti menawarkan, dan layar Paket menulisnya jujur
    lewat `bisa_dihapus`.
-6. **Kata sandi operator dari superadmin dibuat sistem** (`KataSandiKartu::guru`)
-   dan tampil di kartu `pesan`, tidak disimpan apa adanya.
+6. **Kata sandi operator dari superadmin dibuat sistem** (`KataSandiKartu::operator`,
+   16 huruf acak sejak 11 November 2026) dan tampil di kartu `pesan`, tidak
+   disimpan apa adanya.
 7. **Semua kiriman di `SekolahRinci.vue` memakai `preserveState: true`.** Tanpa
    itu tiap Simpan memasang ulang halaman dan tab kembali ke Langganan. Hash
    alamat sempat direncanakan dan tidak dipakai, karena `back()` membuangnya.
@@ -4363,3 +4365,322 @@ sudah terkirim. Tesnya di `tests/Feature/Guru/BukuNilaiTest.php`,
 `tests/Feature/Guru/RaporTest.php`, `tests/Feature/Operator/PapanRaporTest.php`,
 `MapelKelasTest`, `BerandaTest`, `IsolasiSekolahTest`, `HapusSekolahTest`,
 `tests/Unit/NilaiRaporTest.php`, dan `tests/js/nilai.test.js`.
+
+## Perubahan 29 Oktober 2026: nama aplikasi bawaan
+
+**Sekolah yang belum mengisi Nama aplikasi memakai nama aplikasi dari
+Pengaturan superadmin,** bukan nama sekolahnya, atas permintaan pemilik produk
+karena aplikasinya dijual ke banyak sekolah. Nama finalnya akan diketik pemilik
+produk sendiri di Pengaturan superadmin, jadi bawaan di kode tetap "Ujian
+Sekolah" (`Pengaturan::BAWAAN`). Beberapa calon nama ditawarkan (Tuntas,
+Lembar, Ruang Ujian, dan lainnya) dan belum ada yang dipilih. PRD 7.10 sudah
+diperbarui. Tidak ada migrasi.
+
+Hal yang gampang rusak:
+
+1. **Yang berubah hanya `merek.aplikasi`,** di `TampilanSekolah::merek`.
+   `merek.nama` tetap nama sekolah, karena kepala bilah samping, bilah atas
+   siswa, dan tulisan kecil di bawah judul layar masuk membacanya.
+2. **`bawaan.nama_aplikasi` di halaman Pengaturan operator datang dari
+   Pengaturan superadmin,** ditimpa di `Operator\PengaturanController`, bukan
+   dari `TampilanSekolah::BAWAAN` yang tetap kosong. Dipakai placeholder kotak
+   Nama aplikasi dan pratinjau layar masuk di `AturTampilanSekolah.vue`.
+3. **`Pengaturan::lupakan()` dipanggil di `tests/TestCase.php`.** Pengaturan
+   diingat statis sepanjang proses tes, jadi tanpa itu nama yang disimpan satu
+   tes terbawa ke tes berikutnya dan tes yang mengharapkan "Ujian Sekolah"
+   bergantung pada urutan jalan.
+
+Tesnya di `tests/Feature/Operator/TampilanTest.php`.
+
+## Perubahan 30 Oktober 2026: ulangan harian
+
+Pemilik produk bertanya bagaimana aplikasi dipakai untuk ulangan harian tiap
+bulan, padahal PRD bagian 2 menulis "Bukan ulangan harian". Dipaksa lewat
+jalur UTS, operator harus mengunci dan menjadwalkan ratusan paket tiap bulan,
+dan nilai ulangan yang dikumpulkan sesudah UTS menimpa nilai UTS di buku
+nilai. Pemilik produk memilih empat hal dari pertanyaan berbentuk kejadian
+(Bu Rina, Siti):
+
+1. **Guru memegang ulangan harian sendiri:** menulis soal, menjadwalkan,
+   membuka token di kelasnya. Lewat operator seperti UTS tidak dipilih.
+2. **Nilainya masuk buku nilai sendiri** sebagai kolom harian dengan angka
+   pengganti. Diketik guru sendiri tidak dipilih.
+3. **Batalkan jadwal** selama token belum dibuka, lalu paket kembali draf.
+   Tidak bisa diubah sama sekali tidak dipilih.
+4. **Sakelar Siswa boleh melihat nilai diatur guru.** Tidak pernah tidak
+   dipilih.
+
+PRD 2, 3, 4, 7.3, 7.4, 7.11, 11.5, 11.6, dan 14 sudah diperbarui, dan ada
+bagian baru 7.12. Migrasinya `2026_10_30_000100_tambah_ulangan_harian`,
+hanya `kolom_nilai.paket_id`. Jenisnya cukup `UH` di
+`paket_ujian.jenis_ujian` yang tanpa CHECK. Sebutannya selalu Ulangan harian
+lewat `TampilanSekolah::sebutan`, tidak bisa diganti sekolah.
+
+Alurnya: Paket baru jenis Ulangan harian, tulis soal, tombol Jadwalkan di
+bilah bawah menuju `/guru/paket/{paket}/jadwal`
+(`Guru\JadwalUlanganController`, `Pages/Guru/JadwalUlangan.vue`), pilih kelas,
+tanggal, jam, dan durasi. Ruangnya bernama kelas itu dan `pengawas_id`-nya
+guru itu, jadi menu Pengawasan muncul sendiri lewat
+`HandleInertiaRequests::mengawasHariIni` dan wewenangnya sudah ada di
+`WewenangPengawas::bolehMemantau`.
+
+Hal yang gampang rusak:
+
+1. **`PaketUjian::JENIS_UJIAN` tetap UTS dan UAS.** Daftar itu milik operator,
+   setoran soal, dan `NilaiRapor::nilaiUjian`. Guru menerima
+   `[PaketUjian::ULANGAN, ...JENIS_UJIAN]`, dengan UH di depan supaya bawaan
+   `.at(-1)` di `PaketBaru.vue` tetap UAS.
+2. **Satu pintu mengunci paket, `App\Support\KunciPaket`,** dipakai operator
+   mengunci UTS dan guru menjadwalkan ulangan pertama. `alasanIsi` memeriksa
+   paket kosong lalu `BobotOtomatis::periksa`. Pemeriksaan durasi tetap milik
+   operator, karena guru mengisinya di formulir jadwal.
+3. **Ruang ulangan dikenali lewat pesertanya,** `SesiUjian::adalahUlangan` dan
+   scope `bukanUlangan`, tanpa kolom di `sesi_ujian`. Aman karena guru selalu
+   membuat ruang baru, operator ditolak menumpang ke ruang ulangan di
+   `simpanJadwal`, dan `Rule::exists` di `simpanJadwal` serta `tambahPeserta`
+   menolak paket UH.
+4. **Operator dibalas 404 untuk paket dan ruang ulangan** lewat
+   `pastikanBoleh` di `Operator\PaketUjianController` dan
+   `Operator\SesiUjianController`, dan daftar Paket ujian, Jadwal ujian,
+   Jadwalkan, serta `BerandaOperator::paket` memakai `bukanUlangan()`.
+   **Pengawasan sengaja tidak disaring**, supaya operator tetap bisa menolong.
+   `Pengawas\SesiController::link` membalas 403 untuk ruang ulangan, karena
+   link itu mengosongkan `pengawas_id` dan mencopot gurunya.
+5. **Segel tidak diubah.** Paket yang sudah dijadwalkan tersegel bagi gurunya
+   sampai jam ulangan. Halaman Jadwal tidak pernah membawa soal, jadi tidak
+   memanggil `SegelPaket::catatPercobaan`, dan `Guru/PaketUjian.vue`
+   menautkan ulangan yang bukan draf ke halaman itu. Jangan menambahkan soal
+   ke prop halaman Jadwal.
+6. **`simpan` dan `batal` mengunci baris paket dulu, baru ruang.**
+   `BukaRuang` hanya mengunci ruang, jadi tidak ada kunci melingkar.
+   Pelanggaran indeks unik ruang dan jam ditangkap di luar
+   `DB::transaction`, sama dengan `BukuNilaiController::ambil`.
+7. **Siswa yang tidak bisa dijadwalkan lagi** dihitung `sudah`: sudah mulai
+   atau mengumpulkan, atau masih punya ruang berjalan atau terjadwal yang jam
+   selesainya belum lewat. Yang tidak datang di ruang yang sudah ditutup bisa
+   dijadwalkan lagi untuk susulan. Durasi hanya ditanyakan di jadwal pertama.
+8. **`ajukan` menolak paket UH,** kalau tidak paketnya macet di meja operator
+   yang tidak pernah melihatnya.
+9. **Kolom ulangan dibuat `NilaiRapor::siapkanKolomUlangan`,** dipanggil
+   `BukuNilaiController::lihat` **sebelum** `load('kolom')` dan `kirim`
+   sebelum `alasanBelumKirim`. Syaratnya ada siswa kelas itu yang
+   mengumpulkan, jadi ulangan yang belum terjadi tidak menurunkan rata rata
+   harian. Lewat `insertOrIgnore` dengan indeks unik buku dan paket. Buku yang
+   terkunci tidak bertambah kolom.
+10. **Angka di `harian` untuk kolom ulangan adalah angka pengganti,** angka
+    dari ulangan di `ulangan`. Rumusnya `nilaiHarian` kembar di `NilaiRapor`
+    dan `resources/js/nilai.js`, dengan contoh yang sama di
+    `tests/Unit/NilaiRaporTest.php` dan `tests/js/nilai.test.js`. PHP memakai
+    penjumlahan larik, bukan `array_merge`, dan JS membaca `ulangan` lewat
+    `Object.entries` karena larik kosong tiba sebagai `[]`.
+11. **Esai ulangan yang belum dikoreksi menahan Kirim,** tidak seperti UTS
+    yang bagiannya dilewati, karena kolom harian kosong dihitung nol.
+12. **Kolom ulangan tidak bisa dihapus,** karena dibuat lagi begitu buku
+    dibuka. Ganti nama tetap boleh.
+
+Yang diterima dengan sadar dan belum dikerjakan: guru bisa membuka token
+lebih awal dari jamnya, dan sesudah itu jadwalnya tidak bisa dibatalkan.
+Satu paket untuk beberapa kelas di hari berjauhan membuat koreksi esai kelas
+pertama menunggu kelas terakhir, sama dengan UTS.
+
+Dugaan bahwa `tambahKolom` gagal di PostgreSQL karena `max` lewat relasi yang
+berurutan ternyata keliru. Tes `test_kolom_baru_ditambah_di_ujung` lulus
+tanpa perubahan apapun.
+
+Diperiksa lewat browse di 360 dan 1366 piksel di server porta 8020 dengan
+data uji yang sudah dibuang lagi: jadwalkan, batalkan, jadwalkan lagi, menu
+Pengawasan, buka token dari HP guru, siswa masuk dengan token dan
+mengerjakan, lalu kolom UH 30 Okt di buku nilai Matematika XII DKV 1. Buku
+itu sempat dibuka kuncinya selama pemeriksaan dan sudah dikembalikan ke
+tanggal kirim akhir semula. Database beta belum dimigrasi.
+
+Tesnya di `tests/Feature/Guru/UlanganHarianTest.php`,
+`tests/Feature/Operator/UlanganHarianOperatorTest.php`, `BukuNilaiTest`,
+`IsolasiSekolahTest`, `tests/Unit/NilaiRaporTest.php`, dan
+`tests/js/nilai.test.js`.
+
+## Perubahan 11 November 2026: audit keamanan keempat
+
+Pemilik produk minta seluruh aplikasi diaudit lewat skill security-audit.
+Auditnya dihentikan sebelum selesai atas permintaan pemilik produk sendiri:
+dua gelombang pemeriksa sudah jalan, tetapi pengujian ulang tiap temuan oleh
+penguji terpisah belum. Gantinya, tiap perbaikan dimulai dengan tes yang merah
+dulu di kode lama. Laporannya ditulis sebagai audit sebagian di luar repo.
+Pemilik produk memilih empat kelompok dari lima. PRD 12 sudah diperbarui.
+Tidak ada migrasi.
+
+**Ujian dan nilai.** Hal yang gampang rusak:
+
+1. **Kumpulkan yang membawa jawaban lebih baru dari yang tersimpan dibalas
+   `sudah_dikumpulkan`,** kalau pesertanya sudah dikumpulkan pengawas atau
+   Tutup sesi. Dulu dibalas berhasil, lalu HP menghapus jawaban yang tidak
+   pernah dinilai. Sekarang jawabannya tetap di HP dan layar menyebut jumlah
+   yang tertinggal, jalannya Buka kembali. Kiriman ulang yang versinya sudah
+   tersimpan tetap dibalas berhasil, supaya Kumpulkan tetap idempoten.
+   Pembandingnya `PenerimaJawaban::adaYangBelumTersimpan`.
+2. **Tahap `mulai` di `PesertaUjianAktif` satu transaksi,** dan baris peserta
+   dibaca `lockForUpdate` di `lewatTokenRuangan`. Dua ketukan Mulai yang
+   bertabrakan dulu bisa mengirim soal berbeda dari yang dinilai. Pemeriksaan
+   tetap di middleware, sesuai aturan 3.
+3. **Perbaiki kunci hanya untuk paket `terkunci` dan `selesai`,** dan menolak
+   soal yang dipakai lebih dari satu paket. `aturCerita` dan `hapusCerita`
+   ikut menolak soal bersama lewat `SoalDalamPaket::adaYangDipakaiPaketLain`.
+   Soal bersama hanya ada di data dari sebelum bank soal menyalin.
+4. **Segel terbuka dari jadwal yang ruangnya sudah dibuka,** lewat
+   `whereNotNull('sesi_ujian.token_dibuka_pada')` di `SegelPaket`. Dulu
+   operator bisa membuat jadwal bertanggal lampau, membaca soal tanpa
+   tercatat, lalu menghapus jadwalnya. Fixture tes yang membuat paket sudah
+   diujikan wajib mengisi kolom itu, seperti `BukaRuang` sungguhan.
+5. **Catatan `lihat_paket_terkunci` menyimpan `asal` dari `Sec-Fetch-Site`,**
+   supaya tautan jebakan dari situs lain bisa dibedakan dari guru yang
+   sengaja membuka.
+
+**Akun dan masuk.** Hal yang gampang rusak:
+
+1. **Kode dari HP superadmin berlaku per sesi.** `WajibDuaLangkah` menuntut
+   tanda `dua_langkah_lulus` di sesi, berisi `KodeDuaLangkah::sidikSesi` dari
+   rahasia akun. Dulu sesi kata sandi saja di perangkat lain ikut lolos begitu
+   kode dinyalakan. Tanda yang tidak cocok lagi, misalnya sesudah kode
+   dimatikan dari server, langsung mengeluarkan sesinya. Halaman penyiapan
+   memakai `dua-langkah:penyiapan`. `nyalakan` menolak akun yang sudah punya
+   kode, lalu menghapus sesi lain akun itu, begitu juga
+   `ujian:matikan-dua-langkah` yang ikut mengosongkan `remember_token`.
+   Penghapusan sesi hanya jalan dengan penyimpan sesi `database`. Tes yang
+   masuk sebagai superadmin memakai `sebagaiPemilikLulusKode` di
+   `DuaLangkahTest`.
+2. **Kata sandi operator dari superadmin 16 huruf acak** lewat
+   `KataSandiKartu::operator()`. Dulu memakai pola guru yang hanya sekitar
+   seratus ribu kemungkinan.
+3. **Satu akun hanya diperiksa satu percobaan masuk sekaligus,** lewat
+   `Cache::add` kunci `:sedang` selama 10 detik di `LoginController::store`,
+   dan hitungan gagal lewat `Cache::increment`. Bukan `Cache::lock`, karena
+   kunci database membatalkan transaksi PostgreSQL di tes. Dulu permintaan
+   serentak sama sama lolos sebelum jedanya tercatat.
+4. **Formulir Keterangan sekolah tidak menyalakan sekolah arsip.**
+   `SekolahController::update` membuang `aktif` selama `diarsipkan_pada` terisi.
+
+**Beban server.** Hal yang gampang rusak:
+
+1. **Ketiga pembaca Excel berhenti di `ImporSiswa::BATAS_BARIS`, 5000 baris,**
+   lewat `ImporSiswa::barisTerakhir` yang dihitung sekali sebelum loop. Satu
+   sel terisi di baris 8000 dulu membuat berkas 6 KB dibaca 25 detik.
+2. **Impor soal dan salin bank merapikan urutan sekali per kiriman,** lewat
+   `SoalDalamPaket::tulis(..., rapikan: false)` lalu `UrutanSoal::rapikan`.
+   Simpan impor soal paling banyak 300 soal, impor siswa 3000, impor guru 500,
+   karena keduanya memakai `set_time_limit(0)`.
+3. **Template soal guru hanya xlsx,** dan `BacaTemplateSoal` dipatok ke
+   pembaca Xlsx. Pembaca xls membuka gambar lewat GD sebelum batas sisinya
+   diperiksa. Impor siswa dan guru tetap menerima xls karena tidak membaca
+   gambar. Pemilih berkas di layar tetap menerima xls, servernya yang menolak
+   dengan kalimat yang menyuruh memakai xlsx.
+4. **`/bayar/kabar` menolak kiriman di atas 16 KB, memotong `merchant_ref` di
+   log jadi 64 huruf, dan dibatasi `throttle:60,1,kabar`.**
+
+**PC lab dipakai bergantian.** Hal yang gampang rusak:
+
+1. **Riwayat Inertia dienkripsi hanya lewat HTTPS,** lewat
+   `Inertia::encryptHistory($request->secure())` di `HandleInertiaRequests`,
+   dan `Inertia::clearHistory()` di `LoginController::destroy` sesudah
+   `invalidate`. Di HTTP biasa selain localhost browser tidak punya
+   `crypto.subtle`, dan Inertia berhenti pindah halaman kalau enkripsinya
+   dinyalakan. Akibatnya laptop yang melayani lewat HTTP di jaringan sekolah
+   tidak terlindungi dari tombol Kembali. Belum dilihat di alamat HTTPS
+   sungguhan, karena server uji di laptop memakai HTTP.
+2. **Halaman Masuk membuang semua kunci `draf-`** lewat `buangSemuaDraf`.
+   Akibatnya guru yang sesinya habis lalu masuk lagi kehilangan soal yang
+   belum disimpan di perangkat itu. Diterima, karena draf berisi kunci
+   jawaban dan PC lab dipakai bergantian.
+3. **Service worker hanya menyimpan `/storage/soal/` yang diminta layar
+   `/siswa/ujian`,** dibaca dari `clientId`. Permintaan tanpa `clientId`
+   tetap disimpan seperti dulu, supaya gambar ujian di perangkat lama tidak
+   hilang saat jaringan mati. Nama simpanan naik ke `ujian-v2` supaya gambar
+   guru yang terlanjur tersimpan ikut terhapus, jadi pasang di luar jam ujian.
+4. **`/up` rute sendiri di `routes/web.php` yang membalas teks `OK`,** tanpa
+   kelompok web supaya pemantau tidak membuat baris sesi. Wajib di atas
+   alamat masuk sekolah, yang kalau tidak menelan `/up`. Halaman bawaan
+   Laravel memuat skrip CDN pihak ketiga tanpa versi tetap.
+
+Diperiksa lewat browse di server porta 8020: `/up` membalas teks tanpa kuki,
+draf di localStorage hilang begitu halaman Masuk dibuka sedangkan `papan-rumus`
+tetap, dan gambar soal yang diminta dari halaman Masuk tidak masuk Cache
+Storage sementara aset `/build/` tetap tersimpan. Gambar yang diminta layar
+ujian belum dilihat lewat browser.
+
+**Ditunda dan perlu keputusan pemilik produk:**
+
+1. Ulangan harian guru lain masuk buku nilai yang bukan miliknya dan bisa
+   menahan Kirim. Kalau dikerjakan, sudah diputuskan hanya UH buatan pemegang
+   buku yang masuk (`NilaiRapor::siapkanKolomUlangan`, `alasanBelumKirim`,
+   `KemajuanRapor::untuk`).
+2. Buku nilai yang dilepas operator tetap mencetak nilai beku pemegang lama.
+
+Jeda masuk di jaringan bersama, proses PHP yang tertahan gagal masuk, dan CVE
+dependensi sempat ada di daftar ini dan dikerjakan di hari yang sama, lihat
+bagian berikutnya.
+
+Tesnya di `KumpulkanOlehPengawasTest`, `KumpulkanUjianTest`, `MulaiUjianTest`,
+`AnalisisButirTest`, `tests/Feature/Guru/SoalBersamaTest.php`,
+`PaketTerkunciTest`, `BankSoalTest`, `DuaLangkahTest`, `BatasAkunTest`,
+`MasukTest`, `ArsipTest`, `tests/Feature/BatasBarisImporTest.php`,
+`ImporSoalTest`, `ImporSiswaTest`, `ImporGuruTest`, `BayarLanggananTest`, dan
+`tests/Feature/HalamanUpTest.php`.
+
+## Perubahan 11 November 2026: jeda masuk di jaringan bersama dan CVE dependensi
+
+Tiga sisa audit keamanan keempat, dikerjakan atas permintaan pemilik produk di
+hari yang sama. PRD 12 sudah diperbarui. Tidak ada migrasi.
+
+**Perangkat yang pernah berhasil masuk diberi kuki penanda `perangkat_masuk`,**
+berisi nomor acak perangkat dan sidik sha1 username yang pernah berhasil masuk
+di situ, paling banyak 20, yang terakhir di depan. Gagal masuk dari perangkat
+yang dikenal akunnya dihitung dengan kunci `perangkat:{id}`, bukan IP. Dulu
+teman satu wifi sekolah yang sengaja salah ketik username orang lain bisa
+menahan akun itu 60 detik terus menerus, karena satu sekolah keluar lewat satu
+IP. Perumpamaannya kartu "perangkat dikenal": yang memegangnya antre di loket
+sendiri.
+
+**Gagal masuk lebih dari 100 per menit dari satu IP ditolak sebelum kata sandi
+dicocokkan,** angka pilihan pemilik produk dari tiga (300 dan tanpa batas tidak
+dipilih). Tiap gagal masuk menahan satu proses PHP sekitar 0,4 detik lewat
+Timebox Laravel di dua `Auth::attempt`, dan username yang berganti tiap kali
+tidak pernah kena jeda, jadi satu IP bisa memenuhi seluruh proses server semua
+sekolah. Yang diterima dengan sadar: siswa yang membanjiri dari wifi sekolah
+membuat perangkat yang belum dikenal di sekolah itu ikut ditolak sampai semenit.
+
+Hal yang gampang rusak:
+
+1. **Perangkat yang dikenal akunnya tidak dihitung batas per IP.** Itu satu
+   satunya yang membuat batas ini aman dipasang di sekolah yang keluar lewat
+   satu IP. Kukinya dikunci `EncryptCookies`, jadi jangan dimasukkan ke
+   pengecualian enkripsi kuki.
+2. **Kuki satu akun tidak berlaku untuk akun lain.** Yang dicocokkan sidik
+   username yang diketik, bukan sekadar ada kukinya.
+3. **Kukinya ditulis sebelum cabang kode dari HP superadmin,** karena kata
+   sandinya sudah terbukti benar.
+4. **Batas per IP dicatat lewat `RateLimiter::hit` hanya saat gagal.** Masuk
+   yang berhasil tidak dihitung, jadi 500 siswa yang masuk bersamaan di pagi
+   ujian tidak mendekati batasnya.
+5. **`ujian:bersihkan-cache` tiap malam pukul 01.30** menghapus baris cache
+   yang kedaluwarsa. Penyimpan cache database hanya menghapusnya kalau kuncinya
+   dibaca lagi, dan username asal dari percobaan gagal tidak pernah dibaca
+   lagi. Laravel tidak punya penyapu untuk penyimpan database.
+6. **Tes yang mengirim banyak percobaan masuk menyetel
+   `auth.timebox_duration` jadi 0** di `JedaMasukTest`. Kata sandinya wajib
+   8 huruf ke atas, kalau tidak ditolak validasi sebelum dihitung dan tesnya
+   lulus kosong. Itu sempat terjadi.
+
+**CVE dependensi diperiksa lewat internet.** `npm audit` menemukan 7, semuanya
+alat pengembangan dan pembuat aset (Vite, Vitest, happy-dom, concurrently,
+source-map-js), tidak ada yang terkirim ke perangkat. Dibetulkan lewat
+`npm audit fix` dan happy-dom naik ke versi besar 21, yang hanya dipakai tes
+JS. `composer audit --locked` menemukan 9 di `symfony/http-foundation`,
+`http-kernel`, `mime`, `routing` (8.1.6 dan 8.1.7 jadi 8.1.10 sampai 8.1.11)
+dan `league/commonmark` (2.10.1 jadi 2.10.7), dibetulkan lewat
+`composer update` paket itu saja dengan `--with-dependencies`. Keduanya
+sekarang 0. Composer tidak terpasang di laptop ini, jadi `composer.phar`
+resmi diunduh ke scratchpad, sidiknya dicocokkan dengan yang diterbitkan
+getcomposer.org, lalu dijalankan dengan `C:\php84\php.exe`. Server mendapat
+versi baru lewat `composer install` dan `npm ci` di `deploy/pasang.sh`.
+
+Tesnya di `tests/Feature/JedaMasukTest.php` dan `MasukTest`. Tes banjir sudah
+dibuktikan merah dengan melonggarkan batasnya ke 1000 sebentar.

@@ -5,16 +5,26 @@
 //
 // Di HP keempat tahapnya terlipat jadi dua baris yang sulit dibaca, jadi di
 // sana cukup tahap sekarang beserta urutannya.
+//
+// Ulangan harian tidak lewat operator, jadi tanpa tahap Diajukan, dan
+// terkuncinya terjadi saat guru menjadwalkan.
 const props = defineProps({
     status: { type: String, required: true },
+    ulangan: { type: Boolean, default: false },
 })
 
-const TAHAP = [
-    { kunci: 'draf', nama: 'Draf' },
-    { kunci: 'diajukan', nama: 'Diajukan' },
-    { kunci: 'terkunci', nama: 'Terkunci' },
-    { kunci: 'selesai', nama: 'Selesai' },
-]
+const TAHAP = props.ulangan
+    ? [
+        { kunci: 'draf', nama: 'Draf' },
+        { kunci: 'terkunci', nama: 'Dijadwalkan' },
+        { kunci: 'selesai', nama: 'Selesai' },
+    ]
+    : [
+        { kunci: 'draf', nama: 'Draf' },
+        { kunci: 'diajukan', nama: 'Diajukan' },
+        { kunci: 'terkunci', nama: 'Terkunci' },
+        { kunci: 'selesai', nama: 'Selesai' },
+    ]
 
 const sekarang = TAHAP.findIndex((satu) => satu.kunci === props.status)
 </script>

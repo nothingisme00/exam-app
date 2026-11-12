@@ -75,7 +75,8 @@ class PaketUjianController extends Controller
         return Inertia::render('Guru/PaketBaru', [
             'adaTahunAjaran' => $tahun !== null,
             'mapel' => Mapel::where('sekolah_id', $sekolahId)->orderBy('nama')->get(['id', 'nama', 'jurusan']),
-            'jenisUjian' => PaketUjian::JENIS_UJIAN,
+            // Ulangan harian di depan, supaya bawaan layar tetap jenis terakhir.
+            'jenisUjian' => [PaketUjian::ULANGAN, ...PaketUjian::JENIS_UJIAN],
             // Ketentuan tiap jenis ujian tahun ini, hanya untuk diberitahukan
             // ke guru. Jenis yang belum ditetapkan operator tidak ada di sini.
             'ketentuan' => $tahun ? PeriodeSetoran::where('tahun_ajaran_id', $tahun->id)
@@ -105,7 +106,7 @@ class PaketUjianController extends Controller
         $isian = $request->validate([
             'nama' => ['required', 'string', 'max:150'],
             'mapel_id' => ['required', 'integer', Rule::exists('mapel', 'id')->where('sekolah_id', $sekolahId)],
-            'jenis_ujian' => ['required', Rule::in(PaketUjian::JENIS_UJIAN)],
+            'jenis_ujian' => ['required', Rule::in([PaketUjian::ULANGAN, ...PaketUjian::JENIS_UJIAN])],
             'kelas_ids' => ['required', 'array', 'min:1'],
             'kelas_ids.*' => ['integer', Rule::exists('kelas', 'id')->where('tahun_ajaran_id', $tahun->id)],
         ], [
@@ -138,11 +139,16 @@ class PaketUjianController extends Controller
         // target soal, supaya guru tahu berapa yang ditulis dan berapa yang
         // jadi pengacak sebelum mulai. Dikerjakan siswa yang kosong berarti
         // semua soal, dan durasi boleh menyusul.
-        $ketentuan = PeriodeSetoran::where('tahun_ajaran_id', $tahun->id)
+        //
+        // Ulangan harian tidak punya ketentuan operator. Guru menulis soal
+        // sebanyak yang dia mau, semuanya dikerjakan, dan durasinya diisi
+        // saat menjadwalkan.
+        $ulangan = $isian['jenis_ujian'] === PaketUjian::ULANGAN;
+        $ketentuan = $ulangan ? null : PeriodeSetoran::where('tahun_ajaran_id', $tahun->id)
             ->where('jenis_ujian', $isian['jenis_ujian'])
             ->first();
 
-        if ($ketentuan?->jumlah_soal_ditulis === null) {
+        if (! $ulangan && $ketentuan?->jumlah_soal_ditulis === null) {
             $sebutan = TampilanSekolah::sebutan($request->user()->sekolah)[$isian['jenis_ujian']];
 
             throw ValidationException::withMessages([
@@ -310,6 +316,10 @@ class PaketUjianController extends Controller
 
         abort_unless($stimulus->paket_id === $paket->id, 404);
 
+        if (SoalDalamPaket::adaYangDipakaiPaketLain($stimulus->soal()->pluck('id')->all())) {
+            return back()->with('pesan', 'Ada soal cerita ini yang dipakai paket lain. Keluarkan lalu tulis ulang.');
+        }
+
         $stimulus->delete();
 
         return back()->with('berhasil', 'Cerita dihapus. Soalnya tetap ada.');
@@ -383,6 +393,12 @@ class PaketUjianController extends Controller
     {
         if ($tolak = $this->tolakKalauBukanDraf($request, $paket)) {
             return $tolak;
+        }
+
+        // Operator tidak melihat ulangan harian, jadi paket yang diajukan akan
+        // macet di meja yang tidak pernah dibuka.
+        if ($paket->adalahUlangan()) {
+            return back()->with('pesan', 'Ulangan harian tidak dikirim ke operator. Tekan Jadwalkan.');
         }
 
         $jumlah = $paket->soal()->count();

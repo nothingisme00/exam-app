@@ -3,7 +3,9 @@
 namespace Tests\Feature\Api;
 
 use App\Models\LogAudit;
+use App\Models\PesertaUjian;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Concerns\MembuatSesiUjian;
 use Tests\TestCase;
 
@@ -35,6 +37,35 @@ class MulaiUjianTest extends TestCase
         $this->assertSame('mengerjakan', $this->peserta->status);
         $this->assertNotNull($this->peserta->waktu_selesai);
         $this->assertNotNull($this->peserta->seed_acak);
+    }
+
+    // Dua permintaan mulai yang bertabrakan dulu sama sama lolos pemeriksaan,
+    // lalu token dan undian soal tersimpan dari permintaan yang berbeda. HP
+    // menampilkan soal yang tidak dinilai. Kuncinya baru terasa di server
+    // dengan dua proses, jadi di sini yang diuji adalah bahwa baris peserta
+    // dibaca terkunci dan mulai ditulis di dalam kunci yang sama.
+    public function test_mulai_membaca_peserta_terkunci_dan_menulis_di_dalam_kunci(): void
+    {
+        $terkunci = false;
+        $lapisanSaatMenulis = [];
+
+        DB::listen(function ($query) use (&$terkunci) {
+            if (str_contains($query->sql, 'from "peserta_ujian"') && str_contains($query->sql, 'for update')) {
+                $terkunci = true;
+            }
+        });
+        PesertaUjian::updated(function () use (&$lapisanSaatMenulis) {
+            $lapisanSaatMenulis[] = DB::transactionLevel();
+        });
+        $lapisanTes = DB::transactionLevel();
+
+        $this->mulaiUjian();
+
+        $this->assertTrue($terkunci, 'Baris peserta wajib dibaca dengan FOR UPDATE.');
+        $this->assertNotEmpty($lapisanSaatMenulis);
+        foreach ($lapisanSaatMenulis as $lapisan) {
+            $this->assertGreaterThan($lapisanTes, $lapisan, 'Token dan undian soal wajib ditulis di dalam transaksi yang memegang kunci.');
+        }
     }
 
     // Perangkat menyimpan pemilik paketnya, supaya siswa sesudahnya di PC lab

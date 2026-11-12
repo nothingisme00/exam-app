@@ -109,8 +109,13 @@ class IsolasiSekolahTest extends TestCase
         $draf = $this->draf->id;
         $terkunci = $this->paket->id;
         $soal = $this->soalPaket[0]->id;
+        $ulangan = $this->buatPaketDraf(['nama' => 'UH Aljabar', 'jenis_ujian' => 'UH'])->id;
 
         $this->tembak($this->guruTetangga, [
+            ['get', "/guru/paket/{$ulangan}/jadwal"],
+            ['post', "/guru/paket/{$ulangan}/jadwal"],
+            ['delete', "/guru/paket/{$ulangan}/jadwal/{$this->sesi->id}"],
+            ['put', "/guru/paket/{$ulangan}/tampilkan-nilai"],
             ['get', "/guru/paket/{$draf}"],
             ['delete', "/guru/paket/{$draf}"],
             ['post', "/guru/paket/{$draf}/ajukan"],

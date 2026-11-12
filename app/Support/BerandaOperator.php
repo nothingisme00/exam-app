@@ -91,6 +91,7 @@ class BerandaOperator
     private static function paket(TahunAjaran $tahun): Collection
     {
         return PaketUjian::where('tahun_ajaran_id', $tahun->id)
+            ->bukanUlangan()
             ->with(['mapel:id,nama', 'pembuat:id,nama'])
             ->withCount(['soal', 'peserta'])
             ->get()

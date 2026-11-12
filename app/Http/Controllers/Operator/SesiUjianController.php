@@ -30,8 +30,11 @@ class SesiUjianController extends Controller
     {
         $tahun = TahunAjaran::aktif($request->user()->sekolah_id);
 
+        // Ulangan harian dijadwalkan gurunya sendiri. Operator tetap melihat
+        // ruangnya di Pengawasan pada hari itu.
         $sesi = $tahun
             ? SesiUjian::where('tahun_ajaran_id', $tahun->id)
+                ->bukanUlangan()
                 ->with('pengawas:id,nama')
                 ->withCount('peserta')
                 ->orderBy('jadwal_mulai')
@@ -94,6 +97,7 @@ class SesiUjianController extends Controller
         $paket = $tahun
             ? PaketUjian::where('tahun_ajaran_id', $tahun->id)
                 ->where('status', 'terkunci')
+                ->bukanUlangan()
                 ->with(['mapel:id,nama', 'kelas.siswa' => fn ($q) => $q->orderByRaw('anggota_kelas.nomor_absen nulls last')])
                 ->withCount('peserta')
                 ->orderBy('nama')
@@ -125,7 +129,7 @@ class SesiUjianController extends Controller
             'tahunAjaran' => $tahun ? ['nama' => $tahun->nama, 'semester' => $tahun->semester] : null,
             'paket' => $paket,
             'ruangan' => $tahun
-                ? SesiUjian::where('tahun_ajaran_id', $tahun->id)->distinct()->orderBy('ruangan')->pluck('ruangan')
+                ? SesiUjian::where('tahun_ajaran_id', $tahun->id)->bukanUlangan()->distinct()->orderBy('ruangan')->pluck('ruangan')
                 : collect(),
         ]);
     }
@@ -139,7 +143,8 @@ class SesiUjianController extends Controller
                 'required',
                 Rule::exists('paket_ujian', 'id')
                     ->where('sekolah_id', $request->user()->sekolah_id)
-                    ->where('status', 'terkunci'),
+                    ->where('status', 'terkunci')
+                    ->whereNot('jenis_ujian', PaketUjian::ULANGAN),
             ],
             'ruangan' => ['required', 'string', 'max:50'],
             'jadwal_mulai' => ['required', 'date'],
@@ -176,6 +181,12 @@ class SesiUjianController extends Controller
         if ($sesi && $sesi->status !== 'terjadwal') {
             throw ValidationException::withMessages([
                 'ruangan' => 'Sesi di ruang dan jam itu sudah dibuka, jadi pesertanya tidak bisa ditambah dari sini.',
+            ]);
+        }
+
+        if ($sesi?->adalahUlangan()) {
+            throw ValidationException::withMessages([
+                'ruangan' => 'Ruang dan jam itu dipakai ulangan harian. Pilih ruang atau jam lain.',
             ]);
         }
 
@@ -226,11 +237,7 @@ class SesiUjianController extends Controller
 
         $sebutan = TampilanSekolah::sebutan($request->user()->sekolah);
 
-        return collect([
-            $jenis ? ($sebutan[$jenis] ?? $jenis) : null,
-            $sesi->ruangan,
-            $sesi->jadwal_mulai->format('H:i'),
-        ])->filter()->join(' · ');
+        return SesiUjian::susunNama($jenis ? ($sebutan[$jenis] ?? $jenis) : null, $sesi->ruangan, $sesi->jadwal_mulai);
     }
 
     public function lihat(Request $request, SesiUjian $sesi): Response
@@ -271,6 +278,7 @@ class SesiUjianController extends Controller
             'kelompok' => $this->kelompokPeserta($sesi),
             'paket' => PaketUjian::where('tahun_ajaran_id', $tahun)
                 ->where('status', 'terkunci')
+                ->bukanUlangan()
                 ->with(['mapel:id,nama', 'kelas:id'])
                 ->orderBy('nama')
                 ->get()
@@ -361,7 +369,8 @@ class SesiUjianController extends Controller
                 'required',
                 Rule::exists('paket_ujian', 'id')
                     ->where('sekolah_id', $request->user()->sekolah_id)
-                    ->where('status', 'terkunci'),
+                    ->where('status', 'terkunci')
+                    ->whereNot('jenis_ujian', PaketUjian::ULANGAN),
             ],
             'siswa_id' => ['required', 'array', 'min:1'],
             'siswa_id.*' => [
@@ -520,11 +529,15 @@ class SesiUjianController extends Controller
         return $sesi->peserta()->where('status', '!=', 'belum_masuk')->exists();
     }
 
+    // Ruang ulangan harian milik gurunya. Operator menolongnya lewat
+    // Pengawasan, bukan lewat formulir jadwal.
     private function pastikanBoleh(Request $request, SesiUjian $sesi): void
     {
         abort_unless(
             $sesi->tahunAjaran->sekolah_id === $request->user()->sekolah_id,
             404,
         );
+
+        abort_if($sesi->adalahUlangan(), 404);
     }
 }

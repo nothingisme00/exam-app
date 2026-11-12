@@ -48,11 +48,21 @@ defineProps({
                     <p class="mt-1 text-base text-slate-600">
                         {{ [paket.mapel, paket.kelas, paket.jumlah_soal + ' soal', paket.durasi_menit ? paket.durasi_menit + ' menit' : null].filter(Boolean).join(' · ') }}
                     </p>
-                    <JalurStatus :status="paket.status" class="mt-2" />
+                    <JalurStatus :status="paket.status" :ulangan="paket.jenis_ujian === 'UH'" class="mt-2" />
                 </div>
 
+                <!-- Ulangan harian yang sudah dijadwalkan disegel sampai jam
+                     ulangan, jadi rumahnya halaman Jadwal yang tanpa soal. -->
                 <div class="mt-3 sm:mt-0 sm:shrink-0">
                     <Link
+                        v-if="paket.jenis_ujian === 'UH' && paket.status !== 'draf'"
+                        :href="'/guru/paket/' + paket.id + '/jadwal'"
+                        class="tombol tombol-sekunder tombol-kecil"
+                    >
+                        Jadwal
+                    </Link>
+                    <Link
+                        v-else
                         :href="'/guru/paket/' + paket.id"
                         class="tombol tombol-kecil"
                         :class="paket.status === 'draf' ? 'tombol-utama' : 'tombol-sekunder'"

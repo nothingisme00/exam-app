@@ -40,6 +40,9 @@ const isian = useForm({
     kota: props.nilai.kota ?? '',
 })
 
+// Bawaannya nama aplikasi dari Pengaturan superadmin, bukan nama sekolah.
+const aplikasiTampil = computed(() => isian.nama_aplikasi || props.bawaan.nama_aplikasi)
+
 function simpan() {
     isian.put('/operator/tampilan', { preserveScroll: true })
 }
@@ -119,7 +122,7 @@ async function hapusLogo() {
                         type="text"
                         maxlength="40"
                         class="isian mt-2"
-                        placeholder="Nama Sekolah"
+                        :placeholder="bawaan.nama_aplikasi"
                     >
                 </Isian>
 
@@ -177,8 +180,8 @@ async function hapusLogo() {
                         >
                             <Ikon nama="sekolah" kelas="h-6 w-6" />
                         </div>
-                        <p class="mt-3 text-lg font-bold">{{ isian.nama_aplikasi || namaSekolah }}</p>
-                        <p v-if="isian.nama_aplikasi" class="text-base text-white/90">{{ namaSekolah }}</p>
+                        <p class="mt-3 text-lg font-bold">{{ aplikasiTampil }}</p>
+                        <p v-if="aplikasiTampil !== namaSekolah" class="text-base text-white/90">{{ namaSekolah }}</p>
                     </div>
 
                     <div class="-mt-10 px-4 pb-4">
@@ -186,7 +189,7 @@ async function hapusLogo() {
                             <span class="tombol tombol-utama w-full">Masuk</span>
                         </div>
                         <p class="mt-3 text-center text-base text-slate-500">
-                            {{ isian.nama_aplikasi || namaSekolah }} &middot; {{ tahun }}
+                            {{ aplikasiTampil }} &middot; {{ tahun }}
                         </p>
                     </div>
                 </div>

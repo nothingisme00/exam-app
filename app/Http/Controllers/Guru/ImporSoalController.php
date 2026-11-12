@@ -7,6 +7,7 @@ use App\Models\PaketUjian;
 use App\Support\BacaTemplateSoal;
 use App\Support\SoalDalamPaket;
 use App\Support\TemplateSoal;
+use App\Support\UrutanSoal;
 use App\Support\ValidasiSoalImpor;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -66,7 +67,7 @@ class ImporSoalController extends Controller
         // langsung di Excel. Dulu 2 MB, waktu gambar selalu diunggah terpisah.
         $request->validate([
             'berkas' => ['required', 'array', 'max:3'],
-            'berkas.*' => ['file', 'mimes:xlsx,xls', 'max:10240'],
+            'berkas.*' => ['file', 'mimes:xlsx', 'max:10240'],
         ], [
             'berkas.required' => 'Pilih dulu berkas templatenya.',
             'berkas.max' => 'Paling banyak 3 berkas sekali unggah.',
@@ -128,7 +129,8 @@ class ImporSoalController extends Controller
         }
 
         $isian = $request->validate([
-            'soal' => ['required', 'array', 'min:1'],
+            // Tiga berkas, masing masing paling banyak 100 blok template.
+            'soal' => ['required', 'array', 'min:1', 'max:300'],
             'soal.*.jenis' => ['required', Rule::in(['pg', 'pgk', 'esai'])],
         ], ['soal.required' => 'Tidak ada soal yang bisa disimpan.']);
 
@@ -162,8 +164,10 @@ class ImporSoalController extends Controller
                     'pilihan' => $esai ? [] : $satu['pilihan'],
                     'kunci' => $esai ? null : $satu['kunci'],
                     'stimulus_id' => $cerita[$teks] ?? null,
-                ], $satu['gambar'] ?? null);
+                ], $satu['gambar'] ?? null, rapikan: false);
             }
+
+            UrutanSoal::rapikan($paket);
         });
 
         return redirect('/guru/paket/'.$paket->id)

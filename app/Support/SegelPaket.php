@@ -35,9 +35,14 @@ class SegelPaket
             return collect();
         }
 
+        // Hanya ruang yang benar benar sudah dibuka. Jam jadwal bisa diketik
+        // operator ke masa lalu, dan jadwal itu bisa dihapus lagi selama belum
+        // dikerjakan, jadi jadwal saja bisa membuka lalu menutup segel tanpa
+        // ujian pernah terjadi. Audit November 2026.
         $mulaiPertama = DB::table('peserta_ujian')
             ->join('sesi_ujian', 'sesi_ujian.id', '=', 'peserta_ujian.sesi_id')
             ->whereIn('peserta_ujian.paket_id', $calon->pluck('id'))
+            ->whereNotNull('sesi_ujian.token_dibuka_pada')
             ->groupBy('peserta_ujian.paket_id')
             ->selectRaw('peserta_ujian.paket_id, min(sesi_ujian.jadwal_mulai) as mulai')
             ->pluck('mulai', 'paket_id');
@@ -61,7 +66,13 @@ class SegelPaket
             'paket_ujian',
             $paket->id,
             $paket->sekolah_id,
-            ['nama' => $paket->nama, 'status' => $paket->status],
+            [
+                'nama' => $paket->nama,
+                'status' => $paket->status,
+                // Tautan dari situs lain tetap membawa kuki Lax, jadi catatan
+                // ini harus bisa dibedakan dari kunjungan di dalam aplikasi.
+                'asal' => $request->header('Sec-Fetch-Site', 'tidak_diketahui'),
+            ],
         );
     }
 }

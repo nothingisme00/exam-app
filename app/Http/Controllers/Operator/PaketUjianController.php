@@ -6,14 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\PaketUjian;
 use App\Models\Soal;
 use App\Models\TahunAjaran;
-use App\Support\BobotOtomatis;
 use App\Support\BuangJawabanLama;
 use App\Support\HapusPaket;
+use App\Support\KunciPaket;
 use App\Support\SegelPaket;
 use App\Support\UrutanSoal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -30,6 +29,7 @@ class PaketUjianController extends Controller
 
         $paket = $tahun
             ? PaketUjian::where('tahun_ajaran_id', $tahun->id)
+                ->bukanUlangan()
                 ->with(['mapel:id,nama', 'pembuat:id,nama', 'kelas:id,nama'])
                 ->withCount(['soal', 'peserta'])
                 ->orderByDesc('id')
@@ -48,7 +48,7 @@ class PaketUjianController extends Controller
     // sebelum guru mengajukannya.
     public function update(Request $request, PaketUjian $paket): RedirectResponse
     {
-        $this->pastikanMilikSekolah($request, $paket);
+        $this->pastikanBoleh($request, $paket);
 
         if (! in_array($paket->status, ['draf', 'diajukan'], true)) {
             return back()->with('pesan', 'Paket yang sudah dikunci tidak bisa diubah aturannya.');
@@ -61,7 +61,7 @@ class PaketUjianController extends Controller
 
     public function lihat(Request $request, PaketUjian $paket): Response
     {
-        $this->pastikanMilikSekolah($request, $paket);
+        $this->pastikanBoleh($request, $paket);
 
         $tersegel = SegelPaket::tersegel($paket);
 
@@ -108,7 +108,7 @@ class PaketUjianController extends Controller
 
     public function kunci(Request $request, PaketUjian $paket): RedirectResponse
     {
-        $this->pastikanMilikSekolah($request, $paket);
+        $this->pastikanBoleh($request, $paket);
 
         if ($paket->status !== 'diajukan') {
             return back()->with('pesan', 'Hanya paket yang sudah diajukan guru yang bisa dikunci.');
@@ -118,15 +118,7 @@ class PaketUjianController extends Controller
             return back()->with('pesan', $alasan);
         }
 
-        DB::transaction(function () use ($paket, $request) {
-            BobotOtomatis::terapkan($paket);
-
-            $paket->update([
-                'status' => 'terkunci',
-                'disetujui_oleh' => $request->user()->id,
-                'dikunci_pada' => now(),
-            ]);
-        });
+        KunciPaket::kunci($paket, $request->user());
 
         return back()->with('berhasil', 'Paket sudah dikunci dan siap dijadwalkan.');
     }
@@ -139,7 +131,7 @@ class PaketUjianController extends Controller
     // konsekuensi yang dipilih sadar pemilik produk 4 Oktober 2026.
     public function buangJawaban(Request $request, PaketUjian $paket): RedirectResponse
     {
-        $this->pastikanMilikSekolah($request, $paket);
+        $this->pastikanBoleh($request, $paket);
 
         if ($alasan = BuangJawabanLama::alasanTolak($paket)) {
             return back()->with('pesan', $alasan);
@@ -154,7 +146,7 @@ class PaketUjianController extends Controller
     // sudah diujikan. Peserta beserta nilainya ikut terhapus, lihat HapusPaket.
     public function destroy(Request $request, PaketUjian $paket): RedirectResponse
     {
-        $this->pastikanMilikSekolah($request, $paket);
+        $this->pastikanBoleh($request, $paket);
 
         if ($alasan = HapusPaket::alasanTolakOperator($paket)) {
             return back()->with('pesan', $alasan);
@@ -169,7 +161,7 @@ class PaketUjianController extends Controller
     // tidak boleh kembali dibuka, berapapun alasannya.
     public function kembalikan(Request $request, PaketUjian $paket): RedirectResponse
     {
-        $this->pastikanMilikSekolah($request, $paket);
+        $this->pastikanBoleh($request, $paket);
 
         if (! in_array($paket->status, ['diajukan', 'terkunci'], true)) {
             return back()->with('pesan', 'Paket ini memang masih bisa diubah gurunya.');
@@ -193,6 +185,15 @@ class PaketUjianController extends Controller
         return back()->with('berhasil', 'Paket sudah dikembalikan ke guru untuk diperbaiki.');
     }
 
+    // Ulangan harian dipegang gurunya dari awal sampai akhir, jadi tidak ada
+    // pintu operator ke paketnya.
+    private function pastikanBoleh(Request $request, PaketUjian $paket): void
+    {
+        $this->pastikanMilikSekolah($request, $paket);
+
+        abort_if($paket->adalahUlangan(), 404);
+    }
+
     // Paket buatan guru datang tanpa durasi, jadi itu diperiksa lebih dulu.
     // Jumlah dikerjakan yang kosong berarti semua soal, sama seperti di
     // BobotOtomatis.
@@ -202,11 +203,7 @@ class PaketUjianController extends Controller
             return 'Atur durasi ujiannya dulu lewat Ubah aturan.';
         }
 
-        if ($paket->soal()->count() === 0) {
-            return 'Paket ini masih kosong, jadi belum bisa dikunci.';
-        }
-
-        return BobotOtomatis::periksa($paket);
+        return KunciPaket::alasanIsi($paket);
     }
 
     // Target soal ditulis boleh kosong. Kalau diisi, jumlah dikerjakan tidak

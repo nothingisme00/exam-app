@@ -6,10 +6,12 @@ use App\Enums\Peran;
 use App\Models\BukuNilai;
 use App\Models\Kelas;
 use App\Models\Mapel;
+use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\SesiUjian;
 use App\Support\NilaiRapor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\MembuatSesiUjian;
@@ -72,6 +74,109 @@ class BukuNilaiTest extends TestCase
 
         $sesi->peserta()->create(['siswa_id' => $this->siswa->id, 'paket_id' => $paket->id, 'status' => 'belum_masuk', 'hadir' => true])
             ->forceFill(['status' => 'dikumpulkan', 'dikumpulkan_pada' => $kapan, 'nilai' => $nilai])->save();
+    }
+
+    private function ikutUlangan(?float $nilai, Carbon $kapan): PaketUjian
+    {
+        $paket = $this->buatPaketDraf(['nama' => 'UH Aljabar', 'jenis_ujian' => 'UH', 'status' => 'terkunci', 'dikunci_pada' => now()]);
+
+        $sesi = SesiUjian::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'nama' => 'Ulangan harian · XII DKV 1',
+            'ruangan' => 'XII DKV 1',
+            'pengawas_id' => $this->guru->id,
+            'jadwal_mulai' => $kapan,
+            'jadwal_selesai' => $kapan->copy()->addHour(),
+            'status' => 'ditutup',
+        ]);
+
+        $sesi->peserta()->create(['siswa_id' => $this->siswa->id, 'paket_id' => $paket->id, 'status' => 'belum_masuk', 'hadir' => true])
+            ->forceFill(['status' => 'dikumpulkan', 'dikumpulkan_pada' => $kapan->copy()->addHour(), 'nilai' => $nilai])->save();
+
+        return $paket;
+    }
+
+    private function kolomUlangan(BukuNilai $buku): int
+    {
+        return $buku->kolom()->whereNotNull('paket_id')->value('id');
+    }
+
+    // Keputusan pemilik produk 30 Oktober 2026: nilai ulangan harian masuk
+    // buku nilai sendiri sebagai kolom harian, dinamai dari tanggalnya.
+    public function test_ulangan_harian_jadi_kolom_harian_sendiri(): void
+    {
+        $this->ikutUlangan(60, Carbon::create(2026, 10, 14, 7, 30));
+        $buku = $this->ambil();
+
+        foreach ([1, 2] as $kunjungan) {
+            $this->actingAs($this->guru)->get('/guru/nilai/'.$buku->id)
+                ->assertInertia(fn (AssertableInertia $halaman) => $halaman
+                    ->has('kolom', 2)
+                    ->where('kolom.0.ulangan', false)
+                    ->where('kolom.1.nama', 'UH 14 Okt')
+                    ->where('kolom.1.ulangan', true)
+                    ->where('baris.0.ulangan.'.$this->kolomUlangan($buku).'.aplikasi', 60));
+        }
+
+        $this->assertSame(2, $buku->kolom()->count());
+    }
+
+    // Angka pengganti untuk remedial menang, angka ulangan tetap tercatat, dan
+    // ulangan yang dikumpulkan sesudah UTS tidak menimpa nilai UTS.
+    public function test_angka_pengganti_ulangan_menang_dan_uts_tidak_tertimpa(): void
+    {
+        $this->ikutUjian('UTS', 80, now()->subDays(3));
+        $this->ikutUlangan(40, now()->subDay()->setTime(7, 30));
+        $buku = $this->ambil();
+        $this->actingAs($this->guru)->get('/guru/nilai/'.$buku->id);
+        $kolom = $this->kolomUlangan($buku);
+
+        $this->actingAs($this->guru)->post('/guru/nilai/'.$buku->id.'/isi', ['perubahan' => [
+            ['siswa_id' => $this->siswa->id, 'kolom' => (string) $kolom, 'nilai' => 90],
+        ]])->assertSessionMissing('pesan');
+
+        $siti = NilaiRapor::baris($buku->fresh())->first();
+
+        $this->assertSame(90, $siti['harian'][$kolom]);
+        $this->assertEquals(40, $siti['ulangan'][$kolom]['aplikasi']);
+        $this->assertEquals(80, $siti['uts']['aplikasi']);
+    }
+
+    public function test_kolom_ulangan_tidak_bisa_dihapus(): void
+    {
+        $this->ikutUlangan(60, now()->subDay()->setTime(7, 30));
+        $buku = $this->ambil();
+        $this->actingAs($this->guru)->get('/guru/nilai/'.$buku->id);
+        $kolom = $this->kolomUlangan($buku);
+
+        $this->actingAs($this->guru)->delete('/guru/nilai/'.$buku->id.'/kolom/'.$kolom)->assertSessionHas('pesan');
+
+        $this->assertDatabaseHas('kolom_nilai', ['id' => $kolom]);
+    }
+
+    // Berbeda dengan UTS, ulangan yang masih menunggu koreksi esai akan
+    // terhitung nol, jadi Kirim ditahan.
+    public function test_esai_ulangan_yang_belum_dikoreksi_menahan_kirim(): void
+    {
+        $this->ikutUlangan(null, Carbon::create(2026, 10, 14, 7, 30));
+        $buku = $this->ambil();
+        $this->aturKalimat($buku);
+
+        $this->actingAs($this->guru)->post('/guru/nilai/'.$buku->id.'/kirim', ['jenis' => 'tengah'])
+            ->assertSessionHas('pesan', 'Koreksi esai UH 14 Okt dulu.');
+
+        $this->assertNull($buku->fresh()->dikirim_tengah_pada);
+    }
+
+    public function test_buku_yang_terkunci_tidak_bertambah_kolom(): void
+    {
+        $buku = $this->ambil();
+        $buku->update(['dikirim_akhir_pada' => now()]);
+        $this->ikutUlangan(70, now()->subDay()->setTime(7, 30));
+
+        $this->actingAs($this->guru)->get('/guru/nilai/'.$buku->id)->assertOk();
+
+        $this->assertSame(1, $buku->kolom()->count());
     }
 
     public function test_guru_mengambil_buku_dan_kolom_pertama_dibuat(): void
@@ -195,6 +300,17 @@ class BukuNilaiTest extends TestCase
         $this->assertSame(0, DB::table('nilai_harian')->count());
         $this->assertSame(1, DB::table('nilai_buku')->count());
         $this->assertDatabaseHas('nilai_buku', ['siswa_id' => $this->siswa->id, 'uas_ganti' => 88]);
+    }
+
+    public function test_kolom_baru_ditambah_di_ujung(): void
+    {
+        $buku = $this->ambil();
+
+        $this->actingAs($this->guru)->post('/guru/nilai/'.$buku->id.'/kolom', ['nama' => 'Tugas 1'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame(['Harian 1', 'Tugas 1'], $buku->kolom()->pluck('nama')->all());
+        $this->assertSame(2, $buku->kolom()->where('nama', 'Tugas 1')->value('urutan'));
     }
 
     public function test_bobot_harus_berjumlah_seratus(): void

@@ -191,6 +191,39 @@ class BayarLanggananTest extends TestCase
         Log::shouldHaveReceived('warning')->once();
     }
 
+    // Alamat ini terbuka tanpa akun. Kabar palsu tidak boleh membuat log
+    // membengkak lewat isian yang panjang.
+    public function test_kabar_palsu_tidak_menulis_isian_utuh_ke_log(): void
+    {
+        Log::spy();
+
+        $this->kirimKabar([...$this->kabarLunas(), "merchant_ref" => str_repeat("x", 5000)], "kunci-palsu")->assertForbidden();
+        $this->kirimKabar([...$this->kabarLunas(), "merchant_ref" => ["a" => str_repeat("x", 5000)]], "kunci-palsu")->assertForbidden();
+
+        Log::shouldHaveReceived("warning")->twice()->withArgs(
+            fn ($pesan, $isi) => $isi["merchant_ref"] === null || mb_strlen($isi["merchant_ref"]) <= 64
+        );
+    }
+
+    public function test_kabar_yang_terlalu_besar_ditolak_tanpa_dicatat(): void
+    {
+        Log::spy();
+
+        $this->kirimKabar([...$this->kabarLunas(), "isian" => str_repeat("x", 20000)])->assertStatus(413);
+
+        $this->assertSame(0, Langganan::count());
+        Log::shouldNotHaveReceived("warning");
+    }
+
+    public function test_kabar_dibatasi_per_menit(): void
+    {
+        foreach (range(1, 60) as $urut) {
+            $this->kirimKabar($this->kabarLunas(), "kunci-palsu")->assertForbidden();
+        }
+
+        $this->kirimKabar($this->kabarLunas(), "kunci-palsu")->assertStatus(429);
+    }
+
     // Tidak ditawarkan lagi hanya berlaku untuk sekolah baru.
     public function test_paket_yang_tidak_ditawarkan_tetap_bisa_dibayar_sekolah_lamanya(): void
     {

@@ -57,6 +57,23 @@ class ArsipTest extends TestCase
         $this->assertDatabaseHas('pengguna', ['identitas' => 'sari']);
     }
 
+    // Formulir Keterangan membawa sakelar aktif. Dulu menyimpannya untuk
+    // sekolah yang diarsipkan diam diam menyalakannya lagi, padahal layar
+    // superadmin tetap menyebutnya diarsipkan. Hanya Pulihkan yang boleh
+    // menyalakan sekolah arsip. Audit November 2026.
+    public function test_menyimpan_keterangan_tidak_menyalakan_sekolah_arsip(): void
+    {
+        $sekolah = Sekolah::create(['nama' => 'SMK Pergi', 'aktif' => false]);
+        $sekolah->forceFill(['diarsipkan_pada' => now()])->save();
+
+        $this->actingAs($this->pemilik)->put('/superadmin/sekolah/'.$sekolah->id, [
+            'nama' => 'SMK Pergi',
+            'aktif' => true,
+        ])->assertRedirect();
+
+        $this->assertFalse($sekolah->fresh()->aktif);
+    }
+
     // Mengarsipkan sekaligus mematikan. Akun sekolah itu yang masih
     // memegang sesi ikut dikeluarkan di permintaan berikutnya.
     public function test_operator_yang_sedang_masuk_dikeluarkan_saat_sekolahnya_diarsipkan(): void

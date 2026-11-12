@@ -5,6 +5,7 @@ import { KATA_SANDI, USERNAME } from '../batasAkun.js'
 import Ikon from '../Komponen/Ikon.vue'
 import Isian from '../Komponen/Isian.vue'
 import Tamu from '../Layouts/Tamu.vue'
+import { buangSemuaDraf } from '../soal/draf.js'
 import { buangSoalKalauLewat } from '../ujian/penyimpanan.js'
 
 // Daftar sekolah hanya dikirim server kalau memang ada lebih dari satu dan
@@ -42,7 +43,12 @@ const isian = useForm({
 // PC lab yang mati di tengah ujian tidak pernah membersihkan soal di
 // perangkatnya. Halaman masuk membuangnya begitu waktu ujiannya lewat, supaya
 // tidak terbaca siswa sesi berikutnya. Jawaban yang belum terkirim tetap ada.
+//
+// Draf soal guru (beserta kuncinya) dan antrean nilai juga dibuang di sini,
+// karena sesi yang berakhir tanpa tombol Keluar meninggalkannya untuk orang
+// berikutnya di komputer yang sama.
 onMounted(() => {
+    buangSemuaDraf()
     buangSoalKalauLewat().catch(() => {})
 })
 

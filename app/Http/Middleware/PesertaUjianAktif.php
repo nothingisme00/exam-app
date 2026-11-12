@@ -10,6 +10,7 @@ use App\Support\CatatanAudit;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
 // SATU PINTU untuk semua alamat ujian. Kepemilikan, token sesi, status, dan
@@ -26,6 +27,18 @@ class PesertaUjianAktif
     public const KELONGGARAN_DETIK = 60;
 
     public function handle(Request $request, Closure $next, string $tahap = 'lanjut'): Response
+    {
+        // Mulai berjalan utuh di dalam kunci baris peserta. Tanpa itu dua
+        // permintaan yang bertabrakan sama sama lolos pemeriksaan perangkat
+        // kedua, lalu token dan undian soal tersimpan dari permintaan yang
+        // berbeda dan HP menampilkan soal yang tidak dinilai. Permintaan kedua
+        // menunggu, lalu membaca keadaan terbaru dan ditolak sesi_pindah.
+        return $tahap === 'mulai'
+            ? DB::transaction(fn () => $this->periksa($request, $next, $tahap))
+            : $this->periksa($request, $next, $tahap);
+    }
+
+    private function periksa(Request $request, Closure $next, string $tahap): Response
     {
         $siswa = $request->user();
 
@@ -72,6 +85,7 @@ class PesertaUjianAktif
             ->whereHas('sesi', fn ($sesi) => $sesi
                 ->when($token !== '', fn ($isi) => $isi->where('token', $token))
                 ->where('status', 'berjalan'))
+            ->lockForUpdate()
             ->first();
 
         if ($peserta === null) {

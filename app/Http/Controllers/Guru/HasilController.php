@@ -329,6 +329,12 @@ class HasilController extends Controller
     {
         $this->pastikanBolehAtasPaket($request, $paket);
 
+        // Draf diubah lewat layar paket. Diajukan sedang diperiksa operator,
+        // dan kunci yang diganti di sana ikut terkunci tanpa pernah dia lihat.
+        if (! in_array($paket->status, ['terkunci', 'selesai'], true)) {
+            return back()->with('pesan', 'Kunci hanya bisa diperbaiki di sini sesudah paket dikunci operator.');
+        }
+
         if ($tolak = $this->tolakKalauTersegel($request, $paket)) {
             return $tolak;
         }
@@ -352,7 +358,14 @@ class HasilController extends Controller
 
         abort_if($soal->jenis === 'esai', 404);
 
-        $kunci = $soal->pilihan()->whereIn('id', $isian['pilihan_id'])->pluck('id')->all();
+        // Sama dengan ubahSoal. Baris pilihan diubah langsung, jadi soal yang
+        // dipakai paket lain ikut mengubah kunci paket itu tanpa nilainya
+        // dihitung ulang.
+        if ($soal->paketUjian()->count() > 1) {
+            return back()->with('pesan', 'Soal ini dipakai paket lain, jadi kuncinya tidak bisa diperbaiki dari sini.');
+        }
+
+        $kunci =$soal->pilihan()->whereIn('id', $isian['pilihan_id'])->pluck('id')->all();
 
         // Pilihan dari soal lain dulu membuat semua pilihan soal ini salah,
         // jadi seluruh siswa mendapat nol di soal itu.

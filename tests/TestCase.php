@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Support\Pengaturan;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
@@ -16,6 +17,11 @@ abstract class TestCase extends BaseTestCase
         parent::setUp();
 
         $this->withoutVite();
+
+        // Pengaturan diingat statis sepanjang proses, sedangkan database tes
+        // digulung balik tiap tes. Tanpa ini nama aplikasi yang disimpan satu
+        // tes terbawa ke tes berikutnya.
+        Pengaturan::lupakan();
     }
 
     // AuthenticateSession menyimpan sidik kata sandi akun yang masuk di sesi,

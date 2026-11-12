@@ -25,8 +25,9 @@ class ImporGuru
         $kertas = $buku->getSheetByName('Guru') ?? $buku->getSheet(0);
 
         $hasil = [];
+        $terakhir = ImporSiswa::barisTerakhir($kertas);
 
-        for ($baris = TemplateGuru::BARIS_MULAI; $baris <= $kertas->getHighestDataRow(); $baris++) {
+        for ($baris = TemplateGuru::BARIS_MULAI; $baris <= $terakhir; $baris++) {
             $nomor = ImporSiswa::rapikan($kertas->getCell([1, $baris])->getValue());
             $nama = ImporSiswa::rapikan($kertas->getCell([2, $baris])->getValue());
 

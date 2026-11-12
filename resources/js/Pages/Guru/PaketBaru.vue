@@ -11,6 +11,7 @@ import { sebutUjian } from '../../sebutan.js'
 // dan kelas tujuan. Durasi dan jumlah soal diwarisi dari ketentuan jenis
 // ujian yang ditetapkan operator, dan di sini hanya ditampilkan. Sejak 10
 // Oktober 2026 paket belum bisa dibuat selama target soalnya belum ada.
+// Ulangan harian tanpa ketentuan, durasinya diisi saat dijadwalkan.
 const props = defineProps({
     adaTahunAjaran: { type: Boolean, required: true },
     mapel: { type: Array, required: true },
@@ -115,9 +116,10 @@ const rincianKetentuan = computed(() => {
 })
 
 // Ketentuan diperiksa paling dulu, karena hanya operator yang bisa
-// memperbaikinya, jadi guru tahu sebelum sempat mengisi apapun.
+// memperbaikinya, jadi guru tahu sebelum sempat mengisi apapun. Ulangan
+// harian tidak punya ketentuan operator.
 const kurang = computed(() => {
-    if (! ketentuanTerpilih.value) return 'Operator belum menetapkan jumlah soal ' + sebutUjian(isian.jenis_ujian)
+    if (isian.jenis_ujian !== 'UH' && ! ketentuanTerpilih.value) return 'Operator belum menetapkan jumlah soal ' + sebutUjian(isian.jenis_ujian)
     if (! isian.mapel_id) return 'Pilih mapel'
     if (! isian.kelas_ids.length) return 'Pilih kelas'
 
@@ -156,7 +158,7 @@ const kurang = computed(() => {
 
             <fieldset>
                 <legend class="text-base font-medium">Jenis ujian</legend>
-                <div class="mt-2 flex gap-2">
+                <div class="mt-2 flex flex-wrap gap-2">
                     <button
                         v-for="satu in jenisUjian"
                         :key="satu"

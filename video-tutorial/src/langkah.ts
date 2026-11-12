@@ -1,0 +1,113 @@
+import { Kotak, tengah } from "./kotak";
+
+// Naskah ditulis sebagai langkah berurutan. Detik tiap kejadian dihitung di
+// sini, jadi memperlambat video cukup mengubah angka di bagian atas berkas ini.
+
+const KAMERA_LAMA = 1.8;
+const KURSOR_LAMA = 1.3;
+const LANGKAH_MIN = 3.8;
+const HURUF_PER_DETIK = 9;
+const JEDA_AKHIR = 1.2;
+
+type Titik = { x: number; y: number };
+type Fokus = Titik & { z: number };
+
+export type Langkah = {
+  caption?: string;
+  lama?: number;
+  layar?: string;
+  layarSetelah?: number; // detik sejak langkah mulai, untuk layar yang berganti tanpa klik
+  kamera?: Fokus;
+  kursor?: Titik | Kotak;
+  klik?: boolean;
+  ketik?: { kotak: Kotak; teks: string; sandi?: boolean; banyakBaris?: boolean };
+  sorot?: Kotak;
+  label?: string;
+  redup?: boolean;
+  tuts?: string;
+};
+
+export type Rancangan = {
+  nomor: number;
+  judul: string;
+  kursorAwal: Titik;
+  langkah: Langkah[];
+};
+
+export type Naskah = {
+  nomor: number;
+  judul: string;
+  durasi: number;
+  layar: { t: number; src: string }[];
+  kamera: { t: number; lama: number; x: number; y: number; z: number }[];
+  kursor: { t: number; lama: number; x: number; y: number; klik?: boolean }[];
+  sorot: { dari: number; sampai: number; kotak: Kotak; label?: string; redup: boolean }[];
+  // tahan: ketikan tetap tampil sampai layar berganti ke tangkapan yang sudah terisi.
+  ketik: { dari: number; sampai: number; tahan: number; kotak: Kotak; teks: string; sandi?: boolean; banyakBaris?: boolean }[];
+  tuts: { t: number; teks: string }[];
+  caption: { dari: number; sampai: number; teks: string }[];
+};
+
+export const PENUH: Fokus = { x: 683, y: 384, z: 1 };
+
+const titik = (k: Titik | Kotak): Titik => ("w" in k ? tengah(k) : k);
+
+export function susun(r: Rancangan): Naskah {
+  const n: Naskah = {
+    nomor: r.nomor,
+    judul: r.judul,
+    durasi: 0,
+    layar: [],
+    kamera: [{ t: 0, lama: 0, ...PENUH }],
+    kursor: [{ t: 0, lama: 0, ...r.kursorAwal }],
+    sorot: [],
+    ketik: [],
+    tuts: [],
+    caption: [],
+  };
+
+  let T = 0.6; // jendela masuk dulu sebelum langkah pertama
+  for (const l of r.langkah) {
+    const tiba = l.kursor ? T + Math.min(KURSOR_LAMA, (l.lama ?? LANGKAH_MIN) * 0.45) : T;
+    if (l.kursor) n.kursor.push({ t: T, lama: tiba - T, ...titik(l.kursor), klik: l.klik });
+    if (l.kamera) n.kamera.push({ t: T, lama: KAMERA_LAMA, ...l.kamera });
+
+    let akhirKetik = tiba;
+    if (l.ketik) {
+      const dari = tiba + 0.4;
+      akhirKetik = dari + Math.min(5.5, Math.max(0.6, l.ketik.teks.length / HURUF_PER_DETIK));
+      n.ketik.push({ dari, sampai: akhirKetik, tahan: Infinity, ...l.ketik });
+    }
+
+    let ganti = -1;
+    if (l.layar) {
+      ganti = n.layar.length === 0 ? 0 : l.ketik ? akhirKetik + 0.1 : l.klik ? tiba + 0.15 : T + (l.layarSetelah ?? 0);
+      n.layar.push({ t: ganti, src: l.layar });
+      for (const k of n.ketik) if (k.tahan === Infinity && k.dari < ganti) k.tahan = ganti + 0.5;
+    }
+
+    const kata = l.caption ? l.caption.split(" ").length : 0;
+    const lama = Math.max(l.lama ?? LANGKAH_MIN, akhirKetik - T + 1.2, 1.4 + kata * 0.3);
+
+    // Sorotan pada tombol yang membuka halaman lain berhenti begitu halamannya berganti.
+    if (l.sorot) {
+      const sampai = l.klik && l.layar ? ganti + 0.3 : T + lama - 0.1;
+      n.sorot.push({ dari: T + 0.3, sampai, kotak: l.sorot, label: l.label, redup: l.redup ?? true });
+    }
+    if (l.tuts) n.tuts.push({ t: T + 0.6, teks: l.tuts });
+
+    // Caption yang sama di langkah berurutan jadi satu, supaya tidak berkedip.
+    const lalu = n.caption[n.caption.length - 1];
+    if (l.caption && lalu && lalu.teks === l.caption && Math.abs(lalu.sampai - T) < 0.01) {
+      lalu.sampai = T + lama;
+    } else if (l.caption) {
+      n.caption.push({ dari: T, sampai: T + lama, teks: l.caption });
+    }
+
+    T += lama;
+  }
+
+  n.durasi = Math.ceil((T + JEDA_AKHIR) * 10) / 10;
+  for (const k of n.ketik) if (k.tahan === Infinity) k.tahan = n.durasi;
+  return n;
+}

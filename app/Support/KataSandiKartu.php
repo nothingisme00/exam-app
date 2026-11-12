@@ -57,6 +57,14 @@ class KataSandiKartu
     // Empat huruf lalu lima angka, misalnya hkrt48297. Keunikannya diperiksa
     // pemanggil, karena hanya pemanggil yang tahu username apa saja yang
     // sedang dibuat dalam satu impor.
+    // Username operator diketik manusia dan bukan rahasia, jadi kata sandi
+    // dari reset superadmin harus kuat sendiri, bukan pola dua kata guru yang
+    // bertumpu pada username acak. Audit November 2026.
+    public static function operator(): string
+    {
+        return self::acak(self::HURUF, 16);
+    }
+
     public static function username(): string
     {
         return self::acak(self::HURUF_USERNAME, 4).self::acak(self::ANGKA_USERNAME, 5);

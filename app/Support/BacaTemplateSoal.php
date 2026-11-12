@@ -27,7 +27,9 @@ class BacaTemplateSoal
         // Bukan setReadDataOnly(true). Di mode itu PhpSpreadsheet membuang
         // format sel, jadi x² dan H₂O yang diformat guru di Excel terbaca x2
         // dan H2O. TeksRumus yang mengubahnya jadi huruf pangkat.
-        $pembaca = IOFactory::createReaderForFile($jalur);
+        // Dipatok Xlsx. Pembaca xls membuka gambar lewat GD sebelum sisinya
+        // diperiksa, dan template yang diunduh guru selalu xlsx.
+        $pembaca = IOFactory::createReader('Xlsx');
         $kertas = $pembaca->load($jalur)->getActiveSheet();
 
         $tidakDikenali = ['jenis' => null, 'soal' => [], 'kesalahan' => []];
@@ -250,8 +252,9 @@ class BacaTemplateSoal
         $kolom = $judul['kolom'];
         $isi = [];
         $letak = [];
+        $terakhir = ImporSiswa::barisTerakhir($kertas);
 
-        for ($baris = $judul['baris'] + 1; $baris <= $kertas->getHighestDataRow(); $baris++) {
+        for ($baris = $judul['baris'] + 1; $baris <= $terakhir; $baris++) {
             $isi[$baris] = self::susunIsi(
                 fn (string $nama) => isset($kolom[$nama]) ? self::sel($kertas, $kolom[$nama], $baris) : '',
             );
@@ -270,9 +273,10 @@ class BacaTemplateSoal
     {
         $nama = [];
         $blok = [];
+        $barisAkhir = ImporSiswa::barisTerakhir($kertas);
 
-        for ($baris = $judul['baris'] + 1; $baris <= $kertas->getHighestDataRow(); $baris++) {
-            $bagian = self::namaBagian($kertas->getCell([$judul['kolom']['BAGIAN'], $baris])->getValue());
+        for ($baris = $judul['baris'] + 1; $baris <= $barisAkhir; $baris++) {
+            $bagian =self::namaBagian($kertas->getCell([$judul['kolom']['BAGIAN'], $baris])->getValue());
 
             if ($bagian === '') {
                 continue;

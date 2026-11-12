@@ -7,7 +7,9 @@ use App\Models\Kelas;
 use App\Models\Pengguna;
 use App\Models\TahunAjaran;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 // Impor siswa seluruh sekolah dari satu berkas Excel. Tiga langkah seperti
 // impor soal: baca, periksa, lalu simpan setelah operator melihat hasilnya.
@@ -20,6 +22,27 @@ class ImporSiswa
 {
     private const ROMAWI = ['XIII' => 13, 'XII' => 12, 'XI' => 11, 'X' => 10, 'IX' => 9, 'VIII' => 8, 'VII' => 7];
 
+    // Jauh di atas satu sekolah atau 100 soal template, tetapi cukup kecil
+    // supaya berkas buatan tidak menahan proses server bersama.
+    public const BATAS_BARIS = 5000;
+
+    // Dihitung sekali sebelum loop. Di dalam syarat loop, PhpSpreadsheet
+    // menghitungnya ulang dari semua sel di tiap putaran sementara getCell
+    // menambah sel kosong, jadi satu sel di baris 8000 dulu makan 25 detik.
+    // Dipakai juga ImporGuru dan BacaTemplateSoal. Audit November 2026.
+    public static function barisTerakhir(Worksheet $kertas): int
+    {
+        $terakhir = $kertas->getHighestDataRow();
+
+        if ($terakhir > self::BATAS_BARIS) {
+            throw ValidationException::withMessages([
+                'berkas' => 'Berkas terlalu panjang. Paling banyak '.self::BATAS_BARIS.' baris. Hapus baris kosong di bawah data lalu unggah lagi.',
+            ]);
+        }
+
+        return $terakhir;
+    }
+
     public static function baca(string $jalur): array
     {
         $pembaca = IOFactory::createReaderForFile($jalur);
@@ -28,8 +51,9 @@ class ImporSiswa
         $kertas = $buku->getSheetByName('Siswa') ?? $buku->getSheet(0);
 
         $hasil = [];
+        $terakhir = self::barisTerakhir($kertas);
 
-        for ($baris = TemplateSiswa::BARIS_MULAI; $baris <= $kertas->getHighestDataRow(); $baris++) {
+        for ($baris = TemplateSiswa::BARIS_MULAI; $baris <= $terakhir; $baris++) {
             $ambil = fn (int $kolom) => $kertas->getCell([$kolom, $baris])->getValue();
 
             $satu = [

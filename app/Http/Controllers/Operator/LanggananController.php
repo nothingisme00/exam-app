@@ -55,14 +55,21 @@ class LanggananController extends Controller
     // mengulang kabar yang memang sengaja diabaikan.
     public function kabar(Request $request): JsonResponse
     {
+        // Kabar Tripay hanya beberapa ratus byte. Alamat ini terbuka tanpa
+        // akun, jadi kiriman besar ditolak sebelum dibaca.
+        abort_if(strlen($request->getContent()) > 16384, 413);
+
         $kabar = $request->json();
 
         // Dicatat, karena private key yang salah setel membuat pembayaran
-        // sungguhan ditolak di sini tanpa ada yang tahu.
+        // sungguhan ditolak di sini tanpa ada yang tahu. Rujukannya dipotong,
+        // supaya kabar palsu tidak bisa membengkakkan log.
         if (! PembayaranGateway::kabarSah($request)) {
+            $rujukan = $kabar->all()['merchant_ref'] ?? null;
+
             Log::warning('Kabar Tripay ditolak, tanda tangan tidak cocok.', [
                 'ip' => $request->ip(),
-                'merchant_ref' => $kabar->get('merchant_ref'),
+                'merchant_ref' => is_string($rujukan) ? Str::limit($rujukan, 64, '') : null,
             ]);
 
             abort(403);

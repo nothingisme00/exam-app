@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -9,8 +10,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PaketUjian extends Model
 {
-    // Hanya UTS dan UAS, keputusan pemilik produk 27 September 2026.
+    // Hanya UTS dan UAS, keputusan pemilik produk 27 September 2026. Daftar
+    // ini milik operator dan setoran soal, jadi ulangan harian tidak ikut.
     public const JENIS_UJIAN = ['UTS', 'UAS'];
+
+    // Ulangan harian dipegang guru dari awal sampai akhir sejak 30 Oktober
+    // 2026: guru menjadwalkan sendiri dan menjaga kelasnya sendiri. Operator
+    // tidak memeriksa, mengunci, maupun menjadwalkannya.
+    public const ULANGAN = 'UH';
 
     protected $table = 'paket_ujian';
 
@@ -29,6 +36,17 @@ class PaketUjian extends Model
         $romawi = [7 => 'VII', 8 => 'VIII', 9 => 'IX', 10 => 'X', 11 => 'XI', 12 => 'XII', 13 => 'XIII'];
 
         return $tingkat ? 'Kelas '.$romawi[$tingkat] : null;
+    }
+
+    public function adalahUlangan(): bool
+    {
+        return $this->jenis_ujian === self::ULANGAN;
+    }
+
+    // Untuk layar operator, yang tidak mengurus ulangan harian.
+    public function scopeBukanUlangan(Builder $query): void
+    {
+        $query->where('jenis_ujian', '!=', self::ULANGAN);
     }
 
     protected function casts(): array

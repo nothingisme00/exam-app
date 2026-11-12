@@ -8,7 +8,9 @@
 // Berkas hasil bangun memakai nama berisi sidik, jadi isinya disimpan saat
 // pertama kali diminta, bukan didaftar satu per satu di sini.
 
-const SIMPANAN = 'ujian-v1'
+// Naik ke v2 November 2026, supaya gambar soal yang dulu tersimpan dari layar
+// guru ikut terhapus saat pekerja baru aktif. Pasang di luar jam ujian.
+const SIMPANAN = 'ujian-v2'
 const HALAMAN = '/siswa/ujian'
 
 self.addEventListener('install', () => self.skipWaiting())
@@ -23,9 +25,15 @@ self.addEventListener('activate', (peristiwa) => {
     )
 })
 
-function layakDisimpan(alamat) {
-    return alamat.pathname.startsWith('/build/')
-        || alamat.pathname.startsWith('/storage/soal/')
+// Gambar soal hanya disimpan kalau diminta layar ujian. Pekerja ini juga
+// melayani layar guru di komputer yang sama, dan gambar paket yang masih
+// disegel tidak boleh tertinggal di sana untuk orang berikutnya. Perangkat
+// yang tidak menyebut halaman pemintanya tetap disimpan seperti dulu, supaya
+// gambar ujian tidak hilang saat jaringan mati.
+async function dariLayarUjian(peristiwa) {
+    const klien = peristiwa.clientId ? await self.clients.get(peristiwa.clientId) : null
+
+    return klien ? new URL(klien.url).pathname === HALAMAN : true
 }
 
 // Hanya balasan yang berhasil. Galat 502 saat server sesak di pagi ujian,
@@ -97,7 +105,15 @@ self.addEventListener('fetch', (peristiwa) => {
         return
     }
 
-    if (layakDisimpan(alamat)) {
+    if (alamat.pathname.startsWith('/build/')) {
         peristiwa.respondWith(simpananDuluBaruJaringan(permintaan))
+
+        return
+    }
+
+    if (alamat.pathname.startsWith('/storage/soal/')) {
+        peristiwa.respondWith(dariLayarUjian(peristiwa).then((ujian) => (
+            ujian ? simpananDuluBaruJaringan(permintaan) : fetch(permintaan)
+        )))
     }
 })

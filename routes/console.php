@@ -16,6 +16,10 @@ Schedule::command('ujian:bersihkan-gambar')->weeklyOn(0, '02:00');
 // tertahan di belakangnya.
 Schedule::command('ujian:buang-jawaban-lama')->weeklyOn(0, '03:00');
 
+// Tiap malam, jauh dari jam ujian. Hanya baris yang kedaluwarsa, jadi jeda
+// masuk dan pembatas yang masih berlaku tidak tersentuh.
+Schedule::command('ujian:bersihkan-cache')->dailyAt('01:30');
+
 // Tiap jam, termasuk di jam ujian. Yang disentuh hanya sesi yang akhir
 // tugasnya sudah lewat sejam, jadi sesi yang sedang berjalan tidak pernah
 // tertutup di tengah jalan.

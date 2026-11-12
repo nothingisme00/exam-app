@@ -3,6 +3,7 @@
 namespace Tests\Feature\Operator;
 
 use App\Enums\Peran;
+use App\Support\Pengaturan;
 use App\Support\RekapNilaiExcel;
 use App\Support\TampilanSekolah;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -90,12 +91,32 @@ class TampilanTest extends TestCase
             ->assertSee('<title inertia>CBT SMK Uji</title>', false);
     }
 
-    public function test_tanpa_nama_aplikasi_judulnya_nama_sekolah(): void
+    // Aplikasinya dipakai banyak sekolah, jadi sebelum operator mengisi namanya
+    // yang tampil nama aplikasi dari pengelola, keputusan pemilik produk 29
+    // Oktober 2026. Nama sekolah tetap di kepala bilah samping.
+    public function test_tanpa_nama_aplikasi_judulnya_nama_aplikasi_pengelola(): void
     {
         $operator = $this->buatAkun(Peran::Operator, 'operator');
 
         $this->actingAs($operator)->get('/operator')->assertInertia(
-            fn (AssertableInertia $halaman) => $halaman->where('merek.aplikasi', 'SMK Uji')
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('merek.aplikasi', 'Ujian Sekolah')
+                ->where('merek.nama', 'SMK Uji')
+        );
+    }
+
+    public function test_nama_aplikasi_dari_superadmin_sampai_ke_sekolah_yang_belum_mengisi(): void
+    {
+        $operator = $this->buatAkun(Peran::Operator, 'operator');
+        Pengaturan::simpan(['nama_aplikasi' => 'Ruang Ujian']);
+
+        $this->actingAs($operator)->get('/operator')
+            ->assertSee('<title inertia>Ruang Ujian</title>', false);
+
+        $operator->sekolah->update(['tampilan' => ['nama_aplikasi' => 'CBT SMK Uji']]);
+
+        $this->actingAs($operator)->get('/operator')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('merek.aplikasi', 'CBT SMK Uji')
         );
     }
 
@@ -125,6 +146,7 @@ class TampilanTest extends TestCase
                 ->has('bawaan.pesan_masuk')
                 ->has('bawaan.pesan_selesai')
                 ->where('bawaan.sebutan_uts', 'UTS')
+                ->where('bawaan.nama_aplikasi', 'Ujian Sekolah')
         );
     }
 

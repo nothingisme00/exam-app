@@ -9,6 +9,7 @@ use App\Http\Controllers\Guru\BankSoalController;
 use App\Http\Controllers\Guru\BukuNilaiController;
 use App\Http\Controllers\Guru\HasilController;
 use App\Http\Controllers\Guru\ImporSoalController;
+use App\Http\Controllers\Guru\JadwalUlanganController;
 use App\Http\Controllers\Guru\PaketUjianController;
 use App\Http\Controllers\Guru\RaporController;
 use App\Http\Controllers\LoginController;
@@ -52,7 +53,7 @@ Route::middleware('guest')->group(function () {
 });
 
 // Di luar middleware dua-langkah, karena di sinilah kodenya dinyalakan.
-Route::middleware(['auth', 'peran:superadmin'])->prefix('superadmin')->group(function () {
+Route::middleware(['auth', 'peran:superadmin', 'dua-langkah:penyiapan'])->prefix('superadmin')->group(function () {
     Route::get('dua-langkah', [DuaLangkahController::class, 'siapkan']);
     Route::post('dua-langkah', [DuaLangkahController::class, 'nyalakan'])->middleware('throttle:5,1,kode');
 });
@@ -132,7 +133,7 @@ Route::post('operator/langganan/bayar', [OperatorLanggananController::class, 'ba
 
 // Kabar lunas dari payment gateway. Tanpa akun, dan dikecualikan dari CSRF di
 // bootstrap/app.php. Pengamannya tanda tangan di PembayaranGateway::kabarSah.
-Route::post('bayar/kabar', [OperatorLanggananController::class, 'kabar']);
+Route::post('bayar/kabar', [OperatorLanggananController::class, 'kabar'])->middleware('throttle:60,1,kabar');
 
 Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix('operator')->group(function () {
     Route::get('/', [DashboardController::class, 'operator'])->name('operator.beranda');
@@ -242,6 +243,12 @@ Route::middleware(['auth', 'peran:guru', 'langganan', 'perawatan'])->prefix('gur
     Route::post('paket/{paket}/ajukan', [PaketUjianController::class, 'ajukan']);
     Route::delete('paket/{paket}', [PaketUjianController::class, 'destroy']);
 
+    // Ulangan harian dijadwalkan gurunya sendiri, tanpa operator.
+    Route::get('paket/{paket}/jadwal', [JadwalUlanganController::class, 'lihat']);
+    Route::post('paket/{paket}/jadwal', [JadwalUlanganController::class, 'simpan']);
+    Route::delete('paket/{paket}/jadwal/{sesi}', [JadwalUlanganController::class, 'batal']);
+    Route::put('paket/{paket}/tampilkan-nilai', [JadwalUlanganController::class, 'tampilkanNilai']);
+
     Route::get('akun', [AkunController::class, 'index']);
     Route::put('akun/kata-sandi', [AkunController::class, 'kataSandi']);
 
@@ -296,6 +303,13 @@ Route::middleware('auth')->prefix('api')->group(function () {
     Route::post('pengawas/peserta/{peserta}/buka-kembali', [PengawasController::class, 'bukaKembali']);
     Route::post('pengawas/peserta/{peserta}/kumpulkan', [PengawasController::class, 'kumpulkan']);
 });
+
+// Tanda server hidup untuk pemantau. Menggantikan halaman /up bawaan Laravel
+// yang memuat skrip CDN pihak ketiga tanpa versi tetap. Tanpa kelompok web,
+// supaya ketukan pemantau tiap menit tidak membuat baris sesi. Wajib di atas
+// alamat masuk sekolah, yang kalau tidak menelan /up.
+Route::get('up', fn () => response('OK', 200, ['Content-Type' => 'text/plain']))
+    ->withoutMiddleware('web');
 
 // Alamat masuk tiap sekolah, misalnya namadomain.id/gim. Wajib tetap paling
 // akhir, supaya alamat aplikasi seperti /masuk dan /siswa selalu menang.

@@ -250,6 +250,17 @@ class ImporSiswaTest extends TestCase
         ]);
     }
 
+    // Menyimpan memakai set_time_limit(0), jadi tanpa batas satu kiriman
+    // bisa menahan satu proses PHP berjam jam.
+    public function test_simpan_menolak_lebih_dari_tiga_ribu_siswa(): void
+    {
+        $baris = array_map(fn ($urut) => [sprintf("%010d", $urut), "Siswa $urut", "X TKJ 1", ""], range(1, 3001));
+
+        $this->simpan($baris)->assertSessionHasErrors("siswa");
+
+        $this->assertSame(0, Pengguna::where("peran", Peran::Siswa)->count());
+    }
+
     private function simpan(array $baris)
     {
         return $this->actingAs($this->operator)->post('/operator/siswa/impor/simpan', [
