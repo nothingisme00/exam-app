@@ -3,6 +3,7 @@ import { Audio } from "@remotion/media";
 import { AbsoluteFill, interpolate, staticFile, useCurrentFrame } from "remotion";
 import { Latar } from "./Bingkai";
 import { Ikon, NamaIkon } from "./Ikon";
+import { useTema } from "./Tema";
 import { FPS, JEPIT, MEMANTUL, MENDARAT, WARNA } from "./tema";
 
 export const DURASI_ALUR = 8.4;
@@ -27,13 +28,22 @@ const naik = (d: number, mulai: number, jarak = 30) => ({
 });
 
 // Pembuka tiap video: judul, peta perjalanan, lalu tiga hal yang dibahas.
-export const Alur: React.FC<{ nomor: number; jumlah: number; judul: string; peta: number; isi: IsiAlur[] }> = ({
+export const Alur: React.FC<{
+  nomor: number;
+  jumlah: number;
+  judul: string;
+  peta: number;
+  isi: IsiAlur[];
+  label?: string;
+}> = ({
   nomor,
   jumlah,
   judul,
   peta,
   isi,
+  label,
 }) => {
+  const tema = useTema();
   const d = useCurrentFrame() / FPS;
   const kata = judul.split(" ");
   const garis = interpolate(d, [1.5, 2.9], [0, 1], { ...JEPIT, easing: MENDARAT });
@@ -42,7 +52,7 @@ export const Alur: React.FC<{ nomor: number; jumlah: number; judul: string; peta
   return (
     <Latar detikGlobal={d}>
       <Audio src={staticFile("suara/desir.wav")} volume={0.4} />
-      <AbsoluteFill style={{ alignItems: "center", color: "#ffffff" }}>
+      <AbsoluteFill style={{ alignItems: "center", color: tema.teks }}>
         <div
           style={{
             ...naik(d, 0.2, 20),
@@ -51,11 +61,11 @@ export const Alur: React.FC<{ nomor: number; jumlah: number; judul: string; peta
             fontWeight: 600,
             padding: "10px 26px",
             borderRadius: 999,
-            backgroundColor: "rgba(255,255,255,0.14)",
-            border: "1.5px solid rgba(255,255,255,0.3)",
+            backgroundColor: tema.redup(0.14),
+            border: `1.5px solid ${tema.redup(0.3)}`,
           }}
         >
-          Panduan guru · Video {nomor} dari {jumlah}
+          {label ?? `Panduan guru · Video ${nomor} dari ${jumlah}`}
         </div>
 
         <div style={{ display: "flex", gap: 26, marginTop: 30, fontSize: 104, fontWeight: 800 }}>
@@ -76,7 +86,7 @@ export const Alur: React.FC<{ nomor: number; jumlah: number; judul: string; peta
               width: lebarPeta,
               height: 6,
               borderRadius: 3,
-              backgroundColor: "rgba(255,255,255,0.2)",
+              backgroundColor: tema.redup(0.2),
             }}
           />
           <div
@@ -87,7 +97,7 @@ export const Alur: React.FC<{ nomor: number; jumlah: number; judul: string; peta
               width: lebarPeta * garis * (peta / (PETA.length - 1)),
               height: 6,
               borderRadius: 3,
-              backgroundColor: "#ffffff",
+              backgroundColor: tema.keping,
             }}
           />
           {PETA.map((p, i) => {
@@ -106,16 +116,16 @@ export const Alur: React.FC<{ nomor: number; jumlah: number; judul: string; peta
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    backgroundColor: kini && nyala > 0.3 ? "#ffffff" : lewat ? WARNA.merek600 : WARNA.merek800,
-                    border: `4px solid ${kini || lewat ? "#ffffff" : "rgba(255,255,255,0.4)"}`,
+                    backgroundColor: kini && nyala > 0.3 ? tema.keping : lewat ? WARNA.merek600 : tema.mati,
+                    border: `4px solid ${kini || lewat ? tema.keping : tema.redup(0.4)}`,
                     scale: String(muncul * (1 + 0.16 * nyala)),
-                    boxShadow: kini ? `0 0 0 ${nyala * (12 + 10 * denyut)}px rgba(255,255,255,0.16)` : undefined,
+                    boxShadow: kini ? `0 0 0 ${nyala * (12 + 10 * denyut)}px ${tema.redup(0.16)}` : undefined,
                   }}
                 >
                   <Ikon
                     nama={p.ikon}
                     ukuran={58}
-                    warna={kini && nyala > 0.3 ? WARNA.merek700 : "#ffffff"}
+                    warna={kini && nyala > 0.3 ? tema.diKeping : lewat ? "#ffffff" : tema.ikonMati}
                     gores={interpolate(d, [1.5 + i * 0.18, 2.3 + i * 0.18], [0, 1], JEPIT)}
                   />
                 </div>
@@ -157,7 +167,7 @@ export const Alur: React.FC<{ nomor: number; jumlah: number; judul: string; peta
                   opacity: interpolate(d, [mulai, mulai + 0.3], [0, 1], JEPIT),
                   scale: String(0.8 + 0.2 * masuk),
                   translate: `0 ${(1 - masuk) * 40}px`,
-                  boxShadow: "0 24px 60px rgba(8, 20, 50, 0.35)",
+                  boxShadow: tema.bayang("0 24px 60px rgba(8, 20, 50, 0.35)"),
                 }}
               >
                 <div

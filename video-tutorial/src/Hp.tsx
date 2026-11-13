@@ -1,5 +1,6 @@
 import React from "react";
 import { interpolate } from "remotion";
+import { useTema } from "./Tema";
 import { HP, JEPIT, LAYAR, LENSA, MEMANTUL, MENDARAT, SKALA_HP, WARNA } from "./tema";
 
 const TEPI = 16;
@@ -8,6 +9,7 @@ export const LEBAR_HP = LAYAR.hp.lebar * SKALA_HP;
 // Gambar HP di kiri. Layar aplikasinya tampil utuh di dalamnya.
 export const BingkaiHp: React.FC<{ detik: number; children: React.ReactNode }> = ({ detik, children }) => {
   const masuk = interpolate(detik, [0, 1.1], [0, 1], { ...JEPIT, easing: MENDARAT });
+  const tema = useTema();
   return (
     <div
       style={{
@@ -18,7 +20,7 @@ export const BingkaiHp: React.FC<{ detik: number; children: React.ReactNode }> =
         height: HP.tinggi + TEPI * 2,
         borderRadius: 52,
         backgroundColor: WARNA.tinta,
-        boxShadow: "0 30px 80px rgba(8, 20, 50, 0.5), 0 0 0 2px rgba(255,255,255,0.18)",
+        boxShadow: tema.bayang("0 30px 80px rgba(8, 20, 50, 0.5), 0 0 0 2px rgba(255,255,255,0.18)"),
         opacity: masuk,
         translate: `0 ${(1 - masuk) * 40}px`,
       }}
@@ -45,11 +47,12 @@ export const BingkaiHp: React.FC<{ detik: number; children: React.ReactNode }> =
 // terlihat lensa itu memperbesar bagian yang mana.
 export const Corong: React.FC<{ atas: number; bawah: number; tampak: number }> = ({ atas, bawah, tampak }) => {
   const kiri = HP.x + LEBAR_HP + TEPI;
+  const tema = useTema();
   return (
     <svg width={1920} height={1080} style={{ position: "absolute", left: 0, top: 0, opacity: tampak }}>
       <polygon
         points={`${kiri},${atas} ${LENSA.x},${LENSA.y} ${LENSA.x},${LENSA.y + LENSA.tinggi} ${kiri},${bawah}`}
-        fill="rgba(255,255,255,0.1)"
+        fill={tema.putih ? "rgba(42,98,184,0.1)" : "rgba(255,255,255,0.1)"}
       />
     </svg>
   );
@@ -58,6 +61,7 @@ export const Corong: React.FC<{ atas: number; bawah: number; tampak: number }> =
 // Jendela lensa di kanan: bagian layar HP yang sedang dibahas, diperbesar.
 export const Lensa: React.FC<{ detik: number; children: React.ReactNode }> = ({ detik, children }) => {
   const masuk = interpolate(detik, [0.3, 1.3], [0, 1], { ...JEPIT, easing: MENDARAT });
+  const tema = useTema();
   return (
     <div
       style={{
@@ -69,7 +73,7 @@ export const Lensa: React.FC<{ detik: number; children: React.ReactNode }> = ({ 
         borderRadius: 26,
         overflow: "hidden",
         backgroundColor: "#f2f4f8",
-        boxShadow: "0 30px 80px rgba(8, 20, 50, 0.45), 0 0 0 3px rgba(255,255,255,0.9)",
+        boxShadow: tema.bayang("0 30px 80px rgba(8, 20, 50, 0.45), 0 0 0 3px rgba(255,255,255,0.9)"),
         opacity: masuk,
         scale: String(0.96 + 0.04 * masuk),
       }}
@@ -86,6 +90,7 @@ export const Tahapan: React.FC<{ daftar: string[]; riwayat: { t: number; indeks:
   riwayat,
   detik,
 }) => {
+  const tema = useTema();
   if (daftar.length === 0) return null;
   let kini = riwayat[0] ?? { t: 0, indeks: 0 };
   for (const r of riwayat) if (detik >= r.t) kini = r;
@@ -95,8 +100,8 @@ export const Tahapan: React.FC<{ daftar: string[]; riwayat: { t: number; indeks:
   const jarak = (LENSA.lebar - 56) / (daftar.length - 1);
 
   return (
-    <div style={{ position: "absolute", left: LENSA.x, top: 46, width: LENSA.lebar, height: 200, opacity: masuk, color: "#ffffff" }}>
-      <div style={{ position: "absolute", left: 28, top: 25, width: LENSA.lebar - 56, height: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.22)" }} />
+    <div style={{ position: "absolute", left: LENSA.x, top: 46, width: LENSA.lebar, height: 200, opacity: masuk, color: tema.teks }}>
+      <div style={{ position: "absolute", left: 28, top: 25, width: LENSA.lebar - 56, height: 6, borderRadius: 3, backgroundColor: tema.redup(0.22) }} />
       <div
         style={{
           position: "absolute",
@@ -105,7 +110,7 @@ export const Tahapan: React.FC<{ daftar: string[]; riwayat: { t: number; indeks:
           width: jarak * Math.max(0, kini.indeks - 1 + ganti),
           height: 6,
           borderRadius: 3,
-          backgroundColor: "#ffffff",
+          backgroundColor: tema.keping,
         }}
       />
       {daftar.map((_, i) => {
@@ -126,11 +131,11 @@ export const Tahapan: React.FC<{ daftar: string[]; riwayat: { t: number; indeks:
               justifyContent: "center",
               fontSize: 26,
               fontWeight: 800,
-              backgroundColor: aktif || lewat ? "#ffffff" : WARNA.merek800,
-              color: aktif || lewat ? WARNA.merek700 : "rgba(255,255,255,0.7)",
-              border: `3px solid ${aktif || lewat ? "#ffffff" : "rgba(255,255,255,0.45)"}`,
+              backgroundColor: aktif || lewat ? tema.keping : tema.mati,
+              color: aktif || lewat ? tema.diKeping : tema.redup(0.7),
+              border: `3px solid ${aktif || lewat ? tema.keping : tema.redup(0.45)}`,
               scale: aktif ? String(1 + 0.2 * pop) : "1",
-              boxShadow: aktif ? `0 0 0 ${9 * pop}px rgba(255,255,255,0.18)` : undefined,
+              boxShadow: aktif ? `0 0 0 ${9 * pop}px ${tema.redup(0.18)}` : undefined,
             }}
           >
             {i + 1}

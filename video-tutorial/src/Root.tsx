@@ -5,10 +5,11 @@ import { AdeganAlur, AlurGuru, durasiAlur, Peta } from "./alur/AlurGuru";
 import { BAGIAN, LAMA_PETA } from "./alur/naskah";
 import { DURASI_EXCEL, Excel } from "./Excel";
 import { DURASI_KARTU, KartuBab } from "./KartuBab";
-import { VIDEO } from "./naskah";
+import { VIDEO, VIDEO_UTAMA } from "./naskah";
 import { durasiPenutup, Penutup } from "./Sampul";
 import { FPS } from "./tema";
 import { susunVideo, VideoTopik } from "./VideoTopik";
+import { durasiUtama, VideoUtama } from "./VideoUtama";
 
 const ukuran = { width: 1920, height: 1080, fps: FPS };
 const bingkai = (detik: number) => Math.round(detik * FPS);
@@ -27,6 +28,19 @@ export const RemotionRoot: React.FC = () => (
         {...ukuran}
       />
     ))}
+    {/* Tiga video utama dari tangkapan layar, berlatar putih: dua guru, satu pengawas. */}
+    <Folder name="Video-utama">
+      {VIDEO_UTAMA.map((video) => (
+        <Composition
+          key={video.id}
+          id={video.id}
+          component={VideoUtama}
+          defaultProps={{ id: video.id }}
+          durationInFrames={durasiUtama(video.id)}
+          {...ukuran}
+        />
+      ))}
+    </Folder>
     {/* Video alur guru bergaya motion graphic: tiga bagian dan gabungannya. */}
     <Folder name="Alur-guru">
       <Composition id="AlurGuru" component={AlurGuru} defaultProps={{ bagian: -1 }} durationInFrames={durasiAlur(-1)} {...ukuran} />

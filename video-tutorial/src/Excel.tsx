@@ -1,6 +1,7 @@
 import React from "react";
 import { Img, interpolate, staticFile, useCurrentFrame } from "remotion";
 import { BilahCaption, Latar } from "./Bingkai";
+import { useTema } from "./Tema";
 import { FPS, HURUF, JENDELA, JEPIT, MEMANTUL, MENDARAT, WARNA } from "./tema";
 
 // Tiruan lembar template soal yang terisi sendiri baris demi baris. Excel
@@ -46,6 +47,7 @@ const lamaKetik = (teks: string) => Math.min(2.4, Math.max(0.3, teks.length / 26
 
 export const Excel: React.FC<{ nomor?: number; mulai?: number; total?: number }> = ({ nomor = 4, mulai = 0, total = 1 }) => {
   const frame = useCurrentFrame();
+  const tema = useTema();
   const d = frame / FPS;
   const masuk = interpolate(d, [0, 1.1], [0, 1], { ...JEPIT, easing: MENDARAT });
   const tinggiGambar = interpolate(d, [TEMPEL - 0.4, TEMPEL + 0.3], [TINGGI, 168], { ...JEPIT, easing: MENDARAT });
@@ -78,7 +80,7 @@ export const Excel: React.FC<{ nomor?: number; mulai?: number; total?: number }>
           backgroundColor: "#ffffff",
           fontFamily: HURUF,
           color: WARNA.tinta,
-          boxShadow: "0 30px 80px rgba(8, 20, 50, 0.45), 0 0 0 1px rgba(255,255,255,0.15)",
+          boxShadow: tema.bayang("0 30px 80px rgba(8, 20, 50, 0.45), 0 0 0 1px rgba(255,255,255,0.15)"),
           opacity: masuk,
           scale: String(0.95 + 0.05 * masuk),
           translate: `0 ${(1 - masuk) * 30}px`,

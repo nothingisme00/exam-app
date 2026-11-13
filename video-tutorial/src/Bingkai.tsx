@@ -1,12 +1,18 @@
 import React from "react";
 import { AbsoluteFill, interpolate } from "remotion";
-import { HURUF, JENDELA, JEPIT, MENDARAT, WARNA } from "./tema";
+import { useTema } from "./Tema";
+import { JENDELA, JEPIT, MENDARAT, WARNA } from "./tema";
 
 // Latar biru sekolah dengan motif bulatan lembar jawaban, seperti pita layar
 // masuk aplikasi. `detikGlobal` dipakai supaya motifnya bergeser menyambung
 // antar adegan, bukan melompat tiap pindah bagian.
-export const Latar: React.FC<{ detikGlobal: number; children?: React.ReactNode }> = ({ detikGlobal, children }) => (
-  <AbsoluteFill style={{ fontFamily: HURUF, backgroundColor: WARNA.merek800 }}>
+export const Latar: React.FC<{ detikGlobal: number; children?: React.ReactNode }> = ({ detikGlobal, children }) => {
+  const tema = useTema();
+  if (tema.putih) {
+    return <AbsoluteFill style={{ fontFamily: tema.huruf, backgroundColor: "#ffffff" }}>{children}</AbsoluteFill>;
+  }
+  return (
+  <AbsoluteFill style={{ fontFamily: tema.huruf, backgroundColor: WARNA.merek800 }}>
     <AbsoluteFill
       style={{
         backgroundImage: `linear-gradient(135deg, ${WARNA.merek900} 0%, ${WARNA.merek800} 45%, ${WARNA.merek700} 100%)`,
@@ -22,7 +28,8 @@ export const Latar: React.FC<{ detikGlobal: number; children?: React.ReactNode }
     />
     {children}
   </AbsoluteFill>
-);
+  );
+};
 
 // Alamat yang tertulis di jendela browser, dicocokkan lewat awal nama tangkapan.
 const ALAMAT: [string, string][] = [
@@ -53,6 +60,7 @@ export const Jendela: React.FC<{ detik: number; layar: string; children: React.R
   children,
 }) => {
   const masuk = interpolate(detik, [0, 1.1], [0, 1], { ...JEPIT, easing: MENDARAT });
+  const tema = useTema();
   return (
     <div
       style={{
@@ -64,7 +72,7 @@ export const Jendela: React.FC<{ detik: number; layar: string; children: React.R
         borderRadius: 16,
         overflow: "hidden",
         backgroundColor: "#ffffff",
-        boxShadow: "0 30px 80px rgba(8, 20, 50, 0.45), 0 0 0 1px rgba(255,255,255,0.15)",
+        boxShadow: tema.bayang("0 30px 80px rgba(8, 20, 50, 0.45), 0 0 0 1px rgba(255,255,255,0.15)"),
         opacity: masuk,
         scale: String(0.95 + 0.05 * masuk),
         translate: `0 ${(1 - masuk) * 30}px`,
@@ -124,6 +132,7 @@ export const BilahCaption: React.FC<{
 }> = ({ nomor, judul, caption, detik, kemajuan }) => {
   const atas = JENDELA.y + JENDELA.kepala + JENDELA.tinggi + 18;
   const masuk = interpolate(detik, [0.2, 1.0], [0, 1], { ...JEPIT, easing: MENDARAT });
+  const tema = useTema();
   return (
     <>
       <div
@@ -145,11 +154,11 @@ export const BilahCaption: React.FC<{
             display: "flex",
             alignItems: "center",
             gap: 12,
-            backgroundColor: "rgba(255,255,255,0.14)",
-            border: "1.5px solid rgba(255,255,255,0.3)",
+            backgroundColor: tema.redup(0.14),
+            border: `1.5px solid ${tema.redup(0.3)}`,
             borderRadius: 999,
             padding: "8px 20px 8px 8px",
-            color: "#ffffff",
+            color: tema.teks,
             fontSize: 24,
             fontWeight: 600,
           }}
@@ -159,8 +168,8 @@ export const BilahCaption: React.FC<{
               width: 38,
               height: 38,
               borderRadius: "50%",
-              backgroundColor: "#ffffff",
-              color: WARNA.merek700,
+              backgroundColor: tema.keping,
+              color: tema.diKeping,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -185,11 +194,11 @@ export const BilahCaption: React.FC<{
           top: 1068,
           height: 4,
           borderRadius: 2,
-          backgroundColor: "rgba(255,255,255,0.18)",
+          backgroundColor: tema.redup(0.18),
           overflow: "hidden",
         }}
       >
-        <div style={{ width: `${kemajuan * 100}%`, height: "100%", backgroundColor: "rgba(255,255,255,0.85)" }} />
+        <div style={{ width: `${kemajuan * 100}%`, height: "100%", backgroundColor: tema.putih ? tema.keping : "rgba(255,255,255,0.85)" }} />
       </div>
     </>
   );
@@ -201,6 +210,7 @@ const Caption: React.FC<{ dari: number; sampai: number; teks: string; detik: num
   teks,
   detik,
 }) => {
+  const tema = useTema();
   if (detik < dari || detik > sampai) return null;
   const tampak = interpolate(detik, [dari, dari + 0.45, sampai - 0.35, sampai], [0, 1, 1, 0], JEPIT);
   const geser = interpolate(detik, [dari, dari + 0.6], [18, 0], { ...JEPIT, easing: MENDARAT });
@@ -211,13 +221,13 @@ const Caption: React.FC<{ dari: number; sampai: number; teks: string; detik: num
         inset: 0,
         display: "flex",
         alignItems: "center",
-        color: "#ffffff",
+        color: tema.teks,
         fontSize: 36,
         fontWeight: 600,
         lineHeight: 1.25,
         opacity: tampak,
         translate: `0 ${geser}px`,
-        textShadow: "0 2px 12px rgba(8, 20, 50, 0.35)",
+        textShadow: tema.putih ? undefined : "0 2px 12px rgba(8, 20, 50, 0.35)",
       }}
     >
       {teks}

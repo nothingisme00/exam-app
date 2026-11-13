@@ -2,7 +2,8 @@ import React from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
 import { Latar } from "./Bingkai";
 import { Ikon } from "./Ikon";
-import { FPS, JEPIT, MEMANTUL, MENDARAT, WARNA } from "./tema";
+import { useTema } from "./Tema";
+import { FPS, JEPIT, MEMANTUL, MENDARAT } from "./tema";
 
 const JEDA_BARIS = 1.0;
 const LAMA_KARTU = 4.6;
@@ -19,6 +20,7 @@ const naik = (d: number, mulai: number, jarak = 30) => ({
 // Centang yang tergambar garis demi garis.
 const Centang: React.FC<{ d: number; mulai: number }> = ({ d, mulai }) => {
   const bulat = interpolate(d, [mulai, mulai + 0.5], [0, 1], { ...JEPIT, easing: MEMANTUL });
+  const tema = useTema();
   return (
     <div
       style={{
@@ -26,7 +28,7 @@ const Centang: React.FC<{ d: number; mulai: number }> = ({ d, mulai }) => {
         height: 68,
         flexShrink: 0,
         borderRadius: "50%",
-        backgroundColor: "#ffffff",
+        backgroundColor: tema.keping,
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -36,7 +38,7 @@ const Centang: React.FC<{ d: number; mulai: number }> = ({ d, mulai }) => {
       <Ikon
         nama="centang"
         ukuran={38}
-        warna={WARNA.merek700}
+        warna={tema.diKeping}
         tebal={3}
         gores={interpolate(d, [mulai + 0.3, mulai + 0.8], [0, 1], { ...JEPIT, easing: MENDARAT })}
       />
@@ -52,6 +54,7 @@ export const Penutup: React.FC<{ ringkas: string[]; berikut?: { nomor: number; j
   mulai = 0,
 }) => {
   const frame = useCurrentFrame();
+  const tema = useTema();
   const d = frame / FPS;
   const t = gantiPada(ringkas.length);
   const ganti = interpolate(d, [t, t + 0.8], [0, 1], { ...JEPIT, easing: MENDARAT });
@@ -63,7 +66,7 @@ export const Penutup: React.FC<{ ringkas: string[]; berikut?: { nomor: number; j
         style={{
           justifyContent: "center",
           alignItems: "center",
-          color: "#ffffff",
+          color: tema.teks,
           opacity: 1 - ganti,
           translate: `0 ${-30 * ganti}px`,
         }}
@@ -83,7 +86,7 @@ export const Penutup: React.FC<{ ringkas: string[]; berikut?: { nomor: number; j
         style={{
           justifyContent: "center",
           alignItems: "center",
-          color: "#ffffff",
+          color: tema.teks,
           opacity: ganti,
           translate: `0 ${30 * (1 - ganti)}px`,
         }}
@@ -97,15 +100,15 @@ export const Penutup: React.FC<{ ringkas: string[]; berikut?: { nomor: number; j
                   width: 132,
                   height: 132,
                   borderRadius: "50%",
-                  backgroundColor: "#ffffff",
-                  color: WARNA.merek700,
+                  backgroundColor: tema.keping,
+                  color: tema.diKeping,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                   fontSize: 72,
                   fontWeight: 800,
                   scale: String(pop),
-                  boxShadow: "0 20px 50px rgba(8, 20, 50, 0.35)",
+                  boxShadow: tema.bayangKeping("0 20px 50px rgba(8, 20, 50, 0.35)"),
                 }}
               >
                 {berikut.nomor}
@@ -120,15 +123,15 @@ export const Penutup: React.FC<{ ringkas: string[]; berikut?: { nomor: number; j
                 width: 132,
                 height: 132,
                 borderRadius: 30,
-                backgroundColor: "rgba(255,255,255,0.16)",
-                border: "2px solid rgba(255,255,255,0.35)",
+                backgroundColor: tema.redup(0.16),
+                border: `2px solid ${tema.redup(0.35)}`,
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
                 scale: String(pop),
               }}
             >
-              <Ikon nama="centang" ukuran={70} tebal={2.4} />
+              <Ikon nama="centang" ukuran={70} tebal={2.4} warna={tema.keping} />
             </div>
             <div style={{ fontSize: 88, fontWeight: 800, marginTop: 40 }}>Selamat mencoba</div>
           </>

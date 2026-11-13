@@ -986,3 +986,83 @@ export const VIDEO: Video[] = [
     ],
   },
 ];
+
+// Tiga video utama berlatar putih: dua untuk guru dan satu untuk pengawas.
+// Babnya memakai rancangan yang sama dengan sembilan video di atas, hanya
+// disambung. `judul` tiap bab tampil di kartu bab dan bilah caption.
+export type Bab = { judul: string; bagian: Bagian };
+
+export type VideoUtama = {
+  id: string;
+  label: string;
+  judul: string;
+  peta: number;
+  alur: IsiAlur[];
+  bab: Bab[];
+  ringkas: string[];
+  berikut?: { nomor: number; judul: string };
+};
+
+const bab = (r: Rancangan): Bab => ({ judul: r.judul, bagian: adegan(r) });
+
+export const VIDEO_UTAMA: VideoUtama[] = [
+  {
+    id: "Guru1Soal",
+    label: "Panduan guru · Video 1 dari 2",
+    judul: "Menyiapkan soal",
+    peta: 0,
+    alur: [
+      { ikon: "pensil", teks: "Buat paket dan tulis soal" },
+      { ikon: "unggah", teks: "Unggah Excel dan bank soal" },
+      { ikon: "kirim", teks: "Kirim ke operator" },
+    ],
+    bab: [
+      bab(masuk),
+      bab(beranda),
+      bab(buatPaket),
+      bab(tulisSoal),
+      bab(esaiDanUbah),
+      bab(unduhTemplate),
+      { judul: "Isi template", bagian: { jenis: "excel" } },
+      bab(unggahBerkas),
+      bab(bankSoal),
+      bab(kirim),
+    ],
+    ringkas: [
+      "Masuk, lalu buka menu Paket ujian",
+      "Buat paket untuk mapel dan kelasnya",
+      "Tulis soal, atau unggah dari Excel",
+      "Soal lama bisa diambil dari bank",
+      "Lengkapi jumlahnya, lalu tekan Kirim",
+    ],
+    berikut: { nomor: 2, judul: "Mengolah nilai" },
+  },
+  {
+    id: "Guru2Nilai",
+    label: "Panduan guru · Video 2 dari 2",
+    judul: "Mengolah nilai",
+    peta: 3,
+    alur: [
+      { ikon: "esai", teks: "Koreksi esai" },
+      { ikon: "rekap", teks: "Rekap dan analisis" },
+      { ikon: "rilis", teks: "Cetak dan rilis nilai" },
+    ],
+    bab: [bab(koreksi), bab(rekap)],
+    ringkas: [
+      "Sesudah ujian selesai, buka Hasil lalu Koreksi esai",
+      "Klik skornya, atau tekan angkanya di papan ketik",
+      "Rekap nilai menampilkan nilai tiap siswa",
+      "Cetak daftar nilai untuk arsip",
+      "Tekan Rilis nilai kalau sudah siap dibagikan",
+    ],
+  },
+  {
+    id: "Pengawas",
+    label: "Panduan pengawas",
+    judul: VIDEO[6].judul,
+    peta: 2,
+    alur: VIDEO[6].alur,
+    bab: [bab(mengawas)],
+    ringkas: VIDEO[6].ringkas,
+  },
+];

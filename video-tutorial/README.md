@@ -69,3 +69,25 @@ tangkapan layar di atas. Layar aplikasinya digambar ulang, bukan difoto.
 ```bash
 npx remotion render AlurGuru out/AlurGuru.mp4 --codec=h264 --crf=20 --audio-bitrate=192k
 ```
+
+## Tiga video utama (tangkapan layar, latar putih)
+
+Dua video untuk guru dan satu untuk pengawas, disambung dari rancangan yang
+sama dengan sembilan video di atas, berlatar putih dengan huruf Google Sans.
+
+| Komposisi | Untuk | Isi |
+| --- | --- | --- |
+| `Guru1Soal` | Guru | Masuk sampai Kirim ke operator, termasuk Excel dan bank soal |
+| `Guru2Nilai` | Guru | Koreksi esai, rekap, cetak, dan rilis nilai |
+| `Pengawas` | Pengawas | Mengawas ujian dari HP |
+
+- Daftar bab tiap video ada di `VIDEO_UTAMA`, paling bawah `src/naskah.ts`.
+- `src/VideoUtama.tsx` merangkainya dan mengulang musik untuk video yang lebih
+  panjang dari lagunya.
+- `src/Tema.tsx` berisi warna latar biru (bawaan) dan latar putih. Komponen
+  bersama membaca warnanya dari `useTema()`, jadi video lama tetap biru.
+- Google Sans ada di `public/huruf/`, diunduh dari Google Fonts.
+
+```bash
+npx remotion render Guru1Soal out/Guru1Soal.mp4 --codec=h264 --crf=22 --audio-bitrate=192k
+```

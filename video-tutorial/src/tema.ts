@@ -6,6 +6,12 @@ loadFont({ family: "Inter", url: staticFile("huruf/inter.woff2"), weight: "100 9
 loadFont({ family: "Inter", url: staticFile("huruf/inter-ext.woff2"), weight: "100 900" });
 
 export const HURUF = "Inter, sans-serif";
+
+// Google Sans untuk tiga video utama berlatar putih. Tebalnya 400 sampai 700,
+// jadi judul yang meminta 800 tampil 700.
+loadFont({ family: "Google Sans", url: staticFile("huruf/google-sans-latin.woff2"), weight: "400 700" });
+loadFont({ family: "Google Sans", url: staticFile("huruf/google-sans-latin-ext.woff2"), weight: "400 700" });
+export const HURUF_SANS = '"Google Sans", sans-serif';
 export const FPS = 30;
 export const SILANG = 20; // bingkai saling pudar antar bagian
 
