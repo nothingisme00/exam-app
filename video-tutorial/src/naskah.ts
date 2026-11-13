@@ -1,9 +1,10 @@
-import { K, tengah as c } from "./kotak";
-import { PENUH, Rancangan, susun } from "./langkah";
+import type { IsiAlur } from "./Alur";
+import { K, P, tengah as c } from "./kotak";
+import { Naskah, PENUH, Rancangan, susun } from "./langkah";
 
 // Tulisan caption mengikuti tulisan tombol di layar persis, supaya guru bisa
 // mencocokkan dengan aplikasinya sendiri. Detik tiap kejadian dihitung
-// `susun` di langkah.ts.
+// `susun` di langkah.ts. Daftar videonya ada di paling bawah.
 
 const masuk: Rancangan = {
   nomor: 1,
@@ -69,11 +70,11 @@ const beranda: Rancangan = {
 };
 
 const buatPaket: Rancangan = {
-  nomor: 3,
+  nomor: 1,
   judul: "Buat paket",
   kursorAwal: { x: 700, y: 420 },
   langkah: [
-    { layar: "03-paket", caption: "Semua paket ujian Anda ada di sini", lama: 3.4 },
+    { layar: "03-paket", caption: "Semua paket ujian Anda ada di menu Paket ujian", lama: 3.6 },
     {
       kamera: { ...c(K.paketBaru), z: 1.4 },
       kursor: K.paketBaru,
@@ -105,28 +106,41 @@ const buatPaket: Rancangan = {
     },
     {
       kamera: { x: 760, y: 540, z: 1.35 },
-      kursor: K.baruKelas,
+      kursor: K.baruJenjang,
       klik: true,
-      layar: "04-baru-kelas",
-      caption: "Pilih kelas yang akan ujian",
+      layar: "04-baru-jenjang",
+      caption: "Centang jenjangnya, misalnya Kelas XII",
     },
-    { sorot: K.baruNama, caption: "Nama paket terisi sendiri", lama: 3.8 },
     {
-      kamera: { x: 760, y: 640, z: 1.35 },
+      kursor: { x: 960, y: 640 },
+      sorot: K.baruKelas,
+      caption: "Semua kelasnya ikut tercentang. Lepas centang kelas yang tidak ikut ujian",
+      lama: 5.2,
+    },
+    {
+      layar: "04-baru-bawah",
+      kamera: { x: 760, y: 600, z: 1.35 },
+      sorot: K.baruNama,
+      caption: "Nama paket terisi sendiri",
+      lama: 3.8,
+    },
+    {
       kursor: K.baruSimpan,
       klik: true,
+      layar: "06-tulis-kosong",
       sorot: K.baruSimpan,
       redup: false,
       label: "Klik di sini",
       caption: "Tekan Buat paket lalu tulis soal",
     },
+    { kamera: PENUH, caption: "Paketnya jadi. Halaman tulis soal langsung terbuka", lama: 4.2 },
   ],
 };
 
 const SOAL_PG = "Isi pilihan jawaban A sampai E";
 
 const tulisSoal: Rancangan = {
-  nomor: 4,
+  nomor: 1,
   judul: "Tulis soal",
   kursorAwal: { x: 683, y: 600 },
   langkah: [
@@ -212,7 +226,7 @@ const tulisSoal: Rancangan = {
 };
 
 const esaiDanUbah: Rancangan = {
-  nomor: 5,
+  nomor: 2,
   judul: "Rumus, esai, dan ubah soal",
   kursorAwal: c(K.nomor1),
   langkah: [
@@ -233,6 +247,13 @@ const esaiDanUbah: Rancangan = {
       sorot: K.papanRumus,
       caption: "Klik simbolnya, langsung masuk ke soal",
       lama: 4.6,
+    },
+    {
+      kursor: K.tutupRumus,
+      klik: true,
+      layar: "07-tersimpan",
+      caption: "Tekan Tutup rumus kalau sudah selesai",
+      lama: 3.6,
     },
     {
       kamera: { x: 640, y: 260, z: 1.35 },
@@ -274,7 +295,7 @@ const esaiDanUbah: Rancangan = {
     },
     {
       layar: "09-ubah-bawah",
-      kamera: { x: 760, y: 240, z: 1.35 },
+      kamera: { x: 760, y: 470, z: 1.35 },
       kursor: c(K.ubahSimpan),
       sorot: K.ubahTombol,
       caption: "Ubah isinya, lalu tekan Simpan perubahan",
@@ -288,7 +309,7 @@ const esaiDanUbah: Rancangan = {
       lama: 3.4,
     },
     {
-      kamera: { x: 639, y: 540, z: 1.3 },
+      kamera: { x: 639, y: 430, z: 1.3 },
       sorot: K.daftarSoal,
       caption: "Semua soal juga terlihat di Daftar soal",
       lama: 4.4,
@@ -296,20 +317,199 @@ const esaiDanUbah: Rancangan = {
   ],
 };
 
-const KIRIM_LAGI = "Periksa jumlahnya, lalu tekan Kirim lagi";
+const unduhTemplate: Rancangan = {
+  nomor: 1,
+  judul: "Unduh template",
+  kursorAwal: { x: 700, y: 520 },
+  langkah: [
+    { layar: "08-esai-tersimpan", caption: "Soal juga bisa disiapkan di Excel, tanpa internet", lama: 4 },
+    {
+      kamera: { ...c(K.tombolUnggah), z: 1.4 },
+      kursor: K.tombolUnggah,
+      klik: true,
+      layar: "20-unggah",
+      sorot: K.tombolUnggah,
+      redup: false,
+      label: "Klik di sini",
+      caption: "Di halaman paket, tekan Unggah Excel",
+    },
+    {
+      kamera: { x: 827, y: 300, z: 1.3 },
+      sorot: K.unggahTemplate,
+      caption: "Unduh templatenya dulu. Ada tiga: Pilihan ganda, PG kompleks, dan Esai",
+      lama: 5.4,
+    },
+    {
+      kursor: K.unggahPg,
+      klik: true,
+      sorot: K.unggahPg,
+      redup: false,
+      caption: "Tekan jenis soal yang mau ditulis. Berkasnya langsung terunduh",
+      lama: 4.6,
+    },
+  ],
+};
+
+const unggahBerkas: Rancangan = {
+  nomor: 3,
+  judul: "Unggah dan periksa",
+  kursorAwal: { x: 1000, y: 620 },
+  langkah: [
+    { layar: "20-unggah", caption: "Sesudah diisi, kembali ke halaman Unggah Excel", lama: 3.6 },
+    {
+      kamera: { x: 827, y: 420, z: 1.3 },
+      kursor: K.unggahKotak,
+      klik: true,
+      layar: "20-unggah-berkas",
+      sorot: K.unggahKotak,
+      redup: false,
+      caption: "Tekan Pilih berkas Excel, lalu pilih berkas yang sudah diisi",
+      lama: 5,
+    },
+    {
+      kamera: { x: 827, y: 500, z: 1.3 },
+      sorot: K.unggahBerkas,
+      caption: "Nama berkasnya muncul di bawah. Sekali unggah boleh sampai tiga berkas",
+      lama: 5,
+    },
+    {
+      kursor: K.unggahBaca,
+      klik: true,
+      layar: "21-periksa",
+      sorot: K.unggahBaca,
+      redup: false,
+      label: "Klik di sini",
+      caption: "Tekan Baca berkas",
+    },
+    {
+      kamera: { x: 827, y: 340, z: 1.25 },
+      kursor: { x: 1000, y: 420 },
+      sorot: K.periksaSoal1,
+      caption: "Periksa soalnya satu per satu. Kunci jawaban ditandai hijau",
+      lama: 5,
+    },
+    {
+      layar: "21-periksa-gambar",
+      kamera: { x: 760, y: 400, z: 1.3 },
+      sorot: K.periksaGambar,
+      caption: "Gambar yang ditempel di Excel ikut terbaca",
+      lama: 4.4,
+    },
+    {
+      kamera: { x: 1000, y: 640, z: 1.3 },
+      kursor: K.periksaSimpan,
+      klik: true,
+      layar: "22-unggah-tersimpan",
+      sorot: K.periksaSimpan,
+      redup: false,
+      label: "Simpan",
+      caption: "Kalau sudah benar, tekan Simpan 5 soal",
+    },
+    {
+      kamera: { x: 1150, y: 260, z: 1.4 },
+      sorot: K.nomorSoal,
+      caption: "Lima soal dari Excel masuk ke paket",
+      lama: 4.4,
+    },
+  ],
+};
+
+const bankSoal: Rancangan = {
+  nomor: 1,
+  judul: "Bank soal",
+  kursorAwal: { x: 700, y: 520 },
+  langkah: [
+    { layar: "22-unggah-tersimpan", caption: "Soal dari ujian sebelumnya bisa dipakai lagi tanpa diketik ulang", lama: 4.6 },
+    {
+      kamera: { ...c(K.tombolBank), z: 1.4 },
+      kursor: K.tombolBank,
+      klik: true,
+      layar: "23-bank",
+      sorot: K.tombolBank,
+      redup: false,
+      label: "Klik di sini",
+      caption: "Di halaman paket, tekan Ambil dari bank",
+    },
+    {
+      kamera: { x: 827, y: 260, z: 1.25 },
+      kursor: { x: 1000, y: 300 },
+      sorot: K.bankPaket,
+      caption: "Soal Anda dikelompokkan menurut paket asalnya",
+      lama: 4.4,
+    },
+    {
+      kamera: PENUH,
+      caption: "Soal dari paket yang masih disegel baru muncul sesudah ujiannya dimulai",
+      lama: 5.2,
+    },
+    {
+      kamera: { x: 827, y: 440, z: 1.3 },
+      kursor: K.bankSoal2,
+      klik: true,
+      layar: "23-bank-detail",
+      caption: "Ketuk teks soal untuk melihat isinya",
+    },
+    {
+      kamera: { x: 683, y: 384, z: 1.3 },
+      sorot: K.bankKunci,
+      redup: false,
+      caption: "Pilihan dan kunci jawabannya terlihat",
+      lama: 4.2,
+    },
+    { kursor: K.bankTutup, klik: true, layar: "23-bank", caption: "Tekan Tutup", lama: 3 },
+    {
+      kamera: { x: 700, y: 440, z: 1.25 },
+      kursor: K.bankCentang1,
+      klik: true,
+      layar: "23-bank-pilih",
+      caption: "Centang soal yang mau diambil",
+      lama: 4.4,
+    },
+    {
+      kamera: { x: 660, y: 660, z: 1.3 },
+      sorot: K.bankBilah,
+      caption: "Jumlah soal paket sesudah diambil terlihat di bawah",
+      lama: 4.4,
+    },
+    {
+      kamera: { x: 1000, y: 660, z: 1.3 },
+      kursor: K.bankAmbil,
+      klik: true,
+      layar: "24-bank-tersimpan",
+      sorot: K.bankAmbil,
+      redup: false,
+      label: "Klik di sini",
+      caption: "Tekan Ambil 5 soal",
+    },
+    {
+      kamera: { x: 1150, y: 260, z: 1.4 },
+      sorot: K.nomorSoal,
+      caption: "Soalnya disalin ke paket ini. Soal aslinya tidak berubah",
+      lama: 4.8,
+    },
+  ],
+};
+
+const KIRIM_LAGI = "Periksa jumlahnya, lalu tekan Kirim sekali lagi";
 
 const kirim: Rancangan = {
-  nomor: 6,
+  nomor: 1,
   judul: "Kirim ke operator",
   kursorAwal: { x: 900, y: 500 },
   langkah: [
     { layar: "11-penuh", caption: "Tulis soal sampai jumlahnya lengkap", lama: 3.4 },
     {
+      kamera: { x: 1150, y: 260, z: 1.4 },
+      sorot: K.nomorSoal,
+      caption: "Papan nomor menunjukkan 20 dari 20 soal",
+      lama: 4.2,
+    },
+    {
       kamera: { x: 640, y: 700, z: 1.35 },
       kursor: { x: 480, y: 735 },
       sorot: K.bilahBawah,
-      caption: "Jumlah soal yang sudah ditulis terlihat di bawah",
-      lama: 4.6,
+      caption: "Jumlah tiap jenis soal terlihat di bawah",
+      lama: 4.4,
     },
     {
       kamera: { ...c(K.kirimTombol), z: 1.4 },
@@ -338,15 +538,166 @@ const kirim: Rancangan = {
       lama: 4.6,
     },
     { kamera: PENUH, caption: "Operator memeriksa lalu mengunci paketnya", lama: 3.8 },
+    { caption: "Selama diperiksa, isi paket tidak bisa diubah", lama: 3.8 },
+  ],
+};
+
+const mengawas: Rancangan = {
+  nomor: 1,
+  judul: "Mengawas ujian",
+  perangkat: "hp",
+  tahap: ["Buka link", "Daftar hadir", "Token", "Pantau siswa", "Bantu siswa", "Tutup sesi"],
+  kursorAwal: { x: 300, y: 620 },
+  langkah: [
+    { layar: "p1-link", tahap: 0, kamera: { x: 180, y: 330, z: 1 }, caption: "Operator mengirim link pengawas. Buka link itu di HP Anda", lama: 4.8 },
+    {
+      kursor: P.linkNama,
+      klik: true,
+      ketik: { kotak: P.linkNama, teks: "Rina Wulandari" },
+      layar: "p1-link-isi",
+      caption: "Ketik nama Anda",
+    },
+    {
+      kursor: P.linkMasuk,
+      klik: true,
+      layar: "p2-hadir",
+      caption: "Tekan Masuk sebagai pengawas",
+    },
+    { tahap: 1, sorot: P.hadirHitung, caption: "Semua siswa di ruang ini sudah tercentang hadir", lama: 4.4 },
+    {
+      layar: "p2-hadir-bawah",
+      sorot: P.hadirJoko,
+      caption: "Ada kursi kosong? Hapus centang siswa yang tidak datang",
+      lama: 4.2,
+    },
+    {
+      kursor: P.hadirCentangJoko,
+      klik: true,
+      layar: "p2-hadir-centang",
+      kamera: { x: 180, y: 423, z: 1 },
+      caption: "Ada kursi kosong? Hapus centang siswa yang tidak datang",
+      lama: 3.2,
+    },
+    {
+      kursor: P.bukaSesi,
+      klik: true,
+      layar: "p3-token",
+      kamera: { x: 180, y: 640, z: 1 },
+      caption: "Tekan Buka sesi. Tokennya terbit sesudah ini",
+      lama: 4.4,
+    },
+    {
+      tahap: 2,
+      sorot: P.token,
+      caption: "Tulis token ini di papan tulis. Siswa mengetiknya untuk mulai",
+      lama: 5.2,
+    },
+    { sorot: P.perbesar, redup: false, kursor: P.perbesar, caption: "Perbesar menampilkan token selayar penuh", lama: 4 },
+    {
+      tahap: 3,
+      sorot: P.keadaan,
+      caption: "Keadaan siswa terangkum di sini: Terputus, Belum masuk, Mengerjakan, Selesai",
+      lama: 5.4,
+    },
+    {
+      layar: "p4-daftar",
+      sorot: P.kartuAdiBawah,
+      caption: "Tiap siswa satu kartu. Hijau berarti sedang mengerjakan",
+      lama: 4.6,
+    },
+    {
+      sorot: P.kartuEka,
+      caption: "Kartu merah berarti HP siswa terputus. Yang perlu ditolong selalu naik ke atas",
+      lama: 5.4,
+    },
+    {
+      tahap: 4,
+      kursor: P.izinkanMasuk,
+      sorot: P.izinkanMasuk,
+      redup: false,
+      kamera: { x: 180, y: 200, z: 1 },
+      caption: "Kalau siswa pindah HP, tekan Izinkan masuk ulang",
+      lama: 4.4,
+    },
+    {
+      sorot: P.kartuJoko,
+      caption: "Siswa yang datang terlambat: pilih waktunya untuk menandai hadir",
+      lama: 5,
+    },
+    {
+      layar: "p4-terkunci",
+      sorot: P.kartuDewi,
+      caption: "Siswa yang keluar dari halaman ujian langsung Terkunci",
+      lama: 4.8,
+    },
+    {
+      kursor: P.izinkanLanjut,
+      klik: true,
+      layar: "p4-izinkan",
+      kamera: { x: 180, y: 370, z: 1 },
+      caption: "Datangi siswanya, lalu tekan Izinkan lanjut",
+      lama: 4.4,
+    },
+    {
+      kursor: P.izinkanYa,
+      sorot: P.izinkanKartu,
+      redup: false,
+      caption: "Tekan Izinkan lanjut sekali lagi. HP siswa terbuka sendiri",
+      lama: 4.8,
+    },
+    {
+      layar: "p5-mengerjakan",
+      kamera: { x: 180, y: 172, z: 1 },
+      kursor: P.bantuAdi,
+      caption: "Tombol Bantu membuka pilihan lain untuk satu siswa",
+      lama: 3.4,
+    },
+    {
+      kursor: P.bantuAdi,
+      klik: true,
+      layar: "p5-bantu",
+      kamera: { x: 180, y: 590, z: 1 },
+      caption: "Tombol Bantu membuka pilihan lain untuk satu siswa",
+      lama: 3.2,
+    },
+    {
+      sorot: P.kumpulkan,
+      kamera: { x: 180, y: 600, z: 1 },
+      caption: "Kumpulkan sekarang mengakhiri ujian siswa itu. Cocokkan dulu jumlah jawabannya",
+      lama: 5.8,
+    },
+    {
+      tahap: 5,
+      layar: "p6-akhiri",
+      sorot: P.cetakHadir,
+      kamera: { x: 180, y: 620, z: 1 },
+      caption: "Di paling bawah ada Cetak daftar hadir",
+      lama: 4,
+    },
+    {
+      kursor: P.tutupSesi,
+      klik: true,
+      layar: "p6-tutup-tanya",
+      kamera: { x: 180, y: 640, z: 1 },
+      caption: "Sesudah semua siswa selesai, tekan Tutup sesi",
+      lama: 4.2,
+    },
+    {
+      kursor: P.tutupYa,
+      sorot: P.tutupKartu,
+      redup: false,
+      caption: "Sesudah ditutup, siswa tidak bisa masuk lagi",
+      lama: 4.6,
+    },
   ],
 };
 
 const koreksi: Rancangan = {
-  nomor: 7,
+  nomor: 1,
   judul: "Koreksi esai",
   kursorAwal: { x: 400, y: 420 },
   langkah: [
-    { layar: "12-hasil", caption: "Sesudah ujian, buka menu Hasil", lama: 3.4 },
+    { layar: "12-hasil", caption: "Sesudah ujian selesai, buka menu Hasil", lama: 3.6 },
     {
       kamera: { ...c(K.hasilKoreksi), z: 1.4 },
       kursor: K.hasilKoreksi,
@@ -359,14 +710,14 @@ const koreksi: Rancangan = {
     },
     { kamera: { x: 827, y: 230, z: 1.35 }, sorot: K.koreksiSoal, caption: "Soalnya di atas", lama: 3.6 },
     {
-      kamera: { x: 827, y: 380, z: 1.35 },
-      kursor: { x: 830, y: 395 },
+      kamera: { x: 827, y: 400, z: 1.35 },
+      kursor: { x: 830, y: 470 },
       sorot: K.koreksiJawaban,
       caption: "Jawaban siswa di bawahnya, tanpa nama supaya adil",
       lama: 4.6,
     },
     {
-      kamera: { x: 827, y: 520, z: 1.35 },
+      kamera: { x: 827, y: 540, z: 1.35 },
       sorot: K.koreksiSkor,
       caption: "Pilih skor dari 0 sampai 10",
       lama: 3.6,
@@ -402,7 +753,7 @@ const CETAK = "Untuk arsip dan tanda tangan, tekan Cetak daftar nilai";
 const RILIS = "Kalau nilainya sudah siap dibagikan, tekan Rilis nilai";
 
 const rekap: Rancangan = {
-  nomor: 8,
+  nomor: 1,
   judul: "Rekap dan rilis nilai",
   kursorAwal: { x: 600, y: 420 },
   langkah: [
@@ -420,9 +771,9 @@ const rekap: Rancangan = {
     {
       kamera: { x: 827, y: 330, z: 1.2 },
       kursor: { x: 1100, y: 330 },
-      sorot: K.rekapTabel,
-      caption: "Nilai tiap siswa beserta rata rata kelas",
-      lama: 4.6,
+      sorot: K.rekapRingkas,
+      caption: "Rata rata kelas di atas, nilai tiap siswa di bawahnya",
+      lama: 4.8,
     },
     {
       kamera: { ...c(K.rekapAnalisis), z: 1.35 },
@@ -432,12 +783,12 @@ const rekap: Rancangan = {
       caption: "Buka Analisis soal",
     },
     {
-      kamera: { x: 827, y: 320, z: 1.25 },
+      kamera: { x: 827, y: 360, z: 1.2 },
       sorot: K.analisisKartu,
-      caption: "Terlihat soal yang terlalu sulit atau kuncinya keliru",
-      lama: 4.8,
+      caption: "Terlihat pilihan mana yang paling banyak dipilih siswa di tiap soal",
+      lama: 5.2,
     },
-    { layar: "14-rekap", kamera: { x: 1000, y: 600, z: 1.3 }, caption: LIHAT, lama: 2.4 },
+    { layar: "14-rekap", kamera: { x: 1000, y: 560, z: 1.3 }, caption: LIHAT, lama: 2.4 },
     { kursor: K.rekapLihatEka, klik: true, layar: "16-lembar", caption: LIHAT },
     {
       kamera: { x: 827, y: 300, z: 1.3 },
@@ -461,4 +812,177 @@ const rekap: Rancangan = {
   ],
 };
 
-export const ADEGAN = [masuk, beranda, buatPaket, tulisSoal, esaiDanUbah, kirim, koreksi, rekap].map(susun);
+export type Bagian = { jenis: "adegan"; naskah: Naskah } | { jenis: "excel" };
+
+export type Video = {
+  nomor: number;
+  berkas: string;
+  judul: string;
+  peta: number; // titik yang menyala di peta perjalanan pembuka
+  alur: IsiAlur[];
+  bagian: Bagian[];
+  ringkas: string[];
+};
+
+const adegan = (r: Rancangan): Bagian => ({ jenis: "adegan", naskah: susun(r) });
+
+export const VIDEO: Video[] = [
+  {
+    nomor: 1,
+    berkas: "01-masuk-dan-beranda",
+    judul: "Masuk dan Beranda",
+    peta: 0,
+    alur: [
+      { ikon: "masuk", teks: "Masuk dengan username" },
+      { ikon: "beranda", teks: "Mengenal Beranda" },
+      { ikon: "paket", teks: "Menu Paket ujian" },
+    ],
+    bagian: [adegan(masuk), adegan(beranda)],
+    ringkas: [
+      "Ketik username dan kata sandi, lalu tekan Masuk",
+      "Beranda menampilkan pekerjaan Anda",
+      "Menulis soal dimulai dari menu Paket ujian",
+    ],
+  },
+  {
+    nomor: 2,
+    berkas: "02-membuat-paket-ujian",
+    judul: "Membuat paket ujian",
+    peta: 0,
+    alur: [
+      { ikon: "buku", teks: "Pilih mata pelajaran" },
+      { ikon: "kelas", teks: "Pilih kelas" },
+      { ikon: "paket", teks: "Paket siap ditulis" },
+    ],
+    bagian: [adegan(buatPaket)],
+    ringkas: [
+      "Paket ujian, lalu Paket baru",
+      "Pilih mata pelajaran, jenis ujian, dan kelas",
+      "Tekan Buat paket lalu tulis soal",
+    ],
+  },
+  {
+    nomor: 3,
+    berkas: "03-menulis-soal",
+    judul: "Menulis soal",
+    peta: 0,
+    alur: [
+      { ikon: "pensil", teks: "Pilihan ganda dan esai" },
+      { ikon: "rumus", teks: "Pangkat dan simbol" },
+      { ikon: "ubah", teks: "Mengubah soal" },
+    ],
+    bagian: [adegan(tulisSoal), adegan(esaiDanUbah)],
+    ringkas: [
+      "Pilih jenis soal, ketik soal dan pilihannya",
+      "Klik huruf jawaban yang benar",
+      "Soal selanjutnya menyimpan soalnya",
+      "Klik nomor soal untuk mengubahnya",
+    ],
+  },
+  {
+    nomor: 4,
+    berkas: "04-unggah-soal-dari-excel",
+    judul: "Unggah soal dari Excel",
+    peta: 0,
+    alur: [
+      { ikon: "unduh", teks: "Unduh template" },
+      { ikon: "tabel", teks: "Isi di Excel" },
+      { ikon: "unggah", teks: "Unggah dan periksa" },
+    ],
+    bagian: [adegan(unduhTemplate), { jenis: "excel" }, adegan(unggahBerkas)],
+    ringkas: [
+      "Tekan Unggah Excel, lalu unduh templatenya",
+      "Isi kolom ISI. Gambar cukup ditempel",
+      "Pilih berkasnya, lalu tekan Baca berkas",
+      "Periksa soalnya, lalu tekan Simpan",
+    ],
+  },
+  {
+    nomor: 5,
+    berkas: "05-ambil-soal-dari-bank",
+    judul: "Ambil soal dari bank",
+    peta: 0,
+    alur: [
+      { ikon: "arsip", teks: "Buka bank soal" },
+      { ikon: "mata", teks: "Lihat soal dan kuncinya" },
+      { ikon: "centang", teks: "Centang lalu ambil" },
+    ],
+    bagian: [adegan(bankSoal)],
+    ringkas: [
+      "Di halaman paket, tekan Ambil dari bank",
+      "Ketuk teks soal untuk melihat kuncinya",
+      "Centang soalnya, lalu tekan Ambil",
+    ],
+  },
+  {
+    nomor: 6,
+    berkas: "06-kirim-ke-operator",
+    judul: "Kirim ke operator",
+    peta: 1,
+    alur: [
+      { ikon: "hitung", teks: "Lengkapi jumlah soal" },
+      { ikon: "kirim", teks: "Tekan Kirim" },
+      { ikon: "gembok", teks: "Operator mengunci" },
+    ],
+    bagian: [adegan(kirim)],
+    ringkas: [
+      "Lengkapi jumlah soalnya dulu",
+      "Tekan Kirim, lalu Kirim sekali lagi",
+      "Operator memeriksa dan mengunci paketnya",
+    ],
+  },
+  {
+    nomor: 7,
+    berkas: "07-mengawas-ujian",
+    judul: "Mengawas ujian",
+    peta: 2,
+    alur: [
+      { ikon: "hp", teks: "Buka link di HP" },
+      { ikon: "hadir", teks: "Daftar hadir dan token" },
+      { ikon: "bantu", teks: "Menolong siswa" },
+    ],
+    bagian: [adegan(mengawas)],
+    ringkas: [
+      "Buka link dari operator, ketik nama Anda",
+      "Hapus centang yang tidak datang, lalu Buka sesi",
+      "Tulis tokennya di papan tulis",
+      "Siswa Terkunci dibuka dengan Izinkan lanjut",
+      "Sesudah semua selesai, tekan Tutup sesi",
+    ],
+  },
+  {
+    nomor: 8,
+    berkas: "08-koreksi-esai",
+    judul: "Koreksi esai",
+    peta: 3,
+    alur: [
+      { ikon: "esai", teks: "Baca jawaban siswa" },
+      { ikon: "skor", teks: "Beri skor 0 sampai 10" },
+      { ikon: "papanKetik", teks: "Cepat lewat papan ketik" },
+    ],
+    bagian: [adegan(koreksi)],
+    ringkas: [
+      "Sesudah ujian selesai, buka Hasil lalu Koreksi esai",
+      "Klik skornya, atau tekan angkanya di papan ketik",
+      "Nilai dihitung sesudah semua esai diberi skor",
+    ],
+  },
+  {
+    nomor: 9,
+    berkas: "09-rekap-dan-rilis-nilai",
+    judul: "Rekap dan rilis nilai",
+    peta: 3,
+    alur: [
+      { ikon: "rekap", teks: "Rekap dan analisis" },
+      { ikon: "cetak", teks: "Cetak daftar nilai" },
+      { ikon: "rilis", teks: "Rilis ke siswa" },
+    ],
+    bagian: [adegan(rekap)],
+    ringkas: [
+      "Rekap nilai menampilkan nilai tiap siswa",
+      "Analisis soal menunjukkan jawaban yang banyak dipilih",
+      "Cetak daftar nilai untuk arsip",
+      "Tekan Rilis nilai kalau sudah siap dibagikan",
+    ],
+  },
+];

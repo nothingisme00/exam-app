@@ -24,6 +24,7 @@ export const Latar: React.FC<{ detikGlobal: number; children?: React.ReactNode }
   </AbsoluteFill>
 );
 
+// Alamat yang tertulis di jendela browser, dicocokkan lewat awal nama tangkapan.
 const ALAMAT: [string, string][] = [
   ["01-", "/masuk"],
   ["02-", "/guru"],
@@ -31,15 +32,18 @@ const ALAMAT: [string, string][] = [
   ["04-", "/guru/paket/baru"],
   ["11-terkirim", "/guru/paket"],
   ["12-", "/guru/hasil"],
-  ["13-", "/guru/hasil/16/koreksi"],
-  ["14-", "/guru/hasil/16/rekap"],
-  ["15-", "/guru/hasil/16/rekap"],
-  ["16-", "/guru/hasil/16/peserta/56"],
-  ["17-", "/guru/hasil/16/cetak"],
+  ["13-", "/guru/hasil/19/koreksi"],
+  ["14-", "/guru/hasil/19/rekap"],
+  ["15-", "/guru/hasil/19/rekap"],
+  ["16-", "/guru/hasil/19/peserta/71"],
+  ["17-", "/guru/hasil/19/cetak"],
+  ["20-", "/guru/paket/21/unggah"],
+  ["21-", "/guru/paket/21/unggah"],
+  ["23-", "/guru/paket/21/bank"],
 ];
 
 const alamatDari = (src: string) =>
-  ALAMAT.find(([awal]) => src.startsWith(awal))?.[1] ?? "/guru/paket/17";
+  ALAMAT.find(([awal]) => src.startsWith(awal))?.[1] ?? "/guru/paket/21";
 
 // Jendela browser tempat layar aplikasi tampil. Masuk pelan dengan sedikit
 // membesar di detik pertama adegan.

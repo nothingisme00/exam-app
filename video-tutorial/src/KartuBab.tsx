@@ -5,10 +5,16 @@ import { Latar } from "./Bingkai";
 import { FPS, JEPIT, MEMANTUL, MENDARAT, WARNA } from "./tema";
 
 export const DURASI_KARTU = 3.4;
-const JUMLAH_BAB = 8;
+const LEBAR_TITIK = 240;
 
-// Kartu pembuka tiap bab: angka bab, judul, dan deretan titik kemajuan.
-export const KartuBab: React.FC<{ nomor: number; judul: string; mulai?: number }> = ({ nomor, judul, mulai = 0 }) => {
+// Kartu pembuka tiap bagian di video yang berisi lebih dari satu bagian:
+// angka, judul, dan deretan titik kemajuan.
+export const KartuBab: React.FC<{ nomor: number; jumlah: number; judul: string; mulai?: number }> = ({
+  nomor,
+  jumlah: JUMLAH_BAB,
+  judul,
+  mulai = 0,
+}) => {
   const frame = useCurrentFrame();
   const d = frame / FPS;
   const keluar = interpolate(d, [DURASI_KARTU - 0.6, DURASI_KARTU], [0, 1], JEPIT);
@@ -37,7 +43,7 @@ export const KartuBab: React.FC<{ nomor: number; judul: string; mulai?: number }
             marginBottom: 34,
           }}
         >
-          Langkah {nomor} dari {JUMLAH_BAB}
+          Bagian {nomor} dari {JUMLAH_BAB}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 40 }}>
           <div
@@ -72,7 +78,7 @@ export const KartuBab: React.FC<{ nomor: number; judul: string; mulai?: number }
           </div>
         </div>
 
-        <div style={{ position: "relative", marginTop: 70, width: 560, height: 24 }}>
+        <div style={{ position: "relative", marginTop: 70, width: LEBAR_TITIK + 24, height: 24 }}>
           <div style={{ position: "absolute", left: 12, right: 12, top: 10, height: 4, backgroundColor: "rgba(255,255,255,0.25)", borderRadius: 2 }} />
           <div
             style={{
@@ -80,7 +86,7 @@ export const KartuBab: React.FC<{ nomor: number; judul: string; mulai?: number }
               left: 12,
               top: 10,
               height: 4,
-              width: `${(Math.max(0, garis) / (JUMLAH_BAB - 1)) * 536}px`,
+              width: `${(Math.max(0, garis) / Math.max(1, JUMLAH_BAB - 1)) * LEBAR_TITIK}px`,
               backgroundColor: "#ffffff",
               borderRadius: 2,
             }}
@@ -94,7 +100,7 @@ export const KartuBab: React.FC<{ nomor: number; judul: string; mulai?: number }
                 key={i}
                 style={{
                   position: "absolute",
-                  left: (i / (JUMLAH_BAB - 1)) * 536,
+                  left: (i / Math.max(1, JUMLAH_BAB - 1)) * LEBAR_TITIK,
                   top: 0,
                   width: 24,
                   height: 24,

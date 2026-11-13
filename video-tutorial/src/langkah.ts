@@ -1,4 +1,5 @@
 import { Kotak, tengah } from "./kotak";
+import { Perangkat } from "./tema";
 
 // Naskah ditulis sebagai langkah berurutan. Detik tiap kejadian dihitung di
 // sini, jadi memperlambat video cukup mengubah angka di bagian atas berkas ini.
@@ -25,6 +26,7 @@ export type Langkah = {
   label?: string;
   redup?: boolean;
   tuts?: string;
+  tahap?: number; // layar HP: tahap yang menyala di deret tahap, berlaku sampai diganti
 };
 
 export type Rancangan = {
@@ -32,11 +34,14 @@ export type Rancangan = {
   judul: string;
   kursorAwal: Titik;
   langkah: Langkah[];
+  perangkat?: Perangkat;
+  tahap?: string[];
 };
 
 export type Naskah = {
   nomor: number;
   judul: string;
+  perangkat: Perangkat;
   durasi: number;
   layar: { t: number; src: string }[];
   kamera: { t: number; lama: number; x: number; y: number; z: number }[];
@@ -46,31 +51,48 @@ export type Naskah = {
   ketik: { dari: number; sampai: number; tahan: number; kotak: Kotak; teks: string; sandi?: boolean; banyakBaris?: boolean }[];
   tuts: { t: number; teks: string }[];
   caption: { dari: number; sampai: number; teks: string }[];
+  daftarTahap: string[];
+  tahap: { t: number; indeks: number }[];
 };
 
 export const PENUH: Fokus = { x: 683, y: 384, z: 1 };
+const PENUH_HP: Fokus = { x: 180, y: 126, z: 1 };
 
 const titik = (k: Titik | Kotak): Titik => ("w" in k ? tengah(k) : k);
 
+// Di layar HP lensa mengikuti bagian yang disorot, jadi naskahnya tidak perlu
+// menulis kamera di tiap langkah. Lensa selebar layar HP di z 1.
+const fokusHp = (k: Kotak): Fokus => ({
+  ...tengah(k),
+  z: Math.min(1.3, Math.max(0.8, Math.min(330 / k.w, 226 / k.h))),
+});
+
 export function susun(r: Rancangan): Naskah {
+  const hp = r.perangkat === "hp";
   const n: Naskah = {
     nomor: r.nomor,
     judul: r.judul,
+    perangkat: r.perangkat ?? "laptop",
     durasi: 0,
     layar: [],
-    kamera: [{ t: 0, lama: 0, ...PENUH }],
+    kamera: [{ t: 0, lama: 0, ...(hp ? PENUH_HP : PENUH) }],
     kursor: [{ t: 0, lama: 0, ...r.kursorAwal }],
     sorot: [],
     ketik: [],
     tuts: [],
     caption: [],
+    daftarTahap: r.tahap ?? [],
+    tahap: [],
   };
 
   let T = 0.6; // jendela masuk dulu sebelum langkah pertama
   for (const l of r.langkah) {
     const tiba = l.kursor ? T + Math.min(KURSOR_LAMA, (l.lama ?? LANGKAH_MIN) * 0.45) : T;
     if (l.kursor) n.kursor.push({ t: T, lama: tiba - T, ...titik(l.kursor), klik: l.klik });
-    if (l.kamera) n.kamera.push({ t: T, lama: KAMERA_LAMA, ...l.kamera });
+
+    const kamera = l.kamera ?? (hp && l.sorot ? fokusHp(l.sorot) : undefined);
+    if (kamera) n.kamera.push({ t: T, lama: KAMERA_LAMA, ...kamera });
+    if (l.tahap !== undefined) n.tahap.push({ t: T, indeks: l.tahap });
 
     let akhirKetik = tiba;
     if (l.ketik) {

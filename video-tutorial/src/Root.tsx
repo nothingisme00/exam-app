@@ -1,37 +1,67 @@
 import { Composition, Folder } from "remotion";
 import { Adegan } from "./Adegan";
+import { Alur, DURASI_ALUR } from "./Alur";
+import { DURASI_EXCEL, Excel } from "./Excel";
 import { DURASI_KARTU, KartuBab } from "./KartuBab";
-import { ADEGAN } from "./naskah";
-import { DURASI_PEMBUKA, DURASI_PENUTUP, Pembuka, Penutup } from "./Sampul";
-import { TOTAL_BINGKAI, TutorialGuru } from "./TutorialGuru";
+import { VIDEO } from "./naskah";
+import { durasiPenutup, Penutup } from "./Sampul";
 import { FPS } from "./tema";
+import { susunVideo, VideoTopik } from "./VideoTopik";
 
 const ukuran = { width: 1920, height: 1080, fps: FPS };
 const bingkai = (detik: number) => Math.round(detik * FPS);
 
+// Satu komposisi per video, Video1 sampai Video9. Folder Bagian berisi
+// potongannya satu per satu, untuk pratinjau di Remotion Studio.
 export const RemotionRoot: React.FC = () => (
   <>
-    <Composition id="TutorialGuru" component={TutorialGuru} durationInFrames={TOTAL_BINGKAI} {...ukuran} />
+    {VIDEO.map((video) => (
+      <Composition
+        key={video.nomor}
+        id={`Video${video.nomor}`}
+        component={VideoTopik}
+        defaultProps={{ nomor: video.nomor }}
+        durationInFrames={susunVideo(video).total}
+        {...ukuran}
+      />
+    ))}
     <Folder name="Bagian">
-      <Composition id="Pembuka" component={Pembuka} durationInFrames={bingkai(DURASI_PEMBUKA)} {...ukuran} />
+      <Composition
+        id="Alur"
+        component={Alur}
+        defaultProps={{ nomor: 3, jumlah: VIDEO.length, judul: VIDEO[2].judul, peta: VIDEO[2].peta, isi: VIDEO[2].alur }}
+        durationInFrames={bingkai(DURASI_ALUR)}
+        {...ukuran}
+      />
       <Composition
         id="KartuBab"
         component={KartuBab}
-        defaultProps={{ nomor: 4, judul: "Tulis soal" }}
+        defaultProps={{ nomor: 2, jumlah: 2, judul: "Rumus, esai, dan ubah soal" }}
         durationInFrames={bingkai(DURASI_KARTU)}
         {...ukuran}
       />
-      {ADEGAN.map((naskah) => (
-        <Composition
-          key={naskah.nomor}
-          id={`Adegan${naskah.nomor}`}
-          component={Adegan}
-          defaultProps={{ naskah }}
-          durationInFrames={bingkai(naskah.durasi)}
-          {...ukuran}
-        />
-      ))}
-      <Composition id="Penutup" component={Penutup} durationInFrames={bingkai(DURASI_PENUTUP)} {...ukuran} />
+      <Composition id="Excel" component={Excel} durationInFrames={bingkai(DURASI_EXCEL)} {...ukuran} />
+      {VIDEO.flatMap((video) =>
+        video.bagian.map((bagian, urut) =>
+          bagian.jenis === "adegan" ? (
+            <Composition
+              key={`${video.nomor}-${urut}`}
+              id={`Adegan${video.nomor}-${urut + 1}`}
+              component={Adegan}
+              defaultProps={{ naskah: bagian.naskah, nomor: video.nomor }}
+              durationInFrames={bingkai(bagian.naskah.durasi)}
+              {...ukuran}
+            />
+          ) : null,
+        ),
+      )}
+      <Composition
+        id="Penutup"
+        component={Penutup}
+        defaultProps={{ ringkas: VIDEO[2].ringkas, berikut: { nomor: 4, judul: VIDEO[3].judul } }}
+        durationInFrames={bingkai(durasiPenutup(VIDEO[2].ringkas.length))}
+        {...ukuran}
+      />
     </Folder>
   </>
 );

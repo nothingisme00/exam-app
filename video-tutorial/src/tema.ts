@@ -7,6 +7,7 @@ loadFont({ family: "Inter", url: staticFile("huruf/inter-ext.woff2"), weight: "1
 
 export const HURUF = "Inter, sans-serif";
 export const FPS = 30;
+export const SILANG = 20; // bingkai saling pudar antar bagian
 
 export const WARNA = {
   merek50: "#eef4fc",
@@ -17,14 +18,27 @@ export const WARNA = {
   merek800: "#1f4f99",
   merek900: "#183f7a",
   tinta: "#0f172a",
+  hijau: "#059669",
 };
 
-// Tangkapan layar 1366x768 piksel CSS, tampil di jendela 1536x864.
-export const LEBAR_LAYAR = 1366;
-export const TINGGI_LAYAR = 768;
+// Ukuran tangkapan layar dalam piksel CSS.
+export const LAYAR = {
+  laptop: { lebar: 1366, tinggi: 768 },
+  hp: { lebar: 360, tinggi: 740 },
+} as const;
+export type Perangkat = keyof typeof LAYAR;
 
+// Layar laptop tampil di jendela 1536x864.
+export const LEBAR_LAYAR = LAYAR.laptop.lebar;
+export const TINGGI_LAYAR = LAYAR.laptop.tinggi;
 export const JENDELA = { x: 192, y: 26, lebar: 1536, tinggi: 864, kepala: 40 };
 export const SKALA = JENDELA.lebar / LEBAR_LAYAR;
+
+// Layar HP tampil utuh di gambar HP sebelah kiri, dan bagian yang sedang
+// dibahas diperbesar di lensa sebelah kanan.
+export const HP = { x: 268, y: 44, tinggi: 864 };
+export const SKALA_HP = HP.tinggi / LAYAR.hp.tinggi;
+export const LENSA = { x: 800, y: 262, lebar: 928, tinggi: 650 };
 
 // Pelan di awal dan di akhir, dipakai semua gerak kamera dan kursor.
 export const HALUS = Easing.bezier(0.65, 0, 0.35, 1);
