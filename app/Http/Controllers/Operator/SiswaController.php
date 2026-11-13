@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Operator;
 use App\Enums\Peran;
 use App\Http\Controllers\Controller;
 use App\Models\Kelas;
+use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\TahunAjaran;
 use App\Support\KataSandiKartu;
+use App\Support\SasaranMapel;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,30 +26,35 @@ class SiswaController extends Controller
 {
     public function index(Request $request): Response
     {
-        $tahun = TahunAjaran::aktif($request->user()->sekolah_id);
+        $sekolahId = $request->user()->sekolah_id;
+        $tahun = TahunAjaran::aktif($sekolahId);
 
-        $kelas = $tahun
-            ? Kelas::where('tahun_ajaran_id', $tahun->id)
-                ->withCount('siswa')
-                ->orderBy('tingkat')->orderBy('nama')
-                ->get()
-                // Tingkat dan jurusan ikut karena kelas diurus dari layar ini
-                // juga, lewat formulir Tambah dan Ubah kelas.
-                ->map(fn (Kelas $satu) => [
-                    'id' => $satu->id,
-                    'nama' => $satu->nama,
-                    'tingkat' => $satu->tingkat,
-                    'jurusan' => $satu->jurusan,
-                    'wali_kelas_id' => $satu->wali_kelas_id,
-                    'jumlah_siswa' => $satu->siswa_count,
-                ])
+        $daftarKelas = $tahun
+            ? Kelas::where('tahun_ajaran_id', $tahun->id)->orderBy('tingkat')->orderBy('nama')->get()
             : collect();
+        $ringkas = SasaranMapel::ringkasKelas($daftarKelas->pluck('id'));
+
+        // Tingkat dan jurusan kelas ikut karena kelas diurus dari layar ini
+        // juga, lewat formulir Tambah dan Ubah kelas. Jurusan siswa di
+        // dalamnya dipakai centang Jurusan untuk memendekkan pilihan kelas.
+        $kelas = $daftarKelas->map(fn (Kelas $satu) => [
+            'id' => $satu->id,
+            'nama' => $satu->nama,
+            'tingkat' => $satu->tingkat,
+            'jenjang' => PaketUjian::namaTingkat($satu->tingkat),
+            'jurusan' => $satu->jurusan,
+            'jurusan_siswa' => array_keys($ringkas[$satu->id]['jurusan']),
+            'wali_kelas_id' => $satu->wali_kelas_id,
+            'jumlah_siswa' => $ringkas[$satu->id]['jumlah'],
+        ]);
 
         $terpilih = $kelas->firstWhere('id', (int) $request->query('kelas')) ?? $kelas->first();
 
         return Inertia::render('Operator/Siswa', [
             'tahunAjaran' => $tahun ? ['nama' => $tahun->nama, 'semester' => $tahun->semester] : null,
             'kelas' => $kelas,
+            'pilihanJurusan' => SasaranMapel::jurusanSekolah($sekolahId),
+            'pilihanAgama' => SasaranMapel::AGAMA,
             'guru' => Pengguna::where('sekolah_id', $request->user()->sekolah_id)
                 ->where('peran', Peran::Guru)->where('aktif', true)
                 ->orderBy('nama')->get(['id', 'nama']),
@@ -70,6 +77,8 @@ class SiswaController extends Controller
                 'nama' => $isian['nama'],
                 'identitas' => KataSandiKartu::usernameBaru($request->user()->sekolah_id),
                 'nomor_induk' => $isian['nomor_induk'],
+                'jurusan' => $isian['jurusan'] ?? $kelas->jurusan,
+                'agama' => $isian['agama'] ?? null,
                 'kata_sandi' => $kartu,
                 'kata_sandi_kartu' => $kartu,
                 'aktif' => true,
@@ -89,7 +98,12 @@ class SiswaController extends Controller
         $kelas = $this->kelas($request, $isian['kelas_id']);
 
         DB::transaction(function () use ($isian, $kelas, $siswa) {
-            $siswa->update(['nama' => $isian['nama'], 'nomor_induk' => $isian['nomor_induk']]);
+            $siswa->update([
+                'nama' => $isian['nama'],
+                'nomor_induk' => $isian['nomor_induk'],
+                'jurusan' => $isian['jurusan'] ?? $kelas->jurusan,
+                'agama' => $isian['agama'] ?? null,
+            ]);
 
             // Hanya kelas di tahun ajaran yang sama yang diganti. Dulu sync
             // membuang kelas semester lalu juga, jadi daftar hadir dan ekspor
@@ -134,12 +148,14 @@ class SiswaController extends Controller
         return Kelas::find($kelasId)->siswa()
             ->orderByRaw('anggota_kelas.nomor_absen nulls last')
             ->orderBy('nama')
-            ->get(['pengguna.id', 'nama', 'identitas', 'nomor_induk', 'aktif'])
+            ->get(['pengguna.id', 'nama', 'identitas', 'nomor_induk', 'jurusan', 'agama', 'aktif'])
             ->map(fn (Pengguna $siswa) => [
                 'id' => $siswa->id,
                 'nama' => $siswa->nama,
                 'identitas' => $siswa->identitas,
                 'nomor_induk' => $siswa->nomor_induk,
+                'jurusan' => $siswa->jurusan,
+                'agama' => $siswa->agama,
                 'nomor_absen' => $siswa->pivot->nomor_absen,
             ])
             ->all();
@@ -157,6 +173,10 @@ class SiswaController extends Controller
             ],
             'kelas_id' => ['required', 'integer'],
             'nomor_absen' => ['nullable', 'integer', 'between:1,99'],
+            // Jurusan bebas ditulis, karena jurusan baru lahir dari siswanya.
+            // Kosong berarti ikut jurusan kelas.
+            'jurusan' => ['nullable', 'string', 'max:50'],
+            'agama' => ['nullable', 'string', Rule::in(SasaranMapel::AGAMA)],
         ], [
             'nomor_induk.unique' => 'NISN itu sudah terpakai. Periksa lagi, mungkin siswanya sudah pernah dimasukkan.',
             'nomor_induk.required' => 'Tulis NISN siswa.',

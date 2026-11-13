@@ -4,49 +4,87 @@ namespace App\Http\Controllers\Operator;
 
 use App\Enums\Peran;
 use App\Http\Controllers\Controller;
+use App\Models\Kelas;
 use App\Models\Pengguna;
-use App\Support\BatasAkun;
+use App\Models\TahunAjaran;
 use App\Support\KataSandiKartu;
 use App\Support\TampilanSekolah;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
-// Akun guru dan operator. Siswa diurus SiswaController.
+// Akun guru. Siswa diurus SiswaController, akun operator diurus superadmin
+// sesuai PRD bagian 3. Sampai 12 November 2026 halaman ini juga berisi akun
+// operator, dan operator bisa mematikan atau mereset operator lain.
 //
 // Sejak 3 Oktober 2026 username dan kata sandi guru dibuat sistem seperti
 // siswa, dan kata sandinya ikut disimpan di kata_sandi_kartu supaya tabel
 // akun guru bisa dibuka kapan saja. Keputusan sadar pemilik produk walaupun
-// siapapun yang memegang tabel itu bisa membaca soal guru. Akun operator
-// tetap diketik operator dan kata sandinya tidak disimpan apa adanya.
+// siapapun yang memegang tabel itu bisa membaca soal guru.
 class StafController extends Controller
 {
+    // Tabel guru sejak 12 November 2026. Guru apa dibaca dari buku nilai,
+    // paket, dan wali kelas di tahun ajaran aktif, bukan dari daftar siapa
+    // mengajar apa yang sengaja tidak ada sejak 3 Oktober 2026. Kata sandi
+    // tidak ikut di sini, hanya lewat prop sandi saat ikon mata diketuk.
     public function index(Request $request): Response
     {
-        $daftar = Pengguna::where('sekolah_id', $request->user()->sekolah_id)
-            ->whereIn('peran', [Peran::Guru, Peran::Operator])
+        $sekolahId = $request->user()->sekolah_id;
+        $tahun = TahunAjaran::aktif($sekolahId);
+
+        $mapel = $tahun === null ? collect() : DB::table('buku_nilai')
+            ->join('kelas', 'kelas.id', '=', 'buku_nilai.kelas_id')
+            ->join('mapel', 'mapel.id', '=', 'buku_nilai.mapel_id')
+            ->where('kelas.tahun_ajaran_id', $tahun->id)
+            ->whereNotNull('buku_nilai.guru_id')
+            ->select('buku_nilai.guru_id as guru', 'mapel.nama')
+            ->union(DB::table('paket_ujian')
+                ->join('mapel', 'mapel.id', '=', 'paket_ujian.mapel_id')
+                ->where('paket_ujian.tahun_ajaran_id', $tahun->id)
+                ->select('paket_ujian.dibuat_oleh as guru', 'mapel.nama'))
+            ->get()
+            ->groupBy('guru');
+
+        $wali = $tahun === null ? collect() : Kelas::where('tahun_ajaran_id', $tahun->id)
+            ->whereNotNull('wali_kelas_id')
+            ->orderBy('nama')
+            ->get(['nama', 'wali_kelas_id'])
+            ->groupBy('wali_kelas_id');
+
+        $daftar = Pengguna::where('sekolah_id', $sekolahId)
+            ->where('peran', Peran::Guru)
             ->withCount('paketDibuat')
             ->orderBy('nama')
             ->get()
-            ->map(fn (Pengguna $staf) => [
-                'id' => $staf->id,
-                'nama' => $staf->nama,
-                'identitas' => $staf->identitas,
-                'peran' => $staf->peran->value,
-                'sebutan' => $staf->peran->label(),
-                'aktif' => $staf->aktif,
-                'jumlah_paket' => $staf->paket_dibuat_count,
+            ->map(fn (Pengguna $guru) => [
+                'id' => $guru->id,
+                'nama' => $guru->nama,
+                'identitas' => $guru->identitas,
+                'aktif' => $guru->aktif,
+                'jumlah_paket' => $guru->paket_dibuat_count,
+                'mapel' => $mapel->get($guru->id, collect())->pluck('nama')->unique()->sort()->values(),
+                'wali' => $wali->get($guru->id, collect())->pluck('nama')->values(),
+                'sandi_tersimpan' => $guru->kata_sandi_kartu !== null,
             ]);
 
-        return Inertia::render('Operator/Staf', ['daftar' => $daftar]);
+        return Inertia::render('Operator/Staf', [
+            'daftar' => $daftar,
+            'sandi' => Inertia::optional(function () use ($request, $sekolahId) {
+                $guru = Pengguna::where('sekolah_id', $sekolahId)
+                    ->where('peran', Peran::Guru)
+                    ->find($request->integer('lihat'));
+
+                return $guru ? ['id' => $guru->id, 'kata_sandi' => $guru->kata_sandi_kartu] : null;
+            }),
+        ]);
     }
 
     public function show(Request $request, Pengguna $staf): Response
     {
-        $this->pastikanStaf($request, $staf);
+        $this->pastikanGuru($request, $staf);
 
         return Inertia::render('Operator/StafRinci', [
             'staf' => [
@@ -54,61 +92,46 @@ class StafController extends Controller
                 'nama' => $staf->nama,
                 'identitas' => $staf->identitas,
                 'email' => $staf->email,
-                'peran' => $staf->peran->value,
-                'sebutan' => $staf->peran->label(),
                 'aktif' => $staf->aktif,
             ],
-            'sendiri' => $staf->is($request->user()),
         ]);
     }
 
+    // Kiriman lama yang masih membawa peran, username, atau kata sandi
+    // diabaikan isinya, jadi akunnya tetap guru buatan sistem.
     public function store(Request $request): RedirectResponse
     {
-        $guru = $request->input('peran') === Peran::Guru->value;
-
-        $isian = $request->validate([
-            ...$this->aturan($request),
-            'identitas' => [Rule::requiredIf(! $guru), ...$this->aturanIdentitas($request)],
-            'peran' => ['required', Rule::in([Peran::Guru->value, Peran::Operator->value])],
-            'kata_sandi' => [Rule::requiredIf(! $guru), 'nullable', ...BatasAkun::kataSandi()],
-        ], $this->pesan(), $this->sebutan());
+        $isian = $request->validate($this->aturan(), $this->pesan(), $this->sebutan());
 
         $sekolahId = $request->user()->sekolah_id;
+        $kataSandi = KataSandiKartu::guru();
+        $username = KataSandiKartu::usernameBaru($sekolahId);
 
-        if ($guru) {
-            $kataSandi = KataSandiKartu::guru();
-            $isian['identitas'] = KataSandiKartu::usernameBaru($sekolahId);
-            $isian['kata_sandi'] = $kataSandi;
-            $isian['kata_sandi_kartu'] = $kataSandi;
-        }
+        Pengguna::create([
+            ...$isian,
+            'sekolah_id' => $sekolahId,
+            'peran' => Peran::Guru,
+            'identitas' => $username,
+            'kata_sandi' => $kataSandi,
+            'kata_sandi_kartu' => $kataSandi,
+            'aktif' => true,
+        ]);
 
-        Pengguna::create([...$isian, 'sekolah_id' => $sekolahId, 'aktif' => true]);
-
-        // Guru lewat pesan seperti kata sandi baru, supaya username buatan
-        // sistem terbaca sebelum kartunya ditutup. Pemilik produk pernah
-        // mencoba masuk memakai nama gurunya.
-        if ($guru) {
-            return redirect('/operator/staf')->with('pesan',
-                "Akun {$isian['nama']} sudah dibuat. Username {$isian['identitas']}, kata sandi {$kataSandi}.");
-        }
-
-        return redirect('/operator/staf')->with('berhasil',
-            "Akun {$isian['nama']} sudah dibuat. Beri tahu kata sandinya langsung ke orangnya.");
+        // Lewat pesan seperti kata sandi baru, supaya username buatan sistem
+        // terbaca sebelum kartunya ditutup. Pemilik produk pernah mencoba
+        // masuk memakai nama gurunya.
+        return redirect('/operator/staf')->with('pesan',
+            "Akun {$isian['nama']} sudah dibuat. Username {$username}, kata sandi {$kataSandi}.");
     }
 
+    // Username guru dibuat sistem, jadi operator tidak bisa menggantinya.
     public function update(Request $request, Pengguna $staf): RedirectResponse
     {
-        $this->pastikanStaf($request, $staf);
+        $this->pastikanGuru($request, $staf);
 
         $isian = $request->validate([
-            ...$this->aturan($request, $staf),
-            // Username guru dibuat sistem, jadi operator tidak bisa
-            // menggantinya dengan namanya.
-            'identitas' => [Rule::excludeIf($staf->peran === Peran::Guru), 'required', ...$this->aturanIdentitas($request, $staf)],
-            // Operator tidak boleh mematikan akunnya sendiri, keputusan pemilik
-            // produk 13 Oktober 2026. Begitu tersimpan ia langsung dikeluarkan
-            // AkunMasihAktif dan hanya superadmin yang bisa menyalakannya lagi.
-            'aktif' => [Rule::excludeIf($staf->is($request->user())), 'required', 'boolean'],
+            ...$this->aturan(),
+            'aktif' => ['required', 'boolean'],
         ], $this->pesan(), $this->sebutan());
 
         $staf->update($isian);
@@ -116,30 +139,18 @@ class StafController extends Controller
         return back()->with('berhasil', 'Akun sudah diperbarui.');
     }
 
-    // Kata sandi baru guru dibuat sistem, muncul di kartu popup supaya
-    // operator bisa langsung memberi tahu gurunya, dan tetap terbaca di tabel
-    // akun guru. Lewat pesan, bukan berhasil yang hilang sendiri sebelum
-    // sempat dibaca. Kata sandi operator diketik lalu disampaikan langsung.
+    // Kata sandi baru dibuat sistem, muncul di kartu popup supaya operator
+    // bisa langsung memberi tahu gurunya, dan tetap terbaca di tabel akun
+    // guru. Lewat pesan, bukan berhasil yang hilang sendiri sebelum sempat
+    // dibaca.
     public function kataSandi(Request $request, Pengguna $staf): RedirectResponse
     {
-        $this->pastikanStaf($request, $staf);
+        $this->pastikanGuru($request, $staf);
 
-        if ($staf->peran === Peran::Guru) {
-            $kataSandi = KataSandiKartu::guru();
-            $staf->update(['kata_sandi' => $kataSandi, 'kata_sandi_kartu' => $kataSandi]);
+        $kataSandi = KataSandiKartu::guru();
+        $staf->update(['kata_sandi' => $kataSandi, 'kata_sandi_kartu' => $kataSandi]);
 
-            return back()->with('pesan', "Kata sandi baru {$staf->nama}: {$kataSandi}");
-        }
-
-        $isian = $request->validate(
-            ['kata_sandi' => ['required', ...BatasAkun::kataSandi()]],
-            $this->pesan(),
-            $this->sebutan(),
-        );
-
-        $staf->update($isian);
-
-        return back()->with('berhasil', 'Kata sandi sudah diganti.');
+        return back()->with('pesan', "Kata sandi baru {$staf->nama}: {$kataSandi}");
     }
 
     // Halaman cetak berdiri sendiri seperti kartu ujian. PDF lewat jendela
@@ -147,9 +158,13 @@ class StafController extends Controller
     public function tabelAkun(Request $request): View
     {
         $sekolah = $request->user()->sekolah;
+        $merek = TampilanSekolah::merek($sekolah);
 
         return view('akun-guru', [
             'sekolah' => $sekolah->nama,
+            'logo' => $merek['logo'],
+            'aplikasi' => $merek['aplikasi'],
+            'tahunAjaran' => TahunAjaran::aktif($sekolah->id)?->nama,
             'alamatMasuk' => preg_replace('#^https?://#', '', TampilanSekolah::alamatMasuk($sekolah)),
             'guru' => Pengguna::where('sekolah_id', $sekolah->id)
                 ->where('peran', Peran::Guru)
@@ -159,7 +174,7 @@ class StafController extends Controller
         ]);
     }
 
-    private function aturan(Request $request, ?Pengguna $kecuali = null): array
+    private function aturan(): array
     {
         return [
             'nama' => ['required', 'string', 'max:150'],
@@ -167,42 +182,20 @@ class StafController extends Controller
         ];
     }
 
-    private function aturanIdentitas(Request $request, ?Pengguna $kecuali = null): array
-    {
-        return [
-            'nullable', ...BatasAkun::username(),
-            Rule::unique('pengguna', 'identitas')
-                ->where('sekolah_id', $request->user()->sekolah_id)
-                ->ignore($kecuali),
-        ];
-    }
-
     private function pesan(): array
     {
-        return [
-            'identitas.unique' => 'Username itu sudah dipakai. Pilih yang lain.',
-            'identitas.required' => 'Tulis username untuk masuk.',
-            'nama.required' => 'Tulis nama lengkapnya.',
-            'kata_sandi.required' => 'Tulis kata sandi awalnya.',
-            ...BatasAkun::pesan('identitas', 'kata_sandi'),
-        ];
+        return ['nama.required' => 'Tulis nama lengkapnya.'];
     }
 
     private function sebutan(): array
     {
-        return [
-            'nama' => 'nama',
-            'identitas' => 'username',
-            'email' => 'email',
-            'peran' => 'peran',
-            'kata_sandi' => 'kata sandi',
-        ];
+        return ['nama' => 'nama', 'email' => 'email'];
     }
 
-    private function pastikanStaf(Request $request, Pengguna $staf): void
+    private function pastikanGuru(Request $request, Pengguna $staf): void
     {
         $this->pastikanMilikSekolah($request, $staf);
 
-        abort_unless(in_array($staf->peran, [Peran::Guru, Peran::Operator], true), 404);
+        abort_unless($staf->peran === Peran::Guru, 404);
     }
 }

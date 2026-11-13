@@ -44,9 +44,14 @@ const perKelas = computed(() => {
         siswa,
         baru: siswa.some((satu) => satu.kelas_baru),
         tingkat: siswa.find((satu) => satu.kelas_baru)?.tingkat,
-        jurusan: siswa.find((satu) => satu.jurusan)?.jurusan,
     }))
 })
+
+const dilengkapi = computed(() => props.hasil?.siswa.filter((satu) => satu.terdaftar && satu.lengkapi.length).length ?? 0)
+
+function sebutLengkapi(satu) {
+    return satu.lengkapi.map((kolom) => kolom === 'agama' ? 'Agama' : 'Jurusan').join(' dan ') + ' diisi'
+}
 
 const jumlahKelasBaru = computed(() => new Set(baru.value.map((satu) => satu.kelas)).size)
 
@@ -57,7 +62,7 @@ function kirim() {
 
 function simpan() {
     router.post('/operator/siswa/impor/simpan', {
-        siswa: props.hasil.siswa.map(({ baris, nisn, nama, kelas, jurusan }) => ({ baris, nisn, nama, kelas, jurusan })),
+        siswa: props.hasil.siswa.map(({ baris, nisn, nama, kelas, jurusan, agama }) => ({ baris, nisn, nama, kelas, jurusan, agama })),
     }, {
         onStart: () => (menyimpan.value = true),
         onFinish: () => (menyimpan.value = false),
@@ -115,7 +120,7 @@ function simpan() {
 
         <template v-if="hasil">
             <Kosong v-if="! hasil.siswa.length" class="mt-6" :judul="'Berkas ' + namaBerkas + ' tidak berisi siswa'">
-                Isi mulai baris 9.
+                Isi mulai baris 2.
             </Kosong>
 
             <template v-else>
@@ -125,6 +130,7 @@ function simpan() {
                         · {{ baru.length }} siswa baru di {{ jumlahKelasBaru }} kelas
                         <template v-if="hasil.kelas_baru.length"> · {{ hasil.kelas_baru.length }} kelas baru</template>
                         <template v-if="terdaftar"> · {{ terdaftar }} sudah terdaftar</template>
+                        <template v-if="dilengkapi"> · {{ dilengkapi }} dilengkapi</template>
                     </span>
                 </p>
 
@@ -140,7 +146,6 @@ function simpan() {
                 <section v-for="kelompok in perKelas" :key="kelompok.nama" class="mt-6">
                     <div class="flex flex-wrap items-center gap-3">
                         <h2 class="judul-kelompok">{{ kelompok.nama }} · {{ kelompok.siswa.length }} siswa</h2>
-                        <span v-if="kelompok.jurusan" class="text-base text-slate-600">{{ kelompok.jurusan }}</span>
                         <Lencana v-if="kelompok.baru" warna="biru">Kelas baru · tingkat {{ kelompok.tingkat }}</Lencana>
                     </div>
 
@@ -151,6 +156,8 @@ function simpan() {
                                     <th class="w-16">Baris</th>
                                     <th class="w-36">NISN</th>
                                     <th>Nama</th>
+                                    <th class="w-28">Jurusan</th>
+                                    <th class="w-28">Agama</th>
                                     <th class="w-px"><span class="sr-only">Keterangan</span></th>
                                 </tr>
                             </thead>
@@ -169,8 +176,11 @@ function simpan() {
                                     </td>
                                     <td class="tabular-nums whitespace-nowrap" data-label="NISN">{{ satu.nisn || '-' }}</td>
                                     <td class="max-sm:order-first max-sm:font-semibold">{{ satu.nama || '-' }}</td>
+                                    <td data-label="Jurusan">{{ satu.jurusan || '-' }}</td>
+                                    <td data-label="Agama">{{ satu.agama || '-' }}</td>
                                     <td class="whitespace-nowrap text-right">
                                         <Lencana v-if="satu.salah" warna="merah">Perbaiki</Lencana>
+                                        <Lencana v-else-if="satu.terdaftar && satu.lengkapi.length" warna="biru">{{ sebutLengkapi(satu) }}</Lencana>
                                         <span v-else-if="satu.terdaftar" class="text-sm">Sudah terdaftar atas nama {{ satu.terdaftar }}</span>
                                     </td>
                                 </tr>
@@ -184,15 +194,15 @@ function simpan() {
         <template v-if="hasil?.siswa.length" #kaki>
             <div class="flex items-center justify-between gap-4">
                 <p class="min-w-0 text-base text-slate-600">
-                    {{ menyimpan ? 'Jangan tutup halaman ini sampai selesai.' : jumlahKesalahan ? 'Perbaiki kesalahannya dulu.' : baru.length + ' siswa siap disimpan' }}
+                    {{ menyimpan ? 'Jangan tutup halaman ini sampai selesai.' : jumlahKesalahan ? 'Perbaiki kesalahannya dulu.' : (baru.length + dilengkapi) + ' siswa siap disimpan' }}
                 </p>
                 <button
                     type="button"
                     class="tombol tombol-utama shrink-0"
-                    :disabled="menyimpan || jumlahKesalahan > 0 || baru.length === 0"
+                    :disabled="menyimpan || jumlahKesalahan > 0 || baru.length + dilengkapi === 0"
                     @click="simpan"
                 >
-                    {{ menyimpan ? 'Menyimpan ' + baru.length + ' siswa' : 'Simpan ' + baru.length + ' siswa' }}
+                    {{ (menyimpan ? 'Menyimpan ' : 'Simpan ') + (baru.length + dilengkapi) + ' siswa' }}
                 </button>
             </div>
         </template>

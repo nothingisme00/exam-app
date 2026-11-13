@@ -47,6 +47,15 @@ class TutupSesi
         return now()->gt(WewenangPengawas::akhirTugas($sesi)->copy()->addMinutes(self::JEDA_MENIT));
     }
 
+    // Ruang yang masih berjalan padahal akhir tugasnya sudah lewat, yaitu
+    // jeda sejam sebelum ditutup sendiri. Daftar menulisnya Waktu habis, bukan
+    // Sedang berjalan, keputusan pemilik produk 13 November 2026. Statusnya
+    // sendiri tetap berjalan supaya pengawas masih bisa Buka kembali.
+    public static function waktuHabis(SesiUjian $sesi): bool
+    {
+        return $sesi->status === 'berjalan' && now()->gt(WewenangPengawas::akhirTugas($sesi));
+    }
+
     // Siswa yang HP-nya mati saat waktunya habis tidak bisa mengumpulkan
     // sendiri lagi, jadi tanpa ini dia tertahan tanpa nilai selamanya.
     // Pengumpulnya sengaja kosong, karena ini persis yang akan dilakukan

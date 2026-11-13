@@ -1,6 +1,6 @@
 <script setup>
-import { router, useForm } from '@inertiajs/vue3'
-import { ref } from 'vue'
+import { Link, router, useForm } from '@inertiajs/vue3'
+import { computed, ref } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Isian from '../../Komponen/Isian.vue'
 import Kosong from '../../Komponen/Kosong.vue'
@@ -9,15 +9,34 @@ import { tanya } from '../../tanya.js'
 
 defineProps({
     daftar: { type: Array, required: true },
-    // Jurusan yang sudah tertulis di data kelas, misalnya DKV dan TKJ.
+    // Jurusan yang sudah tertulis di data siswa dan kelas, misalnya DKV dan TKJ.
     pilihanJurusan: { type: Array, required: true },
+    pilihanAgama: { type: Array, required: true },
 })
 
 const sunting = ref(null)
 const terbuka = ref(false)
 
-// Mapel umum menyimpan jurusan kosong.
-const isian = useForm({ kode: '', nama: '', jurusan: null })
+// Mapel umum menyimpan jurusan dan agama kosong. Paling banyak satu terisi.
+const isian = useForm({ kode: '', nama: '', jurusan: null, agama: null })
+
+// Satu kotak Kategori untuk dua kolom, nilainya ditulis "jurusan:DKV" atau
+// "agama:Islam" supaya satu pilihan tidak pernah mengisi keduanya.
+const kategori = computed({
+    get: () => isian.jurusan ? 'jurusan:' + isian.jurusan : (isian.agama ? 'agama:' + isian.agama : ''),
+    set: (nilai) => {
+        const [jenis, isi] = nilai ? [nilai.slice(0, nilai.indexOf(':')), nilai.slice(nilai.indexOf(':') + 1)] : ['', '']
+        isian.jurusan = jenis === 'jurusan' ? isi : null
+        isian.agama = jenis === 'agama' ? isi : null
+    },
+})
+
+function sebutKategori(mapel) {
+    if (mapel.jurusan) return 'Jurusan ' + mapel.jurusan
+    if (mapel.agama) return 'Agama ' + mapel.agama
+
+    return 'Umum'
+}
 
 function tambah() {
     sunting.value = null
@@ -32,6 +51,7 @@ function ubah(mapel) {
     isian.kode = mapel.kode
     isian.nama = mapel.nama
     isian.jurusan = mapel.jurusan
+    isian.agama = mapel.agama
     terbuka.value = true
 }
 
@@ -60,10 +80,13 @@ async function hapus(mapel) {
 <template>
     <Utama judul="Mata pelajaran">
         <template #aksi>
-            <button type="button" class="tombol tombol-utama tombol-kecil" @click="tambah">
-                <Ikon nama="tambah" kelas="h-5 w-5" />
-                Tambah mata pelajaran
-            </button>
+            <div class="flex flex-wrap gap-2">
+                <Link href="/operator/mapel/impor" class="tombol tombol-sekunder tombol-kecil">Impor dari Excel</Link>
+                <button type="button" class="tombol tombol-utama tombol-kecil" @click="tambah">
+                    <Ikon nama="tambah" kelas="h-5 w-5" />
+                    Tambah mata pelajaran
+                </button>
+            </div>
         </template>
 
         <form v-if="terbuka" class="kartu mb-8 space-y-4" @submit.prevent="simpan">
@@ -88,16 +111,16 @@ async function hapus(mapel) {
             <!-- Satu kotak pilihan, bukan tombol berjajar, karena tombol Umum dan
                  Jurusan terbaca sama dengan Simpan dan Batal di bawahnya.
                  Keputusan pemilik produk 13 Oktober 2026. -->
-            <Isian v-slot="{ id, salah }" v-model="isian.jurusan" label="Kategori" :kesalahan="isian.errors.jurusan">
-                <select :id="id" v-model="isian.jurusan" class="isian mt-2" :class="{ 'isian-salah': salah }">
-                    <option :value="null">Umum</option>
+            <Isian v-slot="{ id, salah }" v-model="kategori" label="Kategori" :kesalahan="isian.errors.jurusan ?? isian.errors.agama">
+                <select :id="id" v-model="kategori" class="isian mt-2" :class="{ 'isian-salah': salah }">
+                    <option value="">Umum</option>
                     <optgroup v-if="pilihanJurusan.length" label="Jurusan">
-                        <option v-for="satu in pilihanJurusan" :key="satu" :value="satu">{{ satu }}</option>
+                        <option v-for="satu in pilihanJurusan" :key="satu" :value="'jurusan:' + satu">{{ satu }}</option>
+                    </optgroup>
+                    <optgroup label="Agama">
+                        <option v-for="satu in pilihanAgama" :key="satu" :value="'agama:' + satu">{{ satu }}</option>
                     </optgroup>
                 </select>
-                <p v-if="! pilihanJurusan.length" class="mt-2 text-base text-slate-600">
-                    Jurusan kelas belum diisi. Isi dulu lewat menu Siswa.
-                </p>
             </Isian>
 
             <div class="flex flex-col gap-2 sm:flex-row">
@@ -112,7 +135,11 @@ async function hapus(mapel) {
             </div>
         </form>
 
-        <Kosong v-if="daftar.length === 0" judul="Belum ada mata pelajaran" ikon="mapel" />
+        <Kosong v-if="daftar.length === 0" judul="Belum ada mata pelajaran" ikon="mapel">
+            <template #aksi>
+                <Link href="/operator/mapel/impor" class="tombol tombol-utama">Impor dari Excel</Link>
+            </template>
+        </Kosong>
 
         <ul v-else class="daftar">
             <li v-for="mapel in daftar" :key="mapel.id" class="flex items-center gap-3 p-4">
@@ -120,7 +147,7 @@ async function hapus(mapel) {
                     <p class="text-base font-semibold">{{ mapel.nama }}</p>
                     <p class="meta mt-1">
                         <span>Kode {{ mapel.kode }}</span>
-                        <span>{{ mapel.jurusan ? 'Jurusan ' + mapel.jurusan : 'Umum' }}</span>
+                        <span>{{ sebutKategori(mapel) }}</span>
                         <span>{{ mapel.jumlah_soal }} soal</span>
                         <span>{{ mapel.jumlah_paket }} paket tahun ini</span>
                     </p>

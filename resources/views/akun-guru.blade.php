@@ -5,7 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Akun guru {{ $sekolah }}</title>
     {{-- Halaman cetak berdiri sendiri tanpa Tailwind, sama seperti kartu
-         ujian dan daftar hadir. --}}
+         ujian dan daftar hadir. Kopnya kembar dengan laporan-nilai.blade.php,
+         daftar-hadir.blade.php, dan rapor.blade.php, kalau satu diubah ubah
+         yang lain. Tanpa tanda tangan, pilihan pemilik produk 12 November
+         2026. --}}
     <style>
         * { box-sizing: border-box; }
 
@@ -14,8 +17,8 @@
             padding: 16px;
             background: #f8fafc;
             color: #0f172a;
-            font-family: ui-sans-serif, system-ui, sans-serif;
-            font-size: 14px;
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 13px;
         }
 
         .atas { max-width: 800px; margin: 0 auto 16px; }
@@ -44,19 +47,29 @@
             background: #fff;
         }
 
-        .kop { margin-bottom: 12px; padding-bottom: 8px; border-bottom: 2px solid #0f172a; text-align: center; }
-        .kop p { margin: 0; }
-        .kop .sekolah { font-size: 16px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-        .kop .judul { margin: 4px 0; font-size: 18px; font-weight: 700; }
+        p { margin: 0; }
+
+        .kop { display: flex; align-items: center; gap: 4mm; margin-bottom: 3mm; padding-bottom: 2mm; border-bottom: 2px solid #0f172a; }
+        .kop img, .kop .pengimbang { flex: none; width: 14mm; height: 14mm; object-fit: contain; }
+        .kop .teks { flex: 1; text-align: center; }
+        .kop .sekolah { font-size: 14px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+        .kop .judul { font-size: 16px; font-weight: 700; }
 
         table { width: 100%; border-collapse: collapse; }
-        th, td { border: 1px solid #0f172a; padding: 6px 8px; vertical-align: top; }
-        th { background: #f1f5f9; font-size: 13px; text-align: left; }
+
+        .info { margin-bottom: 3mm; }
+        .info td { padding: .3mm 0; vertical-align: top; }
+        .info .label { width: 30mm; }
+
+        .daftar th, .daftar td { border: 1px solid #0f172a; padding: 1.2mm 2mm; vertical-align: middle; line-height: 1.2; }
+        .daftar th { height: 7mm; background: #dbeafe; font-family: Arial, Helvetica, sans-serif; text-align: center; }
         tr { break-inside: avoid; }
 
-        .no { width: 56px; text-align: center; }
-        .kode { font-family: ui-monospace, monospace; font-size: 15px; letter-spacing: .04em; }
-        .diganti { color: #475569; font-style: italic; }
+        .no { width: 14mm; text-align: center; }
+        .kode { width: 40mm; font-family: ui-monospace, Consolas, monospace; font-size: 13px; letter-spacing: .03em; }
+        .daftar .diganti { color: #475569; font-family: Arial, Helvetica, sans-serif; font-style: italic; }
+
+        .catatan { margin-top: 3mm; font-size: 11px; font-style: italic; }
 
         @media print {
             body { background: #fff; padding: 0; }
@@ -65,7 +78,13 @@
             th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
 
-        @page { size: A4 portrait; margin: 12mm; }
+        @media (max-width: 600px) {
+            body { padding: 8px; }
+            .lembar { padding: 12px; }
+            .kode { width: auto; }
+        }
+
+        @page { size: A4 portrait; margin: 10mm; }
     </style>
 </head>
 <body>
@@ -79,18 +98,37 @@
 
     <div class="lembar">
         <div class="kop">
-            <p class="sekolah">{{ $sekolah }}</p>
-            <p class="judul">DAFTAR AKUN GURU</p>
-            <p>Masuk lewat {{ $alamatMasuk }}</p>
+            @if ($logo)<img src="{{ $logo }}" alt="">@endif
+            <div class="teks">
+                <p class="sekolah">{{ $sekolah }}</p>
+                <p class="judul">DAFTAR AKUN GURU</p>
+                <p>Aplikasi {{ $aplikasi }}@if ($tahunAjaran) · Tahun Pelajaran {{ $tahunAjaran }}@endif</p>
+            </div>
+            @if ($logo)<div class="pengimbang"></div>@endif
         </div>
 
-        <table>
+        <table class="info">
+            <tr>
+                <td class="label">Alamat masuk</td>
+                <td>: {{ $alamatMasuk }}</td>
+            </tr>
+            <tr>
+                <td class="label">Jumlah guru</td>
+                <td>: {{ $guru->count() }} orang</td>
+            </tr>
+            <tr>
+                <td class="label">Tanggal cetak</td>
+                <td>: {{ now()->translatedFormat('j F Y') }}</td>
+            </tr>
+        </table>
+
+        <table class="daftar">
             <thead>
                 <tr>
                     <th class="no">Nomor</th>
                     <th>Nama</th>
-                    <th>Username</th>
-                    <th>Kata sandi</th>
+                    <th class="kode">Username</th>
+                    <th class="kode">Kata sandi</th>
                 </tr>
             </thead>
             <tbody>
@@ -102,12 +140,14 @@
                         @if ($satu->kata_sandi_kartu)
                             <td class="kode">{{ $satu->kata_sandi_kartu }}</td>
                         @else
-                            <td class="diganti">Tidak tersimpan</td>
+                            <td class="kode diganti">Tidak tersimpan</td>
                         @endif
                     </tr>
                 @endforeach
             </tbody>
         </table>
+
+        <p class="catatan">Rahasia. Diserahkan hanya kepada guru yang bersangkutan.</p>
     </div>
 </body>
 </html>

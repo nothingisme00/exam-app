@@ -66,6 +66,57 @@ class BerandaOperatorTest extends TestCase
         $this->assertSame('/operator/pengaturan', BerandaOperator::untuk($this->guru->sekolah_id + 999)['alamatDataInduk']);
     }
 
+    // Alur kerja di paling atas beranda, permintaan pemilik produk 12 November
+    // 2026. Tiap langkah membawa status yang dibaca dari data.
+    private function langkah(int $nomor): array
+    {
+        return $this->beranda()['alur'][$nomor - 1];
+    }
+
+    public function test_alur_kerja_tanpa_paket(): void
+    {
+        $this->assertCount(6, $this->beranda()['alur']);
+
+        $this->assertTrue($this->langkah(1)['selesai']);
+        $this->assertSame('/operator/mapel', $this->langkah(1)['alamat']);
+        $this->assertFalse($this->langkah(2)['selesai']);
+        $this->assertSame('Belum diatur', $this->langkah(2)['keterangan']);
+        $this->assertFalse($this->langkah(3)['selesai']);
+        $this->assertSame('Belum ada paket', $this->langkah(3)['keterangan']);
+        $this->assertNull($this->langkah(6)['selesai']);
+    }
+
+    public function test_alur_kerja_data_induk_menyebut_yang_kurang(): void
+    {
+        $this->guru->update(['aktif' => false]);
+
+        $this->assertFalse($this->langkah(1)['selesai']);
+        $this->assertSame('Belum ada akun guru.', $this->langkah(1)['keterangan']);
+        $this->assertSame('/operator/staf', $this->langkah(1)['alamat']);
+    }
+
+    public function test_alur_kerja_mengikuti_paket_dan_ketentuan(): void
+    {
+        PeriodeSetoran::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'jenis_ujian' => 'UAS',
+            'tenggat' => now()->addDays(3)->toDateString(),
+            'jumlah_soal_ditulis' => 40,
+        ]);
+        $paket = $this->paket('UAS Matematika', ['status' => 'diajukan', 'jumlah_soal_ditulis' => 2], 2);
+
+        $this->assertTrue($this->langkah(2)['selesai']);
+        $this->assertFalse($this->langkah(3)['selesai']);
+        $this->assertSame('1 menunggu diperiksa', $this->langkah(3)['keterangan']);
+
+        $paket->update(['status' => 'terkunci']);
+
+        $this->assertTrue($this->langkah(3)['selesai']);
+        $this->assertFalse($this->langkah(4)['selesai']);
+        $this->assertSame('1 paket belum dijadwalkan', $this->langkah(4)['keterangan']);
+        $this->assertFalse($this->langkah(5)['selesai']);
+    }
+
     public function test_paket_diajukan_dan_paket_tanpa_target_perlu_tindakan(): void
     {
         $diajukan = $this->paket('UTS Matematika', ['status' => 'diajukan', 'jumlah_soal_ditulis' => 2], 2);

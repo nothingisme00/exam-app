@@ -10,7 +10,9 @@ use App\Models\Pengguna;
 use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
 use App\Models\TahunAjaran;
+use App\Support\SasaranMapel;
 use App\Support\TampilanSekolah;
+use App\Support\TutupSesi;
 use App\Support\WewenangPengawas;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -61,6 +63,7 @@ class SesiUjianController extends Controller
             'jam' => $satu->jadwal_mulai->format('H:i').' sampai '.$satu->jadwal_selesai->format('H:i'),
             'mapel' => $mapel->get($satu->id, collect())->pluck('nama')->all(),
             'status' => $satu->status,
+            'waktu_habis' => TutupSesi::waktuHabis($satu),
             'jumlah_peserta' => $satu->peserta_count,
         ]);
 
@@ -98,7 +101,7 @@ class SesiUjianController extends Controller
             ? PaketUjian::where('tahun_ajaran_id', $tahun->id)
                 ->where('status', 'terkunci')
                 ->bukanUlangan()
-                ->with(['mapel:id,nama', 'kelas.siswa' => fn ($q) => $q->orderByRaw('anggota_kelas.nomor_absen nulls last')])
+                ->with(['mapel:id,nama,jurusan,agama', 'kelas.siswa' => fn ($q) => $q->orderByRaw('anggota_kelas.nomor_absen nulls last')])
                 ->withCount('peserta')
                 ->orderBy('nama')
                 ->get()
@@ -109,14 +112,18 @@ class SesiUjianController extends Controller
                     'jenis_ujian' => $satu->jenis_ujian,
                     'tingkat' => PaketUjian::namaTingkat($satu->tingkat),
                     'durasi_menit' => $satu->durasi_menit,
+                    // Mapel jurusan dan agama hanya menawarkan siswa yang
+                    // cocok, keputusan pemilik produk 13 November 2026.
                     'kelas' => $satu->kelas->map(fn (Kelas $kelas) => [
                         'id' => $kelas->id,
                         'nama' => $kelas->nama,
-                        'siswa' => $kelas->siswa->map(fn (Pengguna $siswa) => [
-                            'id' => $siswa->id,
-                            'nama' => $siswa->nama,
-                            'nomor_absen' => $siswa->pivot->nomor_absen,
-                        ]),
+                        'siswa' => $kelas->siswa
+                            ->filter(fn (Pengguna $siswa) => SasaranMapel::berlaku($satu->mapel, $siswa))
+                            ->map(fn (Pengguna $siswa) => [
+                                'id' => $siswa->id,
+                                'nama' => $siswa->nama,
+                                'nomor_absen' => $siswa->pivot->nomor_absen,
+                            ])->values(),
                     ]),
                     // Siswa yang sudah dijadwalkan untuk paket ini tidak
                     // dicentang lagi, supaya kelas yang dibagi dua ruang tidak
@@ -279,13 +286,17 @@ class SesiUjianController extends Controller
             'paket' => PaketUjian::where('tahun_ajaran_id', $tahun)
                 ->where('status', 'terkunci')
                 ->bukanUlangan()
-                ->with(['mapel:id,nama', 'kelas:id'])
+                ->with(['mapel:id,nama,jurusan,agama', 'kelas:id'])
                 ->orderBy('nama')
                 ->get()
                 ->map(fn (PaketUjian $paket) => [
                     'id' => $paket->id,
                     'nama' => $paket->nama,
                     'mapel' => $paket->mapel->nama,
+                    // Siswa yang tidak cocok tidak ikut tercentang di layar.
+                    // Peringatan, bukan larangan, sama dengan kelas tujuan.
+                    'jurusan' => $paket->mapel->jurusan,
+                    'agama' => $paket->mapel->agama,
                     // Kelas tujuan pilihan guru, untuk memperingatkan paket yang
                     // diberikan ke kelas lain. Hanya peringatan, karena ujian
                     // susulan dan kelas gabungan itu sah.
@@ -302,6 +313,8 @@ class SesiUjianController extends Controller
                         'id' => $siswa->id,
                         'nama' => $siswa->nama,
                         'nomor_absen' => $siswa->pivot->nomor_absen,
+                        'jurusan' => $siswa->jurusan,
+                        'agama' => $siswa->agama,
                     ]),
                 ]),
         ]);

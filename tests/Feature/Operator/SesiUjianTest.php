@@ -307,6 +307,34 @@ class SesiUjianTest extends TestCase
         $this->assertSame(2, $sesi->peserta()->where('paket_id', $dkv->id)->count());
     }
 
+    // Mapel agama di kelas campuran, keputusan pemilik produk 13 November 2026:
+    // semua tetap di ruang dan jam yang sama, tetapi paket Agama Kristen hanya
+    // menawarkan siswa Kristen. Rinci jadwal membawa sasaran paket dan agama
+    // tiap siswa supaya layar tidak mencentang yang tidak cocok.
+    public function test_paket_agama_hanya_menawarkan_siswa_agamanya(): void
+    {
+        $this->mapel->update(['agama' => 'Kristen']);
+        $paket = $this->paketTerkunci('UAS Agama Kristen');
+        $paket->kelas()->attach($this->kelas->id);
+        [$ahmad, $siti] = $this->isiKelas($this->kelas, ['Ahmad Fauzi', 'Siti Rahma']);
+        $ahmad->update(['agama' => 'Islam']);
+        $siti->update(['agama' => 'Kristen']);
+
+        $this->actingAs($this->panitia)->get('/operator/sesi/jadwalkan')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->has('paket.0.kelas.0.siswa', 1)
+                ->where('paket.0.kelas.0.siswa.0.id', $siti->id)
+        );
+
+        $sesi = $this->buatSesi();
+
+        $this->actingAs($this->panitia)->get('/operator/sesi/'.$sesi->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('paket.0.agama', 'Kristen')
+                ->where('kelas.0.siswa.0.agama', 'Islam')
+        );
+    }
+
     public function test_paket_yang_belum_terkunci_tidak_bisa_dijadwalkan(): void
     {
         $paket = $this->buatPaketDraf(['nama' => 'Masih draf']);

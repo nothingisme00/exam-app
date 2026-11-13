@@ -59,6 +59,10 @@ start "Laravel - jangan ditutup" cmd /k %PHPEXE% artisan serve
 echo   3. Menjalankan tampilan di jendela baru...
 start "Tampilan - jangan ditutup" cmd /k npm run dev
 
+rem Penjadwal menutup ruang ujian yang sudah lewat waktunya, tiap menit.
+rem Tanpa ini ruang yang lupa ditutup tetap tertulis berjalan.
+start "Penjadwal - jangan ditutup" cmd /k %PHPEXE% artisan schedule:work
+
 echo   4. Menunggu keduanya siap...
 ping -n 9 127.0.0.1 >nul
 
@@ -66,7 +70,7 @@ echo   5. Membuka browser.
 start http://127.0.0.1:8000
 
 echo.
-echo   Selesai. Dua jendela hitam yang baru muncul JANGAN DITUTUP
+echo   Selesai. Tiga jendela hitam yang baru muncul JANGAN DITUTUP
 echo   selama Anda memakai aplikasi.
 echo.
 echo   Masuk sebagai admin dengan kata sandi rahasia123

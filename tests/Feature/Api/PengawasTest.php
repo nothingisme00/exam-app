@@ -44,6 +44,35 @@ class PengawasTest extends TestCase
         $this->assertNotEmpty($balasan->json('waktu_server'));
     }
 
+    // Papan pantau bertanya tiap 5 detik. Pertanyaan ringkas hanya membawa
+    // penanda tanpa daftar siswa, dan penanda berubah begitu ada siswa yang
+    // keluar halaman, supaya papan langsung mengambil daftar lengkapnya.
+    public function test_pertanyaan_ringkas_hanya_membawa_penanda(): void
+    {
+        $tokenSesi = $this->mulaiUjian()['token_sesi'];
+        $alamat = '/api/pengawas/sesi/'.$this->sesi->id.'/pantau';
+
+        $lengkap = $this->actingAs($this->guru)->getJson($alamat)->assertOk();
+        $ringkas = $this->actingAs($this->guru)->getJson($alamat.'?ringkas=1')->assertOk();
+
+        $this->assertSame(['penanda'], array_keys($ringkas->json()));
+        $this->assertSame($lengkap->json('penanda'), $ringkas->json('penanda'));
+
+        $this->actingAs($this->siswa)->postJson('/api/ujian/sinkron', ['perubahan' => [], 'keluar' => 1], ['X-Token-Sesi' => $tokenSesi]);
+
+        $this->assertNotSame(
+            $ringkas->json('penanda'),
+            $this->actingAs($this->guru)->getJson($alamat.'?ringkas=1')->json('penanda'),
+        );
+    }
+
+    public function test_pertanyaan_ringkas_tetap_menolak_yang_bukan_pengawas(): void
+    {
+        $this->actingAs($this->buatAkun(Peran::Guru, 'guru-lain'))
+            ->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau?ringkas=1')
+            ->assertForbidden();
+    }
+
     // Siswa yang datang terlambat ditandai hadir lewat dua tombol menit,
     // misalnya 30 menit sampai jam sesi atau 90 menit penuh. Dua tombol itu
     // hanya muncul kalau waktu penuhnya memang melewati jam sesi.

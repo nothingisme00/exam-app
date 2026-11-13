@@ -13,7 +13,9 @@ use App\Http\Controllers\Guru\JadwalUlanganController;
 use App\Http\Controllers\Guru\PaketUjianController;
 use App\Http\Controllers\Guru\RaporController;
 use App\Http\Controllers\LoginController;
+use App\Http\Controllers\Operator\AkunController as OperatorAkunController;
 use App\Http\Controllers\Operator\ImporGuruController;
+use App\Http\Controllers\Operator\ImporMapelController;
 use App\Http\Controllers\Operator\ImporSiswaController;
 use App\Http\Controllers\Operator\KartuController;
 use App\Http\Controllers\Operator\KelasController;
@@ -91,6 +93,7 @@ Route::middleware('auth')->prefix('pengawas')->group(function () {
     Route::post('sesi/{sesi}/tutup', [PengawasSesiController::class, 'tutup']);
     Route::post('sesi/{sesi}/link', [PengawasSesiController::class, 'link']);
     Route::get('sesi/{sesi}/daftar-hadir', [PengawasSesiController::class, 'daftarHadir']);
+    Route::post('sesi/{sesi}/notifikasi', [PengawasSesiController::class, 'notifikasi']);
 });
 
 // Superadmin adalah pemilik sistem, bukan warga sekolah manapun. Dia tidak
@@ -170,6 +173,8 @@ Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix(
     // Tahun ajaran dan tampilan sekolah berbagi satu layar Pengaturan sejak
     // 4 Oktober 2026, jadi keduanya tidak punya GET sendiri lagi.
     Route::get('pengaturan', [OperatorPengaturanController::class, 'index']);
+    // Kata sandi operator sendiri, dari kartu Akun saya di Pengaturan.
+    Route::put('akun/kata-sandi', [OperatorAkunController::class, 'kataSandi']);
 
     Route::post('tahun-ajaran', [TahunAjaranController::class, 'store']);
     Route::put('tahun-ajaran/{tahunAjaran}', [TahunAjaranController::class, 'update']);
@@ -178,6 +183,12 @@ Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix(
 
     Route::get('mapel', [MapelController::class, 'index']);
     Route::post('mapel', [MapelController::class, 'store']);
+    // Impor wajib di atas mapel/{mapel}, kalau tidak kata impor dibaca
+    // sebagai nomor mapel.
+    Route::get('mapel/impor', [ImporMapelController::class, 'formulir']);
+    Route::post('mapel/impor', [ImporMapelController::class, 'baca']);
+    Route::post('mapel/impor/simpan', [ImporMapelController::class, 'simpan']);
+    Route::get('mapel/impor/template', [ImporMapelController::class, 'template']);
     Route::put('mapel/{mapel}', [MapelController::class, 'update']);
     Route::delete('mapel/{mapel}', [MapelController::class, 'destroy']);
 
@@ -227,6 +238,7 @@ Route::middleware(['auth', 'peran:guru', 'langganan', 'perawatan'])->prefix('gur
     Route::post('paket', [PaketUjianController::class, 'store']);
     Route::get('paket/template/{jenis}', [ImporSoalController::class, 'template']);
     Route::get('paket/{paket}', [PaketUjianController::class, 'lihat']);
+    Route::put('paket/{paket}', [PaketUjianController::class, 'ubah']);
     Route::post('paket/{paket}/soal', [PaketUjianController::class, 'tulisSoal']);
     // POST, bukan PUT, karena kirimannya bisa membawa berkas gambar.
     Route::post('paket/{paket}/soal/{soal}', [PaketUjianController::class, 'ubahSoal']);

@@ -34,7 +34,7 @@ class EksporSekolah
         $lembar = new Spreadsheet;
         $lembar->removeSheetByIndex(0);
 
-        self::tulis($lembar, 'Siswa', ['NISN', 'USERNAME', 'NAMA', 'KELAS'], self::siswa($sekolah));
+        self::tulis($lembar, 'Siswa', ['NISN', 'USERNAME', 'NAMA', 'JURUSAN', 'AGAMA', 'KELAS'], self::siswa($sekolah));
         self::tulis($lembar, 'Guru', ['USERNAME', 'NAMA', 'PERAN', 'AKTIF'], self::staf($sekolah));
         self::tulis($lembar, 'Bank Soal', ['ID', 'MAPEL', 'JENIS', 'BAB', 'LEVEL', 'SOAL'], self::soal($sekolah));
         self::tulis($lembar, 'Paket Ujian', ['NAMA', 'MAPEL', 'JENIS', 'STATUS', 'JUMLAH SOAL'], self::paket($sekolah));
@@ -84,6 +84,8 @@ class EksporSekolah
                 $satu->nomor_induk,
                 $satu->identitas,
                 $satu->nama,
+                $satu->jurusan,
+                $satu->agama,
                 $satu->kelas->pluck('nama')->implode(', '),
             ])
             ->all();

@@ -86,7 +86,7 @@ function simpan() {
 
         <template v-if="hasil">
             <Kosong v-if="! hasil.guru.length" class="mt-6" :judul="'Berkas ' + namaBerkas + ' kosong'">
-                Isi mulai baris 9.
+                Isi mulai baris 2.
             </Kosong>
 
             <template v-else>

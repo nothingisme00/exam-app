@@ -60,6 +60,7 @@ export function buatJaringan() {
             alamat,
             isi: pengaturan.body ? JSON.parse(pengaturan.body) : null,
             kepala: pengaturan.headers ?? {},
+            keepalive: pengaturan.keepalive === true,
         })
 
         const disiapkan = jaringan.balasan[alamat] ?? { isi: {}, status: 200 }

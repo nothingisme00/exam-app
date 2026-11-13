@@ -9,6 +9,7 @@ use App\Models\KolomNilai;
 use App\Models\Mapel;
 use App\Models\TahunAjaran;
 use App\Support\NilaiRapor;
+use App\Support\SasaranMapel;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -56,9 +57,10 @@ class BukuNilaiController extends Controller
                     'jumlah' => $bukuTahunIni->where('kelas_id', $kelas->id)->count(),
                     'terkirim' => $bukuTahunIni->where('kelas_id', $kelas->id)->whereNotNull('dikirim_akhir_pada')->count(),
                 ]),
-            'mapel' => Mapel::where('sekolah_id', $guru->sekolah_id)->orderBy('nama')->get(['id', 'nama', 'jurusan']),
-            'kelas' => Kelas::where('tahun_ajaran_id', $tahun->id)->orderBy('tingkat')->orderBy('nama')
-                ->get(['id', 'nama', 'jurusan']),
+            'mapel' => Mapel::where('sekolah_id', $guru->sekolah_id)->orderBy('nama')->get(['id', 'nama', 'jurusan', 'agama']),
+            // Ringkasan jurusan dan agama siswa tiap kelas, supaya pilihan
+            // kelas mapel jurusan dan agama hanya kelas yang punya siswanya.
+            'kelas' => $this->kelasDenganRingkasan($tahun->id),
             // Supaya kelas yang bukunya sudah dipegang guru lain memudar
             // sebelum guru menekan Ambil. Penjaga terakhirnya indeks unik.
             'dipegang' => $bukuTahunIni->whereNotNull('guru_id')->where('guru_id', '!=', $guru->id)
@@ -88,8 +90,11 @@ class BukuNilaiController extends Controller
         $mapel = Mapel::find($isian['mapel_id']);
         $kelas = Kelas::find($isian['kelas_id']);
 
-        if ($mapel->jurusan !== null && $kelas->jurusan !== $mapel->jurusan) {
-            throw ValidationException::withMessages(['kelas_id' => 'Pilih kelas '.$mapel->jurusan.' saja untuk mapel ini.']);
+        // Mapel jurusan dan agama hanya untuk kelas yang punya siswanya, sejak
+        // 13 November 2026 dibaca dari siswa, bukan dari kelas.
+        if (($mapel->jurusan !== null || $mapel->agama !== null)
+            && SasaranMapel::jumlahCocok(SasaranMapel::ringkasKelas([$kelas->id])[$kelas->id], $mapel) === 0) {
+            throw ValidationException::withMessages(['kelas_id' => $kelas->nama.' tidak punya siswa '.($mapel->jurusan ?? $mapel->agama).'.']);
         }
 
         $sama = fn () => BukuNilai::where('kelas_id', $kelas->id)->where('mapel_id', $mapel->id);
@@ -262,7 +267,7 @@ class BukuNilaiController extends Controller
             'perubahan.*.nilai' => ['nullable', 'integer', 'between:0,100'],
         ], [], ['perubahan.*.nilai' => 'nilai']);
 
-        $siswa = $buku->kelas->siswa()->pluck('pengguna.id')->all();
+        $siswa = NilaiRapor::siswa($buku)->pluck('pengguna.id')->all();
         $kolom = $buku->kolom()->pluck('id')->map(fn ($id) => (string) $id)->all();
 
         DB::transaction(function () use ($isian, $buku, $siswa, $kolom) {
@@ -317,7 +322,7 @@ class BukuNilaiController extends Controller
             'deskripsi' => ['nullable', 'string', 'max:500'],
         ], [], ['deskripsi' => 'kalimat']);
 
-        abort_unless($buku->kelas->siswa()->whereKey($isian['siswa_id'])->exists(), 422);
+        abort_unless(NilaiRapor::siswa($buku)->whereKey($isian['siswa_id'])->exists(), 422);
 
         DB::table('nilai_buku')->upsert(
             ['buku_nilai_id' => $buku->id, 'siswa_id' => $isian['siswa_id'], 'deskripsi' => $isian['deskripsi'] ?: null],
@@ -365,5 +370,13 @@ class BukuNilaiController extends Controller
         return $buku->terkunci()
             ? back()->with('pesan', 'Buku nilai ini sudah dikirim. Minta wali kelas mengembalikannya dulu.')
             : null;
+    }
+
+    private function kelasDenganRingkasan(int $tahunId): array
+    {
+        $kelas = Kelas::where('tahun_ajaran_id', $tahunId)->orderBy('tingkat')->orderBy('nama')->get(['id', 'nama']);
+        $ringkas = SasaranMapel::ringkasKelas($kelas->pluck('id'));
+
+        return $kelas->map(fn (Kelas $satu) => ['id' => $satu->id, 'nama' => $satu->nama, 'ringkas' => $ringkas[$satu->id]])->all();
     }
 }

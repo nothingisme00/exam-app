@@ -23,6 +23,8 @@ const props = defineProps({
 const KEADAAN = {
     terjadwal: { warna: 'netral', kata: 'Terjadwal' },
     berjalan: { warna: 'hijau', kata: 'Sedang berjalan' },
+    // Jeda sejam sesudah jam selesai sebelum ruang ditutup sendiri.
+    waktu_habis: { warna: 'kuning', kata: 'Waktu habis' },
     ditutup: { warna: 'biru', kata: 'Ditutup' },
 }
 
@@ -129,7 +131,7 @@ function ubahNilai() {
                         <div class="min-w-0 grow">
                             <div class="flex flex-wrap items-center gap-2">
                                 <p class="text-base font-semibold">{{ satu.kelas }}</p>
-                                <Lencana :warna="KEADAAN[satu.status].warna">{{ KEADAAN[satu.status].kata }}</Lencana>
+                                <Lencana :warna="KEADAAN[satu.waktu_habis ? 'waktu_habis' : satu.status].warna">{{ KEADAAN[satu.waktu_habis ? 'waktu_habis' : satu.status].kata }}</Lencana>
                             </div>
                             <p class="mt-1 text-base text-slate-600">{{ satu.hari }} · {{ satu.jam }}</p>
                             <p class="text-base text-slate-600">

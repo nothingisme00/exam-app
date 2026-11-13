@@ -14,7 +14,7 @@ use Inertia\Response;
 // Satu halaman berisi dua pekerjaan yang sama sama jarang dibuka, yaitu tahun
 // ajaran dan tampilan sekolah, atas permintaan pemilik produk 4 Oktober 2026.
 // Yang menyimpan tetap TahunAjaranController dan TampilanController, jadi di
-// sini hanya ada pembacaannya.
+// sini hanya ada pembacaannya. Langganan dan Akun saya menyusul di bawahnya.
 class PengaturanController extends Controller
 {
     public function index(Request $request): Response
@@ -41,6 +41,10 @@ class PengaturanController extends Controller
             'alamatMasuk' => TampilanSekolah::alamatMasuk($sekolah),
             'langganan' => PerpanjangLangganan::ringkasan($sekolah),
             'surelOperator' => $request->user()->email,
+            'akun' => [
+                'nama' => $request->user()->nama,
+                'username' => $request->user()->identitas,
+            ],
         ]);
     }
 }

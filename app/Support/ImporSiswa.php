@@ -52,16 +52,20 @@ class ImporSiswa
 
         $hasil = [];
         $terakhir = self::barisTerakhir($kertas);
+        $judul = TemplatePolos::baca($kertas, ['NISN', 'NAMA', 'KELAS'], 'siswa');
 
-        for ($baris = TemplateSiswa::BARIS_MULAI; $baris <= $terakhir; $baris++) {
-            $ambil = fn (int $kolom) => $kertas->getCell([$kolom, $baris])->getValue();
+        for ($baris = $judul['mulai']; $baris <= $terakhir; $baris++) {
+            $ambil = fn (string $nama) => isset($judul['kolom'][$nama])
+                ? $kertas->getCell([$judul['kolom'][$nama], $baris])->getValue()
+                : null;
 
             $satu = [
                 'baris' => $baris,
-                'nisn' => self::nisn($ambil(2)),
-                'nama' => self::rapikan($ambil(3)),
-                'kelas' => self::rapikan($ambil(4)),
-                'jurusan' => self::rapikan($ambil(5)),
+                'nisn' => self::nisn($ambil('NISN')),
+                'nama' => self::rapikan($ambil('NAMA')),
+                'kelas' => self::rapikan($ambil('KELAS')),
+                'jurusan' => self::rapikan($ambil('JURUSAN')),
+                'agama' => self::rapikan($ambil('AGAMA')),
             ];
 
             if (implode('', array_slice($satu, 1)) !== '') {
@@ -91,20 +95,26 @@ class ImporSiswa
 
         $terdaftar = Pengguna::where('sekolah_id', $sekolahId)
             ->whereIn('nomor_induk', array_map(fn ($satu) => self::rapikan($satu['nisn'] ?? ''), $daftar))
-            ->pluck('nama', 'nomor_induk');
+            ->get(['nama', 'nomor_induk', 'jurusan', 'agama'])
+            ->keyBy('nomor_induk');
 
-        // Jurusan satu kelas cukup ditulis di salah satu barisnya. Yang
-        // dipakai adalah tulisan pertama yang ditemukan.
-        $jurusan = [];
+        // Jurusan menempel di tiap siswa sejak 13 November 2026, karena satu
+        // kelas boleh berisi beberapa jurusan. Baris yang JURUSAN-nya kosong
+        // mewarisi jurusan kelas lama, atau satu satunya jurusan yang ditulis
+        // untuk kelas itu di berkas, seperti berkas lama yang menulisnya sekali.
+        $jurusanDiBerkas = [];
 
         foreach ($daftar as $satu) {
             $kunci = self::kunciKelas($satu['kelas'] ?? '');
             $isi = self::rapikan($satu['jurusan'] ?? '');
 
             if ($kunci !== '' && $isi !== '') {
-                $jurusan[$kunci] ??= ['nama' => $isi, 'letak' => self::letak($satu)];
+                $jurusanDiBerkas[$kunci][$isi] = true;
             }
         }
+
+        $jurusanKelas = fn (string $kunci) => ($kelas[$kunci]['jurusan'] ?? null)
+            ?? (count($jurusanDiBerkas[$kunci] ?? []) === 1 ? array_key_first($jurusanDiBerkas[$kunci]) : null);
 
         $siswa = [];
         $kesalahan = [];
@@ -149,10 +159,24 @@ class ImporSiswa
 
             if (mb_strlen($isiJurusan) > 50) {
                 $pesan[] = 'jurusan terlalu panjang, paling banyak 50 huruf';
-            } elseif ($isiJurusan !== '' && isset($jurusan[$kunci]) && $isiJurusan !== $jurusan[$kunci]['nama']) {
-                $pesan[] = 'jurusan kelas '.$namaKelas.' ditulis '.$isiJurusan.', di '
-                    .$jurusan[$kunci]['letak'].' ditulis '.$jurusan[$kunci]['nama'];
             }
+
+            $isiAgama = self::rapikan($satu['agama'] ?? '');
+            $agama = SasaranMapel::agama($isiAgama);
+
+            if ($isiAgama !== '' && $agama === null) {
+                $pesan[] = 'agama '.$isiAgama.' tidak ada di daftar, tulis '
+                    .implode(', ', array_slice(SasaranMapel::AGAMA, 0, -1)).', atau '.array_slice(SasaranMapel::AGAMA, -1)[0];
+            }
+
+            $jurusan = $isiJurusan !== '' ? $isiJurusan : $jurusanKelas($kunci);
+
+            // Siswa lama hanya dilengkapi bagian yang masih kosong.
+            $lamaSiswa = $terdaftar[$nisn] ?? null;
+            $lengkapi = $lamaSiswa ? array_keys(array_filter([
+                'jurusan' => $lamaSiswa->jurusan === null && $jurusan !== null,
+                'agama' => $lamaSiswa->agama === null && $agama !== null,
+            ])) : [];
 
             foreach ($pesan as $isi) {
                 $kesalahan[] = ['baris' => $baris, 'pesan' => $isi, 'berkas' => $satu['berkas'] ?? null];
@@ -171,8 +195,13 @@ class ImporSiswa
                 'kelas_id' => $lama['id'] ?? null,
                 'kelas_baru' => ! $lama && isset($kelasBaru[$kunci]),
                 'tingkat' => $tingkat,
-                'jurusan' => $jurusan[$kunci]['nama'] ?? null,
-                'terdaftar' => $terdaftar[$nisn] ?? null,
+                'jurusan' => $jurusan,
+                'agama' => $agama,
+                // Jurusan kelas hanya diisi kalau kelasnya baru atau masih
+                // kosong, dan isinya satu jurusan.
+                'jurusan_kelas' => ($lama['jurusan'] ?? null) !== null ? null : $jurusanKelas($kunci),
+                'terdaftar' => $lamaSiswa?->nama,
+                'lengkapi' => $lengkapi,
                 'salah' => $pesan !== [],
             ];
         }
@@ -181,14 +210,23 @@ class ImporSiswa
     }
 
     // Menerima hasil periksa() yang sudah bersih. Siswa yang sudah terdaftar
-    // dilewati, jadi berkas yang sama aman diunggah ulang. Kelas baru hanya
-    // dibuat kalau ada siswa baru yang masuk ke sana.
-    public static function simpan(array $hasil, int $sekolahId): int
+    // dilewati, jadi berkas yang sama aman diunggah ulang, kecuali jurusan dan
+    // agamanya yang masih kosong. Kelas baru hanya dibuat kalau ada siswa baru
+    // yang masuk ke sana. Mengembalikan jumlah siswa baru dan yang dilengkapi.
+    public static function simpan(array $hasil, int $sekolahId): array
     {
         $baru = array_filter($hasil['siswa'], fn ($satu) => $satu['terdaftar'] === null);
+        $lengkapi = array_filter($hasil['siswa'], fn ($satu) => $satu['terdaftar'] !== null && $satu['lengkapi'] !== []);
         $tahun = TahunAjaran::aktif($sekolahId);
 
-        DB::transaction(function () use ($baru, $sekolahId, $tahun) {
+        DB::transaction(function () use ($baru, $lengkapi, $sekolahId, $tahun) {
+            foreach ($lengkapi as $satu) {
+                foreach ($satu['lengkapi'] as $kolom) {
+                    Pengguna::where('sekolah_id', $sekolahId)->where('nomor_induk', $satu['nisn'])
+                        ->whereNull($kolom)->update([$kolom => $satu[$kolom]]);
+                }
+            }
+
             $dibuat = [];
             $username = [];
 
@@ -202,12 +240,12 @@ class ImporSiswa
                         'tahun_ajaran_id' => $tahun->id,
                         'nama' => $satu['kelas'],
                         'tingkat' => $satu['tingkat'],
-                        'jurusan' => $satu['jurusan'],
+                        'jurusan' => $satu['jurusan_kelas'],
                     ])->id;
                     $kelasId = $dibuat[$kunci];
-                } elseif ($satu['jurusan'] !== null && ! isset($dibuat[$kunci])) {
+                } elseif ($satu['jurusan_kelas'] !== null && ! isset($dibuat[$kunci])) {
                     // Jurusan kelas lama hanya diisi kalau masih kosong.
-                    Kelas::whereKey($kelasId)->whereNull('jurusan')->update(['jurusan' => $satu['jurusan']]);
+                    Kelas::whereKey($kelasId)->whereNull('jurusan')->update(['jurusan' => $satu['jurusan_kelas']]);
                     $dibuat[$kunci] = $kelasId;
                 }
 
@@ -220,6 +258,8 @@ class ImporSiswa
                     'nama' => $satu['nama'],
                     'identitas' => end($username),
                     'nomor_induk' => $satu['nisn'],
+                    'jurusan' => $satu['jurusan'],
+                    'agama' => $satu['agama'],
                     'kata_sandi' => $kartu,
                     'kata_sandi_kartu' => $kartu,
                     'aktif' => true,
@@ -232,7 +272,7 @@ class ImporSiswa
             }
         });
 
-        return count($baru);
+        return ['baru' => count($baru), 'dilengkapi' => count($lengkapi)];
     }
 
     public static function namaKelas(int $sekolahId): array
@@ -250,9 +290,9 @@ class ImporSiswa
 
         return Kelas::where('tahun_ajaran_id', $tahun->id)
             ->orderBy('tingkat')->orderBy('nama')
-            ->get(['id', 'nama', 'tingkat'])
+            ->get(['id', 'nama', 'tingkat', 'jurusan'])
             ->mapWithKeys(fn (Kelas $satu) => [self::kunciKelas($satu->nama) => [
-                'id' => $satu->id, 'nama' => $satu->nama, 'tingkat' => $satu->tingkat,
+                'id' => $satu->id, 'nama' => $satu->nama, 'tingkat' => $satu->tingkat, 'jurusan' => $satu->jurusan,
             ]])
             ->all();
     }

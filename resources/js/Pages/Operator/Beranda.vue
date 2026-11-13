@@ -1,6 +1,7 @@
 <script setup>
 import { Link } from '@inertiajs/vue3'
 import { computed } from 'vue'
+import Ikon from '../../Komponen/Ikon.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import TabelPaket from '../../Komponen/TabelPaket.vue'
 import Utama from '../../Layouts/Utama.vue'
@@ -9,13 +10,24 @@ import { sebutUjian } from '../../sebutan.js'
 // Papan paket, bukan dasbor statistik. Tiap angka bisa ditindaklanjuti dari
 // barisnya sendiri. Susunannya dari App\Support\BerandaOperator.
 const props = defineProps({
+    // Dipakai langkah pertama alur kerja di server. Tetap dideklarasikan
+    // supaya tidak jatuh jadi atribut HTML di Utama.
     kurangDataInduk: { type: String, default: null },
     alamatDataInduk: { type: String, default: null },
+    alur: { type: Array, required: true },
     periode: { type: Object, default: null },
     ringkasan: { type: Object, required: true },
     perluTindakan: { type: Array, required: true },
     paket: { type: Array, required: true },
     langganan: { type: Object, required: true },
+})
+
+// Langkah sekarang adalah yang pertama belum selesai. Kalau semua yang punya
+// status sudah selesai, sorotannya jatuh ke nilai dan rapor.
+const langkahSekarang = computed(() => {
+    const belum = props.alur.findIndex((satu) => satu.selesai === false)
+
+    return belum >= 0 ? belum : props.alur.findIndex((satu) => satu.selesai === null)
 })
 
 const persenTerkumpul = computed(() =>
@@ -47,13 +59,48 @@ const keteranganTenggat = computed(() => {
         </template>
 
         <div class="bagian">
-            <p
-                v-if="kurangDataInduk"
-                class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-base text-amber-900"
-            >
-                {{ kurangDataInduk }}
-                <Link :href="alamatDataInduk" class="tombol tombol-sekunder tombol-kecil">Atur data induk</Link>
-            </p>
+            <!-- Alur kerja paling atas, permintaan pemilik produk 12 November
+                 2026. Pita kuning data induk dilebur ke langkah pertama. -->
+            <section>
+                <h2 class="judul-kelompok">Alur kerja</h2>
+
+                <ol class="daftar mt-3">
+                    <li v-for="(langkah, urut) in alur" :key="langkah.judul" class="flex items-center gap-3 px-4 py-3">
+                        <span
+                            class="flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
+                            :class="langkah.selesai
+                                ? 'bg-emerald-100 text-emerald-700'
+                                : urut === langkahSekarang ? 'bg-merek-700 text-white' : 'bg-slate-100 text-slate-600'"
+                        >
+                            <Ikon v-if="langkah.selesai" nama="centang" kelas="h-4 w-4" />
+                            <template v-else>{{ urut + 1 }}</template>
+                            <span v-if="langkah.selesai" class="sr-only">Selesai</span>
+                        </span>
+
+                        <div class="min-w-0 grow">
+                            <p class="text-base">
+                                <span class="font-semibold">{{ langkah.judul }}</span>
+                                <span class="text-slate-600 max-sm:block"><span class="max-sm:hidden"> · </span>{{ langkah.kalimat }}</span>
+                            </p>
+                            <p
+                                v-if="langkah.keterangan"
+                                class="text-sm"
+                                :class="urut === langkahSekarang ? 'text-amber-800' : 'text-slate-500'"
+                            >
+                                {{ langkah.keterangan }}
+                            </p>
+                        </div>
+
+                        <Link
+                            :href="langkah.alamat"
+                            class="tombol tombol-kecil shrink-0"
+                            :class="urut === langkahSekarang ? 'tombol-utama' : 'tombol-sekunder'"
+                        >
+                            Buka
+                        </Link>
+                    </li>
+                </ol>
+            </section>
 
             <p
                 v-if="langganan.sisa_hari !== null && langganan.sisa_hari <= langganan.ambang_hari"

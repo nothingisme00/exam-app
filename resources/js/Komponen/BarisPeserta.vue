@@ -72,11 +72,22 @@ const bisaKumpulkan = computed(() => berjalan.value && (operator.value || ! prop
 const bisaBukaKembali = computed(() => props.orang.menit_buka_kembali !== null
     && (operator.value || props.orang.pengawas_boleh_buka_kembali))
 
-// Siswa terputus dan siswa tidak hadir hampir pasti butuh pertolongan, jadi
-// tombolnya langsung tampil. Siswa lain lewat lembar Bantu, supaya ruang 30
-// siswa tidak berisi 90 tombol. Dibaca dari keadaan tiap penyegaran, jadi
+// Keluar halaman mengunci layar soal siswa sampai pengawas menekan Izinkan
+// lanjut, keputusan pemilik produk 12 November 2026. Siswa dari rumah tidak
+// terlihat pengawas ruang, jadi hanya operator yang membukanya.
+const terkunci = computed(() => props.orang.terkunci)
+const bisaLanjut = computed(() => terkunci.value && bisaMasukUlang.value
+    && (! props.orang.dari_rumah || operator.value))
+
+// Siswa terkunci, terputus, dan tidak hadir hampir pasti butuh pertolongan,
+// jadi tombolnya langsung tampil. Siswa lain lewat lembar Bantu, supaya ruang
+// 30 siswa tidak berisi 90 tombol. Dibaca dari keadaan tiap penyegaran, jadi
 // baris yang tersambung lagi kembali tenang.
 const tindakanLangsung = computed(() => {
+    if (bisaLanjut.value) {
+        return 'lanjut'
+    }
+
     if (bisaTandaiHadir.value || bolehDariRumah.value) {
         return 'hadir'
     }
@@ -173,6 +184,12 @@ function izinkanMasukUlang() {
     return izinkan('Izinkan ' + props.orang.nama + ' masuk lagi dari perangkat lain?', 'Izinkan')
 }
 
+// Alamatnya sama dengan izinkan masuk ulang. HP siswa yang terkunci lalu
+// masuk lagi sendiri dalam sekitar 10 detik.
+function izinkanLanjut() {
+    return izinkan('Izinkan ' + props.orang.nama + ' lanjut mengerjakan?', 'Izinkan lanjut')
+}
+
 // Siswa yang datang terlambat. Pengawas memilih waktunya lewat dua tombol
 // menit, sampai jam selesai sesi atau penuh, keputusan pemilik produk 4
 // Oktober 2026. Yang hadir sejak awal selalu mendapat waktu penuh.
@@ -252,7 +269,7 @@ async function bukaKembali() {
          Warnanya mengikuti lencana keadaan lewat WARNA_KARTU. Bingkai dan
          garis kiri biru warna sekolah sempat dicoba dan ditolak, jadi jangan
          menambah garis kiri lagi. -->
-    <li class="@container overflow-hidden rounded-2xl border-2" :class="WARNA_KARTU[lencana.warna]">
+    <li class="@container overflow-hidden rounded-2xl border-2" :class="[WARNA_KARTU[lencana.warna], { 'ring-2 ring-red-500 ring-inset': terkunci }]">
         <component
             :is="seluruhnyaTombol ? 'button' : 'div'"
             :type="seluruhnyaTombol ? 'button' : undefined"
@@ -268,6 +285,7 @@ async function bukaKembali() {
 
             <span class="flex flex-col items-end gap-1 @min-[52rem]:items-start">
                 <Lencana :warna="lencana.warna">{{ lencana.kata }}</Lencana>
+                <Lencana v-if="terkunci" warna="merah">Terkunci</Lencana>
                 <Lencana v-if="orang.dari_rumah">Dari rumah</Lencana>
             </span>
 
@@ -285,9 +303,7 @@ async function bukaKembali() {
                     <Ikon nama="peringatan" kelas="h-4 w-4 shrink-0" />
                     Tanpa kabar {{ orang.diam_menit }} menit
                 </span>
-                <!-- PRD 12: hanya ditampilkan, tanpa hukuman otomatis, karena
-                     telepon masuk dan layar yang mati sendiri ikut terhitung. -->
-                <span v-if="orang.jumlah_keluar" class="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-amber-800">
+                <span v-if="orang.jumlah_keluar" class="mt-1.5 flex items-center gap-1.5 text-sm font-semibold" :class="terkunci ? 'text-red-700' : 'text-amber-800'">
                     <Ikon nama="peringatan" kelas="h-4 w-4 shrink-0" />
                     Keluar halaman {{ orang.jumlah_keluar }} kali
                 </span>
@@ -327,9 +343,12 @@ async function bukaKembali() {
                 <!-- Tindakan langsung lebih dulu, Bantu selalu di ujung kanan
                      dan selalu bernama Bantu di semua baris. -->
                 <div
-                    v-if="tindakanLangsung === 'izinkan' || (bisaTandaiHadir && ! orang.waktu_bisa_dipotong) || bolehDariRumah || adaLembar"
+                    v-if="tindakanLangsung === 'izinkan' || tindakanLangsung === 'lanjut' || (bisaTandaiHadir && ! orang.waktu_bisa_dipotong) || bolehDariRumah || adaLembar"
                     class="flex flex-wrap items-center gap-2 @min-[52rem]:justify-end"
                 >
+                    <button v-if="tindakanLangsung === 'lanjut'" type="button" class="tombol tombol-utama tombol-kecil" @click="izinkanLanjut">
+                        Izinkan lanjut
+                    </button>
                     <button v-if="tindakanLangsung === 'izinkan'" type="button" class="tombol tombol-utama tombol-kecil" @click="izinkanMasukUlang">
                         Izinkan masuk ulang
                     </button>

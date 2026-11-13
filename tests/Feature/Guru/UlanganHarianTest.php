@@ -117,6 +117,23 @@ class UlanganHarianTest extends TestCase
         $this->assertSame(2, $sesi->peserta()->where('paket_id', $paket->id)->count());
     }
 
+    public function test_ruang_ulangan_yang_lewat_ditulis_waktu_habis(): void
+    {
+        $paket = $this->ulangan();
+        $this->jadwalkan($paket);
+
+        SesiUjian::firstOrFail()->update([
+            'status' => 'berjalan',
+            'token' => '123456',
+            'jadwal_mulai' => now()->subHours(2),
+            'jadwal_selesai' => now()->subMinutes(10),
+            'token_dibuka_pada' => now()->subHours(2),
+        ]);
+
+        $this->actingAs($this->guru)->get('/guru/paket/'.$paket->id.'/jadwal')
+            ->assertInertia(fn ($halaman) => $halaman->where('jadwal.0.waktu_habis', true));
+    }
+
     public function test_siswa_kelas_lain_dilewati(): void
     {
         $paket = $this->ulangan();
@@ -127,6 +144,23 @@ class UlanganHarianTest extends TestCase
         $lain->siswa()->attach($andi->id);
 
         $this->jadwalkan($paket, ['siswa_id' => [$this->siti->id, $andi->id]]);
+
+        $this->assertSame([$this->siti->id], SesiUjian::firstOrFail()->peserta()->pluck('siswa_id')->all());
+    }
+
+    // Mapel agama di kelas campuran, keputusan pemilik produk 13 November 2026.
+    public function test_ulangan_agama_hanya_siswa_agamanya(): void
+    {
+        $this->mapel->update(['agama' => 'Kristen']);
+        $this->siti->update(['agama' => 'Kristen']);
+        $this->budi->update(['agama' => 'Islam']);
+        $paket = $this->ulangan();
+
+        $this->actingAs($this->guru)->get('/guru/paket/'.$paket->id.'/jadwal')->assertInertia(
+            fn ($halaman) => $halaman->has('kelas.0.siswa', 1)->where('kelas.0.siswa.0.id', $this->siti->id)
+        );
+
+        $this->jadwalkan($paket);
 
         $this->assertSame([$this->siti->id], SesiUjian::firstOrFail()->peserta()->pluck('siswa_id')->all());
     }

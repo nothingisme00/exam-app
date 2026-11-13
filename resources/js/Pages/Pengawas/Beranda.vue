@@ -37,6 +37,8 @@ async function bukaLangsung(satu) {
 const LENCANA = {
     terjadwal: { warna: 'netral', kata: 'Belum dibuka' },
     berjalan: { warna: 'hijau', kata: 'Sedang berjalan' },
+    // Jeda sejam sesudah jam selesai sebelum ruang ditutup sendiri.
+    waktu_habis: { warna: 'kuning', kata: 'Waktu habis' },
     ditutup: { warna: 'biru', kata: 'Ditutup' },
 }
 
@@ -115,7 +117,7 @@ onUnmounted(() => hentikan?.())
                     <div class="min-w-0 grow">
                         <div class="flex flex-wrap items-center gap-2">
                             <p class="text-base font-semibold">{{ satu.nama }}</p>
-                            <Lencana :warna="LENCANA[satu.status].warna">{{ LENCANA[satu.status].kata }}</Lencana>
+                            <Lencana :warna="LENCANA[satu.waktu_habis ? 'waktu_habis' : satu.status].warna">{{ LENCANA[satu.waktu_habis ? 'waktu_habis' : satu.status].kata }}</Lencana>
                         </div>
                         <p class="mt-1 text-base text-slate-600">
                             {{ satu.ruangan }} · {{ satu.mulai }} sampai {{ satu.selesai }} ·

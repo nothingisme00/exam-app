@@ -97,12 +97,16 @@ class ImporSiswaController extends Controller
 
         $jumlah = ImporSiswa::simpan($hasil, $sekolahId);
 
-        if ($jumlah === 0) {
+        if ($jumlah['baru'] === 0 && $jumlah['dilengkapi'] === 0) {
             return redirect('/operator/siswa')->with('pesan', 'Semua siswa di berkas itu sudah terdaftar.');
         }
 
-        return redirect('/operator/siswa')
-            ->with('berhasil', $jumlah.' siswa sudah tersimpan. Kartu ujiannya bisa dicetak per kelas.');
+        $kabar = array_filter([
+            $jumlah['baru'] ? $jumlah['baru'].' siswa sudah tersimpan. Kartu ujiannya bisa dicetak per kelas.' : null,
+            $jumlah['dilengkapi'] ? $jumlah['dilengkapi'].' siswa dilengkapi agama atau jurusannya.' : null,
+        ]);
+
+        return redirect('/operator/siswa')->with('berhasil', implode(' ', $kabar));
     }
 
     // Kelas baru selalu dibuat di tahun ajaran aktif, jadi tanpa itu impor

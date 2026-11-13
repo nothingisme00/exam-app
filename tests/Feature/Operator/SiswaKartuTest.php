@@ -224,6 +224,41 @@ class SiswaKartuTest extends TestCase
         );
     }
 
+    // Keputusan pemilik produk 13 November 2026: jurusan dan agama diisi per
+    // siswa. Jurusan yang dikosongkan mengikuti jurusan kelasnya.
+    public function test_jurusan_dan_agama_siswa_lewat_formulir(): void
+    {
+        [$admin, $kelas] = $this->dataAwal();
+        $kelas->update(['jurusan' => 'DKV']);
+
+        $this->actingAs($admin)->post('/operator/siswa', [
+            'nama' => 'Siti', 'nomor_induk' => '0051234567', 'kelas_id' => $kelas->id, 'jurusan' => '', 'agama' => 'Kristen',
+        ])->assertSessionHas('berhasil');
+
+        $siti = Pengguna::where('nomor_induk', '0051234567')->sole();
+        $this->assertSame(['DKV', 'Kristen'], [$siti->jurusan, $siti->agama]);
+
+        $this->actingAs($admin)->put('/operator/siswa/'.$siti->id, [
+            'nama' => 'Siti', 'nomor_induk' => '0051234567', 'kelas_id' => $kelas->id, 'jurusan' => 'TLM', 'agama' => 'Lain',
+        ])->assertSessionHasErrors('agama');
+
+        $this->actingAs($admin)->put('/operator/siswa/'.$siti->id, [
+            'nama' => 'Siti', 'nomor_induk' => '0051234567', 'kelas_id' => $kelas->id, 'jurusan' => 'TLM', 'agama' => null,
+        ])->assertSessionHas('berhasil');
+
+        $siti->refresh();
+        $this->assertSame(['TLM', null], [$siti->jurusan, $siti->agama]);
+
+        $this->actingAs($admin)->get('/operator/siswa')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('siswa.0.jurusan', 'TLM')
+                ->where('siswa.0.agama', null)
+                ->where('kelas.0.jurusan_siswa', ['TLM'])
+                ->where('pilihanJurusan', ['DKV', 'TLM'])
+                ->has('pilihanAgama', 6)
+        );
+    }
+
     private function dataAwal(): array
     {
         $admin = $this->buatAkun(Peran::Operator, 'admin');

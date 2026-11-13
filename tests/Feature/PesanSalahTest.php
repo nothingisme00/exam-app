@@ -27,13 +27,13 @@ class PesanSalahTest extends TestCase
             'i' => 'in:x', 'j' => 'max:1', 'k' => 'min:5', 'l' => 'between:5,6',
             'm' => 'lte:c', 'n' => 'decimal:0', 'o' => 'after:2000-01-01',
             'p' => 'regex:/^x$/', 'q' => 'file', 'r' => 'image', 's' => 'mimes:xlsx',
-            't' => 'not_in:y', 'u' => 'gte:c', 'w' => 'size:3',
+            't' => 'not_in:y', 'u' => 'gte:c', 'w' => 'size:3', 'x' => 'prohibits:b',
         ];
         $isi = [
             'a' => '', 'b' => [1], 'c' => 'x', 'd' => 'x', 'e' => 'x', 'f' => 'x',
             'g' => 'x', 'h' => 'x', 'i' => 'z', 'j' => 'xyz', 'k' => 'x', 'l' => 'x',
             'm' => 9, 'n' => 'x', 'o' => '1999-01-01', 'p' => 'z', 'q' => 'x',
-            'r' => 'x', 's' => 'x', 't' => 'y', 'u' => 0, 'w' => 'x',
+            'r' => 'x', 's' => 'x', 't' => 'y', 'u' => 0, 'w' => 'x', 'x' => 'x',
         ];
 
         $pesan = Validator::make($isi, $aturan)->errors()->all();

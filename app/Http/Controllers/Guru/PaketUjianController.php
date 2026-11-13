@@ -13,6 +13,7 @@ use App\Models\TahunAjaran;
 use App\Support\BobotOtomatis;
 use App\Support\GambarSoal;
 use App\Support\HapusPaket;
+use App\Support\SasaranMapel;
 use App\Support\SegelPaket;
 use App\Support\SoalDalamPaket;
 use App\Support\SoalYatim;
@@ -74,24 +75,82 @@ class PaketUjianController extends Controller
 
         return Inertia::render('Guru/PaketBaru', [
             'adaTahunAjaran' => $tahun !== null,
-            'mapel' => Mapel::where('sekolah_id', $sekolahId)->orderBy('nama')->get(['id', 'nama', 'jurusan']),
+            'mapel' => Mapel::where('sekolah_id', $sekolahId)->orderBy('nama')->get(['id', 'nama', 'jurusan', 'agama']),
             // Ulangan harian di depan, supaya bawaan layar tetap jenis terakhir.
             'jenisUjian' => [PaketUjian::ULANGAN, ...PaketUjian::JENIS_UJIAN],
             // Ketentuan tiap jenis ujian tahun ini, hanya untuk diberitahukan
             // ke guru. Jenis yang belum ditetapkan operator tidak ada di sini.
             'ketentuan' => $tahun ? PeriodeSetoran::where('tahun_ajaran_id', $tahun->id)
                 ->get(['jenis_ujian', 'jumlah_soal_ditulis', 'jumlah_soal_dikerjakan', 'durasi_menit']) : [],
-            'jenjang' => $tahun ? Kelas::where('tahun_ajaran_id', $tahun->id)
-                ->orderBy('tingkat')->orderBy('nama')
-                ->get(['id', 'nama', 'tingkat', 'jurusan'])
-                ->groupBy('tingkat')
-                ->map(fn ($kelas, $tingkat) => [
-                    'tingkat' => $tingkat,
-                    'nama' => PaketUjian::namaTingkat($tingkat),
-                    'kelas' => $kelas->map(fn (Kelas $satu) => ['id' => $satu->id, 'nama' => $satu->nama, 'jurusan' => $satu->jurusan])->values(),
-                ])
-                ->values() : [],
+            'jenjang' => $tahun ? $this->pilihanJenjang($tahun->id) : [],
         ]);
+    }
+
+    // Kelas satu tahun ajaran dipilah per jenjang, untuk Paket baru dan kartu
+    // Ubah kelas tujuan. Tiap kelas membawa jumlah siswa per jurusan dan
+    // agama, supaya layar bisa menyebut "12 siswa" dan menyembunyikan kelas
+    // tanpa siswa yang cocok.
+    private function pilihanJenjang(int $tahunAjaranId): array
+    {
+        $kelas = Kelas::where('tahun_ajaran_id', $tahunAjaranId)
+            ->orderBy('tingkat')->orderBy('nama')
+            ->get(['id', 'nama', 'tingkat']);
+        $ringkas = SasaranMapel::ringkasKelas($kelas->pluck('id'));
+
+        return $kelas->groupBy('tingkat')
+            ->map(fn ($daftar, $tingkat) => [
+                'tingkat' => $tingkat,
+                'nama' => PaketUjian::namaTingkat($tingkat),
+                'kelas' => $daftar->map(fn (Kelas $satu) => [
+                    'id' => $satu->id, 'nama' => $satu->nama, 'ringkas' => $ringkas[$satu->id],
+                ])->values(),
+            ])
+            ->values()
+            ->all();
+    }
+
+    // Aturan isian nama dan kelas tujuan, dipakai Buat paket dan Ubah kelas
+    // tujuan. Kelas dari tahun ajaran paketnya.
+    private function aturanKelas(int $tahunAjaranId): array
+    {
+        return [
+            'nama' => ['required', 'string', 'max:150'],
+            'kelas_ids' => ['required', 'array', 'min:1'],
+            'kelas_ids.*' => ['integer', Rule::exists('kelas', 'id')->where('tahun_ajaran_id', $tahunAjaranId)],
+        ];
+    }
+
+    private const PESAN_KELAS = [
+        'nama.required' => 'Beri nama paketnya.',
+        'kelas_ids.required' => 'Pilih minimal satu kelas.',
+        'kelas_ids.*.exists' => 'Ada kelas yang tidak dikenal. Muat ulang halaman ini.',
+    ];
+
+    // Semua kelas satu jenjang, karena bank soal memilah soal lama lewat
+    // jenjang paket asalnya. Mapel jurusan dan mapel agama hanya untuk kelas
+    // yang punya siswa cocok, keputusan pemilik produk 13 Oktober dan 13
+    // November 2026. Layar sudah menyaring kelasnya. Mengembalikan jenjangnya.
+    private function periksaKelas(array $kelasIds, Mapel $mapel): int
+    {
+        $tingkat = Kelas::whereIn('id', $kelasIds)->distinct()->pluck('tingkat');
+
+        if ($tingkat->count() > 1) {
+            throw ValidationException::withMessages(['kelas_ids' => 'Pilih kelas dari satu jenjang saja. Buat paket lain untuk jenjang berikutnya.']);
+        }
+
+        if ($mapel->jurusan !== null || $mapel->agama !== null) {
+            $ringkas = SasaranMapel::ringkasKelas(array_unique($kelasIds));
+            $kosong = Kelas::whereIn('id', array_keys(array_filter($ringkas, fn ($satu) => SasaranMapel::jumlahCocok($satu, $mapel) === 0)))
+                ->orderBy('nama')->pluck('nama');
+
+            if ($kosong->isNotEmpty()) {
+                throw ValidationException::withMessages([
+                    'kelas_ids' => $kosong->implode(', ').' tidak punya siswa '.($mapel->jurusan ?? $mapel->agama).'.',
+                ]);
+            }
+        }
+
+        return $tingkat->first();
     }
 
     public function store(Request $request): RedirectResponse
@@ -104,34 +163,16 @@ class PaketUjianController extends Controller
         }
 
         $isian = $request->validate([
-            'nama' => ['required', 'string', 'max:150'],
+            ...$this->aturanKelas($tahun->id),
             'mapel_id' => ['required', 'integer', Rule::exists('mapel', 'id')->where('sekolah_id', $sekolahId)],
             'jenis_ujian' => ['required', Rule::in([PaketUjian::ULANGAN, ...PaketUjian::JENIS_UJIAN])],
-            'kelas_ids' => ['required', 'array', 'min:1'],
-            'kelas_ids.*' => ['integer', Rule::exists('kelas', 'id')->where('tahun_ajaran_id', $tahun->id)],
         ], [
-            'nama.required' => 'Beri nama paketnya.',
+            ...self::PESAN_KELAS,
             'mapel_id.required' => 'Pilih mata pelajarannya.',
             'jenis_ujian.required' => 'Pilih jenis ujiannya.',
-            'kelas_ids.required' => 'Pilih minimal satu kelas.',
-            'kelas_ids.*.exists' => 'Ada kelas yang tidak dikenal. Muat ulang halaman ini.',
         ]);
 
-        // Semua kelas satu jenjang, karena bank soal memilah soal lama lewat
-        // jenjang paket asalnya.
-        $tingkat = Kelas::whereIn('id', $isian['kelas_ids'])->distinct()->pluck('tingkat');
-
-        if ($tingkat->count() > 1) {
-            throw ValidationException::withMessages(['kelas_ids' => 'Pilih kelas dari satu jenjang saja. Buat paket lain untuk jenjang berikutnya.']);
-        }
-
-        // Mapel jurusan hanya untuk kelas yang jurusannya persis sama, keputusan
-        // pemilik produk 13 Oktober 2026. Layar sudah menyaring kelasnya.
-        $jurusan = Mapel::whereKey($isian['mapel_id'])->value('jurusan');
-
-        if ($jurusan !== null && Kelas::whereIn('id', $isian['kelas_ids'])->where('jurusan', $jurusan)->count() !== count(array_unique($isian['kelas_ids']))) {
-            throw ValidationException::withMessages(['kelas_ids' => 'Pilih kelas '.$jurusan.' saja untuk mapel ini.']);
-        }
+        $tingkat = $this->periksaKelas($isian['kelas_ids'], Mapel::find($isian['mapel_id']));
 
         // Aturan paketnya datang dari ketentuan jenis ujian yang ditetapkan
         // operator di awal tahun, dan operator masih bisa mengubahnya sampai
@@ -163,7 +204,7 @@ class PaketUjianController extends Controller
                 'mapel_id' => $isian['mapel_id'],
                 'nama' => $isian['nama'],
                 'jenis_ujian' => $isian['jenis_ujian'],
-                'tingkat' => $tingkat->first(),
+                'tingkat' => $tingkat,
                 'durasi_menit' => $ketentuan?->durasi_menit,
                 'jumlah_soal_ditulis' => $ketentuan?->jumlah_soal_ditulis,
                 'jumlah_soal_dikerjakan' => $ketentuan?->jumlah_soal_dikerjakan,
@@ -210,6 +251,11 @@ class PaketUjianController extends Controller
                 'catatan_panitia' => $paket->catatan_panitia,
                 'dikunci_pada' => $paket->dikunci_pada?->translatedFormat('j F Y'),
             ],
+            'untuk' => $this->untuk($paket),
+            // Pilihan kelas untuk kartu Ubah, baru diambil saat tombolnya
+            // diketuk lewat router.reload, supaya halaman paket yang dibuka
+            // berkali kali sehari tidak ikut menghitung siswa semua kelas.
+            'pilihanKelas' => Inertia::optional(fn () => $bisaDiubah ? $this->pilihanJenjang($paket->tahun_ajaran_id) : []),
             'bisaDiubah' => $bisaDiubah,
             'isiTersegel' => $tersegel,
             // Total bobot sengaja tidak dikirim. Dengan soal pengacak, bobot
@@ -243,6 +289,45 @@ class PaketUjianController extends Controller
                     'gambar' => GambarSoal::alamat($satu->gambar),
                 ])->all(),
         ]);
+    }
+
+    // Kelas tujuan paket beserta jumlah siswa yang ikut, misalnya "XI DKV 1,
+    // XI TKJ 1" dan 6 siswa Kristen. Dulu tidak terlihat sama sekali sesudah
+    // paketnya dibuat, karena keterangan bilah atas disembunyikan di HP.
+    private function untuk(PaketUjian $paket): array
+    {
+        $kelas = $paket->kelas()->orderBy('nama')->get(['kelas.id', 'kelas.nama']);
+        $mapel = $paket->mapel;
+
+        return [
+            'kelas' => $kelas->pluck('nama')->implode(', '),
+            'kelas_ids' => $kelas->pluck('id')->all(),
+            'tingkat' => $paket->tingkat,
+            'siswa' => collect(SasaranMapel::ringkasKelas($kelas->pluck('id')))
+                ->sum(fn ($satu) => SasaranMapel::jumlahCocok($satu, $mapel)),
+            'mapel' => ['jurusan' => $mapel->jurusan, 'agama' => $mapel->agama],
+        ];
+    }
+
+    // Kelas tujuan dan nama paket bisa diubah selama paket masih draf,
+    // keputusan pemilik produk 13 November 2026. Dulu salah pilih kelas hanya
+    // bisa dibetulkan dengan menghapus paket. Mapel dan jenis ujian tidak,
+    // karena ketentuan dan sasaran siswanya diwarisi saat paket lahir.
+    public function ubah(Request $request, PaketUjian $paket): RedirectResponse
+    {
+        if ($tolak = $this->tolakKalauBukanDraf($request, $paket)) {
+            return $tolak;
+        }
+
+        $isian = $request->validate($this->aturanKelas($paket->tahun_ajaran_id), self::PESAN_KELAS);
+        $tingkat = $this->periksaKelas($isian['kelas_ids'], $paket->mapel);
+
+        DB::transaction(function () use ($paket, $isian, $tingkat) {
+            $paket->update(['nama' => $isian['nama'], 'tingkat' => $tingkat]);
+            $paket->kelas()->sync(array_unique($isian['kelas_ids']));
+        });
+
+        return back()->with('berhasil', 'Kelas tujuan tersimpan.');
     }
 
     // Menulis soal dan memasukkannya ke paket adalah satu langkah. Kalau

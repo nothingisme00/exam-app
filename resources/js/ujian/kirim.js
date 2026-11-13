@@ -47,8 +47,11 @@ export function ambil(alamat) {
     return jalankan(alamat, { method: 'GET' })
 }
 
-export function kirim(alamat, isi = {}, kepala = {}) {
+// `lain` untuk pilihan fetch tambahan, yaitu keepalive bagi kabar keluar
+// halaman yang harus tetap sampai walaupun halamannya sedang dibekukan.
+export function kirim(alamat, isi = {}, kepala = {}, lain = {}) {
     return jalankan(alamat, {
+        ...lain,
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...kepala },
         body: JSON.stringify(isi),

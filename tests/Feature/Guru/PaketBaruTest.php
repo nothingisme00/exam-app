@@ -121,13 +121,15 @@ class PaketBaruTest extends TestCase
     }
 
     // Keputusan pemilik produk 13 Oktober 2026: mapel jurusan hanya untuk
-    // kelas jurusannya. Layar sudah menyaring kelasnya, ini penjaga
-    // terakhir di server.
-    public function test_mapel_jurusan_hanya_untuk_kelas_jurusannya(): void
+    // jurusannya. Sejak 13 November 2026 jurusan dibaca dari siswanya, karena
+    // satu kelas boleh berisi beberapa jurusan. Kelas yang dipilih wajib punya
+    // siswa yang cocok. Layar sudah menyaring kelasnya, ini penjaga terakhir.
+    public function test_mapel_jurusan_hanya_untuk_kelas_yang_punya_siswa_jurusannya(): void
     {
         $this->tetapkanKetentuan('UAS', 40, 35, 90);
-        $this->kelas->update(['jurusan' => 'DKV']);
-        $this->kelasLain->update(['jurusan' => 'TKJ']);
+        $this->siswaDi($this->kelas, 'ani1', 'DKV', 'Islam');
+        $this->siswaDi($this->kelas, 'budi1', 'TKJ', 'Islam');
+        $this->siswaDi($this->kelasLain, 'citra1', 'TKJ', 'Islam');
         $kelasTanpaJurusan = Kelas::create([
             'sekolah_id' => $this->guru->sekolah_id, 'tahun_ajaran_id' => $this->tahun->id, 'nama' => 'XII 3', 'tingkat' => 12,
         ]);
@@ -136,8 +138,8 @@ class PaketBaruTest extends TestCase
         $this->actingAs($this->guru)->get('/guru/paket/baru')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman
                 ->where('mapel.0.jurusan', 'DKV')
-                ->where('jenjang.0.kelas.0.jurusan', null)
-                ->where('jenjang.0.kelas.1.jurusan', 'DKV')
+                ->where('jenjang.0.kelas.0.ringkas.jumlah', 0)
+                ->where('jenjang.0.kelas.1.ringkas.jurusan', ['DKV' => 1, 'TKJ' => 1])
         );
 
         foreach ([[$this->kelas->id, $this->kelasLain->id], [$kelasTanpaJurusan->id]] as $kelasIds) {
@@ -157,6 +159,35 @@ class PaketBaruTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $this->assertSame(2, PaketUjian::count());
+    }
+
+    // Mapel agama ditandai operator, keputusan pemilik produk 13 November
+    // 2026. Agama Kristen hanya untuk kelas yang punya siswa Kristen.
+    public function test_mapel_agama_hanya_untuk_kelas_yang_punya_siswa_agamanya(): void
+    {
+        $this->tetapkanKetentuan('UAS', 40, 35, 90);
+        $this->siswaDi($this->kelas, 'siti1', null, 'Kristen');
+        $this->siswaDi($this->kelasLain, 'ani1', null, 'Islam');
+        $kristen = Mapel::create(['sekolah_id' => $this->guru->sekolah_id, 'kode' => 'PAK', 'nama' => 'Agama Kristen', 'agama' => 'Kristen']);
+
+        $this->actingAs($this->guru)->get('/guru/paket/baru')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('mapel.0.agama', 'Kristen')
+        );
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket', $this->isian(['mapel_id' => $kristen->id, 'kelas_ids' => [$this->kelas->id, $this->kelasLain->id]]))
+            ->assertSessionHasErrors(['kelas_ids' => 'XII DKV 2 tidak punya siswa Kristen.']);
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket', $this->isian(['mapel_id' => $kristen->id, 'kelas_ids' => [$this->kelas->id]]))
+            ->assertSessionHasNoErrors();
+    }
+
+    private function siswaDi(Kelas $kelas, string $username, ?string $jurusan, ?string $agama): void
+    {
+        $siswa = $this->buatAkun(Peran::Siswa, $username);
+        $siswa->update(['jurusan' => $jurusan, 'agama' => $agama]);
+        $kelas->siswa()->attach($siswa->id);
     }
 
     public function test_mapel_dan_kelas_sekolah_lain_ditolak(): void
@@ -247,6 +278,108 @@ class PaketBaruTest extends TestCase
                 ->where('ketentuan.0.jumlah_soal_dikerjakan', 35)
                 ->where('ketentuan.0.durasi_menit', 90)
         );
+    }
+
+    // Keputusan pemilik produk 13 November 2026: kelas tujuan terlihat di
+    // halaman paket beserta jumlah siswa yang ikut, dan bisa diubah selama
+    // paket masih draf.
+    public function test_halaman_paket_menyebut_kelas_tujuan_dan_jumlah_siswa_cocok(): void
+    {
+        $this->siswaDi($this->kelas, 'siti1', null, 'Kristen');
+        $this->siswaDi($this->kelas, 'ani1', null, 'Islam');
+        $kristen = Mapel::create(['sekolah_id' => $this->guru->sekolah_id, 'kode' => 'PAK', 'nama' => 'Agama Kristen', 'agama' => 'Kristen']);
+        $paket = $this->buatPaketDraf(['mapel_id' => $kristen->id]);
+        $paket->kelas()->attach($this->kelas->id);
+
+        $this->actingAs($this->guru)->get('/guru/paket/'.$paket->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('untuk.kelas', 'XII DKV 1')
+                ->where('untuk.kelas_ids', [$this->kelas->id])
+                ->where('untuk.tingkat', 12)
+                ->where('untuk.siswa', 1)
+                ->where('untuk.mapel.agama', 'Kristen')
+                ->missing('pilihanKelas')
+        );
+
+        $pilihan = $this->pilihanKelas($paket);
+        $this->assertSame('Kelas XII', $pilihan[0]['nama']);
+        $this->assertCount(2, $pilihan[0]['kelas']);
+    }
+
+    public function test_guru_mengubah_kelas_tujuan_dan_jenjang_paket_draf(): void
+    {
+        $kelasX = Kelas::create([
+            'sekolah_id' => $this->guru->sekolah_id, 'tahun_ajaran_id' => $this->tahun->id, 'nama' => 'X TKJ 1', 'tingkat' => 10,
+        ]);
+        $paket = $this->buatPaketDraf();
+        $paket->kelas()->attach([$this->kelas->id, $this->kelasLain->id]);
+
+        $this->actingAs($this->guru)
+            ->put('/guru/paket/'.$paket->id, ['nama' => 'UAS - Matematika - Kelas X', 'kelas_ids' => [$kelasX->id]])
+            ->assertSessionHasNoErrors();
+
+        $paket->refresh();
+        $this->assertSame(10, $paket->tingkat);
+        $this->assertSame('UAS - Matematika - Kelas X', $paket->nama);
+        $this->assertSame([$kelasX->id], $paket->kelas()->pluck('kelas.id')->all());
+    }
+
+    public function test_ubah_kelas_tujuan_memakai_aturan_yang_sama_dengan_buat_paket(): void
+    {
+        $kelasX = Kelas::create([
+            'sekolah_id' => $this->guru->sekolah_id, 'tahun_ajaran_id' => $this->tahun->id, 'nama' => 'X TKJ 1', 'tingkat' => 10,
+        ]);
+        $this->siswaDi($this->kelas, 'siti1', null, 'Kristen');
+        $kristen = Mapel::create(['sekolah_id' => $this->guru->sekolah_id, 'kode' => 'PAK', 'nama' => 'Agama Kristen', 'agama' => 'Kristen']);
+        $paket = $this->buatPaketDraf(['mapel_id' => $kristen->id]);
+        $paket->kelas()->attach($this->kelas->id);
+        $alamat = '/guru/paket/'.$paket->id;
+
+        $this->actingAs($this->guru)->put($alamat, ['nama' => 'A', 'kelas_ids' => [$this->kelas->id, $kelasX->id]])
+            ->assertSessionHasErrors('kelas_ids');
+        $this->actingAs($this->guru)->put($alamat, ['nama' => 'A', 'kelas_ids' => [$this->kelasLain->id]])
+            ->assertSessionHasErrors(['kelas_ids' => 'XII DKV 2 tidak punya siswa Kristen.']);
+        $this->actingAs($this->guru)->put($alamat, ['nama' => 'A', 'kelas_ids' => []])
+            ->assertSessionHasErrors('kelas_ids');
+
+        $this->assertSame([$this->kelas->id], $paket->kelas()->pluck('kelas.id')->all());
+    }
+
+    public function test_kelas_tujuan_paket_yang_sudah_diajukan_tidak_bisa_diubah(): void
+    {
+        $paket = $this->buatPaketDraf(['status' => 'diajukan']);
+        $paket->kelas()->attach($this->kelas->id);
+
+        $this->actingAs($this->guru)
+            ->put('/guru/paket/'.$paket->id, ['nama' => 'Baru', 'kelas_ids' => [$this->kelasLain->id]])
+            ->assertSessionHas('pesan');
+
+        $this->assertSame('UAS Ganjil Matematika', $paket->refresh()->nama);
+        $this->assertSame([$this->kelas->id], $paket->kelas()->pluck('kelas.id')->all());
+
+        $lain = $this->buatAkun(Peran::Guru, 'sari');
+        $this->actingAs($lain)->put('/guru/paket/'.$paket->id, ['nama' => 'Baru', 'kelas_ids' => [$this->kelas->id]])
+            ->assertNotFound();
+    }
+
+    // ReloadRequest bawaan Inertia tidak mengirim tajuk X-Inertia, jadi
+    // tajuknya ditulis sendiri, sama dengan DaftarGuruTest.
+    private function pilihanKelas(PaketUjian $paket): array
+    {
+        $alamat = '/guru/paket/'.$paket->id;
+        $versi = $this->actingAs($this->guru)->get($alamat)->viewData('page')['version'];
+
+        $props = $this->actingAs($this->guru)->get($alamat, [
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => $versi,
+            'X-Inertia-Partial-Component' => 'Guru/PerakitanPaket',
+            'X-Inertia-Partial-Data' => 'pilihanKelas',
+        ])->assertOk()->json('props');
+
+        // Kalau tidak dijaga, prop yang belum ada pun terbaca null.
+        $this->assertArrayHasKey('pilihanKelas', $props);
+
+        return $props['pilihanKelas'];
     }
 
     private function tetapkanKetentuan(string $jenisUjian, ?int $ditulis, ?int $dikerjakan, ?int $durasi): void

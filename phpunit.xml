@@ -47,6 +47,8 @@
         <env name="TRIPAY_API_KEY" value=""/>
         <env name="TRIPAY_PRIVATE_KEY" value=""/>
         <env name="TRIPAY_KODE_MERCHANT" value=""/>
+        <env name="NOTIFIKASI_KUNCI_PUBLIK" value=""/>
+        <env name="NOTIFIKASI_KUNCI_RAHASIA" value=""/>
         <!-- Kode dari HP superadmin dimatikan untuk tes lama yang masuk lewat
              actingAs. Tes DuaLangkahTest menyalakannya sendiri. -->
         <env name="SUPERADMIN_DUA_LANGKAH" value="false"/>

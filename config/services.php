@@ -38,6 +38,18 @@ return [
         'kode_merchant' => env('TRIPAY_KODE_MERCHANT'),
     ],
 
+    // Notifikasi HP pengawas saat siswa keluar halaman, lihat
+    // App\Support\NotifikasiPengawas. Kuncinya dibuat sekali lewat
+    // php artisan ujian:buat-kunci-notifikasi. Kosong berarti mati.
+    // openssl_conf hanya untuk laptop Windows, yang PHP-nya tidak bisa membuat
+    // kunci tanpa letak openssl.cnf.
+    'notifikasi' => [
+        'publik' => env('NOTIFIKASI_KUNCI_PUBLIK'),
+        'rahasia' => env('NOTIFIKASI_KUNCI_RAHASIA'),
+        'subjek' => env('NOTIFIKASI_SUBJEK', env('APP_URL')),
+        'openssl_conf' => env('NOTIFIKASI_OPENSSL_CONF'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

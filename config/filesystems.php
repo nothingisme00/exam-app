@@ -43,7 +43,11 @@ return [
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
-            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',
+            // Tanpa nama domain, supaya logo dan gambar soal ikut alamat yang
+            // sedang dibuka. Dulu memakai APP_URL, dan di beta yang berisi
+            // https://localhost semua gambar rusak di alamat tunnel, karena HP
+            // diminta mengambilnya dari dirinya sendiri. 13 November 2026.
+            'url' => '/storage',
             'visibility' => 'public',
             'throw' => false,
             'report' => false,

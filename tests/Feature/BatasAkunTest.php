@@ -86,29 +86,16 @@ class BatasAkunTest extends TestCase
 
     public function test_operator_tidak_bisa_membuat_akun_di_luar_batas(): void
     {
+        // Sejak 12 November 2026 operator tidak lagi membuat akun operator.
+        // Satu satunya pintu ketikannya kata sandinya sendiri di Pengaturan.
         $operator = $this->buatAkun(Peran::Operator, 'operator');
-        $akun = fn (array $isi) => [
-            'nama' => 'Operator Dua', 'peran' => 'operator', 'identitas' => 'operator2', 'kata_sandi' => 'rahasia123', ...$isi,
-        ];
-
-        foreach ([self::USERNAME_PENDEK, self::USERNAME_PANJANG] as $username) {
-            $this->actingAs($operator)->post('/operator/staf', $akun(['identitas' => $username]))
-                ->assertSessionHasErrors(['identitas' => BatasAkun::PESAN_USERNAME]);
-        }
 
         foreach ([self::SANDI_PENDEK, self::SANDI_PANJANG] as $sandi) {
-            $this->actingAs($operator)->post('/operator/staf', $akun(['kata_sandi' => $sandi]))
+            $this->actingAs($operator)->put('/operator/akun/kata-sandi', ['kata_sandi_lama' => 'rahasia123', 'kata_sandi' => $sandi])
                 ->assertSessionHasErrors(['kata_sandi' => BatasAkun::PESAN_KATA_SANDI]);
         }
 
-        $this->assertSame(1, Pengguna::count());
-
-        $this->actingAs($operator)->put('/operator/staf/'.$operator->id, [
-            'nama' => 'Pengguna Uji', 'identitas' => self::USERNAME_PANJANG, 'aktif' => true,
-        ])->assertSessionHasErrors(['identitas' => BatasAkun::PESAN_USERNAME]);
-
-        $this->actingAs($operator)->put('/operator/staf/'.$operator->id.'/kata-sandi', ['kata_sandi' => self::SANDI_PANJANG])
-            ->assertSessionHasErrors(['kata_sandi' => BatasAkun::PESAN_KATA_SANDI]);
+        $this->assertTrue(Hash::check('rahasia123', $operator->fresh()->kata_sandi));
     }
 
     public function test_superadmin_tidak_bisa_membuat_akun_operator_di_luar_batas(): void

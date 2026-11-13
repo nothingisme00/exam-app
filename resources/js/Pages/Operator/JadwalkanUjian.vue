@@ -1,6 +1,7 @@
 <script setup>
 import { Link, useForm } from '@inertiajs/vue3'
 import { computed } from 'vue'
+import Centang from '../../Komponen/Centang.vue'
 import Isian from '../../Komponen/Isian.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Utama from '../../Layouts/Utama.vue'
@@ -46,6 +47,23 @@ function alih(id) {
 
 function pilihSemua(nyala) {
     isian.siswa_id = nyala ? siswaPaket.value.map((satu) => satu.id) : []
+}
+
+// Centang per kelas sejak 13 November 2026, supaya satu kelas bisa dilepas
+// atau dicentang sekaligus tanpa mengetuk namanya satu per satu. Siswanya
+// sudah tersaring server menurut jurusan atau agama mapelnya.
+const kelasPaket = computed(() => (dipilih.value?.kelas ?? []).filter((kelas) => kelas.siswa.length))
+
+function kelasNyala(kelas) {
+    return kelas.siswa.some((siswa) => isian.siswa_id.includes(siswa.id))
+}
+
+function alihKelas(kelas, nyala) {
+    const id = kelas.siswa.map((siswa) => siswa.id)
+    const lain = isian.siswa_id.filter((satu) => ! id.includes(satu))
+    const sudah = new Set(dipilih.value.sudah_dijadwalkan)
+
+    isian.siswa_id = nyala ? [...lain, ...id.filter((satu) => ! sudah.has(satu))] : lain
 }
 
 const waktu = computed(() => {
@@ -195,6 +213,21 @@ function simpan() {
                 </div>
 
                 <p v-if="isian.errors.siswa_id" class="mt-1 text-base text-red-700">{{ isian.errors.siswa_id }}</p>
+
+                <div v-if="kelasPaket.length > 1" class="mt-3">
+                    <p class="label-kecil">Kelas</p>
+                    <div class="mt-1.5 flex flex-wrap gap-2">
+                        <Centang
+                            v-for="kelas in kelasPaket"
+                            :key="kelas.id"
+                            :model-value="kelasNyala(kelas)"
+                            @update:model-value="alihKelas(kelas, $event)"
+                        >
+                            {{ kelas.nama }}
+                            <span class="font-normal text-slate-600">· {{ kelas.siswa.length }}</span>
+                        </Centang>
+                    </div>
+                </div>
 
                 <Kosong v-if="siswaPaket.length === 0" judul="Kelas tujuannya belum ada siswanya" ikon="siswa">
                     Pilih paket lain, atau tempatkan pesertanya sendiri lewat halaman sesi.

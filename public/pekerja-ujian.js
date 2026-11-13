@@ -117,3 +117,44 @@ self.addEventListener('fetch', (peristiwa) => {
         )))
     }
 })
+
+// Notifikasi HP pengawas saat siswa keluar halaman, dikirim server lewat
+// App\Support\NotifikasiPengawas. Tetap sampai walaupun pengawas sedang
+// membuka aplikasi lain. Papan pantau yang terbuka ikut dikabari supaya
+// langsung menyegar dan berbunyi.
+self.addEventListener('push', (peristiwa) => {
+    let isi = {}
+
+    try {
+        isi = peristiwa.data?.json() ?? {}
+    } catch {
+        // Isi rusak tetap memunculkan notifikasi umum di bawah.
+    }
+
+    peristiwa.waitUntil(Promise.all([
+        self.registration.showNotification(isi.judul ?? 'Siswa keluar halaman', {
+            body: isi.isi ?? '',
+            // Tag berbeda tiap kabar supaya siswa kedua tidak menimpa yang
+            // pertama tanpa bunyi.
+            tag: 'keluar-' + (isi.sesi ?? '') + '-' + Date.now(),
+            requireInteraction: true,
+            vibrate: [400, 150, 400, 150, 400],
+            data: { alamat: isi.alamat ?? '/pengawas' },
+        }),
+        self.clients.matchAll({ type: 'window' }).then((jendela) => {
+            jendela.forEach((satu) => satu.postMessage({ jenis: 'keluar', sesi: isi.sesi }))
+        }),
+    ]))
+})
+
+self.addEventListener('notificationclick', (peristiwa) => {
+    peristiwa.notification.close()
+
+    const alamat = peristiwa.notification.data?.alamat ?? '/pengawas'
+
+    peristiwa.waitUntil(self.clients.matchAll({ type: 'window' }).then((jendela) => {
+        const terbuka = jendela.find((satu) => new URL(satu.url).pathname === alamat)
+
+        return terbuka ? terbuka.focus() : self.clients.openWindow(alamat)
+    }))
+})

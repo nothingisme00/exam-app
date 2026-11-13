@@ -7,6 +7,7 @@ use App\Http\Middleware\PesertaUjianAktif;
 use App\Models\Jawaban;
 use App\Models\PesertaUjian;
 use App\Support\KumpulkanPeserta;
+use App\Support\NotifikasiPengawas;
 use App\Support\PaketSoalUntukPerangkat;
 use App\Support\PenerimaJawaban;
 use App\Support\PengundiSoal;
@@ -14,6 +15,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+
+use function Illuminate\Support\defer;
 
 // Tiga alamat untuk mesin ujian. Seluruh pemeriksaan hak dan waktu sudah
 // dikerjakan middleware PesertaUjianAktif, jadi di sini tidak ada satupun
@@ -87,10 +90,23 @@ class UjianController extends Controller
 
         // Dipakai papan pantau pengawas untuk menandai perangkat yang sudah
         // lebih dari dua menit tidak terdengar kabarnya.
+        $keluar = $this->jumlahKeluar($request, $peserta);
+        $baruTerkunci = ! $peserta->terkunci && $keluar > $peserta->jumlah_keluar;
+
+        // Keluar halaman mengunci siswa sampai pengawas menekan Izinkan
+        // lanjut, keputusan pemilik produk 12 November 2026. Membukanya lewat
+        // izinkan masuk ulang di PengawasController.
         $peserta->forceFill([
             'terakhir_sinkron' => now(),
-            'jumlah_keluar' => $this->jumlahKeluar($request, $peserta),
+            'terkunci' => $peserta->terkunci || $baruTerkunci,
+            'jumlah_keluar' => $keluar,
         ])->save();
+
+        // HP pengawas dikabari sesudah balasan siswa terkirim, supaya HP siswa
+        // tidak ikut menunggu layanan push. Hanya saat baru terkunci.
+        if ($baruTerkunci) {
+            defer(fn () => NotifikasiPengawas::kirimKeluar($peserta));
+        }
 
         return response()->json([...$this->keadaan($peserta), 'diterima' => $diterima]);
     }

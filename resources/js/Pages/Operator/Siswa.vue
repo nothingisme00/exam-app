@@ -1,6 +1,7 @@
 <script setup>
 import { Link, router, useForm } from '@inertiajs/vue3'
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
+import Centang from '../../Komponen/Centang.vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Isian from '../../Komponen/Isian.vue'
 import Kosong from '../../Komponen/Kosong.vue'
@@ -13,13 +14,48 @@ const props = defineProps({
     kelasTerpilih: { type: Object, default: null },
     siswa: { type: Array, required: true },
     guru: { type: Array, required: true },
+    pilihanJurusan: { type: Array, required: true },
+    pilihanAgama: { type: Array, required: true },
 })
 
 const sunting = ref(null)
 const terbuka = ref(false)
 const kotakNama = ref(null)
 
-const isian = useForm({ nama: '', nomor_induk: '', kelas_id: null, nomor_absen: null })
+const isian = useForm({ nama: '', nomor_induk: '', kelas_id: null, nomor_absen: null, jurusan: '', agama: null })
+
+// Centang Jenjang, Jurusan, dan Agama sejak 13 November 2026. Halamannya tetap
+// satu kelas, keputusan pemilik produk: jenjang dan jurusan memendekkan
+// pilihan kelas, jurusan dan agama menyaring siswa kelas yang sedang dibuka.
+// Tidak ada yang dicentang berarti semua.
+const saring = ref({ jenjang: [], jurusan: [], agama: [] })
+
+const daftarJenjang = computed(() => [...new Map(props.kelas.map((satu) => [satu.tingkat, satu.jenjang])).entries()])
+
+function alihSaring(jenis, nilai, nyala) {
+    const lama = saring.value[jenis].filter((satu) => satu !== nilai)
+    saring.value[jenis] = nyala ? [...lama, nilai] : lama
+}
+
+const kelasTampil = computed(() => props.kelas.filter((satu) =>
+    (! saring.value.jenjang.length || saring.value.jenjang.includes(satu.tingkat))
+    && (! saring.value.jurusan.length || saring.value.jurusan.some((nama) => satu.jurusan_siswa.includes(nama) || satu.jurusan === nama))))
+
+const siswaTampil = computed(() => props.siswa.filter((satu) =>
+    (! saring.value.jurusan.length || saring.value.jurusan.includes(satu.jurusan))
+    && (! saring.value.agama.length || saring.value.agama.includes(satu.agama))))
+
+// Kelas yang sedang dibuka ikut tersaring, jadi halamannya pindah ke kelas
+// pertama yang masih tampil.
+watch(kelasTampil, (baru) => {
+    if (props.kelasTerpilih && baru.length && ! baru.some((satu) => satu.id === props.kelasTerpilih.id)) {
+        pindahKelas(baru[0].id)
+    }
+})
+
+function sebutSiswa(satu) {
+    return [satu.jurusan, satu.agama].filter(Boolean).join(' · ')
+}
 
 // Kelas tidak punya menu sendiri lagi sejak 4 Oktober 2026, karena kelas ikut
 // dibuat sendiri saat berkas siswa diimpor dan yang tersisa hanya pekerjaan
@@ -39,8 +75,9 @@ const absenBerikutnya = computed(() => {
     return dipakai.length ? Math.max(...dipakai) + 1 : 1
 })
 
+// preserveState supaya centang saringan tidak hilang tiap ganti kelas.
 function pindahKelas(id) {
-    router.get('/operator/siswa', { kelas: id }, { preserveScroll: true })
+    router.get('/operator/siswa', { kelas: id }, { preserveScroll: true, preserveState: true })
 }
 
 function tambah() {
@@ -51,6 +88,8 @@ function tambah() {
     isian.nomor_induk = ''
     isian.kelas_id = props.kelasTerpilih.id
     isian.nomor_absen = absenBerikutnya.value
+    isian.jurusan = ''
+    isian.agama = null
     terbuka.value = true
     nextTick(() => kotakNama.value?.focus())
 }
@@ -63,6 +102,8 @@ function ubah(satu) {
     isian.nomor_induk = satu.nomor_induk
     isian.kelas_id = props.kelasTerpilih.id
     isian.nomor_absen = satu.nomor_absen
+    isian.jurusan = satu.jurusan ?? ''
+    isian.agama = satu.agama
     terbuka.value = true
     nextTick(() => kotakNama.value?.focus())
 }
@@ -252,6 +293,50 @@ async function hapus(satu) {
 
         <template v-if="tahunAjaran && kelas.length">
             <div class="kartu">
+                <div class="mb-4 space-y-3">
+                    <fieldset v-if="daftarJenjang.length > 1">
+                        <legend class="label-kecil">Jenjang</legend>
+                        <div class="mt-1.5 flex flex-wrap gap-2">
+                            <Centang
+                                v-for="[tingkat, nama] in daftarJenjang"
+                                :key="tingkat"
+                                :model-value="saring.jenjang.includes(tingkat)"
+                                @update:model-value="alihSaring('jenjang', tingkat, $event)"
+                            >
+                                {{ nama }}
+                            </Centang>
+                        </div>
+                    </fieldset>
+
+                    <fieldset v-if="pilihanJurusan.length > 1">
+                        <legend class="label-kecil">Jurusan</legend>
+                        <div class="mt-1.5 flex flex-wrap gap-2">
+                            <Centang
+                                v-for="nama in pilihanJurusan"
+                                :key="nama"
+                                :model-value="saring.jurusan.includes(nama)"
+                                @update:model-value="alihSaring('jurusan', nama, $event)"
+                            >
+                                {{ nama }}
+                            </Centang>
+                        </div>
+                    </fieldset>
+
+                    <fieldset>
+                        <legend class="label-kecil">Agama</legend>
+                        <div class="mt-1.5 flex flex-wrap gap-2">
+                            <Centang
+                                v-for="nama in pilihanAgama"
+                                :key="nama"
+                                :model-value="saring.agama.includes(nama)"
+                                @update:model-value="alihSaring('agama', nama, $event)"
+                            >
+                                {{ nama }}
+                            </Centang>
+                        </div>
+                    </fieldset>
+                </div>
+
                 <!-- Mengurus kelas jarang dilakukan, jadi tautan kecil, bukan
                      tombol berbingkai yang menambah deretan di bawah. -->
                 <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
@@ -269,10 +354,11 @@ async function hapus(satu) {
                     :value="kelasTerpilih.id"
                     @change="pindahKelas($event.target.value)"
                 >
-                    <option v-for="satu in kelas" :key="satu.id" :value="satu.id">
+                    <option v-for="satu in kelasTampil" :key="satu.id" :value="satu.id">
                         {{ satu.nama }} · {{ satu.jumlah_siswa }} siswa
                     </option>
                 </select>
+                <p v-if="! kelasTampil.length" class="mt-2 text-base text-slate-600">Tidak ada kelas yang cocok.</p>
 
                 <div class="mt-4 flex flex-col gap-2 sm:flex-row">
                     <button type="button" class="tombol tombol-utama" @click="tambah">
@@ -349,6 +435,30 @@ async function hapus(satu) {
                             :class="{ 'isian-salah': salah }"
                         >
                     </Isian>
+
+                    <Isian v-slot="{ id, salah }" v-model="isian.jurusan" label="Jurusan" :kesalahan="isian.errors.jurusan">
+                        <input
+                            :id="id"
+                            v-model="isian.jurusan"
+                            type="text"
+                            maxlength="50"
+                            list="daftar-jurusan"
+                            :placeholder="kelasTerpilih.jurusan ?? 'Tidak wajib'"
+                            autocomplete="off"
+                            class="isian mt-2"
+                            :class="{ 'isian-salah': salah }"
+                        >
+                        <datalist id="daftar-jurusan">
+                            <option v-for="nama in pilihanJurusan" :key="nama" :value="nama" />
+                        </datalist>
+                    </Isian>
+
+                    <Isian v-slot="{ id, salah }" v-model="isian.agama" label="Agama" :kesalahan="isian.errors.agama">
+                        <select :id="id" v-model="isian.agama" class="isian mt-2" :class="{ 'isian-salah': salah }">
+                            <option :value="null">Belum diisi</option>
+                            <option v-for="nama in pilihanAgama" :key="nama" :value="nama">{{ nama }}</option>
+                        </select>
+                    </Isian>
                 </div>
 
                 <div class="flex flex-col gap-2 sm:flex-row">
@@ -370,8 +480,15 @@ async function hapus(satu) {
 
             <Kosong v-if="siswa.length === 0" class="mt-4" :judul="kelasTerpilih.nama + ' masih kosong'" ikon="siswa" />
 
+            <p v-else-if="siswaTampil.length === 0" class="kartu mt-4 text-base text-slate-600">
+                Tidak ada siswa {{ kelasTerpilih.nama }} yang cocok.
+            </p>
+
             <ul v-else class="daftar mt-4">
-                <li v-for="satu in siswa" :key="satu.id" class="flex items-center gap-3 p-4">
+                <li v-if="siswaTampil.length !== siswa.length" class="px-4 py-2 text-sm text-slate-600">
+                    {{ siswaTampil.length }} dari {{ siswa.length }} siswa
+                </li>
+                <li v-for="satu in siswaTampil" :key="satu.id" class="flex items-center gap-3 p-4">
                     <div class="flex min-w-0 grow items-start gap-3">
                         <span
                             class="mt-0.5 w-8 shrink-0 text-base font-semibold tabular-nums text-slate-600"
@@ -383,6 +500,8 @@ async function hapus(satu) {
                             <p class="meta">
                                 <span>Username {{ satu.identitas }}</span>
                                 <span v-if="satu.nomor_induk">NISN {{ satu.nomor_induk }}</span>
+                                <span v-if="sebutSiswa(satu)">{{ sebutSiswa(satu) }}</span>
+                                <span v-if="! satu.agama" class="text-amber-800">Agama belum diisi</span>
                             </p>
                         </div>
                     </div>

@@ -56,3 +56,8 @@ MAIL_MAILER=log
 # Dijaga dua kali. Devtools Inertia merekam isi setiap halaman dan hanya
 # boleh hidup di laptop.
 INERTIA_DEVTOOLS_ENABLED=false
+
+# Notifikasi HP pengawas saat siswa keluar halaman.
+# Isi dari php artisan ujian:buat-kunci-notifikasi.
+NOTIFIKASI_KUNCI_PUBLIK=
+NOTIFIKASI_KUNCI_RAHASIA=

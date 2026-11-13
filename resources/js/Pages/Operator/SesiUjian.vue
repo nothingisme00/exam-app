@@ -40,6 +40,8 @@ const isian = useForm({
 const LENCANA = {
     terjadwal: { warna: 'netral', kata: 'Terjadwal' },
     berjalan: { warna: 'hijau', kata: 'Sedang berjalan' },
+    // Jeda sejam sesudah jam selesai sebelum ruang ditutup sendiri.
+    waktu_habis: { warna: 'kuning', kata: 'Waktu habis' },
     ditutup: { warna: 'biru', kata: 'Ditutup' },
 }
 
@@ -114,7 +116,7 @@ function simpan() {
                                     <span class="whitespace-nowrap">{{ jadwal.jam }}</span>
                                     · {{ jadwal.ruangan }}
                                 </p>
-                                <Lencana :warna="LENCANA[jadwal.status].warna">{{ LENCANA[jadwal.status].kata }}</Lencana>
+                                <Lencana :warna="LENCANA[jadwal.waktu_habis ? 'waktu_habis' : jadwal.status].warna">{{ LENCANA[jadwal.waktu_habis ? 'waktu_habis' : jadwal.status].kata }}</Lencana>
                             </div>
                             <p class="mt-1 text-base">
                                 {{ jadwal.mapel.length ? jadwal.mapel.join(', ') : 'Belum ada siswa' }}

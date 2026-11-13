@@ -7,7 +7,7 @@ import KartuPopup from '../../Komponen/KartuPopup.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
-import { kelompokkanMapel } from '../../mapel.js'
+import { jumlahCocok, kelompokkanMapel, sasaranMapel } from '../../mapel.js'
 
 // Menu Nilai, PRD bagian 7.11. Wali kelas melihat rapor kelasnya di atas,
 // lalu semua guru melihat buku nilai yang dia pegang. Satu buku untuk satu
@@ -26,12 +26,13 @@ const terbuka = ref(false)
 const isian = useForm({ mapel_id: null, kelas_id: null })
 
 const kelompokMapel = computed(() => kelompokkanMapel(props.mapel))
-const jurusanMapel = computed(() => props.mapel.find((satu) => satu.id === isian.mapel_id)?.jurusan ?? null)
+const mapelTerpilih = computed(() => props.mapel.find((satu) => satu.id === isian.mapel_id) ?? null)
 
-// Mapel jurusan hanya untuk kelas jurusannya. Kelas yang bukunya sudah
-// dipegang guru lain tetap tampil tetapi mati, dengan nama pemegangnya.
+// Mapel jurusan dan agama hanya untuk kelas yang punya siswanya, dibaca dari
+// siswa sejak 13 November 2026. Kelas yang bukunya sudah dipegang guru lain
+// tetap tampil tetapi mati, dengan nama pemegangnya.
 const pilihanKelas = computed(() => props.kelas
-    .filter((satu) => jurusanMapel.value === null || satu.jurusan === jurusanMapel.value)
+    .filter((satu) => ! sasaranMapel(mapelTerpilih.value) || jumlahCocok(satu.ringkas, mapelTerpilih.value) > 0)
     .map((satu) => ({
         ...satu,
         pemegang: props.dipegang.find((buku) => buku.mapel_id === isian.mapel_id && buku.kelas_id === satu.id)?.guru ?? null,

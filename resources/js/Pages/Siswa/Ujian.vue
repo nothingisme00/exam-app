@@ -1,8 +1,9 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
+import * as layarPenuh from '../../ujian/layarPenuh.js'
 import { buatMesin } from '../../ujian/mesin.js'
-import { bentukWaktu, PESAN_WAKTU_HABIS, pesanTertinggal, terjemahkan } from '../../ujian/pesan.js'
+import { bentukWaktu, LANGKAH_TERKUNCI, PESAN_PERLU_TOKEN, PESAN_TERKUNCI, PESAN_WAKTU_HABIS, pesanTertinggal, terjemahkan } from '../../ujian/pesan.js'
 
 // Jam berganti kuning sekali di lima menit terakhir, bukan merah, karena
 // merah tidak pernah muncul di layar siswa. PRD 11.3.
@@ -148,11 +149,92 @@ function detik() {
     }
 }
 
-// PRD 12: halaman ujian yang ditinggalkan, misalnya pindah ke aplikasi lain,
-// dicatat untuk pengawas. Tidak ada akibat apapun di layar ini.
+// Halaman ujian yang ditinggalkan, misalnya pindah ke aplikasi lain atau lepas
+// dari layar penuh, dicatat untuk pengawas dan mengunci layar soal sampai
+// pengawas mengizinkan. Pindah aplikasi bisa memicu keduanya sekaligus, jadi
+// kejadian kedua dalam 2 detik diabaikan.
+let keluarTerakhir = -Infinity
+
+const terkunci = computed(() => isi.value.sesi?.terkunci === true)
+
+// Layar yang mati sendiri ikut mengunci, jadi layarnya ditahan tetap menyala
+// selama soal tampil. Hanya ada di https dan Chrome yang cukup baru, dan
+// browser melepasnya sendiri setiap halaman tersembunyi.
+let penahanLayar = null
+
+async function tahanLayar() {
+    if (! navigator.wakeLock || document.visibilityState !== 'visible') {
+        return
+    }
+
+    try {
+        penahanLayar = await navigator.wakeLock.request('screen')
+    } catch {
+        // Ditolak, misalnya baterai hemat daya. Ujian tetap jalan.
+    }
+}
+
+function catatKeluar() {
+    if (isi.value.selesai || waktuHabis.value || performance.now() - keluarTerakhir < 2000) {
+        return
+    }
+
+    keluarTerakhir = performance.now()
+    mesin.catatKeluar().catch(() => {})
+}
+
 function saatTersembunyi() {
     if (document.visibilityState === 'hidden') {
-        mesin.catatKeluar().catch(() => {})
+        catatKeluar()
+    } else {
+        tahanLayar()
+    }
+}
+
+// Layar penuh diminta lewat ketukan di halaman ini, bukan tombol Mulai ujian
+// di beranda, karena layar penuh lepas setiap halaman berganti. Kalau browser
+// menolak, kartunya tidak muncul lagi supaya siswa tidak terjebak.
+const layarPenuhAda = layarPenuh.didukung()
+const sedangPenuh = ref(layarPenuh.sedangPenuh())
+const pernahPenuh = ref(false)
+const layarPenuhDitolak = ref(false)
+const perluLayarPenuh = computed(() => layarPenuhAda && ! sedangPenuh.value && ! layarPenuhDitolak.value)
+
+let lepasLayarPenuh = null
+
+// Pengawas sudah mengizinkan tetapi HP tidak bisa masuk sendiri, karena token
+// ruangnya tidak diingat atau sudah berganti. Siswa mengetiknya dari papan
+// tulis, sama dengan saat mulai.
+const tokenLanjut = ref('')
+const catatanToken = ref('')
+const sedangLanjut = ref(false)
+
+async function lanjutDenganToken() {
+    sedangLanjut.value = true
+    catatanToken.value = ''
+
+    const hasil = await mesin.bukaDenganToken(tokenLanjut.value).catch(() => ({ berhasil: false, kode: null }))
+
+    sedangLanjut.value = false
+
+    if (! hasil.berhasil) {
+        catatanToken.value = terjemahkan(hasil.kode)
+    }
+}
+
+async function mintaLayarPenuh() {
+    if (! await layarPenuh.minta()) {
+        layarPenuhDitolak.value = true
+    }
+}
+
+function saatLayarPenuhBerubah(penuh) {
+    sedangPenuh.value = penuh
+
+    if (penuh) {
+        pernahPenuh.value = true
+    } else if (document.visibilityState === 'visible') {
+        catatKeluar()
     }
 }
 
@@ -183,6 +265,8 @@ onMounted(async () => {
     history.replaceState({ nomor: 0 }, '')
     window.addEventListener('popstate', tanganiKembali)
     document.addEventListener('visibilitychange', saatTersembunyi)
+    lepasLayarPenuh = layarPenuhAda ? layarPenuh.dengarkan(saatLayarPenuhBerubah) : null
+    tahanLayar()
 })
 
 onUnmounted(() => {
@@ -190,6 +274,8 @@ onUnmounted(() => {
     mesin.matikan()
     window.removeEventListener('popstate', tanganiKembali)
     document.removeEventListener('visibilitychange', saatTersembunyi)
+    lepasLayarPenuh?.()
+    penahanLayar?.release().catch(() => {})
 })
 </script>
 
@@ -226,6 +312,90 @@ onUnmounted(() => {
         <div v-else-if="siap && waktuHabis" class="mx-auto max-w-lg px-4 py-16 text-center">
             <h1 class="text-2xl font-semibold">Waktu habis</h1>
             <p class="mt-2 text-base text-slate-600">{{ PESAN_WAKTU_HABIS }}</p>
+        </div>
+
+        <!-- Terbuka sendiri sesudah pengawas menekan Izinkan lanjut, jadi
+             tidak ada tombol. Soal dan tanda air tidak digambar. -->
+        <!-- Tanpa merah dan tanpa gerak, karena layar ujian dijaga tenang.
+             Nama dan kelas besar supaya pengawas yang mendekat langsung tahu
+             siapa yang dicarinya di papan pantau. -->
+        <div v-else-if="siap && terkunci" class="mx-auto flex min-h-screen max-w-lg flex-col px-4 py-6">
+            <div class="flex items-center justify-between gap-3">
+                <p class="text-base font-semibold text-slate-600">Soal dikunci</p>
+                <p
+                    class="rounded-md px-2 py-0.5 font-mono text-lg font-semibold tabular-nums"
+                    :class="waktuMenipis ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-900'"
+                >
+                    {{ bentukWaktu(sisa) }}
+                </p>
+            </div>
+
+            <div class="mt-10 text-center">
+                <span class="mx-auto flex size-20 items-center justify-center rounded-full bg-merek-50">
+                    <Ikon nama="gembok" kelas="h-10 w-10 text-merek-700" />
+                </span>
+                <h1 class="mt-5 text-2xl font-semibold">Panggil pengawas</h1>
+                <p class="mt-2 text-base text-slate-600">{{ PESAN_TERKUNCI }}</p>
+            </div>
+
+            <div class="mt-6 rounded-xl bg-merek-700 px-4 py-3 text-center text-white">
+                <p class="text-lg font-semibold">{{ nama }}</p>
+                <p v-if="kelas" class="text-base text-merek-100">{{ kelas }}</p>
+            </div>
+
+            <form v-if="isi.perluToken" class="kartu mt-4" @submit.prevent="lanjutDenganToken">
+                <label for="token-lanjut" class="block text-base">{{ PESAN_PERLU_TOKEN }}</label>
+                <input
+                    id="token-lanjut"
+                    v-model="tokenLanjut"
+                    type="text"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    maxlength="6"
+                    class="isian mt-3 text-center text-2xl font-semibold tracking-[0.3em] tabular-nums"
+                    @input="tokenLanjut = tokenLanjut.replace(/\D/g, '')"
+                >
+                <p v-if="catatanToken" class="mt-2 text-base text-amber-900">{{ catatanToken }}</p>
+                <button type="submit" class="tombol tombol-utama mt-3 w-full" :disabled="tokenLanjut.length !== 6 || sedangLanjut">
+                    Lanjutkan
+                </button>
+            </form>
+
+            <ol v-else class="kartu mt-4 space-y-4">
+                <li v-for="(langkah, urut) in LANGKAH_TERKUNCI" :key="urut" class="flex items-start gap-3">
+                    <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-merek-50 text-sm font-semibold text-merek-800">
+                        {{ urut + 1 }}
+                    </span>
+                    <span class="pt-0.5 text-base">{{ langkah }}</span>
+                </li>
+            </ol>
+
+            <p class="mt-auto flex items-center justify-center gap-2 pt-6 text-base text-slate-600">
+                <span
+                    class="block h-3 w-3 shrink-0 rounded-full"
+                    :class="isi.tertunda === 0 ? 'bg-emerald-600' : 'bg-amber-500'"
+                    aria-hidden="true"
+                ></span>
+                {{ jumlah - belumTerjawab }} dari {{ jumlah }} soal terjawab ·
+                {{ isi.tertunda === 0 ? 'Tersimpan' : 'Sedang dikirim' }}
+            </p>
+        </div>
+
+        <!-- Soal dan tanda air tidak digambar selama kartu ini tampil. -->
+        <div v-else-if="siap && perluLayarPenuh" class="mx-auto max-w-lg px-4 py-16 text-center">
+            <p
+                class="inline-block rounded-md px-2 py-0.5 font-mono text-lg font-semibold tabular-nums"
+                :class="waktuMenipis ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-900'"
+            >
+                {{ bentukWaktu(sisa) }}
+            </p>
+            <h1 class="mt-4 text-2xl font-semibold">
+                {{ pernahPenuh ? 'Layar penuh terlepas' : 'Ujian dikerjakan di layar penuh' }}
+            </h1>
+            <p class="mt-2 text-base text-slate-600">Jawaban Anda tetap tersimpan.</p>
+            <button type="button" class="tombol tombol-utama mt-6 w-full" @click="mintaLayarPenuh">
+                {{ pernahPenuh ? 'Kembali ke layar penuh' : 'Mulai mengerjakan' }}
+            </button>
         </div>
 
         <template v-else-if="siap">

@@ -112,6 +112,9 @@ const BENTUK = {
 
     centang: ['M5 12.5l4.5 4.5L19 7.5'],
 
+    // Layar soal siswa yang terkunci sesudah keluar halaman.
+    gembok: ['M5.5 11h13v9.5h-13z', 'M8.5 11V8a3.5 3.5 0 0 1 7 0v3', 'M12 14.5v2.5'],
+
     panah: ['M9 5.5l6.5 6.5L9 18.5'],
 
     kembali: ['M15 5.5L8.5 12l6.5 6.5'],

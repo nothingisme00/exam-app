@@ -72,6 +72,39 @@ class MapelKelasTest extends TestCase
         );
     }
 
+    // Keputusan pemilik produk 13 November 2026: operator menandai mapel agama
+    // seperti mapel jurusan. Satu mapel paling banyak satu sasaran.
+    public function test_mapel_agama_dan_tidak_boleh_dua_sasaran(): void
+    {
+        $admin = $this->buatAkun(Peran::Operator, 'admin');
+        $siswa = $this->buatAkun(Peran::Siswa, 'siti');
+        $siswa->update(['jurusan' => 'DKV']);
+
+        $this->actingAs($admin)
+            ->post('/operator/mapel', ['kode' => 'PAK', 'nama' => 'Agama Kristen', 'agama' => 'Kristen'])
+            ->assertSessionHas('berhasil');
+        $this->assertDatabaseHas('mapel', ['kode' => 'PAK', 'agama' => 'Kristen', 'jurusan' => null]);
+
+        // Jurusan yang hanya tertulis di siswa, bukan di kelas, tetap bisa dipilih.
+        $this->actingAs($admin)
+            ->post('/operator/mapel', ['kode' => 'DG', 'nama' => 'Desain Grafis', 'jurusan' => 'DKV'])
+            ->assertSessionHas('berhasil');
+
+        $this->actingAs($admin)
+            ->post('/operator/mapel', ['kode' => 'X1', 'nama' => 'Campur', 'jurusan' => 'DKV', 'agama' => 'Islam'])
+            ->assertSessionHasErrors('agama');
+        $this->actingAs($admin)
+            ->post('/operator/mapel', ['kode' => 'X2', 'nama' => 'Lain', 'agama' => 'Kepercayaan'])
+            ->assertSessionHasErrors('agama');
+
+        $this->actingAs($admin)->get('/operator/mapel')->assertInertia(
+            fn ($halaman) => $halaman
+                ->where('pilihanJurusan', ['DKV'])
+                ->where('pilihanAgama', ['Islam', 'Kristen', 'Katolik', 'Hindu', 'Buddha', 'Khonghucu'])
+                ->where('daftar.0.agama', 'Kristen')
+        );
+    }
+
     public function test_jurusan_yang_tidak_ada_di_kelas_sekolah_ini_ditolak(): void
     {
         $admin = $this->buatAkun(Peran::Operator, 'admin');

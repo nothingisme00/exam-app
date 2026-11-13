@@ -216,15 +216,48 @@ class BukuNilaiTest extends TestCase
         $this->assertSame(1, $buku->kolom()->count());
     }
 
-    public function test_mapel_jurusan_hanya_untuk_kelas_jurusannya(): void
+    // Sejak 13 November 2026 jurusan dibaca dari siswa, karena satu kelas
+    // boleh berisi beberapa jurusan.
+    public function test_mapel_jurusan_hanya_untuk_kelas_yang_punya_siswa_jurusannya(): void
     {
         $dkv = Mapel::create(['sekolah_id' => $this->guru->sekolah_id, 'kode' => 'DG', 'nama' => 'Desain Grafis', 'jurusan' => 'DKV']);
+        $this->siswa->update(['jurusan' => 'TLM']);
 
         $this->actingAs($this->guru)
             ->post('/guru/nilai', ['mapel_id' => $dkv->id, 'kelas_id' => $this->kelas->id])
-            ->assertSessionHasErrors('kelas_id');
+            ->assertSessionHasErrors(['kelas_id' => 'XII DKV 1 tidak punya siswa DKV.']);
 
         $this->assertSame(0, BukuNilai::count());
+
+        $this->siswa->update(['jurusan' => 'DKV']);
+        $this->actingAs($this->guru)
+            ->post('/guru/nilai', ['mapel_id' => $dkv->id, 'kelas_id' => $this->kelas->id])
+            ->assertSessionHasNoErrors();
+    }
+
+    // Buku Agama Kristen di kelas campuran hanya berisi siswa Kristen, dan
+    // nilai siswa lain ditolak diam diam seperti siswa kelas lain.
+    public function test_buku_mapel_agama_hanya_berisi_siswa_agamanya(): void
+    {
+        $this->siswa->update(['agama' => 'Kristen']);
+        $ahmad = Pengguna::create([
+            'sekolah_id' => $this->guru->sekolah_id, 'peran' => Peran::Siswa, 'nama' => 'Ahmad Fauzi',
+            'identitas' => 'ahmd23456', 'kata_sandi' => 'rahasia123', 'agama' => 'Islam',
+        ]);
+        $this->kelas->siswa()->attach($ahmad->id);
+        $this->mapel->update(['agama' => 'Kristen']);
+
+        $buku = $this->ambil();
+
+        $this->assertSame([$this->siswa->id], NilaiRapor::baris($buku)->pluck('siswa_id')->all());
+
+        $kolom = (string) $buku->kolom->first()->id;
+        $this->actingAs($this->guru)->post('/guru/nilai/'.$buku->id.'/isi', ['perubahan' => [
+            ['siswa_id' => $ahmad->id, 'kolom' => $kolom, 'nilai' => 80],
+            ['siswa_id' => $this->siswa->id, 'kolom' => $kolom, 'nilai' => 70],
+        ]])->assertRedirect();
+
+        $this->assertSame([$this->siswa->id], DB::table('nilai_harian')->pluck('siswa_id')->all());
     }
 
     // Nilai dari aplikasi ujian, siapapun pembuat paketnya. Siswa yang ikut

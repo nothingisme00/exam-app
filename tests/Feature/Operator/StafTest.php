@@ -11,7 +11,7 @@ use Tests\Concerns\MembuatAkun;
 use Tests\TestCase;
 
 // Akun guru dibuat dengan username dan kata sandi dari sistem, lalu terbaca
-// di tabel akun guru. Akun operator tetap diketik operator.
+// di tabel akun guru. Akun operator diurus superadmin, bukan di sini.
 class StafTest extends TestCase
 {
     use MembuatAkun;
@@ -43,7 +43,9 @@ class StafTest extends TestCase
         $this->assertTrue(Hash::check($guru->kata_sandi_kartu, $guru->kata_sandi));
     }
 
-    public function test_operator_baru_tetap_mengetik_username_dan_kata_sandi(): void
+    // PRD bagian 3: operator hanya mengurus akun guru, akun operator milik
+    // superadmin. Kiriman lama yang masih membawa peran operator tetap jadi guru.
+    public function test_tambah_akun_selalu_membuat_guru(): void
     {
         $this->actingAs($this->operator)->post('/operator/staf', [
             'nama' => 'Operator Dua',
@@ -52,14 +54,10 @@ class StafTest extends TestCase
             'kata_sandi' => 'rahasia123',
         ])->assertRedirect('/operator/staf');
 
-        $baru = Pengguna::where('identitas', 'operator2')->sole();
+        $baru = Pengguna::where('nama', 'Operator Dua')->sole();
 
-        $this->assertTrue(Hash::check('rahasia123', $baru->kata_sandi));
-        $this->assertNull($baru->kata_sandi_kartu);
-
-        $this->actingAs($this->operator)->post('/operator/staf', [
-            'nama' => 'Operator Tiga', 'peran' => 'operator', 'identitas' => 'operator3', 'kata_sandi' => 'pendek',
-        ])->assertSessionHasErrors('kata_sandi');
+        $this->assertSame(Peran::Guru, $baru->peran);
+        $this->assertNotSame('operator2', $baru->identitas);
     }
 
     // Urutan kolomnya Nomor, Nama, Username, Kata sandi. Tidak ada kolom NIP
@@ -72,6 +70,9 @@ class StafTest extends TestCase
 
         $this->actingAs($this->operator)->get('/operator/staf/akun-guru')
             ->assertOk()
+            // Berkop resmi seperti daftar nilai, permintaan pemilik produk
+            // 12 November 2026, tanpa tanda tangan.
+            ->assertSeeInOrder(['DAFTAR AKUN GURU', 'Alamat masuk', 'Jumlah guru', 'Tanggal cetak'])
             ->assertSeeInOrder(['Nomor', 'Nama', 'Username', 'Kata sandi'])
             ->assertSeeInOrder(['Budi Santoso', 'hkrt48217', 'sandibudi', 'Sari Honorer', 'pqmn23456', 'Tidak tersimpan'])
             ->assertDontSee('NIP')
@@ -115,37 +116,30 @@ class StafTest extends TestCase
         $this->assertSame('hkrt48217', $guru->fresh()->identitas);
     }
 
-    public function test_operator_tidak_bisa_mematikan_akunnya_sendiri(): void
-    {
-        $this->actingAs($this->operator)->get("/operator/staf/{$this->operator->id}")->assertInertia(
-            fn (AssertableInertia $halaman) => $halaman->where('sendiri', true)
-        );
-
-        $this->actingAs($this->operator)->put("/operator/staf/{$this->operator->id}", [
-            'nama' => 'Operator Baru',
-            'identitas' => 'operator',
-            'aktif' => false,
-        ])->assertSessionHas('berhasil');
-
-        $this->assertTrue($this->operator->fresh()->aktif);
-        $this->assertSame('Operator Baru', $this->operator->fresh()->nama);
-    }
-
-    public function test_operator_tetap_bisa_mematikan_akun_operator_lain(): void
+    // Dulu operator bisa mematikan dan mereset kata sandi operator lain dari
+    // halaman ini. Akun operator sekarang hanya lewat superadmin, termasuk
+    // akunnya sendiri. Kata sandinya sendiri diganti di Pengaturan.
+    public function test_akun_operator_tidak_terbuka_di_halaman_guru(): void
     {
         $lain = $this->buatAkun(Peran::Operator, 'oplain');
+        $this->guru('Budi Santoso', 'hkrt48217', 'sandibudi');
 
-        $this->actingAs($this->operator)->get("/operator/staf/{$lain->id}")->assertInertia(
-            fn (AssertableInertia $halaman) => $halaman->where('sendiri', false)
+        $this->actingAs($this->operator)->get('/operator/staf')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->has('daftar', 1)
+                ->where('daftar.0.nama', 'Budi Santoso')
         );
 
-        $this->actingAs($this->operator)->put("/operator/staf/{$lain->id}", [
-            'nama' => $lain->nama,
-            'identitas' => 'oplain',
-            'aktif' => false,
-        ])->assertSessionHas('berhasil');
+        foreach ([$lain, $this->operator] as $akun) {
+            $this->actingAs($this->operator)->get("/operator/staf/{$akun->id}")->assertNotFound();
+            $this->actingAs($this->operator)->put("/operator/staf/{$akun->id}", ['nama' => 'Ganti', 'aktif' => false])
+                ->assertNotFound();
+            $this->actingAs($this->operator)->put("/operator/staf/{$akun->id}/kata-sandi", ['kata_sandi' => 'sandibaru123'])
+                ->assertNotFound();
+        }
 
-        $this->assertFalse($lain->fresh()->aktif);
+        $this->assertSame('Pengguna Uji', $lain->fresh()->nama);
+        $this->assertTrue(Hash::check('rahasia123', $lain->fresh()->kata_sandi));
     }
 
     public function test_daftar_akun_menghitung_paket_buatan_guru(): void

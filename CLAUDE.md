@@ -490,8 +490,20 @@ permintaan pemilik produk supaya beranda hanya berisi urusan soal. Isinya
 dari atas:
 
 1. Pil tenggat setoran di judul, merah kalau sudah lewat.
-2. Pita kuning kalau data induk belum lengkap, satu baris saja. Tombol Atur
-   data induk menuju halaman kekurangan **pertama** lewat prop
+2. **Alur kerja** sejak 12 November 2026, atas permintaan pemilik produk yang
+   ingin alur pengerjaan operator terbaca ringkas. Ini sengaja mengembalikan
+   sebagian tahapan berurutan yang diganti 27 September. Sudah ditanyakan dan
+   pemilik produk tetap memilihnya, dengan bentuk daftar bernomor berstatus di
+   paling atas. Enam langkah: Data induk, Ketentuan soal, Periksa paket,
+   Jadwal ujian, Hari ujian, Nilai dan rapor. Tiap langkah satu kalimat
+   pendek dan tombol Buka. Disusun `BerandaOperator::alur` dari paket dan
+   periode yang sudah dimuat, ditambah satu query jadwal. Yang gampang rusak:
+   langkah pertama yang `selesai` false tersorot dengan tombol utama, Nilai dan
+   rapor tidak pernah bercentang (`selesai` null), dan hijau hanya untuk
+   centang selesai. **Pita kuning data induk sudah dilebur ke langkah 1**,
+   jadi kalimat dan tombolnya kini di sana. Jangan menambah kalimat penjelasan
+   di tiap langkah.
+   Tombol langkah 1 menuju halaman kekurangan **pertama** lewat prop
    `alamatDataInduk` dari `BerandaOperator::kurangDataInduk`: Pengaturan
    untuk tahun ajaran, Mata pelajaran, Siswa untuk kelas dan siswa, Guru.
    Sampai 12 November 2026 tombolnya selalu ke Pengaturan, dan pemilik produk
@@ -1146,7 +1158,7 @@ slot menulis `placeholder` langsung di elemennya.
 Yang **tetap** ditulis sebagai kalimat: pesan salah, akibat yang tidak bisa
 dibatalkan (hitung ulang nilai, buka kembali), keadaan (isi disegel, jawaban
 mentah sudah dibuang), siapa yang harus bertindak (Operator belum memasukkan
-...), aturan berkas Excel (Isi mulai baris 9), dan perintah untuk pengawas di
+...), aturan berkas Excel (Isi mulai baris 2), dan perintah untuk pengawas di
 hari ujian. Layar siswa tidak ikut aturan ini. Layar superadmin ikut sejak
 13 Oktober 2026, atas permintaan pemilik produk.
 
@@ -1687,12 +1699,10 @@ Hal lain yang gampang rusak:
 
 1. ~~Hak guru tidak dibatasi tahun ajaran.~~ Tertutup 3 Oktober 2026, karena
    hak guru sekarang hanya atas paket buatannya sendiri.
-2. Operator bisa mereset kata sandi operator lain di sekolah yang sama, dan
-   mematikan akunnya. Akunnya sendiri tidak lagi sejak 13 Oktober 2026:
-   sakelar Akun masih aktif tidak digambar di rinci akun sendiri (prop
-   `sendiri`), dan `StafController::update` membuang `aktif` lewat
-   `excludeIf`. Menyalakan dan mematikan operator lewat superadmin. Tesnya
-   di `StafTest`.
+2. ~~Operator bisa mereset kata sandi operator lain di sekolah yang sama, dan
+   mematikan akunnya.~~ Tertutup 12 November 2026: menu Guru hanya berisi
+   guru, dan akun operator hanya lewat superadmin. Lihat bagian menu Guru
+   hanya guru di akhir berkas.
 3. Halaman `/masuk` menampilkan daftar semua sekolah pelanggan.
 4. ~~Superadmin belum memakai verifikasi dua langkah.~~ Tertutup 13 Oktober
    2026, lihat bagian kode dari HP di akhir berkas.
@@ -1744,6 +1754,10 @@ supaya berkas yang sama aman diunggah ulang. Dua guru bernama sama persis
 jadi satu akun, dan layar periksa menandainya sebelum disimpan. Kata sandi guru sekarang disimpan terkunci di `kata_sandi_kartu`
 seperti siswa, supaya tabel `/operator/staf/akun-guru` (`akun-guru.blade.php`)
 bisa dibuka kapan saja dan disimpan sebagai PDF lewat jendela cetak.
+Sejak 12 November 2026 lembarnya berkop resmi kembar dengan
+`laporan-nilai.blade.php` (logo, Arial, tahun pelajaran, kotak keterangan
+berderet titik dua, kepala kolom biru muda), atas permintaan pemilik produk.
+Tanda tangan dan kolom Tanda terima ditawarkan dan tidak dipilih.
 **Ini keputusan sadar pemilik produk** walaupun siapapun yang memegang tabel
 itu bisa masuk sebagai guru dan membaca soalnya. Jangan dianggap kelalaian
 dan jangan dibalik tanpa bertanya. Akun operator tetap tidak disimpan apa
@@ -2130,7 +2144,7 @@ ketiga perbaikan di bawah. PRD 7.6.1 dan 7.7 sudah diperbarui. Tidak ada
 migrasi.
 
 **Sesi yang lupa ditutup ditutup sendiri** lewat `ujian:tutup-sesi-lewat`, tiap
-jam. Satu pintunya `App\Support\TutupSesi`, dipakai juga tombol Tutup sesi di
+menit sejak 13 November 2026 (dulu tiap jam, lihat bagian akhir berkas). Satu pintunya `App\Support\TutupSesi`, dipakai juga tombol Tutup sesi di
 `Pengawas\SesiController::tutup`. Hal yang gampang rusak:
 
 1. **Jedanya sejam sesudah `WewenangPengawas::akhirTugas`,** bukan sesudah
@@ -2142,7 +2156,7 @@ jam. Satu pintunya `App\Support\TutupSesi`, dipakai juga tombol Tutup sesi di
    ujiannya tidak terjadi di ruang itu, dan itu urusan operator.
 3. **Perintahnya menyaring `jadwal_selesai` di database dulu,** baru membaca
    akhir tugas tiap sesi. Akhir tugas tidak pernah lebih awal dari jam sesi,
-   jadi tiap jam yang dibaca utuh hanya sesi yang memang sudah lewat.
+   jadi tiap menit yang dibaca utuh hanya sesi yang memang sudah lewat.
 
 **Tombol Papan pantau di rinci sesi operator,** `Operator/SesiRinci.vue`.
 Beranda Papan pantau hanya berisi ujian hari ini, jadi tanpa tombol ini siswa
@@ -3400,8 +3414,9 @@ Hal yang gampang rusak:
    kata sandi buatan `KataSandiKartu` tetap masuk batas.
 2. **Pintunya enam,** semuanya memakai `BatasAkun::username()`,
    `kataSandi()`, dan `pesan()`: `LoginController::store`,
-   `Guru\AkunController::kataSandi`, `Operator\StafController` (buat, ubah,
-   kata sandi baru), `Superadmin\SekolahController` (sekolah baru, operator
+   `Guru\AkunController::kataSandi`, `Operator\AkunController::kataSandi`
+   (sejak 12 November 2026, menggantikan pintu operator di
+   `Operator\StafController`), `Superadmin\SekolahController` (sekolah baru, operator
    baru, kata sandi operator), dan perintah `ujian:buat-superadmin`. Pintu
    baru yang menerima username atau kata sandi ketikan wajib ikut, dan
    ditambahkan ke `BatasAkunTest`.
@@ -3689,7 +3704,10 @@ pertanyaan berbentuk contoh:
    kelas jurusan lain memudar ditawarkan dan tidak dipilih.
 
 PRD 7.1 dan 7.3 sudah diperbarui. Migrasinya
-`2026_10_13_000100_tambah_jurusan_ke_mapel`. Hal yang gampang rusak:
+`2026_10_13_000100_tambah_jurusan_ke_mapel`. **Sejak 13 November 2026
+jurusan dicocokkan ke siswa, bukan ke kelas,** jadi butir 2 dan 3 di bawah
+sudah tidak berlaku, lihat bagian jurusan dan agama per siswa di akhir berkas.
+Hal yang gampang rusak:
 
 1. **Satu kolom `mapel.jurusan`, kosong berarti Umum.** Tidak ada kolom
    kategori. Di formulir `Operator/Mapel.vue` kategorinya satu kotak pilihan
@@ -4698,3 +4716,551 @@ versi baru lewat `composer install` dan `npm ci` di `deploy/pasang.sh`.
 
 Tesnya di `tests/Feature/JedaMasukTest.php` dan `MasukTest`. Tes banjir sudah
 dibuktikan merah dengan melonggarkan batasnya ke 1000 sebentar.
+
+## Perubahan 12 November 2026: menu Guru hanya guru
+
+Pemilik produk bertanya kenapa menu Guru berisi akun operator. Halamannya
+dulu bernama "Guru dan operator", mencampur keduanya, dan operator bisa
+membuat, mematikan, serta mereset kata sandi operator lain. Itu menyimpang
+dari PRD bagian 3, yang memberi operator akun guru saja dan akun operator ke
+superadmin. Pemilik produk memilih mengikuti PRD. Dua pilihan lain tidak
+dipilih: tetap campur tetapi dipisah dua judul, dan sekadar mengganti nama
+menunya. Tidak ada migrasi.
+
+Hal yang gampang rusak:
+
+1. **`StafController` hanya mengenal guru.** `pastikanGuru` membalas 404 untuk
+   operator, termasuk akun operator yang sedang masuk. `store` selalu membuat
+   guru dan mengabaikan `peran`, `identitas`, serta `kata_sandi` dari
+   kiriman lama. Jangan mengembalikan pilihan peran di formulir Tambah guru.
+2. **Kata sandi operator sendiri lewat kartu Akun saya** di paling bawah
+   Pengaturan (`Komponen/AturAkunSaya.vue`, `id="akun"`), alamatnya
+   `PUT /operator/akun/kata-sandi` (`Operator\AkunController::kataSandi`).
+   Wajib kata sandi lama, dan memanggil `Auth::login` dengan remember sesudah
+   menyimpan, sama dengan `Guru\AkunController`. Dulu satu satunya jalan ke
+   sana adalah baris dirinya di daftar Guru.
+3. **Nama, username, dan email operator tidak bisa diubah dari layar
+   manapun sekarang.** Dulu lewat baris dirinya di daftar Guru. Tab Operator
+   superadmin hanya menambah, mengganti kata sandi, dan menyalakan atau
+   mematikan. Surel bukti bayar tetap diketik di kartu Langganan. Kalau
+   pemilik produk butuh mengganti nama operator, tambahkan di tab superadmin,
+   bukan di layar operator.
+
+Tesnya di `tests/Feature/Operator/StafTest.php`,
+`tests/Feature/Operator/AkunTest.php`, dan `BatasAkunTest`.
+
+**Di hari yang sama daftarnya jadi tabel** seperti Excel, atas permintaan
+pemilik produk: No, Nama, Username, Kata sandi, Mapel, Wali kelas, Paket,
+Status, dengan empat penyaring (cari nama atau username, wali kelas, mapel,
+status). Di HP tabelnya tertumpuk lewat `.tabel-hp`. Hal yang gampang rusak:
+
+1. **Guru apa dibaca sendiri, bukan diisi operator.** Mapel dari gabungan
+   `buku_nilai` (lewat kelas) dan `paket_ujian` di tahun ajaran aktif, wali
+   kelas dari `kelas.wali_kelas_id` di tahun aktif, di `StafController::index`
+   dengan tiga query untuk semua guru. Diisi operator ditawarkan dan tidak
+   dipilih, karena membatalkan keputusan 3 Oktober 2026 menghapus pengampu.
+   Guru yang belum memegang buku nilai atau membuat paket tertulis strip.
+2. **Kata sandi tidak ikut saat halaman dibuka.** Baris hanya membawa
+   `sandi_tersimpan`. Kata sandinya lewat prop `sandi` yang
+   `Inertia::optional` dari `?lihat=`, dimuat `router.reload({ only: ['sandi'] })`
+   saat ikon mata diketuk, pola yang sama dengan `detail` di bank soal. Hanya
+   guru sekolah itu. Jangan menambahkan `kata_sandi_kartu` ke isi `daftar`.
+   **Ikon mata baru berganti di `onSuccess`,** sesudah kata sandinya tiba, dan
+   tombolnya mati selama memuat. Dulu ikon langsung berganti selagi menunggu,
+   pemilik produk mengetuk lagi, dan ketukan kedua menutupnya. Kata sandi yang
+   sudah diambil diingat di `sandiDiketahui`, jadi membuka lagi tidak bertanya
+   ke server. Tulisannya `font-mono` berlebar tetap `min-w-[15ch]` supaya kolom
+   di kanannya tidak bergeser saat titik berganti kata sandi.
+3. **Penyaring di `resources/js/guru.js`,** diuji `tests/js/guru.test.js`.
+   Pilihan mapel hanya mapel yang muncul di data.
+4. **Nomor urut di HP tertulis "No 1"** lewat `data-label`. Menyembunyikannya
+   dengan `max-sm:hidden!` tidak bisa, karena `!important` di lapisan
+   komponen `.tabel-hp` menang atas `!important` di lapisan utilitas.
+
+Tesnya di `tests/Feature/Operator/DaftarGuruTest.php`.
+
+## Perubahan 12 November 2026: impor mata pelajaran dari Excel
+
+Atas permintaan pemilik produk, mata pelajaran bisa ditambah lewat Excel
+dengan template yang simpel tanpa banyak teks. Kolomnya NAMA, KODE, JURUSAN,
+sama dengan formulir, pilihan pemilik produk dari tiga. NAMA dan JURUSAN saja
+dengan kode buatan sistem, dan NAMA saja, tidak dipilih. PRD bagian 15 sudah
+diperbarui. Tidak ada migrasi.
+
+Tiga langkah seperti impor guru di `/operator/mapel/impor`
+(`ImporMapelController`, `App\Support\ImporMapel`, `App\Support\TemplateMapel`,
+`Pages/Operator/ImporMapel.vue`). Tombol Impor dari Excel ada di samping
+Tambah mata pelajaran. Hal yang gampang rusak:
+
+1. **Template polos.** Judul di baris 1, isi mulai baris 2
+   (`TemplatePolos::BARIS_MULAI`), tanpa petunjuk dan tanpa baris contoh.
+   Keterangan singkat ada di lembar kedua Cara mengisi, lihat bagian
+   berikutnya.
+2. **Kolom dikenali lewat judulnya** di `ImporMapel::baca`, bukan letaknya.
+3. **JURUSAN wajib jurusan yang ada di data kelas,** dicocokkan tanpa peduli
+   huruf besar lalu disimpan dengan ejaan kelasnya, karena mapel jurusan
+   dicocokkan persis dengan `kelas.jurusan`. Daftarnya satu sumber
+   `ImporMapel::jurusan`, dipakai juga `pilihanJurusan` di formulir mapel.
+   Daftar pilihan di template ada di lembar tersembunyi `Daftar jurusan`
+   tanpa pesan penolakan, jadi salah ketik ditangkap layar periksa.
+4. **Kode yang terdaftar atau kembar dilewati, bukan ditolak,** tanpa peduli
+   huruf besar, seperti NISN dan nama guru.
+5. **Alamat `mapel/impor` wajib di atas `mapel/{mapel}`** di `routes/web.php`.
+
+Tesnya di `tests/Feature/Operator/ImporMapelTest.php`.
+
+## Perubahan 12 November 2026: template siswa, guru, dan mapel polos
+
+Pemilik produk minta semua template dan impor dibuat sesimpel mungkin dengan
+keterangan cara mengisi yang ringkas. Ditanya dua hal dan memilih: keterangan
+di **lembar kedua "Cara mengisi"**, bukan satu baris di atas judul dan bukan
+komentar sel, dan **template soal guru tidak disentuh**. PRD bagian 15 sudah
+diperbarui. Tidak ada migrasi.
+
+Template siswa, guru, dan mapel sekarang satu bentuk lewat
+`App\Support\TemplatePolos`: judul kolom di baris 1, isi mulai baris 2, tanpa
+petunjuk, tanpa baris contoh, dan tanpa kolom NO. Siswa `NISN | NAMA | KELAS |
+JURUSAN`, guru `NAMA`, mapel `NAMA | KODE | JURUSAN`. Hal yang gampang rusak:
+
+1. **Pembaca mencari baris judul lewat `TemplatePolos::baca`,** di 20 baris
+   pertama, bukan membaca dari baris tetap. Judul dikenali tanpa peduli huruf
+   besar dan tanpa keterangan dalam kurung, jadi `JURUSAN (boleh kosong)` di
+   template lama tetap JURUSAN.
+2. **Berkas template lama tetap terbaca.** Judulnya di baris 7 dengan baris
+   contoh di baris 8, jadi kalau judul ditemukan di baris 7 isinya dibaca mulai
+   baris 9 (`BARIS_JUDUL_LAMA`). Tanpa itu baris contoh Budi Santoso dan Siti
+   Rahma ikut jadi akun. Kolom NO di berkas lama guru tetap dibaca supaya baris
+   bernomor dengan nama kosong tetap dilaporkan.
+3. **Berkas tanpa judul wajib ditolak** dengan kalimat "Berkas ini bukan
+   template guru. Unduh templatenya lalu salin isinya ke sana." Pemeriksaan
+   panjang berkas `ImporSiswa::barisTerakhir` tetap dipanggil lebih dulu,
+   supaya berkas raksasa ditolak sebelum dicari judulnya.
+4. **Lembar Cara mengisi berisi tiga sampai lima baris pendek.** Jangan
+   memindahkan petunjuk kembali ke lembar data.
+5. Layar impor menulis "Isi mulai baris 2." kalau berkasnya kosong.
+
+Tesnya di `ImporSiswaTest`, `ImporGuruTest`, `ImporMapelTest`, dan
+`BatasBarisImporTest`.
+
+## Perubahan 12 November 2026: layar penuh dan bunyi keluar halaman
+
+Pemilik produk bertanya kenapa layar ujian tidak penuh dan papan pantau tidak
+berbunyi saat siswa pindah tab. Keduanya belum pernah dibuat. Dipilih dari
+pertanyaan: layar penuh yang lepasnya ikut terhitung, bunyi beserta tanda
+merah di kartu, dan kabar keluar dikirim saat itu juga. Yang tidak dipilih:
+layar penuh tanpa dihitung, tanda tanpa bunyi, dan kabar yang tetap ikut denyut.
+PRD 11.2, 11.4, dan 12 sudah diperbarui. Server tidak berubah, tidak ada
+migrasi, alamat API tetap tujuh.
+
+Hal yang gampang rusak:
+
+1. **Layar penuh lewat `resources/js/ujian/layarPenuh.js`,** yang membaca
+   bentuk biasa dan awalan `webkit` karena Chrome lama di HP siswa hanya
+   mengenal awalan itu. `dengarkan` hanya memasang satu peristiwa, karena
+   Chrome baru mengirim keduanya dan satu kali keluar terbaca dua kali.
+   Diuji `tests/js/layarPenuh.test.js`.
+2. **Ketukannya di layar soal, bukan tombol Mulai ujian di beranda.** Tombol
+   itu wajib `window.location.href`, dan layar penuh lepas setiap halaman
+   berganti. Karena itu `Siswa/Ujian.vue` mulai dengan kartu Mulai mengerjakan,
+   dan sesudah lepas kartu Kembali ke layar penuh. Soal dan tanda air tidak
+   digambar selama kartu tampil. Tanpa merah dan tanpa kata gagal.
+3. **Browser yang menolak tidak menampilkan kartunya lagi** lewat
+   `layarPenuhDitolak`, supaya siswa di WebView aplikasi lain tidak terjebak.
+   Browser tanpa layar penuh (iPhone) tidak berubah sama sekali.
+4. **Satu kejadian tidak dihitung dua kali.** Pindah aplikasi bisa memicu
+   `visibilitychange` dan lepas layar penuh sekaligus, jadi keduanya lewat
+   `catatKeluar` di halaman yang mengabaikan kejadian kedua dalam 2 detik.
+   Lepas layar penuh hanya dihitung kalau halamannya masih terlihat, dan
+   tidak dihitung sesudah selesai atau waktu habis.
+5. **Kabar keluar dikirim saat itu juga** dari `catatKeluar` di
+   `ujian/mesin.js`. Jeda 10 detik yang sempat menahannya dibuang di hari yang
+   sama, karena sejak keluar halaman mengunci, keluar berikutnya tidak dihitung
+   sampai pengawas mengizinkan. Lihat bagian kunci keluar halaman di bawah.
+6. **Muat pertama papan pantau tidak berbunyi.** `keluarBaru` di
+   `resources/js/keluarHalaman.js` hanya membandingkan dengan penyegaran
+   sebelumnya. Diuji `tests/js/keluarHalaman.test.js`.
+7. **`siapkanBunyi` di `resources/js/bunyi.js` wajib dari ketukan,** karena
+   browser menolak suara dari halaman yang belum disentuh. Sakelar Bunyi
+   sudah dibuang 13 November 2026, alarmnya selalu nyala, lihat bagian alarm
+   keluar halaman di akhir berkas. Bunyinya oscillator, tanpa
+   berkas suara. **Alarmnya sirene keras 10 detik,** permintaan pemilik produk
+   di hari yang sama: gelombang kotak bergantian 960 dan 640 Hz tiap 0,25
+   detik, gain 0,9, dijadwalkan sekaligus lewat `setValueAtTime`. Siswa kedua
+   yang keluar selagi berbunyi memulai ulang sirene, tidak menumpuknya. Sudah
+   dilihat dan pindah halaman memanggil `hentikanBunyi`. Kerasnya tetap
+   dibatasi volume HP pengawas.
+8. **Cincin merah kartu dibaca dari `orang.terkunci` di `BarisPeserta.vue`,**
+   kunci dari server, bukan garis kiri yang sudah ditolak 9 Oktober 2026. Pita
+   "baru saja keluar halaman" dan bunyinya hanya milik `PapanPantau.vue`, lewat
+   `ditandai` di halaman itu. Semua siswa hari ini dan Cari peserta tidak
+   berbunyi, tetapi ikut menampilkan lencana Terkunci.
+9. Papan pantau tidak menyegar selama tab tersembunyi, jadi sirene hanya
+   terdengar kalau layar HP pengawas menyala. Sejak 13 November 2026 HP
+   pengawas di latar dikabari lewat notifikasi, lihat bagian alarm keluar
+   halaman di akhir berkas.
+
+Diperiksa lewat browse di 360 piksel di server porta 8020 dengan ruang uji
+sementara yang sudah dihapus lagi: kartu Mulai mengerjakan, masuk layar penuh,
+lepas layar penuh langsung mengirim sinkron dan server mencatat satu kali,
+lalu papan pantau operator dengan sakelar menyala memanggil oscillator, pita
+merah, dan cincin kartu dalam satu penyegaran. Paket 10 sempat dikunci untuk
+uji itu dan sudah kembali draf. Belum dicoba di HP Android sungguhan: lepas
+layar penuh lewat tombol kembali, bunyi di HP pengawas, dan satu kali pindah
+aplikasi terhitung satu. Tesnya di `tests/js/layarPenuh.test.js`,
+`tests/js/keluarHalaman.test.js`, dan `tests/js/mesin.test.js`.
+
+## Perubahan 12 November 2026: kunci keluar halaman
+
+Pemilik produk minta siswa yang ketahuan keluar halaman tidak bisa langsung
+lanjut, tetapi menunggu konfirmasi pengawas. Ini sengaja membatalkan sebagian
+PRD 12 tentang tanpa hukuman otomatis. Sudah ditunjukkan bahwa layar yang mati
+sendiri dan telepon masuk ikut mengunci, dan pemilik produk tetap memilih:
+kunci dengan layar ditahan menyala, pemicunya pindah aplikasi atau tab dan
+lepas layar penuh, HP terbuka sendiri sesudah diizinkan tanpa siswa mengetik,
+dan siswa dari rumah ikut terkunci dengan operator yang membuka. Yang tidak
+dipilih: tanpa kunci, kunci tanpa menahan layar, hanya pindah aplikasi, siswa
+mengetik token lagi, dan siswa dari rumah tidak dikunci. PRD 9.5, 11.2, 11.4,
+dan 12 sudah diperbarui. Migrasinya
+`2026_11_12_000100_tambah_terkunci_ke_peserta_ujian`.
+
+**Membukanya lewat alamat izinkan masuk ulang yang sudah ada, jadi alamat API
+tetap tujuh.** Tombol Izinkan lanjut mengosongkan `token_sesi` dan
+`terkunci`. Kiriman HP berikutnya dibalas `token_salah`, dan HP yang terkunci
+membaca itu sebagai tanda diizinkan lalu memanggil `mulai` sendiri dengan
+`token_ruang`. Sebelum diizinkan, `mulai` ditolak `sesi_pindah` oleh
+`PesertaUjianAktif` yang sudah ada. Hal yang gampang rusak:
+
+1. **`peserta_ujian.terkunci` diisi server** di `Api\UjianController::sinkron`
+   begitu `keluar` lebih besar dari yang tersimpan, dan dikosongkan
+   `izinkanMasukUlang` serta `bukaKembali`. `KeadaanPeserta::daftar` hanya
+   mengirimnya untuk siswa `mengerjakan`. Tandanya di server supaya papan
+   pantau yang dimuat ulang dan layar operator tetap tahu siapa yang menunggu.
+2. **`token_ruang` dan `terkunci` di catatan sesi IndexedDB,** ditulis
+   `mesin.mulai`. Memuat ulang halaman tetap terkunci.
+   **HP yang tidak bisa masuk sendiri meminta token ruang,** lewat
+   `keadaan.perluToken` dan `bukaDenganToken`, dengan isian di layar terkunci
+   dan kalimat `PESAN_PERLU_TOKEN`. Terjadi kalau `token_ruang` tidak ada,
+   yaitu siswa yang mulai sebelum perubahan ini, atau kalau `mulai` dibalas
+   `token_salah` karena operator membuka lagi ruang yang ditutup dengan token
+   baru. Ditemukan pemilik produk di beta sore hari yang sama: siswa yang mulai
+   15.42 dibuka kembali 16.13 dan tertahan selamanya. Selama `perluToken`,
+   denyut tidak memanggil `mulai` lagi supaya `throttle:10,1,mulai` tidak
+   habis oleh token basi.
+3. **`bukaKunci` di `ujian/mesin.js` dipanggil hanya kalau `token_salah` dan
+   sedang terkunci,** dari `sinkron` dan `kumpulkan`. Sesudah `mulai` ia
+   memanggil `muatDariPerangkat`, jadi objek mesin dibuat sebagai `const mesin`
+   sebelum dikembalikan. Jawaban yang belum terkirim ikut lewat `gabungkan`.
+4. **Selama terkunci denyutnya 10 detik dan selalu mengirim**
+   (`JEDA_TERKUNCI_DETIK`), 6 kali semenit di bawah `throttle:10,1,sinkron`.
+   Kalau pembatasnya diubah, takar ulang. `catatKeluar` menjadwal ulang denyut
+   yang sedang berjalan, kalau tidak pertanyaan pertama sesudah terkunci masih
+   menunggu jeda 20 detik yang lama. `matikan` mengosongkan `denyut` supaya
+   mesin yang belum dinyalakan tidak ikut dijadwalkan.
+5. **Keluar lagi selama terkunci tidak dihitung,** supaya alarm pengawas tidak
+   berbunyi berulang untuk siswa yang sama.
+6. **Siswa dari rumah yang terkunci hanya dibuka operator,** lewat
+   `WewenangPengawas::bolehIzinkanDariRumah` di `izinkanMasukUlang`, dan
+   tombolnya di `BarisPeserta.vue` hanya digambar untuk operator.
+7. **Layar terkunci di `Siswa/Ujian.vue` tanpa tombol,** di rantai template
+   sesudah waktu habis dan sebelum kartu layar penuh. Kalimatnya
+   `PESAN_TERKUNCI` dan `LANGKAH_TERKUNCI` di `ujian/pesan.js`, dijaga
+   `pesan.test.js`. Waktu tetap berjalan selama terkunci. Sore hari yang sama
+   pemilik produk menilai versi pertamanya terlalu polos, jadi isinya dari
+   atas: Soal dikunci dan jam, ikon `gembok` di bulatan `merek-50`, judul
+   Panggil pengawas, kotak `merek-700` berisi nama dan kelas supaya pengawas
+   yang mendekat tahu siapa yang dicarinya di papan pantau, tiga langkah
+   bernomor, lalu jumlah soal terjawab dengan titik tersimpan di bawah. Tanpa
+   merah, tanpa gerak, dan tanpa warna tembus seperti `white/80`, karena
+   layar ujian dijaga tenang dan Chrome lama belum mengenal `color-mix`.
+8. **Layar ditahan menyala lewat `navigator.wakeLock`,** diminta saat halaman
+   siap dan setiap halaman terlihat lagi, dibungkus `try`. Hanya di https dan
+   Chrome yang cukup baru. Laptop yang melayani lewat http di jaringan sekolah
+   tidak mendapatkannya, jadi di sana layar yang mati sendiri tetap mengunci.
+
+Diperiksa lewat browse di 360 piksel di server porta 8020 dengan ruang uji
+sementara yang sudah dihapus lagi: lepas layar penuh mengunci dan server
+mencatat `terkunci`, memuat ulang tetap terkunci, sesudah izin dari server
+soal muncul lagi sendiri dengan token perangkat baru, dan papan pantau operator
+menampilkan lencana Terkunci, cincin merah, dan tombol Izinkan lanjut yang
+membuka kuncinya. Paket 10 sempat dikunci untuk uji itu dan sudah kembali
+draf. Belum dicoba di HP Android sungguhan lewat https: layar tetap menyala
+dan pindah aplikasi mengunci. Tesnya di `tests/Feature/Api/KunciKeluarTest.php`,
+`tests/js/mesin.test.js`, dan `tests/js/pesan.test.js`.
+
+## Perubahan 13 November 2026: jurusan dan agama per siswa
+
+Pemilik produk minta guru dan operator memilih sasaran lewat centang jenjang,
+jurusan, dan agama. Ditanya beberapa kali karena gambarannya berubah: sekolah
+pemilik produk punya **satu kelas berisi beberapa jurusan** (X TLM/DKV/SPA),
+dan ujian agama berjalan di kelas yang sama pada jam yang sama dengan soal
+berbeda. Keputusannya: jurusan dan agama menempel di siswa, agama dari kolom
+AGAMA Excel, enam agama resmi, operator menandai mapel agama seperti mapel
+jurusan, mapel umum selalu satu kelas penuh, halaman Siswa tetap satu kelas,
+dan buku nilai serta rapor ikut. PRD 7.1, 7.3, 7.4, 7.11, dan lampiran
+template sudah diperbarui. Migrasinya
+`2026_11_13_000100_jurusan_dan_agama_per_siswa`, yang mengisi jurusan siswa
+lama dari kelas terakhirnya.
+
+Contoh yang membuat pemilik produk bingung dan perlu dihindari: lab yang muat
+32 siswa. Ujian di sekolahnya tidak di lab. Centang per kelas di Jadwalkan
+ujian akhirnya dibuat tanpa pemilik produk sempat memahaminya, jadi
+tunjukkan layarnya sebelum dianggap selesai.
+
+Hal yang gampang rusak:
+
+1. **Satu pintu `App\Support\SasaranMapel`:** `saring` untuk kueri siswa,
+   `berlaku` untuk siswa yang sudah dimuat, `ringkasKelas` satu query untuk
+   jumlah siswa per jurusan dan agama tiap kelas, `jumlahCocok`, dan
+   `jurusanSekolah`. Kembarannya `jumlahCocok` dan `sasaranMapel` di
+   `resources/js/mapel.js`. Paket baru, jadwal operator, jadwal ulangan, buku
+   nilai, dan rapor semuanya membaca dari sini. Jangan membandingkan
+   `kelas.jurusan` dengan `mapel.jurusan` lagi.
+2. **`kelas.jurusan` hanya isi awal.** Siswa yang jurusannya dikosongkan di
+   formulir atau Excel mengikuti jurusan kelasnya. Kelas baru dari impor hanya
+   diberi jurusan kalau seluruh barisnya satu jurusan.
+3. **Kesalahan "jurusan kelas ditulis berbeda" di impor sudah dibuang,**
+   karena kelas campuran itu sah.
+4. **Siswa terdaftar dilengkapi, bukan ditimpa.** `lengkapi` di
+   `ImporSiswa::periksa` hanya berisi jurusan atau agama yang masih kosong.
+   `simpan` mengembalikan `['baru', 'dilengkapi']`.
+5. **Mapel paling banyak satu sasaran** lewat `prohibits:jurusan` di
+   `MapelController::periksa`. Kotak Kategori di `Operator/Mapel.vue`
+   memakai satu nilai `jurusan:DKV` atau `agama:Islam` lewat computed
+   `kategori`. Pilihan jurusan dari `jurusanSekolah`, jadi jurusan yang hanya
+   tertulis di siswa juga bisa dipilih.
+6. **Kelas tujuan wajib punya siswa yang cocok,** di
+   `Guru\PaketUjianController::store` dan `BukuNilaiController::ambil`, dengan
+   pesan "X DKV 2 tidak punya siswa Kristen.". Mapel umum tidak diperiksa.
+7. **Rinci jadwal operator tetap peringatan, bukan larangan.** Siswa yang
+   tidak cocok tidak ikut Pilih semua dan Ambil rentang, tetapi bisa
+   dicentang sendiri, sama dengan aturan kelas tujuan.
+8. **Buku nilai lewat `NilaiRapor::siswa`,** dipakai `baris`, `isi`, dan
+   `capaian`. `kirim` ikut karena membaca `baris`. `KemajuanRapor` tidak
+   diubah, jadi cetak rapor tetap menunggu semua buku kelas itu.
+9. **Rapor menyaring buku per siswa lewat `berlaku`,** dan mapel agama tetap
+   kelompok Umum.
+10. **Kotak centang lewat `Komponen/Centang.vue` dan kelas `.centang` di
+    `app.css`.** Keadaan nyala lewat kelas `centang-nyala`, bukan `:has`,
+    karena Chrome lama. Centang terkunci sudah dibuang sore hari yang sama,
+    lihat bagian Untuk siapa di bawah.
+11. **Jenjang terpilih disimpan sendiri** lewat model `tingkat` di
+    `Komponen/PilihSasaran.vue`, bukan dibaca dari kelas yang tercentang,
+    supaya daftar kelas tidak hilang saat kelas terakhir dilepas.
+12. **Halaman Siswa pindah kelas dengan `preserveState`** supaya centang
+    tidak hilang, dan pindah sendiri ke kelas pertama yang masih tampil
+    kalau kelas yang terbuka ikut tersaring.
+
+Yang belum dikerjakan: ulangan harian guru di kelas campuran memakai nama
+kelas sebagai ruang, jadi Agama Islam dan Agama Kristen di kelas yang sama
+pada jam yang sama ditolak sebagai bentrok. Kartu ujian dan papan pantau
+belum menyebut jurusan atau agama.
+
+Jurusan dicocokkan sama persis, jadi "DKV" dan "Desain Komunikasi Visual"
+terbaca dua jurusan. Kelas XII DKV 1 di data dev berjurusan tulisan panjang,
+dan saat uji browse siswa berjurusan DKV tampil di sebelahnya sebagai centang
+terpisah. Sekolah perlu menyeragamkan tulisannya lewat Excel atau formulir.
+
+Diperiksa lewat browse dengan kelas X TLM/DKV/SPA sementara yang sudah
+dihapus lagi: Paket baru di 360 piksel untuk mapel Agama Kristen, dan halaman
+Siswa di 1366 piksel dengan centang Islam. Jadwalkan ujian, buku nilai, dan
+cetak rapor hanya lewat tes. Tesnya di `tests/Feature/SasaranMapelTest.php`,
+`ImporSiswaTest`, `SiswaKartuTest`, `MapelKelasTest`, `PaketBaruTest`,
+`SesiUjianTest`, `UlanganHarianTest`, `BukuNilaiTest`, `RaporTest`,
+`PesanSalahTest`, dan `tests/js/mapel.test.js`.
+
+## Perubahan 13 November 2026: alarm keluar halaman selalu nyala dan sampai ke latar
+
+Pemilik produk melaporkan alarm keluar halaman tidak berbunyi, sangat telat,
+pita merah tidak muncul, dan sakelar Bunyi lupa. Ia memilih: alarm selalu
+nyala tanpa sakelar, penyegaran yang ringan tetapi cepat, layar HP pengawas
+ditahan menyala, dan alarm tetap sampai saat pengawas membuka aplikasi lain
+lewat notifikasi HP (Web Push) tanpa pustaka. Hanya papan pantau satu ruang,
+bukan Semua siswa hari ini. Realtime lewat websocket ditolak karena butuh
+proses server tambahan yang dilarang PRD bagian 5. PRD 11.4 dan 12 sudah
+diperbarui. Migrasinya `2026_11_13_000200_tambah_notifikasi_pengawas`.
+
+Penyebab utama pita tidak muncul ada di HP siswa: `catatKeluar` menunggu tulis
+IndexedDB dulu baru mengirim, dan Chrome Android membekukan halaman begitu
+siswa pindah aplikasi, jadi kabarnya baru berangkat saat siswa kembali. Kalau
+siswa lama di aplikasi lain, papan pantau tidak pernah menandainya.
+
+Hal yang gampang rusak:
+
+1. **Kabar keluar berangkat sebelum `await` apapun** di `catatKeluar`
+   (`ujian/mesin.js`), sebagai kiriman sinkron khusus `{ perubahan: [], keluar }`
+   dengan `keepalive: true` lewat parameter keempat `kirim`. Tanpa jawaban,
+   jadi aman berjalan bersama sinkron yang masih di jalan. Jangan
+   mengembalikannya ke `sinkron()` biasa, yang pulang kosong selama
+   `sedangKirim`. Tesnya di `tests/js/mesin.test.js`.
+2. **Papan pantau bertanya ringkas tiap 5 detik** lewat `?ringkas=1` di alamat
+   `pantau` yang sudah ada, jadi alamat API tetap tujuh. Balasannya hanya
+   `penanda` dari `KeadaanPeserta::penanda`, satu query agregat. Daftar
+   lengkap diambil kalau penandanya berubah, gagal dibaca, atau tiap putaran
+   keenam (`perluSegarPenuh` di `keluarHalaman.js`), karena keadaan terputus
+   dan angka terjawab tidak ikut penanda. Beranda Pengawasan dan Semua siswa
+   hari ini tetap 30 detik.
+3. **Alarm tanpa sakelar dan tanpa tombol.** `siapkanBunyi` dipanggil di
+   setiap `click` dan `keydown` di fase tangkap, bukan sekali, karena konteks
+   suara jatuh ke `suspended` sesudah HP terkunci. **Wajib `click`, bukan
+   `pointerdown`:** di layar sentuh Chrome baru menganggap ketukan sebagai
+   izin bunyi saat jari diangkat. Versi pertama memakai `pointerdown` dan
+   kartu kuning Nyalakan alarm, dan pemilik produk menilai kartu itu masih
+   sakelar, jadi kartunya dibuang di hari yang sama. Izin notifikasi diminta
+   di `bukaSesi`, atau di ketukan pertama kalau ruangnya sudah berjalan saat
+   halaman dibuka (`mintaIzinNotifikasi`, sekali per halaman). `bunyikan`
+   membangunkan konteks yang jatuh dulu. Kunci `bunyi-pantau` di
+   `localStorage` tidak dibaca lagi.
+4. **Satu satunya kelas yang mengenal Web Push adalah
+   `App\Support\NotifikasiPengawas`,** ditulis sendiri: enkripsi isi RFC 8291
+   dan tanda tangan VAPID RFC 8292 lewat OpenSSL. Dijaga contoh resmi RFC 8291
+   lampiran A di `tests/Unit/NotifikasiPengawasTest.php`. Kalau satu byte
+   salah, layanan push menerima kirimannya tetapi HP membuangnya diam diam.
+5. **Alamat langganan hanya dari layanan push yang dikenal** (`LAYANAN`,
+   https, tanpa port dan tanpa user). Server mengirim ke alamat pemberian HP
+   pengawas, yang bisa orang luar sekolah, jadi tanpa ini server bisa disuruh
+   mengirim ke jaringan dalam. Kunci HP diperiksa `kunciSah`.
+6. **Alamat simpan `POST /pengawas/sesi/{sesi}/notifikasi`** di kelompok
+   `/pengawas`, bukan `/api`, dan memeriksa `bolehMemantau` sebelum isian.
+   Barisnya per ruang di tabel `notifikasi_pengawas` (model
+   `LanggananNotifikasi`, karena nama `NotifikasiPengawas` sudah milik kelas
+   pendukungnya). Wewenang diperiksa lagi tiap mengirim, jadi pengawas yang
+   linknya diganti tidak dikabari. Balasan 404 dan 410 menghapus barisnya.
+7. **Pemicunya hanya saat `terkunci` berubah dari false ke true** di
+   `Api\UjianController::sinkron`, lewat `defer()` supaya HP siswa tidak ikut
+   menunggu layanan push. Tes wajib `withoutDefer()`.
+8. **Kunci VAPID di `.env`,** `NOTIFIKASI_KUNCI_PUBLIK` dan
+   `NOTIFIKASI_KUNCI_RAHASIA` dalam base64url mentah, dari
+   `php artisan ujian:buat-kunci-notifikasi`. Kosong berarti mati, dan
+   `phpunit.xml` mengosongkannya. Laptop Windows butuh
+   `NOTIFIKASI_OPENSSL_CONF=C:/php84/extras/ssl/openssl.cnf`, kalau tidak
+   `openssl_pkey_new` gagal. Sudah diisi di `.env` dan `.env.production`.
+9. **Service worker `pekerja-ujian.js` punya penangan `push` dan
+   `notificationclick`.** Tiap kabar diberi tag sendiri supaya siswa kedua
+   tidak menimpa yang pertama tanpa bunyi, dan jendela yang terbuka dikabari
+   lewat `postMessage` supaya papan pantau langsung menyegar. Mengetuk
+   notifikasi memfokuskan papan pantau ruang itu atau membukanya.
+10. **Layar HP pengawas ditahan menyala** lewat `navigator.wakeLock` di
+    `PapanPantau.vue`, disalin dari layar ujian. Hanya lewat https.
+
+Diperiksa lewat browse di 360 piksel di server porta 8020 dengan ruang uji
+sementara yang sudah dihapus lagi: tanpa sakelar, tanya ringkas tiap sekitar
+6 detik, dan pita merah muncul 2,4 detik sesudah hitungan keluar siswa naik.
+Browse tanpa layar tidak menampilkan kotak izin notifikasi. **Belum dicoba di
+HP Android sungguhan lewat alamat beta https:** izin notifikasi, notifikasi
+yang tiba saat pengawas membuka WA, ketuk notifikasi membuka papan pantau, dan
+kabar keluar `keepalive` saat siswa pindah aplikasi. Tesnya di
+`tests/Unit/NotifikasiPengawasTest.php`,
+`tests/Feature/Pengawas/NotifikasiKeluarTest.php`, `PengawasTest`,
+`IsolasiSekolahTest`, `tests/js/mesin.test.js`, `tests/js/bunyi.test.js`, dan
+`tests/js/keluarHalaman.test.js`.
+
+## Perubahan 13 November 2026: ruang yang lewat tertutup tiap menit dan Waktu habis
+
+Pemilik produk melihat ruang X Farmasi A 14.30 sampai 15.15 di beta masih
+tertulis Sedang berjalan pukul 22.12, dengan satu siswa tertahan
+`mengerjakan` tanpa nilai. Penutup otomatis hanya jalan tiap jam tepat dan
+hanya selama penjadwal menyala, dan sore itu laptopnya sempat mati. Pemilik
+produk memutuskan ruang yang lewat waktunya tertutup sendiri walaupun tidak
+ada yang membuka halaman, dan selama jeda sejam lencananya Waktu habis. PRD
+7.6.1 sudah diperbarui. Tidak ada migrasi.
+
+Hal yang gampang rusak:
+
+1. **`ujian:tutup-sesi-lewat` tiap menit dengan `withoutOverlapping`** di
+   `routes/console.php`. `schedule:work` memanggil `schedule:run` baru tiap
+   menit, jadi jadwal baru langsung terpakai tanpa memulai ulang beta. Jeda
+   sejam `TutupSesi::JEDA_MENIT` tidak berubah. Tesnya mencocokkan ekspresi
+   `* * * * *` di `TutupSesiLewatTest`.
+2. **`jalankan.bat` ikut menyalakan penjadwal,** jendela bernama sama dengan
+   milik `beta.bat` supaya `matikan.bat` ikut mematikannya. Dulu database dev
+   tidak pernah menutup ruang sendiri.
+3. **Lencana Waktu habis lewat kunci `waktu_habis`,** dari
+   `TutupSesi::waktuHabis`, yaitu `berjalan` dan akhir tugasnya sudah lewat.
+   Dipakai daftar Jadwal ujian, beranda Pengawasan, dan jadwal ulangan
+   harian. `status` sengaja tetap `berjalan`, supaya tombol dan token selama
+   jeda sejam tetap jalan. Memakai `akhirTugas`, bukan `jadwal_selesai`,
+   supaya ruang yang dibuka lagi dan siswa yang dibuka kembali tidak ikut
+   tertulis Waktu habis.
+
+Diperiksa di beta: ruang itu tertutup dan siswanya dikumpulkan dalam semenit
+oleh penjadwal yang sedang menyala. Lencana dilihat lewat browse di 360 dan
+1366 piksel dengan ruang uji sementara yang sudah dihapus lagi.
+
+## Perubahan 13 November 2026: centang semua di daftar hadir
+
+Atas permintaan pemilik produk, daftar hadir sebelum Buka sesi punya satu
+tombol yang bergantian **Centang semua** dan **Hapus semua centang**, di baris
+"Siswa 10" di atas daftar (`alihSemua` di `PapanPantau.vue`). Kartu siswa tetap
+bisa diketuk utuh satu per satu. Di hari yang sama bilah bawah Buka sesi
+dibungkus `mx-auto max-w-2xl`, karena isi celah `kaki` mengikuti lebar halaman
+`max-w-7xl` dan tombolnya terlempar jauh ke kiri dari daftar hadir di layar
+lebar. Tidak ada perubahan server.
+
+## Perubahan 13 November 2026: alamat gambar tanpa nama domain
+
+Logo sekolah tampil rusak di beta. Penyebabnya `url` cakram `public` di
+`config/filesystems.php` disusun dari `APP_URL`, yang di `.env.production`
+beta bernilai `https://localhost`, jadi HP yang membuka alamat tunnel diminta
+mengambil gambar dari dirinya sendiri. Gambar soal kena hal yang sama, karena
+`GambarSoal::url` dan `TampilanSekolah::merek` sama sama memakai
+`Storage::disk('public')->url`. Sekarang `url` cakram itu `/storage` saja,
+jadi gambar selalu ikut alamat yang sedang dibuka. **Jangan dikembalikan ke
+`APP_URL`.** Tidak ada yang memakai alamat gambar di luar browser, misalnya
+surel atau berkas Excel. Diperiksa dengan mengambil logo beta lewat porta 8010.
+
+## Perubahan 13 November 2026: Untuk siapa dirapikan dan kelas tujuan bisa diubah
+
+Pemilik produk bertanya bagaimana guru mengarahkan paket ke siswa tertentu,
+dan minta tampilan serta alurnya dirapikan. Ia memilih jenjang jadi tombol
+pilih satu seperti Jenis ujian (tetap kotak centang tidak dipilih), dan kelas
+tujuan tampil di halaman paket dengan tombol Ubah selama paket draf (tampil
+saja, dan tidak perlu, tidak dipilih). PRD 7.3 sudah diperbarui. Tidak ada
+migrasi. Alamat baru `PUT /guru/paket/{paket}` (`PaketUjianController::ubah`).
+
+Paket baru sekarang dua kartu berjudul, Untuk siapa lalu Ujian, dengan
+tombol Buat paket di celah `kaki` bersama jumlah siswa dan kelas. Alasan tombol
+mati ditulis kecil di sebelahnya, pola tombol Kirim, bukan lagi jadi tulisan
+tombolnya. **Urutan kartu Untuk siapa: Jenjang, Mata pelajaran, Kelas,** atas
+koreksi pemilik produk di hari yang sama karena jenjang yang dipilih pertama
+dulu duduk di bawah mapel. Kotak mapel lewat celah bawaan PilihSasaran. Hal
+yang gampang rusak:
+
+1. **Satu komponen `Komponen/PilihSasaran.vue`** untuk Paket baru dan kartu
+   `Komponen/UbahKelasTujuan.vue`. Model `kelasIds` dan `tingkat`, dan
+   `jumlahSiswa` diekspos untuk bilah bawah Paket baru (`ringkasan` false).
+2. **Di HP jenjang tiga kotak sebaris bertulisan X, XI, XII,** dengan "Kelas"
+   `sr-only sm:not-sr-only`. "Kelas XII" utuh terlipat sendirian ke baris kedua
+   di 360 piksel.
+3. **Sasaran berupa Lencana "Hanya siswa Kristen" di samping judul Kelas.**
+   Centang terkunci beserta prop `terkunci` dan `.centang-kunci` sudah dibuang.
+   Jumlah siswa di tiap baris kelas tidak mengulang sasarannya.
+4. **Server satu aturan lewat `aturanKelas`, `PESAN_KELAS`, dan
+   `periksaKelas`,** dipakai `store` dan `ubah`, dan pilihan kelas lewat
+   `pilihanJenjang`, dipakai `baru` dan `lihat`. Kelas `ubah` dibaca dari tahun
+   ajaran paketnya, bukan tahun aktif.
+5. **`pilihanKelas` di halaman paket adalah `Inertia::optional`,** dimuat
+   `router.reload({ only: ['pilihanKelas'] })` saat Ubah diketuk, supaya halaman
+   paket tidak menghitung siswa semua kelas tiap dibuka. `untuk` selalu ikut.
+6. **Mapel dan jenis ujian tidak bisa diubah,** karena ketentuan dan sasaran
+   siswanya diwarisi saat paket lahir. Penjaganya `tolakKalauBukanDraf`.
+7. **Nama ikut berganti jenjang hanya kalau masih nama buatan sistem** saat
+   kartu Ubah dibuka, aturan yang sama dengan Paket baru.
+8. **Semua jenjang selalu tampil,** karena dipilih sebelum mapel. Yang
+   disaring sasaran hanya kelasnya, dan jenjang tanpa siswa yang cocok
+   menulis "Belum ada siswa Kristen di Kelas X". Sekolah dengan satu jenjang
+   langsung terpilih. Mengganti mapel sesudah jenjang dipilih mencentang
+   ulang semua kelas yang cocok.
+9. **`pilihJenjang` menghitung kelasnya dari jenjang yang diketuk,** bukan dari
+   `kelasTampil`, karena model `tingkat` baru berganti sesudah halaman induk
+   menerimanya. Tanpa itu jenjang yang terpilih sendiri tidak mencentang
+   apa apa.
+10. **`Centang.vue` memakai `:checked` dan `@change`, bukan `v-model`.**
+    Arahan v-model checkbox menyetel keadaan awal sesudah dipasang, jadi kelas
+    yang muncul lalu langsung dicentang dalam satu putaran (mapel agama ke
+    mapel umum) bergambar kosong padahal bingkainya biru dan ikut terkirim.
+    Ketahuan lewat browse.
+
+Diperiksa lewat browse di 320, 360, dan 1366 piksel dengan kelas, siswa
+Kristen, dan mapel Agama Kristen sementara yang sudah dihapus lagi: Paket baru,
+buat paket ulangan harian, kartu Ubah ganti ke jenjang XI dan namanya ikut,
+lalu tampilan baca saja. Tesnya di `PaketBaruTest` dan `IsolasiSekolahTest`.

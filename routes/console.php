@@ -20,7 +20,9 @@ Schedule::command('ujian:buang-jawaban-lama')->weeklyOn(0, '03:00');
 // masuk dan pembatas yang masih berlaku tidak tersentuh.
 Schedule::command('ujian:bersihkan-cache')->dailyAt('01:30');
 
-// Tiap jam, termasuk di jam ujian. Yang disentuh hanya sesi yang akhir
+// Tiap menit, termasuk di jam ujian. Yang disentuh hanya sesi yang akhir
 // tugasnya sudah lewat sejam, jadi sesi yang sedang berjalan tidak pernah
-// tertutup di tengah jalan.
-Schedule::command('ujian:tutup-sesi-lewat')->hourly();
+// tertutup di tengah jalan. Sampai 13 November 2026 tiap jam tepat, dan di
+// beta ruang yang selesai 15.15 masih berjalan pukul 22.12 karena laptopnya
+// sempat mati. Murah, karena perintahnya menyaring di database lebih dulu.
+Schedule::command('ujian:tutup-sesi-lewat')->everyMinute()->withoutOverlapping();

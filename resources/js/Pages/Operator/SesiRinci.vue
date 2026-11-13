@@ -74,13 +74,27 @@ function simpanJadwal() {
     jadwal.put('/operator/sesi/' + props.sesi.id, { preserveScroll: true })
 }
 
+// Paket mapel jurusan atau agama hanya untuk siswa yang cocok, keputusan
+// pemilik produk 13 November 2026. Pilih semua dan rentang melewati yang tidak
+// cocok, tetapi yang tidak cocok tetap bisa dicentang sendiri, sama seperti
+// paket untuk kelas lain.
+const paketDipilih = computed(() => props.paket.find((satu) => satu.id === paketTerpilih.value) ?? null)
+const sasaran = computed(() => paketDipilih.value?.jurusan ?? paketDipilih.value?.agama ?? null)
+
+function siswaCocok(satu) {
+    const paket = paketDipilih.value
+
+    return ! paket
+        || ((! paket.jurusan || paket.jurusan === satu.jurusan) && (! paket.agama || paket.agama === satu.agama))
+}
+
 function centangSemua() {
-    dicentang.value = siswaKelas.value.map((satu) => satu.id)
+    dicentang.value = siswaKelas.value.filter(siswaCocok).map((satu) => satu.id)
 }
 
 function centangRentang() {
     dicentang.value = siswaKelas.value
-        .filter((satu) => satu.nomor_absen >= absenDari.value && satu.nomor_absen <= absenSampai.value)
+        .filter((satu) => siswaCocok(satu) && satu.nomor_absen >= absenDari.value && satu.nomor_absen <= absenSampai.value)
         .map((satu) => satu.id)
 }
 
@@ -308,7 +322,8 @@ async function hapusJadwal() {
                         <label class="flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-2">
                             <input v-model="dicentang" type="checkbox" :value="satu.id" class="h-5 w-5">
                             <span class="w-8 text-base text-slate-600">{{ satu.nomor_absen ?? '-' }}</span>
-                            <span class="text-base">{{ satu.nama }}</span>
+                            <span class="grow text-base" :class="{ 'text-slate-500': ! siswaCocok(satu) }">{{ satu.nama }}</span>
+                            <span v-if="! siswaCocok(satu)" class="text-sm text-slate-500">Bukan siswa {{ sasaran }}</span>
                         </label>
                     </li>
                 </ul>

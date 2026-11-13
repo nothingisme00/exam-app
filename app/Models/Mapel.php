@@ -10,7 +10,9 @@ class Mapel extends Model
 {
     protected $table = 'mapel';
 
-    protected $fillable = ['sekolah_id', 'kode', 'nama', 'jurusan'];
+    // Mapel umum kalau jurusan dan agama sama sama kosong. Paling banyak satu
+    // yang terisi, dan siswa yang ikut dicocokkan lewat SasaranMapel.
+    protected $fillable = ['sekolah_id', 'kode', 'nama', 'jurusan', 'agama'];
 
     public function sekolah(): BelongsTo
     {

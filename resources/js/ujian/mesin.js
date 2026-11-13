@@ -29,6 +29,11 @@ const ACAKAN_GAGAL = 0.5
 // tertulis terputus di papan pantau, yang batasnya dua menit.
 const KABAR_DIAM_DETIK = 60
 
+// Selama terkunci karena keluar halaman, HP bertanya ke server tiap 10 detik
+// apakah pengawas sudah menekan Izinkan lanjut. Pembatas sinkron 10 kali
+// semenit per akun, jadi 6 kali semenit masih aman.
+const JEDA_TERKUNCI_DETIK = 10
+
 // Pengawas bisa mengumpulkan atas nama siswa. Tanpa sudah_dikumpulkan di
 // sini, perangkat yang masih terbuka terus mencoba kirim diam diam dan siswa
 // mengira jawabannya masih diterima.
@@ -60,6 +65,9 @@ export function buatMesin({ acak = Math.random } = {}) {
         selisihJam: 0,
         tertunda: 0,
         kodeBerhenti: null,
+        // Pengawas sudah mengizinkan, tapi HP tidak bisa masuk sendiri. Layar
+        // terkunci lalu meminta token ruang. Tidak disimpan di perangkat.
+        perluToken: false,
         // Server sudah menerima kumpulan. Bisa datang dari tombol siswa atau
         // dari denyut sesudah waktu habis, jadi layar membaca tanda ini.
         selesai: false,
@@ -122,6 +130,56 @@ export function buatMesin({ acak = Math.random } = {}) {
 
     function jumlahKeluar() {
         return keadaan.sesi?.jumlah_keluar ?? 0
+    }
+
+    function terkunci() {
+        return keadaan.sesi?.terkunci === true
+    }
+
+    // Izinkan lanjut dari pengawas mengosongkan token perangkat di server,
+    // jadi kiriman berikutnya dibalas token_salah. HP yang terkunci lalu masuk
+    // lagi sendiri lewat token ruang yang diingatnya. Sebelum pengawas
+    // mengizinkan, server menolak masuk ini dengan sesi_pindah.
+    //
+    // HP tidak bisa masuk sendiri kalau token ruangnya tidak diingat, yaitu
+    // siswa yang mulai sebelum 12 November 2026, atau kalau tokennya sudah
+    // berganti karena operator membuka lagi ruang yang ditutup. Layar lalu
+    // meminta siswa mengetik token ruang lewat bukaDenganToken, dan denyut
+    // berhenti mencoba supaya pembatas mulai tidak habis oleh token basi.
+    async function bukaKunci(token = keadaan.sesi.token_ruang) {
+        if (token === undefined) {
+            keadaan.perluToken = true
+            kabarkan()
+
+            return { berhasil: false, kode: null }
+        }
+
+        const hasil = await mesin.mulai(token)
+
+        if (! hasil.berhasil) {
+            if (hasil.kode === 'token_salah') {
+                keadaan.perluToken = true
+                kabarkan()
+
+                return hasil
+            }
+
+            gagalBerturut += 1
+
+            if (KODE_BERHENTI.includes(hasil.kode)) {
+                await berhenti(hasil.kode)
+            }
+
+            kabarkan()
+
+            return hasil
+        }
+
+        gagalBerturut = 0
+        keadaan.perluToken = false
+        await mesin.muatDariPerangkat(keadaan.sesi.siswa_id)
+
+        return hasil
     }
 
     function hitungTertunda() {
@@ -198,7 +256,7 @@ export function buatMesin({ acak = Math.random } = {}) {
         const perubahan = antrian()
         const keluar = jumlahKeluar()
 
-        if (perubahan.length === 0 && keluar === keluarTerkirim && ! paksa && ! perluKabar()) {
+        if (perubahan.length === 0 && keluar === keluarTerkirim && ! paksa && ! perluKabar() && ! terkunci()) {
             return true
         }
 
@@ -211,6 +269,10 @@ export function buatMesin({ acak = Math.random } = {}) {
         sedangKirim = false
 
         if (! hasil.berhasil) {
+            if (hasil.kode === 'token_salah' && terkunci()) {
+                return keadaan.perluToken ? false : (await bukaKunci()).berhasil
+            }
+
             gagalBerturut += 1
 
             if (KODE_BERHENTI.includes(hasil.kode)) {
@@ -241,6 +303,16 @@ export function buatMesin({ acak = Math.random } = {}) {
         })
 
         if (! hasil.berhasil) {
+            // Waktu habis sesudah pengawas mengizinkan tapi sebelum HP sempat
+            // masuk lagi. Masuk lagi lalu mengumpulkan di putaran berikutnya.
+            if (hasil.kode === 'token_salah' && terkunci()) {
+                if (! keadaan.perluToken) {
+                    await bukaKunci()
+                }
+
+                return hasil
+            }
+
             gagalBerturut += 1
 
             if (KODE_BERHENTI.includes(hasil.kode)) {
@@ -276,7 +348,7 @@ export function buatMesin({ acak = Math.random } = {}) {
         clearTimeout(denyut)
 
         const dasar = gagalBerturut === 0
-            ? JEDA_SINKRON_DETIK
+            ? (terkunci() ? JEDA_TERKUNCI_DETIK : JEDA_SINKRON_DETIK)
             : JEDA_GAGAL_DETIK[Math.min(gagalBerturut - 1, JEDA_GAGAL_DETIK.length - 1)]
         const jeda = dasar * (1 + acak() * (gagalBerturut === 0 ? ACAKAN_SINKRON : ACAKAN_GAGAL))
 
@@ -292,7 +364,7 @@ export function buatMesin({ acak = Math.random } = {}) {
         }, jeda * 1000)
     }
 
-    return {
+    const mesin = {
         keadaan,
         sisaDetik,
 
@@ -322,6 +394,11 @@ export function buatMesin({ acak = Math.random } = {}) {
                 {
                     ...paket,
                     selisih_jam: Date.parse(paket.waktu_server) - Date.now(),
+                    // Diingat supaya HP yang terkunci karena keluar halaman
+                    // bisa masuk lagi sendiri sesudah pengawas mengizinkan.
+                    // Kosong untuk siswa dari rumah.
+                    token_ruang: token,
+                    terkunci: false,
                     // Hitungan di perangkat ini bisa lebih besar dari server
                     // kalau kiriman terakhirnya belum sempat sampai.
                     jumlah_keluar: Math.max(
@@ -402,17 +479,46 @@ export function buatMesin({ acak = Math.random } = {}) {
             await simpanJawaban(baru)
         },
 
-        // PRD 12: halaman ujian ditinggalkan, misalnya pindah ke aplikasi
-        // lain. Hanya dihitung lalu ikut kabar berikutnya. Tidak ada akibat
-        // apapun di layar siswa, karena telepon masuk dan layar yang mati
-        // sendiri ikut terhitung.
+        // Halaman ujian ditinggalkan, misalnya pindah ke aplikasi lain atau
+        // lepas layar penuh. Sejak 12 November 2026 layar soal terkunci sampai
+        // pengawas menekan Izinkan lanjut, keputusan sadar pemilik produk
+        // walaupun telepon masuk dan layar yang mati sendiri ikut terhitung.
+        // Keluar lagi selama terkunci tidak dihitung, supaya alarm pengawas
+        // tidak berbunyi berulang. Pengawas dikabari saat itu juga.
         async catatKeluar() {
-            if (! keadaan.sesi || keadaan.kodeBerhenti) {
+            if (! keadaan.sesi || keadaan.kodeBerhenti || terkunci()) {
                 return
             }
 
             keadaan.sesi.jumlah_keluar = jumlahKeluar() + 1
-            await perbaruiSesi({ jumlah_keluar: keadaan.sesi.jumlah_keluar })
+            keadaan.sesi.terkunci = true
+
+            // Wajib berangkat sebelum await apapun. Chrome Android membekukan
+            // halaman begitu siswa pindah aplikasi, jadi kabar yang menunggu
+            // penyimpanan perangkat dulu baru terkirim saat siswa kembali.
+            // keepalive membuatnya tetap sampai walaupun halamannya beku.
+            // Tanpa jawaban, jadi aman berjalan bersama sinkron yang masih di
+            // jalan, karena server mengambil hitungan keluar terbesar. Kalau
+            // gagal, denyut terkunci tetap membawa hitungannya.
+            const keluar = keadaan.sesi.jumlah_keluar
+
+            kirim('/api/ujian/sinkron', { perubahan: [], keluar }, {
+                'X-Token-Sesi': keadaan.sesi.token_sesi,
+            }, { keepalive: true }).then((hasil) => {
+                if (hasil.berhasil) {
+                    kontakTerakhir = jamMonoton()
+                    keluarTerkirim = Math.max(keluarTerkirim, keluar)
+                }
+            })
+
+            await perbaruiSesi({ jumlah_keluar: keadaan.sesi.jumlah_keluar, terkunci: true })
+            kabarkan()
+
+            // Denyut yang sudah terjadwal masih memakai jeda 20 detik. Dijadwal
+            // ulang supaya pertanyaan pertama ke server ikut jeda terkunci.
+            if (denyut !== null) {
+                jadwalkan()
+            }
         },
 
         kumpulkan,
@@ -424,8 +530,13 @@ export function buatMesin({ acak = Math.random } = {}) {
 
         matikan() {
             clearTimeout(denyut)
+            denyut = null
         },
 
         sinkronSekarang: () => sinkron({ paksa: true }),
+
+        bukaDenganToken: (token) => bukaKunci(token),
     }
+
+    return mesin
 }

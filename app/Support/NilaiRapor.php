@@ -92,9 +92,18 @@ final class NilaiRapor
         ];
     }
 
-    // Satu baris per siswa kelas buku itu, urut absen lalu nama. Angka dari
-    // aplikasi ujian dan angka pengganti dikirim terpisah, supaya layar bisa
-    // menampilkan keduanya.
+    // Satu baris per siswa kelas buku itu yang ikut mapelnya, urut absen lalu
+    // nama. Buku Agama Kristen hanya berisi siswa Kristen, dan buku Desain
+    // Grafis hanya siswa DKV, sejak 13 November 2026. Kirim membekukan baris
+    // ini, jadi rapor ikut. Angka dari aplikasi ujian dan angka pengganti
+    // dikirim terpisah, supaya layar bisa menampilkan keduanya.
+    // Kueri siswa satu buku, dipakai juga BukuNilaiController untuk siswa yang
+    // boleh diisi nilainya.
+    public static function siswa(BukuNilai $buku)
+    {
+        return SasaranMapel::saring($buku->kelas->siswa(), $buku->mapel);
+    }
+
     public static function baris(BukuNilai $buku): Collection
     {
         $kolom = $buku->kolom->pluck('id');
@@ -103,7 +112,7 @@ final class NilaiRapor
         $ujian = self::nilaiUjian($buku);
         $ulangan = self::nilaiUlangan($buku);
 
-        return $buku->kelas->siswa()
+        return self::siswa($buku)
             ->orderByRaw('anggota_kelas.nomor_absen nulls last')
             ->orderBy('nama')
             ->get(['pengguna.id', 'nama'])

@@ -22,9 +22,14 @@ class PengawasController extends Controller
     {
         abort_unless(WewenangPengawas::bolehMemantau($request->user(), $sesi), 403);
 
+        if ($request->boolean('ringkas')) {
+            return response()->json(['penanda' => KeadaanPeserta::penanda($sesi)]);
+        }
+
         $peserta = KeadaanPeserta::daftar($sesi->peserta());
 
         return response()->json([
+            'penanda' => KeadaanPeserta::penanda($sesi),
             'waktu_server' => now()->toIso8601String(),
             'sesi' => [
                 'nama' => $sesi->nama,
@@ -61,8 +66,18 @@ class PengawasController extends Controller
             return $this->izinkanDariRumah($request, $peserta);
         }
 
+        // Siswa dari rumah yang terkunci karena keluar halaman tidak terlihat
+        // pengawas ruang, jadi yang membukanya operator, sama dengan yang
+        // memberi izinnya.
+        if ($peserta->dari_rumah && $peserta->terkunci) {
+            abort_unless(WewenangPengawas::bolehIzinkanDariRumah($request->user(), $peserta->sesi), 403);
+        }
+
+        // Juga tombol Izinkan lanjut untuk siswa yang terkunci. HP-nya
+        // menerima token_salah lalu masuk lagi sendiri lewat token ruang.
         $peserta->forceFill([
             'token_sesi' => null,
+            'terkunci' => false,
             'hadir' => true,
             ...($peserta->status === 'belum_masuk'
                 ? ['sampai_jam_sesi' => (bool) ($isian['sampai_jam_sesi'] ?? false)]
@@ -193,6 +208,7 @@ class PengawasController extends Controller
                 // Token baru wajib supaya perangkat lama yang mungkin masih
                 // terbuka di tempat lain tidak ikut hidup kembali.
                 'token_sesi' => null,
+                'terkunci' => false,
                 'waktu_selesai' => now()->addMinutes($menit),
                 // Sisa waktu dihitung dari kabar terakhir, jadi kabarnya
                 // dipindah ke saat dibuka. Tanpa itu membuka sekali lagi

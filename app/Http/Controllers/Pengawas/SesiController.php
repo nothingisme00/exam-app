@@ -4,16 +4,19 @@ namespace App\Http\Controllers\Pengawas;
 
 use App\Enums\Peran;
 use App\Http\Controllers\Controller;
+use Closure;
 use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
 use App\Support\BukaRuang;
 use App\Support\KeadaanPeserta;
+use App\Support\NotifikasiPengawas;
 use App\Support\TampilanSekolah;
 use App\Support\TutupSesi;
 use App\Support\WewenangPengawas;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -64,6 +67,7 @@ class SesiController extends Controller
                 'nama' => $satu->nama,
                 'ruangan' => $satu->ruangan,
                 'status' => $satu->status,
+                'waktu_habis' => TutupSesi::waktuHabis($satu),
                 'token' => $satu->token,
                 'mulai' => $satu->jadwal_mulai->translatedFormat($operator ? 'H:i' : 'j F Y, H:i'),
                 'selesai' => $satu->jadwal_selesai->translatedFormat('H:i'),
@@ -157,7 +161,35 @@ class SesiController extends Controller
             // Tanpa status sesi, karena layar menyegarkan statusnya sendiri.
             'bisaBukaLagi' => WewenangPengawas::bolehBukaLagi($orang, $sesi),
             'alasanBukaKembali' => WewenangPengawas::ALASAN,
+            // Kosong kalau kunci notifikasi belum diisi di .env.
+            'kunciNotifikasi' => NotifikasiPengawas::aktif() ? config('services.notifikasi.publik') : null,
         ]);
+    }
+
+    // HP pengawas minta dikabari saat siswa ruang ini keluar halaman, lihat
+    // App\Support\NotifikasiPengawas. Wewenang diperiksa lebih dulu dari
+    // isian, supaya ruang sekolah lain selalu dibalas 403.
+    public function notifikasi(Request $request, SesiUjian $sesi): HttpResponse
+    {
+        abort_unless(WewenangPengawas::bolehMemantau($request->user(), $sesi), 403);
+
+        $isian = $request->validate([
+            'endpoint' => ['required', 'string', 'max:1000', function (string $kolom, mixed $nilai, Closure $gagal) {
+                if (! is_string($nilai) || ! NotifikasiPengawas::alamatSah($nilai)) {
+                    $gagal('Alamat notifikasi tidak dikenal.');
+                }
+            }],
+            'keys.p256dh' => ['required', 'string', 'max:200'],
+            'keys.auth' => ['required', 'string', 'max:100', function (string $kolom, mixed $nilai, Closure $gagal) use ($request) {
+                if (! NotifikasiPengawas::kunciSah((string) $request->input('keys.p256dh'), (string) $nilai)) {
+                    $gagal('Kunci notifikasi tidak sah.');
+                }
+            }],
+        ]);
+
+        NotifikasiPengawas::simpan($request->user(), $sesi, $isian['endpoint'], $isian['keys']['p256dh'], $isian['keys']['auth']);
+
+        return response()->noContent();
     }
 
     // Pengawas membuka lewat daftar hadir di papan pantau. Operator juga boleh

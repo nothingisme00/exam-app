@@ -69,6 +69,7 @@ return [
     'numeric' => ':Attribute harus angka.',
     'present' => 'Isian :attribute tidak terbaca.',
     'prohibited' => ':Attribute tidak boleh diisi.',
+    'prohibits' => ':Attribute dan :other tidak boleh diisi bersamaan.',
     'regex' => ':Attribute tidak sesuai.',
     'required' => ':Attribute wajib diisi.',
     'required_if' => ':Attribute wajib diisi.',

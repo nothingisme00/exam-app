@@ -5,6 +5,7 @@ namespace Tests\Feature\Operator;
 use App\Enums\Peran;
 use App\Models\Pengguna;
 use App\Support\TemplateGuru;
+use App\Support\TemplatePolos;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -12,6 +13,7 @@ use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\Concerns\MembuatAkun;
 use Tests\TestCase;
@@ -32,33 +34,61 @@ class ImporGuruTest extends TestCase
         $this->operator = $this->buatAkun(Peran::Operator, 'operator');
     }
 
-    public function test_template_hanya_nomor_dan_nama(): void
+    // Polos sejak 12 November 2026: judul NAMA di baris 1, tanpa NO dan
+    // tanpa baris contoh, keterangan di lembar kedua.
+    public function test_template_hanya_nama(): void
     {
         $balasan = $this->actingAs($this->operator)->get('/operator/staf/impor/template');
         $balasan->assertOk();
 
         $jalur = tempnam(sys_get_temp_dir(), 'uji').'.xlsx';
         file_put_contents($jalur, $balasan->streamedContent());
-        $kertas = IOFactory::load($jalur)->getSheet(0);
+        $buku = IOFactory::load($jalur);
+        $kertas = $buku->getSheet(0);
 
-        $this->assertSame('NO', $kertas->getCell('A'.TemplateGuru::BARIS_JUDUL)->getValue());
-        $this->assertSame('NAMA', $kertas->getCell('B'.TemplateGuru::BARIS_JUDUL)->getValue());
-        $this->assertNull($kertas->getCell('C'.TemplateGuru::BARIS_JUDUL)->getValue());
+        $this->assertSame('NAMA', $kertas->getCell('A1')->getValue());
+        $this->assertNull($kertas->getCell('B1')->getValue());
+        $this->assertNull($kertas->getCell('A2')->getValue());
+        $this->assertSame('Cara mengisi', $buku->getSheet(1)->getTitle());
+    }
+
+    // Template lama berjudul NO dan NAMA di baris 7 dengan baris contoh di
+    // baris 8. Sekolah mungkin masih menyimpannya, dan baris contohnya tidak
+    // boleh ikut jadi akun guru.
+    public function test_template_lama_tetap_terbaca_tanpa_baris_contoh(): void
+    {
+        $lembar = new Spreadsheet;
+        $kertas = $lembar->getActiveSheet()->setTitle('Guru');
+        $kertas->setCellValue('A1', 'TEMPLATE AKUN GURU');
+        $kertas->fromArray([['NO', 'NAMA'], ['1', 'Budi Santoso'], ['1', 'Sari Honorer'], ['2', '']], null, 'A7');
+
+        $this->actingAs($this->operator)->post('/operator/staf/impor', ['berkas' => [$this->simpanBerkas($lembar)]])
+            ->assertInertia(fn (AssertableInertia $halaman) => $halaman
+                ->has('hasil.guru', 2)
+                ->where('hasil.guru.0.nama', 'Sari Honorer')
+                ->where('hasil.kesalahan', [['baris' => 10, 'pesan' => 'kolom NAMA masih kosong', 'berkas' => null]]));
+    }
+
+    public function test_berkas_yang_bukan_template_ditolak(): void
+    {
+        $lembar = new Spreadsheet;
+        $lembar->getActiveSheet()->fromArray([['NISN', 'KELAS'], ['0051234567', 'X TKJ 1']]);
+
+        $this->actingAs($this->operator)->post('/operator/staf/impor', ['berkas' => [$this->simpanBerkas($lembar)]])
+            ->assertSessionHasErrors(['berkas' => 'Berkas ini bukan template guru. Unduh templatenya lalu salin isinya ke sana.']);
     }
 
     public function test_semua_kesalahan_tampil_sekaligus_dengan_nomor_baris(): void
     {
         $this->actingAs($this->operator)->post('/operator/staf/impor', [
             'berkas' => [$this->berkas([
-                ['1', 'Budi Santoso'],
-                ['2', ''],
-                ['3', str_repeat('a', 151)],
+                ['Budi Santoso'],
+                [str_repeat('a', 151)],
             ])],
         ])->assertInertia(fn (AssertableInertia $halaman) => $halaman
             ->component('Operator/ImporGuru')
             ->where('hasil.kesalahan', [
-                ['baris' => 10, 'pesan' => 'kolom NAMA masih kosong', 'berkas' => null],
-                ['baris' => 11, 'pesan' => 'nama terlalu panjang, paling banyak 150 huruf', 'berkas' => null],
+                ['baris' => 3, 'pesan' => 'nama terlalu panjang, paling banyak 150 huruf', 'berkas' => null],
             ])
             ->where('hasil.guru.0.salah', false));
 
@@ -128,28 +158,28 @@ class ImporGuruTest extends TestCase
 
         $this->actingAs($this->operator)->post('/operator/staf/impor', [
             'berkas' => [$this->berkas([
-                ['1', 'Budi Santoso'],
-                ['2', 'Sari Honorer'],
-                ['3', 'Sari Honorer'],
+                ['Budi Santoso'],
+                ['Sari Honorer'],
+                ['Sari Honorer'],
             ])],
         ])->assertInertia(fn (AssertableInertia $halaman) => $halaman
             ->where('hasil.guru.0.terdaftar', 'Budi Santoso')
             ->where('hasil.guru.1.terdaftar', null)
             ->where('hasil.guru.1.kembar', null)
-            ->where('hasil.guru.2.kembar', 'baris 10'));
+            ->where('hasil.guru.2.kembar', 'baris 3'));
     }
 
     public function test_nama_kembar_di_berkas_lain_menyebut_nama_berkasnya(): void
     {
         $this->actingAs($this->operator)->post('/operator/staf/impor', [
             'berkas' => [
-                $this->berkas([['1', 'Sari Honorer']], 'guru-a.xlsx'),
-                $this->berkas([['1', 'Sari Honorer']], 'guru-b.xlsx'),
+                $this->berkas([['Sari Honorer']], 'guru-a.xlsx'),
+                $this->berkas([['Sari Honorer']], 'guru-b.xlsx'),
             ],
         ])->assertInertia(fn (AssertableInertia $halaman) => $halaman
             ->where('namaBerkas', 'guru-a.xlsx, guru-b.xlsx')
             ->where('hasil.guru.1.berkas', 'guru-b.xlsx')
-            ->where('hasil.guru.1.kembar', 'guru-a.xlsx baris 9'));
+            ->where('hasil.guru.1.kembar', 'guru-a.xlsx baris 2'));
     }
 
     public function test_simpan_memeriksa_ulang_kiriman_dari_layar(): void
@@ -172,7 +202,7 @@ class ImporGuruTest extends TestCase
     {
         return $this->actingAs($this->operator)->post('/operator/staf/impor/simpan', [
             'guru' => array_map(fn ($isi, $urut) => [
-                'baris' => TemplateGuru::BARIS_MULAI + $urut,
+                'baris' => TemplatePolos::BARIS_MULAI + $urut,
                 'nama' => $isi,
             ], $nama, array_keys($nama)),
         ]);
@@ -185,10 +215,15 @@ class ImporGuruTest extends TestCase
 
         foreach ($baris as $urut => $isi) {
             foreach ($isi as $kolom => $nilai) {
-                $kertas->setCellValueExplicit([$kolom + 1, TemplateGuru::BARIS_MULAI + $urut], $nilai, DataType::TYPE_STRING);
+                $kertas->setCellValueExplicit([$kolom + 1, TemplatePolos::BARIS_MULAI + $urut], $nilai, DataType::TYPE_STRING);
             }
         }
 
+        return $this->simpanBerkas($lembar, $nama);
+    }
+
+    private function simpanBerkas(Spreadsheet $lembar, string $nama = 'Guru.xlsx'): UploadedFile
+    {
         $jalur = tempnam(sys_get_temp_dir(), 'uji').'.xlsx';
         (new Xlsx($lembar))->save($jalur);
 

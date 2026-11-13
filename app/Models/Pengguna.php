@@ -23,7 +23,7 @@ class Pengguna extends Authenticatable
 
     protected $fillable = [
         'sekolah_id', 'peran', 'nama', 'identitas', 'nomor_induk', 'kata_sandi',
-        'kata_sandi_kartu', 'email', 'aktif',
+        'kata_sandi_kartu', 'email', 'aktif', 'jurusan', 'agama',
     ];
 
     protected $hidden = ['kata_sandi', 'kata_sandi_kartu', 'remember_token', 'dua_langkah_rahasia', 'dua_langkah_cadangan'];

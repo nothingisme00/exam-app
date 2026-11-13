@@ -159,13 +159,52 @@ class TutupSesiLewatTest extends TestCase
         $this->assertSame('mengerjakan', $this->peserta->fresh()->status);
     }
 
-    public function test_perintahnya_terjadwal_tiap_jam(): void
+    // Tiap menit sejak 13 November 2026. Dulu tiap jam tepat, dan di beta
+    // ruang yang selesai 15.15 masih berjalan pukul 22.12 karena laptopnya
+    // sempat mati dan penutup berikutnya baru pukul 23.00.
+    public function test_perintahnya_terjadwal_tiap_menit(): void
     {
         $tugas = collect(app(Schedule::class)->events())
             ->first(fn ($satu) => str_contains($satu->command, 'ujian:tutup-sesi-lewat'));
 
         $this->assertNotNull($tugas, 'Tanpa jadwal, sesi yang lupa ditutup tetap tertahan selamanya.');
-        $this->assertSame('0 * * * *', $tugas->expression);
+        $this->assertSame('* * * * *', $tugas->expression);
+        $this->assertTrue($tugas->withoutOverlapping);
+    }
+
+    // Selama jeda sejam sebelum ditutup sendiri, daftar menulis Waktu habis,
+    // bukan Sedang berjalan.
+    public function test_daftar_menyebut_waktu_habis_sesudah_jam_selesai(): void
+    {
+        $operator = $this->buatAkun(Peran::Operator, 'operator');
+
+        $this->actingAs($operator)->get('/operator/sesi')
+            ->assertInertia(fn ($halaman) => $halaman->where('daftar.0.waktu_habis', false));
+
+        $this->sesiBerakhir(now()->subMinutes(10));
+
+        $this->actingAs($operator)->get('/operator/sesi')
+            ->assertInertia(fn ($halaman) => $halaman->where('daftar.0.waktu_habis', true));
+
+        $this->actingAs($this->guru)->get('/pengawas')
+            ->assertInertia(fn ($halaman) => $halaman->where('sesi.0.waktu_habis', true));
+    }
+
+    // Ruang yang dibuka lagi operator sesudah jamnya, atau siswa yang dibuka
+    // kembali melewati jam sesi, masih sungguh berjalan.
+    public function test_ruang_yang_dibuka_lagi_tidak_ditulis_waktu_habis(): void
+    {
+        $this->sesiBerakhir(now()->subMinutes(30));
+        $this->sesi->update(['token_dibuka_pada' => now()->subMinutes(5)]);
+
+        $this->actingAs($this->guru)->get('/pengawas')
+            ->assertInertia(fn ($halaman) => $halaman->where('sesi.0.waktu_habis', false));
+
+        $this->sesi->update(['token_dibuka_pada' => now()->subHours(3)]);
+        $this->peserta->update(['status' => 'mengerjakan', 'waktu_selesai' => now()->addMinutes(10)]);
+
+        $this->actingAs($this->guru)->get('/pengawas')
+            ->assertInertia(fn ($halaman) => $halaman->where('sesi.0.waktu_habis', false));
     }
 
     // Ruangnya dibuka di jam mulai, seperti sungguhan.

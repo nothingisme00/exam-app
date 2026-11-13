@@ -4,6 +4,7 @@ namespace Tests\Feature\Guru;
 
 use App\Enums\Peran;
 use App\Models\BukuNilai;
+use App\Models\Mapel;
 use App\Models\Pengguna;
 use App\Support\NilaiRapor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -168,6 +169,39 @@ class RaporTest extends TestCase
 
         $this->assertFalse($buku->fresh()->terkunci());
         $this->assertSame(0, DB::table('nilai_rapor')->where('jenis', 'akhir')->count());
+    }
+
+    // Keputusan pemilik produk 13 November 2026: rapor Siti yang Kristen hanya
+    // memuat Agama Kristen, bukan Agama Islam dengan nilai kosong.
+    public function test_rapor_hanya_memuat_mapel_yang_berlaku_untuk_siswanya(): void
+    {
+        $this->bukuTerkirim();
+        $this->siswa->update(['agama' => 'Kristen']);
+        $ahmad = Pengguna::create([
+            'sekolah_id' => $this->guru->sekolah_id, 'peran' => Peran::Siswa, 'nama' => 'Ahmad Fauzi',
+            'identitas' => 'ahmd23456', 'kata_sandi' => 'rahasia123', 'agama' => 'Islam',
+        ]);
+        $this->kelas->siswa()->attach($ahmad->id);
+
+        foreach (['Islam' => 'PAI', 'Kristen' => 'PAK'] as $agama => $kode) {
+            $buku = BukuNilai::create([
+                'sekolah_id' => $this->guru->sekolah_id,
+                'kelas_id' => $this->kelas->id,
+                'mapel_id' => Mapel::create(['sekolah_id' => $this->guru->sekolah_id, 'kode' => $kode, 'nama' => 'Agama '.$agama, 'agama' => $agama])->id,
+                'guru_id' => $this->guru->id,
+            ]);
+            NilaiRapor::kirim($buku, 'akhir');
+        }
+
+        $this->actingAs($this->wali)->get($this->alamat('/cetak?jenis=akhir&siswa='.$this->siswa->id))
+            ->assertOk()
+            ->assertSee('Matematika')
+            ->assertSee('Agama Kristen')
+            ->assertDontSee('Agama Islam');
+
+        $this->actingAs($this->wali)->get($this->alamat('/cetak?jenis=akhir&siswa='.$ahmad->id))
+            ->assertSee('Agama Islam')
+            ->assertDontSee('Agama Kristen');
     }
 
     public function test_rapor_tercetak_lengkap(): void

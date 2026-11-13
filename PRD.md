@@ -171,7 +171,7 @@ Karena kata sandi dicetak dan dibagikan, sistem tidak punya fitur lupa kata sand
 
 **Username dibuat sistem** (keputusan pemilik produk 3 Oktober 2026). Empat huruf lalu lima angka, misalnya hkrt48217, tanpa simbol dan tanpa huruf yang mirip angka (i, l, o, s, z, b) maupun angka 0 dan 1. NISN siswa tetap disimpan sebagai data, bukan nama masuk. Guru tidak punya nomor induk sejak kolom NIP dibuang di hari yang sama. Tidak ada akun yang masuk dengan NISN. Siswa dan guru yang dibuat sebelum tanggal itu dibuatkan username baru di hari yang sama dengan kata sandi tetap, jadi kartu siswa lama wajib dicetak ulang. Yang mengetik angka saja di layar masuk diberi petunjuk memakai username.
 
-**Impor siswa** lewat satu template Excel berisi NISN, nama, kelas, dan jurusan. Operator boleh mengunggah sampai tiga berkas sekaligus, misalnya satu per jenjang. Sistem membuat akun otomatis beserta username dan kata sandi acak, lalu menyediakan cetak kartu ujian per kelas. Pekerjaan operator sengaja hanya ini, mapel, dan akun guru.
+**Impor siswa** lewat satu template Excel berisi NISN, nama, kelas, jurusan, dan agama. Operator boleh mengunggah sampai tiga berkas sekaligus, misalnya satu per jenjang. Sistem membuat akun otomatis beserta username dan kata sandi acak, lalu menyediakan cetak kartu ujian per kelas. Pekerjaan operator sengaja hanya ini, mapel, dan akun guru.
 
 **Akun guru** (keputusan pemilik produk 3 Oktober 2026) lewat satu berkas Excel berisi nama guru saja, biasanya diisi TU atau operator Dapodik, atau satu per satu dari formulir. Username dan kata sandi dibuat sistem. Operator bisa membuka **tabel akun guru** kapan saja lalu menyimpannya sebagai PDF untuk dibagikan. Ini berarti kata sandi guru disimpan terkunci seperti kata sandi kartu siswa. Pemilik produk memilihnya dengan sadar walaupun siapapun yang memegang tabel itu bisa masuk sebagai guru dan membaca soalnya, jadi tabel itu diperlakukan sebagai dokumen rahasia.
 
@@ -184,6 +184,8 @@ Masuk tanpa akun, misalnya hanya mengetik nama atau nama dan kelas, ditolak kare
 **Siapa mengajar apa dihapus** pada 3 Oktober 2026. Operator tidak lagi memasangkan guru, mapel, dan kelas. Guru memilih mapel dan kelas tujuan sendiri saat membuat paket, lihat bagian 7.3.
 
 **Mapel umum dan mapel jurusan** (keputusan pemilik produk 13 Oktober 2026). Operator menandai tiap mapel sebagai Umum atau Jurusan. Mapel jurusan menyebut satu jurusan yang dipilih dari jurusan di data kelas hasil impor siswa, bukan diketik, supaya mapel DKV pasti cocok dengan kelas X DKV 1. Satu mapel satu jurusan, jadi PKK untuk DKV dan PKK untuk TKJ dibuat dua mapel karena isinya berbeda. Mapel yang tidak ditandai adalah mapel umum.
+
+**Jurusan dan agama menempel di siswa, dan ada mapel agama** (keputusan pemilik produk 13 November 2026). Satu kelas boleh berisi beberapa jurusan, misalnya X TLM/DKV/SPA, jadi jurusan dicatat di tiap siswa, bukan di kelas. Agama juga dicatat di tiap siswa, salah satu dari Islam, Kristen, Katolik, Hindu, Buddha, Khonghucu, lewat kolom AGAMA di template siswa atau formulir Ubah siswa. Operator menandai mapel sebagai Umum, satu Jurusan, atau satu Agama. Mapel umum untuk seluruh kelas. Mapel jurusan dan mapel agama hanya untuk siswa yang jurusan atau agamanya sama persis, dan mereka tetap mengerjakannya di ruang dan jam yang sama dengan teman sekelasnya, hanya soalnya berbeda. Jurusan kelas tetap ada sebagai isi awal jurusan siswa baru di kelas itu.
 
 ### 7.2 Menulis soal
 
@@ -235,6 +237,8 @@ Paket ulangan harian tidak memakai ketentuan operator dan tidak diajukan ke oper
 
 **Mapel jurusan hanya untuk kelas jurusannya** (keputusan pemilik produk 13 Oktober 2026). Kalau operator sudah mengisi mapel jurusan, kotak mapel di layar Paket baru dipilah dengan judul Umum lalu satu judul per jurusan. Kalau belum, kotaknya polos seperti biasa. Memilih mapel jurusan hanya menampilkan kelas jurusan itu sebagai kelas tujuan, dan kelas jurusan lain ditolak walaupun dikirim langsung. Mapel umum tetap untuk semua kelas.
 
+**Kelas tujuan dipilih lewat centang** (keputusan pemilik produk 13 November 2026). Urutannya Jenjang, Mata pelajaran, lalu Kelas. Guru memilih satu jenjang lewat tombol seperti Jenis ujian, lalu semua kelasnya ikut tercentang dan boleh dilepas satu per satu atau dicentang ulang lewat Centang semua. Untuk mapel jurusan dan mapel agama tertulis Hanya siswa DKV atau Hanya siswa Kristen di samping judul Kelas, terisi sendiri dari mapelnya dan tidak bisa diubah guru. Sore hari yang sama jenjang yang semula kotak centang diganti tombol pilih satu, karena kotak centang yang diam diam melepas jenjang lain terbaca seperti boleh lebih dari satu. Kelas tujuan tampil di halaman paket beserta jumlah siswa yang ikut, dan bisa diubah guru bersama nama paketnya selama paket masih draf. Mapel dan jenis ujian tidak bisa diubah sesudah paket dibuat. Sejak hari itu yang ditawarkan adalah kelas yang punya siswa jurusan atau agama itu, dan tiap kelas menyebut jumlahnya, misalnya X TLM/DKV/SPA · 12 siswa DKV. Kelas tanpa siswa yang cocok ditolak walaupun dikirim langsung.
+
 **Soal pengacak.** Operator menentukan dua angka: berapa soal ditulis guru dan berapa soal dikerjakan siswa, keduanya menghitung semua jenis soal. Kedua angka itu boleh ditetapkan sekali per jenis ujian lewat ketentuan di tabel `periode_setoran` lalu diwarisi tiap paket baru, atau ditulis operator per paket. Kelebihannya jadi pengacak. Tiap siswa mendapat jumlah soal yang sama tetapi kumpulannya diundi sekali saat dia mulai, lalu disimpan di `peserta_ujian.soal_terpilih`. Esai tidak diundi, semua siswa mendapat semua esai.
 
 **Soal cerita berkelompok.** Guru menulis satu teks induk (bacaan, tabel, atau kasus) lalu menulis beberapa soal yang memakainya. Soal cerita selalu dikerjakan semua siswa seperti esai, tidak diundi, dan selalu tampil berurutan walaupun acak soal menyala. Bacaannya tampil di atas tiap soal kelompoknya.
@@ -263,7 +267,9 @@ Bagian ini tentang UTS dan UAS. Ulangan harian dijadwalkan gurunya sendiri, satu
 
 Sesi ujian berarti **satu ruang pada satu waktu**, bukan satu kelas, karena ruang di sekolah ini diisi campuran dari beberapa kelas seperti pola UNBK.
 
-Karena itu paket ujian menempel di baris peserta, bukan di baris sesi. Siswa DKV dan TKJ bisa duduk di ruang yang sama mengerjakan paket jurusan masing masing, dengan satu token untuk seluruh ruang.
+Karena itu paket ujian menempel di baris peserta, bukan di baris sesi. Siswa DKV dan TKJ bisa duduk di ruang yang sama mengerjakan paket jurusan masing masing, dengan satu token untuk seluruh ruang. Begitu juga siswa Islam dan Kristen di jam ujian agama.
+
+Paket mapel jurusan dan mapel agama hanya menawarkan siswa yang cocok di layar Jadwalkan ujian, dan langkah Siapa yang ikut punya centang per kelas untuk melepas atau mencentang satu kelas sekaligus. Di rinci jadwal, Pilih semua dan Ambil rentang melewati siswa yang tidak cocok, tetapi siswa itu tetap bisa dicentang sendiri karena ujian susulan itu sah.
 
 Panitia menempatkan peserta secara massal, misalnya ambil 20 siswa pertama kelas XII DKV 1 lalu 15 siswa kelas XII TKJ, dan memilih paket untuk masing masing kelompok. Paket yang kelas tujuannya cocok naik ke atas. Paket untuk kelas lain hanya diperingatkan, bukan dilarang, karena ujian susulan dan kelas gabungan itu sah.
 
@@ -343,9 +349,9 @@ Yang dinilai hanya jawaban yang sudah sampai di server. Perangkat mengirim palin
 
 Berbeda dengan buka kembali, tombol ini tidak pernah menguntungkan siswa, dan salah tekan bisa dibatalkan operator lewat buka kembali. Karena itu pengawas boleh memakainya. Siapa yang menekan dicatat di baris peserta dan tampil sebagai penanda di papan pantau dan rekap nilai. Sengaja tidak masuk jejak audit, karena jejak audit dikunci pada empat kejadian di bagian 12.
 
-**Tutup sesi mengumpulkan yang tertahan.** Siswa yang perangkatnya mati saat waktunya habis tidak bisa mengumpulkan sendiri lagi, dan tanpa aturan ini dia tertahan tanpa nilai selamanya. Saat sesi ditutup, setiap siswa yang masih mengerjakan dan waktunya sudah lewat lebih dari satu menit ikut dikumpulkan dan dinilai. Satu menit itu kelonggaran yang sama dengan bagian 9.2, supaya kiriman terakhir yang masih di jalan tidak didahului. Siswa yang masih punya sisa waktu, misalnya karena dibuka kembali, dibiarkan lanjut. Kalau ia tidak pernah kembali, penutup tiap jam mengumpulkan dan menilainya begitu waktunya lewat, walaupun ruangnya sudah ditutup.
+**Tutup sesi mengumpulkan yang tertahan.** Siswa yang perangkatnya mati saat waktunya habis tidak bisa mengumpulkan sendiri lagi, dan tanpa aturan ini dia tertahan tanpa nilai selamanya. Saat sesi ditutup, setiap siswa yang masih mengerjakan dan waktunya sudah lewat lebih dari satu menit ikut dikumpulkan dan dinilai. Satu menit itu kelonggaran yang sama dengan bagian 9.2, supaya kiriman terakhir yang masih di jalan tidak didahului. Siswa yang masih punya sisa waktu, misalnya karena dibuka kembali, dibiarkan lanjut. Kalau ia tidak pernah kembali, penutup otomatis mengumpulkan dan menilainya begitu waktunya lewat, walaupun ruangnya sudah ditutup.
 
-**Sesi yang lupa ditutup ditutup sendiri** (keputusan pemilik produk 5 Oktober 2026). Sejam sesudah akhir tugas ruang itu lewat, yaitu jam selesai sesi atau waktu siswa terakhirnya kalau ada yang melewati jam sesi, sesi yang masih berjalan ditutup dengan aturan yang sama persis dengan tombol Tutup sesi. Jeda sejam memberi pengawas kesempatan menekan buka kembali, karena sesudah sesi ditutup wewenang itu tinggal milik operator. Sesi yang tidak pernah dibuka tidak disentuh. Tanpa ini siswa yang perangkatnya mati tertahan tanpa nilai selamanya kalau pengawas lupa, dan sesinya tidak terlihat lagi di beranda papan pantau begitu harinya lewat. Operator tetap bisa membuka papan pantau sesi manapun dari halaman rinci sesi. Ruang yang dibuka lagi operator sesudah jam sesi dipegang pengawasnya sejam sejak dibuka lagi, lalu mendapat jeda sejam yang sama sebelum ditutup sendiri.
+**Sesi yang lupa ditutup ditutup sendiri** (keputusan pemilik produk 5 Oktober 2026). Sejam sesudah akhir tugas ruang itu lewat, yaitu jam selesai sesi atau waktu siswa terakhirnya kalau ada yang melewati jam sesi, sesi yang masih berjalan ditutup dengan aturan yang sama persis dengan tombol Tutup sesi. Jeda sejam memberi pengawas kesempatan menekan buka kembali, karena sesudah sesi ditutup wewenang itu tinggal milik operator. Sesi yang tidak pernah dibuka tidak disentuh. Tanpa ini siswa yang perangkatnya mati tertahan tanpa nilai selamanya kalau pengawas lupa, dan sesinya tidak terlihat lagi di beranda papan pantau begitu harinya lewat. Operator tetap bisa membuka papan pantau sesi manapun dari halaman rinci sesi. Ruang yang dibuka lagi operator sesudah jam sesi dipegang pengawasnya sejam sejak dibuka lagi, lalu mendapat jeda sejam yang sama sebelum ditutup sendiri. Sejak 13 November 2026 penutupnya diperiksa tiap menit, bukan tiap jam, dan selama jeda sejam itu daftar jadwal dan beranda Pengawasan menulis **Waktu habis**, bukan Sedang berjalan (keputusan pemilik produk sesudah ruang yang selesai 15.15 masih tertulis berjalan pukul 22.12).
 
 ### 7.7 Jenis soal dan penilaian
 
@@ -448,7 +454,9 @@ Isian yang dikosongkan kembali ke kalimat bawaan. Sebutan ujian hanya mengganti 
 
 ### 7.11 Buku nilai dan rapor
 
-Keputusan pemilik produk 28 Oktober 2026. Wali kelas mencetak rapor siswanya dari aplikasi ini, dan nilai UTS serta UAS masuk ke rapor dengan sendirinya. Nilainya juga akan dipindah ke e-Rapor Kemendikdasmen lewat berkas ekspor di bagian 7.8, yang tetap menunggu templatenya.
+Keputusan pemilik produk 28 Oktober 2026. Wali kelas mencetak rapor siswanya dari aplikasi ini, dan nilai UTS serta UAS masuk ke rapor dengan sendirinya.
+
+Sejak 13 November 2026 buku nilai mapel jurusan dan mapel agama hanya berisi siswa yang cocok, dan rapor tiap siswa hanya memuat mapel yang berlaku untuknya. Rapor siswa Kristen memuat Agama Kristen, bukan Agama Islam dengan nilai kosong. Mapel agama tetap di kelompok Umum. Nilainya juga akan dipindah ke e-Rapor Kemendikdasmen lewat berkas ekspor di bagian 7.8, yang tetap menunggu templatenya.
 
 **Buku nilai.** Satu buku untuk satu mapel di satu kelas pada satu semester, misalnya Matematika XII DKV 1. Guru mengambil sendiri buku nilai mapel yang dia ajar lewat menu Nilai. Satu buku hanya dipegang satu guru. Guru lain yang mencoba mengambil buku yang sama mendapat tulisan siapa pemegangnya. Operator hanya turun tangan kalau ada yang salah ambil, dengan melepaskan buku itu supaya bisa diambil guru yang benar. Nilai di dalamnya tidak hilang. Mapel jurusan hanya untuk kelas jurusan itu, sama dengan aturan paket ujian.
 
@@ -580,6 +588,7 @@ Begitu server mencatat status `dikumpulkan`, semua perubahan setelah itu ditolak
 | Halaman dimuat ulang di perangkat sama | Data ditemukan di IndexedDB dan langsung lanjut. Server tidak dihubungi |
 | Pindah perangkat karena HP rusak | Jawaban terakhir diambil dari server. Yang hilang paling banyak 20 detik terakhir |
 | Data browser terhapus | Sama seperti pindah perangkat |
+| Keluar dari halaman ujian | Layar soal terkunci sampai pengawas menekan Izinkan lanjut, lalu HP masuk lagi sendiri lewat token ruang yang diingatnya. Memuat ulang halaman tetap terkunci |
 
 Untuk dua keadaan terakhir, siswa tidak boleh masuk sendiri. Pengawas harus menekan tombol izinkan masuk ulang.
 
@@ -723,6 +732,10 @@ Papan nomor soal dibuka lewat satu tombol dan muncul sebagai lembar yang naik da
 
 Nama dan kelas siswa tercetak miring dan sangat tipis berulang menutupi seluruh layar pengerjaan, di atas semua isi termasuk papan nomor dan gambar yang diperbesar, keputusan pemilik produk 10 Oktober 2026. Gunanya supaya foto atau tangkapan layar soal yang tersebar menunjuk siapa pemotretnya. Tanda air ini tidak bisa disentuh, jadi semua tombol dan pilihan jawaban tetap ditekan seperti biasa, dan bukan bagian dari bilah atas yang tetap berisi tiga hal. Kelas yang tertulis adalah kelas siswa di tahun ajaran aktif. Layar lain milik siswa tidak memakainya, karena di sana tidak ada soal.
 
+Soal dikerjakan di layar penuh, keputusan pemilik produk 12 November 2026. Layar soal mulai dengan kartu bertombol Mulai mengerjakan, karena browser hanya mau masuk layar penuh lewat ketukan. Kalau siswa keluar dari layar penuh, kejadian itu terhitung keluar halaman.
+
+Keluar halaman, yaitu pindah aplikasi, pindah tab, atau lepas layar penuh, mengunci layar soal sampai pengawas menekan Izinkan lanjut, keputusan pemilik produk 12 November 2026. Layar terkunci hanya berisi sisa waktu dan kalimat menyuruh memanggil pengawas, tanpa tombol, dan soal muncul lagi sendiri paling lama sekitar 10 detik sesudah diizinkan, lalu kartu Kembali ke layar penuh. Waktu tetap berjalan selama terkunci. Ini keputusan sadar walaupun layar yang mati sendiri dan telepon masuk ikut mengunci, jadi layar HP ditahan tetap menyala selama soal tampil, hanya di alamat https dan browser yang mendukung. Siswa dari rumah juga terkunci, dan yang membukanya operator. Layar penuh hanya tirai, bukan kunci: siswa tetap bisa keluar lewat tombol kembali, iPhone tidak mendukungnya sehingga layarnya tetap seperti biasa, dan browser yang menolak layar penuh tidak menampilkan kartunya lagi supaya siswa tidak terjebak.
+
 ### 11.3 Empat kesalahan yang harus dihindari
 
 1. Tombol kumpulkan dekat tombol berikutnya. Taruh di papan nomor soal dan di akhir soal terakhir saja, selalu lewat konfirmasi yang menyebut berapa soal belum terjawab
@@ -738,7 +751,7 @@ Pengawas dan operator bisa mencetak daftar hadir ruang untuk ditandatangani sisw
 
 Di bawahnya daftar siswa dengan yang bermasalah otomatis naik ke atas. Empat angka keadaan di atas daftar sekaligus menjadi penyaringnya. Tiap baris berisi nama, status berwarna, dan jumlah jawaban tersimpan dibanding jumlah soal miliknya, dan siswa yang terputus juga menyebut berapa menit perangkatnya tidak berkabar. Hanya tindakan yang mendesak yang tampil langsung di barisnya, yaitu izinkan masuk ulang untuk siswa terputus dan tandai hadir untuk siswa yang tidak hadir. Izinkan masuk ulang, kumpulkan sekarang, dan buka kembali ada di lembar Bantu yang terbuka saat baris diketuk, masing masing dengan satu baris akibatnya, keputusan pemilik produk 9 Oktober 2026. Tombol yang pasti ditolak, misalnya buka kembali untuk siswa yang sudah mengumpulkan, tidak ditampilkan ke pengawas.
 
-Siswa yang diizinkan mengerjakan dari rumah berlencana Dari rumah. Baris yang halaman ujiannya pernah ditinggalkan menyebut "keluar halaman 3 kali", untuk semua siswa, tanpa hukuman otomatis. Di baris siswa yang tidak dicentang pengawas, operator mendapat satu tombol lagi, Izinkan dari rumah. Beranda pengawasan operator dan papan Semua siswa hari ini menampilkan pita kuning berisi jumlah siswa tidak hadir yang belum diputuskan, lihat bagian 7.4. Papan Semua siswa hari ini tetap menyaring keadaan lewat tombol berangka.
+Siswa yang diizinkan mengerjakan dari rumah berlencana Dari rumah. Baris yang halaman ujiannya pernah ditinggalkan menyebut "keluar halaman 3 kali", untuk semua siswa, tanpa hukuman otomatis. Papan pantau satu ruang punya alarm keluar halaman, **selalu nyala tanpa sakelar** sejak 13 November 2026 (keputusan pemilik produk, menggantikan sakelar Bunyi 12 November yang diingat per perangkat). Kalau hitungan seorang siswa naik, terdengar alarm keras selama 10 detik yang berhenti saat Sudah dilihat ditekan, kartunya bercincin merah, dan pita merah menyebut namanya sampai pengawas menekan Sudah dilihat. HP siswa mengabarkannya saat itu juga, dan papan pantau bertanya ringkas ke server tiap 5 detik, jadi pengawas tahu dalam beberapa detik. Browser menolak suara dan notifikasi sebelum halaman disentuh, tetapi tidak ada tombol untuk itu: alarm siap sendiri begitu pengawas mengetuk apa saja di layar, dan izin **notifikasi HP** diminta sekali saat Buka sesi ditekan, atau di ketukan pertama kalau ruangnya sudah dibuka orang lain. Kalau papan pantau dimuat ulang dan layarnya belum diketuk lagi, sirene diam, tetapi notifikasi HP tetap datang. Lewat https, HP pengawas tetap dikabari dengan notifikasi bertuliskan nama siswa dan ruangnya walaupun pengawas sedang membuka aplikasi lain, dan mengetuk notifikasinya membuka papan pantau. Bunyi di latar memakai bunyi notifikasi bawaan HP, bukan sirene. Layar HP pengawas ditahan menyala selama papan pantau terbuka, juga hanya lewat https. Lewat http di jaringan sekolah, alarm hanya terdengar selama layar HP pengawas menyala dengan papan pantau terbuka. Siswa yang terkunci berlencana Terkunci dengan cincin merah, juga sesudah halaman dimuat ulang, dan langsung punya tombol Izinkan lanjut. Untuk siswa dari rumah tombol itu hanya untuk operator. Di baris siswa yang tidak dicentang pengawas, operator mendapat satu tombol lagi, Izinkan dari rumah. Beranda pengawasan operator dan papan Semua siswa hari ini menampilkan pita kuning berisi jumlah siswa tidak hadir yang belum diputuskan, lihat bagian 7.4. Papan Semua siswa hari ini tetap menyaring keadaan lewat tombol berangka.
 
 Operator punya satu halaman tambahan untuk mencari siswa lewat nama atau NISN di semua ruang, dengan baris dan tombol yang sama. Siswa yang datang ke meja panitia tidak perlu ditanya duduk di ruang mana. Halaman ini dan seluruh tombolnya tidak ikut terkunci ketika masa berlangganan sekolah habis.
 
@@ -785,7 +798,7 @@ Satu kalimat mengikat seluruh rancangan keamanan: **semua keputusan yang menentu
 | Siswa sesi berikutnya di PC lab yang sama membaca soal dan jawaban siswa sebelumnya | Isi perangkat hanya dibuka untuk pemiliknya, dan teks soal dibuang begitu perangkat itu tidak bisa lagi melanjutkan tanpa token. Lihat bagian 9.1 |
 | Orang berikutnya di PC lab menekan tombol Kembali sesudah guru atau operator keluar | Riwayat halaman di browser dienkripsi lewat HTTPS dan kuncinya dibuang saat keluar. Draf soal beserta kuncinya dan antrean nilai dibuang saat halaman masuk dibuka. Gambar soal hanya disimpan service worker untuk layar ujian siswa |
 | Siswa memotret atau menangkap layar soal lalu menyebarkannya | Nama dan kelas siswa tercetak tipis menutupi seluruh layar pengerjaan, jadi foto yang tersebar menunjuk pemotretnya. Lihat bagian 11.2 |
-| Siswa membuka aplikasi lain di HP | Dicatat sebagai jumlah keluar halaman lalu ditampilkan di papan pantau dan rekap nilai. Tidak ada hukuman otomatis karena telepon masuk dan layar yang mati sendiri memicu kejadian yang sama |
+| Siswa membuka aplikasi lain di HP | Soal dikerjakan di layar penuh, dan keluar dari layar penuh maupun pindah aplikasi dicatat sebagai jumlah keluar halaman lalu ditampilkan di papan pantau dan rekap nilai. Papan pantau selalu berbunyi dan menandai siswanya, dan HP pengawas dikabari lewat notifikasi yang hanya berisi nama siswa dan ruangnya. Alamat notifikasi hanya diterima dari layanan push yang dikenal, supaya server tidak bisa disuruh mengirim ke jaringan dalam. Sejak 12 November 2026 layar soalnya terkunci sampai pengawas menekan Izinkan lanjut. Ini keputusan sadar pemilik produk walaupun telepon masuk dan layar yang mati sendiri ikut mengunci, dan layar HP ditahan menyala di https untuk mengurangi kunci yang tidak perlu |
 | Siswa yang mengerjakan dari rumah dibantu orang lain, membuka buku, atau memakai HP kedua | Tidak ada penangkal, diterima dengan sadar oleh pemilik produk. Izinnya hanya dari operator sesudah pengawas menghapus centangnya, dan nilainya bertanda Dari rumah |
 | Teman yang sudah keluar ruangan mengirim jawaban ke siswa yang masih mengerjakan dari rumah dengan waktu penuh | Tidak ada penangkal, diterima dengan sadar. Pilihan memotong waktunya sampai ruang selesai sudah ditawarkan dan tidak dipilih |
 | Memalsukan jawaban lewat alat pengembang | Server menolak jawaban untuk soal yang tidak ada di paket siswa itu |
@@ -913,23 +926,33 @@ Blok: `CERITA` · `SOAL` · `GAMBAR`
 
 Tidak ada bagian kunci jawaban, pembahasan, maupun skor maksimal, karena esai dinilai guru pembuat soal setelah ujian dan tiap esai bernilai 10 (bagian 7.3). SKOR MAKSIMAL dibuang 12 Oktober 2026, jadi esai dikenali dari nama lembarnya. Berkas lama yang masih memuat SKOR MAKSIMAL tetap terbaca sebagai esai dan angkanya diabaikan.
 
+**Template siswa, guru, dan mata pelajaran berbentuk polos** sejak 12 November 2026, keputusan pemilik produk. Lembar data hanya berisi judul kolom di baris 1, dan isi mulai baris 2, tanpa petunjuk dan tanpa baris contoh. Cara mengisinya ditulis ringkas, tiga sampai lima baris, di lembar kedua bernama Cara mengisi. Kolom NO dibuang. Kolom dikenali lewat judulnya, dan berkas lama yang berjudul di baris 7 dengan baris contoh di baris 8 tetap terbaca. Berkas yang tidak punya judul kolom wajibnya ditolak dengan kalimat bukan template. Template soal guru tidak ikut.
+
 **Template siswa**
 
-Satu berkas untuk seluruh sekolah, dengan bentuk petunjuk, contoh, dan warna yang sama.
+Satu berkas untuk seluruh sekolah.
 
-`NO` · `NISN` · `NAMA` · `KELAS` · `JURUSAN (boleh kosong)`
+`NISN` · `NAMA` · `KELAS` · `JURUSAN` · `AGAMA`
 
-Sejak 3 Oktober 2026 hanya lima kolom, supaya TU atau operator Dapodik bisa mengisinya tanpa penjelasan. Kolom KELAS menawarkan daftar kelas tahun ajaran aktif sekolah itu, jadi templatenya dibuat ulang setiap diunduh. Daftarnya hanya saran. Kelas yang belum ada ikut dibuat saat impor, dan jenjangnya dibaca dari awal nama kelas, misalnya X TKJ 1, XI DKV 2, atau 7A. Kelas baru yang namanya tidak diawali jenjang ditolak di barisnya. JURUSAN cukup ditulis di salah satu baris kelas itu, dan untuk kelas lama hanya mengisi jurusan yang masih kosong. Kolom NISN berformat teks supaya nol di depan tidak hilang. NISN yang sudah terdaftar dilewati dan ditandai di layar periksa, sehingga berkas yang sama boleh diunggah ulang. Username dan kata sandi dibuat sistem.
+Sejak 13 November 2026 JURUSAN dan AGAMA ditulis per siswa, karena satu kelas boleh berisi beberapa jurusan. AGAMA berupa daftar pilihan enam agama, dan ejaan lain yang lazim seperti Budha dirapikan sendiri. JURUSAN yang kosong mengikuti jurusan kelasnya, atau satu satunya jurusan yang ditulis untuk kelas itu di berkas. Siswa yang sudah terdaftar tetap dilewati, tetapi jurusan dan agamanya yang masih kosong diisi dari berkas, jadi sekolah cukup mengunggah ulang berkas lengkapnya.
+
+Sejak 3 Oktober 2026 hanya lima kolom, dan sejak 12 November 2026 empat karena NO dibuang, supaya TU atau operator Dapodik bisa mengisinya tanpa penjelasan. Kolom KELAS menawarkan daftar kelas tahun ajaran aktif sekolah itu, jadi templatenya dibuat ulang setiap diunduh. Daftarnya hanya saran. Kelas yang belum ada ikut dibuat saat impor, dan jenjangnya dibaca dari awal nama kelas, misalnya X TKJ 1, XI DKV 2, atau 7A. Kelas baru yang namanya tidak diawali jenjang ditolak di barisnya. Jurusan kelas baru hanya diisi kalau seluruh barisnya satu jurusan, dan untuk kelas lama hanya mengisi jurusan yang masih kosong. Kolom NISN berformat teks supaya nol di depan tidak hilang. NISN yang sudah terdaftar dilewati dan ditandai di layar periksa, sehingga berkas yang sama boleh diunggah ulang. Username dan kata sandi dibuat sistem.
 
 **Template guru**
 
-Satu berkas untuk seluruh sekolah, dengan bentuk petunjuk, contoh, dan warna yang sama.
+Satu berkas untuk seluruh sekolah.
 
-`NO` · `NAMA`
+`NAMA`
 
 Keputusan pemilik produk 3 Oktober 2026. Mapel dan kelas tidak ditanyakan, karena guru memilihnya sendiri saat membuat paket. Kolom NIP dibuang di hari yang sama, karena guru sekolah swasta kebanyakan tidak punya NIP dan kolomnya hampir selalu kosong.
 
 Akibatnya satu satunya tanda pengenal guru tinggal namanya. Nama yang sudah terdaftar dilewati, begitu juga nama yang diulang di dalam satu berkas, jadi berkas yang sama tetap boleh diunggah ulang. Harganya dua guru yang namanya sama persis dianggap satu orang, dan layar periksa menandai baris yang dilewati supaya operator melihatnya sebelum menyimpan. Username dan kata sandi dibuat sistem dan terbaca di tabel akun guru.
+
+**Template mata pelajaran**
+
+`NAMA` · `KODE` · `JURUSAN`
+
+Keputusan pemilik produk 12 November 2026. Polos seperti template siswa dan guru. JURUSAN berupa daftar pilihan dari jurusan di data siswa dan kelas, dan kosong berarti mapel umum. Mapel agama tidak lewat template ini, cukup lewat formulir karena paling banyak enam. Kolom dikenali lewat judulnya, jadi letaknya boleh tertukar. Kode yang sudah terdaftar atau diulang di unggahan yang sama dilewati, sama dengan NISN dan nama guru, jadi berkas yang sama aman diunggah ulang. Formulir Tambah mata pelajaran tetap ada.
 
 **Yang tidak ada di dalam berkas soal**
 

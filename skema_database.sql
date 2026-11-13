@@ -137,6 +137,11 @@ CREATE TABLE pengguna (
     nama                varchar(150) NOT NULL,
     identitas           varchar(50) NOT NULL,   -- username untuk masuk, dibuat sistem untuk siswa dan guru
     nomor_induk         varchar(50),            -- NISN untuk siswa, NIP untuk guru, boleh kosong
+    -- Jurusan dan agama siswa (13 November 2026). Satu kelas boleh berisi
+    -- beberapa jurusan, dan mapel jurusan serta mapel agama dicocokkan ke sini,
+    -- bukan ke kelas.jurusan. Agama salah satu dari SasaranMapel::AGAMA.
+    jurusan             varchar(50),
+    agama               varchar(20),
     kata_sandi          varchar(255) NOT NULL,
     kata_sandi_kartu    varchar(500),   -- kata sandi apa adanya untuk kartu siswa dan tabel akun guru, dikunci kunci aplikasi
     email               varchar(150),
@@ -169,7 +174,7 @@ CREATE TABLE kelas (
     tahun_ajaran_id bigint NOT NULL REFERENCES tahun_ajaran (id) ON DELETE CASCADE,
     nama            varchar(50) NOT NULL,                  -- 'XII DKV 1'
     tingkat         smallint NOT NULL CHECK (tingkat BETWEEN 7 AND 13),
-    jurusan         varchar(50),
+    jurusan         varchar(50),   -- isi awal jurusan siswa baru, tidak dipakai mencocokkan mapel
     wali_kelas_id   bigint REFERENCES pengguna (id) ON DELETE SET NULL,
     created_at      timestamptz NOT NULL DEFAULT now(),
     updated_at      timestamptz NOT NULL DEFAULT now(),
@@ -192,9 +197,12 @@ CREATE TABLE mapel (
     sekolah_id  bigint NOT NULL REFERENCES sekolah (id) ON DELETE CASCADE,
     kode        varchar(20) NOT NULL,
     nama        varchar(100) NOT NULL,
-    -- Kosong berarti mapel umum. Mapel jurusan memakai salah satu isi
-    -- kelas.jurusan dan hanya untuk kelas jurusan itu (13 Oktober 2026).
+    -- Keduanya kosong berarti mapel umum, untuk seluruh kelas. Paling banyak
+    -- satu yang terisi. Mapel jurusan (13 Oktober 2026) dan mapel agama
+    -- (13 November 2026) hanya untuk siswa yang pengguna.jurusan atau
+    -- pengguna.agama-nya sama persis.
     jurusan     varchar(50),
+    agama       varchar(20),
     created_at  timestamptz NOT NULL DEFAULT now(),
     updated_at  timestamptz NOT NULL DEFAULT now(),
     UNIQUE (sekolah_id, kode)
@@ -371,6 +379,7 @@ CREATE TABLE peserta_ujian (
     sampai_jam_sesi     boolean NOT NULL DEFAULT false, -- dipilih pengawas untuk siswa terlambat. Waktunya berakhir di jam selesai sesi
     dari_rumah          boolean NOT NULL DEFAULT false, -- diizinkan operator mengerjakan dari rumah, tanpa token dan tanpa centang pengawas
     jumlah_keluar       smallint NOT NULL DEFAULT 0,    -- berapa kali halaman ujian ditinggalkan, dihitung perangkat
+    terkunci            boolean NOT NULL DEFAULT false, -- keluar halaman dan menunggu Izinkan lanjut dari pengawas
     soal_terpilih       jsonb,        -- soal yang diterima, diundi sekali saat mulai. Kosong berarti semua
     created_at          timestamptz NOT NULL DEFAULT now(),
     updated_at          timestamptz NOT NULL DEFAULT now(),
@@ -651,3 +660,23 @@ CREATE TABLE ekskul_siswa (
 );
 
 CREATE INDEX ekskul_siswa_kelas ON ekskul_siswa (kelas_id, siswa_id);
+
+-- ---------- 12. Notifikasi HP pengawas ----------
+-- Keputusan pemilik produk 13 November 2026, PRD bagian 11.4. HP pengawas
+-- yang minta dikabari lewat notifikasi browser (Web Push) saat siswa di
+-- ruangnya keluar halaman, supaya alarmnya tetap sampai walaupun pengawas
+-- sedang membuka aplikasi lain. Per ruang, bukan per akun, supaya operator
+-- hanya dikabari ruang yang papan pantaunya pernah ia buka. Server tetap
+-- memeriksa wewenang memantau tiap kali mengirim, jadi pengawas yang linknya
+-- diganti tidak dikabari lagi. endpoint hanya dari layanan push yang dikenal.
+CREATE TABLE notifikasi_pengawas (
+    id            bigserial PRIMARY KEY,
+    pengguna_id   bigint NOT NULL REFERENCES pengguna (id) ON DELETE CASCADE,
+    sesi_id       bigint NOT NULL REFERENCES sesi_ujian (id) ON DELETE CASCADE,
+    endpoint      text NOT NULL,
+    kunci_p256dh  text NOT NULL,
+    kunci_auth    text NOT NULL,
+    created_at    timestamptz,
+    updated_at    timestamptz,
+    UNIQUE (sesi_id, endpoint)
+);

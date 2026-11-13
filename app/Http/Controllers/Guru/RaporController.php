@@ -10,6 +10,7 @@ use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Support\KemajuanRapor;
 use App\Support\NilaiRapor;
+use App\Support\SasaranMapel;
 use App\Support\TampilanSekolah;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -164,7 +165,7 @@ class RaporController extends Controller
         $tampilan = TampilanSekolah::isi($sekolah);
         $tahun = $kelas->tahunAjaran;
 
-        $buku = BukuNilai::where('kelas_id', $kelas->id)->with('mapel:id,kode,nama,jurusan')->get()
+        $buku = BukuNilai::where('kelas_id', $kelas->id)->with('mapel:id,kode,nama,jurusan,agama')->get()
             ->sortBy(fn (BukuNilai $satu) => $satu->mapel->kode);
         $nilai = DB::table('nilai_rapor')->whereIn('buku_nilai_id', $buku->pluck('id'))->where('jenis', $jenis)->get();
         $rapor = DB::table('rapor_siswa')->where('kelas_id', $kelas->id)->where('jenis', $jenis)->get()->keyBy('siswa_id');
@@ -175,7 +176,10 @@ class RaporController extends Controller
             ->map(fn (Pengguna $satu) => [
                 'nama' => $satu->nama,
                 'nisn' => $satu->nomor_induk,
-                'mapel' => $buku->map(fn (BukuNilai $b) => [
+                // Hanya mapel yang berlaku untuk siswa ini, jadi rapor siswa
+                // Kristen memuat Agama Kristen saja, sejak 13 November 2026.
+                // Mapel agama tetap kelompok Umum.
+                'mapel' => $buku->filter(fn (BukuNilai $b) => SasaranMapel::berlaku($b->mapel, $satu))->map(fn (BukuNilai $b) => [
                     'nama' => $b->mapel->nama,
                     'kelompok' => $b->mapel->jurusan === null ? 'Umum' : 'Kejuruan',
                     ...(array) ($nilai->first(fn ($n) => $n->buku_nilai_id == $b->id && $n->siswa_id == $satu->id)
@@ -216,7 +220,7 @@ class RaporController extends Controller
         return $kelas->siswa()
             ->orderByRaw('anggota_kelas.nomor_absen nulls last')
             ->orderBy('nama')
-            ->get(['pengguna.id', 'nama', 'nomor_induk']);
+            ->get(['pengguna.id', 'nama', 'nomor_induk', 'jurusan', 'agama']);
     }
 
     // Kelas terakhir menulis Lulus, bukan Naik. SMP berakhir di IX, SMA dan

@@ -8,6 +8,7 @@ use App\Models\Pengguna;
 use App\Models\Sekolah;
 use App\Models\TahunAjaran;
 use App\Support\ImporSiswa;
+use App\Support\TemplatePolos;
 use App\Support\TemplateSiswa;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -15,6 +16,7 @@ use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\Concerns\MembuatAkun;
 use Tests\TestCase;
@@ -54,8 +56,37 @@ class ImporSiswaTest extends TestCase
         $kertas = $buku->getSheet(0);
 
         $this->assertNull($buku->getSheetByName('Daftar kelas'));
-        $this->assertSame('JURUSAN (boleh kosong)', $kertas->getCell('E'.TemplateSiswa::BARIS_JUDUL)->getValue());
-        $this->assertNull($kertas->getCell('F'.TemplateSiswa::BARIS_JUDUL)->getValue());
+        // Polos sejak 12 November 2026: judul di baris 1, tanpa NO dan tanpa
+        // baris contoh, keterangan di lembar kedua.
+        $this->assertSame(['NISN', 'NAMA', 'KELAS', 'JURUSAN', 'AGAMA'], $kertas->rangeToArray('A1:E1')[0]);
+        $this->assertNull($kertas->getCell('F1')->getValue());
+        $this->assertSame("'Daftar agama'!\$A\$1:\$A\$6", $kertas->getCell('E2')->getDataValidation()->getFormula1());
+        $this->assertNull($kertas->getCell('A2')->getValue());
+        $this->assertSame('Cara mengisi', $buku->getSheet(1)->getTitle());
+    }
+
+    // Template lama berjudul di baris 7, berkolom NO, dan berbaris contoh di
+    // baris 8 yang tidak boleh ikut jadi akun siswa.
+    public function test_template_lama_tetap_terbaca_tanpa_baris_contoh(): void
+    {
+        $lembar = new Spreadsheet;
+        $kertas = $lembar->getActiveSheet()->setTitle('Siswa');
+        $kertas->setCellValue('A1', 'TEMPLATE DATA SISWA');
+        $kertas->fromArray([
+            ['NO', 'NISN', 'NAMA', 'KELAS', 'JURUSAN (boleh kosong)'],
+            ['1', '0059999999', 'Contoh Saja', 'X TKJ 1', ''],
+            ['1', '0051234567', 'Siti Rahma', 'X TKJ 1', ''],
+        ], null, 'A7');
+
+        $jalur = tempnam(sys_get_temp_dir(), 'uji').'.xlsx';
+        (new Xlsx($lembar))->save($jalur);
+
+        $this->actingAs($this->operator)
+            ->post('/operator/siswa/impor', ['berkas' => [new UploadedFile($jalur, 'lama.xlsx', null, null, true)]])
+            ->assertInertia(fn (AssertableInertia $halaman) => $halaman
+                ->has('hasil.siswa', 1)
+                ->where('hasil.siswa.0.nama', 'Siti Rahma')
+                ->where('hasil.siswa.0.baris', 9));
     }
 
     public function test_berkas_yang_terlalu_besar_ditolak_sebelum_dibaca(): void
@@ -71,20 +102,20 @@ class ImporSiswaTest extends TestCase
     {
         $this->actingAs($this->operator)->post('/operator/siswa/impor', [
             'berkas' => [$this->berkas([
-                ['1', '0051234567', 'Siti Rahma', 'X TKJ 1', 'TKJ'],
-                ['2', '0051234568', '', 'x  tkj 1', ''],
-                ['3', '0051234569', 'Budi', 'TKJ 3', ''],
-                ['4', '0051234567', 'Siti Kembar', 'X TKJ 1', ''],
-                ['5', '0051234570', 'Dewi', 'X TKJ 1', 'DKV'],
-                ['6', '0051234571', 'Eka', 'XI TKJ 1', ''],
+                ['0051234567', 'Siti Rahma', 'X TKJ 1', 'TKJ'],
+                ['0051234568', '', 'x  tkj 1', ''],
+                ['0051234569', 'Budi', 'TKJ 3', ''],
+                ['0051234567', 'Siti Kembar', 'X TKJ 1', ''],
+                ['0051234570', 'Dewi', 'X TKJ 1', 'TKJ', 'Kepercayaan'],
+                ['0051234571', 'Eka', 'XI TKJ 1', ''],
             ])],
         ])->assertInertia(fn (AssertableInertia $halaman) => $halaman
             ->component('Operator/ImporSiswa')
             ->where('hasil.kesalahan', [
-                ['baris' => 10, 'pesan' => 'kolom NAMA masih kosong', 'berkas' => null],
-                ['baris' => 11, 'pesan' => 'nama kelas TKJ 3 harus diawali jenjang, misalnya X TKJ 1 atau 7A', 'berkas' => null],
-                ['baris' => 12, 'pesan' => 'NISN 0051234567 sudah ada di baris 9', 'berkas' => null],
-                ['baris' => 13, 'pesan' => 'jurusan kelas X TKJ 1 ditulis DKV, di baris 9 ditulis TKJ', 'berkas' => null],
+                ['baris' => 3, 'pesan' => 'kolom NAMA masih kosong', 'berkas' => null],
+                ['baris' => 4, 'pesan' => 'nama kelas TKJ 3 harus diawali jenjang, misalnya X TKJ 1 atau 7A', 'berkas' => null],
+                ['baris' => 5, 'pesan' => 'NISN 0051234567 sudah ada di baris 2', 'berkas' => null],
+                ['baris' => 6, 'pesan' => 'agama Kepercayaan tidak ada di daftar, tulis Islam, Kristen, Katolik, Hindu, Buddha, atau Khonghucu', 'berkas' => null],
             ])
             ->where('hasil.siswa.1.kelas_id', $this->kelas->id)
             ->where('hasil.siswa.5.kelas_baru', true)
@@ -100,20 +131,20 @@ class ImporSiswaTest extends TestCase
     {
         $this->actingAs($this->operator)->post('/operator/siswa/impor', [
             'berkas' => [
-                $this->berkas([['1', '0051234567', 'Siti Rahma', 'X TKJ 1', '']], 'kelas-x.xlsx'),
-                $this->berkas([['1', '0051234567', 'Siti Kembar', 'XI TKJ 1', '']], 'kelas-xi.xlsx'),
+                $this->berkas([['0051234567', 'Siti Rahma', 'X TKJ 1', '']], 'kelas-x.xlsx'),
+                $this->berkas([['0051234567', 'Siti Kembar', 'XI TKJ 1', '']], 'kelas-xi.xlsx'),
             ],
         ])->assertInertia(fn (AssertableInertia $halaman) => $halaman
             ->where('namaBerkas', 'kelas-x.xlsx, kelas-xi.xlsx')
             ->where('hasil.siswa.0.berkas', 'kelas-x.xlsx')
             ->where('hasil.kesalahan', [
-                ['baris' => 9, 'pesan' => 'NISN 0051234567 sudah ada di kelas-x.xlsx baris 9', 'berkas' => 'kelas-xi.xlsx'],
+                ['baris' => 2, 'pesan' => 'NISN 0051234567 sudah ada di kelas-x.xlsx baris 2', 'berkas' => 'kelas-xi.xlsx'],
             ]));
     }
 
     public function test_paling_banyak_tiga_berkas_sekali_unggah(): void
     {
-        $berkas = fn () => $this->berkas([['1', '0051234567', 'Siti Rahma', 'X TKJ 1', '']]);
+        $berkas = fn () => $this->berkas([['0051234567', 'Siti Rahma', 'X TKJ 1', '']]);
 
         $this->actingAs($this->operator)
             ->post('/operator/siswa/impor', ['berkas' => [$berkas(), $berkas(), $berkas(), $berkas()]])
@@ -137,9 +168,9 @@ class ImporSiswaTest extends TestCase
     {
         $lembar = TemplateSiswa::buat(collect(['X TKJ 1']));
         $kertas = $lembar->getActiveSheet();
-        $kertas->setCellValueExplicit('B'.TemplateSiswa::BARIS_MULAI, 51234567, DataType::TYPE_NUMERIC);
-        $kertas->setCellValue('C'.TemplateSiswa::BARIS_MULAI, 'Siti Rahma');
-        $kertas->setCellValue('D'.TemplateSiswa::BARIS_MULAI, 'X TKJ 1');
+        $kertas->setCellValueExplicit('A'.TemplatePolos::BARIS_MULAI, 51234567, DataType::TYPE_NUMERIC);
+        $kertas->setCellValue('B'.TemplatePolos::BARIS_MULAI, 'Siti Rahma');
+        $kertas->setCellValue('C'.TemplatePolos::BARIS_MULAI, 'X TKJ 1');
 
         $jalur = tempnam(sys_get_temp_dir(), 'uji').'.xlsx';
         (new Xlsx($lembar))->save($jalur);
@@ -201,6 +232,8 @@ class ImporSiswaTest extends TestCase
         $this->assertSame(11, $baru->tingkat);
         $this->assertSame('Teknik Komputer dan Jaringan', $baru->jurusan);
         $this->assertSame(2, $baru->siswa()->count());
+        // Siti tidak menulis jurusan, jadi ikut satu satunya jurusan kelasnya.
+        $this->assertSame(['Teknik Komputer dan Jaringan'], $baru->siswa()->pluck('jurusan')->unique()->values()->all());
     }
 
     public function test_jurusan_kelas_lama_hanya_diisi_kalau_masih_kosong(): void
@@ -215,6 +248,60 @@ class ImporSiswaTest extends TestCase
 
         $this->assertSame('TKJ', $this->kelas->fresh()->jurusan);
         $this->assertSame('Desain Komunikasi Visual', $dkv->fresh()->jurusan);
+        // Jurusan siswa ditulis dari barisnya sendiri, bukan dari kelasnya.
+        $this->assertSame('DKV', Pengguna::where('nomor_induk', '0051234568')->value('jurusan'));
+    }
+
+    // Keputusan pemilik produk 13 November 2026: satu kelas boleh berisi
+    // beberapa jurusan, misalnya X TLM/DKV/SPA. Jurusan dan agama menempel di
+    // tiap siswa, dan kelasnya tidak diberi jurusan karena isinya campur.
+    public function test_kelas_campuran_jurusan_dan_agama_tersimpan_per_siswa(): void
+    {
+        $this->simpan([
+            ['0051234567', 'Ani', 'X TLM/DKV/SPA', 'DKV', 'Islam'],
+            ['0051234568', 'Budi', 'X TLM/DKV/SPA', 'TLM', 'budha'],
+            ['0051234569', 'Citra', 'X TLM/DKV/SPA', 'SPA', ''],
+        ])->assertSessionHas('berhasil');
+
+        $this->assertNull(Kelas::where('nama', 'X TLM/DKV/SPA')->value('jurusan'));
+        $this->assertSame(
+            [['Ani', 'DKV', 'Islam'], ['Budi', 'TLM', 'Buddha'], ['Citra', 'SPA', null]],
+            Pengguna::where('peran', Peran::Siswa)->orderBy('nama')->get()->map(fn ($s) => [$s->nama, $s->jurusan, $s->agama])->all(),
+        );
+    }
+
+    // Jurusan yang ditulis sekali untuk satu kelas tetap berlaku untuk baris
+    // lain yang kosong, seperti berkas sebelum 13 November 2026.
+    public function test_jurusan_kosong_mewarisi_jurusan_kelas(): void
+    {
+        $this->kelas->update(['jurusan' => 'TKJ']);
+
+        $this->simpan([['0051234567', 'Siti Rahma', 'X TKJ 1', '']])->assertSessionHas('berhasil');
+
+        $this->assertSame('TKJ', Pengguna::where('nomor_induk', '0051234567')->value('jurusan'));
+    }
+
+    // Siswa lama dilewati seperti biasa, tetapi jurusan dan agama yang masih
+    // kosong diisi, supaya sekolah cukup mengunggah ulang berkas lengkapnya.
+    public function test_siswa_terdaftar_hanya_dilengkapi_yang_kosong(): void
+    {
+        $this->simpan([['0051234567', 'Siti Rahma', 'X TKJ 1', 'TKJ']]);
+        $siti = Pengguna::where('nomor_induk', '0051234567')->sole();
+        $username = $siti->identitas;
+
+        $this->actingAs($this->operator)->post('/operator/siswa/impor', [
+            'berkas' => [$this->berkas([['0051234567', 'Siti Rahma', 'X TKJ 1', 'DKV', 'Kristen']])],
+        ])->assertInertia(fn (AssertableInertia $halaman) => $halaman
+            ->where('hasil.siswa.0.lengkapi', ['agama']));
+
+        $this->simpan([['0051234567', 'Siti Rahma', 'X TKJ 1', 'DKV', 'Kristen']])
+            ->assertSessionHas('berhasil', '1 siswa dilengkapi agama atau jurusannya.');
+
+        $siti->refresh();
+        $this->assertSame('Kristen', $siti->agama);
+        $this->assertSame('TKJ', $siti->jurusan);
+        $this->assertSame($username, $siti->identitas);
+        $this->assertSame(1, Pengguna::where('peran', Peran::Siswa)->count());
     }
 
     public function test_nama_kelas_sekolah_lain_menjadi_kelas_baru_milik_sendiri(): void
@@ -265,8 +352,8 @@ class ImporSiswaTest extends TestCase
     {
         return $this->actingAs($this->operator)->post('/operator/siswa/impor/simpan', [
             'siswa' => array_map(fn ($isi, $urut) => [
-                'baris' => TemplateSiswa::BARIS_MULAI + $urut,
-                'nisn' => $isi[0], 'nama' => $isi[1], 'kelas' => $isi[2], 'jurusan' => $isi[3],
+                'baris' => TemplatePolos::BARIS_MULAI + $urut,
+                'nisn' => $isi[0], 'nama' => $isi[1], 'kelas' => $isi[2], 'jurusan' => $isi[3], 'agama' => $isi[4] ?? '',
             ], $baris, array_keys($baris)),
         ]);
     }
@@ -289,7 +376,7 @@ class ImporSiswaTest extends TestCase
 
         foreach ($baris as $urut => $isi) {
             foreach ($isi as $kolom => $nilai) {
-                $kertas->setCellValueExplicit([$kolom + 1, TemplateSiswa::BARIS_MULAI + $urut], $nilai, DataType::TYPE_STRING);
+                $kertas->setCellValueExplicit([$kolom + 1, TemplatePolos::BARIS_MULAI + $urut], $nilai, DataType::TYPE_STRING);
             }
         }
 

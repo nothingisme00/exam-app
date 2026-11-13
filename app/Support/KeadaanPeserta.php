@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\PesertaUjian;
+use App\Models\SesiUjian;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Carbon;
@@ -67,9 +68,11 @@ class KeadaanPeserta
                 'menit_buka_kembali' => self::menitBukaKembali($satu),
                 'dikumpulkan_oleh' => $satu->dikumpulkanOleh?->nama,
                 'dari_rumah' => $satu->dari_rumah,
-                // PRD 12: hanya ditampilkan, tanpa hukuman otomatis, karena
-                // telepon masuk dan layar yang mati sendiri ikut terhitung.
                 'jumlah_keluar' => $satu->jumlah_keluar,
+                // Keluar halaman dan menunggu Izinkan lanjut. Sejak 12
+                // November 2026 keluar halaman mengunci, atas keputusan sadar
+                // pemilik produk walaupun layar yang mati sendiri ikut.
+                'terkunci' => $satu->terkunci && $satu->status === 'mengerjakan',
                 ...self::waktuTerlambat($satu),
             ])
             // Pembanding sortBy dipanggil dengan dua baris sekaligus. Dulu
@@ -79,6 +82,25 @@ class KeadaanPeserta
                 fn ($a, $b) => strcmp($a['nama'], $b['nama']),
             ])
             ->values();
+    }
+
+    // Papan pantau bertanya tiap 5 detik lewat penanda ini, dan baru mengambil
+    // daftar lengkap kalau penandanya berubah. Satu query agregat, supaya HP
+    // pengawas di jaringan sekolah tidak mengunduh tiga puluh baris siswa tiap
+    // 5 detik. Keadaan terputus dan angka terjawab sengaja tidak ikut, karena
+    // keduanya berubah terus dan tetap disegarkan penuh tiap 30 detik.
+    public static function penanda(SesiUjian $sesi): string
+    {
+        $angka = $sesi->peserta()->toBase()->selectRaw(
+            "count(*) as semua, coalesce(sum(jumlah_keluar), 0) as keluar,
+            count(*) filter (where terkunci) as terkunci,
+            count(*) filter (where status = 'mengerjakan') as mengerjakan,
+            count(*) filter (where status = 'dikumpulkan') as dikumpulkan,
+            count(*) filter (where hadir) as hadir,
+            count(*) filter (where dari_rumah) as dari_rumah"
+        )->first();
+
+        return implode('-', [$sesi->status, $sesi->token, ...array_values((array) $angka)]);
     }
 
     // Tidak dicentang pengawas saat ruangnya dibuka, atau ditambahkan operator

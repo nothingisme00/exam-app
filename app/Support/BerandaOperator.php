@@ -8,6 +8,7 @@ use App\Models\Mapel;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\PeriodeSetoran;
+use App\Models\SesiUjian;
 use App\Models\TahunAjaran;
 use Illuminate\Support\Collection;
 
@@ -39,10 +40,13 @@ class BerandaOperator
         $bertarget = $paket->whereNotNull('target');
 
         $kurang = self::kurangDataInduk($sekolahId, $tahun);
+        $kalimatKurang = $kurang === [] ? null : 'Belum ada '.self::rangkai(array_keys($kurang)).'.';
+        $alamatKurang = $kurang === [] ? null : reset($kurang);
 
         return [
-            'kurangDataInduk' => $kurang === [] ? null : 'Belum ada '.self::rangkai(array_keys($kurang)).'.',
-            'alamatDataInduk' => $kurang === [] ? null : reset($kurang),
+            'kurangDataInduk' => $kalimatKurang,
+            'alamatDataInduk' => $alamatKurang,
+            'alur' => self::alur($tahun, $paket, $kalimatKurang, $alamatKurang, $semuaPeriode),
             'periode' => $periode ? [
                 'jenis_ujian' => $periode->jenis_ujian,
                 'tenggat' => $periode->tenggat->translatedFormat('j M'),
@@ -63,6 +67,75 @@ class BerandaOperator
                 ])
                 ->values()
                 ->all(),
+        ];
+    }
+
+    // Alur kerja di paling atas beranda, permintaan pemilik produk 12 November
+    // 2026, yang mengembalikan sebagian tahapan berurutan sebelum 27 September.
+    // Statusnya dibaca dari paket dan periode yang sudah dimuat, ditambah satu
+    // query jadwal. Langkah nilai dan rapor tidak pernah bercentang, karena
+    // pekerjaan itu berjalan sampai akhir semester.
+    private static function alur(?TahunAjaran $tahun, Collection $paket, ?string $kalimatKurang, ?string $alamatKurang, Collection $periode): array
+    {
+        $jadwal = $tahun === null ? collect() : SesiUjian::where('tahun_ajaran_id', $tahun->id)
+            ->bukanUlangan()
+            ->get(['status', 'jadwal_mulai']);
+
+        $diajukan = $paket->where('status', 'diajukan')->count();
+        $draf = $paket->where('status', 'draf')->count();
+        $terkunci = $paket->whereIn('status', ['terkunci', 'selesai']);
+        $tanpaPeserta = $terkunci->where('jumlah_peserta', 0)->count();
+        $hariIni = $jadwal->filter(fn (SesiUjian $satu) => $satu->jadwal_mulai->isToday())->count();
+
+        return [
+            [
+                'judul' => 'Data induk',
+                'kalimat' => 'Isi mapel, guru, dan siswa.',
+                'alamat' => $alamatKurang ?? '/operator/mapel',
+                'selesai' => $kalimatKurang === null,
+                'keterangan' => $kalimatKurang,
+            ],
+            [
+                'judul' => 'Ketentuan soal',
+                'kalimat' => 'Tetapkan jumlah soal, durasi, dan tenggat.',
+                'alamat' => '/operator/setoran',
+                'selesai' => $periode->whereNotNull('jumlah_soal_ditulis')->isNotEmpty(),
+                'keterangan' => $tahun && $periode->whereNotNull('jumlah_soal_ditulis')->isEmpty() ? 'Belum diatur' : null,
+            ],
+            [
+                'judul' => 'Periksa paket',
+                'kalimat' => 'Periksa soal kiriman guru, lalu kunci.',
+                'alamat' => '/operator/paket',
+                'selesai' => $paket->isNotEmpty() && $diajukan + $draf === 0,
+                'keterangan' => match (true) {
+                    $tahun === null => null,
+                    $paket->isEmpty() => 'Belum ada paket',
+                    $diajukan > 0 => $diajukan.' menunggu diperiksa',
+                    $draf > 0 => $draf.' masih ditulis guru',
+                    default => null,
+                },
+            ],
+            [
+                'judul' => 'Jadwal ujian',
+                'kalimat' => 'Atur ruang, jam, dan siswa.',
+                'alamat' => '/operator/sesi',
+                'selesai' => $terkunci->isNotEmpty() && $tanpaPeserta === 0,
+                'keterangan' => $tanpaPeserta > 0 ? $tanpaPeserta.' paket belum dijadwalkan' : null,
+            ],
+            [
+                'judul' => 'Hari ujian',
+                'kalimat' => 'Buka ruang dan pantau siswa.',
+                'alamat' => '/pengawas',
+                'selesai' => $jadwal->isNotEmpty() && $jadwal->every(fn (SesiUjian $satu) => $satu->status === 'ditutup'),
+                'keterangan' => $hariIni > 0 ? $hariIni.' ruang hari ini' : null,
+            ],
+            [
+                'judul' => 'Nilai dan rapor',
+                'kalimat' => 'Pantau koreksi dan kemajuan rapor.',
+                'alamat' => '/operator/rapor',
+                'selesai' => null,
+                'keterangan' => null,
+            ],
         ];
     }
 

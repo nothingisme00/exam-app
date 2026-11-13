@@ -386,6 +386,23 @@ body {
         background-position: right center;
     }
 
+    /* Kotak centang berbingkai untuk memilih jenjang, jurusan, agama, dan
+       kelas, lewat Komponen/Centang.vue, sejak 13 November 2026. Keadaan
+       nyala lewat kelas, bukan :has, karena Chrome lama belum mengenalnya.
+       Jenjang di Paket baru sudah jadi tombol pilih satu, lihat
+       Komponen/PilihSasaran.vue. */
+    .centang {
+        @apply inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-tombol border-2 border-slate-200 bg-white px-3 py-1.5 text-base select-none;
+    }
+
+    .centang input {
+        @apply h-5 w-5 shrink-0 cursor-pointer accent-merek-700;
+    }
+
+    .centang-nyala {
+        @apply border-merek-700 bg-merek-50 font-semibold text-merek-800;
+    }
+
     /* Jarak dalam 16 piksel di HP, supaya isian di layar 320 piksel tidak
        terhimpit. Sejak 3 Oktober 2026 layar staf dirancang untuk HP sama
        pentingnya dengan laptop.

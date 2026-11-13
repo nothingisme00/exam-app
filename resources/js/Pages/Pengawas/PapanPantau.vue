@@ -7,6 +7,9 @@ import KepalaDaftarPeserta from '../../Komponen/KepalaDaftarPeserta.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { bunyikan, hentikanBunyi, siapkanBunyi } from '../../bunyi.js'
+import { catatanKeluar, JEDA_PANTAU_DETIK, keluarBaru, perluSegarPenuh } from '../../keluarHalaman.js'
+import { notifikasiDidukung, nyalakanNotifikasi } from '../../notifikasi.js'
 import { segarBerkala } from '../../segar.js'
 import { tanya } from '../../tanya.js'
 import { ambil } from '../../ujian/kirim.js'
@@ -16,6 +19,8 @@ const props = defineProps({
     // Operator boleh membuka lagi ruang yang sudah ditutup.
     bisaBukaLagi: { type: Boolean, default: false },
     alasanBukaKembali: { type: Array, required: true },
+    // Kosong kalau kunci notifikasi belum diisi di .env server.
+    kunciNotifikasi: { type: String, default: null },
 })
 
 const peserta = ref([])
@@ -74,6 +79,77 @@ const dariLink = usePage().props.pengguna?.peran === 'pengawas'
 
 let hentikan = null
 
+// Siswa yang hitungan keluar halamannya naik sejak penyegaran sebelumnya
+// ditandai di pita merah sampai pengawas menekan Sudah dilihat, dan papan
+// berbunyi. Sejak 13 November 2026 alarm selalu nyala tanpa sakelar,
+// keputusan pemilik produk. Dulu sakelarnya diingat per perangkat dan sering
+// mati sendiri.
+const ditandai = ref(new Set())
+let keluarLama = null
+
+// Browser menolak suara sebelum halaman disentuh, dan notifikasi HP hanya bisa
+// diizinkan dari ketukan. Tanpa tombol apa pun, keputusan pemilik produk 13
+// November 2026: suara disiapkan di setiap ketukan apa saja, dan izin
+// notifikasi diminta saat Buka sesi ditekan. Ruang yang sudah dibuka orang
+// lain memintanya di ketukan pertama, karena pengawasnya tidak pernah menekan
+// Buka sesi.
+//
+// Wajib click, bukan pointerdown. Di layar sentuh Chrome baru menganggap
+// ketukan sebagai izin bunyi saat jari diangkat, jadi pointerdown dulu sering
+// tidak menyiapkan apa pun.
+const pakaiNotifikasi = Boolean(props.kunciNotifikasi) && notifikasiDidukung()
+let izinDiminta = false
+
+function mintaIzinNotifikasi() {
+    if (! pakaiNotifikasi || izinDiminta || Notification.permission !== 'default') {
+        return
+    }
+
+    izinDiminta = true
+    nyalakanNotifikasi(props.kunciNotifikasi, props.sesi.id, true)
+}
+
+function saatKetuk() {
+    siapkanBunyi()
+
+    if (! perluDaftarHadir.value) {
+        mintaIzinNotifikasi()
+    }
+}
+
+const namaDitandai = computed(() => {
+    const nama = peserta.value.filter((orang) => ditandai.value.has(orang.id)).map((orang) => orang.nama)
+
+    return nama.length > 2
+        ? nama.slice(0, 2).join(', ') + ', dan ' + (nama.length - 2) + ' siswa lain'
+        : nama.join(' dan ')
+})
+
+function catatKeluarBaru(daftar) {
+    const baru = keluarBaru(keluarLama, daftar)
+
+    keluarLama = catatanKeluar(daftar)
+
+    if (baru.length > 0) {
+        ditandai.value = new Set([...ditandai.value, ...baru])
+        bunyikan()
+    }
+}
+
+// Tanya ringkas tiap 5 detik, daftar lengkap hanya kalau ada yang berubah.
+let penandaLama = null
+let putaranKe = 0
+
+async function denyutPantau() {
+    putaranKe += 1
+
+    const ringkas = await ambil('/api/pengawas/sesi/' + props.sesi.id + '/pantau?ringkas=1')
+
+    if (perluSegarPenuh(putaranKe, ringkas.berhasil ? ringkas.isi.penanda : null, penandaLama)) {
+        await segarkan()
+    }
+}
+
 async function segarkan() {
     const hasil = await ambil('/api/pengawas/sesi/' + props.sesi.id + '/pantau')
 
@@ -90,6 +166,8 @@ async function segarkan() {
     }
 
     catatanGagal.value = ''
+    penandaLama = hasil.isi.penanda
+    catatKeluarBaru(hasil.isi.peserta)
     peserta.value = hasil.isi.peserta
     ringkasan.value = hasil.isi.ringkasan
     token.value = hasil.isi.sesi.token
@@ -102,10 +180,19 @@ function alih(id) {
         : [...tidakHadir.value, id]
 }
 
+// Centang banyak sekaligus, permintaan pemilik produk 13 November 2026.
+const semuaHadir = computed(() => tidakHadir.value.length === 0)
+
+function alihSemua() {
+    tidakHadir.value = semuaHadir.value ? peserta.value.map((orang) => orang.id) : []
+}
+
 // Token baru terbit sesudah daftar hadir disimpan. Token bisa dipotret lalu
 // dikirim ke teman di rumah, jadi yang tidak dicentang ditolak walaupun
 // tahu tokennya.
 function bukaSesi() {
+    mintaIzinNotifikasi()
+
     router.post('/pengawas/sesi/' + props.sesi.id + '/buka', { tidak_hadir: tidakHadir.value }, {
         preserveScroll: true,
         onStart: () => (sedangMembuka.value = true),
@@ -130,12 +217,58 @@ async function tutupSesi() {
     }
 }
 
+// Layar HP pengawas ditahan menyala, karena papan yang tersembunyi tidak
+// menyegar dan tidak bisa berbunyi. Hanya jalan lewat https, dan browser
+// melepasnya sendiri setiap halaman tersembunyi. Sama dengan layar ujian.
+let penahanLayar = null
+
+async function tahanLayar() {
+    if (! navigator.wakeLock || document.visibilityState !== 'visible') {
+        return
+    }
+
+    try {
+        penahanLayar = await navigator.wakeLock.request('screen')
+    } catch {
+        // Ditolak, misalnya baterai hemat daya. Papan tetap jalan.
+    }
+}
+
+// Kabar dari pekerja-ujian.js saat notifikasi tiba selagi halaman terbuka.
+function saatKabarPush(peristiwa) {
+    if (peristiwa.data?.jenis === 'keluar' && peristiwa.data.sesi === props.sesi.id) {
+        segarkan()
+    }
+}
+
 onMounted(() => {
     segarkan()
-    hentikan = segarBerkala(segarkan)
+    hentikan = segarBerkala(denyutPantau, JEDA_PANTAU_DETIK)
+
+    // Fase tangkap, supaya tetap terdengar walau tombolnya menghentikan
+    // peristiwa.
+    document.addEventListener('click', saatKetuk, true)
+    document.addEventListener('keydown', saatKetuk, true)
+    document.addEventListener('visibilitychange', tahanLayar)
+    navigator.serviceWorker?.addEventListener('message', saatKabarPush)
+    tahanLayar()
+
+    // HP yang sudah pernah mengizinkan didaftarkan untuk ruang ini tanpa
+    // ketukan.
+    if (pakaiNotifikasi) {
+        nyalakanNotifikasi(props.kunciNotifikasi, props.sesi.id)
+    }
 })
 
-onUnmounted(() => hentikan?.())
+onUnmounted(() => {
+    hentikan?.()
+    hentikanBunyi()
+    document.removeEventListener('click', saatKetuk, true)
+    document.removeEventListener('keydown', saatKetuk, true)
+    document.removeEventListener('visibilitychange', tahanLayar)
+    navigator.serviceWorker?.removeEventListener('message', saatKabarPush)
+    penahanLayar?.release().catch(() => {})
+})
 </script>
 
 <template>
@@ -185,8 +318,17 @@ onUnmounted(() => hentikan?.())
 
             <p v-if="memuat" class="mt-4 text-base text-slate-600">Memuat daftar siswa.</p>
 
+            <div v-else-if="peserta.length > 0" class="mt-4 flex min-h-11 items-center justify-between gap-3">
+                <p class="text-base font-semibold">
+                    Siswa <span class="font-medium text-slate-600 tabular-nums">{{ peserta.length }}</span>
+                </p>
+                <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="alihSemua">
+                    {{ semuaHadir ? 'Hapus semua centang' : 'Centang semua' }}
+                </button>
+            </div>
+
             <!-- Tiap siswa satu kartu terpisah, sama dengan daftar sesudah dibuka. -->
-            <ul v-else class="mt-4 space-y-2">
+            <ul v-if="! memuat" class="mt-2 space-y-2">
                 <li v-for="orang in peserta" :key="orang.id">
                     <label
                         class="flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border-2 border-slate-200/80 px-4 py-2"
@@ -275,6 +417,18 @@ onUnmounted(() => hentikan?.())
                         <button v-if="saring" type="button" class="tombol tombol-sekunder tombol-kecil" @click="saring = null">Tampilkan semua</button>
                     </div>
 
+                    <div
+                        v-if="namaDitandai"
+                        class="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3"
+                        role="status"
+                    >
+                        <p class="flex min-w-0 items-center gap-2 text-base font-semibold text-red-800">
+                            <Ikon nama="peringatan" kelas="h-5 w-5 shrink-0" />
+                            {{ namaDitandai }} baru saja keluar halaman
+                        </p>
+                        <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="ditandai = new Set(); hentikanBunyi()">Sudah dilihat</button>
+                    </div>
+
                     <p v-if="memuat" class="mt-3 text-base text-slate-600">Memuat daftar siswa.</p>
 
                     <p v-else-if="tampil.length === 0" class="mt-3 text-base text-slate-600">
@@ -335,15 +489,19 @@ onUnmounted(() => hentikan?.())
             </div>
         </dialog>
 
+        <!-- Sejajar dengan daftar hadir yang max-w-2xl di tengah, bukan selebar
+             halaman, kalau tidak tombolnya terlempar jauh ke kiri di laptop. -->
         <template v-if="perluDaftarHadir" #kaki>
-            <button
-                type="button"
-                class="tombol tombol-utama w-full sm:w-auto"
-                :disabled="memuat || sedangMembuka"
-                @click="bukaSesi"
-            >
-                Buka sesi · {{ jumlahHadir }} dari {{ peserta.length }} hadir
-            </button>
+            <div class="mx-auto max-w-2xl">
+                <button
+                    type="button"
+                    class="tombol tombol-utama w-full sm:w-auto"
+                    :disabled="memuat || sedangMembuka"
+                    @click="bukaSesi"
+                >
+                    Buka sesi · {{ jumlahHadir }} dari {{ peserta.length }} hadir
+                </button>
+            </div>
         </template>
     </Utama>
 </template>

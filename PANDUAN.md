@@ -27,8 +27,10 @@ PHP bawaan XAMPP di `C:\xampp2` masih 8.2 dan tidak disentuh. Laravel 13 butuh
 ## Menjalankan sehari hari
 
 Klik dua kali `jalankan.bat` di folder ini. Berkas itu menyalakan database,
-Laravel, dan tampilan, lalu membuka browser sendiri. Dua jendela hitam yang
-muncul jangan ditutup selama aplikasi dipakai.
+Laravel, tampilan, dan penjadwal, lalu membuka browser sendiri. Tiga jendela
+hitam yang muncul jangan ditutup selama aplikasi dipakai. Penjadwal menutup
+ruang ujian yang sudah lewat waktunya tiap menit. Tanpa jendela itu ruang yang
+lupa ditutup tetap tertulis berjalan.
 
 Kalau sudah selesai, klik dua kali `matikan.bat`.
 
@@ -210,6 +212,10 @@ Batasannya:
    alamat masuk dibagikan ulang.
 4. Jangan menyalakan `jalankan.bat` bersamaan. `npm run dev` membuat
    `public/hot` lagi dan HP orang lain mendapat layar putih.
+5. Kunci notifikasi HP pengawas sudah diisi di `.env.production` 13 November
+   2026, jadi notifikasi keluar halaman bisa dicoba di HP lewat alamat beta.
+   `NOTIFIKASI_OPENSSL_CONF` di sana wajib tetap ada, karena PHP di Windows
+   tidak bisa mengenkripsi notifikasi tanpa letak `openssl.cnf`.
 
 ## Memasang di server
 
@@ -276,6 +282,16 @@ bisa dipakai masuk sebagai root (`ssh-copy-id root@ALAMAT_IP`).
    ```
 
    Sesudah itu masuk lagi dan pindai QR baru.
+
+   Buat juga kunci notifikasi HP pengawas, lalu tempel dua baris yang
+   dicetaknya ke `.env` dan jalankan `php artisan config:cache`. Tanpa kunci
+   ini alarm keluar halaman hanya berbunyi selama papan pantau terbuka.
+   Jangan diganti sesudah sekolah memakainya, karena semua HP pengawas
+   berhenti menerima notifikasi sampai papan pantaunya dibuka lagi.
+
+   ```bash
+   php artisan ujian:buat-kunci-notifikasi
+   ```
 
 4. Salin isi `.env` ke pengelola kata sandi. Yang paling penting adalah
    `APP_KEY`, karena kata sandi kartu siswa terenkripsi dengan kunci itu dan

@@ -21,6 +21,20 @@ export const PESAN_TERTUNDA = 'Jawaban Anda tersimpan di perangkat dan sedang di
 // Layar sesudah 00:00 selagi HP masih mencoba mengumpulkan.
 export const PESAN_WAKTU_HABIS = PESAN_TERTUNDA + ' Jangan tutup halaman ini.'
 
+// Layar soal terkunci sesudah keluar halaman, sampai pengawas mengizinkan.
+// HP membuka sendiri, jadi siswa cukup menunggu.
+export const PESAN_TERKUNCI = 'Anda keluar dari halaman ujian, jadi soal dikunci sebentar.'
+
+// Pengawas sudah mengizinkan, tapi HP tidak bisa masuk sendiri karena token
+// ruangnya tidak diingat atau sudah berganti.
+export const PESAN_PERLU_TOKEN = 'Pengawas sudah mengizinkan. Ketik token ruang dari papan tulis untuk melanjutkan.'
+
+export const LANGKAH_TERKUNCI = [
+    'Angkat tangan dan panggil pengawas.',
+    'Pengawas menekan Izinkan lanjut di HP-nya.',
+    'Soal muncul lagi sendiri. Tidak perlu mengetik apa pun.',
+]
+
 // Jawaban yang masih di HP waktu ujiannya berhenti. Terkirim lewat token
 // sesudah pengawas menekan Buka kembali, jadi siswa harus memanggilnya.
 export function pesanTertinggal(jumlah) {

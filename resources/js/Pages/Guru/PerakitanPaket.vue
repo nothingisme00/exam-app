@@ -8,6 +8,7 @@ import Ikon from '../../Komponen/Ikon.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import NomorSoal from '../../Komponen/NomorSoal.vue'
 import TulisSoal from '../../Komponen/TulisSoal.vue'
+import UbahKelasTujuan from '../../Komponen/UbahKelasTujuan.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { sebutUjian } from '../../sebutan.js'
 import { tanya } from '../../tanya.js'
@@ -19,6 +20,11 @@ const props = defineProps({
     ringkasan: { type: Object, default: () => ({ jumlah_soal: 0 }) },
     soal: { type: Array, required: true },
     cerita: { type: Array, default: () => [] },
+    // Kelas tujuan dan jumlah siswa yang ikut, lihat
+    // Guru\PaketUjianController::untuk.
+    untuk: { type: Object, required: true },
+    // Baru terisi sesudah tombol Ubah kelas tujuan diketuk.
+    pilihanKelas: { type: Array, default: null },
 })
 
 const SEBUTAN_JENIS = { pg: 'Pilihan ganda', pgk: 'PG kompleks', esai: 'Esai' }
@@ -67,6 +73,27 @@ const ceritaDiatur = ref(undefined)
 
 function aturCerita(id) {
     ceritaDiatur.value = id === null ? null : props.cerita.find((satu) => satu.id === id)
+}
+
+// Baris Untuk, misalnya "6 siswa Kristen". Jurusan atau agama yang dituju
+// mapel ikut disebut, mapel umum cukup "6 siswa".
+const jumlahUntuk = computed(() => [props.untuk.siswa + ' siswa', props.untuk.mapel.jurusan ?? props.untuk.mapel.agama].filter(Boolean).join(' '))
+
+// Kartu Ubah kelas tujuan. Pilihan kelasnya diambil saat tombol diketuk,
+// bukan ikut setiap halaman paket dibuka, pola kata sandi di daftar Guru.
+const ubahUntuk = ref(false)
+const memuatKelas = ref(false)
+
+function bukaUbahUntuk() {
+    memuatKelas.value = true
+    router.reload({
+        only: ['pilihanKelas'],
+        preserveState: true,
+        preserveScroll: true,
+        showProgress: false,
+        onSuccess: () => (ubahUntuk.value = true),
+        onFinish: () => (memuatKelas.value = false),
+    })
 }
 
 // Target dari operator, boleh kosong. Tanpa target cukup berisi satu soal.
@@ -224,6 +251,32 @@ async function kirim() {
             </div>
         </template>
 
+        <!-- Untuk siapa paket ini. Dulu tidak terlihat sesudah paket dibuat,
+             karena keterangan bilah atas disembunyikan di HP. -->
+        <div v-if="bisaDiubah" class="kartu mb-4 flex items-center gap-3 sm:py-4">
+            <span class="flex size-10 shrink-0 items-center justify-center rounded-tombol bg-merek-50 text-merek-700">
+                <Ikon nama="siswa" kelas="h-5 w-5" />
+            </span>
+            <div class="min-w-0 grow">
+                <p class="truncate text-base font-semibold">{{ untuk.kelas || 'Belum ada kelas' }}</p>
+                <p class="text-sm text-slate-600 tabular-nums">
+                    {{ jumlahUntuk }}
+                </p>
+            </div>
+            <button type="button" class="tombol tombol-sekunder tombol-kecil shrink-0" :disabled="memuatKelas" @click="bukaUbahUntuk">
+                Ubah
+            </button>
+        </div>
+
+        <UbahKelasTujuan
+            v-if="ubahUntuk && pilihanKelas"
+            :alamat="alamat"
+            :paket="paket"
+            :untuk="untuk"
+            :jenjang="pilihanKelas"
+            @tutup="ubahUntuk = false"
+        />
+
         <template v-if="bisaDiubah">
             <!-- Jalur cepat mengisi paket. Tetap terlihat, bukan di dalam menu,
                  karena menurut PRD unggah template jalur yang paling banyak dipakai. -->
@@ -308,6 +361,10 @@ async function kirim() {
                         <dd class="text-base font-medium tabular-nums">{{ nilai }}</dd>
                     </div>
                 </dl>
+
+                <p class="mt-3 text-base text-slate-600 tabular-nums">
+                    Untuk <span class="font-semibold text-slate-900">{{ untuk.kelas }}</span> · {{ jumlahUntuk }}
+                </p>
 
                 <p v-if="isiTersegel" class="mt-3 text-base text-slate-600">Isi disegel sampai ujian mulai.</p>
             </div>

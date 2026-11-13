@@ -4,9 +4,9 @@ namespace App\Http\Controllers\Operator;
 
 use App\Http\Controllers\Controller;
 use App\Models\BukuNilai;
-use App\Models\Kelas;
 use App\Models\Mapel;
 use App\Models\TahunAjaran;
+use App\Support\SasaranMapel;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -29,20 +29,18 @@ class MapelController extends Controller
                 'kode' => $mapel->kode,
                 'nama' => $mapel->nama,
                 'jurusan' => $mapel->jurusan,
+                'agama' => $mapel->agama,
                 'jumlah_soal' => $mapel->soal_count,
                 'jumlah_paket' => $mapel->paket_ujian_count,
             ]);
 
         return Inertia::render('Operator/Mapel', [
             'daftar' => $daftar,
-            // Jurusan mapel dipilih dari jurusan kelas, supaya mapel DKV pasti
-            // cocok dengan kelas X DKV 1 dan tidak tertulis dkv atau
+            // Jurusan mapel dipilih dari jurusan yang sudah tertulis, supaya
+            // mapel DKV pasti cocok dengan siswa DKV dan tidak tertulis dkv atau
             // Desain Komunikasi Visual.
-            'pilihanJurusan' => Kelas::where('sekolah_id', $sekolahId)
-                ->whereNotNull('jurusan')
-                ->distinct()
-                ->orderBy('jurusan')
-                ->pluck('jurusan'),
+            'pilihanJurusan' => SasaranMapel::jurusanSekolah($sekolahId),
+            'pilihanAgama' => SasaranMapel::AGAMA,
         ]);
     }
 
@@ -97,16 +95,19 @@ class MapelController extends Controller
                     ->ignore($kecuali),
             ],
             'nama' => ['required', 'string', 'max:100'],
-            // Kosong berarti mapel umum.
+            // Keduanya kosong berarti mapel umum. Paling banyak satu sasaran.
             'jurusan' => [
                 'nullable', 'string',
-                Rule::exists('kelas', 'jurusan')->where('sekolah_id', $request->user()->sekolah_id),
+                Rule::in(SasaranMapel::jurusanSekolah($request->user()->sekolah_id)->all()),
             ],
+            'agama' => ['nullable', 'string', Rule::in(SasaranMapel::AGAMA), 'prohibits:jurusan'],
         ], [
             'kode.unique' => 'Kode itu sudah dipakai mata pelajaran lain. Pakai kode yang berbeda.',
             'kode.required' => 'Tulis kode singkatnya, contohnya MTK.',
             'nama.required' => 'Tulis nama mata pelajarannya.',
-            'jurusan.exists' => 'Pilih jurusan dari daftar.',
+            'jurusan.in' => 'Pilih jurusan dari daftar.',
+            'agama.in' => 'Pilih agama dari daftar.',
+            'agama.prohibits' => 'Pilih jurusan atau agama, salah satu saja.',
         ], [
             'kode' => 'kode',
             'nama' => 'nama mata pelajaran',

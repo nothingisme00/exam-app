@@ -26,16 +26,18 @@ class ImporGuru
 
         $hasil = [];
         $terakhir = ImporSiswa::barisTerakhir($kertas);
+        $judul = TemplatePolos::baca($kertas, ['NAMA'], 'guru');
 
-        for ($baris = TemplateGuru::BARIS_MULAI; $baris <= $terakhir; $baris++) {
-            $nomor = ImporSiswa::rapikan($kertas->getCell([1, $baris])->getValue());
-            $nama = ImporSiswa::rapikan($kertas->getCell([2, $baris])->getValue());
+        // Kolom NO ikut dibaca kalau ada, yaitu di template lama, supaya baris
+        // yang bernomor tetapi namanya kosong tetap dilaporkan.
+        $sel = fn (string $nama, int $baris) => isset($judul['kolom'][$nama])
+            ? ImporSiswa::rapikan($kertas->getCell([$judul['kolom'][$nama], $baris])->getValue())
+            : '';
 
-            // Kolom NO ikut dibaca supaya baris yang bernomor tetapi namanya
-            // kosong tetap masuk dan dilaporkan. Kalau hanya nama yang dibaca,
-            // baris itu hilang diam diam dan gurunya tidak pernah dibuatkan
-            // akun tanpa ada yang tahu.
-            if ($nomor !== '' || $nama !== '') {
+        for ($baris = $judul['mulai']; $baris <= $terakhir; $baris++) {
+            $nama = $sel('NAMA', $baris);
+
+            if ($nama !== '' || $sel('NO', $baris) !== '') {
                 $hasil[] = ['baris' => $baris, 'nama' => $nama];
             }
         }

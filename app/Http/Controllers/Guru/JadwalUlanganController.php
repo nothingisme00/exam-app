@@ -8,8 +8,10 @@ use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\SesiUjian;
 use App\Support\KunciPaket;
+use App\Support\SasaranMapel;
 use App\Support\SegelPaket;
 use App\Support\TampilanSekolah;
+use App\Support\TutupSesi;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -35,7 +37,7 @@ class JadwalUlanganController extends Controller
     {
         $this->pastikanUlangan($request, $paket);
 
-        $paket->load(['mapel:id,nama', 'kelas.siswa' => fn ($q) => $q->orderByRaw('anggota_kelas.nomor_absen nulls last')->orderBy('nama')]);
+        $paket->load(['mapel:id,nama,jurusan,agama', 'kelas.siswa' => fn ($q) => $q->orderByRaw('anggota_kelas.nomor_absen nulls last')->orderBy('nama')]);
 
         $jadwal = SesiUjian::whereHas('peserta', fn ($q) => $q->where('paket_id', $paket->id))
             ->withCount(['peserta', 'peserta as terkumpul_count' => fn ($q) => $q->where('status', 'dikumpulkan')])
@@ -55,14 +57,18 @@ class JadwalUlanganController extends Controller
             ],
             'belumBisa' => $paket->status === 'draf' ? KunciPaket::alasanIsi($paket) : null,
             'bolehLihatSoal' => ! SegelPaket::tersegel($paket),
+            // Mapel jurusan dan agama hanya siswa yang cocok, keputusan
+            // pemilik produk 13 November 2026.
             'kelas' => $paket->kelas->map(fn (Kelas $kelas) => [
                 'id' => $kelas->id,
                 'nama' => $kelas->nama,
-                'siswa' => $kelas->siswa->map(fn (Pengguna $siswa) => [
-                    'id' => $siswa->id,
-                    'nama' => $siswa->nama,
-                    'nomor_absen' => $siswa->pivot->nomor_absen,
-                ]),
+                'siswa' => $kelas->siswa
+                    ->filter(fn (Pengguna $siswa) => SasaranMapel::berlaku($paket->mapel, $siswa))
+                    ->map(fn (Pengguna $siswa) => [
+                        'id' => $siswa->id,
+                        'nama' => $siswa->nama,
+                        'nomor_absen' => $siswa->pivot->nomor_absen,
+                    ])->values(),
             ]),
             'sudah' => self::sudah($paket),
             'jadwal' => $jadwal->map(fn (SesiUjian $sesi) => [
@@ -71,6 +77,7 @@ class JadwalUlanganController extends Controller
                 'hari' => $sesi->jadwal_mulai->translatedFormat('l, j F Y'),
                 'jam' => $sesi->jadwal_mulai->format('H:i').' sampai '.$sesi->jadwal_selesai->format('H:i'),
                 'status' => $sesi->status,
+                'waktu_habis' => TutupSesi::waktuHabis($sesi),
                 'jumlah_siswa' => $sesi->peserta_count,
                 'terkumpul' => $sesi->terkumpul_count,
                 'bisa_dibatalkan' => $sesi->status === 'terjadwal',
@@ -119,7 +126,8 @@ class JadwalUlanganController extends Controller
                     throw ValidationException::withMessages(['jadwal_mulai' => $bentrok]);
                 }
 
-                $siswa = $kelas->siswa()->whereIn('pengguna.id', $isian['siswa_id'])->pluck('pengguna.id')
+                $siswa = SasaranMapel::saring($kelas->siswa(), $paket->mapel)
+                    ->whereIn('pengguna.id', $isian['siswa_id'])->pluck('pengguna.id')
                     ->diff(self::sudah($paket));
 
                 if ($siswa->isEmpty()) {
