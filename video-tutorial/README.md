@@ -44,3 +44,28 @@ npx remotion studio                       # pratinjau di browser
 npx remotion render TutorialGuru out/tutorial-guru.mp4 --codec=h264 --crf=20 --audio-bitrate=192k
 subst V: /D
 ```
+
+## Video alur guru (motion graphic)
+
+Empat video bergaya motion graphic di `src/alur/`, terpisah dari video
+tangkapan layar di atas. Layar aplikasinya digambar ulang, bukan difoto.
+
+| Komposisi | Isi |
+| --- | --- |
+| `Alur1Soal` | Buat paket, tulis soal, Kirim |
+| `Alur2Ujian` | Daftar hadir, token, papan pantau, Tutup sesi |
+| `Alur3Nilai` | Koreksi esai, rekap, buku nilai, rapor |
+| `AlurGuru` | Ketiganya bersambung dengan pembuka dan penutup |
+
+- `src/alur/naskah.ts`: semua judul, kalimat, dan lama tiap adegan. Mengubah
+  tulisan cukup di sini.
+- `src/alur/Soal.tsx`, `Ujian.tsx`, `Nilai.tsx`: gambar bergerak tiap adegan,
+  ditulis sebagai garis waktu dalam detik.
+- `src/alur/Ui.tsx`: tiruan tombol, kartu, lencana, dan HP dengan warna aplikasi.
+- `src/alur/Panggung.tsx`: kerangka adegan, teks di kiri dan gambar di kanan.
+- Tiap adegan juga terdaftar sendiri di folder `Adegan-alur` Remotion Studio,
+  misalnya `Alur-tulisSoal`, supaya bisa dilihat tanpa memutar seluruh video.
+
+```bash
+npx remotion render AlurGuru out/AlurGuru.mp4 --codec=h264 --crf=20 --audio-bitrate=192k
+```

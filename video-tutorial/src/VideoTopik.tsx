@@ -47,7 +47,7 @@ export function susunVideo(video: Video) {
   return { potongan: bermula, total: akhir.mulai + akhir.lama };
 }
 
-const Musik: React.FC = () => {
+export const Musik: React.FC = () => {
   const { durationInFrames } = useVideoConfig();
   return (
     <Audio

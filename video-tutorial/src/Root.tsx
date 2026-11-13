@@ -1,6 +1,8 @@
 import { Composition, Folder } from "remotion";
 import { Adegan } from "./Adegan";
 import { Alur, DURASI_ALUR } from "./Alur";
+import { AdeganAlur, AlurGuru, durasiAlur, Peta } from "./alur/AlurGuru";
+import { BAGIAN, LAMA_PETA } from "./alur/naskah";
 import { DURASI_EXCEL, Excel } from "./Excel";
 import { DURASI_KARTU, KartuBab } from "./KartuBab";
 import { VIDEO } from "./naskah";
@@ -25,6 +27,35 @@ export const RemotionRoot: React.FC = () => (
         {...ukuran}
       />
     ))}
+    {/* Video alur guru bergaya motion graphic: tiga bagian dan gabungannya. */}
+    <Folder name="Alur-guru">
+      <Composition id="AlurGuru" component={AlurGuru} defaultProps={{ bagian: -1 }} durationInFrames={durasiAlur(-1)} {...ukuran} />
+      {BAGIAN.map((b, ke) => (
+        <Composition
+          key={b.nama}
+          id={`Alur${b.nomor}${b.nama}`}
+          component={AlurGuru}
+          defaultProps={{ bagian: ke }}
+          durationInFrames={durasiAlur(ke)}
+          {...ukuran}
+        />
+      ))}
+      <Folder name="Adegan-alur">
+        <Composition id="AlurPeta" component={Peta} defaultProps={{ aktif: 1 }} durationInFrames={bingkai(LAMA_PETA)} {...ukuran} />
+        {BAGIAN.flatMap((b, ke) =>
+          b.adegan.map((a, urut) => (
+            <Composition
+              key={a.id}
+              id={`Alur-${a.id}`}
+              component={AdeganAlur}
+              defaultProps={{ bagian: ke, urut }}
+              durationInFrames={bingkai(a.lama)}
+              {...ukuran}
+            />
+          )),
+        )}
+      </Folder>
+    </Folder>
     <Folder name="Bagian">
       <Composition
         id="Alur"
