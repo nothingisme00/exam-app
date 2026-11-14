@@ -4,6 +4,8 @@ import { Alur, DURASI_ALUR } from "./Alur";
 import { AdeganAlur, AlurGuru, durasiAlur, Peta } from "./alur/AlurGuru";
 import { BAGIAN, LAMA_PETA } from "./alur/naskah";
 import { DURASI_EXCEL, Excel } from "./Excel";
+import { DURASI_PROMOSI } from "./promo/naskah";
+import { Promosi } from "./promo/Promosi";
 import { DURASI_KARTU, KartuBab } from "./KartuBab";
 import { VIDEO, VIDEO_UTAMA } from "./naskah";
 import { durasiPenutup, Penutup } from "./Sampul";
@@ -28,6 +30,8 @@ export const RemotionRoot: React.FC = () => (
         {...ukuran}
       />
     ))}
+    {/* Video promosi untuk sekolah calon pelanggan. Isi kontak lewat prop. */}
+    <Composition id="Promosi" component={Promosi} defaultProps={{ kontak: "" }} durationInFrames={DURASI_PROMOSI} {...ukuran} />
     {/* Tiga video utama dari tangkapan layar, berlatar putih: dua guru, satu pengawas. */}
     <Folder name="Video-utama">
       {VIDEO_UTAMA.map((video) => (

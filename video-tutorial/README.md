@@ -115,3 +115,41 @@ supaya video tidak menunjukkan layar lama.
 `alat/isi-paket.php`, `alat/nilai-esai.php`, dan `alat/keadaan-pengawas.php`
 dipanggil skrip tangkapan untuk menyiapkan keadaan yang sulit dicapai lewat
 layar, misalnya paket berisi 20 soal atau siswa yang terputus.
+
+## Video promosi
+
+Komposisi `Promosi`, 66 detik, untuk sekolah calon pelanggan. Naskahnya di
+`src/promo/naskah.ts` dan semua waktunya ditulis dalam ketukan musik, karena
+musiknya 120 BPM: satu birama 2 detik, 60 bingkai. Adegan berganti tepat di
+awal birama dengan sapuan biru.
+
+Musiknya dibuat sendiri dari nol, bebas hak cipta:
+
+```bash
+node alat/buat-musik-promo.mjs
+```
+
+```bash
+ffmpeg -y -i public/suara/promo.wav -b:a 192k public/suara/promo.mp3
+```
+
+Tangkapan layar siswa (`s0` sampai `s4`) diambil di atas data penuh dengan
+bagian `siswa`, yang membuka Ruang 2 lewat `alat/buka-ruang.php`:
+
+```bash
+PHP_DOCKER=ujian-php84 NODE_PATH=$(npm root -g) node video-tutorial/alat/tangkap.mjs siswa
+```
+
+Nomor kontak di penutup diisi lewat prop `kontak`, kosong berarti tidak
+ditulis:
+
+```bash
+npx remotion render Promosi out/Promosi.mp4 --props='{"kontak":"WA 08xx xxxx xxxx"}'
+```
+
+**Tanpa teks getar.** Tulisan hanya memudar dan bergeser sekali lalu diam di
+piksel bulat. Tidak ada pantulan (`MEMANTUL`), goyang, ketik huruf, maupun zoom
+atau geser pelan di atas tangkapan, karena tulisan kecil di tangkapan tampak
+bergetar saat posisinya berubah sedikit demi sedikit. Yang boleh berdenyut
+mengikuti ketukan hanya bentuk tanpa tulisan. Sudah diperiksa dengan
+membandingkan dua bingkai berurutan: tulisan dan layar perangkat sama persis.
