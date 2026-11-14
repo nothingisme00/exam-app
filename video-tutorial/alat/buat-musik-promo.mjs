@@ -1,39 +1,63 @@
 // Membuat musik latar video promosi dari nol, tanpa sampel rekaman siapapun,
-// jadi bebas hak cipta. Lebih ngebeat dari musik tutorial: 120 BPM, kick tiap
+// jadi bebas hak cipta. Lebih ngebeat dari musik tutorial: 100 BPM, kick tiap
 // ketukan, clap, hi-hat, bas, pad yang memompa mengikuti kick, dan lead pluck.
 //
 //   node alat/buat-musik-promo.mjs
 //   ffmpeg -y -i public/suara/promo.wav -b:a 192k public/suara/promo.mp3
 //
-// 120 BPM dipilih supaya satu birama tepat 2 detik, 60 bingkai di 30 fps.
-// Adegan video promosi berganti di batas birama (src/promo/naskah.ts).
+// 100 BPM dipilih supaya satu ketukan tepat 18 bingkai dan satu birama 72
+// bingkai di 30 fps. Adegan video promosi berganti di batas birama
+// (src/promo/naskah.ts), dan AWAL_ADEGAN di bawah wajib sama dengan naskahnya.
+// Panjangnya 62 birama ditambah setengah birama ekor, tepat 150 detik.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 
 const RATE = 44100;
-const TEMPO = 120;
+const TEMPO = 100;
 const KETUK = 60 / TEMPO;
 const BIRAMA = KETUK * 4;
-const JUMLAH_BIRAMA = 32;
-const DURASI = JUMLAH_BIRAMA * BIRAMA + 3; // ekor gema sesudah birama terakhir
+const JUMLAH_BIRAMA = 62;
+const DURASI = JUMLAH_BIRAMA * BIRAMA + BIRAMA / 2; // setengah birama ekor
 const KELUAR = "public/suara";
 
-// Birama 1-2 pembuka tanpa drum, 3-30 penuh, 31-32 penutup tanpa drum.
-const DRUM_MULAI = 2;
-const DRUM_SELESAI = 30;
+// Birama awal tiap adegan (mulai 0): pembuka, soal, bank, jaringan, curang,
+// token, pantau, nilai, rapor, warna, peran, penutup.
+const AWAL_ADEGAN = [0, 3, 10, 15, 22, 30, 35, 41, 48, 53, 56, 59];
+// Pembuka tanpa drum, drum penuh sampai penutup.
+const DRUM_MULAI = AWAL_ADEGAN[1];
+const DRUM_SELESAI = AWAL_ADEGAN[AWAL_ADEGAN.length - 1];
+// Birama "napas" tanpa kick, tepat sebelum adegan curang dan adegan nilai.
+const NAPAS = [AWAL_ADEGAN[4] - 1, AWAL_ADEGAN[7] - 1];
+// Bagian tengah (curang sampai pantau) memakai akor lain dan hi-hat rapat.
+const TENGAH = [AWAL_ADEGAN[4], AWAL_ADEGAN[7]];
 
-// Am, F, C, G. Nomor not MIDI.
-const AKOR = [
-  { dasar: 33, nada: [57, 60, 64, 67] },
-  { dasar: 29, nada: [57, 60, 65, 69] },
-  { dasar: 36, nada: [55, 60, 64, 67] },
-  { dasar: 31, nada: [55, 59, 62, 67] },
-];
+// Nomor not MIDI. Bagian A: Am, F, C, G. Bagian tengah: F, G, Am, C.
+const A_MINOR = { dasar: 33, nada: [57, 60, 64, 67] };
+const F_MAYOR = { dasar: 29, nada: [57, 60, 65, 69] };
+const C_MAYOR = { dasar: 36, nada: [55, 60, 64, 67] };
+const G_MAYOR = { dasar: 31, nada: [55, 59, 62, 67] };
+const AKOR = [A_MINOR, F_MAYOR, C_MAYOR, G_MAYOR];
+const AKOR_TENGAH = [F_MAYOR, G_MAYOR, A_MINOR, C_MAYOR];
 
 // Lead seperdelapan per birama, indeks ke nada akor plus oktaf, null diam.
+// Polanya berganti tiap 16 birama supaya 2,5 menit tidak terdengar datar.
 const POLA_LEAD = [
-  [0, null, 2, 1, null, 3, 2, null],
-  [3, null, 2, null, 1, 2, null, 0],
+  [
+    [0, null, 2, 1, null, 3, 2, null],
+    [3, null, 2, null, 1, 2, null, 0],
+  ],
+  [
+    [2, null, null, 3, 2, null, 1, null],
+    [0, null, 1, null, 2, null, 3, 2],
+  ],
+  [
+    [3, 2, null, 1, null, 2, null, 0],
+    [1, null, 2, 3, null, 2, 1, null],
+  ],
+  [
+    [0, null, 2, null, 3, null, 2, 1],
+    [3, null, null, 2, 1, null, 0, null],
+  ],
 ];
 
 const frekuensi = (midi) => 440 * 2 ** ((midi - 69) / 12);
@@ -121,39 +145,48 @@ function buatMusik() {
   const ketukKick = [];
 
   for (let b = 0; b < JUMLAH_BIRAMA; b++) {
-    const akor = AKOR[b % 4];
+    const tengah = b >= TENGAH[0] && b < TENGAH[1];
+    const akor = (tengah ? AKOR_TENGAH : AKOR)[b % 4];
     const t0 = b * BIRAMA;
     const pakaiDrum = b >= DRUM_MULAI && b < DRUM_SELESAI;
+    const napas = NAPAS.includes(b);
 
     // Pad selalu ada, birama terakhir dibiarkan berbunyi panjang.
-    const lamaPad = b === JUMLAH_BIRAMA - 1 ? BIRAMA + 3 : BIRAMA + 0.3;
+    const lamaPad = b === JUMLAH_BIRAMA - 1 ? BIRAMA * 1.5 : BIRAMA + 0.3;
     akor.nada.forEach((m, i) => tambah(nada, t0, lamaPad, pakaiDrum ? 0.07 : 0.13, -0.6 + i * 0.4, pad(frekuensi(m), lamaPad)));
 
     if (pakaiDrum) {
       for (let k = 0; k < 4; k++) {
         const t = t0 + k * KETUK;
-        tambah(drum, t, 0.6, 0.8, 0, kick);
-        ketukKick.push(t);
+        if (!napas) {
+          tambah(drum, t, 0.6, 0.8, 0, kick);
+          ketukKick.push(t);
+        }
         // Hi-hat di sela ketukan, sedikit lebih keras di ketukan sela.
         tambah(drum, t + KETUK / 2, 0.08, 0.16, 0.3, derauTinggi(0.03, 7000));
-        if (b >= 10) tambah(drum, t + KETUK / 4, 0.05, 0.06, -0.3, derauTinggi(0.018, 8000));
-        if (k === 1 || k === 3) tambah(drum, t, 0.3, 0.42, 0, clap());
+        if (tengah) {
+          tambah(drum, t + KETUK / 4, 0.05, 0.06, -0.3, derauTinggi(0.018, 8000));
+          tambah(drum, t + (KETUK * 3) / 4, 0.05, 0.05, -0.3, derauTinggi(0.018, 8000));
+        }
+        if ((k === 1 || k === 3) && !napas) tambah(drum, t, 0.3, 0.42, 0, clap());
         // Bas di sela ketukan, nada dasar akor.
         tambah(nada, t + KETUK / 2, KETUK / 2, 0.3, 0, bas(frekuensi(akor.dasar + 12)));
       }
       // Isian clap seperenambelas di ketukan terakhir sebelum bagian baru.
-      if (b % 8 === 1 || b === DRUM_SELESAI - 1) {
+      if (AWAL_ADEGAN.includes(b + 1)) {
         for (let s = 0; s < 4; s++) {
           tambah(drum, t0 + 3 * KETUK + (s * KETUK) / 4, 0.12, 0.12 + s * 0.06, 0, clap());
         }
       }
     }
 
-    // Lead pluck mulai birama 3, lebih ramai mulai birama 11.
+    // Lead pluck sejak drum masuk, lebih jarang di adegan pertama dan di
+    // penutup.
     if (b >= DRUM_MULAI) {
-      const pola = POLA_LEAD[b % 2];
+      const pola = POLA_LEAD[Math.floor(b / 16) % POLA_LEAD.length][b % 2];
+      const jarang = b < AWAL_ADEGAN[2] || b >= DRUM_SELESAI;
       pola.forEach((u, k) => {
-        if (u === null || (b < 10 && k % 2 === 1)) return;
+        if (u === null || (jarang && k % 2 === 1)) return;
         const midi = akor.nada[u] + 12;
         tambah(nada, t0 + (k * KETUK) / 2, 0.9, 0.11, k % 2 ? 0.35 : -0.35, pluck(frekuensi(midi)));
       });
@@ -167,7 +200,7 @@ function buatMusik() {
     }
   }
 
-  // Riser di dua birama pembuka: derau yang makin terang dan makin keras.
+  // Riser sepanjang pembuka: derau yang makin terang dan makin keras.
   const lamaRiser = DRUM_MULAI * BIRAMA;
   {
     let rendah = 0;
@@ -180,8 +213,9 @@ function buatMusik() {
     });
   }
 
-  // Hantaman saat drum masuk dan saat drum berhenti.
-  for (const t of [DRUM_MULAI * BIRAMA, DRUM_SELESAI * BIRAMA]) {
+  // Hantaman saat drum masuk, sesudah tiap birama napas, dan saat drum
+  // berhenti.
+  for (const t of [DRUM_MULAI, ...NAPAS.map((b) => b + 1), DRUM_SELESAI].map((b) => b * BIRAMA)) {
     tambah(drum, t, 2.2, 0.28, 0, derauTinggi(0.7, 3000));
     tambah(drum, t, 0.8, 1, 0, kick);
   }
@@ -201,7 +235,7 @@ function buatMusik() {
   const hasil = buatBuffer(DURASI);
   for (let c = 0; c < 2; c++) for (let i = 0; i < hasil[c].length; i++) hasil[c][i] = drum[c][i] + nada[c][i];
   saring(hasil, 12000);
-  pudar(hasil, 0.05, 2.5);
+  pudar(hasil, 0.05, 1.6);
   lunak(hasil);
   normalkan(hasil, 0.89);
   return hasil;

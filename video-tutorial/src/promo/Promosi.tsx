@@ -19,8 +19,9 @@ import {
   WARNA_NADA,
   type Ketukan,
 } from "./Gerak";
-import { ADEGAN, AWAL, type Adegan, BIRAMA, type Di, type Kartu, KETUK, NAMA_APLIKASI, SLOGAN } from "./naskah";
+import { ADEGAN, AWAL, type Adegan, BIRAMA, type Di, EKOR, type Kartu, KETUK, NAMA_APLIKASI, SLOGAN } from "./naskah";
 import { Hp, Laptop, letak, masukPerangkat } from "./Perangkat";
+import { LAMA_TRANSISI, Transisi, TUTUP } from "./Transisi";
 
 // Video promosi untuk sekolah calon pelanggan. Aturan geraknya: tulisan hanya
 // bergeser sekali lalu diam di piksel bulat, tanpa pantulan, goyang, atau
@@ -66,55 +67,46 @@ const LogoAplikasi: React.FC<{ ukuran: number; gores: number; terbalik?: boolean
   </div>
 );
 
-const goresLogo = (f: number, mulai: number) => interpolate(f, [mulai, mulai + 24], [0, 1], { ...JEPIT, easing: Easing.inOut(Easing.cubic) });
+const goresLogo = (f: number, mulai: number) => interpolate(f, [mulai, mulai + 30], [0, 1], { ...JEPIT, easing: Easing.inOut(Easing.cubic) });
 
-// Pembuka: kalimat pembuka terungkap per kata, lalu nama dan slogan.
-const Pembuka: React.FC = () => {
+// Adegan pamit di bingkai terakhirnya, sebelum transisi menutup layar.
+const pamit = (f: number, lama: number) => interpolate(f, [lama - TUTUP - 10, lama - TUTUP + 2], [0, 1], JEPIT);
+
+// Pembuka tiga birama: kalimat pembuka terungkap per kata, lalu nama dan
+// slogan.
+const GANTI_PEMBUKA = BIRAMA * 1.5;
+const Pembuka: React.FC<{ lama: number }> = ({ lama }) => {
   const f = useCurrentFrame();
-  const keluar = interpolate(f, [BIRAMA - 10, BIRAMA - 1], [1, 0], JEPIT);
+  const keluar = interpolate(f, [GANTI_PEMBUKA - 12, GANTI_PEMBUKA - 2], [1, 0], JEPIT);
   const judul: React.CSSProperties = { fontSize: 124, fontWeight: 700, letterSpacing: -3, lineHeight: 1.12 };
+  const garis = (mulai: number, panjang: number) =>
+    Math.round(interpolate(f, [mulai, lama - TUTUP], [0, panjang], { ...JEPIT, easing: Easing.out(Easing.cubic) }));
   return (
     <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", color: WARNA.tinta }}>
-      {/* Dua garis aksen yang memanjang di ketukan, bentuk tanpa tulisan. */}
+      {/* Dua garis aksen yang memanjang, bentuk tanpa tulisan. */}
       <div
-        style={{
-          position: "absolute",
-          left: 0,
-          top: 200,
-          height: 14,
-          width: Math.round(interpolate(f, [0, BIRAMA * 2], [0, 760], { ...JEPIT, easing: Easing.out(Easing.cubic) })),
-          borderRadius: "0 14px 14px 0",
-          backgroundColor: WARNA.merek700,
-        }}
+        style={{ position: "absolute", left: 0, top: 200, height: 14, width: garis(0, 760), borderRadius: "0 14px 14px 0", backgroundColor: WARNA.merek700 }}
       />
       <div
-        style={{
-          position: "absolute",
-          right: 0,
-          bottom: 200,
-          height: 14,
-          width: Math.round(interpolate(f, [KETUK, BIRAMA * 2], [0, 560], { ...JEPIT, easing: Easing.out(Easing.cubic) })),
-          borderRadius: "14px 0 0 14px",
-          backgroundColor: WARNA.merek200,
-        }}
+        style={{ position: "absolute", right: 0, bottom: 200, height: 14, width: garis(KETUK, 560), borderRadius: "14px 0 0 14px", backgroundColor: WARNA.merek200 }}
       />
       <div style={{ position: "absolute", textAlign: "center", opacity: keluar }}>
         <div style={judul}>
-          <Ungkap teks="Ujian sekolah," f={f} mulai={4} ukuran={124} jeda={KETUK / 2} />
+          <Ungkap teks="Ujian sekolah," f={f} mulai={6} ukuran={124} jeda={KETUK / 2} />
         </div>
         <div style={{ ...judul, color: WARNA.merek700 }}>
-          <Ungkap teks="tanpa kertas." f={f} mulai={4 + KETUK * 2} ukuran={124} jeda={KETUK / 2} />
+          <Ungkap teks="tanpa kertas." f={f} mulai={6 + KETUK * 2} ukuran={124} jeda={KETUK / 2} />
         </div>
       </div>
-      {f >= BIRAMA - 2 ? (
-        <div style={{ position: "absolute", display: "flex", flexDirection: "column", alignItems: "center" }}>
-          <div style={{ opacity: interpolate(f, [BIRAMA, BIRAMA + 6], [0, 1], JEPIT) }}>
-            <LogoAplikasi ukuran={140} gores={goresLogo(f, BIRAMA + 2)} />
+      {f >= GANTI_PEMBUKA - 2 ? (
+        <div style={{ position: "absolute", display: "flex", flexDirection: "column", alignItems: "center", opacity: 1 - pamit(f, lama) }}>
+          <div style={{ opacity: interpolate(f, [GANTI_PEMBUKA, GANTI_PEMBUKA + 8], [0, 1], JEPIT) }}>
+            <LogoAplikasi ukuran={140} gores={goresLogo(f, GANTI_PEMBUKA + 2)} />
           </div>
           <div style={{ fontSize: 96, fontWeight: 700, letterSpacing: -2, marginTop: 34, lineHeight: 1.12 }}>
-            <Ungkap teks={NAMA_APLIKASI} f={f} mulai={BIRAMA + 4} ukuran={96} jeda={4} />
+            <Ungkap teks={NAMA_APLIKASI} f={f} mulai={GANTI_PEMBUKA + 6} ukuran={96} jeda={5} />
           </div>
-          <div style={{ fontSize: 40, color: SLATE, marginTop: 14, ...muncul(f, BIRAMA + KETUK * 2) }}>{SLOGAN}</div>
+          <div style={{ fontSize: 40, color: SLATE, marginTop: 14, ...muncul(f, GANTI_PEMBUKA + KETUK * 2) }}>{SLOGAN}</div>
         </div>
       ) : null}
     </AbsoluteFill>
@@ -149,7 +141,7 @@ const KartuFitur: React.FC<{ kartu: Kartu; f: number }> = ({ kartu, f }) => {
           justifyContent: "center",
         }}
       >
-        <Ikon nama={kartu.ikon} ukuran={32} warna={w.isi} tebal={2.1} gores={interpolate(f, [a + 2, a + 16], [0, 1], JEPIT)} />
+        <Ikon nama={kartu.ikon} ukuran={32} warna={w.isi} tebal={2.1} gores={interpolate(f, [a + 2, a + 20], [0, 1], JEPIT)} />
       </div>
       <div style={{ fontSize: 30, fontWeight: 600 }}>{kartu.teks}</div>
     </div>
@@ -213,7 +205,7 @@ const AksiFitur: React.FC<{ adegan: Fitur; f: number }> = ({ adegan, f }) => {
       {adegan.aksi.map((a, i) => {
         switch (a.jenis) {
           case "sorot":
-            return <Sorot key={i} f={f} mulai={a.mulai} sampai={a.sampai} k={keVideo(l(a.di), a.kotak)} />;
+            return <Sorot key={i} f={f} mulai={a.mulai} sampai={a.sampai} k={keVideo(l(a.di), a.kotak)} layar={l(a.di)} />;
           case "lensa":
             return (
               <Lensa
@@ -224,9 +216,8 @@ const AksiFitur: React.FC<{ adegan: Fitur; f: number }> = ({ adegan, f }) => {
                 src={a.src}
                 potong={a.kotak}
                 skala={a.skala}
-                lebarLayar={p.jenis === "laptop" ? 1366 : 360}
-                asal={keVideo(l(a.di), a.kotak)}
-                letak={a.letak}
+                label={a.label}
+                layar={l(a.di)}
                 tegas={a.tegas}
               />
             );
@@ -259,9 +250,10 @@ const AksiFitur: React.FC<{ adegan: Fitur; f: number }> = ({ adegan, f }) => {
   );
 };
 
-const FiturAdegan: React.FC<{ adegan: Fitur }> = ({ adegan }) => {
+const FiturAdegan: React.FC<{ adegan: Fitur; lama: number }> = ({ adegan, lama }) => {
   const f = useCurrentFrame();
   const ketukKe = Math.floor(f / KETUK) % 4;
+  const pergi = pamit(f, lama);
   return (
     <AbsoluteFill style={{ color: WARNA.tinta }}>
       {/* Bentuk latar di belakang perangkat, berdenyut kecil di tiap ketukan. */}
@@ -274,7 +266,8 @@ const FiturAdegan: React.FC<{ adegan: Fitur }> = ({ adegan }) => {
           height: 940,
           borderRadius: "50%",
           backgroundColor: WARNA.merek50,
-          scale: String(0.6 + 0.4 * masuk(f, 0, 18) + 0.018 * denyut(f)),
+          scale: String(0.6 + 0.4 * masuk(f, 0, 22) + 0.018 * denyut(f)),
+          opacity: 1 - pergi,
         }}
       />
       <div
@@ -287,25 +280,29 @@ const FiturAdegan: React.FC<{ adegan: Fitur }> = ({ adegan }) => {
           display: "flex",
           flexDirection: "column",
           justifyContent: "center",
+          opacity: 1 - pergi,
+          translate: `${Math.round(-48 * pergi)}px 0px`,
         }}
       >
         <div style={muncul(f, 0, 0, 24)}>
           <Pil>{adegan.nomor}</Pil>
         </div>
         <div style={{ fontSize: 76, fontWeight: 700, letterSpacing: -1.5, lineHeight: 1.1, marginTop: 24 }}>
-          <Ungkap teks={adegan.judul} f={f} mulai={3} ukuran={76} />
+          <Ungkap teks={adegan.judul} f={f} mulai={4} ukuran={76} />
         </div>
-        <div style={{ fontSize: 32, lineHeight: 1.42, color: SLATE, marginTop: 24, ...muncul(f, 12) }}>{adegan.sub}</div>
+        <div style={{ fontSize: 32, lineHeight: 1.42, color: SLATE, marginTop: 24, ...muncul(f, 18) }}>{adegan.sub}</div>
         <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 40 }}>
           {adegan.kartu.map((k) => (
             <KartuFitur key={k.teks} kartu={k} f={f} />
           ))}
         </div>
       </div>
-      <PerangkatFitur adegan={adegan} f={f} />
-      <AksiFitur adegan={adegan} f={f} />
+      <AbsoluteFill style={{ opacity: 1 - pergi, translate: `0px ${Math.round(36 * pergi)}px` }}>
+        <PerangkatFitur adegan={adegan} f={f} />
+        <AksiFitur adegan={adegan} f={f} />
+      </AbsoluteFill>
       {/* Empat titik ketukan di bawah kiri. Bentuk saja, tanpa tulisan. */}
-      <div style={{ position: "absolute", left: KIRI, bottom: 72, display: "flex", gap: 10, opacity: masuk(f, 4) }}>
+      <div style={{ position: "absolute", left: KIRI, bottom: 72, display: "flex", gap: 10, opacity: masuk(f, 4) * (1 - pergi) }}>
         {[0, 1, 2, 3].map((i) => (
           <div
             key={i}
@@ -329,16 +326,16 @@ const PERAN: { ikon: NamaIkon; nama: string; teks: string }[] = [
   { ikon: "hp", nama: "Siswa", teks: "Mengerjakan dari HP" },
 ];
 
-const Peran: React.FC = () => {
+const Peran: React.FC<{ lama: number }> = ({ lama }) => {
   const f = useCurrentFrame();
   return (
-    <AbsoluteFill style={{ alignItems: "center", color: WARNA.tinta }}>
+    <AbsoluteFill style={{ alignItems: "center", color: WARNA.tinta, opacity: 1 - pamit(f, lama) }}>
       <div style={{ marginTop: 230, fontSize: 84, fontWeight: 700, letterSpacing: -2, lineHeight: 1.12 }}>
-        <Ungkap teks="Satu aplikasi untuk semua" f={f} mulai={0} ukuran={84} />
+        <Ungkap teks="Satu aplikasi untuk semua" f={f} mulai={4} ukuran={84} />
       </div>
       <div style={{ display: "flex", gap: 32, marginTop: 90 }}>
         {PERAN.map((p, i) => {
-          const a = KETUK * (i + 1);
+          const a = KETUK * (1.5 + i * 1.5);
           return (
             <div
               key={p.nama}
@@ -362,7 +359,7 @@ const Peran: React.FC = () => {
                   justifyContent: "center",
                 }}
               >
-                <Ikon nama={p.ikon} ukuran={48} warna="#ffffff" tebal={2} gores={interpolate(f, [a + 4, a + 20], [0, 1], JEPIT)} />
+                <Ikon nama={p.ikon} ukuran={48} warna="#ffffff" tebal={2} gores={interpolate(f, [a + 4, a + 26], [0, 1], JEPIT)} />
               </div>
               <div style={{ fontSize: 44, fontWeight: 700, marginTop: 28 }}>{p.nama}</div>
               <div style={{ fontSize: 28, color: SLATE, marginTop: 8, lineHeight: 1.35 }}>{p.teks}</div>
@@ -383,7 +380,7 @@ const Penutup: React.FC<{ kontak: string }> = ({ kontak }) => {
           backgroundImage:
             "radial-gradient(circle, transparent 13px, rgba(255,255,255,0.09) 14px, rgba(255,255,255,0.09) 16px, transparent 17px)",
           backgroundSize: "52px 52px",
-          opacity: masuk(f, 0, 30),
+          opacity: masuk(f, 4, 40),
         }}
       />
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
@@ -391,7 +388,7 @@ const Penutup: React.FC<{ kontak: string }> = ({ kontak }) => {
           <LogoAplikasi ukuran={132} gores={goresLogo(f, 4)} terbalik />
         </div>
         <div style={{ fontSize: 104, fontWeight: 700, letterSpacing: -2.5, marginTop: 34, lineHeight: 1.12 }}>
-          <Ungkap teks={NAMA_APLIKASI} f={f} mulai={8} ukuran={104} jeda={4} />
+          <Ungkap teks={NAMA_APLIKASI} f={f} mulai={10} ukuran={104} jeda={5} />
         </div>
         <div style={{ fontSize: 42, fontWeight: 500, marginTop: 10, ...muncul(f, KETUK * 2) }}>{SLOGAN}</div>
         <div style={{ display: "flex", gap: 18, marginTop: 56 }}>
@@ -405,7 +402,7 @@ const Penutup: React.FC<{ kontak: string }> = ({ kontak }) => {
                 color: WARNA.merek800,
                 fontSize: 30,
                 fontWeight: 700,
-                ...muncul(f, KETUK * (4 + i), 0, 30),
+                ...muncul(f, KETUK * (4 + i * 1.5), 0, 30),
               }}
             >
               {t}
@@ -418,30 +415,22 @@ const Penutup: React.FC<{ kontak: string }> = ({ kontak }) => {
   );
 };
 
-// Sapuan biru di batas adegan: masuk dari kanan menutup layar tepat di
-// ketukan pertama birama, lalu keluar ke kiri membuka adegan berikutnya.
-const LAMA_SAPU = 9;
-const Sapuan: React.FC = () => {
+const TransisiAdegan: React.FC<{ ke: number }> = ({ ke }) => {
   const f = useCurrentFrame();
-  const tutup = interpolate(f, [0, LAMA_SAPU], [1920, 0], { ...JEPIT, easing: Easing.in(Easing.cubic) });
-  const buka = interpolate(f, [LAMA_SAPU, LAMA_SAPU * 2], [0, -1920], { ...JEPIT, easing: Easing.out(Easing.cubic) });
-  const x = Math.round(f < LAMA_SAPU ? tutup : buka);
-  return (
-    <AbsoluteFill style={{ translate: `${x}px 0px` }}>
-      <AbsoluteFill style={{ backgroundColor: WARNA.merek700 }} />
-      <div style={{ position: "absolute", left: -120, top: 0, width: 120, height: 1080, backgroundColor: WARNA.merek200 }} />
-    </AbsoluteFill>
-  );
+  const a = ADEGAN[ke];
+  return <Transisi jenis={a.transisi ?? "diagonal"} f={f} buka={a.jenis !== "penutup"} />;
 };
 
-const isiAdegan = (a: Adegan, kontak: string) => {
+const lamaAdegan = (i: number) => ADEGAN[i].birama * BIRAMA + (i === ADEGAN.length - 1 ? EKOR : 0);
+
+const isiAdegan = (a: Adegan, lama: number, kontak: string) => {
   switch (a.jenis) {
     case "pembuka":
-      return <Pembuka />;
+      return <Pembuka lama={lama} />;
     case "fitur":
-      return <FiturAdegan adegan={a} />;
+      return <FiturAdegan adegan={a} lama={lama} />;
     case "peran":
-      return <Peran />;
+      return <Peran lama={lama} />;
     case "penutup":
       return <Penutup kontak={kontak} />;
   }
@@ -450,13 +439,14 @@ const isiAdegan = (a: Adegan, kontak: string) => {
 export const Promosi: React.FC<{ kontak: string }> = ({ kontak }) => (
   <AbsoluteFill style={{ backgroundColor: "#ffffff", fontFamily: HURUF_SANS }}>
     {ADEGAN.map((a, i) => (
-      <Sequence key={i} from={AWAL[i]} durationInFrames={a.birama * BIRAMA} name={a.jenis === "fitur" ? a.judul : a.jenis}>
-        {isiAdegan(a, kontak)}
+      <Sequence key={i} from={AWAL[i]} durationInFrames={lamaAdegan(i)} name={a.jenis === "fitur" ? a.judul : a.jenis}>
+        {isiAdegan(a, lamaAdegan(i), kontak)}
       </Sequence>
     ))}
+    {/* Tiap transisi tertutup penuh tepat di awal birama adegan tujuannya. */}
     {AWAL.slice(1).map((awal, i) => (
-      <Sequence key={`sapu${i}`} from={awal - LAMA_SAPU} durationInFrames={LAMA_SAPU * 2} name="Sapuan">
-        <Sapuan />
+      <Sequence key={`t${i}`} from={awal - TUTUP} durationInFrames={LAMA_TRANSISI} name={`Transisi ${ADEGAN[i + 1].transisi}`}>
+        <TransisiAdegan ke={i + 1} />
       </Sequence>
     ))}
     <Audio src={staticFile("suara/promo.mp3")} />

@@ -7,27 +7,31 @@ import type { Letak } from "./Perangkat";
 import { KETUK, type Nada, PALET, PALET_LEBAR, kotakPalet, type Titik } from "./naskah";
 
 // Gerak video promosi. Aturannya: yang bergerak terus hanya bentuk tanpa
-// tulisan (kursor, riak, titik sinyal). Benda bertulisan, seperti kartu lensa
-// dan kata judul, bergerak sekali dengan cepat lalu diam di piksel bulat.
+// tulisan (kursor, riak, titik sinyal). Benda bertulisan bergerak sekali lalu
+// diam di piksel bulat, dan kartu pembesar tidak bergerak sama sekali: yang
+// bergerak hanya tepi potongannya.
 
 export const MENDARAT = Easing.bezier(0.16, 1, 0.3, 1);
 const HALUS = Easing.bezier(0.65, 0, 0.35, 1);
 
-export const masuk = (f: number, mulai: number, lama = 14) =>
+export const masuk = (f: number, mulai: number, lama = 18) =>
   interpolate(f, [mulai, mulai + lama], [0, 1], { ...JEPIT, easing: MENDARAT });
 
 // Muncul sambil bergeser. Posisinya dibulatkan dan berakhir tepat di 0.
 export const muncul = (f: number, mulai: number, x = 0, y = 32): React.CSSProperties => {
   const p = masuk(f, mulai);
   return {
-    opacity: interpolate(f, [mulai, mulai + 8], [0, 1], JEPIT),
+    opacity: interpolate(f, [mulai, mulai + 10], [0, 1], JEPIT),
     translate: `${Math.round((1 - p) * x)}px ${Math.round((1 - p) * y)}px`,
   };
 };
 
-// Hilang pelan di ketukan `sampai`, kalau ada.
-const pudarKeluar = (f: number, sampai?: number) =>
-  sampai === undefined ? 1 : interpolate(f, [sampai * KETUK, sampai * KETUK + 8], [1, 0], JEPIT);
+// Tampak dari ketukan `mulai` sampai `sampai`, memudar 8 bingkai di ujungnya.
+const tampak = (f: number, mulai: number, sampai?: number) =>
+  Math.min(
+    interpolate(f, [mulai * KETUK, mulai * KETUK + 8], [0, 1], JEPIT),
+    sampai === undefined ? 1 : interpolate(f, [sampai * KETUK, sampai * KETUK + 8], [1, 0], JEPIT),
+  );
 
 export const WARNA_NADA: Record<Nada, { latar: string; isi: string }> = {
   biru: { latar: WARNA.merek50, isi: WARNA.merek700 },
@@ -44,17 +48,16 @@ export const keVideo = (l: Letak, k: Kotak): Kotak => ({
 });
 
 // Judul yang terungkap per kata dari balik topeng.
-export const Ungkap: React.FC<{ teks: string; f: number; mulai: number; ukuran: number; jeda?: number; style?: React.CSSProperties }> = ({
+export const Ungkap: React.FC<{ teks: string; f: number; mulai: number; ukuran: number; jeda?: number }> = ({
   teks,
   f,
   mulai,
   ukuran,
-  jeda = 3,
-  style,
+  jeda = 4,
 }) => (
-  <span style={style}>
+  <span>
     {teks.split(" ").map((kata, i) => {
-      const p = masuk(f, mulai + i * jeda, 12);
+      const p = masuk(f, mulai + i * jeda, 16);
       return (
         <React.Fragment key={i}>
           {i > 0 ? " " : null}
@@ -76,15 +79,9 @@ export const Ungkap: React.FC<{ teks: string; f: number; mulai: number; ukuran: 
 );
 
 // Lingkaran yang melebar dari titik ketukan.
-const Riak: React.FC<{ x: number; y: number; umur: number; warna?: string; besar?: number }> = ({
-  x,
-  y,
-  umur,
-  warna = WARNA.merek700,
-  besar = 46,
-}) => {
-  if (umur < 0 || umur > 16) return null;
-  const r = interpolate(umur, [0, 16], [10, besar], { ...JEPIT, easing: MENDARAT });
+const Riak: React.FC<{ x: number; y: number; umur: number }> = ({ x, y, umur }) => {
+  if (umur < 0 || umur > 20) return null;
+  const r = interpolate(umur, [0, 20], [10, 48], { ...JEPIT, easing: MENDARAT });
   return (
     <div
       style={{
@@ -94,8 +91,8 @@ const Riak: React.FC<{ x: number; y: number; umur: number; warna?: string; besar
         width: r * 2,
         height: r * 2,
         borderRadius: "50%",
-        border: `4px solid ${warna}`,
-        opacity: interpolate(umur, [0, 16], [0.8, 0], JEPIT),
+        border: `4px solid ${WARNA.merek700}`,
+        opacity: interpolate(umur, [0, 20], [0.8, 0], JEPIT),
       }}
     />
   );
@@ -103,36 +100,39 @@ const Riak: React.FC<{ x: number; y: number; umur: number; warna?: string; besar
 
 export type Ketukan = { bingkai: number; x: number; y: number };
 
-// Kursor tetikus (laptop) atau titik sentuh (HP) yang berpindah dari satu
-// ketukan ke ketukan berikutnya, menekan tepat di ketukannya.
+// Kursor tetikus (laptop) atau titik sentuh (HP). Muncul menjelang tiap
+// ketukan, meluncur satu ketukan penuh, menekan tepat di ketukannya, lalu
+// hilang supaya tidak parkir di atas kartu pembesar.
+const MELUNCUR = 18;
 export const Penunjuk: React.FC<{ f: number; ketukan: Ketukan[]; jari: boolean }> = ({ f, ketukan, jari }) => {
   if (!ketukan.length) return null;
-  const MELUNCUR = 12;
   const pertama = ketukan[0];
-  const terakhir = ketukan[ketukan.length - 1];
-  const awal = { x: pertama.x + (jari ? 90 : 160), y: pertama.y + (jari ? 140 : 120) };
-  let x = awal.x;
-  let y = awal.y;
-  let dari = awal;
+  let dari = { x: pertama.x + (jari ? 70 : 150), y: pertama.y + (jari ? 120 : 110) };
+  let x = dari.x;
+  let y = dari.y;
+  let terlihat = 0;
   for (const k of ketukan) {
     const t = interpolate(f, [k.bingkai - MELUNCUR - 2, k.bingkai - 2], [0, 1], { ...JEPIT, easing: HALUS });
-    x = dari.x + (k.x - dari.x) * t;
-    y = dari.y + (k.y - dari.y) * t;
-    if (f < k.bingkai - 2) break;
+    if (f >= k.bingkai - MELUNCUR - 12) {
+      x = dari.x + (k.x - dari.x) * t;
+      y = dari.y + (k.y - dari.y) * t;
+    }
+    terlihat = Math.max(
+      terlihat,
+      Math.min(
+        interpolate(f, [k.bingkai - MELUNCUR - 12, k.bingkai - MELUNCUR - 2], [0, 1], JEPIT),
+        interpolate(f, [k.bingkai + 14, k.bingkai + 24], [1, 0], JEPIT),
+      ),
+    );
     dari = k;
   }
-  const tampak = Math.min(
-    interpolate(f, [pertama.bingkai - MELUNCUR - 14, pertama.bingkai - MELUNCUR - 4], [0, 1], JEPIT),
-    interpolate(f, [terakhir.bingkai + 18, terakhir.bingkai + 28], [1, 0], JEPIT),
-  );
-  if (tampak <= 0) return null;
-  const tekan = ketukan.some((k) => f >= k.bingkai && f < k.bingkai + 5);
+  const tekan = ketukan.some((k) => f >= k.bingkai && f < k.bingkai + 6);
   return (
     <>
       {ketukan.map((k) => (
         <Riak key={k.bingkai} x={k.x} y={k.y} umur={f - k.bingkai} />
       ))}
-      {jari ? (
+      {terlihat <= 0 ? null : jari ? (
         <div
           style={{
             position: "absolute",
@@ -144,7 +144,7 @@ export const Penunjuk: React.FC<{ f: number; ketukan: Ketukan[]; jari: boolean }
             backgroundColor: "rgba(15, 23, 42, 0.28)",
             border: "4px solid #ffffff",
             boxShadow: "0 6px 18px rgba(15, 23, 42, 0.3)",
-            opacity: tampak,
+            opacity: terlihat,
             scale: tekan ? "0.82" : "1",
           }}
         />
@@ -157,7 +157,7 @@ export const Penunjuk: React.FC<{ f: number; ketukan: Ketukan[]; jari: boolean }
             position: "absolute",
             left: Math.round(x) - 6,
             top: Math.round(y) - 4,
-            opacity: tampak,
+            opacity: terlihat,
             scale: tekan ? "0.85" : "1",
             filter: "drop-shadow(0 4px 8px rgba(15,23,42,0.35))",
           }}
@@ -171,12 +171,12 @@ export const Penunjuk: React.FC<{ f: number; ketukan: Ketukan[]; jari: boolean }
 
 // Jari yang mengusap ke atas, seperti keluar dari aplikasi.
 export const Usap: React.FC<{ f: number; mulai: number; dari: Titik; ke: Titik }> = ({ f, mulai, dari, ke }) => {
-  const lama = 14;
-  if (f < mulai - 8 || f > mulai + lama + 12) return null;
+  const lama = 16;
+  if (f < mulai - 10 || f > mulai + lama + 12) return null;
   const t = interpolate(f, [mulai, mulai + lama], [0, 1], { ...JEPIT, easing: HALUS });
   const x = dari[0] + (ke[0] - dari[0]) * t;
   const y = dari[1] + (ke[1] - dari[1]) * t;
-  const tampak = Math.min(interpolate(f, [mulai - 8, mulai], [0, 1], JEPIT), interpolate(f, [mulai + lama, mulai + lama + 10], [1, 0], JEPIT));
+  const op = Math.min(interpolate(f, [mulai - 10, mulai], [0, 1], JEPIT), interpolate(f, [mulai + lama, mulai + lama + 10], [1, 0], JEPIT));
   return (
     <>
       <div
@@ -188,7 +188,7 @@ export const Usap: React.FC<{ f: number; mulai: number; dari: Titik; ke: Titik }
           height: Math.round(Math.abs(y - dari[1])),
           borderRadius: 12,
           background: "linear-gradient(to bottom, rgba(42,98,184,0.45), rgba(42,98,184,0))",
-          opacity: tampak,
+          opacity: op,
         }}
       />
       <div
@@ -201,128 +201,161 @@ export const Usap: React.FC<{ f: number; mulai: number; dari: Titik; ke: Titik }
           borderRadius: "50%",
           backgroundColor: "rgba(15, 23, 42, 0.28)",
           border: "4px solid #ffffff",
-          opacity: tampak,
+          opacity: op,
         }}
       />
     </>
   );
 };
 
-// Bingkai sorotan di sekeliling bagian layar.
-export const Sorot: React.FC<{ f: number; mulai: number; sampai?: number; k: Kotak }> = ({ f, mulai, sampai, k }) => {
-  const a = mulai * KETUK;
-  if (f < a) return null;
-  const tepi = 8;
-  const riak = interpolate(f - a, [0, 18], [0, 22], { ...JEPIT, easing: MENDARAT });
+// Satu gaya untuk semua kotak penanda: sudut 12, garis 3, jarak 6.
+const REDUP = "rgba(15, 23, 42, 0.34)";
+const JARAK_SOROT = 6;
+const GARIS = 3;
+
+// Layar perangkat diredupkan seluruhnya, atau kecuali satu lubang.
+const Peredup: React.FC<{ layar: Letak; lubang?: Kotak; opacity: number }> = ({ layar, lubang, opacity }) => (
+  <div
+    style={{
+      position: "absolute",
+      left: layar.x,
+      top: layar.y,
+      width: layar.lebar,
+      height: layar.tinggi,
+      borderRadius: layar.sudut,
+      overflow: "hidden",
+      opacity,
+      backgroundColor: lubang ? undefined : REDUP,
+    }}
+  >
+    {lubang ? (
+      <div
+        style={{
+          position: "absolute",
+          left: lubang.x - layar.x - JARAK_SOROT,
+          top: lubang.y - layar.y - JARAK_SOROT,
+          width: lubang.w + JARAK_SOROT * 2,
+          height: lubang.h + JARAK_SOROT * 2,
+          borderRadius: 12,
+          boxShadow: `0 0 0 4000px ${REDUP}`,
+        }}
+      />
+    ) : null}
+  </div>
+);
+
+// Sorotan: layar meredup kecuali bagian yang dimaksud, yang diberi bingkai.
+export const Sorot: React.FC<{ f: number; mulai: number; sampai: number; k: Kotak; layar: Letak }> = ({ f, mulai, sampai, k, layar }) => {
+  const op = tampak(f, mulai, sampai);
+  if (op <= 0) return null;
   return (
-    <div style={{ opacity: pudarKeluar(f, sampai) }}>
+    <>
+      <Peredup layar={layar} lubang={k} opacity={op} />
       <div
         style={{
           position: "absolute",
-          left: k.x - tepi - riak,
-          top: k.y - tepi - riak,
-          width: k.w + (tepi + riak) * 2,
-          height: k.h + (tepi + riak) * 2,
-          borderRadius: 14 + riak,
-          border: `3px solid ${WARNA.merek700}`,
-          opacity: interpolate(f - a, [0, 18], [0.6, 0], JEPIT),
+          left: k.x - JARAK_SOROT,
+          top: k.y - JARAK_SOROT,
+          width: k.w + JARAK_SOROT * 2,
+          height: k.h + JARAK_SOROT * 2,
+          borderRadius: 12,
+          border: `${GARIS}px solid ${WARNA.merek700}`,
+          boxShadow: "0 0 0 5px rgba(255, 255, 255, 0.85)",
+          opacity: op,
         }}
       />
-      <div
-        style={{
-          position: "absolute",
-          left: k.x - tepi,
-          top: k.y - tepi,
-          width: k.w + tepi * 2,
-          height: k.h + tepi * 2,
-          borderRadius: 14,
-          border: `4px solid ${WARNA.merek700}`,
-          boxShadow: "0 0 0 6px rgba(42, 98, 184, 0.18)",
-          opacity: interpolate(f - a, [0, 6], [0, 1], JEPIT),
-        }}
-      />
-    </div>
+    </>
   );
 };
 
-// Kaca pembesar: kartu berisi potongan tangkapan dengan skala tetap, garis
-// penghubung ke bagian aslinya, dan sorotan di bagian aslinya.
+const RUANG_POTONG = 10; // piksel CSS di sekeliling potongan
+const BANTALAN = 14; // putih di antara potongan dan bingkai kartu
+const TEPI_VIDEO = 24;
+
+// Kaca pembesar: layar meredup, lalu kartu berisi potongan tangkapan dengan
+// skala tetap terbuka tepat di atas bagian aslinya. Kartunya diam sejak awal,
+// yang melebar hanya potongannya (clip-path) dari seukuran bagian asli.
 export const Lensa: React.FC<{
   f: number;
   mulai: number;
-  sampai?: number;
+  sampai: number;
   src: string;
   potong: Kotak;
   skala: number;
-  lebarLayar: number;
-  asal: Kotak;
-  letak: Titik;
+  label: string;
+  layar: Letak;
   tegas?: boolean;
-}> = ({ f, mulai, sampai, src, potong, skala, lebarLayar, asal, letak, tegas }) => {
+}> = ({ f, mulai, sampai, src, potong, skala, label, layar, tegas }) => {
+  const op = tampak(f, mulai, sampai);
+  if (op <= 0) return null;
   const a = mulai * KETUK;
-  if (f < a) return null;
-  const w = Math.round(potong.w * skala);
-  const h = Math.round(potong.h * skala);
-  const tengahAsal: Titik = [asal.x + asal.w / 2, asal.y + asal.h / 2];
-  const tengahKartu: Titik = [letak[0] + w / 2, letak[1] + h / 2];
-  const garis = interpolate(f - a, [0, 10], [0, 1], { ...JEPIT, easing: MENDARAT });
-  const kartu = masuk(f, a + 4, 14);
-  const arahX = Math.sign(tengahAsal[0] - tengahKartu[0]) * 40;
-  const arahY = Math.sign(tengahAsal[1] - tengahKartu[1]) * 40;
+  const lebarLayar = layar.lebar / layar.skala;
+  const tinggiLayar = layar.tinggi / layar.skala;
+  // Potongan diberi ruang, tetapi tidak keluar dari tangkapannya.
+  const px = Math.max(0, potong.x - RUANG_POTONG);
+  const py = Math.max(0, potong.y - RUANG_POTONG);
+  const pw = Math.min(lebarLayar, potong.x + potong.w + RUANG_POTONG) - px;
+  const ph = Math.min(tinggiLayar, potong.y + potong.h + RUANG_POTONG) - py;
+  const isiW = Math.round(pw * skala);
+  const isiH = Math.round(ph * skala);
+  const w = isiW + (BANTALAN + GARIS) * 2;
+  const h = isiH + (BANTALAN + GARIS) * 2;
+  const asal = keVideo(layar, potong);
+  const jepit = (v: number, bawah: number, atas: number) => Math.round(Math.min(Math.max(v, bawah), atas));
+  const x = jepit(asal.x + asal.w / 2 - w / 2, TEPI_VIDEO, 1920 - TEPI_VIDEO - w);
+  const y = jepit(asal.y + asal.h / 2 - h / 2, TEPI_VIDEO + 40, 1080 - TEPI_VIDEO - h);
+  // Tepi potongan mulai seukuran bagian asli, lalu melebar ke seluruh kartu.
+  const t = 1 - interpolate(f, [a + 4, a + 18], [0, 1], { ...JEPIT, easing: MENDARAT });
+  const sisi = (v: number) => Math.round(Math.max(0, v) * t);
+  const potongan = `inset(${sisi(asal.y - y)}px ${sisi(x + w - asal.x - asal.w)}px ${sisi(y + h - asal.y - asal.h)}px ${sisi(asal.x - x)}px round 20px)`;
   return (
-    <div style={{ opacity: pudarKeluar(f, sampai) }}>
-      <svg width={1920} height={1080} style={{ position: "absolute", left: 0, top: 0 }}>
-        <line
-          x1={tengahAsal[0]}
-          y1={tengahAsal[1]}
-          x2={tengahKartu[0]}
-          y2={tengahKartu[1]}
-          stroke={WARNA.merek700}
-          strokeWidth={3}
-          strokeLinecap="round"
-          pathLength={1}
-          style={{ strokeDasharray: `${garis} 1` }}
-        />
-      </svg>
+    <div style={{ opacity: op }}>
+      <Peredup layar={layar} opacity={1} />
+      <div style={{ position: "absolute", left: x, top: y, filter: "drop-shadow(0 22px 40px rgba(15, 23, 42, 0.28))" }}>
+        <div
+          style={{
+            width: w,
+            height: h,
+            boxSizing: "border-box",
+            borderRadius: 20,
+            border: `${GARIS}px solid ${WARNA.merek700}`,
+            backgroundColor: "#ffffff",
+            padding: BANTALAN,
+            clipPath: potongan,
+          }}
+        >
+          <div style={{ position: "relative", width: isiW, height: isiH, overflow: "hidden", borderRadius: 8 }}>
+            <Img
+              src={staticFile(`layar/${src}.png`)}
+              style={{
+                position: "absolute",
+                left: Math.round(-px * skala),
+                top: Math.round(-py * skala),
+                width: Math.round(lebarLayar * skala),
+                filter: tegas ? "url(#lensa-tegas)" : undefined,
+              }}
+            />
+          </div>
+        </div>
+      </div>
       <div
         style={{
           position: "absolute",
-          left: asal.x - 6,
-          top: asal.y - 6,
-          width: asal.w + 12,
-          height: asal.h + 12,
-          borderRadius: 12,
-          border: `4px solid ${WARNA.merek700}`,
-          opacity: interpolate(f - a, [0, 6], [0, 1], JEPIT),
-        }}
-      />
-      <div
-        style={{
-          position: "absolute",
-          left: letak[0],
-          top: letak[1],
-          width: w,
-          height: h,
-          borderRadius: 18,
-          overflow: "hidden",
-          backgroundColor: "#ffffff",
-          border: `4px solid ${WARNA.merek700}`,
-          boxShadow: "0 24px 60px rgba(15, 23, 42, 0.22)",
-          boxSizing: "content-box",
-          opacity: interpolate(f, [a + 4, a + 10], [0, 1], JEPIT),
-          translate: `${Math.round((1 - kartu) * arahX)}px ${Math.round((1 - kartu) * arahY)}px`,
+          left: x + 18,
+          top: y - 20,
+          height: 40,
+          padding: "0 18px",
+          borderRadius: 20,
+          backgroundColor: WARNA.merek700,
+          color: "#ffffff",
+          fontSize: 22,
+          fontWeight: 700,
+          lineHeight: "40px",
+          whiteSpace: "nowrap",
+          opacity: interpolate(f, [a + 14, a + 22], [0, 1], JEPIT),
         }}
       >
-        <Img
-          src={staticFile(`layar/${src}.png`)}
-          style={{
-            position: "absolute",
-            left: Math.round(-potong.x * skala),
-            top: Math.round(-potong.y * skala),
-            width: Math.round(lebarLayar * skala),
-            filter: tegas ? "url(#lensa-tegas)" : undefined,
-          }}
-        />
+        {label}
       </div>
       {/* Tanda air hanya 7 persen hitam. Abu yang sangat muda digelapkan
           supaya terbaca di lensa, putih tetap putih. */}
@@ -350,8 +383,9 @@ export const IkonBesar: React.FC<{ f: number; ikon: NamaIkon; letak: Titik; mula
   sampai,
   nada = "biru",
 }) => {
+  const op = tampak(f, mulai, sampai);
+  if (op <= 0) return null;
   const a = mulai * KETUK;
-  if (f < a) return null;
   const w = WARNA_NADA[nada];
   const UKURAN = 120;
   return (
@@ -369,10 +403,10 @@ export const IkonBesar: React.FC<{ f: number; ikon: NamaIkon; letak: Titik; mula
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        opacity: Math.min(interpolate(f, [a, a + 6], [0, 1], JEPIT), pudarKeluar(f, sampai)),
+        opacity: op,
       }}
     >
-      <Ikon nama={ikon} ukuran={64} warna={w.isi} tebal={2.2} gores={interpolate(f, [a + 2, a + 20], [0, 1], JEPIT)} />
+      <Ikon nama={ikon} ukuran={64} warna={w.isi} tebal={2.2} gores={interpolate(f, [a + 2, a + 24], [0, 1], JEPIT)} />
     </div>
   );
 };
@@ -381,15 +415,15 @@ export const IkonBesar: React.FC<{ f: number; ikon: NamaIkon; letak: Titik; mula
 export const Sinyal: React.FC<{ f: number; dari: Titik; ke: Titik; mulai: number; lama: number }> = ({ f, dari, ke, mulai, lama }) => {
   const a = mulai * KETUK;
   const panjang = lama * KETUK;
-  const titik = [0, 1, 2, 3, 4];
+  const lengkung = Math.min(90, Math.abs(ke[0] - dari[0]) * 0.25);
   return (
     <>
-      {titik.map((i) => {
-        const t = (f - a - i * 4) / (panjang - 16);
+      {[0, 1, 2, 3, 4].map((i) => {
+        const t = (f - a - i * 5) / (panjang - 20);
         if (t < 0 || t > 1) return null;
         const e = HALUS(t);
         const x = dari[0] + (ke[0] - dari[0]) * e;
-        const y = dari[1] + (ke[1] - dari[1]) * e - Math.sin(Math.PI * e) * 90;
+        const y = dari[1] + (ke[1] - dari[1]) * e - Math.sin(Math.PI * e) * lengkung;
         const r = 9 - i;
         return (
           <div
@@ -415,12 +449,12 @@ export const Sinyal: React.FC<{ f: number; dari: Titik; ke: Titik; mulai: number
 export const RiakAlarm: React.FC<{ f: number; letak: Titik; mulai: number; sampai: number }> = ({ f, letak, mulai, sampai }) => {
   const a = mulai * KETUK;
   const b = sampai * KETUK;
-  if (f < a || f > b + KETUK) return null;
+  if (f < a || f > b + KETUK * 2) return null;
   const daftar: React.ReactNode[] = [];
   for (let t = a; t <= Math.min(f, b); t += KETUK) {
     const umur = f - t;
-    if (umur > 24) continue;
-    const r = interpolate(umur, [0, 24], [62, 150], { ...JEPIT, easing: MENDARAT });
+    if (umur > 28) continue;
+    const r = interpolate(umur, [0, 28], [62, 150], { ...JEPIT, easing: MENDARAT });
     daftar.push(
       <div
         key={t}
@@ -432,7 +466,7 @@ export const RiakAlarm: React.FC<{ f: number; letak: Titik; mulai: number; sampa
           height: r * 2,
           borderRadius: "50%",
           border: "4px solid #dc2626",
-          opacity: interpolate(umur, [0, 24], [0.55, 0], JEPIT),
+          opacity: interpolate(umur, [0, 28], [0.55, 0], JEPIT),
         }}
       />,
     );
@@ -459,7 +493,7 @@ export const Palet: React.FC<{ f: number; letak: Titik; mulai: number; pilih: [n
               borderRadius: "50%",
               backgroundColor: warna,
               boxShadow: i === terpilih ? `0 0 0 5px #ffffff, 0 0 0 9px ${warna}` : "0 6px 16px rgba(15,23,42,0.18)",
-              ...muncul(f, mulai * KETUK + i * 2, 0, 24),
+              ...muncul(f, mulai * KETUK + i * 3, 0, 24),
             }}
           />
         );

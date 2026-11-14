@@ -118,14 +118,24 @@ layar, misalnya paket berisi 20 soal atau siswa yang terputus.
 
 ## Video promosi
 
-Komposisi `Promosi`, 66 detik, untuk sekolah calon pelanggan. Nama produk di
-video ini **Asesmen Digital Sekolah** dengan slogan "Dari soal, ujian, sampai
-rapor" (`NAMA_APLIKASI` dan `SLOGAN` di naskah). Nama bawaan aplikasinya belum
-diganti, jadi tangkapan layar masuk di dalamnya masih bertuliskan Ujian
-Sekolah. Naskahnya di
-`src/promo/naskah.ts` dan semua waktunya ditulis dalam ketukan musik, karena
-musiknya 120 BPM: satu birama 2 detik, 60 bingkai. Adegan berganti tepat di
-awal birama dengan sapuan biru.
+Komposisi `Promosi`, 2 menit 30 detik, untuk sekolah calon pelanggan. Nama
+produk di video ini **Asesmen Digital Sekolah** dengan slogan "Dari soal,
+ujian, sampai rapor" (`NAMA_APLIKASI` dan `SLOGAN` di naskah). Nama bawaan
+aplikasinya belum diganti, jadi tangkapan layar masuk di dalamnya masih
+bertuliskan Ujian Sekolah.
+
+Naskahnya di `src/promo/naskah.ts`, dan semua waktunya ditulis dalam ketukan
+musik. Musiknya 100 BPM: satu ketukan 18 bingkai, satu birama 72 bingkai (2,4
+detik). Ada 62 birama adegan ditambah setengah birama ekor musik, tepat 4500
+bingkai. Kalau jumlah birama sebuah adegan diubah, `AWAL_ADEGAN` di
+`alat/buat-musik-promo.mjs` wajib ikut, supaya isian drum dan jeda napasnya
+tetap jatuh di pergantian adegan.
+
+Adegan berganti tepat di awal birama lewat lima transisi bergantian di
+`src/promo/Transisi.tsx` (`diagonal`, `iris`, `tirai`, `kisi`, `pintu`),
+dipilih lewat kunci `transisi` tiap adegan. Semuanya bentuk tanpa tulisan,
+dan adegan lama memudar lebih dulu supaya transisi tidak memotong layar yang
+masih penuh.
 
 Musiknya dibuat sendiri dari nol, bebas hak cipta:
 
@@ -160,9 +170,20 @@ membandingkan dua bingkai berurutan: tulisan dan layar perangkat sama persis.
 
 Gerak interaktifnya di `src/promo/Gerak.tsx`, ditulis sebagai `aksi` per
 adegan di naskah: kursor atau jari yang menekan tombol tepat di ketukan,
-layar yang didorong seperti pindah halaman, kaca pembesar berisi potongan
-tangkapan dengan skala tetap, sorotan, ikon yang tergambar, titik sinyal, dan
-riak alarm. Letak tombol diambil dari `src/kotak.ts`, jadi kalau tangkapan
-diambil ulang, kursornya ikut pindah. Bagian `siswa` di `alat/tangkap.mjs`
-mengukur `siswaBerikutnya`, `siswaJawab2`, `siswaStatus`, dan `siswaNama`, dan
-menjawab soal dengan benar dari teks "a × b".
+layar yang didorong seperti pindah halaman, sorotan, kaca pembesar, ikon yang
+tergambar, titik sinyal, dan riak alarm. Letak tombol diambil dari
+`src/kotak.ts`, jadi kalau tangkapan diambil ulang, kursornya ikut pindah.
+Bagian `siswa` di `alat/tangkap.mjs` mengukur `siswaBerikutnya`,
+`siswaJawab2`, `siswaStatus`, dan `siswaNama`, dan menjawab soal dengan benar
+dari teks "a × b".
+
+Kotak penanda punya satu gaya (sudut 12, garis 3, jarak 6):
+
+- **Sorotan** meredupkan layar perangkat kecuali bagian yang dimaksud.
+- **Kaca pembesar** meredupkan layar, lalu kartu berlabel terbuka tepat di
+  atas bagian aslinya. Letaknya dihitung sendiri dari kotaknya dan dijepit ke
+  tepi video, jadi tidak ada angka letak di naskah dan tidak ada garis
+  penghubung. Potongannya diberi ruang 10 piksel CSS dan bantalan putih 14
+  piksel. Kartunya diam sejak awal, yang melebar hanya `clip-path`-nya.
+- Kaca pembesar selalu ditutup (`sampai`) sebelum layar asalnya berganti, dan
+  tiap interaksi diberi minimal sekitar 5 ketukan supaya sempat terbaca.
