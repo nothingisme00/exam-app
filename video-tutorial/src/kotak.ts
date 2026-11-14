@@ -134,6 +134,10 @@ export const P = {
   tutupSesi: { x: 16, y: 666, w: 328, h: 50 },
   tutupKartu: { x: 16, y: 260, w: 328, h: 220 },
   tutupYa: { x: 34, y: 350, w: 292, h: 50 },
+  siswaBerikutnya: { x: 184, y: 616, w: 160, h: 50 },
+  siswaStatus: { x: 259, y: 18, w: 85, h: 20 },
+  siswaJawab2: { x: 16, y: 344, w: 328, h: 58 },
+  siswaNama: { x: 16, y: 308, w: 328, h: 76 },
 } as const;
 
 export const tengah = (k: Kotak) => ({ x: k.x + k.w / 2, y: k.y + k.h / 2 });

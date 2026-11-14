@@ -118,7 +118,11 @@ layar, misalnya paket berisi 20 soal atau siswa yang terputus.
 
 ## Video promosi
 
-Komposisi `Promosi`, 66 detik, untuk sekolah calon pelanggan. Naskahnya di
+Komposisi `Promosi`, 66 detik, untuk sekolah calon pelanggan. Nama produk di
+video ini **Asesmen Digital Sekolah** dengan slogan "Dari soal, ujian, sampai
+rapor" (`NAMA_APLIKASI` dan `SLOGAN` di naskah). Nama bawaan aplikasinya belum
+diganti, jadi tangkapan layar masuk di dalamnya masih bertuliskan Ujian
+Sekolah. Naskahnya di
 `src/promo/naskah.ts` dan semua waktunya ditulis dalam ketukan musik, karena
 musiknya 120 BPM: satu birama 2 detik, 60 bingkai. Adegan berganti tepat di
 awal birama dengan sapuan biru.
@@ -153,3 +157,12 @@ atau geser pelan di atas tangkapan, karena tulisan kecil di tangkapan tampak
 bergetar saat posisinya berubah sedikit demi sedikit. Yang boleh berdenyut
 mengikuti ketukan hanya bentuk tanpa tulisan. Sudah diperiksa dengan
 membandingkan dua bingkai berurutan: tulisan dan layar perangkat sama persis.
+
+Gerak interaktifnya di `src/promo/Gerak.tsx`, ditulis sebagai `aksi` per
+adegan di naskah: kursor atau jari yang menekan tombol tepat di ketukan,
+layar yang didorong seperti pindah halaman, kaca pembesar berisi potongan
+tangkapan dengan skala tetap, sorotan, ikon yang tergambar, titik sinyal, dan
+riak alarm. Letak tombol diambil dari `src/kotak.ts`, jadi kalau tangkapan
+diambil ulang, kursornya ikut pindah. Bagian `siswa` di `alat/tangkap.mjs`
+mengukur `siswaBerikutnya`, `siswaJawab2`, `siswaStatus`, dan `siswaNama`, dan
+menjawab soal dengan benar dari teks "a × b".

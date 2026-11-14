@@ -26,7 +26,7 @@ export default async function (browser, { ALAMAT, masuk, pembantu, php }) {
     locale: "id-ID",
   });
   const page = await konteks.newPage();
-  const { foto, tunggu } = pembantu(page, "P");
+  const { foto, tunggu, ukur } = pembantu(page, "P");
 
   await masuk(page, username, "k7m2pq9x");
   await page.getByRole("button", { name: "Mulai ujian" }).click();
@@ -42,15 +42,28 @@ export default async function (browser, { ALAMAT, masuk, pembantu, php }) {
     await tunggu(800);
   }
 
-  // Soal dengan tanda air. Pilihan B dipilih lalu tersimpan.
-  const pilihan = page.locator("main button, main label").filter({ hasText: /^\s*B/ }).first();
-  await pilihan.click();
+  // Pilihan yang benar dihitung dari teks soal "a × b".
+  const pilihanBenar = async () => {
+    const teks = await page.locator("main p").first().innerText();
+    const [, a, b] = teks.match(/(\d+)\s*×\s*(\d+)/);
+    return page.locator("main button").filter({ hasText: new RegExp(`^\\s*[A-E]\\s*${a * b}\\s*$`) }).first();
+  };
+
+  // Soal 1 dijawab benar lalu tersimpan. Tanda air nama dan kelas terlihat.
+  await (await pilihanBenar()).click();
   await tunggu(26000);
+  await ukur("siswaBerikutnya", page.getByRole("button", { name: /Berikutnya/ }));
+  await ukur("siswaStatus", page.locator("header span").filter({ hasText: /Tersimpan|Sedang dikirim/ }).first());
   await foto("s2-soal");
 
-  // Jaringan mati: jawaban tetap disimpan di HP.
+  // Jaringan mati: pindah ke soal 2, menjawab, jawaban tetap disimpan di HP.
   await konteks.setOffline(true);
-  await page.locator("main button, main label").filter({ hasText: /^\s*C/ }).first().click();
+  await page.getByRole("button", { name: /Berikutnya/ }).click();
+  await tunggu(600);
+  const jawab2 = await pilihanBenar();
+  await ukur("siswaJawab2", jawab2);
+  await foto("s3-soal2");
+  await jawab2.click();
   await tunggu(800);
   await foto("s3-terputus");
   await konteks.setOffline(false);
@@ -67,6 +80,7 @@ export default async function (browser, { ALAMAT, masuk, pembantu, php }) {
     document.dispatchEvent(new Event("visibilitychange"));
   });
   await page.getByText("Panggil pengawas").first().waitFor({ timeout: 15000 });
+  await ukur("siswaNama", page.locator("div").filter({ hasText: /^\s*Adi Nugroho\s*XII DKV 1\s*$/ }).last());
   await foto("s4-terkunci");
   await konteks.close();
 }
