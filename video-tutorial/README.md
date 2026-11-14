@@ -91,3 +91,24 @@ sama dengan sembilan video di atas, berlatar putih dengan huruf Google Sans.
 ```bash
 npx remotion render Guru1Soal out/Guru1Soal.mp4 --codec=h264 --crf=22 --audio-bitrate=192k
 ```
+
+## Mengambil ulang tangkapan layar
+
+Tangkapan di `public/layar` diambil dari aplikasi yang sedang jalan, lewat
+skrip di `alat/`. Ambil ulang setiap kali tampilan atau alur aplikasi berubah,
+supaya video tidak menunjukkan layar lama.
+
+1. Jalankan aplikasi dengan database kosong, lalu isi data contoh video:
+   `alat/ulang.sh` (mengosongkan database `ujian` lalu menjalankan
+   `alat/data-video.php`). Di laptop Windows cukup `php artisan migrate:fresh`
+   lalu `php video-tutorial/alat/data-video.php`.
+2. `node alat/tangkap.mjs soal nilai pengawas` membuka aplikasi lewat
+   Playwright, menyimpan tangkapan dengan nama yang sama, dan mencatat letak
+   tiap tombol di `alat/kotak.json`. Satu bagian bisa diambil sendiri. Isi
+   bagiannya di `alat/bagian-*.mjs`.
+3. `node alat/tulis-kotak.mjs` menyusun `src/kotak.ts` dari ukuran itu.
+4. Kalau alurnya berubah, sesuaikan langkah di `src/naskah.ts`.
+
+`alat/isi-paket.php`, `alat/nilai-esai.php`, dan `alat/keadaan-pengawas.php`
+dipanggil skrip tangkapan untuk menyiapkan keadaan yang sulit dicapai lewat
+layar, misalnya paket berisi 20 soal atau siswa yang terputus.

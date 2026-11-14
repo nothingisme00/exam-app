@@ -136,9 +136,6 @@ export const Penutup: React.FC<{ ringkas: string[]; berikut?: { nomor: number; j
             <div style={{ fontSize: 88, fontWeight: 800, marginTop: 40 }}>Selamat mencoba</div>
           </>
         )}
-        <div style={{ fontSize: 38, fontWeight: 500, marginTop: 44, opacity: 0.88 }}>
-          Kalau bingung, tanyakan ke operator sekolah.
-        </div>
       </AbsoluteFill>
     </Latar>
   );

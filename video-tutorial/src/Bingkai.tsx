@@ -47,6 +47,9 @@ const ALAMAT: [string, string][] = [
   ["20-", "/guru/paket/21/unggah"],
   ["21-", "/guru/paket/21/unggah"],
   ["23-", "/guru/paket/21/bank"],
+  ["b1-nilai", "/guru/nilai"],
+  ["b1-ambil", "/guru/nilai"],
+  ["b1-", "/guru/nilai/1"],
 ];
 
 const alamatDari = (src: string) =>
