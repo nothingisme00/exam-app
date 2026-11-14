@@ -185,4 +185,61 @@ class PekerjaanGuruTest extends TestCase
             fn (AssertableInertia $halaman) => $halaman->component('Guru/Beranda')->has('pekerjaan', 0)
         );
     }
+
+    // Guru yang baru pertama kali masuk belum punya paket. Begitu operator
+    // menetapkan target soal suatu jenis ujian, Berandanya menagih paket itu.
+    public function test_guru_tanpa_paket_ditagih_membuat_paket(): void
+    {
+        PeriodeSetoran::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'jenis_ujian' => 'UTS',
+            'tenggat' => now()->addDays(12)->toDateString(),
+            'jumlah_soal_ditulis' => 30,
+        ]);
+
+        $this->actingAs($this->guru)->get('/guru')->assertInertia(
+            function (AssertableInertia $halaman) {
+                $buat = collect($halaman->toArray()['props']['pekerjaan'])->firstWhere('jenis', 'buat_paket');
+
+                $this->assertNotNull($buat);
+                $this->assertSame('Paket soal UTS belum dibuat', $buat['judul']);
+                $this->assertSame(30, $buat['diminta']);
+                $this->assertSame(12, $buat['sisa_hari']);
+                $this->assertSame('/guru/paket/baru', $buat['alamat']);
+            }
+        );
+    }
+
+    // Paket UAS sudah ada dari setUp, jadi ketentuan UAS tidak menagih lagi.
+    public function test_tagihan_buat_paket_hilang_kalau_paket_jenis_itu_sudah_ada(): void
+    {
+        $this->assertSame('UAS', $this->paket->fresh()->jenis_ujian);
+
+        PeriodeSetoran::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'jenis_ujian' => 'UAS',
+            'tenggat' => now()->addDays(5)->toDateString(),
+            'jumlah_soal_ditulis' => 20,
+        ]);
+
+        $this->actingAs($this->guru)->get('/guru')->assertInertia(
+            fn (AssertableInertia $halaman) => $this->assertNull(
+                collect($halaman->toArray()['props']['pekerjaan'])->firstWhere('jenis', 'buat_paket')
+            )
+        );
+    }
+
+    // Tanpa target soal guru memang belum bisa membuat paket, jadi tidak ditagih.
+    public function test_ketentuan_tanpa_target_soal_tidak_menagih_paket(): void
+    {
+        PeriodeSetoran::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'jenis_ujian' => 'UTS',
+            'tenggat' => now()->addDays(5)->toDateString(),
+        ]);
+
+        $this->actingAs($this->guru)->get('/guru')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->has('pekerjaan', 0)
+        );
+    }
 }

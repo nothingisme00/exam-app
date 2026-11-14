@@ -101,8 +101,11 @@ supaya video tidak menunjukkan layar lama.
 1. Jalankan aplikasi dengan database kosong, lalu isi data contoh video:
    `alat/ulang.sh` (mengosongkan database `ujian` lalu menjalankan
    `alat/data-video.php`). Di laptop Windows cukup `php artisan migrate:fresh`
-   lalu `php video-tutorial/alat/data-video.php`.
-2. `node alat/tangkap.mjs soal nilai pengawas` membuka aplikasi lewat
+   lalu `php video-tutorial/alat/data-video.php`. Bagian `soal` memakai data
+   guru yang baru pertama kali masuk, jadi isi datanya dengan argumen `kosong`
+   (`alat/ulang.sh kosong`). Bagian `bank`, `nilai`, dan `pengawas` memakai
+   data penuh tanpa argumen.
+2. `node alat/tangkap.mjs soal`, lalu sesudah data penuh `node alat/tangkap.mjs bank nilai pengawas`, membuka aplikasi lewat
    Playwright, menyimpan tangkapan dengan nama yang sama, dan mencatat letak
    tiap tombol di `alat/kotak.json`. Satu bagian bisa diambil sendiri. Isi
    bagiannya di `alat/bagian-*.mjs`.

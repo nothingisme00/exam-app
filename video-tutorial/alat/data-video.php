@@ -3,7 +3,12 @@
 // Data contoh untuk tangkapan layar video tutorial. Dijalankan dari akar repo
 // sesudah `php artisan migrate:fresh`:
 //
-//   php video-tutorial/alat/data-video.php
+//   php video-tutorial/alat/data-video.php [kosong]
+//
+// Dengan kosong, guru Budi belum pernah membuat paket dan hanya ketentuan UAS
+// yang sudah ditetapkan operator, untuk video guru pertama yang dimulai dari
+// keadaan baru. Tanpa argumen Budi sudah punya paket UTS yang sudah diujikan,
+// untuk bab bank soal, koreksi, rekap, dan buku nilai.
 //
 // Hanya untuk database laptop. Semua nama karangan.
 
@@ -25,6 +30,8 @@ use Illuminate\Support\Facades\DB;
 require __DIR__.'/../../vendor/autoload.php';
 $app = require __DIR__.'/../../bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+
+$kosong = ($argv[1] ?? '') === 'kosong';
 
 if (app()->isProduction()) {
     exit("Bukan untuk server.\n");
@@ -86,7 +93,7 @@ $siswaDari($nama12b, $kelas['XII DKV 2']);
 $siswaDari(array_slice($namaLain, 0, 2), $kelas['X DKV 1']);
 $siswaDari(array_slice($namaLain, 2), $kelas['XI DKV 1']);
 
-foreach (['UTS' => -30, 'UAS' => 12] as $jenis => $hari) {
+foreach (($kosong ? ['UAS' => 12] : ['UTS' => -30, 'UAS' => 12]) as $jenis => $hari) {
     PeriodeSetoran::create([
         'tahun_ajaran_id' => $tahun->id,
         'jenis_ujian' => $jenis,
@@ -132,6 +139,9 @@ $paketBaru = function (Pengguna $guru, Mapel $mapel, string $jenis, array $dafta
     return $p;
 };
 
+$uts = null;
+$esai = [];
+if (! $kosong) {
 // Paket UTS Matematika: sudah diujikan kemarin, esainya menunggu koreksi.
 // Dipakai layar Hasil, Koreksi esai, Rekap, Bank soal, dan Buku nilai.
 $uts = $paketBaru($budi, $mtk, 'UTS', [$kelas['XII DKV 1']], 'draf');
@@ -200,6 +210,8 @@ foreach (array_values($dkv1) as $n => $siswa) {
     PenilaiOtomatis::hitung($peserta);
 }
 
+}
+
 // Paket UAS Bahasa Indonesia milik guru lain, dipakai ruang pengawas.
 $uas = $paketBaru($sitiGuru, $bin, 'UAS', [$kelas['XII DKV 1']], 'draf');
 $uas->update(['nama' => 'UAS - Bahasa Indonesia - Kelas XII']);
@@ -224,7 +236,7 @@ foreach ($dkv1 as $siswa) {
 }
 
 echo json_encode([
-    'uts' => $uts->id,
+    'uts' => $uts?->id,
     'uas_bin' => $uas->id,
     'ruang2' => $ruang2->id,
     'esai' => array_map(fn ($s) => $s->id, $esai),

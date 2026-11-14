@@ -8,8 +8,8 @@ export const K = {
   masukUsername: { x: 517, y: 306, w: 332, h: 50 },
   masukSandi: { x: 517, y: 404, w: 332, h: 50 },
   masukTombol: { x: 517, y: 470, w: 332, h: 48 },
-  berandaKartu: { x: 328, y: 112, w: 662, h: 98 },
-  berandaKalender: { x: 1038, y: 112, w: 288, h: 473 },
+  berandaKartu: { x: 328, y: 112, w: 662, h: 122 },
+  berandaKalender: { x: 1038, y: 112, w: 288, h: 425 },
   menuPaket: { x: 8, y: 128, w: 272, h: 40 },
   menuHasil: { x: 8, y: 172, w: 272, h: 40 },
   menuNilai: { x: 8, y: 216, w: 272, h: 40 },
@@ -66,7 +66,7 @@ export const K = {
   bilahBawah: { x: 328, y: 720, w: 234, h: 24 },
   kirimKartu: { x: 459, y: 297, w: 448, h: 174 },
   kirimYa: { x: 800, y: 395, w: 81, h: 50 },
-  barisUas: { x: 421, y: 114, w: 812, h: 113 },
+  barisUas: { x: 421, y: 114, w: 812, h: 112 },
   hasilKoreksi: { x: 852, y: 160, w: 124, h: 44 },
   koreksiSoal: { x: 483, y: 172, w: 688, h: 104 },
   koreksiJawaban: { x: 483, y: 292, w: 688, h: 410 },
@@ -101,6 +101,7 @@ export const K = {
   nilaiKirimKartu: { x: 459, y: 285, w: 448, h: 198 },
   nilaiKirimYa: { x: 800, y: 407, w: 81, h: 50 },
   nilaiTerkirim: { x: 762, y: 718, w: 209, h: 28 },
+  berandaBuatPaket: { x: 856, y: 133, w: 114, h: 44 },
   pilihan: (urut: number) => ({ x: 418, y: 578 + urut * 58, w: 402, h: 50 }),
 } as const;
 

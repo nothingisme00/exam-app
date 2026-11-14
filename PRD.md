@@ -759,7 +759,7 @@ Beranda pengawasan operator hanya berisi ruang yang ujian hari ini, semua ruang,
 
 ### 11.5 Layar guru
 
-Halaman utamanya daftar pekerjaan, bukan statistik. Contohnya "soal UTS Matematika X belum dikumpulkan, batas 5 Oktober" dan "esai UAS DKV XII menunggu koreksi, 112 jawaban". Paket ujian dan hasil dicapai lewat menu. Di sampingnya kalender bulanan yang menandai batas pengumpulan soal dan jadwal ujian paket guru itu, keputusan pemilik produk 3 Oktober 2026 menggantikan dua pintu yang dulu mengulang menu.
+Halaman utamanya daftar pekerjaan, bukan statistik. Contohnya "soal UTS Matematika X belum dikumpulkan, batas 5 Oktober" dan "esai UAS DKV XII menunggu koreksi, 112 jawaban". Guru yang belum punya paket untuk jenis ujian yang target soalnya sudah ditetapkan operator mendapat tugas "Paket soal UAS belum dibuat" dengan tombol Buat paket, keputusan pemilik produk 14 November 2026, supaya guru yang baru pertama kali masuk tahu harus mulai dari mana. Paket ujian dan hasil dicapai lewat menu. Di sampingnya kalender bulanan yang menandai batas pengumpulan soal dan jadwal ujian paket guru itu, keputusan pemilik produk 3 Oktober 2026 menggantikan dua pintu yang dulu mengulang menu.
 
 Sejak 28 Oktober 2026 menu guru punya pintu keempat, Nilai, berisi buku nilai guru itu dan, bagi wali kelas, rapor kelasnya (bagian 7.11).
 

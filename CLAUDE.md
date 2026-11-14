@@ -5264,3 +5264,31 @@ Diperiksa lewat browse di 320, 360, dan 1366 piksel dengan kelas, siswa
 Kristen, dan mapel Agama Kristen sementara yang sudah dihapus lagi: Paket baru,
 buat paket ulangan harian, kartu Ubah ganti ke jenjang XI dan namanya ikut,
 lalu tampilan baca saja. Tesnya di `PaketBaruTest` dan `IsolasiSekolahTest`.
+
+## Perubahan 14 November 2026: tugas pertama guru di Beranda
+
+Pemilik produk melihat video tutorial guru pertama yang dimulai dari Beranda
+berisi Mulai koreksi, dan minta guru yang baru pertama kali masuk melihat tugas
+pertamanya. Ternyata guru tanpa paket mendapat "Tidak ada yang perlu
+dikerjakan", karena tagihan setoran hanya untuk paket draf yang sudah ada.
+Pemilik produk memilih aplikasinya diubah, bukan hanya videonya. PRD 11.5
+sudah diperbarui. Tidak ada migrasi.
+
+**`PekerjaanGuru::buatPaket`** menagih "Paket soal UAS belum dibuat" dengan
+tombol Buat paket ke `/guru/paket/baru`, untuk tiap ketentuan UTS atau UAS di
+tahun ajaran aktif yang target soalnya terisi, selama guru itu belum punya
+paket jenis itu. Butirnya `jenis: 'buat_paket'`, paling bawah di daftar, dan
+`Guru/Beranda.vue` menulisnya "Belum ada paket · 20 soal · batas ...". Hal
+yang gampang rusak:
+
+1. **Syaratnya target soal, bukan tenggat,** sama dengan syarat membuat paket
+   sejak 10 Oktober 2026. Ketentuan tanpa target tidak menagih, karena tombol
+   Buat paket di sana masih mati.
+2. **Paket jenis itu berstatus apapun menghapus tagihannya.** Guru yang
+   mengajar dua mapel tidak ditagih paket kedua, karena siapa mengajar apa
+   tidak disimpan sejak 3 Oktober 2026. Sesudah paket pertama ada, tagihan
+   setoran biasa yang mengambil alih.
+3. **Ulangan harian tidak pernah ditagih,** karena tidak punya ketentuan dari
+   operator.
+
+Tesnya di `tests/Feature/Guru/PekerjaanGuruTest.php`.

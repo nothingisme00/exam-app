@@ -24,19 +24,17 @@ export default async function (browser, { ALAMAT, masuk, pembantu, php }) {
 
   // Beranda
   await page.waitForLoadState("networkidle");
-  await ukur("berandaKartu", page.locator("main li, main article").filter({ hasText: "menunggu koreksi" }));
+  await ukur("berandaKartu", page.locator("main li").filter({ hasText: "belum dibuat" }));
+  await ukur("berandaBuatPaket", page.locator("main").getByRole("link", { name: "Buat paket", exact: true }));
   await ukur("berandaKalender", page.locator("aside, section").filter({ hasText: "November" }).last());
   await ukur("menuPaket", page.getByRole("link", { name: "Paket ujian" }));
   await ukur("menuHasil", page.getByRole("link", { name: "Hasil" }));
   await ukur("menuNilai", page.getByRole("link", { name: "Nilai" }));
   await foto("02-beranda");
 
-  // Buat paket
-  await page.getByRole("link", { name: "Paket ujian" }).click();
-  await page.waitForLoadState("networkidle");
-  await ukur("paketBaru", page.getByRole("link", { name: "Paket baru" }));
-  await foto("03-paket");
-  await page.getByRole("link", { name: "Paket baru" }).click();
+  // Buat paket, dari tombol di kartu tugas Beranda
+  await page.locator("main").getByRole("link", { name: "Buat paket", exact: true }).click();
+  await page.waitForURL(/paket\/baru/);
   await page.waitForLoadState("networkidle");
   await ukur("baruJenjang", page.getByRole("button", { name: "Kelas XII" }));
   await foto("04-baru");
@@ -170,39 +168,6 @@ export default async function (browser, { ALAMAT, masuk, pembantu, php }) {
   await page.waitForLoadState("networkidle");
   await gulir(0);
   await foto("22-unggah-tersimpan");
-
-  // Ambil dari bank
-  await page.getByText("tersimpan", { exact: false }).first().waitFor({ state: "hidden", timeout: 10000 }).catch(() => {});
-  await page.getByRole("link", { name: "Ambil dari bank" }).click();
-  await page.waitForLoadState("networkidle");
-  const paketAsal = page.locator("details").first();
-  await ukur("bankPaket", paketAsal.locator("summary"));
-  await foto("23-bank");
-  const baris = (n) => paketAsal.getByLabel("Pilih soal " + n, { exact: true }).locator("xpath=ancestor::li[1]");
-  await ukur("bankDaftar", paketAsal.locator("ul, ol").first());
-  await ukur("bankSoal2", baris(2).getByRole("button").first());
-  await ukur("bankCentang1", paketAsal.getByLabel("Pilih soal 1", { exact: true }));
-  await baris(2).getByRole("button").first().click();
-  const kartu = page.locator("dialog[open]");
-  await kartu.waitFor();
-  await tunggu(700);
-  await ukur("bankDetail", kartu.locator("> *").first());
-  await ukur("bankKunci", kartu.getByText("Kunci", { exact: false }).first().locator("xpath=ancestor::li[1] | ancestor::div[1]").last());
-  await ukur("bankTutup", kartu.getByRole("button", { name: "Tutup" }));
-  await foto("23-bank-detail");
-  await kartu.getByRole("button", { name: "Tutup" }).click();
-  await tunggu(500);
-  for (const n of [1, 2, 3, 4, 5]) await paketAsal.getByLabel("Pilih soal " + n, { exact: true }).check();
-  await gulir(0);
-  const ambil = page.getByRole("button", { name: /^Ambil \d+ soal/ });
-  await ukur("bankAmbil", ambil);
-  await ukur("bankBilah", page.getByText("soal dipilih").locator(".."));
-  await foto("23-bank-pilih");
-  await ambil.click();
-  await page.waitForURL(new RegExp("paket/" + idPaket + "$"));
-  await page.waitForLoadState("networkidle");
-  await gulir(0);
-  await foto("24-bank-tersimpan");
 
   // Kirim ke operator: paket diisi sampai 20 soal dulu.
   php("video-tutorial/alat/isi-paket.php", idPaket);

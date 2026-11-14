@@ -3,8 +3,9 @@
 //
 //   node video-tutorial/alat/tangkap.mjs [bagian ...]
 //
-// Bagian: soal, nilai, pengawas. Tanpa argumen semuanya. Aplikasi harus
-// jalan di ALAMAT dengan data dari alat/data-video.php. Letak tombol ditulis
+// Bagian: soal, bank, nilai, pengawas. Tanpa argumen semuanya. Aplikasi harus
+// jalan di ALAMAT dengan data dari alat/data-video.php: bagian soal memakai
+// data kosong (data-video.php kosong), bagian lain data penuh. Letak tombol ditulis
 // ke alat/kotak.json, lalu alat/tulis-kotak.mjs menyusun src/kotak.ts.
 import { createRequire } from "node:module";
 import fs from "node:fs";
@@ -78,6 +79,7 @@ function php(...arg) {
 const alat = { ALAMAT, masuk, pembantu, LAYAR, php };
 const BAGIAN = {
   soal: (await import("./bagian-soal.mjs")).default,
+  bank: (await import("./bagian-bank.mjs")).default,
   nilai: (await import("./bagian-nilai.mjs")).default,
   pengawas: (await import("./bagian-pengawas.mjs")).default,
 };

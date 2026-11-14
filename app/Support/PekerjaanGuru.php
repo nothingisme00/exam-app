@@ -25,6 +25,7 @@ class PekerjaanGuru
             ...self::paketDikembalikan($guru, $tahun),
             ...self::esaiMenunggu($guru, $tahun),
             ...self::setoranSoal($guru, $tahun),
+            ...self::buatPaket($guru, $tahun),
         ];
     }
 
@@ -106,6 +107,43 @@ class PekerjaanGuru
                     'tombol' => 'Tulis soal',
                 ];
             })
+            ->values()
+            ->all();
+    }
+
+    // Guru yang belum punya paket untuk jenis ujian yang ketentuannya sudah
+    // ditetapkan operator. Tanpa ini guru yang baru pertama kali masuk melihat
+    // "Tidak ada yang perlu dikerjakan" padahal setorannya sudah dibuka,
+    // permintaan pemilik produk 14 November 2026. Syaratnya target soal yang
+    // terisi, sama dengan syarat membuat paket sejak 10 Oktober 2026.
+    //
+    // Begitu guru punya satu paket jenis itu tagihan ini hilang, walaupun ia
+    // mengajar dua mapel, karena siapa mengajar apa tidak lagi disimpan sejak
+    // 3 Oktober 2026. Sesudah itu tagihan setoran yang mengambil alih.
+    private static function buatPaket(Pengguna $guru, TahunAjaran $tahun): array
+    {
+        $sudah = PaketUjian::where('tahun_ajaran_id', $tahun->id)
+            ->where('dibuat_oleh', $guru->id)
+            ->distinct()
+            ->pluck('jenis_ujian')
+            ->all();
+        $sebutan = TampilanSekolah::sebutan($guru->sekolah);
+
+        return PeriodeSetoran::where('tahun_ajaran_id', $tahun->id)
+            ->whereIn('jenis_ujian', PaketUjian::JENIS_UJIAN)
+            ->whereNotNull('jumlah_soal_ditulis')
+            ->whereNotIn('jenis_ujian', $sudah)
+            ->orderBy('tenggat')
+            ->get()
+            ->map(fn (PeriodeSetoran $periode) => [
+                'jenis' => 'buat_paket',
+                'judul' => 'Paket soal '.($sebutan[$periode->jenis_ujian] ?? $periode->jenis_ujian).' belum dibuat',
+                'diminta' => $periode->jumlah_soal_ditulis,
+                'sisa_hari' => $periode->tenggat ? (int) now()->startOfDay()->diffInDays($periode->tenggat, false) : null,
+                'tenggat' => $periode->tenggat?->translatedFormat('j F Y'),
+                'alamat' => '/guru/paket/baru',
+                'tombol' => 'Buat paket',
+            ])
             ->values()
             ->all();
     }
