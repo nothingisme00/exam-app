@@ -288,6 +288,9 @@ async function hapus(satu) {
                     <Ikon nama="tambah" kelas="h-5 w-5" />
                     Tambah kelas
                 </button>
+                <!-- Impor membuat kelasnya sendiri, jadi sekolah baru tidak
+                     perlu membuat kelas dulu. -->
+                <Link href="/operator/siswa/impor" class="tombol tombol-sekunder">Impor dari Excel</Link>
             </template>
         </Kosong>
 

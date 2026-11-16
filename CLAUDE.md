@@ -5377,6 +5377,10 @@ Satu pintunya `ImporSiswa::kelasTujuan`, dipanggil sekali per baris di awal
    tujuan yang dikirim balik sebagai nama lengkap, jadi hasilnya sama.
 4. **Jenjang tanpa JURUSAN tetap kelas jenjang itu,** seperti sebelumnya.
 5. Layar periksa mengurutkan kelompok menurut jenjang lalu nama kelas.
+6. **Keadaan kosong Belum ada kelas di halaman Siswa punya tombol Impor dari
+   Excel,** di sebelah Tambah kelas. Dulu tombol impor hanya tampil sesudah
+   ada kelas, padahal impor yang membuat kelasnya, jadi operator sekolah baru
+   terpaksa membuat kelas palsu dulu.
 
 Dicoba dengan berkas sekolah 331 siswa terhadap kelas X DKV, X FARMASI A dan
 B, X LAYKES A dan B, X SPA, X TLM sementara di dalam transaksi yang dibatalkan:
