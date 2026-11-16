@@ -219,6 +219,7 @@ Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix(
     Route::post('siswa/impor', [ImporSiswaController::class, 'baca']);
     Route::post('siswa/impor/simpan', [ImporSiswaController::class, 'simpan']);
     Route::get('siswa/impor/template', [ImporSiswaController::class, 'template']);
+    Route::post('siswa/pindah', [SiswaController::class, 'pindah']);
     Route::put('siswa/{siswa}', [SiswaController::class, 'update']);
     Route::put('siswa/{siswa}/kata-sandi', [SiswaController::class, 'kataSandi']);
     Route::delete('siswa/{siswa}', [SiswaController::class, 'destroy']);

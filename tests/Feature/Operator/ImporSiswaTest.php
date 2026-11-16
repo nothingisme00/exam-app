@@ -48,7 +48,7 @@ class ImporSiswaTest extends TestCase
         $this->assertSame(1, $daftar->getHighestDataRow());
     }
 
-    public function test_template_hanya_lima_kolom_dan_bisa_diunduh_sebelum_ada_kelas(): void
+    public function test_template_enam_kolom_dan_bisa_diunduh_sebelum_ada_kelas(): void
     {
         $this->kelas->delete();
 
@@ -57,10 +57,11 @@ class ImporSiswaTest extends TestCase
 
         $this->assertNull($buku->getSheetByName('Daftar kelas'));
         // Polos sejak 12 November 2026: judul di baris 1, tanpa NO dan tanpa
-        // baris contoh, keterangan di lembar kedua.
-        $this->assertSame(['NISN', 'NAMA', 'KELAS', 'JURUSAN', 'AGAMA'], $kertas->rangeToArray('A1:E1')[0]);
-        $this->assertNull($kertas->getCell('F1')->getValue());
-        $this->assertSame("'Daftar agama'!\$A\$1:\$A\$6", $kertas->getCell('E2')->getDataValidation()->getFormula1());
+        // baris contoh, keterangan di lembar kedua. ROMBEL sejak 16 November
+        // 2026.
+        $this->assertSame(['NISN', 'NAMA', 'KELAS', 'JURUSAN', 'ROMBEL', 'AGAMA'], $kertas->rangeToArray('A1:F1')[0]);
+        $this->assertNull($kertas->getCell('G1')->getValue());
+        $this->assertSame("'Daftar agama'!\$A\$1:\$A\$6", $kertas->getCell('F2')->getDataValidation()->getFormula1());
         $this->assertNull($kertas->getCell('A2')->getValue());
         $this->assertSame('Cara mengisi', $buku->getSheet(1)->getTitle());
     }
@@ -322,7 +323,7 @@ class ImporSiswaTest extends TestCase
             'berkas' => [$this->berkas([['0051234567', 'Angel', 'X', 'FARMASI'], ['0051234568', 'Asyifa', 'X FARMASI B', 'FARMASI']])],
         ])->assertInertia(fn (AssertableInertia $halaman) => $halaman
             ->where('hasil.kesalahan', [
-                ['baris' => 2, 'pesan' => 'X FARMASI punya 2 kelas, tulis X FARMASI A atau X FARMASI B di kolom KELAS', 'berkas' => null],
+                ['baris' => 2, 'pesan' => 'X FARMASI punya 2 kelas, isi ROMBEL A atau B', 'berkas' => null],
             ])
             ->where('hasil.siswa.1.kelas_id', $b->id));
 
@@ -336,6 +337,43 @@ class ImporSiswaTest extends TestCase
         $this->simpan([['0051234567', 'Afra', 'X', '']])->assertSessionHas('berhasil');
 
         $this->assertSame(1, Kelas::where('nama', 'X')->sole()->siswa()->count());
+    }
+
+    // Kolom ROMBEL sejak 16 November 2026, keputusan pemilik produk: kelas
+    // paralel ditulis hurufnya saja, dan aplikasi menyusun nama kelasnya.
+    public function test_rombel_menyusun_nama_kelas_paralel(): void
+    {
+        $b = $this->buatKelas($this->operator->sekolah_id, 'X FARMASI B');
+
+        $this->simpan([
+            ['0051234567', 'Angel', 'X', 'FARMASI', '', 'A'],
+            ['0051234568', 'Asyifa', 'X', 'FARMASI', '', 'b'],
+            ['0051234569', 'Afra', 'X', 'DKV', '', ''],
+        ])->assertSessionHas('berhasil');
+
+        $this->assertSame(['Angel'], Kelas::where('nama', 'X FARMASI A')->sole()->siswa()->pluck('nama')->all());
+        $this->assertSame(['Asyifa'], $b->siswa()->pluck('nama')->all());
+        $this->assertSame(['Afra'], Kelas::where('nama', 'X DKV')->sole()->siswa()->pluck('nama')->all());
+    }
+
+    // Layar mengirim balik nama kelas yang sudah tersusun, jadi KELAS yang
+    // sudah berakhiran rombelnya tidak boleh ditambah lagi.
+    public function test_kelas_lengkap_dengan_rombel_yang_sama_tidak_ganda(): void
+    {
+        $this->simpan([['0051234567', 'Angel', 'X FARMASI A', 'FARMASI', '', 'A']])->assertSessionHas('berhasil');
+
+        $this->assertSame(1, Kelas::where('nama', 'X FARMASI A')->count());
+        $this->assertFalse(Kelas::where('nama', 'X FARMASI A A')->exists());
+    }
+
+    public function test_rombel_yang_bukan_huruf_atau_angka_jadi_kesalahan(): void
+    {
+        $this->actingAs($this->operator)->post('/operator/siswa/impor', [
+            'berkas' => [$this->berkas([['0051234567', 'Angel', 'X', 'FARMASI', '', 'A-1']])],
+        ])->assertInertia(fn (AssertableInertia $halaman) => $halaman
+            ->where('hasil.kesalahan', [
+                ['baris' => 2, 'pesan' => 'ROMBEL A-1 hanya boleh huruf atau angka, paling banyak 5', 'berkas' => null],
+            ]));
     }
 
     // Jurusan yang ditulis sekali untuk satu kelas tetap berlaku untuk baris
@@ -421,7 +459,7 @@ class ImporSiswaTest extends TestCase
         return $this->actingAs($this->operator)->post('/operator/siswa/impor/simpan', [
             'siswa' => array_map(fn ($isi, $urut) => [
                 'baris' => TemplatePolos::BARIS_MULAI + $urut,
-                'nisn' => $isi[0], 'nama' => $isi[1], 'kelas' => $isi[2], 'jurusan' => $isi[3], 'agama' => $isi[4] ?? '',
+                'nisn' => $isi[0], 'nama' => $isi[1], 'kelas' => $isi[2], 'jurusan' => $isi[3], 'agama' => $isi[4] ?? '', 'rombel' => $isi[5] ?? '',
             ], $baris, array_keys($baris)),
         ]);
     }
@@ -443,8 +481,10 @@ class ImporSiswaTest extends TestCase
         $kertas = $lembar->getActiveSheet();
 
         foreach ($baris as $urut => $isi) {
+            // Urutan isian NISN, NAMA, KELAS, JURUSAN, AGAMA, ROMBEL, sama
+            // dengan tes lama. Di lembarnya ROMBEL kolom 5 dan AGAMA kolom 6.
             foreach ($isi as $kolom => $nilai) {
-                $kertas->setCellValueExplicit([$kolom + 1, TemplatePolos::BARIS_MULAI + $urut], $nilai, DataType::TYPE_STRING);
+                $kertas->setCellValueExplicit([[1, 2, 3, 4, 6, 5][$kolom], TemplatePolos::BARIS_MULAI + $urut], $nilai, DataType::TYPE_STRING);
             }
         }
 

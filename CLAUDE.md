@@ -5507,3 +5507,38 @@ satu sesi ke rinciannya dan beberapa sesi ke daftar. Hal yang gampang rusak:
 Diperiksa lewat browse di 360 dan 1366 piksel di porta 8020 dengan paket 10
 yang dikunci sementara dan kelas uji, yang sudah dikembalikan dan dihapus lagi.
 Tesnya di `WaliKelasTest`, `ImporGuruTest`, dan `SesiUjianTest`.
+
+## Perubahan 16 November 2026: kelas paralel lewat ROMBEL dan pindah banyak siswa
+
+Pemilik produk bertanya bagaimana kelas paralel A dan B diatur terkait wali
+kelas. Tiap kelas paralel sudah kelas terpisah dengan wali sendiri. Yang
+ditambah atas pilihannya: kolom **ROMBEL** di template siswa, dan **pindah
+banyak siswa sekaligus** di halaman Siswa. Impor ulang yang memindah kelas
+siswa terdaftar ditawarkan dan tidak dipilih. PRD lampiran template siswa
+sudah diperbarui. Tidak ada migrasi.
+
+Hal yang gampang rusak:
+
+1. **Template siswa enam kolom,** `NISN | NAMA | KELAS | JURUSAN | ROMBEL |
+   AGAMA`, jadi daftar pilihan agama pindah ke kolom F. Berkas lama tanpa
+   ROMBEL tetap terbaca karena kolom dikenali lewat judulnya.
+2. **ROMBEL ditambahkan di ujung nama kelas dan dicocokkan persis** di
+   `ImporSiswa::kelasTujuan`, tanpa tebakan kelas mirip, dan kelas yang belum
+   ada dibuat. **KELAS yang sudah berakhiran rombel itu tidak ditambah lagi,**
+   karena layar periksa mengirim balik nama kelas yang sudah tersusun. Tanpa
+   penjaga ini simpan membuat `X FARMASI A A`.
+3. **ROMBEL kosong memakai aturan lama:** nama persis, satu satunya kelas
+   mirip, atau Perbaiki kalau mirip lebih dari satu. Pesannya sekarang
+   menyebut hurufnya, "X FARMASI punya 2 kelas, isi ROMBEL A atau B".
+4. **ROMBEL hanya huruf dan angka, paling banyak 5.**
+5. **Pindah kelas lewat `POST /operator/siswa/pindah`** (`SiswaController::pindah`),
+   di atas `siswa/{siswa}`. Kelas tujuan wajib kelas tahun ajaran aktif, dan
+   yang dilepas hanya keanggotaan kelas di tahun ajaran aktif, sama dengan
+   `update`. Jangan diganti `sync`. Nomor absen di kelas baru kosong.
+6. **Centang di halaman Siswa dikosongkan setiap kelas tampilan berganti,**
+   supaya tidak ada siswa kelas lain yang ikut terpindah tanpa terlihat.
+   Pilih semua hanya memilih siswa yang sedang tampil sesudah penyaring.
+
+Diperiksa lewat browse di 360 piksel di porta 8020 dengan dua kelas uji dan
+berkas ber-ROMBEL, yang sudah dihapus lagi. Tesnya di `ImporSiswaTest` dan
+`tests/Feature/Operator/PindahKelasTest.php`.

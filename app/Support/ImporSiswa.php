@@ -65,6 +65,7 @@ class ImporSiswa
                 'nama' => self::rapikan($ambil('NAMA')),
                 'kelas' => self::rapikan($ambil('KELAS')),
                 'jurusan' => self::rapikan($ambil('JURUSAN')),
+                'rombel' => self::rapikan($ambil('ROMBEL')),
                 'agama' => self::rapikan($ambil('AGAMA')),
             ];
 
@@ -99,7 +100,7 @@ class ImporSiswa
             ->keyBy('nomor_induk');
 
         $tujuan = array_map(fn ($satu) => self::kelasTujuan(
-            self::rapikan($satu['kelas'] ?? ''), self::rapikan($satu['jurusan'] ?? ''), $kelas,
+            self::rapikan($satu['kelas'] ?? ''), self::rapikan($satu['jurusan'] ?? ''), self::rapikan($satu['rombel'] ?? ''), $kelas,
         ), $daftar);
 
         // Jurusan menempel di tiap siswa sejak 13 November 2026, karena satu
@@ -221,14 +222,33 @@ class ImporSiswa
     // seperti X FARMASI A dan B, barisnya ditolak dan nama kelasnya tetap X,
     // supaya kiriman ulang dari layar juga tetap ditolak. Membagi rata hanya
     // menebak, padahal kelas tercetak di kartu ujian dan daftar hadir.
+    //
+    // ROMBEL sejak 16 November 2026: huruf atau nomor kelas paralel yang
+    // ditambahkan ke nama kelas dan dicocokkan persis, tanpa tebakan. KELAS
+    // yang sudah berakhiran rombel itu tidak ditambah lagi, karena layar
+    // mengirim balik nama kelas yang sudah tersusun.
+    //
     // Mengembalikan nama kelas tujuan dan pesan salahnya.
-    private static function kelasTujuan(string $namaKelas, string $jurusan, array $kelas): array
+    private static function kelasTujuan(string $namaKelas, string $jurusan, string $rombel, array $kelas): array
     {
-        if ($jurusan === '' || preg_match('/^(XIII|XII|XI|X|IX|VIII|VII|1[0-3]|[7-9])$/i', $namaKelas) !== 1) {
+        if ($rombel !== '' && preg_match('/^[\p{L}\p{N}]{1,5}$/u', $rombel) !== 1) {
+            return [$namaKelas, 'ROMBEL '.$rombel.' hanya boleh huruf atau angka, paling banyak 5'];
+        }
+
+        $jenjangSaja = preg_match('/^(XIII|XII|XI|X|IX|VIII|VII|1[0-3]|[7-9])$/i', $namaKelas) === 1;
+        $dasar = $jenjangSaja && $jurusan !== '' ? $namaKelas.' '.$jurusan : $namaKelas;
+
+        if ($rombel !== '') {
+            $nama = str_ends_with(self::kunciKelas($dasar), ' '.self::kunciKelas($rombel)) ? $dasar : $dasar.' '.$rombel;
+
+            return [$kelas[self::kunciKelas($nama)]['nama'] ?? $nama, null];
+        }
+
+        if ($dasar === $namaKelas) {
             return [$namaKelas, null];
         }
 
-        $calon = $namaKelas.' '.$jurusan;
+        $calon = $dasar;
         $kunci = self::kunciKelas($calon);
 
         if (isset($kelas[$kunci])) {
@@ -238,11 +258,14 @@ class ImporSiswa
         $pola = '/^'.preg_quote($kunci, '/').'[ -]?([a-z]|\d{1,2})$/u';
         $mirip = array_column(array_filter($kelas, fn ($satu) => preg_match($pola, self::kunciKelas($satu['nama'])) === 1), 'nama');
 
+        // Huruf rombel tiap kelas yang mirip, misalnya A dari X FARMASI A.
+        $huruf = array_map(fn ($nama) => ltrim(mb_substr($nama, mb_strlen($calon)), ' -'), $mirip);
+
         return match (count($mirip)) {
             0 => [$calon, null],
             1 => [$mirip[0], null],
-            default => [$namaKelas, $calon.' punya '.count($mirip).' kelas, tulis '
-                .implode(', ', array_slice($mirip, 0, -1)).' atau '.end($mirip).' di kolom KELAS'],
+            default => [$namaKelas, $calon.' punya '.count($mirip).' kelas, isi ROMBEL '
+                .implode(', ', array_slice($huruf, 0, -1)).' atau '.end($huruf)],
         };
     }
 

@@ -947,13 +947,15 @@ Tidak ada bagian kunci jawaban, pembahasan, maupun skor maksimal, karena esai di
 
 Satu berkas untuk seluruh sekolah.
 
-`NISN` · `NAMA` · `KELAS` · `JURUSAN` · `AGAMA`
+`NISN` · `NAMA` · `KELAS` · `JURUSAN` · `ROMBEL` · `AGAMA`
 
 Sejak 13 November 2026 JURUSAN dan AGAMA ditulis per siswa, karena satu kelas boleh berisi beberapa jurusan. AGAMA berupa daftar pilihan enam agama, dan ejaan lain yang lazim seperti Budha dirapikan sendiri. JURUSAN yang kosong mengikuti jurusan kelasnya, atau satu satunya jurusan yang ditulis untuk kelas itu di berkas. Siswa yang sudah terdaftar tetap dilewati, tetapi jurusan dan agamanya yang masih kosong diisi dari berkas, jadi sekolah cukup mengunggah ulang berkas lengkapnya.
 
 Sejak 3 Oktober 2026 hanya lima kolom, dan sejak 12 November 2026 empat karena NO dibuang, supaya TU atau operator Dapodik bisa mengisinya tanpa penjelasan. Kolom KELAS menawarkan daftar kelas tahun ajaran aktif sekolah itu, jadi templatenya dibuat ulang setiap diunduh. Daftarnya hanya saran. Kelas yang belum ada ikut dibuat saat impor, dan jenjangnya dibaca dari awal nama kelas, misalnya X TKJ 1, XI DKV 2, atau 7A. Kelas baru yang namanya tidak diawali jenjang ditolak di barisnya. Jurusan kelas baru hanya diisi kalau seluruh barisnya satu jurusan, dan untuk kelas lama hanya mengisi jurusan yang masih kosong. Kolom NISN berformat teks supaya nol di depan tidak hilang. NISN yang sudah terdaftar dilewati dan ditandai di layar periksa, sehingga berkas yang sama boleh diunggah ulang. Username dan kata sandi dibuat sistem.
 
-**KELAS boleh berisi jenjang saja** (keputusan pemilik produk 16 November 2026). Jenjang itu digabung dengan JURUSAN siswanya, jadi X dengan DKV masuk kelas X DKV, atau satu satunya kelas jurusan itu seperti X DKV 1. Kalau belum ada, kelasnya dibuat. Kalau jurusan itu punya beberapa kelas, misalnya X FARMASI A dan X FARMASI B, barisnya ditolak dan operator menulis kelas lengkapnya, karena kelas tercetak di kartu ujian dan daftar hadir dan dipakai menjadwalkan ruang. Membagi siswa rata menurut nama ditawarkan dan tidak dipilih. Jenjang tanpa JURUSAN tetap jadi kelas bernama jenjang itu.
+**KELAS boleh berisi jenjang saja** (keputusan pemilik produk 16 November 2026). Jenjang itu digabung dengan JURUSAN siswanya, jadi X dengan DKV masuk kelas X DKV, atau satu satunya kelas jurusan itu seperti X DKV 1. Kalau belum ada, kelasnya dibuat. Kalau jurusan itu punya beberapa kelas, misalnya X FARMASI A dan X FARMASI B, barisnya ditolak dan operator mengisi ROMBEL atau menulis kelas lengkapnya, karena kelas tercetak di kartu ujian dan daftar hadir dan dipakai menjadwalkan ruang. Membagi siswa rata menurut nama ditawarkan dan tidak dipilih. Jenjang tanpa JURUSAN tetap jadi kelas bernama jenjang itu.
+
+**Kolom ROMBEL untuk kelas paralel** (keputusan pemilik produk 16 November 2026). Isinya huruf atau nomor kelas paralel, misalnya A atau 2, dan boleh kosong. X, FARMASI, dan A menjadi kelas X FARMASI A, dicocokkan persis dan dibuat kalau belum ada. Siswa yang terlanjur masuk satu kelas dipecah lewat halaman Siswa: centang beberapa siswa lalu Pindah ke kelas, yang hanya mengganti kelas di tahun ajaran aktif. Tiap kelas paralel punya wali kelasnya sendiri.
 
 **Template guru**
 

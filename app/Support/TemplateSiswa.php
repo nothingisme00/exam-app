@@ -23,7 +23,8 @@ class TemplateSiswa
         $kertas = $lembar->getActiveSheet();
         $kertas->setTitle('Siswa');
 
-        TemplatePolos::kepala($kertas, ['NISN' => 16, 'NAMA' => 40, 'KELAS' => 18, 'JURUSAN' => 20, 'AGAMA' => 16]);
+        // ROMBEL sejak 16 November 2026, huruf atau nomor kelas paralel.
+        TemplatePolos::kepala($kertas, ['NISN' => 16, 'NAMA' => 40, 'KELAS' => 18, 'JURUSAN' => 20, 'ROMBEL' => 10, 'AGAMA' => 16]);
 
         // NISN diformat teks supaya nol di depannya tidak dibuang Excel.
         $kertas->getStyle('A2:A'.self::BATAS_BARIS)->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
@@ -33,7 +34,7 @@ class TemplateSiswa
             'Satu baris satu siswa, mulai baris 2. Semua kelas boleh dalam satu berkas.',
             'NISN, NAMA, dan KELAS wajib. JURUSAN dan AGAMA boleh kosong.',
             'KELAS boleh jenjang saja. X dengan JURUSAN DKV masuk kelas X DKV. Kelas yang belum ada dibuat otomatis.',
-            'Kalau jurusannya punya dua kelas, tulis KELAS lengkap, misalnya X FARMASI A.',
+            'ROMBEL boleh kosong. Isi A, B, atau 1, 2 kalau jurusannya punya beberapa kelas.',
             'Username dan kata sandi dibuat sistem.',
         ]);
 
@@ -44,7 +45,7 @@ class TemplateSiswa
             TemplatePolos::pilihan($lembar, $kertas, 'Daftar kelas', $namaKelas, 'C', self::BATAS_BARIS);
         }
 
-        TemplatePolos::pilihan($lembar, $kertas, 'Daftar agama', collect(SasaranMapel::AGAMA), 'E', self::BATAS_BARIS);
+        TemplatePolos::pilihan($lembar, $kertas, 'Daftar agama', collect(SasaranMapel::AGAMA), 'F', self::BATAS_BARIS);
 
         return $lembar;
     }

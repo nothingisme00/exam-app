@@ -80,6 +80,44 @@ function pindahKelas(id) {
     router.get('/operator/siswa', { kelas: id }, { preserveScroll: true, preserveState: true })
 }
 
+// Pindah banyak siswa sekaligus, keputusan pemilik produk 16 November 2026,
+// misalnya memecah X FARMASI yang terlanjur satu kelas ke X FARMASI A dan B.
+// Kelas tujuannya dibuat dulu lewat Tambah kelas.
+const dipilih = ref([])
+const tujuan = ref(null)
+
+watch(() => props.kelasTerpilih?.id, () => {
+    dipilih.value = []
+    tujuan.value = null
+})
+
+const semuaDipilih = computed(() => siswaTampil.value.length > 0
+    && siswaTampil.value.every((satu) => dipilih.value.includes(satu.id)))
+
+function alihPilih(id) {
+    dipilih.value = dipilih.value.includes(id) ? dipilih.value.filter((satu) => satu !== id) : [...dipilih.value, id]
+}
+
+function alihSemua() {
+    dipilih.value = semuaDipilih.value ? [] : siswaTampil.value.map((satu) => satu.id)
+}
+
+async function pindahkan() {
+    const kelas = props.kelas.find((satu) => satu.id === tujuan.value)
+
+    if (! kelas || ! await tanya('Pindahkan ' + dipilih.value.length + ' siswa ke ' + kelas.nama + '?', { tombol: 'Pindahkan' })) {
+        return
+    }
+
+    router.post('/operator/siswa/pindah', { siswa_id: dipilih.value, kelas_id: tujuan.value }, {
+        preserveScroll: true,
+        onSuccess: () => {
+            dipilih.value = []
+            tujuan.value = null
+        },
+    })
+}
+
 function tambah() {
     tutupKelas()
     sunting.value = null
@@ -488,10 +526,25 @@ async function hapus(satu) {
             </p>
 
             <ul v-else class="daftar mt-4">
-                <li v-if="siswaTampil.length !== siswa.length" class="px-4 py-2 text-sm text-slate-600">
-                    {{ siswaTampil.length }} dari {{ siswa.length }} siswa
+                <li class="flex items-center gap-3 px-4 py-1 text-sm text-slate-600">
+                    <label class="-ml-2 flex min-h-11 cursor-pointer items-center gap-3 px-2">
+                        <input type="checkbox" class="h-5 w-5" :checked="semuaDipilih" @change="alihSemua">
+                        Pilih semua
+                    </label>
+                    <span v-if="siswaTampil.length !== siswa.length" class="ml-auto">
+                        {{ siswaTampil.length }} dari {{ siswa.length }} siswa
+                    </span>
                 </li>
                 <li v-for="satu in siswaTampil" :key="satu.id" class="flex items-center gap-3 p-4">
+                    <label class="-m-2 flex size-11 shrink-0 cursor-pointer items-center justify-center">
+                        <input
+                            type="checkbox"
+                            class="h-5 w-5"
+                            :checked="dipilih.includes(satu.id)"
+                            :aria-label="'Pilih ' + satu.nama"
+                            @change="alihPilih(satu.id)"
+                        >
+                    </label>
                     <div class="flex min-w-0 grow items-start gap-3">
                         <span
                             class="mt-0.5 w-8 shrink-0 text-base font-semibold tabular-nums text-slate-600"
@@ -514,6 +567,22 @@ async function hapus(satu) {
                     </button>
                 </li>
             </ul>
+        </template>
+
+        <template v-if="dipilih.length" #kaki>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <p class="text-base text-slate-600">{{ dipilih.length }} siswa dipilih</p>
+                <select v-model="tujuan" class="isian w-auto min-w-44 grow sm:grow-0" aria-label="Pindah ke kelas">
+                    <option :value="null" disabled>Pindah ke kelas</option>
+                    <option v-for="satu in kelas.filter((k) => k.id !== kelasTerpilih?.id)" :key="satu.id" :value="satu.id">
+                        {{ satu.nama }}
+                    </option>
+                </select>
+                <div class="ml-auto flex gap-2">
+                    <button type="button" class="tombol tombol-sekunder" @click="dipilih = []">Batal</button>
+                    <button type="button" class="tombol tombol-utama" :disabled="! tujuan" @click="pindahkan">Pindahkan</button>
+                </div>
+            </div>
         </template>
     </Utama>
 </template>

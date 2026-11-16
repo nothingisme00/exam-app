@@ -117,6 +117,43 @@ class SiswaController extends Controller
         return back()->with('berhasil', 'Data siswa sudah diperbarui.');
     }
 
+    // Beberapa siswa pindah kelas sekaligus, keputusan pemilik produk 16
+    // November 2026, misalnya memecah X FARMASI yang terlanjur satu kelas ke
+    // X FARMASI A dan B. Aturannya sama dengan update: hanya kelas di tahun
+    // ajaran yang sama yang diganti.
+    public function pindah(Request $request): RedirectResponse
+    {
+        $tahun = TahunAjaran::aktif($request->user()->sekolah_id);
+        abort_if($tahun === null, 409, 'Belum ada tahun ajaran yang dipakai.');
+
+        $isian = $request->validate([
+            'kelas_id' => ['required', Rule::exists('kelas', 'id')->where('tahun_ajaran_id', $tahun->id)],
+            'siswa_id' => ['required', 'array', 'min:1', 'max:200'],
+            'siswa_id.*' => [
+                Rule::exists('pengguna', 'id')
+                    ->where('sekolah_id', $request->user()->sekolah_id)
+                    ->where('peran', Peran::Siswa->value),
+            ],
+        ], [
+            'kelas_id.required' => 'Pilih kelas tujuannya.',
+            'kelas_id.exists' => 'Kelas itu bukan kelas tahun ajaran ini.',
+            'siswa_id.required' => 'Centang dulu siswa yang mau dipindah.',
+        ], ['kelas_id' => 'kelas', 'siswa_id' => 'siswa', 'siswa_id.*' => 'siswa']);
+
+        $kelas = Kelas::findOrFail($isian['kelas_id']);
+
+        DB::transaction(function () use ($isian, $kelas, $tahun) {
+            DB::table('anggota_kelas')
+                ->whereIn('siswa_id', $isian['siswa_id'])
+                ->whereIn('kelas_id', Kelas::where('tahun_ajaran_id', $tahun->id)->select('id'))
+                ->delete();
+
+            $kelas->siswa()->attach(array_unique($isian['siswa_id']));
+        });
+
+        return back()->with('berhasil', count(array_unique($isian['siswa_id'])).' siswa dipindah ke '.$kelas->nama.'.');
+    }
+
     // Dipakai saat kartu hilang dan admin ingin kata sandi yang benar benar
     // baru. Kalau kartunya hanya rusak, cukup cetak ulang tanpa menyentuh ini.
     public function kataSandi(Request $request, Pengguna $siswa): RedirectResponse
