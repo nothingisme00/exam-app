@@ -9,6 +9,7 @@ use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
 use App\Support\BukaRuang;
 use App\Support\KeadaanPeserta;
+use App\Support\NomorSesi;
 use App\Support\NotifikasiPengawas;
 use App\Support\TampilanSekolah;
 use App\Support\TutupSesi;
@@ -60,12 +61,14 @@ class SesiController extends Controller
             : collect();
 
         $ringkasan = $semua->groupBy('sesi_id')->map(fn ($baris) => $baris->countBy('keadaan')->all());
+        $nomorSesi = NomorSesi::untuk($sesi);
 
         return Inertia::render('Pengawas/Beranda', [
             'sesi' => $sesi->map(fn (SesiUjian $satu) => [
                 'id' => $satu->id,
                 'nama' => $satu->nama,
                 'ruangan' => $satu->ruangan,
+                'nomor_sesi' => $nomorSesi[$satu->id],
                 'status' => $satu->status,
                 'waktu_habis' => TutupSesi::waktuHabis($satu),
                 'token' => $satu->token,
@@ -284,7 +287,7 @@ class SesiController extends Controller
             // Satu ruang boleh berisi beberapa paket, jadi mapelnya bisa lebih
             // dari satu.
             'mapel' => $semua->pluck('paket.mapel.nama')->unique()->sort()->join(', '),
-            'nomorSesi' => $this->nomorSesi($sesi),
+            'nomorSesi' => NomorSesi::untuk(collect([$sesi]))[$sesi->id],
             'peserta' => $peserta,
             'jumlah' => $peserta->count(),
             'hadir' => $hadir,
@@ -295,17 +298,6 @@ class SesiController extends Controller
             // lanjut ke lembar kedua.
             'tinggiBaris' => max(5, min(9, floor(self::RUANG_BARIS_MM / max(1, $peserta->count()) * 10) / 10)),
         ]);
-    }
-
-    // Semua ruang yang mulai pukul 07:30 jadi Sesi 1, yang mulai 10:00 jadi
-    // Sesi 2. Satu tahun ajaran hanya milik satu sekolah.
-    private function nomorSesi(SesiUjian $sesi): int
-    {
-        return SesiUjian::where('tahun_ajaran_id', $sesi->tahun_ajaran_id)
-            ->whereDate('jadwal_mulai', $sesi->jadwal_mulai)
-            ->where('jadwal_mulai', '<', $sesi->jadwal_mulai)
-            ->distinct()
-            ->count('jadwal_mulai') + 1;
     }
 
     public function tutup(Request $request, SesiUjian $sesi): RedirectResponse

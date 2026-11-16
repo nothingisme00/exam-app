@@ -133,8 +133,9 @@
             <tr>
                 <td class="label">Hari, tanggal</td>
                 <td>: {{ $sesi->jadwal_mulai->translatedFormat('l, j F Y') }}</td>
-                <td class="label-kanan">Sesi</td>
-                <td class="isi-kanan">: {{ $nomorSesi }}</td>
+                {{-- Ruang ulangan harian tidak bernomor sesi. --}}
+                <td class="label-kanan">{{ $nomorSesi ? 'Sesi' : '' }}</td>
+                <td class="isi-kanan">{{ $nomorSesi ? ': '.$nomorSesi : '' }}</td>
             </tr>
             <tr>
                 <td class="label">Pukul</td>

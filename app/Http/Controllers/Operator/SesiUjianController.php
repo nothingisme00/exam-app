@@ -10,6 +10,7 @@ use App\Models\Pengguna;
 use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
 use App\Models\TahunAjaran;
+use App\Support\NomorSesi;
 use App\Support\SasaranMapel;
 use App\Support\TampilanSekolah;
 use App\Support\TutupSesi;
@@ -54,10 +55,13 @@ class SesiUjianController extends Controller
             ->get(['peserta_ujian.sesi_id', 'mapel.nama'])
             ->groupBy('sesi_id');
 
+        $nomorSesi = NomorSesi::untuk($sesi);
+
         // Layar mengelompokkan menurut hari, jadi urutannya wajib jadwal_mulai.
         $daftar = $sesi->map(fn (SesiUjian $satu) => [
             'id' => $satu->id,
             'ruangan' => $satu->ruangan,
+            'nomor_sesi' => $nomorSesi[$satu->id],
             'pengawas' => $satu->pengawas?->nama,
             'hari' => $satu->jadwal_mulai->translatedFormat('l, j F Y'),
             'jam' => $satu->jadwal_mulai->format('H:i').' sampai '.$satu->jadwal_selesai->format('H:i'),

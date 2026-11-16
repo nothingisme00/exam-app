@@ -269,6 +269,8 @@ Bagian ini tentang UTS dan UAS. Ulangan harian dijadwalkan gurunya sendiri, satu
 
 Sesi ujian berarti **satu ruang pada satu waktu**, bukan satu kelas, karena ruang di sekolah ini diisi campuran dari beberapa kelas seperti pola UNBK.
 
+**Nomor sesi** adalah urutan jam mulai di hari yang sama (keputusan pemilik produk 16 November 2026): semua ruang yang mulai 07.30 Sesi 1, yang mulai 10.00 Sesi 2. Nomornya tampil di daftar Jadwal ujian, beranda Pengawasan, dan daftar hadir. Ruang ulangan harian tidak dihitung dan tidak bernomor. Sebutannya Sesi, bukan Gelombang. Dua tahap berikutnya sudah dipilih dan belum dikerjakan: siswa satu paket dibagi ke beberapa jam di ruang yang sama, dan satu ruang dijadwalkan beberapa mapel berurutan dalam sehari.
+
 Karena itu paket ujian menempel di baris peserta, bukan di baris sesi. Siswa DKV dan TKJ bisa duduk di ruang yang sama mengerjakan paket jurusan masing masing, dengan satu token untuk seluruh ruang. Begitu juga siswa Islam dan Kristen di jam ujian agama.
 
 Paket mapel jurusan dan mapel agama hanya menawarkan siswa yang cocok di layar Jadwalkan ujian, dan langkah Siapa yang ikut punya centang per kelas untuk melepas atau mencentang satu kelas sekaligus. Di rinci jadwal, Pilih semua dan Ambil rentang melewati siswa yang tidak cocok, tetapi siswa itu tetap bisa dicentang sendiri karena ujian susulan itu sah.

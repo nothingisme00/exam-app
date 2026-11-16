@@ -113,6 +113,7 @@ function simpan() {
                         <div class="min-w-0 grow">
                             <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                                 <p class="text-base font-semibold">
+                                    <template v-if="jadwal.nomor_sesi"><span class="whitespace-nowrap">Sesi {{ jadwal.nomor_sesi }}</span> · </template>
                                     <span class="whitespace-nowrap">{{ jadwal.jam }}</span>
                                     · {{ jadwal.ruangan }}
                                 </p>

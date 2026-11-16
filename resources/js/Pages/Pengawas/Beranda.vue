@@ -120,6 +120,7 @@ onUnmounted(() => hentikan?.())
                             <Lencana :warna="LENCANA[satu.waktu_habis ? 'waktu_habis' : satu.status].warna">{{ LENCANA[satu.waktu_habis ? 'waktu_habis' : satu.status].kata }}</Lencana>
                         </div>
                         <p class="mt-1 text-base text-slate-600">
+                            <template v-if="satu.nomor_sesi">Sesi {{ satu.nomor_sesi }} ·</template>
                             {{ satu.ruangan }} · {{ satu.mulai }} sampai {{ satu.selesai }} ·
                             {{ satu.jumlah_peserta }} peserta
                         </p>

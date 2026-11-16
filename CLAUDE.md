@@ -5387,3 +5387,28 @@ B, X LAYKES A dan B, X SPA, X TLM sementara di dalam transaksi yang dibatalkan:
 113 baris X FARMASI dan X LAYKES ditandai Perbaiki, sisanya terpilah, dan
 delapan kelas XI dan XII dibuat baru. Layar periksa belum dilihat lewat browse.
 Tesnya di `ImporSiswaTest`.
+
+## Perubahan 16 November 2026: nomor sesi di layar operator
+
+Pemilik produk minta "sistem gelombang" untuk jadwal ujian, memilih tiga bentuk
+dikerjakan bertahap, dan memilih sebutan **Sesi** di semua tempat, bukan
+Gelombang. Tahap 1 ini: ruang yang mulai pada jam yang sama di hari yang sama
+satu sesi, 07.30 Sesi 1 dan 10.00 Sesi 2, tampil di daftar Jadwal ujian dan
+beranda Pengawasan selain di daftar hadir. Tahap 2 (siswa satu paket dibagi ke
+beberapa jam di ruang yang sama) dan tahap 3 (satu ruang beberapa mapel
+berurutan dalam sehari) belum dikerjakan. PRD 7.4 sudah diperbarui. Tidak ada
+migrasi.
+
+Satu pintunya `App\Support\NomorSesi::untuk`, menggantikan
+`Pengawas\SesiController::nomorSesi`. Hal yang gampang rusak:
+
+1. **Yang dihitung selalu semua ruang sekolah hari itu,** lewat satu query,
+   bukan hanya ruang yang sedang ditampilkan. Guru yang hanya melihat ruang
+   10.00 miliknya tetap membaca Sesi 2.
+2. **Ruang ulangan harian tidak dihitung dan bernomor null,** lewat
+   `bukanUlangan`. Dulu ulangan jam 06.30 menggeser semua ruang UAS 07.30 jadi
+   Sesi 2 di daftar hadir. Daftar hadir ruang ulangan tidak menulis Sesi.
+3. **Nomornya dihitung, tidak disimpan.** Mengubah jam satu ruang bisa
+   menggeser nomor ruang lain di hari itu, dan itu disengaja.
+
+Tesnya di `tests/Feature/NomorSesiTest.php` dan `DaftarHadirTest`.
