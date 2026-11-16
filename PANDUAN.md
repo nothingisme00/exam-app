@@ -329,7 +329,7 @@ bisa dinaikkan dari panel (cek di layar), jangan memasukkan data siswa dulu.
 
 1. Sesudah nilai dirilis, buat dump database dan arsip gambar lalu unduh ke
    laptop. `cadangan.sh` tidak dipakai karena butuh rclone ke penyimpanan
-   penyedia lain. Perintahnya ada di PANDUAN-VPS.txt langkah 9.
+   penyedia lain. Perintahnya ada di `deploy/PANDUAN-VPS.txt` langkah 9.
 2. Minta operator menekan Unduh seluruh data sekolah di Pengaturan.
 3. Simpan `.env`, terutama `APP_KEY`, di pengelola kata sandi.
 4. Jangan bayar tagihan bulan kedua. Server berhenti sendiri, dan data

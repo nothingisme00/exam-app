@@ -61,3 +61,11 @@ INERTIA_DEVTOOLS_ENABLED=false
 # Isi dari php artisan ujian:buat-kunci-notifikasi.
 NOTIFIKASI_KUNCI_PUBLIK=
 NOTIFIKASI_KUNCI_RAHASIA=
+
+# Pembayaran langganan sekolah lewat Tripay. Kosong berarti tombol Bayar mati
+# dan langganan dicatat tangan oleh superadmin. Alamat wajib ikut diganti saat
+# kuncinya diisi, karena bawaan aplikasi adalah mode uji (api-sandbox).
+TRIPAY_ALAMAT=https://tripay.co.id/api
+TRIPAY_API_KEY=
+TRIPAY_PRIVATE_KEY=
+TRIPAY_KODE_MERCHANT=

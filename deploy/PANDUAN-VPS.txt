@@ -1,0 +1,544 @@
+============================================================================
+ PANDUAN MEMASANG APLIKASI UJIAN DI VPS DOMAINESIA
+ Cloud VPS Lite 4GB, Jakarta, sewa 1 bulan
+============================================================================
+
+Dibuat 16 November 2026. Harga dan nama menu bisa berubah. Tulisan
+"(cek di layar)" artinya belum dilihat langsung, jadi nama menunya bisa
+sedikit beda.
+
+Isi panduan:
+
+  0. Yang disiapkan dulu
+  1. Beli domain
+  2. Pesan VPS
+  3. Arahkan domain ke VPS
+  4. Siapkan kunci masuk dari laptop
+  5. Siapkan server (satu perintah)
+  6. Pasang aplikasi
+  7. Uji beban sebelum data siswa masuk
+  8. Mulai dipakai
+  9. Selesai sebulan
+ 10. Kalau ada yang macet
+
+
+----------------------------------------------------------------------------
+ CARA MEMBACA PANDUAN INI
+----------------------------------------------------------------------------
+
+  - Kotak [ ] adalah pekerjaan yang harus Anda centang sendiri.
+  - Tulisan KETIK: diikuti baris menjorok adalah perintah. Salin persis,
+    jangan diubah, kecuali kata HURUF BESAR yang harus Anda ganti.
+  - Ada dua tempat mengetik: PowerShell di laptop, dan server (setelah
+    masuk lewat ssh). Di atas tiap perintah tertulis diketik di mana.
+    Kalau di awal baris tertulis root@, pengelola@, atau ujian@, Anda
+    sedang di server.
+  - Jangan lanjut ke langkah berikutnya kalau langkah ini belum berhasil.
+
+
+----------------------------------------------------------------------------
+ 0. YANG DISIAPKAN DULU
+----------------------------------------------------------------------------
+
+  [ ] Akun Domainesia (daftar di domainesia.com).
+  [ ] Cara bayar: transfer bank, QRIS, atau kartu.
+  [ ] Laptop Windows. Buka PowerShell lewat menu Start.
+  [ ] Pengelola kata sandi (Bitwarden, 1Password, atau buku catatan aman)
+      untuk menyimpan semua kata sandi di bawah.
+  [ ] Proyek ini sudah ada di GitHub sebagai repositori PRIBADI.
+  [ ] Alamat surel aktif, dipakai Let's Encrypt untuk pemberitahuan HTTPS.
+
+Perkiraan biaya sebulan:
+
+  VPS Lite 4GB promo 10% ........ Rp243.000
+  PPN 11% ....................... sekitar Rp26.700
+  Domain ........................ lihat harga saat membeli
+  ------------------------------------------------------------
+  VPS, total sekitar ............ Rp269.700 dengan promo
+                                  Rp299.700 kalau promo tidak terpasang
+
+Totalnya dibaca di layar keranjang sebelum membayar. Kalau yang tampil
+Rp299.700, promonya belum terpasang (kolom kode promo di layar pesan).
+
+Perpanjangan bulan kedua Rp270.000. Kalau hanya butuh sebulan, JANGAN
+bayar tagihan bulan kedua.
+
+Spesifikasinya: 3 core CPU, 4 GB RAM, 60 GB NVMe, IP khusus, snapshot
+otomatis gratis. Cukup untuk satu sekolah di bawah 500 siswa.
+
+
+----------------------------------------------------------------------------
+ 1. BELI DOMAIN
+----------------------------------------------------------------------------
+
+Domain adalah alamat yang diketik siswa, misalnya ujian.sekolahku.com.
+Dibeli di Domainesia juga supaya satu akun dan satu panel dengan VPS.
+
+  [ ] Buka domainesia.com, menu Domain.
+  [ ] Cari nama yang diinginkan, misalnya sekolahku.
+  [ ] Pilih ekstensi yang paling murah. .com atau .my.id sama sama cukup.
+  [ ] Beli dan bayar.
+  [ ] Tulis alamat akhirnya dengan awalan "ujian." di atas kertas.
+
+      Contoh:  ujian.sekolahku.com
+
+Alamat inilah yang di bawah ditulis sebagai DOMAIN-ANDA.
+
+
+----------------------------------------------------------------------------
+ 2. PESAN VPS
+----------------------------------------------------------------------------
+
+  [ ] Buka domainesia.com/vps.
+  [ ] Pilih paket "Cloud VPS Lite 4GB", klik Beli.
+  [ ] Isi formulir dari atas ke bawah:
+
+      +--------------------+-------------------------------------------------+
+      | Kotak              | Isi                                             |
+      +--------------------+-------------------------------------------------+
+      | Lokasi Server      | Jakarta, ID                                     |
+      | Siklus             | 1 Bulan                                         |
+      | Aplikasi dan OS    | Buka tab "Sistem Operasi", pilih Ubuntu 24.04.  |
+      |                    | JANGAN pilih aplikasi atau panel (cPanel dll).  |
+      | Snapshot Otomatis  | Biarkan menyala, gratis                         |
+      | Hostname           | DOMAIN-ANDA, misalnya ujian.sekolahku.com       |
+      | Password           | Kata sandi root, lihat aturan di bawah          |
+      +--------------------+-------------------------------------------------+
+
+  Aturan Password: 8 sampai 20 huruf, ada huruf kapital, ada angka, ada
+  simbol. Simbol $ / dan \ tidak boleh. Simpan di pengelola kata sandi.
+
+  [ ] Masuk atau daftar. Periksa Ringkasan di sisi kanan: total sekitar
+      Rp269.700 kalau promo terpasang, Rp299.700 kalau belum. Lalu bayar.
+  [ ] Tunggu beberapa menit sampai VPS jadi.
+  [ ] Buka daftar layanan Cloud VPS di akun Domainesia (cek di layar).
+  [ ] Catat ALAMAT IP VPS, misalnya 103.12.34.56.
+  [ ] Matikan perpanjangan otomatis kalau ada tombolnya (cek di layar).
+      Kalau tidak ada, cukup jangan bayar tagihan bulan kedua.
+
+
+----------------------------------------------------------------------------
+ 3. ARAHKAN DOMAIN KE VPS
+----------------------------------------------------------------------------
+
+Supaya alamat ujian.sekolahku.com sampai ke VPS, bukan ke tempat lain.
+
+  [ ] Di akun Domainesia buka domain Anda, menu Kelola DNS (cek di layar).
+  [ ] Tambah satu rekaman baru:
+
+        Tipe .......... A
+        Nama .......... ujian
+        Tujuan ........ ALAMAT IP VPS dari langkah 2
+
+  [ ] Hapus rekaman A atau AAAA lain yang bernama "ujian", kalau ada.
+  [ ] Tunggu 5 sampai 30 menit.
+  [ ] Periksa dari PowerShell di laptop.
+
+KETIK:
+
+    nslookup DOMAIN-ANDA
+
+  Hasilnya harus menampilkan ALAMAT IP VPS Anda.
+  Kalau berbeda atau tidak ketemu, tunggu 10 menit lalu ulangi.
+
+  JANGAN lanjut ke langkah 4 sebelum alamatnya sama. Kalau lanjut, langkah
+  HTTPS di langkah 5 akan gagal.
+
+
+----------------------------------------------------------------------------
+ 4. SIAPKAN KUNCI MASUK DARI LAPTOP
+----------------------------------------------------------------------------
+
+Server nanti hanya menerima masuk lewat kunci, bukan kata sandi. Kunci ini
+seperti kartu akses yang hanya ada di laptop Anda. Tanpa langkah ini Anda
+terkunci di luar server sendiri.
+
+Semua perintah di PowerShell laptop.
+
+  4a. Buat kunci. Cukup sekali. Kalau sudah pernah membuat dan punya
+      berkas id_ed25519 di folder .ssh, lewati ke 4b.
+
+KETIK:
+
+    ssh-keygen -t ed25519
+
+      Tekan Enter tiga kali (jangan isi apa apa).
+
+  4b. Salin kuncinya ke server. Ganti ALAMAT_IP dengan IP VPS.
+
+KETIK:
+
+    type $env:USERPROFILE\.ssh\id_ed25519.pub | ssh root@ALAMAT_IP "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"
+
+      Kalau muncul pertanyaan "Are you sure ... (yes/no)", ketik: yes
+      Diminta password, ketik Password dari langkah 2.
+
+  4c. Uji. Harus langsung masuk TANPA diminta kata sandi.
+
+KETIK:
+
+    ssh root@ALAMAT_IP
+
+      Berhasil kalau muncul tulisan seperti root@... di awal baris.
+      Lalu ketik:  exit
+
+  [ ] Langsung masuk tanpa kata sandi. Kalau masih diminta kata sandi,
+      ulangi 4b dan jangan lanjut.
+
+
+----------------------------------------------------------------------------
+ 5. SIAPKAN SERVER (SATU PERINTAH)
+----------------------------------------------------------------------------
+
+Skrip ini memasang PHP, PostgreSQL, Nginx, HTTPS, firewall, dan membuat
+pengguna. Berjalan sekitar 5 sampai 10 menit. Jangan tutup jendela.
+
+  5a. Di PowerShell laptop, masuk ke folder proyek lalu salin folder
+      deploy ke server. Ganti ALAMAT_IP.
+
+KETIK:
+
+    cd "d:\Dokumen\Abang Punya\Kerjaa!!\05 - Kerja GIM\Exam App Project"
+    scp -r deploy root@ALAMAT_IP:/root/
+
+  5b. Masuk ke server.
+
+KETIK:
+
+    ssh root@ALAMAT_IP
+
+  5c. Di server, jalankan skrip. Ganti DOMAIN-ANDA dan SUREL-ANDA.
+
+KETIK:
+
+    bash /root/deploy/siapkan-server.sh DOMAIN-ANDA SUREL-ANDA
+
+      Contoh:
+      bash /root/deploy/siapkan-server.sh ujian.sekolahku.com guru@gmail.com
+
+  Di tengah jalan skrip meminta Anda MEMBUAT kata sandi untuk pengguna
+  "pengelola". Ketik kata sandi baru, ketik lagi untuk konfirmasi, lalu
+  simpan di pengelola kata sandi. Kata sandi ini dipakai untuk "sudo", bukan
+  untuk masuk.
+
+  Skrip selesai kalau muncul tulisan "Server siap". Di bawahnya tercetak
+  satu baris panjang diawali ssh-ed25519. Itu KUNCI UNTUK GITHUB.
+
+  [ ] Salin baris ssh-ed25519 itu persis.
+  [ ] Buka GitHub, repositori proyek, Settings, Deploy keys, Add deploy key.
+  [ ] Beri judul "server ujian", tempel kuncinya, JANGAN centang
+      "Allow write access", lalu Add key.
+  [ ] Ketik exit untuk keluar dari server.
+
+PENTING: mulai sekarang root TIDAK BISA masuk lagi. Masuk memakai pengguna
+"pengelola".
+
+
+----------------------------------------------------------------------------
+ 6. PASANG APLIKASI
+----------------------------------------------------------------------------
+
+  6a. Masuk sebagai pengelola, lalu pindah ke pengguna "ujian".
+      Ganti DOMAIN-ANDA. Dari PowerShell laptop:
+
+KETIK:
+
+    ssh pengelola@DOMAIN-ANDA
+
+      Lalu di server:
+
+    sudo -iu ujian
+
+      Diminta kata sandi: isi kata sandi pengelola.
+
+  6b. Ambil kode dari GitHub. Ganti AKUN dan REPO dengan milik Anda.
+
+KETIK:
+
+    git clone git@github.com:AKUN/REPO.git /var/www/ujian
+    cd /var/www/ujian
+
+      Kalau muncul "Are you sure ... (yes/no)", ketik: yes
+
+  6c. Buat berkas .env dan isi.
+
+KETIK:
+
+    cp deploy/env-produksi.contoh .env
+    cat ~/sandi-database.txt
+    nano .env
+
+      Perintah cat mencetak kata sandi database. Salin dulu.
+      Di dalam nano, ubah dua baris saja (pakai tombol panah):
+
+        APP_URL=https://DOMAIN-ANDA
+        DB_PASSWORD=isi dengan kata sandi database tadi
+
+      Simpan:  tekan Ctrl+O, lalu Enter, lalu Ctrl+X.
+
+      JANGAN ubah APP_ENV, APP_DEBUG, dan SESSION_SECURE_COOKIE. Skrip
+      pemasangan menolak jalan kalau ketiganya diubah.
+
+  6d. Pasang pustaka, buat kunci aplikasi, lalu pasang.
+
+KETIK:
+
+    composer install --no-dev --optimize-autoloader
+    php artisan key:generate
+    bash deploy/pasang.sh
+
+      pasang.sh butuh beberapa menit (membangun tampilan dan membuat
+      tabel). Berhasil kalau berakhir dengan tulisan "Terpasang: ...".
+
+  6e. Salin APP_KEY SEKARANG ke pengelola kata sandi.
+
+KETIK:
+
+    grep APP_KEY .env
+
+      Salin baris yang muncul. Ini kunci yang mengunci kata sandi kartu
+      siswa. Kalau hilang, kartu siswa tidak bisa dibaca lagi dan tidak
+      ada cara memulihkannya.
+
+  6f. Buat akun superadmin (pemilik sistem).
+
+KETIK:
+
+    php artisan ujian:buat-superadmin
+
+      Ikuti pertanyaannya. Username 4 sampai 12 huruf. Kata sandi 8 sampai
+      20 huruf. Simpan di pengelola kata sandi.
+
+  6g. Buat kunci notifikasi HP pengawas.
+
+KETIK:
+
+    php artisan ujian:buat-kunci-notifikasi
+
+      Dua baris keluar: NOTIFIKASI_KUNCI_PUBLIK dan NOTIFIKASI_KUNCI_RAHASIA.
+      Salin keduanya, lalu:
+
+    nano .env
+
+      Tempel di dua baris yang namanya sama di dekat bagian paling bawah,
+      simpan (Ctrl+O, Enter, Ctrl+X), lalu:
+
+    php artisan config:cache
+
+      Jangan diganti lagi sesudah sekolah memakainya, karena semua HP
+      pengawas berhenti menerima notifikasi.
+
+  6h. Buka https://DOMAIN-ANDA di browser. Halaman masuk harus tampil dengan
+      gembok hijau.
+
+  [ ] Masuk sebagai superadmin. Pertama kali, layar meminta memindai kode QR
+      dengan aplikasi Google Authenticator di HP. Pindai, lalu simpan
+      DELAPAN KODE CADANGAN yang diberikan di pengelola kata sandi.
+
+  [ ] Periksa https://DOMAIN-ANDA/up. Harus menampilkan tulisan: OK
+
+
+----------------------------------------------------------------------------
+ 7. UJI BEBAN SEBELUM DATA SISWA MASUK
+----------------------------------------------------------------------------
+
+Tujuannya memastikan server sanggup menerima 500 siswa bersamaan, diukur
+dan bukan ditebak. Lakukan SEBELUM membuat sekolah sungguhan. Seluruh isi
+database akan dikosongkan di akhir uji.
+
+  7a. Di server, sebagai pengguna ujian, di folder /var/www/ujian:
+
+KETIK:
+
+    php artisan db:seed --class=UjiBebanSeeder --force
+
+      Membuat 5 sekolah contoh berisi 500 siswa dan satu paket 40 soal.
+      Menolak jalan kalau sudah ada sekolah.
+
+  7b. Di PowerShell laptop, ambil daftar akun ujinya. Ganti DOMAIN-ANDA.
+
+KETIK:
+
+    cd "d:\Dokumen\Abang Punya\Kerjaa!!\05 - Kerja GIM\Exam App Project"
+    scp pengelola@DOMAIN-ANDA:/var/www/ujian/storage/app/private/uji-beban.json tests/beban/
+
+      Kalau ditolak (permission denied), ketik di server sebagai pengelola:
+      sudo cp /var/www/ujian/storage/app/private/uji-beban.json /tmp/
+      sudo chmod 644 /tmp/uji-beban.json
+      lalu ambil dari /tmp/uji-beban.json.
+
+  7c. Pasang k6 sekali, lalu jalankan.
+
+KETIK:
+
+    winget install k6
+
+    $env:ALAMAT = "https://DOMAIN-ANDA"; k6 run tests/beban/ujian.js
+
+      Di server, buka jendela lain dan ketik: htop
+      untuk melihat pemakaian CPU selama uji (keluar dengan tombol q).
+
+  LULUS kalau semuanya benar:
+    - http_req_duration p95 di bawah 500 milidetik
+    - tidak ada balasan 5xx
+    - CPU server di bawah 70 persen
+
+  7d. Kalau lulus, kosongkan database. Di server, sebagai pengguna ujian:
+
+KETIK:
+
+    cd /var/www/ujian
+    php artisan migrate:fresh --drop-types --force
+    php artisan ujian:buat-superadmin
+
+      Superadmin dibuat lagi karena ikut terhapus. Kode QR Google
+      Authenticator juga diulang saat masuk berikutnya.
+
+  Kalau TIDAK lulus:
+    - Jangan masukkan data siswa dulu.
+    - Domainesia punya paket yang lebih besar dan bisa dinaikkan dari panel
+      (cek di layar).
+    - Kalau yang lambat database, ubah SESSION_DRIVER dan CACHE_STORE di
+      .env menjadi file, lalu: php artisan config:cache dan ulangi uji.
+
+  [ ] Uji lulus dan database sudah dikosongkan.
+
+
+----------------------------------------------------------------------------
+ 8. MULAI DIPAKAI
+----------------------------------------------------------------------------
+
+  [ ] Masuk sebagai superadmin di https://DOMAIN-ANDA.
+  [ ] Buat sekolah beserta operator pertamanya. Superadmin bertugas membuat
+      sekolah dan operator, bukan mengurus soal atau nilai.
+  [ ] Berikan operator username dan kata sandinya.
+  [ ] Operator mengisi data induk: tahun ajaran, mata pelajaran, akun guru,
+      dan data siswa lewat Excel.
+  [ ] Pasang pemantau gratis (uptimerobot.com) ke https://DOMAIN-ANDA/up
+      dengan pemberitahuan ke HP Anda. Supaya Anda tahu kalau server mati
+      sebelum siswa yang tahu.
+
+Selama pekan ujian JANGAN memasang kode baru. Skrip pemasangan menolak
+jalan selama ada ruang ujian berjalan.
+
+Untuk memasang pembaruan kode di hari biasa:
+
+KETIK (di server, sebagai pengelola):
+
+    sudo -iu ujian
+    cd /var/www/ujian && bash deploy/pasang.sh
+
+
+----------------------------------------------------------------------------
+ 9. SELESAI SEBULAN
+----------------------------------------------------------------------------
+
+Lakukan SEBELUM layanan berhenti. Server yang sudah berhenti tidak bisa
+dibaca lagi.
+
+  9a. Pastikan nilai sudah dirilis dan semua ruang sudah ditutup.
+
+  9b. Minta operator menekan "Unduh seluruh data sekolah" di menu Pengaturan.
+      Hasilnya berkas Excel berisi siswa, guru, soal, dan nilai. Kata sandi
+      tidak ikut di dalamnya.
+
+  9c. Buat cadangan database. Di server, sebagai pengelola, ketik:
+
+KETIK:
+
+    sudo -u ujian pg_dump -Fc -d ujian -f /tmp/ujian.dump
+    sudo -u ujian tar -czf /tmp/gambar.tgz -C /var/www/ujian/storage/app/public .
+    sudo chmod 644 /tmp/ujian.dump /tmp/gambar.tgz
+
+  9d. Di PowerShell laptop, unduh keduanya. Ganti DOMAIN-ANDA.
+
+KETIK:
+
+    scp pengelola@DOMAIN-ANDA:/tmp/ujian.dump .
+    scp pengelola@DOMAIN-ANDA:/tmp/gambar.tgz .
+
+  9e. Hapus dari server supaya tidak tertinggal.
+
+KETIK (di server, sebagai pengelola):
+
+    sudo rm /tmp/ujian.dump /tmp/gambar.tgz
+
+  9f. Simpan ujian.dump, gambar.tgz, dan berkas Excel tadi di tempat aman.
+      Simpan juga APP_KEY dari langkah 6e. Tanpa APP_KEY, kata sandi kartu
+      siswa di cadangan tidak bisa dibaca.
+
+  9g. Jangan bayar tagihan bulan kedua di Domainesia, lalu matikan
+      perpanjangan otomatis kalau ada (cek di layar).
+
+  Catatan: skrip cadangan.sh yang jalan otomatis tiap pukul 01.00 butuh
+  penyimpanan di penyedia lain (rclone) yang tidak disiapkan di panduan
+  sebulan ini. Kegagalannya hanya tertulis di ~/cadangan.log dan tidak
+  mengganggu aplikasi, jadi abaikan. Gantinya adalah langkah 9c sampai 9f
+  dan snapshot otomatis Domainesia. Kalau server akan dipakai lebih lama,
+  siapkan rclone dengan mengikuti PANDUAN.md bagian Memasang di server.
+
+
+----------------------------------------------------------------------------
+ 10. KALAU ADA YANG MACET
+----------------------------------------------------------------------------
+
+  "nslookup" tidak menampilkan IP VPS
+      DNS belum menyebar. Tunggu 10 sampai 30 menit. Periksa rekaman A di
+      Kelola DNS: nama "ujian", tujuan IP VPS, tanpa rekaman lain bernama
+      sama.
+
+  Langkah 4c tetap meminta kata sandi
+      Kunci belum tersalin. Ulangi perintah 4b. Pastikan ALAMAT_IP benar.
+
+  Skrip siapkan-server.sh berhenti dengan tulisan "Belum ada kunci SSH"
+      Langkah 4b belum berhasil. Ulangi langkah 4.
+
+  Skrip berhenti di tulisan certbot atau HTTPS
+      Domain belum mengarah ke VPS. Ulangi langkah 3, lalu jalankan skrip
+      lagi. Aman diulang.
+
+  "Permission denied (publickey)" saat ssh pengelola@...
+      Anda memakai root padahal root sudah dimatikan. Pakai pengelola.
+
+  "git clone" gagal dengan "Permission denied"
+      Kunci GitHub belum ditempel di Deploy keys, atau repositorinya salah
+      tulis. Ulangi langkah 5, bagian kunci GitHub.
+
+  pasang.sh menolak jalan
+      Baca pesannya, biasanya salah satu dari: APP_ENV bukan production,
+      APP_DEBUG tidak false, SESSION_SECURE_COOKIE tidak true, atau ada ruang
+      ujian yang sedang berjalan. Perbaiki .env, atau tunggu ruang selesai.
+
+  Layar putih saat membuka alamat ujian
+      Di server: php artisan config:cache lalu periksa
+      /var/www/ujian/storage/logs. Pastikan pasang.sh berakhir dengan
+      "Terpasang".
+
+  Lupa kata sandi superadmin dan kode cadangan juga hilang
+      Di server, sebagai pengguna ujian:
+      php artisan ujian:matikan-dua-langkah USERNAME
+      Lalu masuk lagi dan pindai QR yang baru.
+
+  Perintah apapun yang tidak dikenali di server
+      Pastikan Anda sedang di pengguna yang benar. Kata di awal baris
+      menunjukkan pengguna: pengelola atau ujian.
+
+
+============================================================================
+ RINGKASAN SATU HALAMAN
+============================================================================
+
+  1. Beli domain di Domainesia, alamatnya ujian.NAMA.com
+  2. Pesan Cloud VPS Lite 4GB, Jakarta, 1 Bulan, Ubuntu 24.04
+  3. Rekaman A "ujian" ke IP VPS, cek dengan nslookup
+  4. ssh-keygen, salin kunci ke server, uji masuk tanpa kata sandi
+  5. scp folder deploy, jalankan siapkan-server.sh, tempel kunci ke GitHub
+  6. git clone, isi .env, composer install, key:generate, pasang.sh,
+     buat-superadmin, buat-kunci-notifikasi, simpan APP_KEY
+  7. Uji beban k6, lulus, kosongkan database
+  8. Buat sekolah dan operator
+  9. Sebulan selesai: unduh data, pg_dump, simpan APP_KEY, jangan bayar
+     tagihan bulan kedua
+
+Berkas lengkap dan alasan tiap keputusan: PANDUAN.md bagian Menyewa VPS
+Domainesia dan Memasang di server, serta PRD.md bagian 5.2.

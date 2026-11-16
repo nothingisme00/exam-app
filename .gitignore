@@ -27,3 +27,4 @@ Homestead.yaml
 Thumbs.db
 .gstack/
 /tests/beban/uji-beban.json
+/.claude/tdd-guard/data/test.json

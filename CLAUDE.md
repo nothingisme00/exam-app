@@ -5333,3 +5333,22 @@ Hal yang gampang rusak:
    dipanggil lagi, misalnya lewat Perbaiki kunci.
 
 PRD 7.7 sudah diperbarui. Tidak ada migrasi. Tesnya di `PenilaianTest`.
+
+## Perubahan 16 November 2026: repo hanya berisi aplikasi
+
+Atas permintaan pemilik produk sebelum dipasang di server. Yang keluar dari
+repo dan alasannya:
+
+1. **Video tutorial** pindah ke `05 - Kerja GIM\11_Tutorial_Aplikasi_CBT\video-tutorial`
+   dengan repo git lokal sendiri tanpa remote. Dulu ikut terpasang di server
+   lewat `git pull` walaupun tidak dipakai aplikasi. Riwayatnya sampai
+   `eb5eb49` tetap di repo ini.
+2. **Proposal** ke `05 - Kerja GIM\Proposal`, karena berisi harga untuk sekolah.
+3. **Dihapus:** dua gambar rancangan lama, `contoh-data` yang bentuknya sudah
+   beda dengan template sekarang, dan `AGENTS.md` yang sudah ketinggalan dari
+   berkas ini. `.claude/tdd-guard/data/test.json` berhenti dilacak.
+
+`PANDUAN-VPS.txt` dan `CATATAN INFRASTRUKTUR.txt` sekarang di `deploy/`.
+`deploy/env-produksi.contoh` memuat blok `TRIPAY_*` dengan alamat sungguhan,
+karena bawaan `config/services.php` adalah mode uji dan kunci yang diisi tanpa
+alamatnya diam diam membayar ke sandbox.
