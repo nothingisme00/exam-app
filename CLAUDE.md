@@ -1400,8 +1400,9 @@ tulis dan mengirimnya ke teman di rumah yang punya kartu sendiri. PRD 7.1
 dan 7.4 sudah diperbarui.
 
 **Token terbit sesudah daftar hadir.** Papan pantau sesi yang belum dibuka
-menampilkan daftar nama yang semuanya tercentang. Pengawas menghapus centang
-yang tidak ada di ruangan, lalu `Pengawas\SesiController::buka` menerima
+menampilkan daftar nama yang mulai kosong sejak 16 November 2026, lihat bagian
+akhir berkas. Pengawas mencentang siswa yang ada di ruangan, lalu
+`Pengawas\SesiController::buka` menerima
 `tidak_hadir` dan mengisi `peserta_ujian.hadir` bersama terbitnya token.
 Untuk pengawas, tombol Buka sesi di beranda pengawasan sengaja hanya tautan
 ke papan pantau, supaya tidak ada jalan membuka sesi tanpa melihat daftar itu.
@@ -5193,6 +5194,10 @@ dibungkus `mx-auto max-w-2xl`, karena isi celah `kaki` mengikuti lebar halaman
 `max-w-7xl` dan tombolnya terlempar jauh ke kiri dari daftar hadir di layar
 lebar. Tidak ada perubahan server.
 
+**Sejak 16 November 2026 daftar hadir mulai kosong,** atas permintaan pemilik
+produk supaya pengawas benar benar melihat tiap siswa, lihat bagian di akhir
+berkas.
+
 ## Perubahan 13 November 2026: alamat gambar tanpa nama domain
 
 Logo sekolah tampil rusak di beta. Penyebabnya `url` cakram `public` di
@@ -5570,3 +5575,33 @@ Hal yang gampang rusak:
 
 Diperiksa lewat browse di 360 piksel dengan sekolah uji sementara yang sudah
 dihapus lagi. Tesnya di `tests/Feature/Operator/HapusDataImporTest.php`.
+
+## Perubahan 16 November 2026: daftar hadir mulai kosong
+
+Pemilik produk minta daftar hadir di papan pantau sebelum Buka sesi tidak lagi
+tercentang semua, supaya pengawas mencentang satu per satu siswa yang benar
+benar duduk di ruangan, dan tampilannya dirapikan. Ini membalik PRD 7.4 yang
+dulu menyebut semua nama sudah tercentang. Sudah ditanyakan dan dipilih: mulai
+kosong, tombol Centang semua tetap ada, Buka sesi menanyakan dulu kalau masih
+ada yang belum dicentang, dan tampilan ringkas satu kartu. Menghapus Centang
+semua ditawarkan dan tidak dipilih. PRD 7.4 dan 11.4 sudah diperbarui. Server
+tidak berubah, tidak ada migrasi.
+
+Hal yang gampang rusak di `Pages/Pengawas/PapanPantau.vue`:
+
+1. **Yang disimpan `hadir`, bukan `tidakHadir`.** Siswa yang ditambah operator
+   di tengah penyegaran ikut belum dicentang, dan itu disengaja. `jumlahHadir`
+   dihitung dari `peserta`, supaya siswa yang dikeluarkan operator tidak ikut.
+   Server tetap menerima `tidak_hadir`, yang disusun `bukaSesi` dari peserta
+   yang tidak dicentang.
+2. **Buka sesi mati kalau belum ada satu pun yang dicentang,** dan menanyakan
+   "3 siswa belum dicentang dan tidak bisa masuk. Buka sesi?" lewat `tanya`
+   kalau sebagian. `mintaIzinNotifikasi` dipanggil sebelum `tanya`, selagi
+   ketukannya masih dianggap browser.
+3. **Kartunya hanya hitungan "12 dari 30 hadir", batang kemajuan, dan satu
+   baris perintah.** Ruang dan jam tidak diulang karena sudah di bilah atas.
+   Cetak duduk di baris judul Daftar hadir. Dua kotak angka hadir dan tidak
+   hadir sudah dibuang.
+4. **Siswa yang dicentang berlatar `merek-50` bingkai `merek-200`,** yang belum
+   putih. Lencana Tidak hadir dibuang, karena yang belum dicentang belum tentu
+   tidak datang. Tetap satu kartu per siswa sesuai aturan 9 Oktober 2026.

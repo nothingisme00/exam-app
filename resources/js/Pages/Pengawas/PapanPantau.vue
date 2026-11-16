@@ -5,7 +5,6 @@ import BarisPeserta, { KEADAAN } from '../../Komponen/BarisPeserta.vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import KepalaDaftarPeserta from '../../Komponen/KepalaDaftarPeserta.vue'
 import Kosong from '../../Komponen/Kosong.vue'
-import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { bunyikan, hentikanBunyi, siapkanBunyi } from '../../bunyi.js'
 import { catatanKeluar, JEDA_PANTAU_DETIK, keluarBaru, perluSegarPenuh } from '../../keluarHalaman.js'
@@ -40,13 +39,16 @@ watch(() => props.sesi, (baru) => {
 const memuat = ref(true)
 const catatanGagal = ref('')
 
-// Disimpan sebagai yang tidak hadir, bukan yang hadir, supaya peserta yang
-// baru ditambahkan operator di tengah penyegaran ikut tercentang.
-const tidakHadir = ref([])
+// Mulai kosong sejak 16 November 2026, keputusan pemilik produk, supaya
+// pengawas melihat sendiri tiap siswa yang duduk di ruangan. Peserta yang
+// ditambah operator di tengah penyegaran ikut belum dicentang.
+const hadir = ref([])
 const sedangMembuka = ref(false)
 
 const perluDaftarHadir = computed(() => ! token.value && status.value === 'terjadwal')
-const jumlahHadir = computed(() => peserta.value.filter((satu) => ! tidakHadir.value.includes(satu.id)).length)
+// Dihitung dari peserta, supaya siswa yang dikeluarkan operator tidak ikut.
+const jumlahHadir = computed(() => peserta.value.filter((satu) => hadir.value.includes(satu.id)).length)
+const persenHadir = computed(() => (peserta.value.length ? Math.round(jumlahHadir.value / peserta.value.length * 100) : 0))
 
 const jadwal = computed(() => props.sesi.mulai + ' sampai ' + props.sesi.selesai)
 const alamatCetak = computed(() => '/pengawas/sesi/' + props.sesi.id + '/daftar-hadir')
@@ -175,25 +177,33 @@ async function segarkan() {
 }
 
 function alih(id) {
-    tidakHadir.value = tidakHadir.value.includes(id)
-        ? tidakHadir.value.filter((satu) => satu !== id)
-        : [...tidakHadir.value, id]
+    hadir.value = hadir.value.includes(id)
+        ? hadir.value.filter((satu) => satu !== id)
+        : [...hadir.value, id]
 }
 
 // Centang banyak sekaligus, permintaan pemilik produk 13 November 2026.
-const semuaHadir = computed(() => tidakHadir.value.length === 0)
+const semuaHadir = computed(() => peserta.value.length > 0 && jumlahHadir.value === peserta.value.length)
 
 function alihSemua() {
-    tidakHadir.value = semuaHadir.value ? peserta.value.map((orang) => orang.id) : []
+    hadir.value = semuaHadir.value ? [] : peserta.value.map((orang) => orang.id)
 }
 
 // Token baru terbit sesudah daftar hadir disimpan. Token bisa dipotret lalu
 // dikirim ke teman di rumah, jadi yang tidak dicentang ditolak walaupun
-// tahu tokennya.
-function bukaSesi() {
+// tahu tokennya. Server tetap menerima yang tidak hadir.
+async function bukaSesi() {
+    // Diminta sebelum tanya, selagi ketukan pengawas masih dianggap browser.
     mintaIzinNotifikasi()
 
-    router.post('/pengawas/sesi/' + props.sesi.id + '/buka', { tidak_hadir: tidakHadir.value }, {
+    const tidakHadir = peserta.value.filter((orang) => ! hadir.value.includes(orang.id)).map((orang) => orang.id)
+
+    if (tidakHadir.length > 0
+        && ! await tanya(tidakHadir.length + ' siswa belum dicentang dan tidak bisa masuk. Buka sesi?', { tombol: 'Buka sesi' })) {
+        return
+    }
+
+    router.post('/pengawas/sesi/' + props.sesi.id + '/buka', { tidak_hadir: tidakHadir }, {
         preserveScroll: true,
         onStart: () => (sedangMembuka.value = true),
         onFinish: () => (sedangMembuka.value = false),
@@ -288,32 +298,25 @@ onUnmounted(() => {
         </p>
 
         <section v-if="perluDaftarHadir" class="mx-auto max-w-2xl" aria-labelledby="judul-hadir">
-            <h2 id="judul-hadir" class="judul-kelompok">Daftar hadir</h2>
-
-            <div class="kartu mt-3">
-                <p class="text-base text-slate-600">
-                    Hapus centang siswa yang tidak datang. Token terbit sesudah ini.
-                </p>
-
-                <div class="mt-4 grid grid-cols-2 gap-2">
-                    <div class="rounded-xl bg-merek-50 px-4 py-2.5">
-                        <p class="angka-besar">{{ jumlahHadir }}</p>
-                        <p class="text-sm font-semibold text-merek-800">hadir</p>
-                    </div>
-                    <div class="rounded-xl bg-slate-100 px-4 py-2.5">
-                        <p class="text-2xl font-bold text-slate-700 tabular-nums">{{ peserta.length - jumlahHadir }}</p>
-                        <p class="text-sm font-semibold text-slate-700">tidak hadir</p>
-                    </div>
-                </div>
-
-                <p class="mt-3 text-sm text-slate-600">{{ sesi.ruangan }}</p>
-                <p class="text-sm text-slate-600">{{ jadwal }}</p>
-
+            <div class="flex min-h-11 items-center justify-between gap-3">
+                <h2 id="judul-hadir" class="judul-kelompok">Daftar hadir</h2>
                 <!-- Tautan biasa, karena tujuannya halaman cetak di luar Inertia. -->
-                <a :href="alamatCetak" target="_blank" class="tombol tombol-sekunder tombol-kecil mt-3">
+                <a :href="alamatCetak" target="_blank" class="tombol tombol-sekunder tombol-kecil">
                     <Ikon nama="cetak" kelas="h-5 w-5" />
-                    Cetak daftar hadir
+                    Cetak
                 </a>
+            </div>
+
+            <!-- Ruang dan jam tidak diulang di sini, sudah di bilah atas. -->
+            <div class="kartu mt-3">
+                <p class="text-base">
+                    <span class="text-2xl font-bold text-merek-800 tabular-nums">{{ jumlahHadir }}</span>
+                    <span class="text-slate-600"> dari {{ peserta.length }} hadir</span>
+                </p>
+                <div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+                    <div class="h-full rounded-full bg-merek-700 transition-[width]" :style="{ width: persenHadir + '%' }" />
+                </div>
+                <p class="mt-3 text-sm text-slate-600">Centang siswa yang ada di ruangan. Token terbit sesudah ini.</p>
             </div>
 
             <p v-if="memuat" class="mt-4 text-base text-slate-600">Memuat daftar siswa.</p>
@@ -331,18 +334,17 @@ onUnmounted(() => {
             <ul v-if="! memuat" class="mt-2 space-y-2">
                 <li v-for="orang in peserta" :key="orang.id">
                     <label
-                        class="flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border-2 border-slate-200/80 px-4 py-2"
-                        :class="tidakHadir.includes(orang.id) ? 'bg-slate-50 text-slate-600' : 'bg-white'"
+                        class="flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border-2 px-4 py-2"
+                        :class="hadir.includes(orang.id) ? 'border-merek-200 bg-merek-50' : 'border-slate-200/80 bg-white'"
                     >
                         <input
                             type="checkbox"
                             class="h-6 w-6 shrink-0 accent-merek-700"
-                            :checked="! tidakHadir.includes(orang.id)"
+                            :checked="hadir.includes(orang.id)"
                             @change="alih(orang.id)"
                         >
                         <span class="min-w-0 grow truncate text-base font-medium">{{ orang.nama }}</span>
-                        <Lencana v-if="tidakHadir.includes(orang.id)">Tidak hadir</Lencana>
-                        <span v-else class="shrink-0 text-sm text-slate-600">{{ orang.identitas }}</span>
+                        <span class="shrink-0 text-sm text-slate-600">{{ orang.identitas }}</span>
                     </label>
                 </li>
             </ul>
@@ -496,7 +498,7 @@ onUnmounted(() => {
                 <button
                     type="button"
                     class="tombol tombol-utama w-full sm:w-auto"
-                    :disabled="memuat || sedangMembuka"
+                    :disabled="memuat || sedangMembuka || jumlahHadir === 0"
                     @click="bukaSesi"
                 >
                     Buka sesi · {{ jumlahHadir }} dari {{ peserta.length }} hadir
