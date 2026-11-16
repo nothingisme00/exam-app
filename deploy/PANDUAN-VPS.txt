@@ -141,8 +141,9 @@ KETIK:
   Hasilnya harus menampilkan ALAMAT IP VPS Anda.
   Kalau berbeda atau tidak ketemu, tunggu 10 menit lalu ulangi.
 
-  JANGAN lanjut ke langkah 4 sebelum alamatnya sama. Kalau lanjut, langkah
-  HTTPS di langkah 5 akan gagal.
+  Langkah 4 boleh dikerjakan sambil menunggu, karena hanya butuh IP.
+  Tapi JANGAN mulai langkah 5 sebelum alamatnya sama. Kalau lanjut,
+  langkah HTTPS di langkah 5 akan gagal.
 
 
 ----------------------------------------------------------------------------
