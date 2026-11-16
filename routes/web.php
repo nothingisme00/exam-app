@@ -14,6 +14,7 @@ use App\Http\Controllers\Guru\PaketUjianController;
 use App\Http\Controllers\Guru\RaporController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\Operator\AkunController as OperatorAkunController;
+use App\Http\Controllers\Operator\HapusDataImporController;
 use App\Http\Controllers\Operator\ImporGuruController;
 use App\Http\Controllers\Operator\ImporMapelController;
 use App\Http\Controllers\Operator\ImporSiswaController;
@@ -189,6 +190,7 @@ Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix(
     Route::post('mapel/impor', [ImporMapelController::class, 'baca']);
     Route::post('mapel/impor/simpan', [ImporMapelController::class, 'simpan']);
     Route::get('mapel/impor/template', [ImporMapelController::class, 'template']);
+    Route::delete('mapel/impor', [HapusDataImporController::class, 'mapel']);
     Route::put('mapel/{mapel}', [MapelController::class, 'update']);
     Route::delete('mapel/{mapel}', [MapelController::class, 'destroy']);
 
@@ -209,6 +211,7 @@ Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix(
     Route::post('staf/impor', [ImporGuruController::class, 'baca']);
     Route::post('staf/impor/simpan', [ImporGuruController::class, 'simpan']);
     Route::get('staf/impor/template', [ImporGuruController::class, 'template']);
+    Route::delete('staf/impor', [HapusDataImporController::class, 'guru']);
     Route::get('staf/{staf}', [StafController::class, 'show']);
     Route::put('staf/{staf}', [StafController::class, 'update']);
     Route::put('staf/{staf}/kata-sandi', [StafController::class, 'kataSandi']);
@@ -219,6 +222,7 @@ Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix(
     Route::post('siswa/impor', [ImporSiswaController::class, 'baca']);
     Route::post('siswa/impor/simpan', [ImporSiswaController::class, 'simpan']);
     Route::get('siswa/impor/template', [ImporSiswaController::class, 'template']);
+    Route::delete('siswa/impor', [HapusDataImporController::class, 'siswa']);
     Route::post('siswa/pindah', [SiswaController::class, 'pindah']);
     Route::put('siswa/{siswa}', [SiswaController::class, 'update']);
     Route::put('siswa/{siswa}/kata-sandi', [SiswaController::class, 'kataSandi']);

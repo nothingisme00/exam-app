@@ -3,6 +3,7 @@ import { Link, router, useForm } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 import { melebihiKiriman, pesanSalah } from '../../berkas.js'
 import Ikon from '../../Komponen/Ikon.vue'
+import HapusSemuaImpor from '../../Komponen/HapusSemuaImpor.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import UnggahExcel from '../../Komponen/UnggahExcel.vue'
@@ -89,6 +90,8 @@ function simpan() {
                 </button>
             </div>
         </form>
+
+        <HapusSemuaImpor alamat="/operator/staf/impor" sebutan="guru" dilewati="Guru yang sudah membuat paket, memegang buku nilai, atau mengawas dilewati." />
 
         <template v-if="hasil">
             <Kosong v-if="! hasil.guru.length" class="mt-6" :judul="'Berkas ' + namaBerkas + ' kosong'">

@@ -5542,3 +5542,31 @@ Hal yang gampang rusak:
 Diperiksa lewat browse di 360 piksel di porta 8020 dengan dua kelas uji dan
 berkas ber-ROMBEL, yang sudah dihapus lagi. Tesnya di `ImporSiswaTest` dan
 `tests/Feature/Operator/PindahKelasTest.php`.
+
+## Perubahan 16 November 2026: hapus semua di halaman impor
+
+Pemilik produk minta cara cepat menghapus data yang terlanjur diimpor supaya
+bisa unggah ulang, untuk **semua yang ada impornya**: siswa, guru, dan mapel.
+Satu tombol bahaya Hapus semua di bawah formulir unggah tiap halaman impor,
+lewat `Komponen/HapusSemuaImpor.vue` dan `tanya`. Alamatnya
+`DELETE /operator/siswa/impor`, `/operator/staf/impor`, dan
+`/operator/mapel/impor` (`HapusDataImporController`), isinya satu pintu
+`App\Support\HapusDataImpor`. PRD lampiran template sudah diperbarui. Tidak
+ada migrasi.
+
+Hal yang gampang rusak:
+
+1. **Yang sudah dipakai selalu dilewati,** karena banyak kunci asing ke siswa
+   dan kelas memakai CASCADE dan menghapusnya diam diam membuang nilai. Siswa:
+   peserta ujian, `nilai_buku`, `nilai_harian`, `nilai_rapor`, `rapor_siswa`.
+   Guru: paket, soal, buku nilai, pengawas sesi. Mapel: paket, soal, buku
+   nilai. Kelas: anggota, `paket_kelas`, buku nilai, rapor. Tabel baru yang
+   menunjuk siswa, guru, kelas, atau mapel wajib ditambahkan ke sini.
+2. **Subkueri `whereNotIn` wajib `whereNotNull`** lewat `HapusDataImpor::kolom`.
+   NOT IN dengan NULL di subkueri membuat tidak ada baris yang lolos.
+3. **Hapus siswa hanya kelas tahun ajaran aktif dan siswa tanpa kelas,**
+   supaya siswa tahun lalu tidak ikut hilang.
+4. **Wali kelas guru yang dihapus jadi kosong** lewat SET NULL di database.
+
+Diperiksa lewat browse di 360 piksel dengan sekolah uji sementara yang sudah
+dihapus lagi. Tesnya di `tests/Feature/Operator/HapusDataImporTest.php`.

@@ -3,6 +3,7 @@ import { Link, router, useForm } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 import { melebihiKiriman, pesanSalah } from '../../berkas.js'
 import Ikon from '../../Komponen/Ikon.vue'
+import HapusSemuaImpor from '../../Komponen/HapusSemuaImpor.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import UnggahExcel from '../../Komponen/UnggahExcel.vue'
@@ -120,6 +121,8 @@ function simpan() {
                 </button>
             </div>
         </form>
+
+        <HapusSemuaImpor v-if="adaTahunAjaran" alamat="/operator/siswa/impor" sebutan="siswa" dilewati="Kelas yang jadi kosong ikut dihapus. Siswa yang sudah ikut ujian atau punya nilai dilewati." />
 
         <template v-if="hasil">
             <Kosong v-if="! hasil.siswa.length" class="mt-6" :judul="'Berkas ' + namaBerkas + ' tidak berisi siswa'">

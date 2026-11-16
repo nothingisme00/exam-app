@@ -957,6 +957,8 @@ Sejak 3 Oktober 2026 hanya lima kolom, dan sejak 12 November 2026 empat karena N
 
 **Kolom ROMBEL untuk kelas paralel** (keputusan pemilik produk 16 November 2026). Isinya huruf atau nomor kelas paralel, misalnya A atau 2, dan boleh kosong. X, FARMASI, dan A menjadi kelas X FARMASI A, dicocokkan persis dan dibuat kalau belum ada. Siswa yang terlanjur masuk satu kelas dipecah lewat halaman Siswa: centang beberapa siswa lalu Pindah ke kelas, yang hanya mengganti kelas di tahun ajaran aktif. Tiap kelas paralel punya wali kelasnya sendiri.
 
+**Hapus semua untuk unggah ulang** (keputusan pemilik produk 16 November 2026). Halaman impor siswa, guru, dan mata pelajaran masing masing punya tombol Hapus semua, lewat konfirmasi, supaya data yang terlanjur diimpor bisa diulang. Yang sudah dipakai selalu dilewati dan disebut jumlahnya: siswa yang sudah ikut ujian atau punya nilai buku dan rapor, guru yang sudah membuat paket atau soal, memegang buku nilai, atau mengawas, dan mapel yang sudah dipakai paket, soal, atau buku nilai. Hapus siswa hanya menyasar kelas tahun ajaran aktif dan siswa tanpa kelas, dan kelas yang jadi kosong ikut dihapus kecuali sudah dipakai paket, buku nilai, atau rapor.
+
 **Template guru**
 
 Satu berkas untuk seluruh sekolah.
