@@ -1,6 +1,8 @@
 import type { IsiAlur } from "./Alur";
 import { K, Kotak, P, tengah as c } from "./kotak";
+import type { JenisLembar } from "./Excel";
 import { Naskah, PENUH, Rancangan, susun } from "./langkah";
+import { BAB_LENGKAP, LAMBAT } from "./naskahSoalLengkap";
 
 // Tulisan caption mengikuti tulisan tombol di layar persis, supaya guru bisa
 // mencocokkan dengan aplikasinya sendiri. Detik tiap kejadian dihitung
@@ -906,7 +908,7 @@ const bukuNilai: Rancangan = {
   ],
 };
 
-export type Bagian = { jenis: "adegan"; naskah: Naskah } | { jenis: "excel" };
+export type Bagian = { jenis: "adegan"; naskah: Naskah } | { jenis: "excel"; lembar?: JenisLembar };
 
 export type Video = {
   nomor: number;
@@ -1099,6 +1101,14 @@ export type VideoUtama = {
 
 const bab = (r: Rancangan): Bab => ({ judul: r.judul, bagian: adegan(r) });
 
+// Video panjang khusus pembuatan soal, tempo diperlambat. Naskahnya di
+// naskahSoalLengkap.ts.
+const babLengkap: Bab[] = BAB_LENGKAP.map((b) =>
+  "lembar" in b
+    ? { judul: b.judul, bagian: { jenis: "excel", lembar: b.lembar } }
+    : { judul: b.judul, bagian: { jenis: "adegan", naskah: susun(b, LAMBAT) } },
+);
+
 export const VIDEO_UTAMA: VideoUtama[] = [
   {
     id: "Guru1Soal",
@@ -1148,6 +1158,26 @@ export const VIDEO_UTAMA: VideoUtama[] = [
       "Rekap nilai dan cetak daftar nilai untuk arsip",
       "Tekan Rilis nilai kalau sudah siap dibagikan",
       "Di menu Nilai, isi buku nilai lalu kirim ke wali kelas",
+    ],
+  },
+  {
+    id: "GuruSoalLengkap",
+    label: "Panduan lengkap guru",
+    judul: "Membuat soal ujian",
+    peta: 0,
+    alur: [
+      { ikon: "kunci", teks: "Akun dari operator" },
+      { ikon: "pensil", teks: "Menulis soal di aplikasi" },
+      { ikon: "unggah", teks: "Template Excel sampai kirim" },
+    ],
+    bab: babLengkap,
+    ringkas: [
+      "Masuk dengan username dan kata sandi dari operator",
+      "Buat paket untuk mapel dan jenjangnya",
+      "Tulis soal: pilihan ganda, PG kompleks, atau esai",
+      "Atau isi template Excel lalu unggah, sampai 3 berkas",
+      "Periksa dan perbaiki sebelum disimpan",
+      "Sesudah lengkap, tekan Kirim ke operator",
     ],
   },
   {

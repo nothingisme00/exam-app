@@ -33,6 +33,14 @@ export const Latar: React.FC<{ detikGlobal: number; children?: React.ReactNode }
 
 // Alamat yang tertulis di jendela browser, dicocokkan lewat awal nama tangkapan.
 const ALAMAT: [string, string][] = [
+  ["La1-", "/operator/staf/akun-guru"],
+  ["La2-", "/operator/staf/2"],
+  ["La4-", "/guru/akun"],
+  ["L12-", "/guru/paket/21/unggah"],
+  ["L14-tiga", "/guru/paket/21/unggah"],
+  ["L14-tersimpan", "/guru/paket/21"],
+  ["L14-", "/guru/paket/21/impor"],
+  ["L16-terkirim", "/guru/paket"],
   ["01-", "/masuk"],
   ["02-", "/guru"],
   ["03-", "/guru/paket"],

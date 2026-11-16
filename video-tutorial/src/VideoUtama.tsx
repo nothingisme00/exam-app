@@ -5,7 +5,7 @@ import { fade } from "@remotion/transitions/fade";
 import { interpolate, staticFile, useVideoConfig } from "remotion";
 import { Adegan } from "./Adegan";
 import { Alur, DURASI_ALUR } from "./Alur";
-import { DURASI_EXCEL, Excel } from "./Excel";
+import { durasiExcel, Excel } from "./Excel";
 import { DURASI_KARTU, KartuBab } from "./KartuBab";
 import { VIDEO_UTAMA, VideoUtama as Isi } from "./naskah";
 import { durasiPenutup, Penutup } from "./Sampul";
@@ -42,8 +42,8 @@ function potongan(video: Isi): Potongan[] {
       bagian.jenis === "excel"
         ? {
             nama: b.judul,
-            lama: bingkai(DURASI_EXCEL),
-            isi: (mulai, total) => <Excel nomor={urut + 1} mulai={mulai} total={total} />,
+            lama: bingkai(durasiExcel(bagian.lembar)),
+            isi: (mulai, total) => <Excel nomor={urut + 1} mulai={mulai} total={total} lembar={bagian.lembar} />,
           }
         : {
             nama: b.judul,

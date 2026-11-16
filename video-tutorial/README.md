@@ -116,6 +116,69 @@ supaya video tidak menunjukkan layar lama.
 dipanggil skrip tangkapan untuk menyiapkan keadaan yang sulit dicapai lewat
 layar, misalnya paket berisi 20 soal atau siswa yang terputus.
 
+## Video lengkap membuat soal
+
+Komposisi `GuruSoalLengkap`, sekitar 17 menit, di folder Video-utama. Tutorial
+khusus pembuatan soal untuk guru, dari akun yang diberikan operator sampai
+paket terkirim, dalam 19 bab bernomor:
+
+1. Akun dari operator dan lupa kata sandi
+2. Masuk ke aplikasi
+3. Akun saya
+4. Beranda
+5. Membuat paket soal
+6. Mengenal halaman paket
+7. Menulis pilihan ganda
+8. Gambar dan rumus
+9. PG kompleks dan esai
+10. Mengubah soal
+11. Template Excel
+12. sampai 15. Mengisi template: pilihan ganda, PG kompleks, esai, dan
+    soal dengan cerita
+16. Unggah dan periksa
+17. Kalau ada yang salah
+18. Mengambil dari bank soal
+19. Mengirim ke operator, dan kalau dikembalikan
+
+Naskahnya di `src/naskahSoalLengkap.ts`. Temponya sengaja tidak terburu-buru:
+`susun` di `src/langkah.ts` menerima faktor `lambat`, dan video ini memakai
+`LAMBAT` 1,4, yang memperpanjang semua jeda dan memperlambat ketikan. Video
+lain tetap memakai tempo biasa. Empat adegan Excel tiruan ada di
+`src/Excel.tsx` sebagai `LEMBAR` (`pgLengkap`, `pgk`, `esai`, `cerita`),
+sedangkan `pg` dipakai video ringkas `Guru1Soal`.
+
+Tangkapannya berawalan `L` dan diambil dalam satu cerita yang runtut di atas
+data kosong:
+
+```bash
+sh video-tutorial/alat/ulang.sh kosong
+```
+
+```bash
+PHP_DOCKER=ujian-php84 NODE_PATH=$(npm root -g) node video-tutorial/alat/tangkap.mjs soal-lengkap
+```
+
+```bash
+node alat/tulis-kotak.mjs
+```
+
+Bagian `soal-lengkap` (`alat/bagian-soal-lengkap.mjs`) urutannya begini:
+
+1. Masuk sebagai operator, memotret lembar akun guru, lalu membuat kata sandi
+   baru untuk Budi. Kata sandinya dikembalikan lewat
+   `alat/soal-lengkap.php sandi-budi`.
+2. Masuk sebagai Budi dan membuat paket.
+3. Menulis lima soal: PG, PG bergambar, PG berumus, PG kompleks, dan esai.
+4. Mengunggah tiga berkas sekaligus, lalu satu berkas yang salah dan
+   memperbaikinya.
+5. Mengirim paket, lalu paketnya dikembalikan operator dengan catatan.
+
+Berkas Excel contohnya di `tangkap/`, disusun dari template asli lewat:
+
+```bash
+php video-tutorial/alat/buat-berkas-contoh.php
+```
+
 ## Video promosi
 
 Komposisi `Promosi`, 2 menit 30 detik, untuk sekolah calon pelanggan. Nama
