@@ -269,7 +269,9 @@ Bagian ini tentang UTS dan UAS. Ulangan harian dijadwalkan gurunya sendiri, satu
 
 Sesi ujian berarti **satu ruang pada satu waktu**, bukan satu kelas, karena ruang di sekolah ini diisi campuran dari beberapa kelas seperti pola UNBK.
 
-**Nomor sesi** adalah urutan jam mulai di hari yang sama (keputusan pemilik produk 16 November 2026): semua ruang yang mulai 07.30 Sesi 1, yang mulai 10.00 Sesi 2. Nomornya tampil di daftar Jadwal ujian, beranda Pengawasan, dan daftar hadir. Ruang ulangan harian tidak dihitung dan tidak bernomor. Sebutannya Sesi, bukan Gelombang. Dua tahap berikutnya sudah dipilih dan belum dikerjakan: siswa satu paket dibagi ke beberapa jam di ruang yang sama, dan satu ruang dijadwalkan beberapa mapel berurutan dalam sehari.
+**Nomor sesi** adalah urutan jam mulai di hari yang sama (keputusan pemilik produk 16 November 2026): semua ruang yang mulai 07.30 Sesi 1, yang mulai 10.00 Sesi 2. Nomornya tampil di daftar Jadwal ujian, beranda Pengawasan, dan daftar hadir. Ruang ulangan harian tidak dihitung dan tidak bernomor. Sebutannya Sesi, bukan Gelombang.
+
+**Siswa satu paket boleh dibagi ke beberapa sesi di ruang yang sama** (keputusan pemilik produk 16 November 2026), misalnya karena perangkat di ruang tidak cukup. Di layar Jadwalkan ujian operator menekan Tambah sesi, paling banyak empat. Jam sesi berikutnya terisi sendiri dari jam selesai sesi sebelumnya ditambah jeda 30 menit, dan bisa diubah. Siswa dibagi **per kelas utuh**, satu kelas tidak pernah terpotong di antara dua sesi, dan operator bisa memindah kelas ke sesi lain. Tiap sesi jadi jadwal sendiri dengan token dan daftar hadir sendiri. Sesi yang jamnya bertumpuk di ruang yang sama ditolak, dan semua sesi tersimpan sekaligus atau tidak satu pun. Tahap berikutnya sudah dipilih dan belum dikerjakan: satu ruang dijadwalkan beberapa mapel berurutan dalam sehari.
 
 Karena itu paket ujian menempel di baris peserta, bukan di baris sesi. Siswa DKV dan TKJ bisa duduk di ruang yang sama mengerjakan paket jurusan masing masing, dengan satu token untuk seluruh ruang. Begitu juga siswa Islam dan Kristen di jam ujian agama.
 

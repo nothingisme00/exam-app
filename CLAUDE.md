@@ -5412,3 +5412,45 @@ Satu pintunya `App\Support\NomorSesi::untuk`, menggantikan
    menggeser nomor ruang lain di hari itu, dan itu disengaja.
 
 Tesnya di `tests/Feature/NomorSesiTest.php` dan `DaftarHadirTest`.
+
+## Perubahan 16 November 2026: satu paket dibagi ke beberapa sesi
+
+Tahap 2 dari tiga bentuk "gelombang" yang dipilih pemilik produk. Di layar
+Jadwalkan ujian operator menekan Tambah sesi, dan siswa satu paket dibagi ke
+beberapa sesi di ruang yang sama. Dipilih dari pertanyaan: **kelas utuh**
+(rata urut nama dan jumlah diisi sendiri tidak dipilih), dan **jam sesi
+berikutnya terisi sendiri** dari jam selesai sesi sebelumnya ditambah 30
+menit, bisa diubah. PRD 7.4 sudah diperbarui. Tidak ada migrasi. Tahap 3
+(satu ruang beberapa mapel berurutan) belum dikerjakan.
+
+Hal yang gampang rusak:
+
+1. **Kiriman `simpanJadwal` berbentuk daftar `sesi`,** masing masing
+   `jadwal_mulai` dan `siswa_id`, sejak hari ini. Satu sesi tetap bentuk yang
+   paling sering. `jadwal_mulai` dan `siswa_id` di akar kiriman sudah tidak
+   dibaca. Batasnya `SESI_PALING_BANYAK`, kembar dengan konstanta di
+   `JadwalkanUjian.vue`.
+2. **Semua pemeriksaan jalan sebelum transaksi, lalu semua sesi tersimpan
+   dalam satu transaksi.** Sesi kedua yang menumpang ruang yang sudah dibuka
+   membatalkan sesi pertama juga, supaya operator yang membetulkannya tidak
+   menggandakan sesi pertama.
+3. **Sesi yang mulai sebelum sesi sebelumnya selesai ditolak** di
+   `sesi.N.jadwal_mulai`, karena siswanya duduk di kursi yang sama. Siswa
+   yang sama di dua sesi ditolak di `sesi`.
+4. **Pembagian dan jam di `resources/js/jadwal.js`,** diuji
+   `tests/js/jadwal.test.js`. `jamBerikutnya` disusun dari angka, bukan
+   `toISOString`, karena UTC menggeser jam di WIB. `bagiKelas` menaruh kelas
+   terbesar lebih dulu di sesi yang paling sepi.
+5. **Pembagian dihitung ulang hanya saat paket atau jumlah sesi berganti,**
+   lewat `bagiUlang`, supaya kelas yang dipindah operator tidak kembali
+   sendiri. Mengubah jam satu sesi menggeser semua sesi sesudahnya lewat
+   `ubahJam`.
+6. **Satu kelas tidak bisa dipecah.** Paket yang hanya punya satu kelas tidak
+   bisa dibagi dua sesi dari layar ini, dan layar menulis sesi mana yang
+   belum ada siswanya. Itu akibat pilihan kelas utuh.
+7. **Beberapa sesi kembali ke daftar Jadwal ujian,** satu sesi tetap ke
+   rinciannya.
+
+Diperiksa lewat browse di 360 dan 1366 piksel di porta 8020 dengan paket 10
+yang dikunci sementara dan kelas uji berisi dua siswa, yang sudah dikembalikan
+dan dihapus lagi. Tesnya di `SesiUjianTest` dan `tests/js/jadwal.test.js`.

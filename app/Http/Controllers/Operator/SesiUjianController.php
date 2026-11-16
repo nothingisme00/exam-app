@@ -29,6 +29,9 @@ use Inertia\Response;
 // DKV dan TKJ bisa duduk di ruang yang sama mengerjakan paket masing masing.
 class SesiUjianController extends Controller
 {
+    // Sama dengan batas tombol Tambah sesi di layar Jadwalkan ujian.
+    public const SESI_PALING_BANYAK = 4;
+
     public function index(Request $request): Response
     {
         $tahun = TahunAjaran::aktif($request->user()->sekolah_id);
@@ -158,9 +161,13 @@ class SesiUjianController extends Controller
                     ->whereNot('jenis_ujian', PaketUjian::ULANGAN),
             ],
             'ruangan' => ['required', 'string', 'max:50'],
-            'jadwal_mulai' => ['required', 'date'],
-            'siswa_id' => ['required', 'array', 'min:1'],
-            'siswa_id.*' => [
+            // Siswa satu paket boleh dibagi ke beberapa sesi di ruang yang sama,
+            // keputusan pemilik produk 16 November 2026. Satu sesi tetap bentuk
+            // yang paling sering.
+            'sesi' => ['required', 'array', 'min:1', 'max:'.self::SESI_PALING_BANYAK],
+            'sesi.*.jadwal_mulai' => ['required', 'date'],
+            'sesi.*.siswa_id' => ['required', 'array', 'min:1'],
+            'sesi.*.siswa_id.*' => [
                 Rule::exists('pengguna', 'id')
                     ->where('sekolah_id', $request->user()->sekolah_id)
                     ->where('peran', Peran::Siswa->value),
@@ -169,69 +176,111 @@ class SesiUjianController extends Controller
             'paket_id.required' => 'Pilih dulu paket ujiannya.',
             'paket_id.exists' => 'Paket itu belum dikunci panitia, jadi belum bisa dipakai.',
             'ruangan.required' => 'Tulis nama ruangannya.',
-            'jadwal_mulai.required' => 'Isi tanggal dan jam mulainya.',
-            'siswa_id.required' => 'Centang dulu siswa yang mau ikut.',
+            'sesi.*.jadwal_mulai.required' => 'Isi tanggal dan jam mulainya.',
+            'sesi.*.siswa_id.required' => 'Belum ada siswa di sesi ini.',
         ], [
             'paket_id' => 'paket ujian',
             'ruangan' => 'ruangan',
-            'jadwal_mulai' => 'jadwal mulai',
-            'siswa_id' => 'siswa',
+            'sesi.*.jadwal_mulai' => 'jadwal mulai',
+            'sesi.*.siswa_id' => 'siswa',
         ]);
 
         $paket = PaketUjian::findOrFail($isian['paket_id']);
-        $mulai = Carbon::parse($isian['jadwal_mulai']);
+        $semuaSiswa = array_merge(...array_column($isian['sesi'], 'siswa_id'));
 
-        // Satu ruang hanya boleh punya satu sesi pada satu jam, karena tokennya
-        // satu untuk seluruh ruangan. Jadi paket kedua di ruang dan jam yang
-        // sama menumpang sesi yang sudah ada, bukan membuat sesi kedua.
-        $sesi = SesiUjian::where('tahun_ajaran_id', $tahun->id)
-            ->where('ruangan', $isian['ruangan'])
-            ->where('jadwal_mulai', $mulai)
-            ->first();
-
-        if ($sesi && $sesi->status !== 'terjadwal') {
-            throw ValidationException::withMessages([
-                'ruangan' => 'Sesi di ruang dan jam itu sudah dibuka, jadi pesertanya tidak bisa ditambah dari sini.',
-            ]);
+        if (count($semuaSiswa) !== count(array_unique($semuaSiswa))) {
+            throw ValidationException::withMessages(['sesi' => 'Ada siswa yang masuk dua sesi. Satu siswa cukup satu sesi.']);
         }
 
-        if ($sesi?->adalahUlangan()) {
-            throw ValidationException::withMessages([
-                'ruangan' => 'Ruang dan jam itu dipakai ulangan harian. Pilih ruang atau jam lain.',
-            ]);
-        }
+        $susunan = [];
 
-        $jumlah = DB::transaction(function () use ($request, $isian, $paket, $tahun, $mulai, &$sesi) {
-            if (! $sesi) {
-                $sesi = new SesiUjian([
-                    'tahun_ajaran_id' => $tahun->id,
-                    'ruangan' => $isian['ruangan'],
-                    'jadwal_mulai' => $mulai,
-                    // Jam selesai dari durasi paket. Mengunci paket sudah menolak
-                    // paket tanpa durasi, jadi angkanya pasti ada.
-                    'jadwal_selesai' => $mulai->copy()->addMinutes($paket->durasi_menit),
-                ]);
-                $sesi->status = 'terjadwal';
-                $sesi->nama = $this->namaSesi($request, $sesi, $paket->jenis_ujian);
-                $sesi->save();
-            }
+        foreach ($isian['sesi'] as $urut => $satu) {
+            $mulai = Carbon::parse($satu['jadwal_mulai']);
+            $selesai = $mulai->copy()->addMinutes($paket->durasi_menit);
+            $sebelumnya = end($susunan);
 
-            $sudahAda = $sesi->peserta()->pluck('siswa_id')->all();
-            $baru = array_values(array_diff($isian['siswa_id'], $sudahAda));
-
-            foreach ($baru as $siswaId) {
-                $sesi->peserta()->create([
-                    'siswa_id' => $siswaId,
-                    'paket_id' => $paket->id,
-                    'status' => 'belum_masuk',
+            // Siswa sesi berikutnya duduk di kursi yang sama, jadi sesinya
+            // tidak boleh mulai sebelum sesi sebelumnya selesai.
+            if ($sebelumnya && $mulai->lt($sebelumnya['selesai'])) {
+                throw ValidationException::withMessages([
+                    'sesi.'.$urut.'.jadwal_mulai' => 'Sesi '.($urut + 1).' mulai sebelum sesi '.$urut.' selesai jam '.$sebelumnya['selesai']->format('H:i').'.',
                 ]);
             }
 
-            return count($baru);
+            // Satu ruang hanya boleh punya satu sesi pada satu jam, karena
+            // tokennya satu untuk seluruh ruangan. Jadi paket kedua di ruang dan
+            // jam yang sama menumpang sesi yang sudah ada, bukan membuat sesi
+            // kedua.
+            $ada = SesiUjian::where('tahun_ajaran_id', $tahun->id)
+                ->where('ruangan', $isian['ruangan'])
+                ->where('jadwal_mulai', $mulai)
+                ->first();
+
+            if ($ada && $ada->status !== 'terjadwal') {
+                throw ValidationException::withMessages([
+                    'ruangan' => 'Sesi di '.$isian['ruangan'].' jam '.$mulai->format('H:i').' sudah dibuka, jadi pesertanya tidak bisa ditambah dari sini.',
+                ]);
+            }
+
+            if ($ada?->adalahUlangan()) {
+                throw ValidationException::withMessages([
+                    'ruangan' => 'Ruang dan jam itu dipakai ulangan harian. Pilih ruang atau jam lain.',
+                ]);
+            }
+
+            $susunan[] = ['ada' => $ada, 'mulai' => $mulai, 'selesai' => $selesai, 'siswa_id' => $satu['siswa_id']];
+        }
+
+        // Semua sesi tersimpan atau tidak satu pun, supaya operator yang
+        // membetulkan sesi kedua tidak menggandakan sesi pertama.
+        [$jumlah, $sesi] = DB::transaction(function () use ($request, $isian, $paket, $tahun, $susunan) {
+            $jumlah = 0;
+            $dibuat = [];
+
+            foreach ($susunan as $satu) {
+                $sesi = $satu['ada'];
+
+                if (! $sesi) {
+                    $sesi = new SesiUjian([
+                        'tahun_ajaran_id' => $tahun->id,
+                        'ruangan' => $isian['ruangan'],
+                        'jadwal_mulai' => $satu['mulai'],
+                        // Jam selesai dari durasi paket. Mengunci paket sudah
+                        // menolak paket tanpa durasi, jadi angkanya pasti ada.
+                        'jadwal_selesai' => $satu['selesai'],
+                    ]);
+                    $sesi->status = 'terjadwal';
+                    $sesi->nama = $this->namaSesi($request, $sesi, $paket->jenis_ujian);
+                    $sesi->save();
+                }
+
+                $sudahAda = $sesi->peserta()->pluck('siswa_id')->all();
+                $baru = array_values(array_diff($satu['siswa_id'], $sudahAda));
+
+                foreach ($baru as $siswaId) {
+                    $sesi->peserta()->create([
+                        'siswa_id' => $siswaId,
+                        'paket_id' => $paket->id,
+                        'status' => 'belum_masuk',
+                    ]);
+                }
+
+                $jumlah += count($baru);
+                $dibuat[] = $sesi;
+            }
+
+            return [$jumlah, $dibuat];
         });
 
-        return redirect('/operator/sesi/'.$sesi->id)
-            ->with('berhasil', $jumlah.' siswa sudah dijadwalkan di '.$sesi->ruangan.'.');
+        // Satu sesi langsung ke rinciannya untuk membuat link pengawas. Beberapa
+        // sesi kembali ke daftar, supaya semuanya terlihat sekaligus.
+        if (count($sesi) === 1) {
+            return redirect('/operator/sesi/'.$sesi[0]->id)
+                ->with('berhasil', $jumlah.' siswa sudah dijadwalkan di '.$isian['ruangan'].'.');
+        }
+
+        return redirect('/operator/sesi')
+            ->with('berhasil', $jumlah.' siswa sudah dijadwalkan di '.$isian['ruangan'].' dalam '.count($sesi).' sesi.');
     }
 
     // Nama jadwal tidak ditanyakan sejak 13 Oktober 2026, karena isinya sudah
