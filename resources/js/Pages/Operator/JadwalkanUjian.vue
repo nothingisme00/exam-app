@@ -18,6 +18,8 @@ import { sebutUjian } from '../../sebutan.js'
 // sendiri dari jam selesai sesi sebelumnya ditambah jeda.
 const props = defineProps({
     tahunAjaran: { type: Object, default: null },
+    // Terisi sesudah Jadwalkan, untuk mapel berikutnya di ruang yang sama.
+    isianAwal: { type: Object, default: () => ({ ruangan: '', mulai: '' }) },
     paket: { type: Array, required: true },
     ruangan: { type: Array, required: true },
 })
@@ -27,8 +29,8 @@ const SESI_PALING_BANYAK = 4
 
 const isian = useForm({
     paket_id: null,
-    ruangan: '',
-    jam: [''],
+    ruangan: props.isianAwal.ruangan,
+    jam: [props.isianAwal.mulai],
     siswa_id: [],
 })
 
@@ -150,7 +152,19 @@ function simpan() {
             ruangan: data.ruangan,
             sesi: kelompok.value.map((satu) => ({ jadwal_mulai: satu.jam, siswa_id: satu.siswa.map((siswa) => siswa.id) })),
         }))
-        .post('/operator/sesi/jadwalkan')
+        .post('/operator/sesi/jadwalkan', {
+            // Server kembali ke halaman yang sama untuk mapel berikutnya, dan
+            // useForm mempertahankan isian lama. Jadi formulirnya diisi ulang
+            // dari isianAwal yang baru.
+            onSuccess: () => {
+                isian.paket_id = null
+                isian.siswa_id = []
+                isian.ruangan = props.isianAwal.ruangan
+                isian.jam = [props.isianAwal.mulai]
+                sesiKelas.value = {}
+                window.scrollTo(0, 0)
+            },
+        })
 }
 </script>
 
@@ -175,6 +189,14 @@ function simpan() {
         <!-- Tombolnya ada di celah kaki yang menempel di bawah layar, jadi
              formulirnya diberi id dan tombolnya menunjuk ke sini. -->
         <form v-else id="formulir-jadwal" class="space-y-6" @submit.prevent="simpan">
+            <!-- Selesai lewat tombol Kembali ke jadwal di celah aksi. -->
+            <p
+                v-if="isianAwal.ruangan && isianAwal.mulai"
+                class="rounded-xl border border-merek-200 bg-merek-50 px-4 py-3 text-base"
+            >
+                Mapel berikutnya di {{ isianAwal.ruangan }}? Pilih paketnya.
+            </p>
+
             <section class="kartu">
                 <h2 class="text-lg font-semibold">1. Ujian yang mana</h2>
 

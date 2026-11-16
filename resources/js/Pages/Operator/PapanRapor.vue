@@ -23,6 +23,8 @@ const TAB = [
 const jenis = ref('akhir')
 const jenjang = ref('semua')
 
+const tanpaWali = computed(() => props.kelas.filter((satu) => ! satu.wali).length)
+
 const jenjangAda = computed(() => [...new Set(props.kelas.map((satu) => satu.jenjang))])
 
 const tampil = computed(() => props.kelas
@@ -102,6 +104,14 @@ async function lepaskan(kelas, buku) {
                     <option v-for="nama in jenjangAda" :key="nama" :value="nama">{{ nama }}</option>
                 </select>
                 <p class="text-base text-slate-600 tabular-nums">{{ angka.siap }} dari {{ tampil.length }} kelas siap dicetak</p>
+            </div>
+
+            <div
+                v-if="tanpaWali"
+                class="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-base text-amber-900"
+            >
+                <span>{{ tanpaWali }} kelas belum ada wali kelasnya.</span>
+                <Link href="/operator/staf/wali-kelas" class="tombol tombol-sekunder tombol-kecil">Atur wali kelas</Link>
             </div>
 
             <div class="mt-4 space-y-2">

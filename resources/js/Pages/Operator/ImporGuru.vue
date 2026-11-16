@@ -27,6 +27,12 @@ const baru = computed(() => props.hasil?.guru.filter((satu) => ! dilewati(satu) 
 const terdaftar = computed(() => props.hasil?.guru.filter(dilewati).length ?? 0)
 const jumlahKesalahan = computed(() => props.hasil?.kesalahan.length ?? 0)
 
+// Guru terdaftar tetap dilewati, tetapi wali kelasnya diisi, sejak 16
+// November 2026.
+const adaWali = computed(() => props.hasil?.guru.some((satu) => satu.wali_kelas) ?? false)
+const waliTerdaftar = computed(() => props.hasil?.guru.filter((satu) => satu.terdaftar && satu.kelas_id && ! satu.salah) ?? [])
+const siapDisimpan = computed(() => baru.value.length + waliTerdaftar.value.length)
+
 // Tanpa pop up Mohon tunggu, karena batang kemajuan sudah jadi tandanya.
 function kirim() {
     isian.post('/operator/staf/impor', { forceFormData: true, showProgress: false })
@@ -34,7 +40,7 @@ function kirim() {
 
 function simpan() {
     router.post('/operator/staf/impor/simpan', {
-        guru: props.hasil.guru.map(({ baris, nama }) => ({ baris, nama })),
+        guru: props.hasil.guru.map(({ baris, nama, wali_kelas }) => ({ baris, nama, wali_kelas })),
     }, {
         onStart: () => (menyimpan.value = true),
         onFinish: () => (menyimpan.value = false),
@@ -95,6 +101,7 @@ function simpan() {
                     <span class="text-slate-600">
                         · {{ baru.length }} guru baru
                         <template v-if="terdaftar"> · {{ terdaftar }} dilewati</template>
+                        <template v-if="adaWali"> · {{ hasil.guru.filter((satu) => satu.kelas_id).length }} wali kelas</template>
                     </span>
                 </p>
 
@@ -113,6 +120,7 @@ function simpan() {
                             <tr class="kepala-tabel">
                                 <th class="w-16">Baris</th>
                                 <th>Nama</th>
+                                <th v-if="adaWali" class="w-48">Wali kelas</th>
                                 <th class="w-px"><span class="sr-only">Keterangan</span></th>
                             </tr>
                         </thead>
@@ -130,8 +138,13 @@ function simpan() {
                                     <span v-if="satu.berkas" class="block max-w-32 truncate text-sm" :title="satu.berkas">{{ satu.berkas }}</span>
                                 </td>
                                 <td class="max-sm:order-first max-sm:font-semibold">{{ satu.nama || '-' }}</td>
+                                <td v-if="adaWali" data-label="Wali kelas">
+                                    {{ satu.wali_kelas || '-' }}
+                                    <span v-if="satu.wali_lama" class="block text-sm text-amber-800">ganti dari {{ satu.wali_lama }}</span>
+                                </td>
                                 <td class="whitespace-nowrap text-right">
                                     <Lencana v-if="satu.salah" warna="merah">Perbaiki</Lencana>
+                                    <Lencana v-else-if="satu.terdaftar && satu.kelas_id" warna="biru">Sudah terdaftar, wali kelas diisi</Lencana>
                                     <span v-else-if="satu.terdaftar" class="text-sm">Sudah terdaftar, dilewati</span>
                                     <span v-else-if="satu.kembar" class="text-sm">Sama dengan {{ satu.kembar }}, dilewati</span>
                                 </td>
@@ -145,15 +158,15 @@ function simpan() {
         <template v-if="hasil?.guru.length" #kaki>
             <div class="flex items-center justify-between gap-4">
                 <p class="min-w-0 text-base text-slate-600">
-                    {{ menyimpan ? 'Jangan tutup halaman ini sampai selesai.' : jumlahKesalahan ? 'Perbaiki kesalahannya dulu.' : baru.length + ' guru siap disimpan' }}
+                    {{ menyimpan ? 'Jangan tutup halaman ini sampai selesai.' : jumlahKesalahan ? 'Perbaiki kesalahannya dulu.' : siapDisimpan + ' guru siap disimpan' }}
                 </p>
                 <button
                     type="button"
                     class="tombol tombol-utama shrink-0"
-                    :disabled="menyimpan || jumlahKesalahan > 0 || baru.length === 0"
+                    :disabled="menyimpan || jumlahKesalahan > 0 || siapDisimpan === 0"
                     @click="simpan"
                 >
-                    {{ menyimpan ? 'Menyimpan' : 'Simpan ' + baru.length + ' guru' }}
+                    {{ menyimpan ? 'Menyimpan' : 'Simpan ' + siapDisimpan + ' guru' }}
                 </button>
             </div>
         </template>

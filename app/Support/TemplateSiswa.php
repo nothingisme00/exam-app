@@ -3,10 +3,8 @@
 namespace App\Support;
 
 use Illuminate\Support\Collection;
-use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
-use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 // Template impor siswa satu sekolah. Dibuat ulang setiap diunduh karena kolom
 // KELAS menawarkan daftar kelas tahun ajaran aktif sekolah itu. Daftarnya
@@ -40,36 +38,14 @@ class TemplateSiswa
         ]);
 
         // Sesudah Cara mengisi, supaya lembar yang terlihat tetap Siswa lalu
-        // Cara mengisi.
+        // Cara mengisi. Nama kelas baru tetap boleh diketik, karena kelas yang
+        // belum ada ikut dibuat saat impor.
         if ($namaKelas->isNotEmpty()) {
-            self::pasangPilihan($lembar, $kertas, 'Daftar kelas', $namaKelas, 'C');
+            TemplatePolos::pilihan($lembar, $kertas, 'Daftar kelas', $namaKelas, 'C', self::BATAS_BARIS);
         }
 
-        self::pasangPilihan($lembar, $kertas, 'Daftar agama', collect(SasaranMapel::AGAMA), 'E');
-        $lembar->setActiveSheetIndex(0);
+        TemplatePolos::pilihan($lembar, $kertas, 'Daftar agama', collect(SasaranMapel::AGAMA), 'E', self::BATAS_BARIS);
 
         return $lembar;
-    }
-
-    // Daftar ditaruh di lembar tersembunyi karena rumus daftar langsung
-    // dibatasi 255 huruf, dan sekolah dengan puluhan kelas melewatinya. Tanpa
-    // pesan penolakan, jadi nama kelas baru tetap boleh diketik, dan agama
-    // yang salah ketik ditangkap layar periksa.
-    private static function pasangPilihan(Spreadsheet $lembar, Worksheet $kertas, string $judul, Collection $isi, string $kolom): void
-    {
-        $daftar = $lembar->createSheet();
-        $daftar->setTitle($judul);
-        $daftar->fromArray($isi->map(fn ($nama) => [$nama])->values()->all());
-        $daftar->setSheetState(Worksheet::SHEETSTATE_HIDDEN);
-
-        $aturan = new DataValidation;
-        $aturan->setType(DataValidation::TYPE_LIST);
-        $aturan->setErrorStyle(DataValidation::STYLE_STOP);
-        $aturan->setAllowBlank(true);
-        $aturan->setShowDropDown(true);
-        $aturan->setShowErrorMessage(false);
-        $aturan->setFormula1("'{$judul}'!\$A\$1:\$A\$".$isi->count());
-
-        $kertas->setDataValidation($kolom.'2:'.$kolom.self::BATAS_BARIS, $aturan);
     }
 }

@@ -115,6 +115,7 @@ function lihatSandi(guru) {
 
                     <div class="flex flex-wrap items-baseline gap-x-3 gap-y-2">
                         <Link href="/operator/staf/impor" class="tombol tombol-sekunder tombol-kecil">Impor guru dari Excel</Link>
+                        <Link v-if="daftar.length" href="/operator/staf/wali-kelas" class="tombol tombol-sekunder tombol-kecil">Atur wali kelas</Link>
                         <a v-if="daftar.length" href="/operator/staf/akun-guru" target="_blank" rel="noopener" class="tombol tombol-sekunder tombol-kecil">
                             Tabel akun guru
                         </a>

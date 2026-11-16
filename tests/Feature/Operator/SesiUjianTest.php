@@ -273,6 +273,38 @@ class SesiUjianTest extends TestCase
         $this->assertSame('UAS · Ruang 1 · 07:30', $sesi->nama);
     }
 
+    // Keputusan pemilik produk 16 November 2026: satu ruang beberapa mapel
+    // dalam sehari tanpa formulir baru. Sesudah Jadwalkan, formulir terbuka
+    // lagi dengan ruangan sama dan jam sesudah mapel tadi selesai ditambah
+    // jeda 30 menit, jadi operator tinggal memilih paket berikutnya.
+    public function test_sesudah_jadwalkan_formulir_terisi_untuk_mapel_berikutnya(): void
+    {
+        $paket = $this->paketTerkunci('UAS Matematika');
+        $siswa = $this->isiKelas($this->kelas, ['Ahmad Fauzi']);
+        $lanjut = '/operator/sesi/jadwalkan?'.http_build_query(['ruangan' => 'Ruang 1', 'mulai' => '2026-12-01T09:30']);
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/jadwalkan', [
+            'paket_id' => $paket->id,
+            'ruangan' => 'Ruang 1',
+            'sesi' => [['jadwal_mulai' => '2026-12-01 07:30', 'siswa_id' => [$siswa[0]->id]]],
+        ])->assertRedirect($lanjut);
+
+        $this->actingAs($this->panitia)->get($lanjut)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('isianAwal.ruangan', 'Ruang 1')
+                ->where('isianAwal.mulai', '2026-12-01T09:30')
+        );
+    }
+
+    public function test_isian_awal_yang_bukan_tanggal_diabaikan(): void
+    {
+        $this->actingAs($this->panitia)->get('/operator/sesi/jadwalkan?ruangan=Ruang%201&mulai=besok')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('isianAwal.ruangan', 'Ruang 1')
+                ->where('isianAwal.mulai', '')
+        );
+    }
+
     // Satu ruang hanya punya satu token, jadi paket kedua di ruang dan jam yang
     // sama menumpang sesi yang sudah ada.
     public function test_jadwalkan_di_ruang_dan_jam_yang_sama_menumpang_sesi_yang_ada(): void
@@ -328,7 +360,8 @@ class SesiUjianTest extends TestCase
                 ['jadwal_mulai' => '2026-12-01 07:30', 'siswa_id' => $pagi],
                 ['jadwal_mulai' => '2026-12-01 09:30', 'siswa_id' => $siang],
             ],
-        ])->assertRedirect('/operator/sesi')->assertSessionHas('berhasil', '3 siswa sudah dijadwalkan di Lab 1 dalam 2 sesi.');
+        ])->assertRedirect('/operator/sesi/jadwalkan?'.http_build_query(['ruangan' => 'Lab 1', 'mulai' => '2026-12-01T11:30']))
+            ->assertSessionHas('berhasil', '3 siswa sudah dijadwalkan di Lab 1 dalam 2 sesi.');
 
         $sesi = SesiUjian::orderBy('jadwal_mulai')->get();
 

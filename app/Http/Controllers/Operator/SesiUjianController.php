@@ -139,8 +139,16 @@ class SesiUjianController extends Controller
                 ])
             : collect();
 
+        // Dari pengalihan sesudah Jadwalkan, untuk mapel berikutnya di ruang
+        // yang sama. Isian yang bukan tanggal diabaikan.
+        $mulai = (string) $request->query('mulai', '');
+
         return Inertia::render('Operator/JadwalkanUjian', [
             'tahunAjaran' => $tahun ? ['nama' => $tahun->nama, 'semester' => $tahun->semester] : null,
+            'isianAwal' => [
+                'ruangan' => mb_substr((string) $request->query('ruangan', ''), 0, 50),
+                'mulai' => preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $mulai) === 1 ? $mulai : '',
+            ],
             'paket' => $paket,
             'ruangan' => $tahun
                 ? SesiUjian::where('tahun_ajaran_id', $tahun->id)->bukanUlangan()->distinct()->orderBy('ruangan')->pluck('ruangan')
@@ -272,15 +280,18 @@ class SesiUjianController extends Controller
             return [$jumlah, $dibuat];
         });
 
-        // Satu sesi langsung ke rinciannya untuk membuat link pengawas. Beberapa
-        // sesi kembali ke daftar, supaya semuanya terlihat sekaligus.
-        if (count($sesi) === 1) {
-            return redirect('/operator/sesi/'.$sesi[0]->id)
-                ->with('berhasil', $jumlah.' siswa sudah dijadwalkan di '.$isian['ruangan'].'.');
-        }
+        // Kembali ke formulir yang sama, terisi ruangan dan jam sesudah mapel
+        // tadi selesai ditambah jeda, jadi mapel berikutnya di ruang yang sama
+        // tinggal memilih paket. Keputusan pemilik produk 16 November 2026,
+        // supaya satu ruang sehari penuh tidak butuh formulir baru. Jedanya
+        // sama dengan jamBerikutnya di resources/js/jadwal.js.
+        $lanjut = end($susunan)['selesai']->copy()->addMinutes(30);
 
-        return redirect('/operator/sesi')
-            ->with('berhasil', $jumlah.' siswa sudah dijadwalkan di '.$isian['ruangan'].' dalam '.count($sesi).' sesi.');
+        return redirect('/operator/sesi/jadwalkan?'.http_build_query([
+            'ruangan' => $isian['ruangan'],
+            'mulai' => $lanjut->format('Y-m-d\TH:i'),
+        ]))->with('berhasil', $jumlah.' siswa sudah dijadwalkan di '.$isian['ruangan']
+            .(count($sesi) > 1 ? ' dalam '.count($sesi).' sesi' : '').'.');
     }
 
     // Nama jadwal tidak ditanyakan sejak 13 Oktober 2026, karena isinya sudah

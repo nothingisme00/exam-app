@@ -2,7 +2,9 @@
 
 namespace App\Support;
 
+use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
+use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
@@ -46,6 +48,30 @@ class TemplatePolos
         }
 
         $cara->getStyle('A1')->getFont()->setBold(true);
+        $lembar->setActiveSheetIndex(0);
+    }
+
+    // Daftar pilihan satu kolom, misalnya Daftar kelas. Isinya di lembar
+    // tersembunyi karena rumus daftar langsung dibatasi 255 huruf, dan
+    // sekolah dengan puluhan kelas melewatinya. Tanpa pesan penolakan, jadi
+    // isian lain tetap boleh diketik dan yang salah ditangkap layar periksa
+    // dengan nomor barisnya.
+    public static function pilihan(Spreadsheet $lembar, Worksheet $kertas, string $judul, Collection $isi, string $kolom, int $batasBaris): void
+    {
+        $daftar = $lembar->createSheet();
+        $daftar->setTitle($judul);
+        $daftar->fromArray($isi->map(fn ($nama) => [$nama])->values()->all());
+        $daftar->setSheetState(Worksheet::SHEETSTATE_HIDDEN);
+
+        $aturan = new DataValidation;
+        $aturan->setType(DataValidation::TYPE_LIST);
+        $aturan->setErrorStyle(DataValidation::STYLE_STOP);
+        $aturan->setAllowBlank(true);
+        $aturan->setShowDropDown(true);
+        $aturan->setShowErrorMessage(false);
+        $aturan->setFormula1("'{$judul}'!\$A\$1:\$A\$".$isi->count());
+
+        $kertas->setDataValidation($kolom.'2:'.$kolom.$batasBaris, $aturan);
         $lembar->setActiveSheetIndex(0);
     }
 

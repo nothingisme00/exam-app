@@ -5454,3 +5454,56 @@ Hal yang gampang rusak:
 Diperiksa lewat browse di 360 dan 1366 piksel di porta 8020 dengan paket 10
 yang dikunci sementara dan kelas uji berisi dua siswa, yang sudah dikembalikan
 dan dihapus lagi. Tesnya di `SesiUjianTest` dan `tests/js/jadwal.test.js`.
+
+## Perubahan 16 November 2026: wali kelas sesudah impor guru, dan mapel berikutnya
+
+Pemilik produk bertanya di mana menetapkan wali kelas sesudah impor guru.
+Jawabannya waktu itu hanya Siswa → pilih kelas → Ubah kelas, satu kelas sekali.
+Pemilik produk memilih **keduanya**: tabel Atur wali kelas dan kolom WALI KELAS
+di template guru. Di hari yang sama tahap 3 jadwal dikerjakan dalam bentuk
+paling ringan, atas permintaan pemilik produk supaya tidak menambah kerjaan
+operator. PRD 7.4, 7.11, dan lampiran template guru sudah diperbarui. Tidak
+ada migrasi.
+
+**Tabel Atur wali kelas** di `/operator/staf/wali-kelas`
+(`KelasController::wali` dan `simpanWali`, `Pages/Operator/WaliKelas.vue`).
+Pintunya tombol di halaman Guru dan pita kuning di papan Rapor kalau ada kelas
+tanpa wali, bukan butir menu. Hal yang gampang rusak:
+
+1. **Alamatnya wajib di atas `staf/{staf}`,** sama dengan `staf/akun-guru`.
+2. **Aturan guru satu method `aturanWali`,** dipakai formulir kelas dan tabel
+   ini: guru aktif sekolah itu.
+3. **Kunci kiriman adalah nomor kelas,** jadi kelasnya diperiksa terpisah:
+   semua harus kelas tahun ajaran aktif sekolah itu. Alamat ini tidak
+   berparameter model, jadi penjaga antarsekolahnya di `WaliKelasTest`, bukan
+   di `IsolasiSekolahTest`.
+
+**Kolom WALI KELAS di template guru.** Hal yang gampang rusak:
+
+1. **Lembar pilihan satu pintu `TemplatePolos::pilihan`,** dipakai template
+   siswa, guru, dan mapel. Dulu kembar di `TemplateSiswa` dan `TemplateMapel`.
+2. **Guru terdaftar dilewati tetapi wali kelasnya diisi,** dan wali lama kelas
+   itu ditimpa. Layar periksa menulis "ganti dari" lewat `wali_lama`.
+3. **Baris kembar dilewati utuh, termasuk wali kelasnya.** Guru yang ditulis
+   dua kali dengan dua kelas hanya mendapat kelas di baris pertama.
+4. **Guru nonaktif yang ditulis jadi wali ditolak** di barisnya, sama dengan
+   `aturanWali`.
+5. **`ImporGuru::simpan` mengembalikan `['baru', 'wali']`,** dan `wali` hanya
+   menghitung kelas yang walinya benar benar berubah.
+
+**Mapel berikutnya di ruang yang sama.** `simpanJadwal` selalu kembali ke
+`/operator/sesi/jadwalkan?ruangan=...&mulai=...`, dengan jam sesudah sesi
+terakhir selesai ditambah 30 menit, kembar dengan jeda `jamBerikutnya`. Dulu
+satu sesi ke rinciannya dan beberapa sesi ke daftar. Hal yang gampang rusak:
+
+1. **`jadwalkan` membaca `ruangan` dan `mulai` sebagai `isianAwal`,** dan
+   `mulai` yang bukan bentuk `2026-12-01T09:30` diabaikan.
+2. **`useForm` mempertahankan isian lama** karena halaman tujuannya sama, jadi
+   `onSuccess` di `simpan` mengisi ulang formulir dari `isianAwal` yang baru.
+   Ketahuan lewat browse: tanpa itu paket dan jam lama tetap terisi.
+3. **Link pengawas dibuat dari daftar Jadwal ujian → Buka,** karena halaman
+   tidak lagi pindah ke rinci sesi sesudah menyimpan.
+
+Diperiksa lewat browse di 360 dan 1366 piksel di porta 8020 dengan paket 10
+yang dikunci sementara dan kelas uji, yang sudah dikembalikan dan dihapus lagi.
+Tesnya di `WaliKelasTest`, `ImporGuruTest`, dan `SesiUjianTest`.

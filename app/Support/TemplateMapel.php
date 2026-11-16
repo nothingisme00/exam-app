@@ -3,10 +3,8 @@
 namespace App\Support;
 
 use Illuminate\Support\Collection;
-use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
-use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 // Template mata pelajaran, permintaan pemilik produk 12 November 2026.
 // Polos seperti template lain, lihat TemplatePolos. JURUSAN kosong berarti
@@ -30,7 +28,7 @@ class TemplateMapel
         $kertas->getStyle('B2:B'.self::BATAS_BARIS)->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
 
         if ($jurusan->isNotEmpty()) {
-            self::pasangPilihanJurusan($lembar, $kertas, $jurusan);
+            TemplatePolos::pilihan($lembar, $kertas, 'Daftar jurusan', $jurusan, 'C', self::BATAS_BARIS);
         }
 
         TemplatePolos::caraMengisi($lembar, [
@@ -41,25 +39,5 @@ class TemplateMapel
         ]);
 
         return $lembar;
-    }
-
-    // Lembar tersembunyi seperti Daftar kelas di template siswa, karena
-    // rumus daftar langsung dibatasi 255 huruf. Tanpa pesan penolakan, jadi
-    // jurusan yang salah tetap ditangkap layar periksa dengan nomor barisnya.
-    private static function pasangPilihanJurusan(Spreadsheet $lembar, Worksheet $kertas, Collection $jurusan): void
-    {
-        $daftar = $lembar->createSheet();
-        $daftar->setTitle('Daftar jurusan');
-        $daftar->fromArray($jurusan->map(fn ($nama) => [$nama])->values()->all());
-        $daftar->setSheetState(Worksheet::SHEETSTATE_HIDDEN);
-
-        $aturan = new DataValidation;
-        $aturan->setType(DataValidation::TYPE_LIST);
-        $aturan->setAllowBlank(true);
-        $aturan->setShowDropDown(true);
-        $aturan->setShowErrorMessage(false);
-        $aturan->setFormula1("'Daftar jurusan'!\$A\$1:\$A\$".$jurusan->count());
-
-        $kertas->setDataValidation('C2:C'.self::BATAS_BARIS, $aturan);
     }
 }

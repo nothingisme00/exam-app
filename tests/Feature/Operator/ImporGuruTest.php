@@ -3,7 +3,9 @@
 namespace Tests\Feature\Operator;
 
 use App\Enums\Peran;
+use App\Models\Kelas;
 use App\Models\Pengguna;
+use App\Models\TahunAjaran;
 use App\Support\TemplateGuru;
 use App\Support\TemplatePolos;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -34,10 +36,13 @@ class ImporGuruTest extends TestCase
         $this->operator = $this->buatAkun(Peran::Operator, 'operator');
     }
 
-    // Polos sejak 12 November 2026: judul NAMA di baris 1, tanpa NO dan
-    // tanpa baris contoh, keterangan di lembar kedua.
-    public function test_template_hanya_nama(): void
+    // Polos sejak 12 November 2026: judul di baris 1, tanpa NO dan tanpa
+    // baris contoh, keterangan di lembar kedua. Kolom WALI KELAS sejak 16
+    // November 2026, dengan daftar kelas tahun ajaran aktif.
+    public function test_template_nama_dan_wali_kelas(): void
     {
+        $this->buatKelas('X DKV');
+
         $balasan = $this->actingAs($this->operator)->get('/operator/staf/impor/template');
         $balasan->assertOk();
 
@@ -46,10 +51,63 @@ class ImporGuruTest extends TestCase
         $buku = IOFactory::load($jalur);
         $kertas = $buku->getSheet(0);
 
-        $this->assertSame('NAMA', $kertas->getCell('A1')->getValue());
-        $this->assertNull($kertas->getCell('B1')->getValue());
+        $this->assertSame(['NAMA', 'WALI KELAS'], $kertas->rangeToArray('A1:B1')[0]);
+        $this->assertNull($kertas->getCell('C1')->getValue());
         $this->assertNull($kertas->getCell('A2')->getValue());
         $this->assertSame('Cara mengisi', $buku->getSheet(1)->getTitle());
+        $this->assertSame('X DKV', $buku->getSheetByName('Daftar kelas')->getCell('A1')->getValue());
+        $this->assertSame("'Daftar kelas'!\$A\$1:\$A\$1", $kertas->getCell('B2')->getDataValidation()->getFormula1());
+    }
+
+    public function test_guru_baru_menjadi_wali_kelas(): void
+    {
+        $dkv = $this->buatKelas('X DKV');
+
+        $this->simpanWali([['Rina Wulandari', 'x dkv'], ['Budi Santoso', '']])
+            ->assertSessionHas('berhasil', '2 guru sudah tersimpan. Username dan kata sandinya ada di tabel akun guru. 1 wali kelas sudah diatur.');
+
+        $this->assertSame('Rina Wulandari', $dkv->fresh()->waliKelas->nama);
+    }
+
+    // Guru yang sudah terdaftar tidak dibuat ulang, tetapi wali kelasnya diisi,
+    // menimpa wali kelas lama di kelas itu.
+    public function test_guru_terdaftar_mendapat_wali_kelas_tanpa_akun_baru(): void
+    {
+        $this->simpan(['Rina Wulandari', 'Budi Santoso']);
+        $dkv = $this->buatKelas('X DKV');
+        $dkv->update(['wali_kelas_id' => Pengguna::where('nama', 'Budi Santoso')->value('id')]);
+
+        $this->actingAs($this->operator)->post('/operator/staf/impor', [
+            'berkas' => [$this->berkas([['Rina Wulandari', 'X DKV']])],
+        ])->assertInertia(fn (AssertableInertia $halaman) => $halaman
+            ->where('hasil.guru.0.terdaftar', 'Rina Wulandari')
+            ->where('hasil.guru.0.wali_kelas', 'X DKV')
+            ->where('hasil.guru.0.wali_lama', 'Budi Santoso'));
+
+        $this->simpanWali([['Rina Wulandari', 'X DKV']])
+            ->assertSessionHas('berhasil', '1 wali kelas sudah diatur.');
+
+        $this->assertSame(2, Pengguna::where('peran', Peran::Guru)->count());
+        $this->assertSame('Rina Wulandari', $dkv->fresh()->waliKelas->nama);
+    }
+
+    public function test_kelas_wali_yang_tidak_ada_atau_ganda_jadi_kesalahan(): void
+    {
+        $this->buatKelas('X DKV');
+
+        $this->actingAs($this->operator)->post('/operator/staf/impor', [
+            'berkas' => [$this->berkas([
+                ['Rina Wulandari', 'X DKV'],
+                ['Budi Santoso', 'x dkv'],
+                ['Sari Dewi', 'XII TKJ'],
+            ])],
+        ])->assertInertia(fn (AssertableInertia $halaman) => $halaman
+            ->where('hasil.kesalahan', [
+                ['baris' => 3, 'pesan' => 'kelas X DKV sudah diwalikan guru di baris 2', 'berkas' => null],
+                ['baris' => 4, 'pesan' => 'kelas XII TKJ belum ada, impor siswa dulu', 'berkas' => null],
+            ]));
+
+        $this->assertSame(0, Pengguna::where('peran', Peran::Guru)->count());
     }
 
     // Template lama berjudul NO dan NAMA di baris 7 dengan baris contoh di
@@ -208,9 +266,32 @@ class ImporGuruTest extends TestCase
         ]);
     }
 
+    private function simpanWali(array $baris)
+    {
+        return $this->actingAs($this->operator)->post('/operator/staf/impor/simpan', [
+            'guru' => array_map(fn ($isi, $urut) => [
+                'baris' => TemplatePolos::BARIS_MULAI + $urut,
+                'nama' => $isi[0],
+                'wali_kelas' => $isi[1],
+            ], $baris, array_keys($baris)),
+        ]);
+    }
+
+    private function buatKelas(string $nama): Kelas
+    {
+        $tahun = TahunAjaran::firstOrCreate(
+            ['sekolah_id' => $this->operator->sekolah_id, 'aktif' => true],
+            ['nama' => '2026/2027', 'semester' => 1],
+        );
+
+        return Kelas::create([
+            'sekolah_id' => $this->operator->sekolah_id, 'tahun_ajaran_id' => $tahun->id, 'nama' => $nama, 'tingkat' => 10,
+        ]);
+    }
+
     private function berkas(array $baris, string $nama = 'Guru.xlsx'): UploadedFile
     {
-        $lembar = TemplateGuru::buat();
+        $lembar = TemplateGuru::buat(collect());
         $kertas = $lembar->getActiveSheet();
 
         foreach ($baris as $urut => $isi) {

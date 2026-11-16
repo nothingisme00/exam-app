@@ -198,11 +198,13 @@ Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix(
     Route::put('kelas/{kelas}', [KelasController::class, 'update']);
     Route::delete('kelas/{kelas}', [KelasController::class, 'destroy']);
 
-    // Akun guru dan impor wajib di atas staf/{staf}, kalau tidak kata
-    // impor dibaca sebagai nomor akun.
+    // Akun guru, wali kelas, dan impor wajib di atas staf/{staf}, kalau tidak
+    // kata impor dibaca sebagai nomor akun.
     Route::get('staf', [StafController::class, 'index']);
     Route::post('staf', [StafController::class, 'store']);
     Route::get('staf/akun-guru', [StafController::class, 'tabelAkun']);
+    Route::get('staf/wali-kelas', [KelasController::class, 'wali']);
+    Route::put('staf/wali-kelas', [KelasController::class, 'simpanWali']);
     Route::get('staf/impor', [ImporGuruController::class, 'formulir']);
     Route::post('staf/impor', [ImporGuruController::class, 'baca']);
     Route::post('staf/impor/simpan', [ImporGuruController::class, 'simpan']);

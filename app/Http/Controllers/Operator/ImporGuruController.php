@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Operator;
 
 use App\Http\Controllers\Controller;
 use App\Support\ImporGuru;
+use App\Support\ImporSiswa;
 use App\Support\TemplateGuru;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,10 +17,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 // simpan. Username dan kata sandinya dibaca operator di tabel akun guru.
 class ImporGuruController extends Controller
 {
-    public function template(): StreamedResponse
+    public function template(Request $request): StreamedResponse
     {
+        $lembar = TemplateGuru::buat(collect(ImporSiswa::namaKelas($request->user()->sekolah_id)));
+
         return response()->streamDownload(
-            fn () => (new Xlsx(TemplateGuru::buat()))->save('php://output'),
+            fn () => (new Xlsx($lembar))->save('php://output'),
             TemplateGuru::NAMA_BERKAS,
             ['content-type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
         );
@@ -79,11 +82,15 @@ class ImporGuruController extends Controller
 
         $jumlah = ImporGuru::simpan($hasil, $sekolahId);
 
-        if ($jumlah === 0) {
+        if ($jumlah['baru'] === 0 && $jumlah['wali'] === 0) {
             return redirect('/operator/staf')->with('pesan', 'Semua guru di berkas itu sudah terdaftar.');
         }
 
-        return redirect('/operator/staf')
-            ->with('berhasil', $jumlah.' guru sudah tersimpan. Username dan kata sandinya ada di tabel akun guru.');
+        $kabar = array_filter([
+            $jumlah['baru'] ? $jumlah['baru'].' guru sudah tersimpan. Username dan kata sandinya ada di tabel akun guru.' : null,
+            $jumlah['wali'] ? $jumlah['wali'].' wali kelas sudah diatur.' : null,
+        ]);
+
+        return redirect('/operator/staf')->with('berhasil', implode(' ', $kabar));
     }
 }
