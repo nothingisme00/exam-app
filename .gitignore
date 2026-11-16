@@ -28,3 +28,8 @@ Thumbs.db
 .gstack/
 /tests/beban/uji-beban.json
 /.claude/tdd-guard/data/test.json
+
+# Berkas Excel berisi data sekolah sungguhan tidak masuk repo. Simpan di
+# 12_Data_Uji_Exam_App di luar folder proyek.
+/*.xlsx
+/*.xls
