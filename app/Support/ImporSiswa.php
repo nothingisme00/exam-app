@@ -98,14 +98,18 @@ class ImporSiswa
             ->get(['nama', 'nomor_induk', 'jurusan', 'agama'])
             ->keyBy('nomor_induk');
 
+        $tujuan = array_map(fn ($satu) => self::kelasTujuan(
+            self::rapikan($satu['kelas'] ?? ''), self::rapikan($satu['jurusan'] ?? ''), $kelas,
+        ), $daftar);
+
         // Jurusan menempel di tiap siswa sejak 13 November 2026, karena satu
         // kelas boleh berisi beberapa jurusan. Baris yang JURUSAN-nya kosong
         // mewarisi jurusan kelas lama, atau satu satunya jurusan yang ditulis
         // untuk kelas itu di berkas, seperti berkas lama yang menulisnya sekali.
         $jurusanDiBerkas = [];
 
-        foreach ($daftar as $satu) {
-            $kunci = self::kunciKelas($satu['kelas'] ?? '');
+        foreach ($daftar as $urut => $satu) {
+            $kunci = self::kunciKelas($tujuan[$urut][0]);
             $isi = self::rapikan($satu['jurusan'] ?? '');
 
             if ($kunci !== '' && $isi !== '') {
@@ -121,11 +125,11 @@ class ImporSiswa
         $kelasBaru = [];
         $sudahMuncul = [];
 
-        foreach ($daftar as $satu) {
+        foreach ($daftar as $urut => $satu) {
             $baris = (int) ($satu['baris'] ?? 0);
             $nisn = self::rapikan($satu['nisn'] ?? '');
             $nama = self::rapikan($satu['nama'] ?? '');
-            $namaKelas = self::rapikan($satu['kelas'] ?? '');
+            [$namaKelas, $pesanKelas] = $tujuan[$urut];
             $isiJurusan = self::rapikan($satu['jurusan'] ?? '');
             $kunci = self::kunciKelas($namaKelas);
             $lama = $kelas[$kunci] ?? null;
@@ -152,6 +156,8 @@ class ImporSiswa
                 $pesan[] = 'nama kelas terlalu panjang, paling banyak 50 huruf';
             } elseif ($tingkat === null) {
                 $pesan[] = 'nama kelas '.$namaKelas.' harus diawali jenjang, misalnya X TKJ 1 atau 7A';
+            } elseif ($pesanKelas !== null) {
+                $pesan[] = $pesanKelas;
             } elseif (! $lama) {
                 $kelasBaru[$kunci] ??= ['nama' => $namaKelas, 'tingkat' => $tingkat, 'jumlah' => 0];
                 $kelasBaru[$kunci]['jumlah']++;
@@ -207,6 +213,37 @@ class ImporSiswa
         }
 
         return ['siswa' => $siswa, 'kesalahan' => $kesalahan, 'kelas_baru' => array_values($kelasBaru)];
+    }
+
+    // Keputusan pemilik produk 16 November 2026. KELAS yang hanya jenjang
+    // digabung dengan JURUSAN, jadi X dan DKV masuk X DKV, atau satu satunya
+    // kelas berakhiran huruf atau angka seperti X DKV 1. Kalau ada beberapa
+    // seperti X FARMASI A dan B, barisnya ditolak dan nama kelasnya tetap X,
+    // supaya kiriman ulang dari layar juga tetap ditolak. Membagi rata hanya
+    // menebak, padahal kelas tercetak di kartu ujian dan daftar hadir.
+    // Mengembalikan nama kelas tujuan dan pesan salahnya.
+    private static function kelasTujuan(string $namaKelas, string $jurusan, array $kelas): array
+    {
+        if ($jurusan === '' || preg_match('/^(XIII|XII|XI|X|IX|VIII|VII|1[0-3]|[7-9])$/i', $namaKelas) !== 1) {
+            return [$namaKelas, null];
+        }
+
+        $calon = $namaKelas.' '.$jurusan;
+        $kunci = self::kunciKelas($calon);
+
+        if (isset($kelas[$kunci])) {
+            return [$kelas[$kunci]['nama'], null];
+        }
+
+        $pola = '/^'.preg_quote($kunci, '/').'[ -]?([a-z]|\d{1,2})$/u';
+        $mirip = array_column(array_filter($kelas, fn ($satu) => preg_match($pola, self::kunciKelas($satu['nama'])) === 1), 'nama');
+
+        return match (count($mirip)) {
+            0 => [$calon, null],
+            1 => [$mirip[0], null],
+            default => [$namaKelas, $calon.' punya '.count($mirip).' kelas, tulis '
+                .implode(', ', array_slice($mirip, 0, -1)).' atau '.end($mirip).' di kolom KELAS'],
+        };
     }
 
     // Menerima hasil periksa() yang sudah bersih. Siswa yang sudah terdaftar

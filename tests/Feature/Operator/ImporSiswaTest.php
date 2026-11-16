@@ -270,6 +270,74 @@ class ImporSiswaTest extends TestCase
         );
     }
 
+    // Keputusan pemilik produk 16 November 2026: KELAS yang hanya jenjang
+    // digabung dengan JURUSAN, jadi siswa langsung terpilah ke kelasnya.
+    public function test_jenjang_saja_digabung_dengan_jurusan_jadi_kelas_baru(): void
+    {
+        $this->simpan([
+            ['0051234567', 'Afra', 'X', 'DKV'],
+            ['0051234568', 'Kanaya', 'x', 'DKV'],
+            ['0051234569', 'Hasya', 'XI', 'LAYKES'],
+        ])->assertSessionHas('berhasil');
+
+        $dkv = Kelas::where('nama', 'X DKV')->sole();
+        $laykes = Kelas::where('nama', 'XI LAYKES')->sole();
+
+        $this->assertSame([10, 'DKV', 2], [$dkv->tingkat, $dkv->jurusan, $dkv->siswa()->count()]);
+        $this->assertSame([11, 'LAYKES', 1], [$laykes->tingkat, $laykes->jurusan, $laykes->siswa()->count()]);
+        $this->assertFalse(Kelas::where('nama', 'X')->exists());
+    }
+
+    public function test_jenjang_saja_masuk_kelas_yang_sudah_ada(): void
+    {
+        $dkv = $this->buatKelas($this->operator->sekolah_id, 'X DKV');
+        $farmasi = $this->buatKelas($this->operator->sekolah_id, 'X FARMASI A');
+
+        $this->actingAs($this->operator)->post('/operator/siswa/impor', [
+            'berkas' => [$this->berkas([['0051234567', 'Afra', 'x', 'dkv'], ['0051234568', 'Angel', 'X', 'Farmasi']])],
+        ])->assertInertia(fn (AssertableInertia $halaman) => $halaman
+            ->where('hasil.kesalahan', [])
+            ->where('hasil.kelas_baru', [])
+            ->where('hasil.siswa.0.kelas', 'X DKV')
+            ->where('hasil.siswa.0.kelas_id', $dkv->id)
+            ->where('hasil.siswa.1.kelas', 'X FARMASI A')
+            ->where('hasil.siswa.1.kelas_id', $farmasi->id));
+
+        $this->simpan([['0051234567', 'Afra', 'X DKV', 'dkv'], ['0051234568', 'Angel', 'X FARMASI A', 'Farmasi']])
+            ->assertSessionHas('berhasil');
+
+        $this->assertSame(1, $dkv->siswa()->count());
+        $this->assertSame(1, $farmasi->siswa()->count());
+        $this->assertSame(3, Kelas::count());
+    }
+
+    // Membagi rata hanya menebak, padahal kelas tercetak di kartu ujian dan
+    // daftar hadir. Sekolah yang tahu siapa di A dan siapa di B.
+    public function test_jurusan_berkelas_dua_wajib_ditulis_lengkap(): void
+    {
+        $a = $this->buatKelas($this->operator->sekolah_id, 'X FARMASI A');
+        $b = $this->buatKelas($this->operator->sekolah_id, 'X FARMASI B');
+
+        $this->actingAs($this->operator)->post('/operator/siswa/impor', [
+            'berkas' => [$this->berkas([['0051234567', 'Angel', 'X', 'FARMASI'], ['0051234568', 'Asyifa', 'X FARMASI B', 'FARMASI']])],
+        ])->assertInertia(fn (AssertableInertia $halaman) => $halaman
+            ->where('hasil.kesalahan', [
+                ['baris' => 2, 'pesan' => 'X FARMASI punya 2 kelas, tulis X FARMASI A atau X FARMASI B di kolom KELAS', 'berkas' => null],
+            ])
+            ->where('hasil.siswa.1.kelas_id', $b->id));
+
+        $this->simpan([['0051234567', 'Angel', 'X', 'FARMASI']])->assertRedirect('/operator/siswa/impor');
+
+        $this->assertSame(0, $a->siswa()->count() + $b->siswa()->count());
+    }
+
+    public function test_jenjang_saja_tanpa_jurusan_tetap_kelas_jenjang(): void
+    {
+        $this->simpan([['0051234567', 'Afra', 'X', '']])->assertSessionHas('berhasil');
+
+        $this->assertSame(1, Kelas::where('nama', 'X')->sole()->siswa()->count());
+    }
+
     // Jurusan yang ditulis sekali untuk satu kelas tetap berlaku untuk baris
     // lain yang kosong, seperti berkas sebelum 13 November 2026.
     public function test_jurusan_kosong_mewarisi_jurusan_kelas(): void

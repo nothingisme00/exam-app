@@ -34,8 +34,8 @@ class TemplateSiswa
             'Cara mengisi',
             'Satu baris satu siswa, mulai baris 2. Semua kelas boleh dalam satu berkas.',
             'NISN, NAMA, dan KELAS wajib. JURUSAN dan AGAMA boleh kosong.',
-            'Nama kelas diawali jenjang, misalnya X TKJ 1, XI DKV 2, atau 7A. Kelas yang belum ada dibuat otomatis.',
-            'JURUSAN dan AGAMA ditulis per siswa, karena satu kelas boleh berisi beberapa jurusan.',
+            'KELAS boleh jenjang saja. X dengan JURUSAN DKV masuk kelas X DKV. Kelas yang belum ada dibuat otomatis.',
+            'Kalau jurusannya punya dua kelas, tulis KELAS lengkap, misalnya X FARMASI A.',
             'Username dan kata sandi dibuat sistem.',
         ]);
 

@@ -949,6 +949,8 @@ Sejak 13 November 2026 JURUSAN dan AGAMA ditulis per siswa, karena satu kelas bo
 
 Sejak 3 Oktober 2026 hanya lima kolom, dan sejak 12 November 2026 empat karena NO dibuang, supaya TU atau operator Dapodik bisa mengisinya tanpa penjelasan. Kolom KELAS menawarkan daftar kelas tahun ajaran aktif sekolah itu, jadi templatenya dibuat ulang setiap diunduh. Daftarnya hanya saran. Kelas yang belum ada ikut dibuat saat impor, dan jenjangnya dibaca dari awal nama kelas, misalnya X TKJ 1, XI DKV 2, atau 7A. Kelas baru yang namanya tidak diawali jenjang ditolak di barisnya. Jurusan kelas baru hanya diisi kalau seluruh barisnya satu jurusan, dan untuk kelas lama hanya mengisi jurusan yang masih kosong. Kolom NISN berformat teks supaya nol di depan tidak hilang. NISN yang sudah terdaftar dilewati dan ditandai di layar periksa, sehingga berkas yang sama boleh diunggah ulang. Username dan kata sandi dibuat sistem.
 
+**KELAS boleh berisi jenjang saja** (keputusan pemilik produk 16 November 2026). Jenjang itu digabung dengan JURUSAN siswanya, jadi X dengan DKV masuk kelas X DKV, atau satu satunya kelas jurusan itu seperti X DKV 1. Kalau belum ada, kelasnya dibuat. Kalau jurusan itu punya beberapa kelas, misalnya X FARMASI A dan X FARMASI B, barisnya ditolak dan operator menulis kelas lengkapnya, karena kelas tercetak di kartu ujian dan daftar hadir dan dipakai menjadwalkan ruang. Membagi siswa rata menurut nama ditawarkan dan tidak dipilih. Jenjang tanpa JURUSAN tetap jadi kelas bernama jenjang itu.
+
 **Template guru**
 
 Satu berkas untuk seluruh sekolah.

@@ -5352,3 +5352,34 @@ repo dan alasannya:
 `deploy/env-produksi.contoh` memuat blok `TRIPAY_*` dengan alamat sungguhan,
 karena bawaan `config/services.php` adalah mode uji dan kunci yang diisi tanpa
 alamatnya diam diam membayar ke sandbox.
+
+## Perubahan 16 November 2026: impor siswa memilah kelas
+
+Sekolah mengisi template siswa dengan KELAS berisi jenjang saja (X, XI, XII)
+dan jurusan di JURUSAN, lalu seluruh kelas X masuk satu kelas bernama X.
+Pemilik produk memilih jenjang digabung dengan jurusan, X dan DKV masuk X DKV,
+dan jurusan yang punya beberapa kelas ditandai Perbaiki. Membagi X FARMASI rata
+ke A dan B menurut nama ditawarkan dan tidak dipilih, karena kelas tercetak di
+kartu ujian dan daftar hadir dan dipakai Jadwalkan ujian. PRD bagian 15 sudah
+diperbarui. Tidak ada migrasi.
+
+Satu pintunya `ImporSiswa::kelasTujuan`, dipanggil sekali per baris di awal
+`periksa`. Hal yang gampang rusak:
+
+1. **Nama tujuan dipakai di semua langkah sesudahnya,** termasuk
+   `$jurusanDiBerkas`, `$kelasBaru`, dan `jurusan_kelas`. Kalau salah satunya
+   membaca isi mentah KELAS lagi, kelas baru X DKV kehilangan jurusannya.
+2. **Urutan cocok: nama persis, lalu satu satunya kelas berakhiran satu huruf
+   atau angka sampai dua digit** (X DKV 1, X FARMASI A), lalu kelas baru.
+   Lebih dari satu berarti salah.
+3. **Baris yang salah tetap bernama kelas X, bukan X FARMASI,** supaya kiriman
+   ulang dari layar ke `simpan` juga ditolak. `periksa` kedua membaca nama
+   tujuan yang dikirim balik sebagai nama lengkap, jadi hasilnya sama.
+4. **Jenjang tanpa JURUSAN tetap kelas jenjang itu,** seperti sebelumnya.
+5. Layar periksa mengurutkan kelompok menurut jenjang lalu nama kelas.
+
+Dicoba dengan berkas sekolah 331 siswa terhadap kelas X DKV, X FARMASI A dan
+B, X LAYKES A dan B, X SPA, X TLM sementara di dalam transaksi yang dibatalkan:
+113 baris X FARMASI dan X LAYKES ditandai Perbaiki, sisanya terpilah, dan
+delapan kelas XI dan XII dibuat baru. Layar periksa belum dilihat lewat browse.
+Tesnya di `ImporSiswaTest`.

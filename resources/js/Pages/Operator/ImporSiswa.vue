@@ -39,12 +39,15 @@ const perKelas = computed(() => {
         kelompok.get(nama).push(satu)
     }
 
+    // Urut jenjang lalu nama, karena baris berkas boleh acak dan jenjang saja
+    // dipilah ke kelas jurusannya.
     return [...kelompok].map(([nama, siswa]) => ({
         nama,
         siswa,
         baru: siswa.some((satu) => satu.kelas_baru),
         tingkat: siswa.find((satu) => satu.kelas_baru)?.tingkat,
-    }))
+        urutan: siswa[0].tingkat ?? 99,
+    })).sort((a, b) => a.urutan - b.urutan || a.nama.localeCompare(b.nama, 'id', { numeric: true }))
 })
 
 const dilengkapi = computed(() => props.hasil?.siswa.filter((satu) => satu.terdaftar && satu.lengkapi.length).length ?? 0)
