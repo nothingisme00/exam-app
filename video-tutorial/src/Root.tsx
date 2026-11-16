@@ -1,4 +1,4 @@
-import { Composition, Folder } from "remotion";
+import { Composition, Folder, Still } from "remotion";
 import { Adegan } from "./Adegan";
 import { Alur, DURASI_ALUR } from "./Alur";
 import { AdeganAlur, AlurGuru, durasiAlur, Peta } from "./alur/AlurGuru";
@@ -6,6 +6,7 @@ import { BAGIAN, LAMA_PETA } from "./alur/naskah";
 import { DURASI_EXCEL, Excel } from "./Excel";
 import { DURASI_PROMOSI } from "./promo/naskah";
 import { Promosi } from "./promo/Promosi";
+import { ThumbnailSoal } from "./Thumbnail";
 import { DURASI_KARTU, KartuBab } from "./KartuBab";
 import { VIDEO, VIDEO_UTAMA } from "./naskah";
 import { durasiPenutup, Penutup } from "./Sampul";
@@ -74,6 +75,8 @@ export const RemotionRoot: React.FC = () => (
         )}
       </Folder>
     </Folder>
+    {/* Thumbnail YouTube untuk GuruSoalLengkap. */}
+    <Still id="ThumbnailSoal" component={ThumbnailSoal} width={1280} height={720} />
     <Folder name="Bagian">
       <Composition
         id="Alur"
