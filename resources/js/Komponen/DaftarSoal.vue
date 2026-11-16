@@ -30,7 +30,7 @@ const props = defineProps({
 
 const emit = defineEmits(['pilih', 'ubah', 'keluarkan', 'aturCerita', 'hapusCerita'])
 
-const JENIS = { pg: 'PG', pgk: 'PG kompleks', esai: 'Esai' }
+const JENIS = { pg: 'PG', pgk: 'PG kompleks', kategori: 'PG kategori', esai: 'Esai' }
 
 const TOMBOL_IKON = 'flex h-11 w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-white hover:text-slate-900 disabled:opacity-30 disabled:hover:bg-transparent sm:h-9 sm:w-9'
 
@@ -64,7 +64,8 @@ const terbuka = ref(false)
 const daftarTampil = computed(() => layarSm.value || terbuka.value)
 
 function keterangan(satu) {
-    const ditahanPilihan = satu.pilihan.filter((pilih) => pilih.tetap).length
+    // Benar dan Salah PG kategori selalu ditahan, jadi tidak perlu disebut.
+    const ditahanPilihan = satu.jenis === 'kategori' ? 0 : satu.pilihan.filter((pilih) => pilih.tetap).length
 
     return [
         satu.tetap && ! satu.stimulus_id ? 'Tidak diacak' : null,

@@ -29,7 +29,11 @@ const emit = defineEmits(['selesai', 'batal'])
 const HURUF = ['A', 'B', 'C', 'D', 'E']
 const PALING_BANYAK = 5
 
-const JENIS = { pg: 'Pilihan ganda', pgk: 'PG kompleks', esai: 'Esai' }
+const JENIS = { pg: 'Pilihan ganda', pgk: 'PG kompleks', kategori: 'PG kategori', esai: 'Esai' }
+
+// PG kategori selalu Benar lalu Salah, ditulis server sendiri. Lembar hanya
+// menyimpan kuncinya.
+const PILIHAN_KATEGORI = ['Benar', 'Salah']
 
 // Soal yang belum tersimpan dari kunjungan sebelumnya, misalnya Chrome HP
 // tertutup sendiri saat jaringan mati. Dibaca di setup, bukan onMounted,
@@ -71,7 +75,8 @@ const terputus = ref(false)
 // daftar soal. Cerita hanya tampil di sini untuk soal lama yang diubah.
 const ceritaAktif = computed(() => props.cerita.find((satu) => satu.id === props.sunting?.stimulus_id) ?? null)
 
-const berpilihan = computed(() => isian.jenis !== 'esai')
+const kategori = computed(() => isian.jenis === 'kategori')
+const berpilihan = computed(() => isian.jenis !== 'esai' && ! kategori.value)
 const ganda = computed(() => isian.jenis === 'pgk')
 const bolehTambah = computed(() => isian.pilihan.length < PALING_BANYAK)
 const bolehHapus = computed(() => isian.pilihan.length > PALING_SEDIKIT)
@@ -84,7 +89,7 @@ const pratinjauTerbuka = ref(false)
 const pratinjau = computed(() => ({
     jenis: isian.jenis,
     teks: isian.teks,
-    pilihan: isian.pilihan,
+    pilihan: kategori.value ? PILIHAN_KATEGORI : isian.pilihan,
     gambar: gambarBaru.value,
     nomor: props.sunting?.nomor ?? props.nomorBerikut,
     stimulus: ceritaAktif.value,
@@ -387,7 +392,7 @@ function simpan() {
                 <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="kosongkan">Kosongkan</button>
             </div>
 
-            <div class="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:gap-2" role="group" aria-label="Jenis soal">
+            <div class="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:gap-2" role="group" aria-label="Jenis soal">
                 <button
                     v-for="(nama, kunci) in JENIS"
                     :key="kunci"
@@ -431,6 +436,7 @@ function simpan() {
                     rows="3"
                     class="isian mt-2"
                     :class="{ 'isian-salah': isian.errors.teks }"
+                    :placeholder="kategori ? 'Satu pernyataan' : null"
                 />
                 <p v-if="isian.errors.teks" class="mt-1 text-base text-red-700">
                     {{ isian.errors.teks }}
@@ -538,6 +544,26 @@ function simpan() {
                         @click="aturPilihan = ! aturPilihan"
                     >
                         {{ aturPilihan ? 'Selesai' : 'Tahan atau hapus pilihan' }}
+                    </button>
+                </div>
+            </div>
+
+            <div v-if="kategori">
+                <p class="text-base font-medium">Kunci</p>
+                <p v-if="isian.errors.kunci" class="mt-1 text-base text-red-700">
+                    {{ isian.errors.kunci }}
+                </p>
+                <div class="mt-3 grid grid-cols-2 gap-2 sm:flex" role="group" aria-label="Kunci">
+                    <button
+                        v-for="(nama, nomor) in PILIHAN_KATEGORI"
+                        :key="nama"
+                        type="button"
+                        class="tombol sm:min-w-32"
+                        :class="isian.kunci === nomor ? 'tombol-utama' : 'tombol-sekunder'"
+                        :aria-pressed="isian.kunci === nomor"
+                        @click="tandaiKunci(isian, nomor)"
+                    >
+                        {{ nama }}
                     </button>
                 </div>
             </div>

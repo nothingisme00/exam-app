@@ -67,7 +67,7 @@ const pilihanTerisi = computed(() => props.pilihan.filter((teks) => teks.trim())
             </div>
         </div>
 
-        <p v-if="acakPilihan && jenis !== 'esai'" class="mt-3 text-center text-sm text-slate-500">
+        <p v-if="acakPilihan && jenis !== 'esai' && jenis !== 'kategori'" class="mt-3 text-center text-sm text-slate-500">
             Urutan pilihan diacak untuk tiap siswa
         </p>
     </div>

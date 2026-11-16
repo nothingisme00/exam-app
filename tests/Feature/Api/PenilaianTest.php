@@ -5,6 +5,7 @@ namespace Tests\Feature\Api;
 use App\Models\Jawaban;
 use App\Models\Soal;
 use App\Support\PenilaiOtomatis;
+use App\Support\PenulisSoal;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\MembuatSesiUjian;
 use Tests\TestCase;
@@ -67,10 +68,11 @@ class PenilaianTest extends TestCase
 
         PenilaiOtomatis::hitung($this->peserta);
 
-        $this->assertSame('2.00', Jawaban::where('soal_id', $soal->id)->first()->skor);
+        // 2 benar dibagi (2 kunci + 1 salah), dikali bobot 4.
+        $this->assertSame('2.67', Jawaban::where('soal_id', $soal->id)->first()->skor);
     }
 
-    public function test_mencentang_semua_pilihan_tidak_dapat_apa_apa(): void
+    public function test_mencentang_semua_pilihan_tidak_dapat_penuh(): void
     {
         $soal = $this->soalPgk();
 
@@ -78,7 +80,8 @@ class PenilaianTest extends TestCase
 
         PenilaiOtomatis::hitung($this->peserta);
 
-        $this->assertSame('0.00', Jawaban::where('soal_id', $soal->id)->first()->skor);
+        // 2 benar dibagi (2 kunci + 2 salah), dikali bobot 4.
+        $this->assertSame('2.00', Jawaban::where('soal_id', $soal->id)->first()->skor);
     }
 
     public function test_tidak_ada_nilai_minus(): void
@@ -147,6 +150,38 @@ class PenilaianTest extends TestCase
         PenilaiOtomatis::hitung($this->peserta);
 
         $this->assertNull($this->peserta->fresh()->nilai, 'Guru tetap harus memberi nol secara sadar.');
+    }
+
+    public function test_pg_kategori_benar_dapat_bobot_penuh_salah_dapat_nol(): void
+    {
+        $benar = $this->soalKategori(0);
+        $salah = $this->soalKategori(1);
+
+        $this->jawab($benar, [$this->pilihanBenar($benar)]);
+        $this->jawab($salah, [$this->pilihanSalah($salah)]);
+
+        PenilaiOtomatis::hitung($this->peserta);
+
+        $this->assertSame('1.00', Jawaban::where('soal_id', $benar->id)->first()->skor);
+        $this->assertSame('0.00', Jawaban::where('soal_id', $salah->id)->first()->skor);
+    }
+
+    private function soalKategori(int $kunci): Soal
+    {
+        $soal = PenulisSoal::tulis(new Soal([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'pembuat_id' => $this->guru->id,
+        ]), [
+            'mapel_id' => $this->mapel->id,
+            'jenis' => 'kategori',
+            'teks' => 'Pernyataan nomor '.$kunci,
+            'kunci' => $kunci,
+            'bobot' => 1,
+        ]);
+
+        $this->paket->soal()->attach($soal->id, ['urutan' => 80 + $kunci, 'bobot' => 1]);
+
+        return $soal;
     }
 
     private function jawab(Soal $soal, array $pilihanIds): void

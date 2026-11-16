@@ -17,7 +17,7 @@ defineProps({
 const emit = defineEmits(['tutup'])
 
 const HURUF = ['A', 'B', 'C', 'D', 'E']
-const JENIS = { pg: 'Pilihan ganda', pgk: 'PG kompleks', esai: 'Esai' }
+const JENIS = { pg: 'Pilihan ganda', pgk: 'PG kompleks', kategori: 'PG kategori', esai: 'Esai' }
 </script>
 
 <template>

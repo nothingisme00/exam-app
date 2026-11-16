@@ -4,6 +4,8 @@ namespace Tests\Feature\Api;
 
 use App\Models\LogAudit;
 use App\Models\PesertaUjian;
+use App\Models\Soal;
+use App\Support\PenulisSoal;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\MembuatSesiUjian;
@@ -257,5 +259,30 @@ class MulaiUjianTest extends TestCase
         $kedua = array_column($this->mulaiUjian()['soal'], 'id');
 
         $this->assertSame($pertama, $kedua);
+    }
+
+    // Pilihan PG kategori ditahan, jadi Benar selalu di atas. Sepuluh soal,
+    // karena tanpa penahan peluang semuanya kebetulan tetap urut 1 per 1024.
+    public function test_pg_kategori_selalu_tampil_benar_lalu_salah(): void
+    {
+        foreach (range(1, 10) as $nomor) {
+            $soal = PenulisSoal::tulis(new Soal(['sekolah_id' => $this->guru->sekolah_id]), [
+                'mapel_id' => $this->mapel->id,
+                'jenis' => 'kategori',
+                'teks' => 'Pernyataan '.$nomor,
+                'kunci' => $nomor % 2,
+                'bobot' => 1,
+            ]);
+
+            $this->paket->soal()->attach($soal->id, ['urutan' => 10 + $nomor, 'bobot' => 1]);
+        }
+
+        $kategori = collect($this->mulaiUjian()['soal'])->where('jenis', 'kategori');
+
+        $this->assertCount(10, $kategori);
+
+        foreach ($kategori as $soal) {
+            $this->assertSame(['Benar', 'Salah'], array_column($soal['pilihan'], 'teks'));
+        }
     }
 }

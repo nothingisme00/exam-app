@@ -10,6 +10,8 @@ use Random\Randomizer;
 // harus menghasilkan baris yang sama persis di database.
 class PenulisSoal
 {
+    public const PILIHAN_KATEGORI = ['Benar', 'Salah'];
+
     public static function tulis(Soal $soal, array $isian): Soal
     {
         $soal->fill([
@@ -30,6 +32,12 @@ class PenulisSoal
 
         if (in_array($isian['jenis'], ['pg', 'pgk'], true)) {
             self::tulisPilihan($soal, $isian['pilihan'], (array) $isian['kunci'], (array) ($isian['tetap'] ?? []));
+        }
+
+        // PG kategori selalu Benar lalu Salah, apapun isi kiriman. Keduanya
+        // ditahan supaya tidak pernah bertukar tempat di HP siswa.
+        if ($isian['jenis'] === 'kategori') {
+            self::tulisPilihan($soal, self::PILIHAN_KATEGORI, (array) $isian['kunci'], [0, 1]);
         }
 
         return $soal;

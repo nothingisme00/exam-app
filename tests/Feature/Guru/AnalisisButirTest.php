@@ -214,6 +214,21 @@ class AnalisisButirTest extends TestCase
         $this->assertSame([$kunciLama], $soal->pilihan()->where('benar', true)->pluck('id')->all());
     }
 
+    public function test_perbaiki_kunci_pg_kategori_hanya_benar_atau_salah(): void
+    {
+        $this->isiPeserta(2, fn (int $nomor) => [0 => true, 1 => true, 2 => true]);
+        $soal = $this->soalPaket[0];
+        $soal->update(['jenis' => 'kategori']);
+        $kunciLama = $this->pilihanBenar($soal);
+
+        $this->actingAs($this->guru)->post('/guru/hasil/'.$this->paket->id.'/perbaiki-kunci', [
+            'soal_id' => $soal->id,
+            'pilihan_id' => [$kunciLama, $this->pilihanSalah($soal)],
+        ])->assertSessionHas('pesan', 'Pilih Benar atau Salah saja.');
+
+        $this->assertSame([$kunciLama], $soal->pilihan()->where('benar', true)->pluck('id')->all());
+    }
+
     // Pilihan dari soal lain dulu membuat semua pilihan soal ini salah, jadi
     // seluruh siswa mendapat nol di soal itu.
     public function test_perbaiki_kunci_ditolak_kalau_pilihannya_bukan_milik_soal_itu(): void

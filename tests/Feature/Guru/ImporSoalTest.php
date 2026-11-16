@@ -874,6 +874,75 @@ class ImporSoalTest extends TestCase
         $this->assertSame(2, $soal->pilihan->where('benar', true)->count());
     }
 
+    public function test_template_pg_kategori_bisa_diunduh(): void
+    {
+        $this->actingAs($this->guru)->get('/guru/paket/template/kategori')
+            ->assertOk()
+            ->assertDownload('Template_Soal_PG_Kategori.xlsx');
+    }
+
+    // Huruf B di template kategori berarti Benar, bukan pilihan B.
+    public function test_kunci_pg_kategori_ditulis_benar_atau_salah(): void
+    {
+        $berkas = $this->templateTerisi('kategori', [
+            ['SOAL' => 'Danau Toba ada di Sumatera Utara.', 'KUNCI' => 'Benar'],
+            ['SOAL' => 'Medan ibu kota Aceh.', 'KUNCI' => 'salah'],
+            ['SOAL' => 'Bali sebuah pulau.', 'KUNCI' => 'B'],
+            ['SOAL' => 'Binjai sebuah provinsi.', 'KUNCI' => 's'],
+        ]);
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => [$berkas]])
+            ->assertInertia(
+                fn (AssertableInertia $halaman) => $halaman
+                    ->has('kesalahan', 0)
+                    ->has('soal', 4)
+                    ->where('soal.0.jenis', 'kategori')
+                    ->where('soal.0.pilihan', ['Benar', 'Salah'])
+                    ->where('soal.0.kunci', 0)
+                    ->where('soal.1.kunci', 1)
+                    ->where('soal.2.kunci', 0)
+                    ->where('soal.3.kunci', 1)
+            );
+    }
+
+    public function test_kunci_pg_kategori_selain_benar_salah_jadi_kesalahan(): void
+    {
+        $berkas = $this->templateTerisi('kategori', [
+            ['SOAL' => 'Danau Toba ada di Sumatera Utara.', 'KUNCI' => 'A'],
+            ['SOAL' => 'Medan ibu kota Aceh.', 'KUNCI' => ''],
+        ]);
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => [$berkas]])
+            ->assertInertia(
+                fn (AssertableInertia $halaman) => $halaman
+                    ->has('kesalahan', 2)
+                    ->where('soal.0.kunci', null)
+                    ->where('soal.0.pesan_kunci', 'kuncinya ditulis A, seharusnya Benar atau Salah')
+                    ->where('soal.1.pesan_kunci', 'KUNCI masih kosong, isi Benar atau Salah')
+            );
+    }
+
+    public function test_menyimpan_pg_kategori_hasil_impor(): void
+    {
+        $this->simpanImpor('kategori', [[
+            'teks' => 'Medan ibu kota Aceh.',
+            'pilihan' => ['Ya', 'Tidak'],
+            'kunci' => 1,
+            'gambar' => null,
+        ]])->assertSessionHas('berhasil');
+
+        $soal = $this->paket->soal()->with('pilihan')->firstOrFail();
+
+        $this->assertSame('kategori', $soal->jenis);
+        $this->assertSame(['Benar', 'Salah'], $soal->pilihan->sortBy('urutan')->pluck('teks')->values()->all());
+        $this->assertSame('Salah', $soal->pilihan->firstWhere('benar', true)->teks);
+
+        $this->simpanImpor('kategori', [['teks' => 'Tanpa kunci.', 'kunci' => null, 'gambar' => null]])
+            ->assertSessionHasErrors('soal.0');
+    }
+
     // Guru menulis pangkat dan indeks lewat format sel Excel. Dulu template
     // dibaca dengan setReadDataOnly, yang membuang format itu jadi x2 dan H2O.
     public function test_pangkat_dan_indeks_berformat_di_sel_terbaca(): void

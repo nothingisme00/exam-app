@@ -19,7 +19,7 @@ const props = defineProps({
 
 // PG tidak disebut. Hampir semua soal PG, dan lencananya dulu berulang di
 // tiap baris tanpa kabar baru.
-const JENIS = { pgk: 'PG kompleks', esai: 'Esai' }
+const JENIS = { pgk: 'PG kompleks', kategori: 'PG kategori', esai: 'Esai' }
 
 // Nomor soal di paket asalnya, supaya guru bisa mencocokkan dengan paket
 // lamanya. Dihitung sebelum dicari, jadi nomornya tidak bergeser.

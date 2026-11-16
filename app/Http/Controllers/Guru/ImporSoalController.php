@@ -31,7 +31,7 @@ class ImporSoalController extends Controller
 
     public function template(Request $request, string $jenis): StreamedResponse
     {
-        abort_unless(in_array($jenis, ['pg', 'pgk', 'esai'], true), 404);
+        abort_unless(in_array($jenis, ['pg', 'pgk', 'kategori', 'esai'], true), 404);
 
         $lembar = TemplateSoal::buat($jenis);
 
@@ -131,7 +131,7 @@ class ImporSoalController extends Controller
         $isian = $request->validate([
             // Tiga berkas, masing masing paling banyak 100 blok template.
             'soal' => ['required', 'array', 'min:1', 'max:300'],
-            'soal.*.jenis' => ['required', Rule::in(['pg', 'pgk', 'esai'])],
+            'soal.*.jenis' => ['required', Rule::in(['pg', 'pgk', 'kategori', 'esai'])],
         ], ['soal.required' => 'Tidak ada soal yang bisa disimpan.']);
 
         ValidasiSoalImpor::periksa($request->input('soal'));
@@ -161,7 +161,7 @@ class ImporSoalController extends Controller
                 SoalDalamPaket::tulis($paket, $request->user(), [
                     'jenis' => $satu['jenis'],
                     'teks' => $satu['teks'],
-                    'pilihan' => $esai ? [] : $satu['pilihan'],
+                    'pilihan' => $esai ? [] : ($satu['pilihan'] ?? []),
                     'kunci' => $esai ? null : $satu['kunci'],
                     'stimulus_id' => $cerita[$teks] ?? null,
                 ], $satu['gambar'] ?? null, rapikan: false);

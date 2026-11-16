@@ -81,18 +81,16 @@ class PenilaiOtomatis
         return self::skorProporsional($soal, $kunci, $dipilih);
     }
 
-    // Proporsional berarti benar memilih yang benar DAN tidak memilih yang
-    // salah. Tiap pilihan salah yang ikut dicentang membatalkan satu pilihan
-    // benar, jadi mencentang semuanya tidak menghasilkan apa apa.
-    //
-    // Rumus persisnya belum ditetapkan PRD. Yang dipakai di sini mengikuti
-    // pola AKM, dan perlu dikonfirmasi pemilik produk sebelum dipakai sungguhan.
+    // Benar dipilih dibagi jumlah kunci ditambah salah dipilih, pilihan
+    // pemilik produk 16 November 2026. Centang salah tidak menghapus centang
+    // benar, hanya memperbesar pembagi, jadi asal mencentang semua tidak
+    // pernah mendapat poin penuh.
     private static function skorProporsional(Soal $soal, array $kunci, array $dipilih): float
     {
         $benar = count(array_intersect($dipilih, $kunci));
         $salah = count(array_diff($dipilih, $kunci));
 
-        $bagian = max(0, $benar - $salah) / count($kunci);
+        $bagian = $benar / (count($kunci) + $salah);
 
         return round($bagian * $soal->pivot->bobot, 2);
     }

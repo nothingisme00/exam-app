@@ -36,11 +36,11 @@ class SoalDalamPaket
     public static function periksa(Request $request): array
     {
         $pemeriksa = validator($request->all(), [
-            'jenis' => ['required', Rule::in(['pg', 'pgk', 'esai'])],
+            'jenis' => ['required', Rule::in(['pg', 'pgk', 'kategori', 'esai'])],
             'teks' => ['required', 'string'],
             'pilihan' => ['required_if:jenis,pg,pgk', 'array'],
             'pilihan.*' => ['nullable', 'string'],
-            'kunci' => ['required_if:jenis,pg,pgk'],
+            'kunci' => ['required_if:jenis,pg,pgk,kategori'],
             'stimulus_id' => ['nullable', 'integer'],
             'tetap' => ['nullable', 'array'],
             'tetap.*' => ['integer', 'between:0,4'],
@@ -266,6 +266,16 @@ class SoalDalamPaket
 
     private static function periksaPilihan(Validator $pemeriksa, Request $request): void
     {
+        // Pilihannya ditulis PenulisSoal sendiri, jadi yang diperiksa hanya
+        // kuncinya: 0 Benar, 1 Salah.
+        if ($request->input('jenis') === 'kategori') {
+            if (! in_array((string) $request->input('kunci'), ['0', '1'], true)) {
+                $pemeriksa->errors()->add('kunci', 'Pilih Benar atau Salah sebagai kunci.');
+            }
+
+            return;
+        }
+
         if (! in_array($request->input('jenis'), ['pg', 'pgk'], true)) {
             return;
         }

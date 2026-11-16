@@ -79,7 +79,8 @@
 
 -- pengawas dibuat sendiri saat link pengawas satu ruang dibuka, tanpa kata sandi yang bisa diketik
 CREATE TYPE peran_pengguna  AS ENUM ('superadmin', 'operator', 'guru', 'siswa', 'pengawas');
-CREATE TYPE jenis_soal      AS ENUM ('pg', 'pgk', 'esai');
+-- kategori: satu pernyataan, pilihannya selalu Benar dan Salah (16 November 2026)
+CREATE TYPE jenis_soal      AS ENUM ('pg', 'pgk', 'esai', 'kategori');
 CREATE TYPE level_kognitif  AS ENUM ('pengetahuan', 'aplikasi', 'penalaran');
 CREATE TYPE status_soal     AS ENUM ('aktif', 'arsip');
 CREATE TYPE status_paket    AS ENUM ('draf', 'diajukan', 'terkunci', 'selesai');

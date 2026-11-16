@@ -294,13 +294,11 @@ soal yang paling bermasalah naik ke atas, dan daya beda disembunyikan kalau
 peserta kurang dari tiga puluh. Kunci yang salah bisa diperbaiki dan nilai
 seluruh peserta dihitung ulang sekaligus dengan pencatatan di jejak audit.
 
-Dua hal yang perlu keputusan pemilik produk:
+Satu hal yang perlu keputusan pemilik produk. Rumus pilihan ganda kompleks
+sudah diputuskan 16 November 2026: bobot dikali benar dipilih, dibagi jumlah
+kunci ditambah salah dipilih. Ada di `app/Support/PenilaiOtomatis.php`.
 
-1. **Rumus pilihan ganda kompleks.** PRD hanya menyebut proporsional. Yang
-   dipakai sekarang mengikuti pola AKM, yaitu bobot dikali
-   `(benar dipilih dikurangi salah dipilih) dibagi jumlah kunci`, tidak pernah
-   minus. Ada di `app/Support/PenilaiOtomatis.php`.
-2. **Berkas ekspor e-Rapor.** Belum dibuat. PRD bagian 7.8 menyebut bentuknya
+1. **Berkas ekspor e-Rapor.** Belum dibuat. PRD bagian 7.8 menyebut bentuknya
    harus persis mengikuti template impor e-Rapor yang dipakai sekolah, dan
    template itu belum tersedia. Sementara ini yang bisa diunduh baru rekap
    Excel biasa. Mintalah template itu ke bagian kurikulum.
@@ -452,10 +450,9 @@ sungguhan. Jangan dikembalikan ke `array`.
 
 **Yang tersisa dan bukan pekerjaan kode:**
 
-1. Konfirmasi rumus pilihan ganda kompleks di `app/Support/PenilaiOtomatis.php`.
-2. Template impor e-Rapor dari bagian kurikulum, sebelum ekspornya bisa dibuat.
-3. Mencoba memuat ulang halaman ujian di HP sungguhan saat jaringan mati.
-4. Impor siswa dari Excel, kalau pemilik produk berubah pikiran.
+1. Template impor e-Rapor dari bagian kurikulum, sebelum ekspornya bisa dibuat.
+2. Mencoba memuat ulang halaman ujian di HP sungguhan saat jaringan mati.
+3. Impor siswa dari Excel, kalau pemilik produk berubah pikiran.
 
 ## Perubahan besar 21 September 2026: bank soal dihapus
 

@@ -217,6 +217,128 @@ Batasannya:
    `NOTIFIKASI_OPENSSL_CONF` di sana wajib tetap ada, karena PHP di Windows
    tidak bisa mengenkripsi notifikasi tanpa letak `openssl.cnf`.
 
+## Menyewa VPS Domainesia untuk pemakaian sebulan
+
+Keputusan 16 November 2026: satu sekolah di bawah 500 siswa, data siswa
+sungguhan, sebulan saja. Dipakai **Cloud VPS Lite 4GB Domainesia**, lokasi
+**Jakarta**: 3 core, 4 GB RAM, 60 GB NVMe, IP khusus, snapshot otomatis gratis.
+Rp243.000 dengan promo 10%, sekitar Rp269.700 dengan PPN (Rp299.700 kalau
+promo tidak terpasang). Tidak bertagihan
+per jam, jadi ini pengecualian dari PRD bagian 5.2. Harga dibaca dari layar
+keranjang tanggal itu dan bisa berubah.
+
+Langkah di dalam server sama dengan bagian Memasang di server di bawah. Yang
+dijelaskan di sini hanya cara memesan dan menyiapkan alamatnya. Tulisan
+bertanda (cek di layar) belum saya lihat langsung, jadi nama menunya bisa
+sedikit berbeda.
+
+**Siapkan dulu:** akun Domainesia, cara bayar (transfer, QRIS, atau kartu),
+laptop Windows dengan PowerShell, dan pengelola kata sandi untuk menyimpan
+kata sandi server.
+
+### A. Beli domain
+
+1. Masuk ke domainesia.com, menu Domain, cari nama yang diinginkan, misalnya
+   `ujiansekolahku`. Pilih ekstensi yang paling murah, `.com` atau `.my.id`
+   juga cukup. Beli, bayar.
+2. Alamat yang dipakai nanti diawali `ujian.`, misalnya
+   `ujian.ujiansekolahku.com`. Catat persis tulisannya.
+
+Domain dibeli di Domainesia juga supaya DNS-nya satu panel dengan VPS.
+
+### B. Pesan VPS
+
+Buka domainesia.com/vps, pilih **Cloud VPS Lite 4GB**, lalu isi formulirnya
+dari atas ke bawah:
+
+| Kotak | Isi |
+| --- | --- |
+| Lokasi Server | Jakarta, ID |
+| Siklus | 1 Bulan |
+| Aplikasi dan OS | Tab **Sistem Operasi**, pilih **Ubuntu 24.04**. Jangan pilih aplikasi atau panel seperti cPanel |
+| Snapshot Otomatis | Biarkan menyala, gratis |
+| Hostname | Alamat tadi, misalnya `ujian.ujiansekolahku.com` |
+| Password | Kata sandi untuk masuk sebagai root. 8 sampai 20 huruf, ada huruf kapital, angka, dan simbol selain `$`, `/`, `\`. Simpan di pengelola kata sandi |
+
+Masuk atau daftar, periksa Ringkasan di sisi kanan, lalu bayar. Total sekitar
+Rp269.700 kalau promo terpasang, Rp299.700 kalau belum.
+
+Sesudah dibayar, VPS jadi dalam beberapa menit. Buka daftar layanan Cloud VPS
+di akun Domainesia (cek di layar), catat **alamat IP**-nya, misalnya
+`103.xx.xx.xx`.
+
+Perpanjangannya Rp270.000 per bulan. Kalau hanya butuh sebulan, jangan bayar
+tagihan bulan kedua dan matikan perpanjangan otomatis kalau ada (cek di
+layar).
+
+### C. Arahkan domain ke VPS
+
+1. Di akun Domainesia buka domainnya, menu Kelola DNS (cek di layar).
+2. Tambah rekaman: Tipe **A**, Nama **ujian**, Tujuan **alamat IP VPS**.
+3. Hapus rekaman A atau AAAA lain dengan nama `ujian` kalau ada.
+4. Tunggu 5 sampai 30 menit, lalu periksa dari PowerShell di laptop:
+
+   ```powershell
+   nslookup ujian.ujiansekolahku.com
+   ```
+
+   Alamat yang muncul harus sama dengan IP VPS. Kalau belum, tunggu lalu
+   ulangi. Jangan lanjut ke langkah D selama belum sama, karena skrip gagal di
+   langkah HTTPS.
+
+### D. Siapkan kunci masuk dari laptop
+
+Skrip mematikan masuk lewat kata sandi, jadi tanpa kunci ini Anda terkunci di
+luar. Semua perintah di PowerShell, sekali saja:
+
+```powershell
+ssh-keygen -t ed25519
+```
+
+Tekan Enter tiga kali. Lalu salin kuncinya ke server. Diminta kata sandi,
+isi dengan Password dari langkah B:
+
+```powershell
+type $env:USERPROFILE\.ssh\id_ed25519.pub | ssh root@ALAMAT_IP "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"
+```
+
+Ganti `ALAMAT_IP` dengan IP VPS. Kalau muncul pertanyaan yes atau no tentang
+sidik jari, ketik `yes`. Uji:
+
+```powershell
+ssh root@ALAMAT_IP
+```
+
+Kalau langsung masuk tanpa kata sandi, ketik `exit`. Kalau masih minta kata
+sandi, ulangi perintah salin tadi. Jangan lanjut sebelum langsung masuk.
+
+### E. Pasang aplikasi
+
+Ikuti bagian **Memasang di server, Pertama kali** di bawah tanpa perubahan.
+Ganti `ujian.namadomain.id` di sana dengan alamat Anda, misalnya
+`ujian.ujiansekolahku.com`.
+
+### F. Uji beban sebelum data siswa masuk
+
+Jalankan uji beban di bagian Uji beban dengan `PERANGKAT=500` terhadap server
+yang masih kosong. Tiga core cukup untuk satu sekolah, yaitu sekitar 25
+permintaan per detik. Kalau gagal, Domainesia punya paket lebih besar yang
+bisa dinaikkan dari panel (cek di layar), jangan memasukkan data siswa dulu.
+
+### G. Selesai sebulan
+
+1. Sesudah nilai dirilis, buat dump database dan arsip gambar lalu unduh ke
+   laptop. `cadangan.sh` tidak dipakai karena butuh rclone ke penyimpanan
+   penyedia lain. Perintahnya ada di PANDUAN-VPS.txt langkah 9.
+2. Minta operator menekan Unduh seluruh data sekolah di Pengaturan.
+3. Simpan `.env`, terutama `APP_KEY`, di pengelola kata sandi.
+4. Jangan bayar tagihan bulan kedua. Server berhenti sendiri, dan data
+   sesudahnya tidak bisa dibaca lagi.
+
+Yang tidak berlaku di Domainesia: langkah H-2 memperbesar VPS di bagian Pekan
+ujian. Kalau kelak ada tiga sekolah atau lebih yang ujian di jam yang sama,
+pindah ke penyedia bertagihan per jam sesuai PRD 5.2.
+
 ## Memasang di server
 
 Keputusan 30 September 2026, alasannya ada di PRD bagian 5.2 dan 5.3.
@@ -230,6 +352,9 @@ Keputusan 30 September 2026, alasannya ada di PRD bagian 5.2 dan 5.3.
 | Kalau sekolah bertambah, pekan ujian | Diperbesar ke 8 vCPU, 16 GB, lalu diperkecil lagi |
 | Sistem | Ubuntu 24.04 LTS |
 | Cadangan | Penyimpanan objek di penyedia lain, terenkripsi |
+
+Pemakaian sebulan di Domainesia Cloud VPS Lite 4GB adalah pengecualian dari
+tabel ini, lihat bagian Menyewa VPS Domainesia di atas.
 
 Semua skripnya ada di folder `deploy/`. Belum pernah dijalankan di server
 sungguhan, jadi pemasangan pertama perlu diawasi baris demi baris.

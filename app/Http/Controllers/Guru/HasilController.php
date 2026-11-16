@@ -375,6 +375,10 @@ class HasilController extends Controller
 
         // Sama dengan saat menulis soal, keputusan pemilik produk 12 Oktober
         // 2026. Dua kunci memberi nilai penuh kepada dua jawaban berbeda.
+        if ($soal->jenis === 'kategori' && count($kunci) > 1) {
+            return back()->with('pesan', 'Pilih Benar atau Salah saja.');
+        }
+
         if ($soal->jenis === 'pg' && count($kunci) > 1) {
             return back()->with('pesan', 'Pilihan ganda biasa hanya boleh punya satu jawaban benar.');
         }

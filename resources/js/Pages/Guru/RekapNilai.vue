@@ -356,7 +356,7 @@ function simpanKunci(satu) {
                                     <!-- Pilihan ganda biasa satu kunci, keputusan
                                          pemilik produk 12 Oktober 2026. -->
                                     <input
-                                        v-if="satu.jenis === 'pg'"
+                                        v-if="satu.jenis !== 'pgk'"
                                         type="radio"
                                         :name="'kunci-' + satu.soal_id"
                                         :checked="kunciBaru.includes(nomor)"

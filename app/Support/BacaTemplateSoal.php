@@ -96,9 +96,11 @@ class BacaTemplateSoal
                 $pesanBerkas[] = 'GAMBAR berisi nama '.$isi['gambar'].'. Tempel gambarnya langsung di Excel';
             }
 
-            $satu = $jenis === 'esai'
-                ? self::susunEsai($isi, $baris)
-                : self::susunPilihanGanda($isi, $baris, $jenis);
+            $satu = match ($jenis) {
+                'esai' => self::susunEsai($isi, $baris),
+                'kategori' => self::susunKategori($isi, $baris),
+                default => self::susunPilihanGanda($isi, $baris, $jenis),
+            };
 
             $satu['gambar'] = $tempel['soal'];
             $satu['gambar_alamat'] = GambarSoal::alamat($tempel['soal']);
@@ -196,7 +198,11 @@ class BacaTemplateSoal
         $sebutan = mb_strtoupper($sebutan);
 
         if (in_array('KUNCI', $nama, true)) {
-            return str_contains($sebutan, 'KOMPLEKS') ? 'pgk' : 'pg';
+            return match (true) {
+                str_contains($sebutan, 'KATEGORI') => 'kategori',
+                str_contains($sebutan, 'KOMPLEKS') => 'pgk',
+                default => 'pg',
+            };
         }
 
         return in_array('SKOR MAKSIMAL', $nama, true) || str_contains($sebutan, 'ESAI') ? 'esai' : null;
@@ -430,6 +436,44 @@ class BacaTemplateSoal
         sort($nomor);
 
         return ['nomor' => $nomor, 'pesan' => null];
+    }
+
+    // Huruf B di sini berarti Benar, bukan pilihan B. Aman, karena jenisnya
+    // dibaca dari nama lembar Soal PG Kategori.
+    private static function susunKategori(array $isi, int $baris): array
+    {
+        $kesalahan = [];
+
+        if ($isi['teks'] === '') {
+            $kesalahan[] = 'SOAL masih kosong';
+        }
+
+        $kunci = match ($isi['kunci']) {
+            'BENAR', 'B' => 0,
+            'SALAH', 'S' => 1,
+            default => null,
+        };
+
+        $pesanKunci = match (true) {
+            $kunci !== null => null,
+            $isi['kunci'] === '' => 'KUNCI masih kosong, isi Benar atau Salah',
+            default => 'kuncinya ditulis '.$isi['kunci'].', seharusnya Benar atau Salah',
+        };
+
+        if ($pesanKunci !== null) {
+            $kesalahan[] = $pesanKunci;
+        }
+
+        return [
+            'baris' => $baris,
+            'jenis' => 'kategori',
+            'teks' => $isi['teks'],
+            'pilihan' => PenulisSoal::PILIHAN_KATEGORI,
+            'kunci' => $kunci,
+            'pesan_kunci' => $pesanKunci,
+            'cerita' => $isi['cerita'] ?: null,
+            'kesalahan' => $kesalahan,
+        ];
     }
 
     private static function susunEsai(array $isi, int $baris): array

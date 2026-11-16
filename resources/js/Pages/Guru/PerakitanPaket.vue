@@ -27,7 +27,7 @@ const props = defineProps({
     pilihanKelas: { type: Array, default: null },
 })
 
-const SEBUTAN_JENIS = { pg: 'Pilihan ganda', pgk: 'PG kompleks', esai: 'Esai' }
+const SEBUTAN_JENIS = { pg: 'Pilihan ganda', pgk: 'PG kompleks', kategori: 'PG kategori', esai: 'Esai' }
 
 const alamat = '/guru/paket/' + props.paket.id
 
@@ -138,6 +138,11 @@ const rincian = computed(() => [
 // pilihan yang sudah diacak. Pilihan ganda kompleks cukup hurufnya.
 function kunciBaca(satu) {
     const benar = satu.pilihan.flatMap((pilih, urut) => (pilih.benar ? [urut] : []))
+
+    // PG kategori cukup "Kunci Benar", hurufnya tidak berarti apa apa.
+    if (satu.jenis === 'kategori') {
+        return { huruf: satu.pilihan[benar[0]]?.teks ?? '', teks: '' }
+    }
 
     return {
         huruf: benar.map((urut) => HURUF[urut]).join(', '),

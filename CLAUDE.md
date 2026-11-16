@@ -823,13 +823,11 @@ soal yang paling bermasalah naik ke atas, dan daya beda disembunyikan kalau
 peserta kurang dari tiga puluh. Kunci yang salah bisa diperbaiki dan nilai
 seluruh peserta dihitung ulang sekaligus dengan pencatatan di jejak audit.
 
-Dua hal yang perlu keputusan pemilik produk:
+Satu hal yang perlu keputusan pemilik produk. Rumus pilihan ganda kompleks
+sudah diputuskan 16 November 2026, lihat bagian rumus PG kompleks di akhir
+berkas.
 
-1. **Rumus pilihan ganda kompleks.** PRD hanya menyebut proporsional. Yang
-   dipakai sekarang mengikuti pola AKM, yaitu bobot dikali
-   `(benar dipilih dikurangi salah dipilih) dibagi jumlah kunci`, tidak pernah
-   minus. Ada di `app/Support/PenilaiOtomatis.php`.
-2. **Berkas ekspor e-Rapor.** Belum dibuat. PRD bagian 7.8 menyebut bentuknya
+1. **Berkas ekspor e-Rapor.** Belum dibuat. PRD bagian 7.8 menyebut bentuknya
    harus persis mengikuti template impor e-Rapor yang dipakai sekolah, dan
    template itu belum tersedia. Sementara ini yang bisa diunduh baru rekap
    Excel biasa. Mintalah template itu ke bagian kurikulum.
@@ -993,9 +991,8 @@ sungguhan. Jangan dikembalikan ke `array`.
 
 **Yang tersisa dan bukan pekerjaan kode:**
 
-1. Konfirmasi rumus pilihan ganda kompleks di `app/Support/PenilaiOtomatis.php`.
-2. Template impor e-Rapor dari bagian kurikulum, sebelum ekspornya bisa dibuat.
-3. Mencoba memuat ulang halaman ujian di HP sungguhan saat jaringan mati.
+1. Template impor e-Rapor dari bagian kurikulum, sebelum ekspornya bisa dibuat.
+2. Mencoba memuat ulang halaman ujian di HP sungguhan saat jaringan mati.
    Di Chromium sudah lulus sejak 30 September 2026.
 
 ## Perubahan besar 21 September 2026: bank soal dihapus
@@ -5264,3 +5261,75 @@ Diperiksa lewat browse di 320, 360, dan 1366 piksel dengan kelas, siswa
 Kristen, dan mapel Agama Kristen sementara yang sudah dihapus lagi: Paket baru,
 buat paket ulangan harian, kartu Ubah ganti ke jenjang XI dan namanya ikut,
 lalu tampilan baca saja. Tesnya di `PaketBaruTest` dan `IsolasiSekolahTest`.
+
+## Perubahan 16 November 2026: PG kategori
+
+Jenis soal keempat atas permintaan pemilik produk: **satu soal satu
+pernyataan, dijawab Benar atau Salah.** Dipilih dari pertanyaan: tulisan
+pilihan selalu Benar dan Salah (guru boleh mengganti tidak dipilih), di HP
+siswa bertumpuk seperti PG (dua tombol berjajar tidak dipilih), bobot sama
+dengan PG (setengah PG tidak dipilih), dan template Excel keempat langsung
+dibuat. Satu soal berisi beberapa pernyataan seperti AKM sempat ditanyakan
+dan pemilik produk memilih satu pernyataan. Beberapa pernyataan dari satu
+bacaan cukup lewat soal cerita. PRD 7.2, 7.7, dan bagian 15 sudah diperbarui.
+Migrasinya `2026_11_16_000100_tambah_jenis_soal_kategori`, hanya nilai enum
+`kategori` di `jenis_soal`.
+
+Soalnya disimpan sebagai soal pilihan dengan dua baris `pilihan_soal`, urutan
+0 Benar dan 1 Salah, keduanya `tetap`. Karena itu penilaian, paket untuk
+perangkat, layar siswa, analisis butir, lembar jawaban, dan bank soal tidak
+diubah sama sekali. Hal yang gampang rusak:
+
+1. **Satu pintu `PenulisSoal::tulis`** menulis Benar dan Salah beserta
+   gemboknya untuk `kategori`, apapun isi kiriman. Ketik, impor, dan salin bank
+   semuanya lewat sana. `PenulisSoal::PILIHAN_KATEGORI` dipakai juga pembaca
+   template dan daftar pilihan KUNCI di template.
+2. **Urutan Benar dulu dijaga `tetap`,** bukan aturan khusus di
+   `PaketSoalUntukPerangkat`. Jangan membuat cabang `kategori` di pengacak.
+   Tesnya `test_pg_kategori_selalu_tampil_benar_lalu_salah` di `MulaiUjianTest`.
+3. **Kunci dari layar dan impor berupa angka 0 atau 1,** diperiksa
+   `SoalDalamPaket::periksaPilihan` dan `ValidasiSoalImpor`. `lembar.js`
+   menyimpan pilihan kosong untuk `kategori`, supaya soal yang diganti jadi PG
+   tidak membawa Benar dan Salah sebagai pilihan.
+4. **Huruf B di template kategori berarti Benar,** dibaca
+   `BacaTemplateSoal::susunKategori`. Jenisnya dikenali lewat sebutan KATEGORI
+   di nama lembar, diperiksa sebelum KOMPLEKS. Nama lembar `Soal PG Kategori`
+   di `TemplateSoal` jangan diganti.
+5. **Perbaiki kunci di Rekap nilai memakai tombol bulat** untuk semua jenis
+   kecuali PG kompleks, dan `HasilController::perbaikiKunci` menolak dua kunci.
+6. Tampilan baca saja paket menulis "Kunci Benar", bukan "Kunci A", lewat
+   `kunciBaca` di `PerakitanPaket.vue`. Daftar soal sudah menulis teks
+   kuncinya sendiri.
+
+Yang diterima dengan sadar: unggah tetap paling banyak tiga berkas sekaligus,
+jadi guru yang memakai keempat template mengunggah dua kali.
+
+Tesnya di `PaketUjianTest`, `PenilaianTest`, `MulaiUjianTest`,
+`ImporSoalTest`, `AnalisisButirTest`, dan `tests/js/lembar.test.js`.
+
+## Perubahan 16 November 2026: rumus PG kompleks
+
+Rumus pola AKM yang belum pernah dikonfirmasi diganti pilihan pemilik produk:
+
+```
+poin = bobot × benar dipilih ÷ (jumlah kunci + salah dipilih)
+```
+
+Dipilih lewat contoh buah merah, kunci A, C, E dari lima pilihan. Tepat dapat
+1,00, A C dapat 0,67, A C ditambah Pisang dapat 0,50, centang semua dapat
+0,60, semua salah dapat 0. Dua yang tidak dipilih: dipotong banyak (rumus
+lama, satu salah menghapus satu benar, centang semua 0,33) dan tidak dipotong
+(pecahan murni, centang semua 1,00). Pemilik produk sempat memilih pecahan
+murni sebelum diberi tahu bahwa centang semua jadi penuh. Kalau menjelaskan
+rumus lagi, pakai contoh buah merah dengan nilai tiap siswa di kotak pratinjau
+pertanyaan, karena tabel di teks balasan tertutup kotak pertanyaan.
+
+Hal yang gampang rusak:
+
+1. **Satu tempat, `PenilaiOtomatis::skorProporsional`.** Tidak pernah minus
+   dan tidak butuh `max(0, ...)`.
+2. **Nilai lama tidak dihitung ulang.** Peserta yang dikumpulkan sebelum
+   tanggal ini tetap bernilai rumus lama sampai `PenilaiOtomatis::hitung`
+   dipanggil lagi, misalnya lewat Perbaiki kunci.
+
+PRD 7.7 sudah diperbarui. Tidak ada migrasi. Tesnya di `PenilaianTest`.

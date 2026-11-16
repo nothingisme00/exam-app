@@ -43,6 +43,17 @@ class ValidasiSoalImpor
             $pesan[] = 'gambar ceritanya belum terunggah, unggah ulang berkas Excelnya';
         }
 
+        // Pilihannya ditulis PenulisSoal sendiri, jadi cukup kuncinya.
+        if ($jenis === 'kategori') {
+            $kunci = array_values((array) ($satu['kunci'] ?? []));
+
+            if (count($kunci) !== 1 || ! in_array((string) $kunci[0], ['0', '1'], true)) {
+                $pesan[] = 'belum ditandai Benar atau Salah';
+            }
+
+            return $pesan;
+        }
+
         if (! in_array($jenis, ['pg', 'pgk'], true)) {
             return $pesan;
         }

@@ -25,7 +25,7 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 // layar Excel adalah hal yang paling sering tidak disadari guru.
 //
 // Nama lembar ikut dibaca BacaTemplateSoal untuk membedakan PG dari PG
-// kompleks, yang bagiannya sama persis. Jangan diganti tanpa mengubah itu.
+// kompleks dan PG kategori. Jangan diganti tanpa mengubah itu.
 class TemplateSoal
 {
     public const BARIS_JUDUL = 7;
@@ -40,6 +40,9 @@ class TemplateSoal
     public const BAGIAN = [
         'pg' => ['CERITA', 'SOAL', 'GAMBAR', 'A', 'B', 'C', 'D', 'E', 'KUNCI'],
         'pgk' => ['CERITA', 'SOAL', 'GAMBAR', 'A', 'B', 'C', 'D', 'E', 'KUNCI'],
+        // Satu pernyataan, kuncinya Benar atau Salah. Pilihannya ditulis
+        // PenulisSoal sendiri, jadi tidak ada baris A sampai E.
+        'kategori' => ['CERITA', 'SOAL', 'GAMBAR', 'KUNCI'],
         // Tanpa SKOR MAKSIMAL sejak 12 Oktober 2026. Skor esai diberi guru
         // sesudah ujian dan tiap esai bernilai 10. Berkas lama yang masih
         // memuatnya tetap terbaca, angkanya diabaikan.
@@ -64,6 +67,10 @@ class TemplateSoal
         'esai' => [
             'SOAL' => 'Jelaskan tiga dampak letak geografis Indonesia terhadap iklimnya.',
         ],
+        'kategori' => [
+            'SOAL' => 'Danau Toba terletak di Provinsi Sumatera Utara.',
+            'KUNCI' => 'Benar',
+        ],
     ];
 
     public static function namaBerkas(string $jenis): string
@@ -71,6 +78,7 @@ class TemplateSoal
         return match ($jenis) {
             'esai' => 'Template_Soal_Esai.xlsx',
             'pgk' => 'Template_Soal_Pilihan_Ganda_Kompleks.xlsx',
+            'kategori' => 'Template_Soal_PG_Kategori.xlsx',
             default => 'Template_Soal_Pilihan_Ganda.xlsx',
         };
     }
@@ -88,6 +96,7 @@ class TemplateSoal
         $kertas->setTitle(match ($jenis) {
             'esai' => 'Soal Esai',
             'pgk' => 'Soal Pilihan Ganda Kompleks',
+            'kategori' => 'Soal PG Kategori',
             default => 'Soal Pilihan Ganda',
         });
 
@@ -113,12 +122,14 @@ class TemplateSoal
             match ($jenis) {
                 'esai' => 'TEMPLATE SOAL ESAI',
                 'pgk' => 'TEMPLATE SOAL PILIHAN GANDA KOMPLEKS',
+                'kategori' => 'TEMPLATE SOAL PG KATEGORI',
                 default => 'TEMPLATE SOAL PILIHAN GANDA',
             },
             'Ketik soal di kolom ISI, satu blok satu soal. Nomor dan nama bagiannya sudah tertulis.',
             match ($jenis) {
                 'esai' => 'Wajib diisi: SOAL. Skornya diberi guru sesudah ujian. Baris biru boleh kosong.',
                 'pgk' => 'Wajib diisi: SOAL, A, B, dan KUNCI. Jawaban benar boleh lebih dari satu, contohnya A,C. Baris biru boleh kosong.',
+                'kategori' => 'Wajib diisi: SOAL berupa satu pernyataan, dan KUNCI berupa Benar atau Salah. Baris biru boleh kosong.',
                 default => 'Wajib diisi: SOAL, A, B, dan KUNCI berupa satu huruf A sampai E. Baris biru boleh kosong.',
             },
             'GAMBAR: tempel gambarnya (Ctrl+V) di baris GAMBAR. Boleh dikecilkan, asal pojok kiri atasnya tetap di baris itu.',
@@ -189,7 +200,11 @@ class TemplateSoal
             }
 
             if ($nama === 'KUNCI' && $jenis === 'pg') {
-                $kertas->setDataValidation('C'.$baris, self::aturanKunci());
+                $kertas->setDataValidation('C'.$baris, self::aturanKunci(self::HURUF, 'Pilih satu huruf A sampai E.'));
+            }
+
+            if ($nama === 'KUNCI' && $jenis === 'kategori') {
+                $kertas->setDataValidation('C'.$baris, self::aturanKunci(PenulisSoal::PILIHAN_KATEGORI, 'Pilih Benar atau Salah.'));
             }
         }
 
@@ -213,11 +228,11 @@ class TemplateSoal
         $perlindungan->setObjects(false);
     }
 
-    private static function aturanKunci(): DataValidation
+    private static function aturanKunci(array $daftar, string $pesan): DataValidation
     {
-        $aturan = self::aturan(DataValidation::TYPE_LIST, 'Pilih satu huruf A sampai E.');
+        $aturan = self::aturan(DataValidation::TYPE_LIST, $pesan);
         $aturan->setShowDropDown(true);
-        $aturan->setFormula1('"'.implode(',', self::HURUF).'"');
+        $aturan->setFormula1('"'.implode(',', $daftar).'"');
 
         return $aturan;
     }

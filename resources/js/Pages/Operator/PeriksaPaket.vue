@@ -45,7 +45,7 @@ function simpanAturan() {
 }
 
 const HURUF = ['A', 'B', 'C', 'D', 'E']
-const SEBUTAN_JENIS = { pg: 'Pilihan ganda', pgk: 'PG kompleks', esai: 'Esai' }
+const SEBUTAN_JENIS = { pg: 'Pilihan ganda', pgk: 'PG kompleks', kategori: 'PG kategori', esai: 'Esai' }
 
 // Bobot datang dari server sebagai teks seperti "1.00", karena kolomnya
 // numeric(6,2). Tanpa Number, reduce menempelkan teksnya dan layar menulis

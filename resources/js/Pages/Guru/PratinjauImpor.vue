@@ -17,10 +17,15 @@ const HURUF = ['A', 'B', 'C', 'D', 'E']
 // Jenisnya dibaca server dari berkas, jadi disebut supaya guru tahu berkas
 // mana yang terbaca. Sejak 12 Oktober 2026 satu unggahan boleh berisi sampai
 // tiga berkas berlainan jenis, jadi jenis dibaca per soal.
-const JENIS = { pg: 'pilihan ganda', pgk: 'PG kompleks', esai: 'esai' }
+const JENIS = { pg: 'pilihan ganda', pgk: 'PG kompleks', kategori: 'PG kategori', esai: 'esai' }
 
 const ganda = (satu) => satu.jenis === 'pgk'
-const berpilihan = (satu) => satu.jenis !== 'esai'
+const kategori = (satu) => satu.jenis === 'kategori'
+const berpilihan = (satu) => satu.jenis !== 'esai' && ! kategori(satu)
+
+// PG kategori selalu Benar dan Salah. Pilihannya ditulis server sendiri,
+// jadi yang bisa dibetulkan di sini hanya kuncinya.
+const PILIHAN_KATEGORI = ['Benar', 'Salah']
 
 // Nomor baris dari dua berkas bisa sama, jadi tiap soal dikenali lewat
 // urutannya saat tiba, ke.
@@ -80,6 +85,10 @@ function periksa(satu) {
 
     if (teks === '') pesan.push('SOAL masih kosong')
     pesan.push(...(satu.pesan_berkas ?? []))
+
+    if (kategori(satu) && satu.kunci !== 0 && satu.kunci !== 1) {
+        pesan.push(satu.pesan_kunci ?? 'KUNCI masih kosong, isi Benar atau Salah')
+    }
 
     if (berpilihan(satu)) {
         const pilihan = satu.pilihan.map((teks) => (teks ?? '').trim())
@@ -268,6 +277,25 @@ function simpan() {
                                 </template>
                             </li>
                         </ul>
+
+                        <div v-if="kategori(satu)" class="mt-3">
+                            <div v-if="dibuka.has(satu.ke)" class="grid grid-cols-2 gap-2 sm:flex" role="group" aria-label="Kunci">
+                                <button
+                                    v-for="(nama, nomor) in PILIHAN_KATEGORI"
+                                    :key="nama"
+                                    type="button"
+                                    class="tombol sm:min-w-32"
+                                    :class="satu.kunci === nomor ? 'tombol-utama' : 'tombol-sekunder'"
+                                    :aria-pressed="satu.kunci === nomor"
+                                    @click="tandaiKunci(satu, nomor)"
+                                >
+                                    {{ nama }}
+                                </button>
+                            </div>
+                            <p v-else-if="PILIHAN_KATEGORI[satu.kunci]" class="text-base font-semibold text-emerald-700">
+                                Kunci: {{ PILIHAN_KATEGORI[satu.kunci] }}
+                            </p>
+                        </div>
 
                         <!-- Tanpa skor maksimal esai sejak 12 Oktober 2026.
                              Skornya diberi guru sesudah ujian. -->

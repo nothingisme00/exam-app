@@ -9,17 +9,19 @@ export function lembarKosong(jenis = 'pg') {
 
 // Soal tersimpan dikembalikan jadi lembar supaya bisa diubah. Pilihannya
 // sudah urut huruf dari server, jadi kunci dan gembok dibaca dari urutannya.
-// Esai diberi lima pilihan kosong supaya bisa langsung diganti jadi PG.
+// Esai diberi lima pilihan kosong supaya bisa langsung diganti jadi PG. PG
+// kategori juga, karena Benar dan Salah ditulis server sendiri.
 export function lembarDariSoal(soal) {
     const nomor = (syarat) => soal.pilihan.flatMap((satu, urut) => (syarat(satu) ? [urut] : []))
     const kunci = nomor((satu) => satu.benar)
+    const tanpaPilihan = soal.jenis === 'kategori' || ! soal.pilihan.length
 
     return {
         ...lembarKosong(soal.jenis),
         teks: soal.teks,
-        pilihan: soal.pilihan.length ? soal.pilihan.map((satu) => satu.teks) : lembarKosong().pilihan,
+        pilihan: tanpaPilihan ? lembarKosong().pilihan : soal.pilihan.map((satu) => satu.teks),
         kunci: soal.jenis === 'pgk' ? kunci : (kunci[0] ?? null),
-        tetap: nomor((satu) => satu.tetap),
+        tetap: soal.jenis === 'kategori' ? [] : nomor((satu) => satu.tetap),
         stimulus_id: soal.stimulus_id,
     }
 }
@@ -82,6 +84,11 @@ export function yangKurang(lembar) {
     // Esai cukup pertanyaannya. Skornya diberi guru sesudah ujian.
     if (lembar.jenis === 'esai') {
         return null
+    }
+
+    // Pilihannya selalu Benar dan Salah, jadi cukup kuncinya. 0 Benar, 1 Salah.
+    if (lembar.jenis === 'kategori') {
+        return lembar.kunci === 0 || lembar.kunci === 1 ? null : 'Pilih Benar atau Salah'
     }
 
     if (lembar.pilihan.filter((teks) => teks.trim()).length < PALING_SEDIKIT) {

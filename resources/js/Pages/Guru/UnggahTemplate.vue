@@ -10,12 +10,12 @@ const props = defineProps({
     paket: { type: Object, required: true },
 })
 
-const JENIS = { pg: 'Pilihan ganda', pgk: 'PG kompleks', esai: 'Esai' }
+const JENIS = { pg: 'Pilihan ganda', pgk: 'PG kompleks', kategori: 'PG kategori', esai: 'Esai' }
 
 // Jenis soal tidak dipilih di sini sejak 12 Oktober 2026, karena server
 // membacanya dari berkas. Dulu berkas PG biasa yang dikirim sebagai PG
 // kompleks tersimpan diam diam sebagai PG kompleks. Sejak hari yang sama
-// sampai tiga berkas sekaligus, satu untuk tiap template.
+// sampai tiga berkas sekaligus, biasanya satu untuk tiap template.
 //
 // Unggah gambar terpisah dihapus di hari yang sama, karena gambar cukup
 // ditempel langsung di Excel dan dua cara memasukkan gambar membingungkan guru.
@@ -39,7 +39,7 @@ function kirim() {
                 <p class="text-base font-medium">1. Unduh template</p>
                 <!-- Ubin berikon sejak 12 Oktober 2026, atas permintaan pemilik
                      produk supaya langkah pertama ini lebih terlihat. -->
-                <div class="mt-2 grid gap-2 sm:grid-cols-3">
+                <div class="mt-2 grid gap-2 sm:grid-cols-2">
                     <a
                         v-for="(nama, kunci) in JENIS"
                         :key="kunci"

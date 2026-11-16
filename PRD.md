@@ -101,6 +101,8 @@ Aplikasi ditaruh di VPS dengan lokasi Indonesia. Server lokal di sekolah ditolak
 
 Keputusan pemilik produk 30 September 2026, setelah aplikasi melayani banyak sekolah: VPS cloud milik penyedia lokal dengan pusat data di Jakarta, bertagihan per jam, dan bisa diperbesar serta diperkecil sendiri. Contohnya IDCloudHost atau Biznet Gio. Anggarannya di bawah Rp300 ribu per bulan, dan server diurus sendiri lewat skrip di folder `deploy/` tanpa panel berbayar.
 
+Pengecualian 16 November 2026, keputusan pemilik produk: untuk pemakaian pertama selama sebulan dengan satu sekolah di bawah 500 siswa dan data siswa sungguhan, dipakai **Domainesia Cloud VPS Lite 4GB di Jakarta** (3 core, 4 GB, 60 GB NVMe, sekitar Rp269.700 untuk bulan pertama dengan promo dan PPN (Rp299.700 tanpa promo), domain dibeli terpisah). Domainesia tidak bertagihan per jam dan tidak bisa diperkecil sesudah diperbesar, jadi dua syarat di atas tidak terpenuhi. Hostinger KVM 2 sempat dipilih (2 vCPU, 8 GB, Rp280.719) lalu diganti pemilik produk ke Domainesia di hari yang sama. Langkahnya di PANDUAN.md bagian Menyewa VPS Domainesia.
+
 Hosting bersama bercPanel ditolak karena jumlah proses PHP dibatasi, PostgreSQL jarang tersedia, dan tetangga server ikut berebut CPU pada pagi hari ujian. Cloud besar seperti AWS atau GCP ditolak karena tagihannya dalam dolar dan jauh di atas anggaran. Data siswa di bawah umur tetap di dalam negeri, sejalan dengan UU PDP.
 
 ### 5.3 Beban yang diperhitungkan
@@ -209,7 +211,7 @@ Soal tetap milik sekolah dan mapel, bukan milik pribadi guru, dengan catatan sia
 
 **Soal yang sudah disimpan bisa diubah lagi** (keputusan pemilik produk 16 Oktober 2026), selama paketnya masih draf. Guru mengetuk nomornya di papan nomor atau barisnya di daftar soal, lalu formulir berisi soal itu dan tombolnya jadi Simpan perubahan dan Batal. Soal baru yang sedang diketik disisihkan dulu dan kembali utuh sesudahnya. Perubahan yang belum disimpan ditanyakan dulu sebelum dibuang. Soal cerita tetap di ceritanya, karena cerita diatur dari daftar soal (bagian 7.3).
 
-**Tiga template terpisah** yaitu pilihan ganda, pilihan ganda kompleks, dan esai. Bukan tiga sheet dalam satu berkas, karena tab di bawah layar Excel adalah hal yang paling sering tidak disadari guru. Bentuk kolomnya ada di lampiran.
+**Empat template terpisah** yaitu pilihan ganda, pilihan ganda kompleks, PG kategori (sejak 16 November 2026), dan esai. Bukan beberapa sheet dalam satu berkas, karena tab di bawah layar Excel adalah hal yang paling sering tidak disadari guru. Bentuk kolomnya ada di lampiran.
 
 **Impor selalu tiga langkah.** Guru mengunggah sampai tiga berkas sekaligus, misalnya template PG dan esai, sistem menampilkan hasil bacaannya sebagai soal yang sudah jadi, guru memeriksa dan memperbaiki, baru menekan simpan. Impor yang langsung tersimpan diam diam adalah sumber bencana karena kesalahan baru ketahuan saat siswa sudah mengerjakan.
 
@@ -359,9 +361,12 @@ Berbeda dengan buka kembali, tombol ini tidak pernah menguntungkan siswa, dan sa
 | --- | --- | --- |
 | Pilihan ganda | 1 | Otomatis. Benar dapat bobot penuh, salah dan kosong dapat nol |
 | Esai | 1 | Guru pembuat soal memberi skor nol sampai sepuluh sesudah ujian dikumpulkan |
-| Pilihan ganda kompleks | 2 | Proporsional. Benar berarti memilih yang benar dan tidak memilih yang salah |
+| Pilihan ganda kompleks | 2 | Proporsional. Bobot dikali benar dipilih, dibagi jumlah kunci ditambah salah dipilih. Centang salah memperkecil poin tetapi tidak menghapus centang benar, dan asal centang semua tidak pernah dapat penuh (keputusan pemilik produk 16 November 2026) |
+| PG kategori | 16 November 2026 | Otomatis, sama dengan pilihan ganda. Satu soal satu pernyataan, dijawab Benar atau Salah |
 | Menjodohkan | Ditunda | Antarmuka geser di layar HP menyiksa |
 | Isian singkat | Ditunda | Pencocokan teks rawan sengketa |
+
+**PG kategori** (keputusan pemilik produk 16 November 2026). Satu soal berisi satu pernyataan, dan pilihannya selalu Benar lalu Salah. Guru tidak bisa mengganti tulisannya, dan urutannya tidak diacak supaya siswa tidak salah tekan. Urutan soalnya tetap diacak seperti biasa. Di HP siswa bentuknya sama dengan pilihan ganda, A Benar dan B Salah bertumpuk. Bobotnya sama dengan soal pilihan lain walaupun peluang menebaknya separuh. Beberapa pernyataan dari satu bacaan dikelompokkan lewat soal cerita (bagian 7.3). Satu soal berisi beberapa pernyataan seperti AKM ditawarkan dan tidak dipilih.
 
 Tidak ada sistem nilai minus. Penalti untuk jawaban salah membingungkan siswa dan orang tua, dan manfaatnya tidak sepadan.
 
@@ -900,7 +905,7 @@ Risiko kedua adalah pengerjaan sendirian sambil mengajar. Sepuluh minggu di atas
 
 ## 15. Lampiran: bentuk template Excel
 
-Tiga berkas terpisah, satu lembar per berkas, petunjuk enam baris di bagian atas lembar yang sama.
+Empat berkas terpisah, satu lembar per berkas, petunjuk enam baris di bagian atas lembar yang sama.
 
 **Bentuknya menurun seperti menulis soal di Word,** keputusan pemilik produk 12 Oktober 2026. Lembar hanya punya tiga kolom: `NO`, `BAGIAN`, dan `ISI` yang lebar dengan teks terlipat. Satu soal satu blok baris ke bawah dengan urutan seperti soal di Word. Template sudah berisi satu blok contoh berwarna abu abu lalu 100 blok kosong bernomor 1 sampai 100, jadi guru tinggal mengetik di kolom ISI.
 
@@ -919,6 +924,12 @@ KUNCI memakai daftar pilihan A sampai E. Gambar soal ditempel langsung di baris 
 **Template pilihan ganda kompleks**
 
 Blok sama, tetapi KUNCI diisi beberapa huruf dipisah koma, spasi, atau titik koma, contoh `A,C,E`. Satu huruf yang salah atau menunjuk pilihan kosong membuat seluruh kunci soal itu ditolak di layar periksa, bukan dipotong diam diam.
+
+**Template PG kategori**
+
+Blok: `CERITA` · `SOAL` · `GAMBAR` · `KUNCI`
+
+SOAL berisi satu pernyataan. KUNCI memakai daftar pilihan Benar dan Salah, dan B atau S juga diterima. Huruf B di sini berarti Benar, bukan pilihan B, karena jenisnya dibaca dari nama lembar Soal PG Kategori. Kunci lain ditolak di layar periksa. Tidak ada baris A sampai E, karena pilihannya selalu Benar dan Salah.
 
 **Template esai**
 

@@ -413,6 +413,59 @@ class PaketUjianTest extends TestCase
         $this->assertSame('Soal bersama', $soal->fresh()->teks);
     }
 
+    // PG kategori, keputusan pemilik produk 16 November 2026. Pilihannya
+    // selalu Benar lalu Salah dan keduanya ditahan, apapun isi kiriman,
+    // supaya tidak pernah bertukar tempat di HP siswa.
+    public function test_soal_pg_kategori_selalu_berpilihan_benar_lalu_salah(): void
+    {
+        $paket = $this->buatPaketDraf();
+
+        $this->tulisSoal($paket, [
+            'jenis' => 'kategori',
+            'teks' => 'Danau Toba ada di Sumatera Utara.',
+            'pilihan' => ['Ya', 'Tidak', 'Mungkin'],
+            'kunci' => 1,
+            'tetap' => [],
+        ])->assertSessionHasNoErrors();
+
+        $soal = $paket->soal()->firstOrFail();
+        $pilihan = $soal->pilihan()->orderBy('urutan')->get();
+
+        $this->assertSame('kategori', $soal->jenis);
+        $this->assertEquals(1, $soal->pivot->bobot);
+        $this->assertSame(['Benar', 'Salah'], $pilihan->pluck('teks')->all());
+        $this->assertSame([true, true], $pilihan->pluck('tetap')->all());
+        $this->assertSame('Salah', $pilihan->firstWhere('benar', true)->teks);
+    }
+
+    public function test_soal_pg_kategori_wajib_berkunci_benar_atau_salah(): void
+    {
+        $paket = $this->buatPaketDraf();
+
+        $this->tulisSoal($paket, ['jenis' => 'kategori', 'pilihan' => [], 'kunci' => 2])
+            ->assertSessionHasErrors(['kunci' => 'Pilih Benar atau Salah sebagai kunci.']);
+        $this->tulisSoal($paket, ['jenis' => 'kategori', 'pilihan' => [], 'kunci' => null])
+            ->assertSessionHasErrors('kunci');
+
+        $this->assertSame(0, $paket->soal()->count());
+    }
+
+    public function test_pilihan_ganda_yang_diubah_jadi_pg_kategori(): void
+    {
+        $paket = $this->buatPaketDraf();
+        $this->tulisSoal($paket);
+        $soal = $paket->soal()->firstOrFail();
+
+        $this->ubahSoal($paket, $soal->id, ['jenis' => 'kategori', 'teks' => '7 dikali 8 sama dengan 56.', 'kunci' => 0])
+            ->assertSessionHasNoErrors();
+
+        $pilihan = $soal->pilihan()->orderBy('urutan')->get();
+
+        $this->assertSame('kategori', $soal->fresh()->jenis);
+        $this->assertSame(['Benar', 'Salah'], $pilihan->pluck('teks')->all());
+        $this->assertSame('Benar', $pilihan->firstWhere('benar', true)->teks);
+    }
+
     private function ubahSoal(PaketUjian $paket, int $soal, array $ganti = []): TestResponse
     {
         return $this->actingAs($this->guru)->post('/guru/paket/'.$paket->id.'/soal/'.$soal, [

@@ -137,6 +137,32 @@ describe('lembar soal', () => {
         expect(esai).toMatchObject({ kunci: null, tetap: [], pilihan: ['', '', '', '', ''] })
     })
 
+    // PG kategori, keputusan pemilik produk 16 November 2026. Pilihannya
+    // selalu Benar dan Salah dari server, jadi lembar cukup menyimpan kunci
+    // 0 Benar atau 1 Salah.
+    it('PG kategori cukup pernyataan dan kunci Benar atau Salah', () => {
+        const lembar = lembarKosong()
+        lembar.kunci = 2
+        gantiJenis(lembar, 'kategori')
+        expect(lembar.kunci).toBe(null)
+
+        lembar.teks = 'Danau Toba ada di Sumatera Utara.'
+        expect(yangKurang(lembar)).toBe('Pilih Benar atau Salah')
+        tandaiKunci(lembar, 1)
+        expect(yangKurang(lembar)).toBe(null)
+
+        const tersimpan = lembarDariSoal({
+            id: 4,
+            jenis: 'kategori',
+            teks: 'Medan ibu kota Aceh.',
+            pilihan: [{ teks: 'Benar', benar: false, tetap: true }, { teks: 'Salah', benar: true, tetap: true }],
+            stimulus_id: null,
+        })
+
+        // Pilihan kosong, supaya diganti jadi PG tidak membawa Benar dan Salah.
+        expect(tersimpan).toMatchObject({ jenis: 'kategori', kunci: 1, tetap: [], pilihan: ['', '', '', '', ''] })
+    })
+
     // Keputusan pemilik produk 3 Oktober 2026: langsung A sampai E, sama
     // dengan template Excel. Yang dikosongkan dibuang saat disimpan.
     it('lembar baru berisi lima pilihan A sampai E', () => {
