@@ -48,7 +48,9 @@ const belumTerjawab = computed(() => isi.value.soal.filter((satu) => ! terisi(sa
 const waktuMenipis = computed(() => sisa.value !== null && sisa.value <= AMBANG_MENIPIS_DETIK)
 // Sesudah 00:00 soal tidak bisa diubah lagi, dan mesin terus mencoba
 // mengumpulkan sampai diterima atau ditolak.
-const waktuHabis = computed(() => sisa.value === 0 && ! isi.value.kodeBerhenti)
+// Kecuali HP yang sedang meminta token ruang, karena tanpa token itu
+// kumpulannya ditolak terus dan layar ini tidak punya jalan keluar.
+const waktuHabis = computed(() => sisa.value === 0 && ! isi.value.kodeBerhenti && ! isi.value.perluToken)
 
 // Hitungan keterangan papan nomor, mengikuti warna kotaknya. Ragu menang atas
 // terisi, sama dengan warnaPapan.
@@ -319,9 +321,12 @@ onUnmounted(() => {
         <!-- Tanpa merah dan tanpa gerak, karena layar ujian dijaga tenang.
              Nama dan kelas besar supaya pengawas yang mendekat langsung tahu
              siapa yang dicarinya di papan pantau. -->
-        <div v-else-if="siap && terkunci" class="mx-auto flex min-h-screen max-w-lg flex-col px-4 py-6">
+        <!-- Dipakai juga HP yang tokennya dicabut pengawas selagi tidak
+             terkunci, misalnya Izinkan masuk ulang untuk siswa yang tertulis
+             terputus lalu tersambung lagi. Isinya tinggal isian token ruang. -->
+        <div v-else-if="siap && (terkunci || isi.perluToken)" class="mx-auto flex min-h-screen max-w-lg flex-col px-4 py-6">
             <div class="flex items-center justify-between gap-3">
-                <p class="text-base font-semibold text-slate-600">Soal dikunci</p>
+                <p class="text-base font-semibold text-slate-600">{{ terkunci ? 'Soal dikunci' : 'Lanjutkan ujian' }}</p>
                 <p
                     class="rounded-md px-2 py-0.5 font-mono text-lg font-semibold tabular-nums"
                     :class="waktuMenipis ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-900'"
@@ -334,8 +339,8 @@ onUnmounted(() => {
                 <span class="mx-auto flex size-20 items-center justify-center rounded-full bg-merek-50">
                     <Ikon nama="gembok" kelas="h-10 w-10 text-merek-700" />
                 </span>
-                <h1 class="mt-5 text-2xl font-semibold">Panggil pengawas</h1>
-                <p class="mt-2 text-base text-slate-600">{{ PESAN_TERKUNCI }}</p>
+                <h1 class="mt-5 text-2xl font-semibold">{{ terkunci ? 'Panggil pengawas' : 'Ketik token ruang' }}</h1>
+                <p v-if="terkunci" class="mt-2 text-base text-slate-600">{{ PESAN_TERKUNCI }}</p>
             </div>
 
             <div class="mt-6 rounded-xl bg-merek-700 px-4 py-3 text-center text-white">

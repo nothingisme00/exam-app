@@ -598,7 +598,7 @@ describe('mesin ujian', () => {
 
         const masuk = jaringan.panggilan.filter((satu) => satu.alamat === '/api/ujian/mulai')
 
-        expect(masuk.at(-1).isi).toEqual({ token: '482913' })
+        expect(masuk.at(-1).isi).toEqual({ token: '482913', keluar: 1, peserta_id: PAKET.peserta_id })
         expect(mesin.keadaan.sesi.terkunci).toBe(false)
         expect(mesin.keadaan.sesi.token_sesi).toBe('token-baru')
         expect(mesin.keadaan.jawaban.get(101).pilihan_ids).toEqual([9011])
@@ -642,7 +642,7 @@ describe('mesin ujian', () => {
         const hasil = await lagi.bukaDenganToken('363181')
 
         expect(hasil.berhasil).toBe(true)
-        expect(masuk().at(-1).isi).toEqual({ token: '363181' })
+        expect(masuk().at(-1).isi).toEqual({ token: '363181', keluar: 1, peserta_id: PAKET.peserta_id })
         expect(lagi.keadaan.perluToken).toBe(false)
         expect(lagi.keadaan.sesi.terkunci).toBe(false)
         expect(lagi.keadaan.sesi.token_ruang).toBe('363181')
@@ -779,5 +779,74 @@ describe('perangkat yang dipakai bergantian', () => {
         }
 
         expect(await penyimpanan.bacaSoal()).toEqual([])
+    })
+})
+
+// Pengawas menekan Izinkan masuk ulang atau Buka kembali untuk siswa yang
+// tertulis terputus, lalu HP-nya ternyata tersambung lagi. Token perangkatnya
+// sudah dicabut, dan dulu HP itu mencoba mengirim selamanya sambil menulis
+// sedang dikirim, sampai jawabannya tidak pernah dinilai.
+describe('token perangkat dicabut selagi HP masih hidup', () => {
+    beforeEach(async () => {
+        await siapkan()
+    })
+
+    const masuk = () => jaringan.panggilan.filter((satu) => satu.alamat === '/api/ujian/mulai')
+
+    it('meminta token ruang, lalu lanjut dengan jawaban yang belum terkirim', async () => {
+        const mesin = await mesinBerjalan()
+
+        await mesin.jawab(101, { pilihan_ids: [9011] })
+        jaringan.aturBalasan('/api/ujian/sinkron', { kode: 'token_salah' }, 422)
+        await mesin.sinkronSekarang()
+
+        expect(mesin.keadaan.perluToken).toBe(true)
+        expect(mesin.keadaan.kodeBerhenti).toBeNull()
+        // Tidak masuk sendiri, karena siswanya mungkin sudah pindah ke HP lain.
+        expect(masuk()).toHaveLength(1)
+
+        jaringan.aturBalasan('/api/ujian/mulai', { ...PAKET, token_sesi: 'token-baru' })
+        const hasil = await mesin.bukaDenganToken('482913')
+
+        expect(hasil.berhasil).toBe(true)
+        expect(mesin.keadaan.perluToken).toBe(false)
+        expect(mesin.keadaan.sesi.token_sesi).toBe('token-baru')
+        expect(mesin.keadaan.tertunda).toBe(1)
+    })
+
+    it('mengumpulkan yang ditolak juga meminta token ruang', async () => {
+        const mesin = await mesinBerjalan()
+
+        jaringan.aturBalasan('/api/ujian/kumpulkan', { kode: 'token_salah' }, 422)
+        await mesin.kumpulkan()
+
+        expect(mesin.keadaan.perluToken).toBe(true)
+    })
+
+    it('HP lain sudah mengambil alih menghentikan HP ini', async () => {
+        const mesin = await mesinBerjalan()
+
+        jaringan.aturBalasan('/api/ujian/sinkron', { kode: 'token_salah' }, 422)
+        await mesin.sinkronSekarang()
+        jaringan.aturBalasan('/api/ujian/mulai', { kode: 'sesi_pindah' }, 422)
+        await mesin.bukaDenganToken('482913')
+
+        expect(mesin.keadaan.kodeBerhenti).toBe('sesi_pindah')
+    })
+
+    // Keluar halaman saat jaringan mati belum sampai ke server. Kalau baru
+    // dilaporkan sesudah pengawas mengizinkan masuk lagi, server mengunci siswa
+    // yang HP-nya sudah terbuka. Jadi hitungannya ikut dibawa saat masuk.
+    it('masuk lagi membawa hitungan keluar yang belum terkirim', async () => {
+        const mesin = await mesinBerjalan()
+
+        jaringan.matikan()
+        await mesin.catatKeluar()
+        await tuntaskan()
+        jaringan.hidupkan()
+
+        await buatMesin().mulai('482913')
+
+        expect(masuk().at(-1).isi).toEqual({ token: '482913', keluar: 1, peserta_id: PAKET.peserta_id })
     })
 })

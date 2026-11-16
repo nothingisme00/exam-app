@@ -84,6 +84,45 @@ class KunciKeluarTest extends TestCase
         $this->assertFalse($this->peserta->fresh()->terkunci);
     }
 
+    // Keluar halaman saat jaringan mati baru dilaporkan sesudah HP masuk lagi.
+    // Dulu laporan itu mengunci siswa di server padahal HP-nya sudah terbuka,
+    // dan Izinkan lanjut sesudahnya membuat HP itu macet tanpa kabar.
+    public function test_hitungan_keluar_yang_dibawa_saat_masuk_tidak_mengunci_lagi(): void
+    {
+        $this->izinkan($this->guru)->assertOk();
+
+        $masuk = $this->actingAs($this->siswa)->postJson('/api/ujian/mulai', [
+            'token' => '482913', 'keluar' => 2, 'peserta_id' => $this->peserta->id,
+        ])->assertOk()->assertJsonPath('jumlah_keluar', 2);
+
+        $this->tokenSesi = $masuk->json('token_sesi');
+        $this->kirimKeluar(2)->assertOk();
+
+        $this->assertSame(2, $this->peserta->fresh()->jumlah_keluar);
+        $this->assertFalse($this->peserta->fresh()->terkunci);
+    }
+
+    // Hitungan dari ujian lain yang masih tersimpan di HP tidak boleh menempel.
+    public function test_hitungan_keluar_milik_ujian_lain_diabaikan_saat_masuk(): void
+    {
+        $this->izinkan($this->guru)->assertOk();
+
+        $this->actingAs($this->siswa)->postJson('/api/ujian/mulai', [
+            'token' => '482913', 'keluar' => 5, 'peserta_id' => $this->peserta->id + 1,
+        ])->assertOk()->assertJsonPath('jumlah_keluar', 0);
+    }
+
+    // Siswa tidak bisa masuk ke ruang yang ditutup, jadi izin di sana hanya
+    // mencabut token HP yang masih mengerjakan, atau menandai hadir siswa yang
+    // lalu bisa masuk begitu ruangnya dibuka lagi.
+    public function test_izin_di_ruang_yang_sudah_ditutup_ditolak(): void
+    {
+        $this->sesi->forceFill(['status' => 'ditutup', 'token' => null])->save();
+
+        $this->izinkan($this->buatAkun(Peran::Operator, 'operator'))->assertStatus(422);
+        $this->assertNotNull($this->peserta->fresh()->token_sesi);
+    }
+
     private function kirimKeluar(int $keluar): TestResponse
     {
         return $this->actingAs($this->siswa)->postJson(

@@ -5605,3 +5605,52 @@ Hal yang gampang rusak di `Pages/Pengawas/PapanPantau.vue`:
 4. **Siswa yang dicentang berlatar `merek-50` bingkai `merek-200`,** yang belum
    putih. Lencana Tidak hadir dibuang, karena yang belum dicentang belum tentu
    tidak datang. Tetap satu kartu per siswa sesuai aturan 9 Oktober 2026.
+
+## Perubahan 17 November 2026: pemeriksaan tombol pertolongan pengawas
+
+Pemilik produk minta pemantauan dan tombol pengawas (reset dan lainnya)
+dipastikan bekerja. Yang dibaca: ketujuh alamat API, `KeadaanPeserta`,
+`WewenangPengawas`, `BukaRuang`, `TutupSesi`, `BarisPeserta.vue`,
+`PapanPantau.vue`, dan mesin ujian di HP. Tiga bug ditemukan, tiap perbaikan
+dimulai dari tes yang merah di kode lama. Tidak ada migrasi dan alamat API
+tetap tujuh.
+
+1. **HP yang tokennya dicabut selagi tidak terkunci meminta token ruang.**
+   Pengawas menekan Izinkan masuk ulang atau Buka kembali untuk siswa yang
+   tertulis Terputus, lalu HP-nya tersambung lagi. Dulu HP itu menerima
+   `token_salah` selamanya sambil menulis Sedang dikirim, dan jawaban
+   sesudahnya tidak pernah dinilai. Sekarang `sinkron` dan `kumpulkan` di
+   `ujian/mesin.js` menyalakan `perluToken`, dan `Siswa/Ujian.vue` memakai
+   layar terkunci dengan judul Ketik token ruang. **Sengaja tidak masuk
+   sendiri** seperti HP terkunci, karena siswanya mungkin sudah pindah ke HP
+   lain dan HP lama akan merebut tokennya lagi. HP yang kalah cepat menerima
+   `sesi_pindah`.
+2. **`waktuHabis` di `Ujian.vue` tidak berlaku selama `perluToken`.** Tanpa itu
+   layar Waktu habis menutupi isian token dan kumpulannya ditolak terus.
+3. **Hitungan keluar yang belum terlapor dibawa saat masuk lagi.** `mesin.mulai`
+   mengirim `keluar` dan `peserta_id` dari isi perangkat, dan
+   `Api\UjianController::mulai` mencatatnya tanpa mengunci, hanya kalau nomor
+   pesertanya sama. Dulu siswa yang keluar halaman saat jaringan mati lalu
+   diizinkan masuk ulang terkunci di server begitu hitungannya sampai lewat
+   sinkron, padahal HP-nya terbuka. Alarm pengawas berbunyi, dan Izinkan
+   lanjut sesudahnya membuat HP itu macet. `bacaSesi` di `mesin.mulai` wajib
+   sebelum kiriman.
+4. **Izinkan masuk ulang dan Tandai hadir ditolak 422 di ruang yang ditutup,**
+   di `Api\PengawasController::izinkanMasukUlang`. Tombolnya memang tidak
+   digambar, tapi kiriman langsung dulu mencabut token HP yang masih
+   mengerjakan, atau menandai hadir siswa yang lalu ikut masuk begitu ruangnya
+   dibuka lagi.
+
+Dicatat dan tidak diubah:
+
+1. Siswa yang masih punya waktu di ruang yang sudah ditutup lalu keluar
+   halaman tetap terkunci sampai waktunya habis, karena masuk lagi butuh ruang
+   berjalan. Jalannya operator menekan Buka lagi, baru Izinkan lanjut.
+2. Tandai hadir sesudah jam selesai ruang tetap bisa ditekan, padahal siswa
+   yang belum mulai ditolak `di_luar_jadwal`.
+3. Dua ketukan Buka kembali yang bertabrakan membuat dua catatan tetapi
+   `jumlah_buka_kembali` hanya naik satu.
+
+Belum dilihat lewat browser maupun HP sungguhan. Tesnya di
+`tests/js/mesin.test.js` bagian token perangkat dicabut dan
+`tests/Feature/Api/KunciKeluarTest.php`.

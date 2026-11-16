@@ -66,6 +66,14 @@ class PengawasController extends Controller
             return $this->izinkanDariRumah($request, $peserta);
         }
 
+        // Siswa tidak bisa masuk ke ruang yang ditutup. Izin di sana hanya
+        // mencabut token HP yang masih mengerjakan sampai HP itu tidak bisa
+        // mengirim lagi, atau menandai hadir siswa yang lalu ikut masuk begitu
+        // operator membuka lagi ruangnya. Tombolnya memang tidak digambar.
+        if ($peserta->sesi->status === 'ditutup') {
+            return response()->json(['message' => 'Ruang ini sudah ditutup. Minta operator membukanya lagi.'], 422);
+        }
+
         // Siswa dari rumah yang terkunci karena keluar halaman tidak terlihat
         // pengawas ruang, jadi yang membukanya operator, sama dengan yang
         // memberi izinnya.

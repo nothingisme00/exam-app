@@ -273,6 +273,16 @@ export function buatMesin({ acak = Math.random } = {}) {
                 return keadaan.perluToken ? false : (await bukaKunci()).berhasil
             }
 
+            // Token perangkat dicabut selagi HP ini tidak terkunci, yaitu
+            // pengawas menekan Izinkan masuk ulang atau Buka kembali untuk
+            // siswa yang tertulis terputus lalu HP-nya tersambung lagi. Tidak
+            // masuk sendiri, karena siswanya mungkin sudah pindah ke HP lain.
+            // Layar meminta token ruang. Dulu HP ini mencoba mengirim selamanya
+            // dan jawabannya tidak pernah dinilai.
+            if (hasil.kode === 'token_salah') {
+                keadaan.perluToken = true
+            }
+
             gagalBerturut += 1
 
             if (KODE_BERHENTI.includes(hasil.kode)) {
@@ -311,6 +321,10 @@ export function buatMesin({ acak = Math.random } = {}) {
                 }
 
                 return hasil
+            }
+
+            if (hasil.kode === 'token_salah') {
+                keadaan.perluToken = true
             }
 
             gagalBerturut += 1
@@ -373,7 +387,15 @@ export function buatMesin({ acak = Math.random } = {}) {
         },
 
         async mulai(token) {
-            const hasil = await kirim('/api/ujian/mulai', { token })
+            const lama = await bacaSesi().catch(() => null)
+
+            // Keluar halaman yang belum sempat terlapor ikut dibawa, supaya
+            // server mencatatnya tanpa mengunci lagi siswa yang baru diizinkan
+            // masuk. Server hanya memakainya kalau nomor pesertanya sama.
+            const hasil = await kirim('/api/ujian/mulai', {
+                token,
+                ...(lama?.jumlah_keluar > 0 ? { keluar: lama.jumlah_keluar, peserta_id: lama.peserta_id } : {}),
+            })
 
             if (! hasil.berhasil) {
                 return hasil
@@ -384,7 +406,6 @@ export function buatMesin({ acak = Math.random } = {}) {
             // Masuk lagi lewat token di perangkat yang sama tidak boleh
             // membuang jawaban yang belum sempat terkirim. Milik peserta lain,
             // misalnya siswa sebelumnya di PC lab yang sama, tetap dibuang.
-            const lama = await bacaSesi().catch(() => null)
             const lokal = lama?.peserta_id === paket.peserta_id ? await bacaJawaban() : []
 
             // Selisih jam ikut disimpan sejak awal. Tanpa itu, halaman yang

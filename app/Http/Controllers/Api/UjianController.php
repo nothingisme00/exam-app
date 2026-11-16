@@ -36,6 +36,15 @@ class UjianController extends Controller
             // ulang saat masuk kembali, siswa bisa memperpanjang waktunya
             // sendiri cukup dengan memuat ulang halaman.
             'waktu_selesai' => $peserta->waktu_selesai ?? $this->waktuSelesaiBaru($peserta),
+            // Keluar halaman yang belum sempat terlapor, misalnya saat jaringan
+            // mati, dibawa HP waktu masuk lagi. Dicatat tanpa mengunci, karena
+            // pengawas baru saja mengizinkannya masuk. Kalau baru dilaporkan
+            // lewat sinkron, siswa terkunci di server padahal HP-nya terbuka.
+            // Nomor pesertanya ikut, supaya hitungan ujian lain yang masih
+            // tersimpan di HP tidak menempel di sini.
+            'jumlah_keluar' => $request->integer('peserta_id') === $peserta->id
+                ? $this->jumlahKeluar($request, $peserta)
+                : $peserta->jumlah_keluar,
         ])->save();
 
         PengundiSoal::tetapkan($peserta);
