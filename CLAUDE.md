@@ -5654,3 +5654,75 @@ Dicatat dan tidak diubah:
 Belum dilihat lewat browser maupun HP sungguhan. Tesnya di
 `tests/js/mesin.test.js` bagian token perangkat dicabut dan
 `tests/Feature/Api/KunciKeluarTest.php`.
+
+## Perubahan 17 November 2026: salin paket ke jenjang lain
+
+Guru yang mengajar mapel yang sama di beberapa jenjang minta paketnya bisa
+disalin. Pemilik produk memilih: semua kelas jenjang lain tampil dan guru
+mencentang sendiri (dari buku nilai dan diisi operator tidak dipilih, karena
+tabel pengampu sudah dihapus 3 Oktober), beberapa jenjang sekaligus dengan
+satu paket per jenjang, dan semua paket boleh disalin kecuali yang disegel.
+Centang dua jenjang di satu paket sempat ditanyakan dan tidak dipilih, aturan
+satu paket satu jenjang tetap. PRD 7.3 sudah diperbarui. Tidak ada migrasi.
+
+Tombol Salin ke jenjang lain di `Guru/PerakitanPaket.vue`, di samping Ambil
+dari bank untuk paket draf dan di samping lencana keadaan untuk paket baca
+saja. Bukan di bilah judul, karena halaman paket sengaja satu bilah judul
+tanpa tombol. Kartunya `Komponen/SalinKeJenjang.vue`, alamatnya
+`POST /guru/paket/{paket}/salin` (`Guru\PaketUjianController::salin`). Hal
+yang gampang rusak:
+
+1. **Satu pembuat paket, `buatPaket`,** dipakai `store` dan `salin`, berisi
+   pemeriksaan target soal dan warisan ketentuan jenis ujian. Dipanggil di
+   dalam transaksi pemanggilnya.
+2. **Segel diperiksa sebelum apapun,** lalu `SegelPaket::catatPercobaan`,
+   karena menyalin berarti membaca isinya. Tombolnya juga tidak digambar
+   selama `isiTersegel`.
+3. **Jenjang paket asal ditolak** di `kelas_ids`, dan tiap jenjang lewat
+   `periksaKelas` yang sama dengan Paket baru, jadi sasaran jurusan dan agama
+   tetap dijaga. Kelas dari tahun ajaran aktif, bukan tahun paket asal.
+4. **`SoalDalamPaket::salinPaket` tidak lewat `BankSoal`,** karena kepemilikan
+   dan segel sudah diperiksa controller dan bank hanya membaca empat semester.
+   Soal tetap baris baru lewat `salinSoal` yang dipakai bersama salinan bank,
+   jadi aturan 1 bank soal tetap. Penanda `paket_soal.tetap` ikut disalin.
+   Bobot esai ikut `bobotBawaan`, sama dengan salinan bank.
+5. **Pilihan kelas lewat prop `pilihanSalin`,** `Inertia::optional` yang
+   dimuat saat tombol diketuk, pola `pilihanKelas`.
+6. Satu jenjang langsung ke paket barunya, lebih dari satu ke daftar paket.
+
+Tesnya di `tests/Feature/Guru/SalinPaketTest.php` dan `IsolasiSekolahTest`.
+
+## Perubahan 17 November 2026: tabel tidak terpotong dan detail soal operator
+
+Pemilik produk mengirim tangkapan Paket ujian operator di laptop 1920 piksel:
+kolom Soal, Peserta, dan tombol Lihat hilang di kanan. Halamannya dipatok
+`max-w-5xl` dan 7 dari 9 kolom `TabelPaket.vue` dilarang terlipat, jadi
+mapel seperti "Kreativitas, Inovasi, dan Kewirausahaan" mendorong tabel keluar
+wadah, dan batang gulir yang disembunyikan membuatnya tidak bertanda. Pemilik
+produk memilih halaman lebih lebar dan tulisan panjang terlipat (lebar tetap
+dan hanya terlipat tidak dipilih), serta daftar soal ringkas dengan kartu
+detail di Periksa paket (soal utuh langsung di daftar tidak dipilih). PRD 11.6
+sudah diperbarui. Tidak ada migrasi.
+
+Hal yang gampang rusak:
+
+1. **`TabelPaket.vue` tanpa `min-w-4xl`,** dan yang boleh terlipat Nama paket,
+   Mapel, Guru, Jenis. No, Status, Soal, Peserta, dan tombol tetap
+   `whitespace-nowrap`. Jangan menambah nowrap ke kolom berisi nama.
+2. **Paket ujian dan Guru operator `max-w-7xl`.** Beranda operator tetap
+   `max-w-5xl`, tabelnya muat karena kolomnya sudah terlipat.
+3. **Tabel baru diukur sebelum dianggap selesai,** lewat
+   `[...document.querySelectorAll('.wadah-tabel')].map(w => w.scrollWidth - w.clientWidth)`
+   di 1366 dengan bilah terbuka dan di 1920, dengan isi terpanjang yang
+   mungkin. Semuanya wajib 0. Diukur hari itu untuk Paket ujian, Beranda,
+   Setoran soal, dan Guru.
+4. **Periksa paket memakai `Komponen/DetailSoal.vue`,** jadi bentuk soal dari
+   `Operator\PaketUjianController::lihat` wajib sama dengan
+   `BankSoalController::detail`: `gambar` lewat `GambarSoal::alamat`, `cerita`
+   berupa `{ teks, gambar }`. Datanya sudah ikut di halaman, kartu tidak
+   bertanya ke server. Segel tidak berubah.
+5. Nama gambar tersimpan diawali `soal/`. Data uji yang ditulis tanpa awalan
+   itu memberi gambar rusak, dan itu bukan bug layar.
+
+Tesnya `test_operator_menerima_gambar_soal_dan_cerita` di
+`tests/Feature/Operator/PersetujuanPaketTest.php`.

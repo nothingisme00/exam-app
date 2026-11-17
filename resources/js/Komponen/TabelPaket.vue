@@ -69,8 +69,12 @@ function warnaBatang(satu) {
             </li>
         </ul>
     
+        <!-- Nama paket, Mapel, Guru, dan Jenis boleh terlipat sejak 17
+             November 2026. Dulu hanya dua kolom yang boleh, dan mapel panjang
+             mendorong kolom Soal dan Peserta keluar wadah tanpa terlihat,
+             karena batang gulir disembunyikan di seluruh aplikasi. -->
         <div class="wadah-tabel hidden sm:block">
-            <table class="w-full min-w-4xl border-collapse text-left text-base">
+            <table class="w-full border-collapse text-left text-base">
                 <thead>
                     <tr class="kepala-tabel [&>th:last-child]:pr-4">
                         <th class="w-10">No</th>
@@ -88,7 +92,7 @@ function warnaBatang(satu) {
                     <tr
                         v-for="(satu, urut) in paket"
                         :key="satu.id"
-                        class="transition-colors hover:bg-slate-50 [&>td]:px-3 [&>td]:py-3 [&>td:first-child]:pl-5 [&>td:last-child]:pr-4 [&>td]:align-middle [&>td:not(:nth-child(2),:nth-child(4))]:whitespace-nowrap"
+                        class="transition-colors hover:bg-slate-50 [&>td]:px-3 [&>td]:py-3 [&>td:first-child]:pl-5 [&>td:last-child]:pr-4 [&>td]:align-middle [&>td:not(:nth-child(2),:nth-child(3),:nth-child(4),:nth-child(5))]:whitespace-nowrap"
                     >
                         <td class="tabular-nums text-slate-400">{{ urut + 1 }}</td>
                         <td class="font-semibold">{{ satu.nama }}</td>

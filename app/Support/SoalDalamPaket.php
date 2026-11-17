@@ -7,6 +7,7 @@ use App\Models\Pengguna;
 use App\Models\Soal;
 use App\Models\Stimulus;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -229,33 +230,62 @@ class SoalDalamPaket
         }
 
         return DB::transaction(function () use ($tujuan, $guru, $sumber) {
-            // Satu cerita disalin sekali walaupun beberapa soalnya ikut diambil.
-            $cerita = [];
+            self::salinSoal($tujuan, $guru, $sumber);
+            UrutanSoal::rapikan($tujuan);
 
-            foreach ($sumber as $soal) {
-                if ($soal->stimulus && ! isset($cerita[$soal->stimulus_id])) {
-                    $cerita[$soal->stimulus_id] = $tujuan->stimulus()->create([
-                        'teks' => $soal->stimulus->teks,
-                        'gambar' => $soal->stimulus->gambar,
-                    ])->id;
+            return $sumber->count();
+        });
+    }
+
+    // Seluruh isi paket ke paket baru, untuk Salin ke jenjang lain. Tidak
+    // lewat BankSoal, karena kepemilikan dan segel sudah diperiksa
+    // controllernya dan bank hanya membaca empat semester terakhir. Urutan
+    // dan soal yang tidak diacak ikut, karena guru menyalin paketnya utuh.
+    public static function salinPaket(PaketUjian $asal, PaketUjian $tujuan, Pengguna $guru): int
+    {
+        $sumber = UrutanSoal::urutkan($asal->soal()->with(['pilihan', 'stimulus'])->orderBy('pivot_urutan')->get());
+
+        return DB::transaction(function () use ($tujuan, $guru, $sumber) {
+            foreach (self::salinSoal($tujuan, $guru, $sumber) as $urut => $baru) {
+                if ($sumber[$urut]->pivot->tetap) {
+                    $tujuan->soal()->updateExistingPivot($baru->id, ['tetap' => true]);
                 }
-
-                $pilihan = $soal->pilihan->sortBy('urutan')->values();
-
-                self::tulis($tujuan, $guru, [
-                    'jenis' => $soal->jenis,
-                    'teks' => $soal->teks,
-                    'stimulus_id' => $soal->stimulus ? $cerita[$soal->stimulus_id] : null,
-                    'pilihan' => $pilihan->pluck('teks')->all(),
-                    'kunci' => $pilihan->filter->benar->keys()->all(),
-                    'tetap' => $pilihan->filter->tetap->keys()->all(),
-                ], $soal->gambar, rapikan: false);
             }
 
             UrutanSoal::rapikan($tujuan);
 
             return $sumber->count();
         });
+    }
+
+    // Satu cerita disalin sekali walaupun beberapa soalnya ikut. Mengembalikan
+    // soal baru menurut urutan sumber.
+    private static function salinSoal(PaketUjian $tujuan, Pengguna $guru, Collection $sumber): array
+    {
+        $cerita = [];
+        $baru = [];
+
+        foreach ($sumber->values() as $soal) {
+            if ($soal->stimulus && ! isset($cerita[$soal->stimulus_id])) {
+                $cerita[$soal->stimulus_id] = $tujuan->stimulus()->create([
+                    'teks' => $soal->stimulus->teks,
+                    'gambar' => $soal->stimulus->gambar,
+                ])->id;
+            }
+
+            $pilihan = $soal->pilihan->sortBy('urutan')->values();
+
+            $baru[] = self::tulis($tujuan, $guru, [
+                'jenis' => $soal->jenis,
+                'teks' => $soal->teks,
+                'stimulus_id' => $soal->stimulus ? $cerita[$soal->stimulus_id] : null,
+                'pilihan' => $pilihan->pluck('teks')->all(),
+                'kunci' => $pilihan->filter->benar->keys()->all(),
+                'tetap' => $pilihan->filter->tetap->keys()->all(),
+            ], $soal->gambar, rapikan: false);
+        }
+
+        return $baru;
     }
 
     // Tiap esai bernilai 10, dan guru memberi skor 0 sampai 10 sesudah ujian.

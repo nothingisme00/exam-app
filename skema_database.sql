@@ -102,6 +102,9 @@ CREATE TABLE sekolah (
     -- Alamat masuk sekolah, misalnya gim untuk namadomain.id/gim. Ditetapkan
     -- superadmin, huruf kecil, dan tidak boleh sama dengan awal alamat aplikasi.
     kode        varchar(30) UNIQUE,
+    -- Rahasia di dalam link pengawas bersama, tempat pengawas mengetik nama
+    -- lalu memilih ruangnya sendiri. Diganti operator kalau bocor.
+    kunci_pengawas char(32) UNIQUE,
     -- Logo, warna, nama aplikasi, sebutan UTS dan UAS, dan lima pesan, diatur
     -- operator. Kunci yang tidak ada berarti bawaan di TampilanSekolah::BAWAAN,
     -- jadi tempat baru tidak butuh migrasi. Keputusan pemilik produk 30

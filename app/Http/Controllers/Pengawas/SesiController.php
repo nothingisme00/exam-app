@@ -51,8 +51,11 @@ class SesiController extends Controller
             )
             ->when($orang->peran === Peran::Pengawas, fn ($isi) => $isi->where('status', '!=', 'ditutup'))
             ->withCount('peserta')
+            ->with('pengawas:id,nama')
             ->orderBy('jadwal_mulai')
             ->get();
+
+        $kunciBersama = $operator ? $orang->sekolah->kunci_pengawas : null;
 
         // Satu panggilan untuk semua ruang, lewat pintu yang sama dengan
         // papan pantau, supaya terputus di sini berarti terputus di sana.
@@ -76,7 +79,17 @@ class SesiController extends Controller
                 'selesai' => $satu->jadwal_selesai->translatedFormat('H:i'),
                 'jumlah_peserta' => $satu->peserta_count,
                 'ringkasan' => $ringkasan->get($satu->id, []),
+                // Operator melihat siapa yang memegang tiap ruang, supaya
+                // nama asing dari link bersama yang bocor langsung ketahuan.
+                'pengawas' => $operator ? $satu->pengawas?->nama : null,
+                // Ruang siang yang dipilih sejak pagi lewat link bersama
+                // belum bisa dibuka pengawasnya.
+                'bisa_dibuka_mulai' => $orang->peran === Peran::Pengawas && ! WewenangPengawas::bolehMemantau($orang, $satu)
+                    ? JagaController::jamBuka($satu)
+                    : null,
             ]),
+            'linkBersama' => $kunciBersama === null ? null : url('/pengawas/jaga/'.$kunciBersama),
+            'bisaBuatLink' => $operator,
             'bisaCari' => $operator,
             'hariIni' => today()->translatedFormat('l, j F Y'),
             // Laporan pengawas untuk operator, yang memutuskan boleh tidaknya
@@ -249,6 +262,26 @@ class SesiController extends Controller
             : 'Link pengawas siap disalin.');
     }
 
+    // Link pengawas bersama dibuat dan diganti lewat alamat yang sama.
+    // Mengganti hanya mematikan link lama. Pengawas yang sudah memegang ruang
+    // tidak dicopot, karena mengganti link di tengah ujian tidak boleh
+    // mengosongkan semua ruang sekaligus. Yang dicopot satu per satu lewat
+    // Ganti link di rinci jadwal.
+    public function linkBersama(Request $request): RedirectResponse
+    {
+        $orang = $request->user();
+
+        abort_unless($orang->peran === Peran::Operator, 403);
+
+        $mengganti = $orang->sekolah->kunci_pengawas !== null;
+
+        $orang->sekolah->forceFill(['kunci_pengawas' => Str::random(32)])->save();
+
+        return back()->with('berhasil', $mengganti
+            ? 'Link baru siap disalin. Link lama sudah tidak berlaku.'
+            : 'Link pengawas siap disalin.');
+    }
+
     // Daftar hadir kertas yang ditandatangani siswa dan pengawas lalu
     // diarsipkan. Wewenangnya sama dengan papan pantau. Sebelum sesi dibuka,
     // kolom kehadiran dibiarkan kosong untuk diisi tangan.
@@ -319,8 +352,16 @@ class SesiController extends Controller
         // jadi diantar ke halaman linknya yang menulis sesi sudah selesai.
         // Kalau operator membuka lagi ruangnya, link yang sama membawanya
         // kembali.
+        // Ruang yang dipilih lewat link bersama tidak punya link sendiri, jadi
+        // pengawasnya kembali ke lembar jaga.
         if ($orang->peran === Peran::Pengawas) {
-            return redirect('/pengawas/masuk/'.$sesi->kunci_pengawas);
+            $bersama = $orang->sekolah->kunci_pengawas;
+
+            return redirect(match (true) {
+                $sesi->kunci_pengawas !== null => '/pengawas/masuk/'.$sesi->kunci_pengawas,
+                $bersama !== null => '/pengawas/jaga/'.$bersama,
+                default => '/pengawas',
+            });
         }
 
         return back()->with('berhasil', $tertahan->isEmpty()

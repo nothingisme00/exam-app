@@ -118,6 +118,7 @@ class IsolasiSekolahTest extends TestCase
             ['put', "/guru/paket/{$ulangan}/tampilkan-nilai"],
             ['get', "/guru/paket/{$draf}"],
             ['put', "/guru/paket/{$draf}"],
+            ['post', "/guru/paket/{$draf}/salin"],
             ['delete', "/guru/paket/{$draf}"],
             ['post', "/guru/paket/{$draf}/ajukan"],
             ['get', "/guru/paket/{$draf}/bank"],

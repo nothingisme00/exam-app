@@ -32,6 +32,7 @@ use App\Http\Controllers\Operator\StafController;
 use App\Http\Controllers\Operator\TahunAjaranController;
 use App\Http\Controllers\Operator\TampilanController;
 use App\Http\Controllers\Operator\UnduhDataController;
+use App\Http\Controllers\Pengawas\JagaController as PengawasJagaController;
 use App\Http\Controllers\Pengawas\LinkController as PengawasLinkController;
 use App\Http\Controllers\Pengawas\SesiController as PengawasSesiController;
 use App\Http\Controllers\PerawatanController;
@@ -78,6 +79,12 @@ Route::middleware(['auth', 'peran:siswa'])->prefix('siswa')->group(function () {
 Route::get('pengawas/masuk/{kunci}', [PengawasLinkController::class, 'buka']);
 Route::post('pengawas/masuk/{kunci}', [PengawasLinkController::class, 'klaim'])->middleware('throttle:10,1');
 
+// Link pengawas bersama: satu link untuk semua pengawas sekolah itu, yang
+// membukanya mengetik nama lalu memilih ruangnya sendiri.
+Route::get('pengawas/jaga/{kunci}', [PengawasJagaController::class, 'buka']);
+Route::post('pengawas/jaga/{kunci}', [PengawasJagaController::class, 'pilih'])->middleware('throttle:10,1');
+Route::post('pengawas/jaga/{kunci}/lepas', [PengawasJagaController::class, 'lepas'])->middleware('throttle:10,1');
+
 // Pengawas adalah guru, operator, atau akun pengawas dari link. Kelompok ini
 // terbuka untuk semua yang sudah masuk dan penyaringnya ada di
 // WewenangPengawas.
@@ -89,6 +96,7 @@ Route::middleware('auth')->prefix('pengawas')->group(function () {
     Route::get('/', [PengawasSesiController::class, 'index'])->name('pengawas.beranda');
     Route::get('peserta', [PengawasSesiController::class, 'cari']);
     Route::get('hari-ini', [PengawasSesiController::class, 'hariIni']);
+    Route::post('link-bersama', [PengawasSesiController::class, 'linkBersama']);
     Route::get('sesi/{sesi}', [PengawasSesiController::class, 'lihat']);
     Route::post('sesi/{sesi}/buka', [PengawasSesiController::class, 'buka']);
     Route::post('sesi/{sesi}/tutup', [PengawasSesiController::class, 'tutup']);
@@ -246,6 +254,7 @@ Route::middleware(['auth', 'peran:guru', 'langganan', 'perawatan'])->prefix('gur
     Route::get('paket/template/{jenis}', [ImporSoalController::class, 'template']);
     Route::get('paket/{paket}', [PaketUjianController::class, 'lihat']);
     Route::put('paket/{paket}', [PaketUjianController::class, 'ubah']);
+    Route::post('paket/{paket}/salin', [PaketUjianController::class, 'salin']);
     Route::post('paket/{paket}/soal', [PaketUjianController::class, 'tulisSoal']);
     // POST, bukan PUT, karena kirimannya bisa membawa berkas gambar.
     Route::post('paket/{paket}/soal/{soal}', [PaketUjianController::class, 'ubahSoal']);

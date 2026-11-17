@@ -7,6 +7,7 @@ use App\Models\PaketUjian;
 use App\Models\Soal;
 use App\Models\TahunAjaran;
 use App\Support\BuangJawabanLama;
+use App\Support\GambarSoal;
 use App\Support\HapusPaket;
 use App\Support\KunciPaket;
 use App\Support\SegelPaket;
@@ -90,19 +91,23 @@ class PaketUjianController extends Controller
             'belumBisaHapus' => HapusPaket::alasanTolakOperator($paket),
             'jawabanDibuangPada' => $paket->jawaban_dibuang_pada?->translatedFormat('j F Y'),
             'isiTersegel' => $tersegel,
-            'soal' => $tersegel ? [] : UrutanSoal::urutkan($paket->soal()->with(['pilihan', 'stimulus:id,teks'])->orderBy('pivot_urutan')->get())
+            // Bentuknya sama dengan kartu DetailSoal.vue milik guru, supaya
+            // operator membaca soal utuh beserta gambarnya dari kartu yang
+            // sama, keputusan pemilik produk 17 November 2026.
+            'soal' => $tersegel ? [] : UrutanSoal::urutkan($paket->soal()->with(['pilihan', 'stimulus:id,teks,gambar'])->orderBy('pivot_urutan')->get())
                 ->map(fn (Soal $satu) => [
                     'id' => $satu->id,
-                    'urutan' => $satu->pivot->urutan,
                     'bobot' => $satu->pivot->bobot,
                     'jenis' => $satu->jenis,
                     'teks' => $satu->teks,
-                    'cerita' => $satu->stimulus?->teks,
-                    'bab' => $satu->bab,
-                    'level' => $satu->level,
+                    'gambar' => GambarSoal::alamat($satu->gambar),
+                    'cerita' => $satu->stimulus ? [
+                        'teks' => $satu->stimulus->teks,
+                        'gambar' => GambarSoal::alamat($satu->stimulus->gambar),
+                    ] : null,
                     'pilihan' => $satu->pilihan->sortBy('urutan')->values()
                         ->map(fn ($pilih) => ['teks' => $pilih->teks, 'benar' => $pilih->benar]),
-                ]),
+                ])->values(),
         ]);
     }
 

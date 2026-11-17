@@ -24,9 +24,11 @@ use Inertia\Response;
 // pertama yang membukanya, dan mati begitu operator menggantinya.
 class LinkController extends Controller
 {
-    private const KUKI = 'perangkat_pengawas';
+    // Dipakai juga link bersama di JagaController, supaya HP yang sama
+    // dikenali lewat pintu manapun.
+    public const KUKI = 'perangkat_pengawas';
 
-    private const UMUR_KUKI_MENIT = 60 * 24;
+    public const UMUR_KUKI_MENIT = 60 * 24;
 
     public function buka(Request $request, string $kunci): Response|RedirectResponse
     {
@@ -153,7 +155,7 @@ class LinkController extends Controller
         ]);
     }
 
-    private static function sidik(?string $perangkat): string
+    public static function sidik(?string $perangkat): string
     {
         return hash('sha256', (string) $perangkat);
     }

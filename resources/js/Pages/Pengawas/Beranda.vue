@@ -18,9 +18,37 @@ const props = defineProps({
     // Siswa yang tidak dicentang pengawas di ruang yang belum ditutup. Ini
     // laporan pengawas, operator yang memutuskan boleh dari rumah atau tidak.
     tidakHadir: { type: Number, default: 0 },
+    // Link pengawas bersama, tempat pengawas mengetik nama lalu memilih
+    // ruangnya sendiri. Operator saja.
+    linkBersama: { type: String, default: null },
+    bisaBuatLink: { type: Boolean, default: false },
 })
 
 const kata = ref('')
+const kotakLink = ref(null)
+const tersalin = ref(false)
+
+function buatLink() {
+    router.post('/pengawas/link-bersama', {}, { preserveScroll: true })
+}
+
+async function gantiLink() {
+    if (await tanya('Ganti link pengawas bersama? Link lama langsung tidak berlaku. Pengawas yang sudah memilih ruang tetap memegangnya.', { tombol: 'Ganti link', bahaya: true })) {
+        buatLink()
+    }
+}
+
+async function salin() {
+    try {
+        await navigator.clipboard.writeText(props.linkBersama)
+        tersalin.value = true
+        setTimeout(() => (tersalin.value = false), 2000)
+    } catch {
+        // Browser menolak clipboard di alamat http biasa. Isinya dipilih
+        // supaya operator tinggal menekan salin sendiri.
+        kotakLink.value?.select()
+    }
+}
 
 function cari() {
     router.get('/pengawas/peserta', { cari: kata.value })
@@ -103,6 +131,32 @@ onUnmounted(() => hentikan?.())
             <Link href="/pengawas/hari-ini?tidak-hadir=1" class="tombol tombol-sekunder tombol-kecil">Lihat</Link>
         </p>
 
+        <section v-if="bisaBuatLink && sesi.length" class="kartu mb-4">
+            <h2 class="text-base font-semibold">Link pengawas bersama</h2>
+
+            <template v-if="linkBersama">
+                <input
+                    ref="kotakLink"
+                    type="text"
+                    readonly
+                    class="isian mt-2"
+                    aria-label="Link pengawas bersama"
+                    :value="linkBersama"
+                    @focus="$event.target.select()"
+                >
+                <div class="mt-3 flex flex-wrap gap-2">
+                    <button type="button" class="tombol tombol-utama tombol-kecil" @click="salin">
+                        {{ tersalin ? 'Tersalin' : 'Salin link' }}
+                    </button>
+                    <button type="button" class="tombol tombol-bahaya tombol-kecil" @click="gantiLink">Ganti link</button>
+                </div>
+            </template>
+
+            <button v-else type="button" class="tombol tombol-sekunder tombol-kecil mt-2" @click="buatLink">
+                Buat link
+            </button>
+        </section>
+
         <Kosong v-if="sesi.length === 0 && bisaCari" judul="Tidak ada ujian hari ini" ikon="pantau">
             <template #aksi>
                 <Link href="/operator/sesi" class="tombol tombol-sekunder tombol-kecil">Lihat jadwal ujian</Link>
@@ -127,6 +181,7 @@ onUnmounted(() => hentikan?.())
                         <p v-if="satu.token" class="mt-1 text-base">
                             Token <span class="font-semibold tabular-nums">{{ satu.token }}</span>
                         </p>
+                        <p v-if="satu.pengawas" class="mt-1 text-base text-slate-600">Pengawas {{ satu.pengawas }}</p>
                         <p v-if="bisaCari && angka(satu.ringkasan).length" class="mt-1 text-base">
                             <template v-for="(isi, urut) in angka(satu.ringkasan)" :key="isi.nama">
                                 <span v-if="urut > 0" class="text-slate-400"> · </span>
@@ -142,6 +197,9 @@ onUnmounted(() => hentikan?.())
                             <button type="button" class="tombol tombol-utama tombol-kecil" @click="bukaLangsung(satu)">Buka sesi</button>
                             <Link :href="'/pengawas/sesi/' + satu.id" class="tombol tombol-sekunder tombol-kecil">Daftar hadir</Link>
                         </template>
+                        <p v-else-if="satu.bisa_dibuka_mulai" class="text-base text-slate-600">
+                            Bisa dibuka mulai {{ satu.bisa_dibuka_mulai }}
+                        </p>
                         <Link
                             v-else
                             :href="'/pengawas/sesi/' + satu.id"

@@ -85,7 +85,7 @@ function lihatSandi(guru) {
 </script>
 
 <template>
-    <Utama judul="Guru" lebar="max-w-6xl">
+    <Utama judul="Guru" lebar="max-w-7xl">
         <template #aksi>
             <button type="button" class="tombol tombol-utama tombol-kecil" @click="terbuka = true">
                 <Ikon nama="tambah" kelas="h-5 w-5" />

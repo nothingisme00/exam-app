@@ -172,8 +172,21 @@ class PaketUjianController extends Controller
             'jenis_ujian.required' => 'Pilih jenis ujiannya.',
         ]);
 
-        $tingkat = $this->periksaKelas($isian['kelas_ids'], Mapel::find($isian['mapel_id']));
+        $mapel = Mapel::find($isian['mapel_id']);
+        $tingkat = $this->periksaKelas($isian['kelas_ids'], $mapel);
 
+        $paket = DB::transaction(fn () => $this->buatPaket(
+            $request, $tahun, $mapel, $isian['jenis_ujian'], $isian['nama'], $tingkat, $isian['kelas_ids'],
+        ));
+
+        return redirect('/guru/paket/'.$paket->id)
+            ->with('berhasil', 'Paket dibuat. Silakan mulai menulis soal.');
+    }
+
+    // Dipakai Buat paket dan Salin ke jenjang lain. Dipanggil di dalam
+    // transaksi pemanggilnya.
+    private function buatPaket(Request $request, TahunAjaran $tahun, Mapel $mapel, string $jenis, string $nama, int $tingkat, array $kelasIds): PaketUjian
+    {
         // Aturan paketnya datang dari ketentuan jenis ujian yang ditetapkan
         // operator di awal tahun, dan operator masih bisa mengubahnya sampai
         // paket dikunci. Sejak 10 Oktober 2026 paket belum bisa dibuat tanpa
@@ -184,41 +197,94 @@ class PaketUjianController extends Controller
         // Ulangan harian tidak punya ketentuan operator. Guru menulis soal
         // sebanyak yang dia mau, semuanya dikerjakan, dan durasinya diisi
         // saat menjadwalkan.
-        $ulangan = $isian['jenis_ujian'] === PaketUjian::ULANGAN;
+        $ulangan = $jenis === PaketUjian::ULANGAN;
         $ketentuan = $ulangan ? null : PeriodeSetoran::where('tahun_ajaran_id', $tahun->id)
-            ->where('jenis_ujian', $isian['jenis_ujian'])
+            ->where('jenis_ujian', $jenis)
             ->first();
 
         if (! $ulangan && $ketentuan?->jumlah_soal_ditulis === null) {
-            $sebutan = TampilanSekolah::sebutan($request->user()->sekolah)[$isian['jenis_ujian']];
+            $sebutan = TampilanSekolah::sebutan($request->user()->sekolah)[$jenis];
 
             throw ValidationException::withMessages([
                 'jenis_ujian' => 'Operator belum menetapkan jumlah soal '.$sebutan.'. Hubungi operator dulu.',
             ]);
         }
 
-        $paket = DB::transaction(function () use ($request, $isian, $sekolahId, $tahun, $tingkat, $ketentuan) {
-            $paket = PaketUjian::create([
-                'sekolah_id' => $sekolahId,
-                'tahun_ajaran_id' => $tahun->id,
-                'mapel_id' => $isian['mapel_id'],
-                'nama' => $isian['nama'],
-                'jenis_ujian' => $isian['jenis_ujian'],
-                'tingkat' => $tingkat,
-                'durasi_menit' => $ketentuan?->durasi_menit,
-                'jumlah_soal_ditulis' => $ketentuan?->jumlah_soal_ditulis,
-                'jumlah_soal_dikerjakan' => $ketentuan?->jumlah_soal_dikerjakan,
-                'dibuat_oleh' => $request->user()->id,
-                'status' => 'draf',
+        $paket = PaketUjian::create([
+            'sekolah_id' => $tahun->sekolah_id,
+            'tahun_ajaran_id' => $tahun->id,
+            'mapel_id' => $mapel->id,
+            'nama' => $nama,
+            'jenis_ujian' => $jenis,
+            'tingkat' => $tingkat,
+            'durasi_menit' => $ketentuan?->durasi_menit,
+            'jumlah_soal_ditulis' => $ketentuan?->jumlah_soal_ditulis,
+            'jumlah_soal_dikerjakan' => $ketentuan?->jumlah_soal_dikerjakan,
+            'dibuat_oleh' => $request->user()->id,
+            'status' => 'draf',
+        ]);
+
+        $paket->kelas()->attach(array_unique($kelasIds));
+
+        return $paket;
+    }
+
+    // Salin paket ke jenjang lain, keputusan pemilik produk 17 November 2026.
+    // Guru mencentang kelas di beberapa jenjang, dan tiap jenjang jadi satu
+    // paket draf berisi salinan soalnya. Paket yang disegel tidak bisa
+    // disalin, karena menyalin berarti membaca isinya.
+    public function salin(Request $request, PaketUjian $paket): RedirectResponse
+    {
+        $this->pastikanBolehAtasPaket($request, $paket);
+
+        if (SegelPaket::tersegel($paket)) {
+            SegelPaket::catatPercobaan($request, $paket);
+
+            return back()->with('pesan', 'Paket ini masih disegel sampai ujiannya dimulai.');
+        }
+
+        $tahun = TahunAjaran::aktif($request->user()->sekolah_id);
+
+        if ($tahun === null) {
+            return back()->with('pesan', 'Operator belum mengatur tahun ajaran. Hubungi operator dulu.');
+        }
+
+        $isian = $request->validate(
+            array_diff_key($this->aturanKelas($tahun->id), ['nama' => true]),
+            self::PESAN_KELAS,
+        );
+
+        $perJenjang = Kelas::whereIn('id', $isian['kelas_ids'])->get(['id', 'tingkat'])->groupBy('tingkat');
+
+        if ($perJenjang->has($paket->tingkat)) {
+            throw ValidationException::withMessages([
+                'kelas_ids' => 'Pilih jenjang selain '.PaketUjian::namaTingkat($paket->tingkat).'.',
             ]);
+        }
 
-            $paket->kelas()->attach(array_unique($isian['kelas_ids']));
+        $mapel = $paket->mapel;
 
-            return $paket;
-        });
+        foreach ($perJenjang as $kelas) {
+            $this->periksaKelas($kelas->pluck('id')->all(), $mapel);
+        }
 
-        return redirect('/guru/paket/'.$paket->id)
-            ->with('berhasil', 'Paket dibuat. Silakan mulai menulis soal.');
+        $sebutan = TampilanSekolah::sebutan($request->user()->sekolah)[$paket->jenis_ujian] ?? $paket->jenis_ujian;
+
+        $baru = DB::transaction(fn () => $perJenjang->sortKeys()->map(function ($kelas, $tingkat) use ($request, $tahun, $mapel, $paket, $sebutan) {
+            $satu = $this->buatPaket(
+                $request, $tahun, $mapel, $paket->jenis_ujian,
+                $sebutan.' - '.$mapel->nama.' - '.PaketUjian::namaTingkat($tingkat),
+                $tingkat, $kelas->pluck('id')->all(),
+            );
+
+            SoalDalamPaket::salinPaket($paket, $satu, $request->user());
+
+            return $satu;
+        })->values());
+
+        return $baru->count() === 1
+            ? redirect('/guru/paket/'.$baru->first()->id)->with('berhasil', 'Paket disalin.')
+            : redirect('/guru/paket')->with('berhasil', $baru->count().' paket dibuat.');
     }
 
     public function lihat(Request $request, PaketUjian $paket): Response
@@ -256,6 +322,16 @@ class PaketUjianController extends Controller
             // diketuk lewat router.reload, supaya halaman paket yang dibuka
             // berkali kali sehari tidak ikut menghitung siswa semua kelas.
             'pilihanKelas' => Inertia::optional(fn () => $bisaDiubah ? $this->pilihanJenjang($paket->tahun_ajaran_id) : []),
+            // Kelas tahun ajaran aktif di jenjang lain, untuk kartu Salin ke
+            // jenjang lain. Diambil saat tombolnya diketuk, sama dengan di atas.
+            'pilihanSalin' => Inertia::optional(function () use ($request, $paket, $tersegel) {
+                $tahun = TahunAjaran::aktif($request->user()->sekolah_id);
+
+                return $tersegel || $tahun === null ? [] : array_values(array_filter(
+                    $this->pilihanJenjang($tahun->id),
+                    fn ($satu) => $satu['tingkat'] !== $paket->tingkat,
+                ));
+            }),
             'bisaDiubah' => $bisaDiubah,
             'isiTersegel' => $tersegel,
             // Total bobot sengaja tidak dikirim. Dengan soal pengacak, bobot

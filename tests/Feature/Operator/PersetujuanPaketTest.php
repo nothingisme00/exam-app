@@ -147,6 +147,31 @@ class PersetujuanPaketTest extends TestCase
         );
     }
 
+    // Kartu detail soal operator menampilkan soal utuh beserta gambarnya,
+    // keputusan pemilik produk 17 November 2026. Dulu gambar tidak dikirim.
+    public function test_operator_menerima_gambar_soal_dan_cerita(): void
+    {
+        $soal = $this->isiBankSoal(1, 'Aljabar')[0];
+        $paket = $this->buatPaketDraf(['status' => 'diajukan']);
+        $cerita = $paket->stimulus()->create(['teks' => 'Bacalah tabel berikut.', 'gambar' => 'tabel.webp']);
+        $soal->update(['gambar' => 'grafik.webp', 'stimulus_id' => $cerita->id]);
+        $paket->soal()->attach($soal->id, ['urutan' => 1, 'bobot' => 1]);
+
+        $this->actingAs($this->panitia)->get('/operator/paket/'.$paket->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('soal.0.gambar', fn ($alamat) => str_ends_with($alamat, 'grafik.webp'))
+                ->where('soal.0.cerita.teks', 'Bacalah tabel berikut.')
+                ->where('soal.0.cerita.gambar', fn ($alamat) => str_ends_with($alamat, 'tabel.webp'))
+        );
+
+        // Isi tetap tidak dikirim selama paketnya disegel.
+        $paket->update(['status' => 'terkunci', 'dikunci_pada' => now()]);
+
+        $this->actingAs($this->panitia)->get('/operator/paket/'.$paket->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('isiTersegel', true)->has('soal', 0)
+        );
+    }
+
     public function test_guru_tidak_bisa_membuka_halaman_panitia(): void
     {
         $this->actingAs($this->guru)->get('/operator/paket')->assertRedirect('/guru');

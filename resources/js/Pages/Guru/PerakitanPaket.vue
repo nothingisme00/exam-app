@@ -7,6 +7,7 @@ import DetailSoal from '../../Komponen/DetailSoal.vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import NomorSoal from '../../Komponen/NomorSoal.vue'
+import SalinKeJenjang from '../../Komponen/SalinKeJenjang.vue'
 import TulisSoal from '../../Komponen/TulisSoal.vue'
 import UbahKelasTujuan from '../../Komponen/UbahKelasTujuan.vue'
 import Utama from '../../Layouts/Utama.vue'
@@ -25,6 +26,8 @@ const props = defineProps({
     untuk: { type: Object, required: true },
     // Baru terisi sesudah tombol Ubah kelas tujuan diketuk.
     pilihanKelas: { type: Array, default: null },
+    // Baru terisi sesudah tombol Salin ke jenjang lain diketuk.
+    pilihanSalin: { type: Array, default: null },
 })
 
 const SEBUTAN_JENIS = { pg: 'Pilihan ganda', pgk: 'PG kompleks', kategori: 'PG kategori', esai: 'Esai' }
@@ -93,6 +96,24 @@ function bukaUbahUntuk() {
         showProgress: false,
         onSuccess: () => (ubahUntuk.value = true),
         onFinish: () => (memuatKelas.value = false),
+    })
+}
+
+// Kartu Salin ke jenjang lain, pola yang sama dengan Ubah kelas tujuan.
+// Paket yang disegel tidak bisa disalin, jadi tombolnya tidak digambar.
+const salinTerbuka = ref(false)
+const memuatSalin = ref(false)
+const bisaDisalin = computed(() => ! props.isiTersegel && props.ringkasan.jumlah_soal > 0)
+
+function bukaSalin() {
+    memuatSalin.value = true
+    router.reload({
+        only: ['pilihanSalin'],
+        preserveState: true,
+        preserveScroll: true,
+        showProgress: false,
+        onSuccess: () => (salinTerbuka.value = true),
+        onFinish: () => (memuatSalin.value = false),
     })
 }
 
@@ -282,12 +303,30 @@ async function kirim() {
             @tutup="ubahUntuk = false"
         />
 
+        <SalinKeJenjang
+            v-if="salinTerbuka && pilihanSalin"
+            :alamat="alamat"
+            :mapel="untuk.mapel"
+            :jumlah-soal="ringkasan.jumlah_soal"
+            :jenjang="pilihanSalin"
+            @tutup="salinTerbuka = false"
+        />
+
         <template v-if="bisaDiubah">
             <!-- Jalur cepat mengisi paket. Tetap terlihat, bukan di dalam menu,
                  karena menurut PRD unggah template jalur yang paling banyak dipakai. -->
-            <div class="mb-4 flex gap-2">
+            <div class="mb-4 flex flex-wrap gap-2">
                 <Link :href="alamat + '/bank'" class="tombol tombol-sekunder tombol-kecil grow sm:grow-0">Ambil dari bank</Link>
                 <Link :href="alamat + '/unggah'" class="tombol tombol-sekunder tombol-kecil grow sm:grow-0">Unggah Excel</Link>
+                <button
+                    v-if="bisaDisalin"
+                    type="button"
+                    class="tombol tombol-sekunder tombol-kecil grow sm:grow-0"
+                    :disabled="memuatSalin"
+                    @click="bukaSalin"
+                >
+                    Salin ke jenjang lain
+                </button>
             </div>
 
             <TulisSoal
@@ -355,7 +394,12 @@ async function kirim() {
                             ? 'Menunggu diperiksa operator'
                             : (ulangan ? 'Dijadwalkan' : 'Terkunci') + (paket.dikunci_pada ? ' sejak ' + paket.dikunci_pada : '') }}
                     </Lencana>
-                    <Link v-if="ulangan" :href="alamat + '/jadwal'" class="tombol tombol-sekunder tombol-kecil">Jadwal</Link>
+                    <div class="flex flex-wrap gap-2">
+                        <button v-if="bisaDisalin" type="button" class="tombol tombol-sekunder tombol-kecil" :disabled="memuatSalin" @click="bukaSalin">
+                            Salin ke jenjang lain
+                        </button>
+                        <Link v-if="ulangan" :href="alamat + '/jadwal'" class="tombol tombol-sekunder tombol-kecil">Jadwal</Link>
+                    </div>
                 </div>
 
                 <dl class="mt-3 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-3">

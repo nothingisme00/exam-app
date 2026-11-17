@@ -1,0 +1,260 @@
+<?php
+
+namespace App\Http\Controllers\Pengawas;
+
+use App\Enums\Peran;
+use App\Http\Controllers\Controller;
+use App\Models\Pengguna;
+use App\Models\PesertaUjian;
+use App\Models\Sekolah;
+use App\Models\SesiUjian;
+use App\Support\NomorSesi;
+use App\Support\WewenangPengawas;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+// Link pengawas bersama, seperti lembar jaga di meja piket. Satu link untuk
+// semua pengawas sekolah itu: pembukanya mengetik nama lalu memilih sendiri
+// ruang yang diawasinya. Link per ruang di LinkController tetap ada.
+//
+// Ruang yang dipilih mengisi pengawas_id dan perangkat_pengawas yang sama
+// dengan link per ruang, jadi wewenang, jejak, dan Ganti link operator tidak
+// perlu tahu dari pintu mana pengawasnya datang.
+class JagaController extends Controller
+{
+    public function buka(Request $request, string $kunci): Response|RedirectResponse
+    {
+        $sekolah = $this->sekolah($kunci);
+
+        if ($sekolah === null) {
+            return $this->halaman('mati', $kunci);
+        }
+
+        if ($this->operatorSekolah($request, $sekolah)) {
+            return redirect('/pengawas');
+        }
+
+        $ruang = $this->ruang($sekolah)->get()->filter(fn (SesiUjian $sesi) => $this->belumLewat($sesi))->values();
+        $saya = $this->akunPerangkat($request, $sekolah);
+        $nomor = NomorSesi::untuk($ruang);
+
+        // Memuat peserta.paket.mapel akan membaca seluruh baris peserta.
+        $mapel = PesertaUjian::whereIn('sesi_id', $ruang->pluck('id'))
+            ->join('paket_ujian', 'paket_ujian.id', '=', 'peserta_ujian.paket_id')
+            ->join('mapel', 'mapel.id', '=', 'paket_ujian.mapel_id')
+            ->distinct()
+            ->orderBy('mapel.nama')
+            ->get(['peserta_ujian.sesi_id', 'mapel.nama'])
+            ->groupBy('sesi_id');
+
+        return $this->halaman('pilih', $kunci, $saya?->nama, $ruang->map(fn (SesiUjian $sesi) => [
+            'id' => $sesi->id,
+            'ruangan' => $sesi->ruangan,
+            'nomor_sesi' => $nomor[$sesi->id],
+            'mulai' => $sesi->jadwal_mulai->format('H:i'),
+            'selesai' => $sesi->jadwal_selesai->format('H:i'),
+            'mapel' => $mapel->get($sesi->id, collect())->pluck('nama')->all(),
+            'keadaan' => match (true) {
+                $sesi->pengawas_id === null => 'kosong',
+                $sesi->pengawas_id === $saya?->id => 'milik_saya',
+                default => 'terisi',
+            },
+            'pengawas' => $sesi->pengawas?->nama,
+            'bisa_dilepas' => $sesi->status === 'terjadwal',
+            'bisa_dibuka' => WewenangPengawas::dalamJamTugas($sesi),
+            'bisa_dibuka_mulai' => self::jamBuka($sesi),
+        ])->all());
+    }
+
+    public function pilih(Request $request, string $kunci): RedirectResponse
+    {
+        $alamat = '/pengawas/jaga/'.$kunci;
+        $sekolah = $this->sekolah($kunci);
+
+        // Link yang mati ditampilkan oleh halamannya sendiri.
+        if ($sekolah === null) {
+            return redirect($alamat);
+        }
+
+        // Operator yang mencoba linknya sendiri tidak boleh mengambil ruang.
+        if ($this->operatorSekolah($request, $sekolah)) {
+            return redirect('/pengawas');
+        }
+
+        $saya = $this->akunPerangkat($request, $sekolah);
+
+        $isian = $request->validate([
+            'nama' => [$saya === null ? 'required' : 'nullable', 'string', 'max:100'],
+            'sesi_id' => ['required', 'integer'],
+        ], [
+            'nama.required' => 'Tulis nama Anda dulu.',
+            'sesi_id.required' => 'Pilih ruangnya dulu.',
+        ]);
+
+        $perangkat = $request->cookie(LinkController::KUKI) ?: Str::random(40);
+
+        // Dikunci per baris supaya dua HP yang menekan bersamaan tidak sama
+        // sama menjadi pengawas ruang itu.
+        [$sesi, $saya] = DB::transaction(function () use ($sekolah, $isian, $saya, $perangkat) {
+            $sesi = $this->ruang($sekolah)->whereKey($isian['sesi_id'])->lockForUpdate()->first();
+
+            if ($sesi === null || ! $this->belumLewat($sesi)) {
+                throw ValidationException::withMessages(['sesi_id' => 'Ruang ini tidak bisa dipilih.']);
+            }
+
+            if ($sesi->pengawas_id !== null && $sesi->pengawas_id !== $saya?->id) {
+                throw ValidationException::withMessages([
+                    'sesi_id' => $sesi->ruangan.' sudah diawasi '.$sesi->pengawas->nama.'.',
+                ]);
+            }
+
+            // Satu orang tidak bisa berdiri di dua ruang pada jam yang sama.
+            $bentrok = $saya !== null && SesiUjian::where('pengawas_id', $saya->id)
+                ->whereKeyNot($sesi->id)
+                ->where('status', '!=', 'ditutup')
+                ->where('jadwal_mulai', '<', $sesi->jadwal_selesai)
+                ->where('jadwal_selesai', '>', $sesi->jadwal_mulai)
+                ->exists();
+
+            if ($bentrok) {
+                throw ValidationException::withMessages(['sesi_id' => 'Anda sudah memegang ruang lain di jam itu.']);
+            }
+
+            $saya ??= Pengguna::create([
+                'sekolah_id' => $sekolah->id,
+                'peran' => Peran::Pengawas,
+                'nama' => trim($isian['nama']),
+                'identitas' => 'pengawas-'.Str::lower(Str::random(12)),
+                'kata_sandi' => Str::random(40),
+            ]);
+
+            $sesi->forceFill([
+                'pengawas_id' => $saya->id,
+                'perangkat_pengawas' => LinkController::sidik($perangkat),
+            ])->save();
+
+            return [$sesi, $saya];
+        });
+
+        Auth::login($saya);
+        $request->session()->regenerate();
+
+        // Ruang siang boleh dipilih sejak pagi, tetapi papan pantaunya baru
+        // terbuka di jam tugas.
+        $balik = WewenangPengawas::dalamJamTugas($sesi)
+            ? redirect('/pengawas/sesi/'.$sesi->id)
+            : redirect($alamat)->with('berhasil', $sesi->ruangan.' Anda pegang. Bisa dibuka mulai '.self::jamBuka($sesi).'.');
+
+        return $balik->withCookie(cookie(LinkController::KUKI, $perangkat, LinkController::UMUR_KUKI_MENIT));
+    }
+
+    // Salah pilih dibetulkan sendiri selama ruangnya belum dibuka. Sesudah
+    // token terbit, melepas ruang berarti meninggalkan siswa yang sedang
+    // ujian, jadi itu urusan operator lewat Ganti link.
+    public function lepas(Request $request, string $kunci): RedirectResponse
+    {
+        $alamat = '/pengawas/jaga/'.$kunci;
+        $sekolah = $this->sekolah($kunci);
+        $saya = $sekolah === null ? null : $this->akunPerangkat($request, $sekolah);
+
+        if ($saya === null) {
+            return redirect($alamat);
+        }
+
+        $isian = $request->validate(['sesi_id' => ['required', 'integer']]);
+
+        $sesi = SesiUjian::where('pengawas_id', $saya->id)->whereKey($isian['sesi_id'])->first();
+
+        if ($sesi === null) {
+            return redirect($alamat);
+        }
+
+        if ($sesi->status !== 'terjadwal') {
+            return redirect($alamat)->with('pesan', 'Ruang ini sudah dibuka. Hubungi operator.');
+        }
+
+        $sesi->forceFill(['pengawas_id' => null, 'perangkat_pengawas' => null])->save();
+
+        return redirect($alamat);
+    }
+
+    public static function jamBuka(SesiUjian $sesi): string
+    {
+        return $sesi->jadwal_mulai->copy()
+            ->subMinutes(WewenangPengawas::JEDA_SEBELUM_MULAI_MENIT)
+            ->format('H:i');
+    }
+
+    private function sekolah(string $kunci): ?Sekolah
+    {
+        return Sekolah::where('kunci_pengawas', $kunci)->where('aktif', true)->first();
+    }
+
+    private function operatorSekolah(Request $request, Sekolah $sekolah): bool
+    {
+        $orang = $request->user();
+
+        return $orang?->peran === Peran::Operator && $orang->sekolah_id === $sekolah->id;
+    }
+
+    // Ruang ujian sekolah itu hari ini yang belum ditutup. Ruang ulangan
+    // harian dijaga gurunya sendiri.
+    private function ruang(Sekolah $sekolah): Builder
+    {
+        return SesiUjian::bukanUlangan()
+            ->whereHas('tahunAjaran', fn (Builder $tahun) => $tahun->where('sekolah_id', $sekolah->id))
+            ->whereDate('jadwal_mulai', today())
+            ->where('status', '!=', 'ditutup')
+            ->with('pengawas:id,nama')
+            ->orderBy('jadwal_mulai')
+            ->orderBy('ruangan');
+    }
+
+    private function belumLewat(SesiUjian $sesi): bool
+    {
+        return now()->lte(WewenangPengawas::akhirTugas($sesi));
+    }
+
+    // HP yang sudah pernah memilih ruang hari ini dikenali lewat kukinya dan
+    // tidak ditanya nama lagi, jadi satu pengawas bisa memegang sesi pagi dan
+    // sesi siang dengan nama yang sama.
+    private function akunPerangkat(Request $request, Sekolah $sekolah): ?Pengguna
+    {
+        $orang = $request->user();
+
+        if ($orang?->peran === Peran::Pengawas && $orang->sekolah_id === $sekolah->id) {
+            return $orang;
+        }
+
+        $kuki = $request->cookie(LinkController::KUKI);
+
+        if (! is_string($kuki) || $kuki === '') {
+            return null;
+        }
+
+        return $this->ruang($sekolah)
+            ->where('perangkat_pengawas', LinkController::sidik($kuki))
+            ->whereNotNull('pengawas_id')
+            ->first()
+            ?->pengawas;
+    }
+
+    private function halaman(string $keadaan, string $kunci, ?string $nama = null, array $ruang = []): Response
+    {
+        return Inertia::render('Pengawas/Jaga', [
+            'keadaan' => $keadaan,
+            'alamat' => '/pengawas/jaga/'.$kunci,
+            'nama' => $nama,
+            'ruang' => $ruang,
+            'hariIni' => today()->translatedFormat('l, j F Y'),
+        ]);
+    }
+}

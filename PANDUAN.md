@@ -354,8 +354,8 @@ Keputusan 30 September 2026, alasannya ada di PRD bagian 5.2 dan 5.3.
 | Cadangan | Penyimpanan objek di penyedia lain, terenkripsi |
 
 Pemakaian sebulan di Domainesia Cloud VPS Lite 4GB adalah pengecualian dari
-tabel ini, lihat bagian Menyewa VPS Domainesia di atas.
-
+jitabel ini, lihat bagian Menyewa VPS Domainesia di atas.
+ji
 Semua skripnya ada di folder `deploy/`. Belum pernah dijalankan di server
 sungguhan, jadi pemasangan pertama perlu diawasi baris demi baris.
 

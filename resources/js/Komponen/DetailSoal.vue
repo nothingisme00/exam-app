@@ -3,9 +3,10 @@ import KartuPopup from './KartuPopup.vue'
 import Lencana from './Lencana.vue'
 
 // Kartu detail satu soal beserta kuncinya, permintaan pemilik produk 11
-// Oktober 2026. Dipakai tampilan baca saja paket dan layar Ambil dari bank.
-// Ini layar guru pemilik soal, bukan perangkat siswa, jadi kunci boleh
-// tampil. Tanpa soal, kartunya menunggu isi yang sedang diambil dari server.
+// Oktober 2026. Dipakai tampilan baca saja paket, layar Ambil dari bank, dan
+// sejak 17 November 2026 halaman Periksa paket operator. Ini layar guru
+// pemilik soal dan operator pemeriksanya, bukan perangkat siswa, jadi kunci
+// boleh tampil. Tanpa soal, kartunya menunggu isi yang sedang diambil dari server.
 //
 // Hurufnya urutan tulisan guru, sama dengan lembar jawaban, karena siswa
 // menerima pilihan yang sudah diacak.
