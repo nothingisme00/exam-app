@@ -14,7 +14,7 @@ class PeriodeSetoran extends Model
 
     protected $fillable = [
         'tahun_ajaran_id', 'jenis_ujian', 'tenggat',
-        'jumlah_soal_ditulis', 'jumlah_soal_dikerjakan', 'durasi_menit',
+        'jumlah_soal_ditulis', 'jumlah_soal_dikerjakan', 'durasi_menit', 'durasi_per_tingkat',
     ];
 
     protected function casts(): array
@@ -24,7 +24,16 @@ class PeriodeSetoran extends Model
             'jumlah_soal_ditulis' => 'integer',
             'jumlah_soal_dikerjakan' => 'integer',
             'durasi_menit' => 'integer',
+            'durasi_per_tingkat' => 'array',
         ];
+    }
+
+    // Satu pembaca durasi untuk paket satu jenjang. Jenjang yang tidak
+    // tertulis, dan paket lama tanpa jenjang, memakai durasi umum. Kembarannya
+    // durasiUntuk di resources/js/setoran.js.
+    public function durasiUntuk(?int $tingkat): ?int
+    {
+        return $this->durasi_per_tingkat[(string) $tingkat] ?? $this->durasi_menit;
     }
 
     public function tahunAjaran(): BelongsTo

@@ -83,6 +83,18 @@ class SalinPaketTest extends TestCase
         $this->assertSame(4, $this->asal->soal()->count());
     }
 
+    public function test_salinan_memakai_durasi_jenjang_tujuannya(): void
+    {
+        PeriodeSetoran::where('jenis_ujian', 'UAS')->update([
+            'durasi_menit' => 45,
+            'durasi_per_tingkat' => json_encode(['11' => 30]),
+        ]);
+
+        $this->actingAs($this->guru)->post($this->alamat(), ['kelas_ids' => [$this->kelasX->id, $this->kelasXi->id]]);
+
+        $this->assertSame([10 => 45, 11 => 30], PaketUjian::whereKeyNot($this->asal->id)->pluck('durasi_menit', 'tingkat')->all());
+    }
+
     public function test_satu_jenjang_langsung_ke_paket_barunya(): void
     {
         $this->actingAs($this->guru)

@@ -386,6 +386,74 @@ class PapanSetoranTest extends TestCase
         $this->assertSame(20, $paket->fresh()->jumlah_soal_ditulis);
     }
 
+    // Keputusan pemilik produk 17 November 2026: durasi boleh berbeda per
+    // jenjang. Jenjang yang tidak diisi ikut durasi umum.
+    public function test_durasi_per_jenjang_tersimpan_dan_isian_kosong_dibuang(): void
+    {
+        $this->simpanKetentuan([
+            'jumlah_soal_ditulis' => 20,
+            'durasi_menit' => 45,
+            'durasi_per_tingkat' => ['10' => '', '11' => 30],
+        ])->assertSessionHas('berhasil');
+
+        $periode = PeriodeSetoran::firstOrFail();
+
+        $this->assertSame(['11' => 30], $periode->durasi_per_tingkat);
+        $this->assertSame(45, $periode->durasiUntuk(10));
+        $this->assertSame(30, $periode->durasiUntuk(11));
+        $this->assertSame(45, $periode->durasiUntuk(null));
+
+        $this->actingAs($this->panitia)->get('/operator/setoran')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('periode.0.durasi_per_tingkat', ['11' => 30])
+                ->where('jenjang', [['tingkat' => 12, 'nama' => 'Kelas XII']])
+        );
+    }
+
+    public function test_durasi_per_jenjang_yang_semua_kosong_disimpan_kosong(): void
+    {
+        $this->simpanKetentuan(['durasi_menit' => 45, 'durasi_per_tingkat' => ['11' => '']]);
+
+        $this->assertNull(PeriodeSetoran::firstOrFail()->durasi_per_tingkat);
+    }
+
+    public function test_jenjang_dan_durasi_di_luar_batas_ditolak(): void
+    {
+        $this->simpanKetentuan(['durasi_per_tingkat' => ['6' => 30]])->assertSessionHasErrors('durasi_per_tingkat');
+        $this->simpanKetentuan(['durasi_per_tingkat' => ['11' => 2]])->assertSessionHasErrors('durasi_per_tingkat.11');
+
+        $this->assertSame(0, PeriodeSetoran::count());
+    }
+
+    public function test_terapkan_memberi_durasi_sesuai_jenjang_paket(): void
+    {
+        $sepuluh = $this->buatPaketDraf(['tingkat' => 10]);
+        $sebelas = $this->buatPaketDraf(['tingkat' => 11]);
+        $tanpaJenjang = $this->buatPaketDraf(['tingkat' => null]);
+
+        $this->simpanKetentuan([
+            'jumlah_soal_ditulis' => 20,
+            'durasi_menit' => 45,
+            'durasi_per_tingkat' => ['11' => 30],
+            'terapkan' => true,
+        ])->assertSessionHas('berhasil', 'Ketentuan tersimpan. 3 paket ikut berubah.');
+
+        $this->assertSame(45, $sepuluh->fresh()->durasi_menit);
+        $this->assertSame(30, $sebelas->fresh()->durasi_menit);
+        $this->assertSame(45, $tanpaJenjang->fresh()->durasi_menit);
+    }
+
+    public function test_durasi_umum_kosong_tetap_mengisi_jenjang_yang_ditulis(): void
+    {
+        $sepuluh = $this->buatPaketDraf(['tingkat' => 10, 'durasi_menit' => 90]);
+        $sebelas = $this->buatPaketDraf(['tingkat' => 11, 'durasi_menit' => 90]);
+
+        $this->simpanKetentuan(['jumlah_soal_ditulis' => 20, 'durasi_per_tingkat' => ['11' => 30], 'terapkan' => true]);
+
+        $this->assertSame(90, $sepuluh->fresh()->durasi_menit);
+        $this->assertSame(30, $sebelas->fresh()->durasi_menit);
+    }
+
     private function simpanKetentuan(array $isian)
     {
         return $this->actingAs($this->panitia)->post('/operator/setoran', [

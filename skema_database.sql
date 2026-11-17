@@ -471,6 +471,10 @@ CREATE TABLE periode_setoran (
     jumlah_soal_ditulis    smallint CHECK (jumlah_soal_ditulis > 0),
     jumlah_soal_dikerjakan smallint CHECK (jumlah_soal_dikerjakan > 0),
     durasi_menit           smallint CHECK (durasi_menit BETWEEN 5 AND 480),
+    -- Durasi yang berbeda per jenjang, misalnya {"11": 30}, sejak 17 November
+    -- 2026. Jenjang yang tidak tertulis, dan paket tanpa jenjang, memakai
+    -- durasi_menit. Kosong berarti satu durasi untuk semua jenjang.
+    durasi_per_tingkat     jsonb,
     created_at      timestamptz NOT NULL DEFAULT now(),
     updated_at      timestamptz NOT NULL DEFAULT now(),
     UNIQUE (tahun_ajaran_id, jenis_ujian)

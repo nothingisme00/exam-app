@@ -5770,3 +5770,41 @@ Terapkan dan Hanya paket baru. Hal yang gampang rusak:
    dengan Hanya paket baru, ketentuannya tetap tersimpan.
 
 Tesnya di `tests/Feature/Operator/PapanSetoranTest.php`.
+
+## Perubahan 17 November 2026: durasi per jenjang
+
+Pemilik produk bertanya cara memberi Kelas X 45 menit dan Kelas XI 30 menit.
+Dulu durasi satu angka per jenis ujian, jadi paket XI diganti satu per satu
+di Periksa paket, dan Terapkan ke paket lama menimpanya lagi. Pemilik produk
+memilih durasi per jenjang, target soal dan dikerjakan siswa tetap satu
+angka, dan paket yang sudah ada tidak berubah sendiri. PRD 7.3 dan 7.9 sudah
+diperbarui. Migrasinya
+`2026_11_17_000200_tambah_durasi_per_tingkat_ke_periode_setoran`.
+
+Kolom jsonb `periode_setoran.durasi_per_tingkat`, misalnya `{"11": 30}`.
+`durasi_menit` tetap dan artinya jadi durasi semua jenjang. Di formulir
+Setoran soal tombol sekunder kecil **Beda per jenjang** membuka satu isian per
+jenjang, hanya kalau jenjangnya lebih dari satu, dengan placeholder durasi
+umum. Kotak Durasi di baris ketentuan menulis "45 menit · XI 30". Hal yang
+gampang rusak:
+
+1. **Satu pembaca `PeriodeSetoran::durasiUntuk`,** dipakai
+   `Guru\PaketUjianController::buatPaket` (Paket baru dan Salin ke jenjang
+   lain) dan `TerapkanKetentuan::terapkan`. Kembarannya `durasiUntuk` di
+   `resources/js/setoran.js`, dipakai kotak Durasi Paket baru guru. Jenjang
+   yang tidak tertulis dan paket lama tanpa jenjang jatuh ke `durasi_menit`.
+2. **Terapkan menghitung durasi per paket** dari `paket.tingkat`. Durasi
+   kosong tetap tidak menghapus durasi paket, jadi durasi umum kosong dengan
+   XI 30 hanya mengubah paket XI.
+3. **Isian jenjang yang kosong dibuang server,** dan peta kosong disimpan
+   null. Kuncinya hanya 7 sampai 13 lewat `array:7,...,13`.
+4. **Jenjang yang sudah tertulis tetap tampil di formulir** walaupun kelasnya
+   sudah tidak ada, supaya menyimpan tidak membuang angkanya diam diam.
+5. **`berubah` di `PapanSetoran.vue` ikut membandingkan peta,** supaya kartu
+   Terapkan muncul walaupun yang diganti hanya durasi satu jenjang.
+
+Diperiksa lewat browse di 360 dan 1366 piksel di porta 8020: formulir, kotak
+Durasi, dan kartu Terapkan untuk UAS sekolah 3. Akun `operator` di database
+dev ada di dua sekolah dan yang masuk lewat browse adalah sekolah 3. Data
+ujinya sudah dikembalikan. Tesnya di `PapanSetoranTest`, `PaketBaruTest`,
+`SalinPaketTest`, dan `tests/js/setoran.test.js`.

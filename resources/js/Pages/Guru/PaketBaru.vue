@@ -7,6 +7,7 @@ import PilihSasaran from '../../Komponen/PilihSasaran.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { kelompokkanMapel } from '../../mapel.js'
 import { sebutUjian } from '../../sebutan.js'
+import { durasiUntuk } from '../../setoran.js'
 
 // Guru membuat paketnya sendiri sejak 3 Oktober 2026: mapel, jenis ujian,
 // dan kelas tujuan. Durasi dan jumlah soal diwarisi dari ketentuan jenis
@@ -82,12 +83,14 @@ const rincianKetentuan = computed(() => {
     }
 
     const dikerjakan = satu.jumlah_soal_dikerjakan ?? satu.jumlah_soal_ditulis
+    // Sebelum jenjang dipilih, yang tampil durasi umum.
+    const durasi = durasiUntuk(satu, tingkat.value)
 
     return [
         ['Target soal', satu.jumlah_soal_ditulis],
         ['Dikerjakan siswa', dikerjakan],
         ['Pengacak', satu.jumlah_soal_ditulis - dikerjakan],
-        ['Durasi', satu.durasi_menit ? satu.durasi_menit + ' menit' : '-'],
+        ['Durasi', durasi ? durasi + ' menit' : '-'],
     ]
 })
 

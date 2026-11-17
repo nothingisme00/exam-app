@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ringkas, saring, urutkan } from '../../resources/js/setoran.js'
+import { durasiUntuk, ringkas, saring, tulisDurasi, urutkan } from '../../resources/js/setoran.js'
 
 // Papan setoran soal. Operator memakainya untuk mencari guru yang harus
 // ditagih, jadi yang dijaga di sini adalah urutan dan penyaringnya.
@@ -80,5 +80,24 @@ describe('meringkas papan setoran', () => {
 
     it('daftar kosong tidak membuat angka aneh', () => {
         expect(ringkas([])).toEqual({ terkumpul: 0, target: 0, jumlah: { semua: 0, belum: 0, sebagian: 0, sudah: 0 } })
+    })
+})
+
+// Keputusan pemilik produk 17 November 2026: durasi boleh berbeda per jenjang.
+describe('durasi per jenjang', () => {
+    const KETENTUAN = { durasi_menit: 45, durasi_per_tingkat: { 11: 30 } }
+
+    it('jenjang yang ditulis memakai angkanya sendiri, yang lain ikut durasi umum', () => {
+        expect(durasiUntuk(KETENTUAN, 11)).toBe(30)
+        expect(durasiUntuk(KETENTUAN, 10)).toBe(45)
+        expect(durasiUntuk({ durasi_menit: 45, durasi_per_tingkat: null }, 11)).toBe(45)
+        expect(durasiUntuk(undefined, 11)).toBeNull()
+    })
+
+    it('kotak durasi menyebut jenjang yang berbeda saja', () => {
+        expect(tulisDurasi(KETENTUAN)).toEqual(['45 menit', 'XI 30'])
+        expect(tulisDurasi({ durasi_menit: 45, durasi_per_tingkat: { 12: 60, 10: 45 } })).toEqual(['45 menit', 'XII 60'])
+        expect(tulisDurasi({ durasi_menit: null, durasi_per_tingkat: { 11: 30 } })).toEqual(['XI 30'])
+        expect(tulisDurasi({ durasi_menit: null, durasi_per_tingkat: null })).toEqual([])
     })
 })

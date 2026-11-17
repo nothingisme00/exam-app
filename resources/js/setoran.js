@@ -66,3 +66,28 @@ function banding(a, b, kolom) {
 
     return String(a[kolom] ?? '').localeCompare(String(b[kolom] ?? ''), 'id')
 }
+
+// Durasi paket satu jenjang menurut ketentuan jenis ujiannya, kembaran
+// PeriodeSetoran::durasiUntuk. Jenjang yang tidak tertulis ikut durasi umum.
+export function durasiUntuk(ketentuan, tingkat) {
+    return ketentuan?.durasi_per_tingkat?.[tingkat] ?? ketentuan?.durasi_menit ?? null
+}
+
+const ROMAWI = { 7: 'VII', 8: 'VIII', 9: 'IX', 10: 'X', 11: 'XI', 12: 'XII', 13: 'XIII' }
+
+// Sama dengan PaketUjian::namaTingkat.
+export function namaJenjang(tingkat) {
+    return 'Kelas ' + (ROMAWI[tingkat] ?? tingkat)
+}
+
+// Isi kotak Durasi di baris ketentuan, misalnya "45 menit" atau
+// "45 menit · XI 30". Jenjang yang sama dengan durasi umum tidak ditulis.
+export function tulisDurasi(ketentuan) {
+    const umum = ketentuan?.durasi_menit
+    const beda = Object.entries(ketentuan?.durasi_per_tingkat ?? {})
+        .filter(([, menit]) => menit !== umum)
+        .sort(([a], [b]) => a - b)
+        .map(([tingkat, menit]) => `${ROMAWI[tingkat] ?? tingkat} ${menit}`)
+
+    return [umum ? umum + ' menit' : null, ...beda].filter(Boolean)
+}

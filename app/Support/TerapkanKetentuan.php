@@ -49,20 +49,15 @@ class TerapkanKetentuan
         ]])->all();
     }
 
-    // Angkanya sama dengan yang diterima paket baru, kecuali durasi kosong
-    // yang tidak menghapus durasi paket, karena paket terkunci tanpa durasi
-    // tidak bisa diujikan. Paket diajukan dan terkunci yang soalnya jadi tidak
-    // cukup dikembalikan ke guru dengan kolom yang sama seperti tombol
-    // Kembalikan. Paket terkunci yang masih cukup dihitung ulang bobotnya.
+    // Angkanya sama dengan yang diterima paket baru, termasuk durasi menurut
+    // jenjang paketnya, kecuali durasi kosong yang tidak menghapus durasi
+    // paket, karena paket terkunci tanpa durasi tidak bisa diujikan. Paket
+    // diajukan dan terkunci yang soalnya jadi tidak cukup dikembalikan ke guru
+    // dengan kolom yang sama seperti tombol Kembalikan. Paket terkunci yang
+    // masih cukup dihitung ulang bobotnya.
     public static function terapkan(PeriodeSetoran $ketentuan, string $sebutan): array
     {
-        $angka = [
-            'jumlah_soal_ditulis' => $ketentuan->jumlah_soal_ditulis,
-            'jumlah_soal_dikerjakan' => $ketentuan->jumlah_soal_dikerjakan,
-            ...($ketentuan->durasi_menit !== null ? ['durasi_menit' => $ketentuan->durasi_menit] : []),
-        ];
-
-        return DB::transaction(function () use ($ketentuan, $sebutan, $angka) {
+        return DB::transaction(function () use ($ketentuan, $sebutan) {
             $hasil = ['diubah' => 0, 'dikembalikan' => 0];
 
             $semua = self::paketIkut($ketentuan->tahun_ajaran_id, $ketentuan->jenis_ujian)
@@ -70,7 +65,13 @@ class TerapkanKetentuan
                 ->get();
 
             foreach ($semua as $paket) {
-                $paket->update($angka);
+                $durasi = $ketentuan->durasiUntuk($paket->tingkat);
+
+                $paket->update([
+                    'jumlah_soal_ditulis' => $ketentuan->jumlah_soal_ditulis,
+                    'jumlah_soal_dikerjakan' => $ketentuan->jumlah_soal_dikerjakan,
+                    ...($durasi !== null ? ['durasi_menit' => $durasi] : []),
+                ]);
                 $hasil['diubah']++;
 
                 if ($paket->status === 'draf') {

@@ -266,6 +266,20 @@ class PaketBaruTest extends TestCase
         $this->assertSame(0, PaketUjian::count());
     }
 
+    public function test_paket_baru_memakai_durasi_jenjangnya(): void
+    {
+        $this->tetapkanKetentuan('UAS', 40, 35, 45);
+        PeriodeSetoran::where('jenis_ujian', 'UAS')->update(['durasi_per_tingkat' => json_encode(['12' => 30])]);
+
+        $this->actingAs($this->guru)->post('/guru/paket', $this->isian())->assertRedirect();
+
+        $this->assertSame(30, PaketUjian::sole()->durasi_menit);
+
+        $this->actingAs($this->guru)->get('/guru/paket/baru')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('ketentuan.0.durasi_per_tingkat', ['12' => 30])
+        );
+    }
+
     public function test_layar_paket_baru_menyebutkan_ketentuan_dari_operator(): void
     {
         $this->tetapkanKetentuan('UAS', 40, 35, 90);

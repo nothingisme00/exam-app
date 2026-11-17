@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Operator;
 
 use App\Http\Controllers\Controller;
+use App\Models\Kelas;
 use App\Models\PaketUjian;
 use App\Models\PeriodeSetoran;
 use App\Models\TahunAjaran;
@@ -46,6 +47,7 @@ class PapanSetoranController extends Controller
                     'jumlah_soal_ditulis' => $satu->jumlah_soal_ditulis,
                     'jumlah_soal_dikerjakan' => $satu->jumlah_soal_dikerjakan,
                     'durasi_menit' => $satu->durasi_menit,
+                    'durasi_per_tingkat' => $satu->durasi_per_tingkat,
                 ])
                 ->all()
             : [];
@@ -54,6 +56,12 @@ class PapanSetoranController extends Controller
             'tahunAjaran' => $tahun ? ['nama' => $tahun->nama, 'semester' => $tahun->semester] : null,
             'periode' => $periode,
             'jenisUjian' => PaketUjian::JENIS_UJIAN,
+            // Jenjang yang punya kelas tahun ini, untuk isian Beda per jenjang.
+            'jenjang' => $tahun
+                ? Kelas::where('tahun_ajaran_id', $tahun->id)->distinct()->orderBy('tingkat')->pluck('tingkat')
+                    ->map(fn (int $tingkat) => ['tingkat' => $tingkat, 'nama' => PaketUjian::namaTingkat($tingkat)])
+                    ->all()
+                : [],
             // Untuk kartu "Terapkan juga ke 12 paket UAS yang sudah ada?".
             'paketLama' => $tahun ? TerapkanKetentuan::jumlahPerJenis($tahun->id) : [],
             // Angka di atas tabel dihitung di layar lewat ringkas di
@@ -84,10 +92,14 @@ class PapanSetoranController extends Controller
             'jumlah_soal_ditulis' => ['nullable', 'integer', 'between:1,300'],
             'jumlah_soal_dikerjakan' => $dikerjakan,
             'durasi_menit' => ['nullable', 'integer', 'between:5,480'],
+            // Kuncinya jenjang 7 sampai 13, sama dengan pilihan tingkat kelas.
+            'durasi_per_tingkat' => ['nullable', 'array:7,8,9,10,11,12,13'],
+            'durasi_per_tingkat.*' => ['nullable', 'integer', 'between:5,480'],
             'terapkan' => ['nullable', 'boolean'],
         ], [
             'tenggat.required' => 'Tetapkan tanggal batas pengumpulan soal.',
             'durasi_menit.between' => 'Durasi antara 5 sampai 480 menit.',
+            'durasi_per_tingkat.*.between' => 'Durasi antara 5 sampai 480 menit.',
             'jumlah_soal_dikerjakan.lte' => 'Tidak boleh lebih dari target soal ditulis guru.',
         ], [
             'jenis_ujian' => 'jenis ujian',
@@ -106,6 +118,8 @@ class PapanSetoranController extends Controller
                 'jumlah_soal_ditulis' => $isian['jumlah_soal_ditulis'] ?? null,
                 'jumlah_soal_dikerjakan' => $isian['jumlah_soal_dikerjakan'] ?? null,
                 'durasi_menit' => $isian['durasi_menit'] ?? null,
+                // Jenjang yang dikosongkan ikut durasi umum, jadi dibuang.
+                'durasi_per_tingkat' => array_map('intval', array_filter($isian['durasi_per_tingkat'] ?? [], 'filled')) ?: null,
             ],
         );
 

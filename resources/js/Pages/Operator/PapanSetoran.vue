@@ -5,7 +5,7 @@ import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Isian from '../../Komponen/Isian.vue'
 import Utama from '../../Layouts/Utama.vue'
-import { ringkas, saring, urutkan } from '../../setoran.js'
+import { namaJenjang, ringkas, saring, tulisDurasi, urutkan } from '../../setoran.js'
 import { sebutUjian } from '../../sebutan.js'
 import { tanya } from '../../tanya.js'
 
@@ -24,6 +24,8 @@ const props = defineProps({
     tagihan: { type: Array, required: true },
     // { UAS: { ikut: 12, dilewati: 2 } }, lihat App\Support\TerapkanKetentuan.
     paketLama: { type: Object, default: () => ({}) },
+    // Jenjang yang punya kelas tahun ini, [{ tingkat: 10, nama: 'Kelas X' }].
+    jenjang: { type: Array, default: () => [] },
 })
 
 // Semua jenis ujian selalu punya baris, yang belum diatur juga, jadi tidak
@@ -44,7 +46,19 @@ const isian = useForm({
     jumlah_soal_ditulis: '',
     jumlah_soal_dikerjakan: '',
     durasi_menit: '',
+    // { 10: '', 11: 30 }. Yang kosong ikut durasi umum dan dibuang server.
+    durasi_per_tingkat: {},
 })
+
+// Sejak 17 November 2026 durasi boleh berbeda per jenjang. Isiannya
+// tersembunyi di balik tombol Beda per jenjang, supaya sekolah yang memakai
+// satu durasi tidak melihat isian tambahan.
+const bedaJenjang = ref(false)
+const jenjangIsian = ref([])
+
+function petaDurasi(peta) {
+    return Object.fromEntries(Object.entries(peta ?? {}).filter(([, menit]) => menit !== '' && menit !== null).map(([tingkat, menit]) => [tingkat, Number(menit)]))
+}
 
 const status = ref('semua')
 const jenis = ref('semua')
@@ -141,7 +155,7 @@ function rincian(isi) {
         ['Tenggat', isi.tenggat_terbaca],
         ['Target soal', isi.jumlah_soal_ditulis ?? '-'],
         ['Dikerjakan siswa', isi.jumlah_soal_dikerjakan ?? '-'],
-        ['Durasi', isi.durasi_menit ? isi.durasi_menit + ' menit' : '-'],
+        ['Durasi', tulisDurasi(isi)],
     ]
 }
 
@@ -153,6 +167,15 @@ function buka({ jenis, isi }) {
     isian.jumlah_soal_ditulis = isi?.jumlah_soal_ditulis ?? ''
     isian.jumlah_soal_dikerjakan = isi?.jumlah_soal_dikerjakan ?? ''
     isian.durasi_menit = isi?.durasi_menit ?? ''
+
+    // Jenjang yang sudah tertulis ikut tampil walaupun kelasnya sudah tidak
+    // ada, supaya menyimpan tidak membuang angkanya diam diam.
+    const tertulis = Object.keys(isi?.durasi_per_tingkat ?? {}).map(Number)
+    const tingkat = [...new Set([...props.jenjang.map((satu) => satu.tingkat), ...tertulis])].sort((a, b) => a - b)
+
+    jenjangIsian.value = tingkat.map((satu) => ({ tingkat: satu, nama: namaJenjang(satu) }))
+    isian.durasi_per_tingkat = Object.fromEntries(tingkat.map((satu) => [satu, isi?.durasi_per_tingkat?.[satu] ?? '']))
+    bedaJenjang.value = tertulis.length > 0
     isian.clearErrors()
     sunting.value = jenis
 }
@@ -169,6 +192,7 @@ async function simpan() {
     const lama = props.periode.find((satu) => satu.jenis_ujian === jenis)
     const berubah = ['jumlah_soal_ditulis', 'jumlah_soal_dikerjakan', 'durasi_menit']
         .some((kolom) => String(lama?.[kolom] ?? '') !== String(isian[kolom] ?? ''))
+        || JSON.stringify(petaDurasi(lama?.durasi_per_tingkat)) !== JSON.stringify(petaDurasi(isian.durasi_per_tingkat))
     const jumlah = props.paketLama[jenis] ?? { ikut: 0, dilewati: 0 }
     let terapkan = false
 
@@ -239,6 +263,39 @@ async function hapus() {
                                 </Isian>
                             </div>
 
+                            <template v-if="jenjangIsian.length > 1 || bedaJenjang">
+                                <button v-if="! bedaJenjang" type="button" class="tombol tombol-sekunder tombol-kecil" @click="bedaJenjang = true">
+                                    Beda per jenjang
+                                </button>
+
+                                <fieldset v-else>
+                                    <legend class="text-base font-medium">Durasi per jenjang (menit)</legend>
+
+                                    <div class="mt-2 grid grid-cols-2 gap-4 sm:grid-cols-4">
+                                        <Isian
+                                            v-for="satu in jenjangIsian"
+                                            :key="satu.tingkat"
+                                            v-slot="{ id }"
+                                            v-model="isian.durasi_per_tingkat[satu.tingkat]"
+                                            :label="satu.nama"
+                                            :kesalahan="isian.errors['durasi_per_tingkat.' + satu.tingkat]"
+                                        >
+                                            <input
+                                                :id="id"
+                                                v-model="isian.durasi_per_tingkat[satu.tingkat]"
+                                                type="number"
+                                                min="5"
+                                                max="480"
+                                                :placeholder="String(isian.durasi_menit || '')"
+                                                class="isian mt-2"
+                                            >
+                                        </Isian>
+                                    </div>
+
+                                    <p v-if="isian.errors.durasi_per_tingkat" class="mt-1 text-base text-red-700">{{ isian.errors.durasi_per_tingkat }}</p>
+                                </fieldset>
+                            </template>
+
                             <div class="flex flex-col gap-2 sm:flex-row">
                                 <button type="submit" class="tombol tombol-utama" :disabled="isian.processing">Simpan</button>
                                 <button type="button" class="tombol tombol-sekunder" @click="tutup">Batal</button>
@@ -278,7 +335,17 @@ async function hapus() {
                             <dl v-if="satu.isi" class="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
                                 <div v-for="[label, nilai] in rincian(satu.isi)" :key="label">
                                     <dt class="text-sm text-slate-600">{{ label }}</dt>
-                                    <dd class="text-base font-medium tabular-nums">{{ nilai }}</dd>
+                                    <!-- Durasi berupa potongan per jenjang, dan
+                                         tiap potongan tidak terlipat di HP. -->
+                                    <dd v-if="Array.isArray(nilai)" class="text-base font-medium tabular-nums">
+                                        <template v-if="nilai.length">
+                                            <template v-for="(potongan, urut) in nilai" :key="potongan">
+                                                {{ urut ? ' · ' : '' }}<span class="whitespace-nowrap">{{ potongan }}</span>
+                                            </template>
+                                        </template>
+                                        <template v-else>-</template>
+                                    </dd>
+                                    <dd v-else class="text-base font-medium tabular-nums">{{ nilai }}</dd>
                                 </div>
                             </dl>
                         </template>

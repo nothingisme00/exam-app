@@ -81,7 +81,7 @@ class PaketUjianController extends Controller
             // Ketentuan tiap jenis ujian tahun ini, hanya untuk diberitahukan
             // ke guru. Jenis yang belum ditetapkan operator tidak ada di sini.
             'ketentuan' => $tahun ? PeriodeSetoran::where('tahun_ajaran_id', $tahun->id)
-                ->get(['jenis_ujian', 'jumlah_soal_ditulis', 'jumlah_soal_dikerjakan', 'durasi_menit']) : [],
+                ->get(['jenis_ujian', 'jumlah_soal_ditulis', 'jumlah_soal_dikerjakan', 'durasi_menit', 'durasi_per_tingkat']) : [],
             'jenjang' => $tahun ? $this->pilihanJenjang($tahun->id) : [],
         ]);
     }
@@ -217,7 +217,7 @@ class PaketUjianController extends Controller
             'nama' => $nama,
             'jenis_ujian' => $jenis,
             'tingkat' => $tingkat,
-            'durasi_menit' => $ketentuan?->durasi_menit,
+            'durasi_menit' => $ketentuan?->durasiUntuk($tingkat),
             'jumlah_soal_ditulis' => $ketentuan?->jumlah_soal_ditulis,
             'jumlah_soal_dikerjakan' => $ketentuan?->jumlah_soal_dikerjakan,
             'dibuat_oleh' => $request->user()->id,
