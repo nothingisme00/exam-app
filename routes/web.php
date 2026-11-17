@@ -157,6 +157,7 @@ Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix(
     Route::post('paket/{paket}/kunci', [OperatorPaketController::class, 'kunci']);
     Route::post('paket/{paket}/kembalikan', [OperatorPaketController::class, 'kembalikan']);
     Route::post('paket/{paket}/buang-jawaban', [OperatorPaketController::class, 'buangJawaban']);
+    Route::get('paket/{paket}/unduh/{jenis}', [OperatorPaketController::class, 'unduh']);
 
     Route::get('sesi', [SesiUjianController::class, 'index']);
     Route::post('sesi', [SesiUjianController::class, 'store']);
@@ -265,6 +266,7 @@ Route::middleware(['auth', 'peran:guru', 'langganan', 'perawatan'])->prefix('gur
     Route::get('paket/{paket}/unggah', [ImporSoalController::class, 'formulir']);
     Route::post('paket/{paket}/unggah', [ImporSoalController::class, 'baca']);
     Route::post('paket/{paket}/impor', [ImporSoalController::class, 'simpan']);
+    Route::get('paket/{paket}/unduh/{jenis}', [ImporSoalController::class, 'unduh']);
     Route::get('paket/{paket}/bank', [BankSoalController::class, 'lihat']);
     Route::post('paket/{paket}/bank', [BankSoalController::class, 'salin']);
     Route::put('paket/{paket}/susun', [PaketUjianController::class, 'susun']);

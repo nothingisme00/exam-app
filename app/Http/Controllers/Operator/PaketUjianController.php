@@ -7,6 +7,7 @@ use App\Models\PaketUjian;
 use App\Models\Soal;
 use App\Models\TahunAjaran;
 use App\Support\BuangJawabanLama;
+use App\Support\EksporSoal;
 use App\Support\GambarSoal;
 use App\Support\HapusPaket;
 use App\Support\KunciPaket;
@@ -17,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 // Panitia memeriksa lalu mengunci paket. Mengunci adalah titik tidak bisa
 // kembali begitu ada satu siswa yang memakainya, karena mengubah isi paket di
@@ -70,6 +72,8 @@ class PaketUjianController extends Controller
             SegelPaket::catatPercobaan($request, $paket);
         }
 
+        $isi = $tersegel ? collect() : UrutanSoal::urutkan($paket->soal()->with(['pilihan', 'stimulus:id,teks,gambar'])->orderBy('pivot_urutan')->get());
+
         return Inertia::render('Operator/PeriksaPaket', [
             'paket' => [
                 ...$this->ringkas($paket->loadCount(['soal', 'peserta'])->load(['mapel:id,nama', 'pembuat:id,nama', 'kelas:id,nama'])),
@@ -91,10 +95,11 @@ class PaketUjianController extends Controller
             'belumBisaHapus' => HapusPaket::alasanTolakOperator($paket),
             'jawabanDibuangPada' => $paket->jawaban_dibuang_pada?->translatedFormat('j F Y'),
             'isiTersegel' => $tersegel,
+            'unduhan' => $tersegel ? [] : EksporSoal::ringkas($isi),
             // Bentuknya sama dengan kartu DetailSoal.vue milik guru, supaya
             // operator membaca soal utuh beserta gambarnya dari kartu yang
             // sama, keputusan pemilik produk 17 November 2026.
-            'soal' => $tersegel ? [] : UrutanSoal::urutkan($paket->soal()->with(['pilihan', 'stimulus:id,teks,gambar'])->orderBy('pivot_urutan')->get())
+            'soal' => $tersegel ? [] : $isi
                 ->map(fn (Soal $satu) => [
                     'id' => $satu->id,
                     'bobot' => $satu->pivot->bobot,
@@ -109,6 +114,20 @@ class PaketUjianController extends Controller
                         ->map(fn ($pilih) => ['teks' => $pilih->teks, 'benar' => $pilih->benar]),
                 ])->values(),
         ]);
+    }
+
+    // Unduh soal ke Excel berbentuk template, sama dengan milik guru.
+    public function unduh(Request $request, PaketUjian $paket, string $jenis): StreamedResponse|RedirectResponse
+    {
+        $this->pastikanBoleh($request, $paket);
+
+        if (SegelPaket::tersegel($paket)) {
+            SegelPaket::catatPercobaan($request, $paket);
+
+            return back()->with('pesan', 'Paket ini masih disegel sampai ujiannya dimulai.');
+        }
+
+        return EksporSoal::unduh($paket, $jenis);
     }
 
     public function kunci(Request $request, PaketUjian $paket): RedirectResponse

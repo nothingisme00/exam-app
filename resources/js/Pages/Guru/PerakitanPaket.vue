@@ -10,6 +10,7 @@ import NomorSoal from '../../Komponen/NomorSoal.vue'
 import SalinKeJenjang from '../../Komponen/SalinKeJenjang.vue'
 import TulisSoal from '../../Komponen/TulisSoal.vue'
 import UbahKelasTujuan from '../../Komponen/UbahKelasTujuan.vue'
+import UnduhSoal from '../../Komponen/UnduhSoal.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { sebutUjian } from '../../sebutan.js'
 import { tanya } from '../../tanya.js'
@@ -28,6 +29,8 @@ const props = defineProps({
     pilihanKelas: { type: Array, default: null },
     // Baru terisi sesudah tombol Salin ke jenjang lain diketuk.
     pilihanSalin: { type: Array, default: null },
+    // Jenis soal yang bisa diunduh ke Excel, kosong selama disegel.
+    unduhan: { type: Array, default: () => [] },
 })
 
 const SEBUTAN_JENIS = { pg: 'Pilihan ganda', pgk: 'PG kompleks', kategori: 'PG kategori', esai: 'Esai' }
@@ -318,6 +321,7 @@ async function kirim() {
             <div class="mb-4 flex flex-wrap gap-2">
                 <Link :href="alamat + '/bank'" class="tombol tombol-sekunder tombol-kecil grow sm:grow-0">Ambil dari bank</Link>
                 <Link :href="alamat + '/unggah'" class="tombol tombol-sekunder tombol-kecil grow sm:grow-0">Unggah Excel</Link>
+                <UnduhSoal :alamat="alamat" :unduhan="unduhan" kelas="grow sm:grow-0" />
                 <button
                     v-if="bisaDisalin"
                     type="button"
@@ -395,6 +399,7 @@ async function kirim() {
                             : (ulangan ? 'Dijadwalkan' : 'Terkunci') + (paket.dikunci_pada ? ' sejak ' + paket.dikunci_pada : '') }}
                     </Lencana>
                     <div class="flex flex-wrap gap-2">
+                        <UnduhSoal :alamat="alamat" :unduhan="unduhan" />
                         <button v-if="bisaDisalin" type="button" class="tombol tombol-sekunder tombol-kecil" :disabled="memuatSalin" @click="bukaSalin">
                             Salin ke jenjang lain
                         </button>

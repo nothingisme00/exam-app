@@ -5803,8 +5803,64 @@ gampang rusak:
 5. **`berubah` di `PapanSetoran.vue` ikut membandingkan peta,** supaya kartu
    Terapkan muncul walaupun yang diganti hanya durasi satu jenjang.
 
+Yang belum dikerjakan, pilihan pemilik produk: paket yang menumpang ruang dan
+jam yang sudah ada di `Operator\SesiUjianController::simpanJadwal` tidak
+memundurkan `jadwal_selesai`. Paket XI 30 menit lalu paket X 45 menit di satu
+ruang pukul 07.30 membuat jam selesai ruang 08.00, dan siswa X yang terlambat
+terpotong ke jam itu. Siswa yang sudah mulai tidak terdampak. Membetulkannya
+(jam selesai mundur ke paket terpanjang) ditawarkan dan tidak dipilih.
+
 Diperiksa lewat browse di 360 dan 1366 piksel di porta 8020: formulir, kotak
 Durasi, dan kartu Terapkan untuk UAS sekolah 3. Akun `operator` di database
 dev ada di dua sekolah dan yang masuk lewat browse adalah sekolah 3. Data
 ujinya sudah dikembalikan. Tesnya di `PapanSetoranTest`, `PaketBaruTest`,
 `SalinPaketTest`, dan `tests/js/setoran.test.js`.
+
+## Perubahan 17 November 2026: unduh soal ke Excel
+
+Atas permintaan pemilik produk, soal paket bisa diunduh dalam bentuk template
+impor, supaya guru bisa menyimpan cadangan, memperbaikinya di rumah, lalu
+mengunggahnya lagi. Dipilih dari pertanyaan: satu tombol per jenis soal (zip
+dan satu berkas banyak lembar tidak dipilih), gambar ikut ditempel, dan guru
+serta operator sama sama bisa mengunduh. PRD bagian 15 sudah diperbarui.
+Tidak ada migrasi.
+
+Tombol Unduh Excel lewat `Komponen/UnduhSoal.vue`, di halaman paket guru
+(draf dan baca saja) dan Periksa paket operator. Paket satu jenis langsung
+mengunduh, paket campur membuka kartu pilihan jenis. Alamatnya
+`GET /guru/paket/{paket}/unduh/{jenis}` (`ImporSoalController::unduh`) dan
+`GET /operator/paket/{paket}/unduh/{jenis}` (`Operator\PaketUjianController::unduh`),
+isinya satu pintu `App\Support\EksporSoal`. Hal yang gampang rusak:
+
+1. **Berkasnya dibuat `TemplateSoal::buat($jenis, $soal)`,** template yang
+   sama dengan unduhan kosong. Tanpa soal hasilnya tetap template kosong yang
+   sama persis. Jumlah blok `max(JUMLAH_BLOK, jumlah soal)`.
+2. **Tesnya pulang pergi:** berkas unduhan dibaca `BacaTemplateSoal::jalankan`
+   dan wajib menghasilkan soal yang sama tanpa kesalahan. Kalau template atau
+   pembacanya diubah, tes `EksporSoalTest` yang menjaga keduanya tetap cocok.
+3. **Gambar ditempel sebagai PNG,** bukan WebP yang disimpan `GambarSoal`,
+   karena Excel 2016 belum mengenal WebP. Pojok kiri atasnya wajib di sel ISI
+   baris GAMBAR atau CERITA, karena pembaca memasangkan gambar lewat sana. Di
+   baris CERITA gambarnya turun di bawah taksiran tinggi tulisan. Diunggah
+   balik, gambarnya disimpan ulang sebagai WebP baru dengan nama berbeda.
+4. **Kunci dibaca lewat `urutan`, bukan nomor baris pilihan,** sesuai audit 9
+   Oktober 2026. PG kategori ditulis Benar atau Salah.
+5. **Cerita ditulis lengkap di soal pertamanya dalam berkas itu, lalu `SAMA`.**
+   Cerita yang soalnya campur jenis ditulis lengkap di tiap berkas, dan
+   `ImporSoalController::simpan` menyatukan cerita yang teksnya sama.
+6. **Segel diperiksa di kedua controller,** lalu `SegelPaket::catatPercobaan`,
+   karena mengunduh berarti membaca isinya. Prop `unduhan` kosong selama
+   disegel, jadi tombolnya tidak digambar. Paket ulangan harian 404 untuk
+   operator lewat `pastikanBoleh`.
+7. **Teks ditulis `TYPE_STRING`,** jadi soal berawalan `=` tidak jadi rumus.
+8. Gembok pilihan, soal yang tidak diacak, dan bobot tidak ikut, karena
+   template tidak punya tempatnya.
+
+Diperiksa lewat browse di 360 piksel sebagai guru dan 1366 piksel sebagai
+operator di porta 8020 dengan paket 21 database dev (19 PG dan 1 esai). Berkas
+PG paket itu dibuka lewat Excel 2016 di laptop ini: gambar di baris GAMBAR,
+lembar tetap terkunci. Membaca ulang berkas itu sempat menyimpan satu gambar
+WebP baru di `storage/app/public/soal` database dev, yang disapu
+`ujian:bersihkan-gambar`. Unggah balik lewat layar Unggah Excel belum diklik
+lewat browser, hanya lewat tes. Tesnya di `tests/Feature/Guru/EksporSoalTest.php`
+dan `IsolasiSekolahTest`.

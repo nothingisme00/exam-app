@@ -5,6 +5,7 @@ import AturanPaket from '../../Komponen/AturanPaket.vue'
 import DetailSoal from '../../Komponen/DetailSoal.vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Lencana from '../../Komponen/Lencana.vue'
+import UnduhSoal from '../../Komponen/UnduhSoal.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { sebutUjian } from '../../sebutan.js'
 import { tanya } from '../../tanya.js'
@@ -18,6 +19,8 @@ const props = defineProps({
     belumBisaHapus: { type: String, default: null },
     jawabanDibuangPada: { type: String, default: null },
     isiTersegel: { type: Boolean, default: false },
+    // Jenis soal yang bisa diunduh ke Excel, kosong selama disegel.
+    unduhan: { type: Array, default: () => [] },
 })
 
 // Aturan paket milik operator dan bisa diubah sampai paket dikunci.
@@ -227,6 +230,7 @@ async function buangJawaban() {
                 >
                     {{ aturanTerbuka ? 'Tutup' : 'Ubah aturan' }}
                 </button>
+                <UnduhSoal :alamat="'/operator/paket/' + paket.id" :unduhan="unduhan" />
             </div>
 
             <form

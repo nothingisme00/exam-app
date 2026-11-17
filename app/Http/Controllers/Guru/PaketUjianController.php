@@ -11,6 +11,7 @@ use App\Models\Soal;
 use App\Models\Stimulus;
 use App\Models\TahunAjaran;
 use App\Support\BobotOtomatis;
+use App\Support\EksporSoal;
 use App\Support\GambarSoal;
 use App\Support\HapusPaket;
 use App\Support\SasaranMapel;
@@ -334,6 +335,8 @@ class PaketUjianController extends Controller
             }),
             'bisaDiubah' => $bisaDiubah,
             'isiTersegel' => $tersegel,
+            // Jenis soal yang bisa diunduh ke Excel, satu berkas per jenis.
+            'unduhan' => $tersegel ? [] : EksporSoal::ringkas($isi),
             // Total bobot sengaja tidak dikirim. Dengan soal pengacak, bobot
             // tiap siswa yang berjumlah 100, bukan bobot seluruh paket, jadi
             // angka totalnya menyesatkan. Dulu juga tampil 117.44000000000001.

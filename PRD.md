@@ -951,6 +951,8 @@ Blok: `CERITA` · `SOAL` · `GAMBAR`
 
 Tidak ada bagian kunci jawaban, pembahasan, maupun skor maksimal, karena esai dinilai guru pembuat soal setelah ujian dan tiap esai bernilai 10 (bagian 7.3). SKOR MAKSIMAL dibuang 12 Oktober 2026, jadi esai dikenali dari nama lembarnya. Berkas lama yang masih memuat SKOR MAKSIMAL tetap terbaca sebagai esai dan angkanya diabaikan.
 
+**Soal paket bisa diunduh dalam bentuk template** (keputusan pemilik produk 17 November 2026). Tombol Unduh Excel ada di halaman paket guru dan Periksa paket operator. Satu berkas per jenis soal, karena satu template hanya satu jenis, jadi paket berisi PG dan esai menghasilkan dua berkas yang dipilih dari kartu kecil. Gambar soal dan gambar cerita ikut ditempel, cerita ditulis lengkap di soal pertamanya lalu `SAMA`, dan berkasnya bisa diunggah balik lewat Unggah Excel tanpa diubah. Gembok pilihan, soal yang tidak diacak, dan bobot tidak ikut karena template tidak punya tempatnya. Paket yang disegel tidak bisa diunduh siapapun, dan percobaannya tercatat seperti membuka paket terkunci.
+
 **Template siswa, guru, dan mata pelajaran berbentuk polos** sejak 12 November 2026, keputusan pemilik produk. Lembar data hanya berisi judul kolom di baris 1, dan isi mulai baris 2, tanpa petunjuk dan tanpa baris contoh. Cara mengisinya ditulis ringkas, tiga sampai lima baris, di lembar kedua bernama Cara mengisi. Kolom NO dibuang. Kolom dikenali lewat judulnya, dan berkas lama yang berjudul di baris 7 dengan baris contoh di baris 8 tetap terbaca. Berkas yang tidak punya judul kolom wajibnya ditolak dengan kalimat bukan template. Template soal guru tidak ikut.
 
 **Template siswa**

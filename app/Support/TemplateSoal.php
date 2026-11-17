@@ -9,7 +9,9 @@ use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
+use Illuminate\Support\Facades\Storage;
 use PhpOffice\PhpSpreadsheet\Style\Protection;
+use PhpOffice\PhpSpreadsheet\Worksheet\MemoryDrawing;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 // Template Excel untuk guru yang menyusun soal di rumah tanpa internet.
@@ -89,8 +91,13 @@ class TemplateSoal
         return self::BARIS_CONTOH + $nomor * count(self::BAGIAN[$jenis]);
     }
 
-    public static function buat(string $jenis): Spreadsheet
+    // Diisi soal sejak 17 November 2026, untuk unduh soal paket lewat
+    // EksporSoal. Tiap butir berkunci nama bagian (CERITA, SOAL, A, KUNCI),
+    // ditambah gambar dan gambar_cerita berupa nama berkas GambarSoal. Tanpa
+    // soal hasilnya template kosong yang sama persis dengan dulu.
+    public static function buat(string $jenis, array $soal = []): Spreadsheet
     {
+        $jumlah = max(self::JUMLAH_BLOK, count($soal));
         $lembar = new Spreadsheet;
         $kertas = $lembar->getActiveSheet();
         $kertas->setTitle(match ($jenis) {
@@ -102,10 +109,10 @@ class TemplateSoal
 
         self::tulisPetunjuk($kertas, $jenis);
         self::tulisJudul($kertas);
-        self::siapkanIsi($kertas, $jenis);
+        self::siapkanIsi($kertas, $jenis, $jumlah);
 
-        for ($nomor = 0; $nomor <= self::JUMLAH_BLOK; $nomor++) {
-            self::tulisBlok($kertas, $jenis, $nomor);
+        for ($nomor = 0; $nomor <= $jumlah; $nomor++) {
+            self::tulisBlok($kertas, $jenis, $nomor, $soal[$nomor - 1] ?? []);
         }
 
         self::kunci($kertas);
@@ -160,18 +167,18 @@ class TemplateSoal
     // Kolom ISI berformat teks supaya Excel tidak mengubah isian guru. Tanpa
     // ini 1/2 jadi tanggal, 50% jadi 0,5, dan angka berawalan nol kehilangan
     // nolnya. Hanya kolom ini yang bisa diketik. Blok contoh tetap terkunci.
-    private static function siapkanIsi(Worksheet $kertas, string $jenis): void
+    private static function siapkanIsi(Worksheet $kertas, string $jenis, int $jumlah): void
     {
-        $semua = $kertas->getStyle('A'.self::BARIS_CONTOH.':C'.(self::barisBlok($jenis, self::JUMLAH_BLOK + 1) - 1));
+        $semua = $kertas->getStyle('A'.self::BARIS_CONTOH.':C'.(self::barisBlok($jenis, $jumlah + 1) - 1));
         $semua->getAlignment()->setVertical(Alignment::VERTICAL_TOP)->setHorizontal(Alignment::HORIZONTAL_LEFT);
 
-        $isi = $kertas->getStyle('C'.self::barisBlok($jenis, 1).':C'.(self::barisBlok($jenis, self::JUMLAH_BLOK + 1) - 1));
+        $isi = $kertas->getStyle('C'.self::barisBlok($jenis, 1).':C'.(self::barisBlok($jenis, $jumlah + 1) - 1));
         $isi->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
         $isi->getAlignment()->setWrapText(true);
         $isi->getProtection()->setLocked(Protection::PROTECTION_UNPROTECTED);
     }
 
-    private static function tulisBlok(Worksheet $kertas, string $jenis, int $nomor): void
+    private static function tulisBlok(Worksheet $kertas, string $jenis, int $nomor, array $soal): void
     {
         $awal = self::barisBlok($jenis, $nomor);
         $bagian = self::BAGIAN[$jenis];
@@ -199,6 +206,21 @@ class TemplateSoal
                 continue;
             }
 
+            // Selalu sebagai teks, supaya soal berawalan = tidak jadi rumus.
+            if (($soal[$nama] ?? '') !== '') {
+                $kertas->setCellValueExplicit([3, $baris], $soal[$nama], DataType::TYPE_STRING);
+            }
+
+            $gambar = match ($nama) {
+                'GAMBAR' => $soal['gambar'] ?? null,
+                'CERITA' => $soal['gambar_cerita'] ?? null,
+                default => null,
+            };
+
+            if ($gambar !== null) {
+                self::tempelGambar($kertas, $baris, $gambar, $soal[$nama] ?? '');
+            }
+
             if ($nama === 'KUNCI' && $jenis === 'pg') {
                 $kertas->setDataValidation('C'.$baris, self::aturanKunci(self::HURUF, 'Pilih satu huruf A sampai E.'));
             }
@@ -213,6 +235,41 @@ class TemplateSoal
             $contoh->getFont()->setItalic(true)->getColor()->setRGB('64748B');
             $kertas->getStyle('C'.$awal.':C'.$akhir)->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F1F5F9');
         }
+    }
+
+    // Ditempel seperti guru menempelnya sendiri, karena BacaTemplateSoal
+    // memasangkan gambar lewat sel pojok kiri atasnya. PNG, bukan WebP yang
+    // disimpan GambarSoal, karena Excel 2016 belum mengenal WebP. Di baris
+    // CERITA gambarnya turun di bawah tulisan, dan tinggi baris ikut naik
+    // supaya gambar tidak menutupi baris berikutnya. Gambar yang berkasnya
+    // hilang dilewati, soalnya tetap tertulis.
+    private static function tempelGambar(Worksheet $kertas, int $baris, string $nama, string $teks): void
+    {
+        $sumber = rescue(fn () => imagecreatefromstring(Storage::disk('public')->get($nama)), false, false);
+
+        if ($sumber === false) {
+            return;
+        }
+
+        // Sekitar 90 huruf per baris di kolom ISI selebar 100, dan 20 piksel
+        // per baris tulisan.
+        $tulisan = $teks === '' ? 0 : 20 * array_sum(array_map(
+            fn (string $satu) => max(1, (int) ceil(mb_strlen($satu) / 90)),
+            preg_split('/\R/u', $teks),
+        ));
+
+        $gambar = new MemoryDrawing;
+        $gambar->setImageResource($sumber);
+        $gambar->setRenderingFunction(MemoryDrawing::RENDERING_PNG);
+        $gambar->setMimeType(MemoryDrawing::MIMETYPE_PNG);
+        $gambar->setWidth(min(240, imagesx($sumber)));
+        $gambar->setCoordinates('C'.$baris);
+        $gambar->setOffsetX(4);
+        $gambar->setOffsetY($tulisan + 4);
+        $gambar->setWorksheet($kertas);
+
+        // Tinggi baris dalam poin, tiga perempat piksel.
+        $kertas->getRowDimension($baris)->setRowHeight(($tulisan + $gambar->getHeight() + 8) * 0.75);
     }
 
     // Tanpa kata sandi. Guru tetap boleh memformat sel untuk pangkat dan

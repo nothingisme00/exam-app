@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Guru;
 use App\Http\Controllers\Controller;
 use App\Models\PaketUjian;
 use App\Support\BacaTemplateSoal;
+use App\Support\EksporSoal;
+use App\Support\SegelPaket;
 use App\Support\SoalDalamPaket;
 use App\Support\TemplateSoal;
 use App\Support\UrutanSoal;
@@ -40,6 +42,22 @@ class ImporSoalController extends Controller
             TemplateSoal::namaBerkas($jenis),
             ['content-type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
         );
+    }
+
+    // Kebalikan impor: soal paket diunduh dalam bentuk template, satu berkas
+    // per jenis soal. Boleh untuk paket draf maupun yang sudah dikirim, asal
+    // tidak disegel, karena mengunduh berarti membaca isinya.
+    public function unduh(Request $request, PaketUjian $paket, string $jenis): StreamedResponse|RedirectResponse
+    {
+        $this->pastikanBolehAtasPaket($request, $paket);
+
+        if (SegelPaket::tersegel($paket)) {
+            SegelPaket::catatPercobaan($request, $paket);
+
+            return back()->with('pesan', 'Paket ini masih disegel sampai ujiannya dimulai.');
+        }
+
+        return EksporSoal::unduh($paket, $jenis);
     }
 
     public function formulir(Request $request, PaketUjian $paket): Response
