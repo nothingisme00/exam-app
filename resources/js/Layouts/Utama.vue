@@ -687,7 +687,7 @@ watch(() => halaman.props, (props) => {
             <p class="text-base">{{ pertanyaan.isi }}</p>
 
             <template #tombol>
-                <button type="button" class="tombol tombol-sekunder" @click="jawabPertanyaan(false)">Batal</button>
+                <button type="button" class="tombol tombol-sekunder" @click="jawabPertanyaan(false)">{{ pertanyaan.batal }}</button>
                 <button
                     type="button"
                     class="tombol"

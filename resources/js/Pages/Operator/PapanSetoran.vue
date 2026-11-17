@@ -22,6 +22,8 @@ const props = defineProps({
     periode: { type: Array, required: true },
     jenisUjian: { type: Array, required: true },
     tagihan: { type: Array, required: true },
+    // { UAS: { ikut: 12, dilewati: 2 } }, lihat App\Support\TerapkanKetentuan.
+    paketLama: { type: Object, default: () => ({}) },
 })
 
 // Semua jenis ujian selalu punya baris, yang belum diatur juga, jadi tidak
@@ -159,8 +161,27 @@ function tutup() {
     sunting.value = null
 }
 
-function simpan() {
-    isian.post('/operator/setoran', { preserveScroll: true, onSuccess: tutup })
+// Sejak 17 November 2026 angka baru boleh ikut diterapkan ke paket yang sudah
+// ada, dan operator ditanya tiap kali. Tenggat saja yang berubah tidak
+// ditanya, karena tenggat tidak disalin ke paket.
+async function simpan() {
+    const jenis = isian.jenis_ujian
+    const lama = props.periode.find((satu) => satu.jenis_ujian === jenis)
+    const berubah = ['jumlah_soal_ditulis', 'jumlah_soal_dikerjakan', 'durasi_menit']
+        .some((kolom) => String(lama?.[kolom] ?? '') !== String(isian[kolom] ?? ''))
+    const jumlah = props.paketLama[jenis] ?? { ikut: 0, dilewati: 0 }
+    let terapkan = false
+
+    if (berubah && jumlah.ikut > 0) {
+        const dilewati = jumlah.dilewati ? ` ${jumlah.dilewati} paket yang sudah dijadwalkan tidak ikut.` : ''
+
+        terapkan = await tanya(
+            `Terapkan juga ke ${jumlah.ikut} paket ${sebutUjian(jenis)} yang sudah ada? Paket yang soalnya jadi tidak cukup dikembalikan ke guru.${dilewati}`,
+            { tombol: 'Terapkan', batal: 'Hanya paket baru' },
+        )
+    }
+
+    isian.transform((data) => ({ ...data, terapkan })).post('/operator/setoran', { preserveScroll: true, onSuccess: tutup })
 }
 
 async function hapus() {

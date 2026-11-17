@@ -7,6 +7,8 @@ use App\Models\PaketUjian;
 use App\Models\PeriodeSetoran;
 use App\Models\TahunAjaran;
 use App\Support\SetoranSoal;
+use App\Support\TampilanSekolah;
+use App\Support\TerapkanKetentuan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -19,8 +21,9 @@ use Inertia\Response;
 // Ketentuan satu jenis ujian ditulis di halaman ini dan berlaku untuk seluruh
 // guru, yaitu tenggat setoran beserta target soal, soal dikerjakan siswa, dan
 // durasi. Ketiga angka itu jadi nilai bawaan tiap paket yang dibuat guru,
-// keputusan pemilik produk 5 Oktober 2026. Paket yang sudah ada tidak ikut
-// berubah, karena ini nilai bawaan dan bukan aturan yang hidup terus.
+// keputusan pemilik produk 5 Oktober 2026. Sejak 17 November 2026 operator
+// ditanya saat menyimpan apakah angka barunya juga diterapkan ke paket yang
+// sudah ada, lewat TerapkanKetentuan.
 class PapanSetoranController extends Controller
 {
     public function index(Request $request): Response
@@ -51,6 +54,8 @@ class PapanSetoranController extends Controller
             'tahunAjaran' => $tahun ? ['nama' => $tahun->nama, 'semester' => $tahun->semester] : null,
             'periode' => $periode,
             'jenisUjian' => PaketUjian::JENIS_UJIAN,
+            // Untuk kartu "Terapkan juga ke 12 paket UAS yang sudah ada?".
+            'paketLama' => $tahun ? TerapkanKetentuan::jumlahPerJenis($tahun->id) : [],
             // Angka di atas tabel dihitung di layar lewat ringkas di
             // resources/js/setoran.js, supaya ikut pilihan jenis ujian.
             'tagihan' => $tagihan,
@@ -79,6 +84,7 @@ class PapanSetoranController extends Controller
             'jumlah_soal_ditulis' => ['nullable', 'integer', 'between:1,300'],
             'jumlah_soal_dikerjakan' => $dikerjakan,
             'durasi_menit' => ['nullable', 'integer', 'between:5,480'],
+            'terapkan' => ['nullable', 'boolean'],
         ], [
             'tenggat.required' => 'Tetapkan tanggal batas pengumpulan soal.',
             'durasi_menit.between' => 'Durasi antara 5 sampai 480 menit.',
@@ -93,7 +99,7 @@ class PapanSetoranController extends Controller
 
         // Ditulis satu per satu, bukan dari seluruh isian, supaya isian yang
         // dikosongkan benar benar mencabut ketentuannya.
-        PeriodeSetoran::updateOrCreate(
+        $ketentuan = PeriodeSetoran::updateOrCreate(
             ['tahun_ajaran_id' => $tahun->id, 'jenis_ujian' => $isian['jenis_ujian']],
             [
                 'tenggat' => $isian['tenggat'],
@@ -103,7 +109,18 @@ class PapanSetoranController extends Controller
             ],
         );
 
-        return back()->with('berhasil', 'Ketentuan tersimpan. Paket baru akan memakainya.');
+        if (! ($isian['terapkan'] ?? false)) {
+            return back()->with('berhasil', 'Ketentuan tersimpan. Paket baru akan memakainya.');
+        }
+
+        $sebutan = TampilanSekolah::sebutan($request->user()->sekolah)[$isian['jenis_ujian']];
+        $hasil = TerapkanKetentuan::terapkan($ketentuan, $sebutan);
+        $kalimat = 'Ketentuan tersimpan. '.$hasil['diubah'].' paket ikut berubah.';
+
+        // Kuning, supaya operator tahu ada guru yang harus menulis lagi.
+        return $hasil['dikembalikan'] > 0
+            ? back()->with('pesan', $kalimat.' '.$hasil['dikembalikan'].' paket dikembalikan ke guru karena soalnya belum cukup.')
+            : back()->with('berhasil', $kalimat);
     }
 
     // Paket yang sudah mewarisi angkanya tidak ikut berubah, sama dengan

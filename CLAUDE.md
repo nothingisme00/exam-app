@@ -2038,7 +2038,10 @@ Hal yang gampang rusak:
 1. **Ini nilai bawaan, bukan aturan yang hidup terus.** Mengubah ketentuan
    tidak menyentuh paket yang sudah ada, dan operator tetap bisa menimpa per
    paket lewat `AturanPaket.vue` sampai paket dikunci. Jangan membuatnya
-   menghitung ulang paket lama.
+   menghitung ulang paket lama. **Dibatalkan sebagian 17 November 2026:**
+   operator ditanya saat menyimpan dan boleh menerapkannya ke paket lama,
+   lihat bagian ketentuan diterapkan ke paket lama di akhir berkas. Tanpa
+   pilihan itu perilakunya tetap seperti di sini.
 2. **Angka kosong berarti belum ditetapkan.** Sejak 10 Oktober 2026 target
    soal yang kosong membuat guru belum bisa membuat paket jenis ujian itu,
    lihat bagian 10 Oktober di bawah. Dikerjakan siswa dan durasi yang kosong
@@ -5732,3 +5735,38 @@ Hal yang gampang rusak:
 
 Tesnya `test_operator_menerima_gambar_soal_dan_cerita` di
 `tests/Feature/Operator/PersetujuanPaketTest.php`.
+
+## Perubahan 17 November 2026: ketentuan diterapkan ke paket lama
+
+Pemilik produk minta operator bisa mengubah ketentuan secara massal walaupun
+guru sudah terlanjur membuat paket. Ini membatalkan sebagian keputusan 5
+Oktober 2026 dan sudah ditanyakan. Pemilik produk memilih: ditanya tiap kali
+menyimpan (selalu ikut dan tombol terpisah tidak dipilih), paket terkunci ikut
+(hanya draf dan diajukan tidak dipilih), dan paket yang pernah diatur sendiri
+ikut ditimpa (hanya yang angkanya masih sama tidak dipilih). PRD 7.9 sudah
+diperbarui. Tidak ada migrasi.
+
+Satu pintunya `App\Support\TerapkanKetentuan`, dipanggil
+`Operator\PapanSetoranController::simpan` kalau kiriman membawa `terapkan`.
+Layarnya `simpan` di `Operator/PapanSetoran.vue` lewat `tanya` dengan tombol
+Terapkan dan Hanya paket baru. Hal yang gampang rusak:
+
+1. **Paket yang punya peserta tidak pernah disentuh,** walaupun pesertanya
+   belum mulai. Aturannya sama dengan tombol Kembalikan, dan itu yang menjaga
+   aturan 4 tentang paket yang sudah dipakai. Jangan melonggarkannya.
+2. **Durasi kosong tidak menghapus durasi paket,** karena paket terkunci
+   tanpa durasi tidak bisa diujikan. Target dan dikerjakan diterapkan apa
+   adanya, sama dengan paket baru.
+3. **Diajukan dan terkunci yang soalnya jadi kurang dari target, atau ditolak
+   `KunciPaket::alasanIsi`, kembali ke draf** dengan kolom yang sama dengan
+   `kembalikan` dan `catatan_panitia` "Ketentuan UAS berubah. Tulis 5 soal
+   dulu, baru 3." Terkunci yang masih cukup dihitung ulang lewat
+   `BobotOtomatis::terapkan`, karena bobot ikut jumlah dikerjakan.
+4. **Balasan kuning kalau ada yang dikembalikan,** supaya operator tahu ada
+   guru yang harus menulis lagi.
+5. **Hanya ditanya kalau salah satu dari tiga angka berubah** dan
+   `paketLama[jenis].ikut` lebih dari nol. Tenggat saja tidak disalin ke paket.
+6. `tanya` menerima `batal` untuk tulisan tombol kedua. Menutup kartunya sama
+   dengan Hanya paket baru, ketentuannya tetap tersimpan.
+
+Tesnya di `tests/Feature/Operator/PapanSetoranTest.php`.

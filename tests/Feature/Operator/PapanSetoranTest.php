@@ -7,6 +7,7 @@ use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\PeriodeSetoran;
 use App\Models\Sekolah;
+use App\Models\SesiUjian;
 use App\Models\TahunAjaran;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
@@ -283,6 +284,115 @@ class PapanSetoranTest extends TestCase
                 ->where('periode.1.jenis_ujian', 'UTS')
                 ->where('periode.1.tenggat', '2026-10-01')
         );
+    }
+
+    // Keputusan pemilik produk 17 November 2026: ketentuan boleh diterapkan ke
+    // paket yang sudah ada, kalau operator memilihnya saat menyimpan.
+    public function test_tanpa_terapkan_paket_lama_tidak_berubah(): void
+    {
+        $paket = $this->buatPaketDraf(['jumlah_soal_ditulis' => 30, 'jumlah_soal_dikerjakan' => 25]);
+
+        $this->simpanKetentuan(['jumlah_soal_ditulis' => 40])->assertSessionHas('berhasil');
+
+        $this->assertSame(30, $paket->fresh()->jumlah_soal_ditulis);
+    }
+
+    public function test_terapkan_mengubah_paket_draf_dan_diajukan_jenis_itu_saja(): void
+    {
+        $draf = $this->buatPaketDraf(['jumlah_soal_ditulis' => 30, 'jumlah_soal_dikerjakan' => 25]);
+        $diajukan = $this->buatPaketDraf(['status' => 'diajukan', 'jumlah_soal_ditulis' => 2]);
+        $this->isiPaket($diajukan, 3);
+        $uts = $this->buatPaketDraf(['jenis_ujian' => 'UTS', 'jumlah_soal_ditulis' => 30]);
+        $tahunLain = TahunAjaran::create(['sekolah_id' => $this->guru->sekolah_id, 'nama' => '2025/2026', 'semester' => 2, 'aktif' => false]);
+        $lama = $this->buatPaketDraf(['tahun_ajaran_id' => $tahunLain->id, 'jumlah_soal_ditulis' => 30]);
+
+        $this->simpanKetentuan(['jumlah_soal_ditulis' => 3, 'jumlah_soal_dikerjakan' => 2, 'durasi_menit' => 60, 'terapkan' => true])
+            ->assertSessionHas('berhasil', 'Ketentuan tersimpan. 2 paket ikut berubah.');
+
+        foreach ([$draf, $diajukan] as $paket) {
+            $paket->refresh();
+            $this->assertSame([3, 2, 60], [$paket->jumlah_soal_ditulis, $paket->jumlah_soal_dikerjakan, $paket->durasi_menit]);
+        }
+
+        $this->assertSame('diajukan', $diajukan->status);
+        $this->assertSame(30, $uts->fresh()->jumlah_soal_ditulis);
+        $this->assertSame(30, $lama->fresh()->jumlah_soal_ditulis);
+    }
+
+    public function test_terkunci_yang_soalnya_cukup_tetap_terkunci_dan_bobotnya_dihitung_ulang(): void
+    {
+        $paket = $this->buatPaketDraf(['status' => 'terkunci', 'dikunci_pada' => now(), 'jumlah_soal_ditulis' => 4]);
+        $this->isiPaket($paket, 4);
+
+        $this->simpanKetentuan(['jumlah_soal_ditulis' => 4, 'jumlah_soal_dikerjakan' => 2, 'terapkan' => true]);
+
+        $paket->refresh();
+        $this->assertSame('terkunci', $paket->status);
+        $this->assertSame(2, $paket->jumlah_soal_dikerjakan);
+        $this->assertEquals([50, 50, 50, 50], $paket->soal()->pluck('paket_soal.bobot')->map(fn ($bobot) => (float) $bobot)->all());
+    }
+
+    public function test_paket_yang_soalnya_jadi_kurang_dikembalikan_ke_guru(): void
+    {
+        $terkunci = $this->buatPaketDraf(['status' => 'terkunci', 'dikunci_pada' => now(), 'disetujui_oleh' => $this->panitia->id]);
+        $this->isiPaket($terkunci, 3);
+        $diajukan = $this->buatPaketDraf(['status' => 'diajukan']);
+        $this->isiPaket($diajukan, 3);
+
+        $this->simpanKetentuan(['jumlah_soal_ditulis' => 5, 'terapkan' => true])
+            ->assertSessionHas('pesan', 'Ketentuan tersimpan. 2 paket ikut berubah. 2 paket dikembalikan ke guru karena soalnya belum cukup.');
+
+        foreach ([$terkunci, $diajukan] as $paket) {
+            $paket->refresh();
+            $this->assertSame('draf', $paket->status);
+            $this->assertNull($paket->dikunci_pada);
+            $this->assertNull($paket->disetujui_oleh);
+            $this->assertSame('Ketentuan UAS berubah. Tulis 5 soal dulu, baru 3.', $paket->catatan_panitia);
+        }
+    }
+
+    public function test_paket_yang_sudah_punya_peserta_tidak_disentuh(): void
+    {
+        $paket = $this->buatPaketDraf(['status' => 'terkunci', 'dikunci_pada' => now(), 'jumlah_soal_ditulis' => 3]);
+        $this->isiPaket($paket, 3);
+        $sesi = SesiUjian::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'nama' => 'UAS Ruang 3',
+            'ruangan' => 'Ruang 3',
+            'jadwal_mulai' => now()->addDay(),
+            'jadwal_selesai' => now()->addDay()->addHours(2),
+        ]);
+        $sesi->peserta()->create(['siswa_id' => $this->buatAkun(Peran::Siswa, 'siswa1')->id, 'paket_id' => $paket->id]);
+
+        $this->actingAs($this->panitia)->get('/operator/setoran')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('paketLama.UAS', ['ikut' => 0, 'dilewati' => 1])
+        );
+
+        $this->simpanKetentuan(['jumlah_soal_ditulis' => 10, 'terapkan' => true])
+            ->assertSessionHas('berhasil', 'Ketentuan tersimpan. 0 paket ikut berubah.');
+
+        $paket->refresh();
+        $this->assertSame('terkunci', $paket->status);
+        $this->assertSame(3, $paket->jumlah_soal_ditulis);
+    }
+
+    public function test_durasi_kosong_tidak_menghapus_durasi_paket(): void
+    {
+        $paket = $this->buatPaketDraf(['durasi_menit' => 90]);
+
+        $this->simpanKetentuan(['jumlah_soal_ditulis' => 20, 'terapkan' => true]);
+
+        $this->assertSame(90, $paket->fresh()->durasi_menit);
+        $this->assertSame(20, $paket->fresh()->jumlah_soal_ditulis);
+    }
+
+    private function simpanKetentuan(array $isian)
+    {
+        return $this->actingAs($this->panitia)->post('/operator/setoran', [
+            'jenis_ujian' => 'UAS',
+            'tenggat' => '2026-12-01',
+            ...$isian,
+        ]);
     }
 
     private function paketDenganTarget(string $nama, int $target): PaketUjian
