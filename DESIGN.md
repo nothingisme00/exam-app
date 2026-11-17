@@ -78,7 +78,10 @@ memakai nama kelas Tailwind bawaan:
 - Daftar ujian siswa berupa kartu tiket sejak 10 Oktober 2026: potongan
   kiri berisi jam mulai, berwarna merek-700 untuk ujian yang bisa dikerjakan
   sekarang dan merek-50 untuk lainnya, lalu tindakannya di bawah garis putus
-  putus.
+  putus. Sejak 17 November 2026 kartu tiket hanya untuk ujian sekarang, atau
+  ujian terdekat kalau ruangnya belum dibuka. Ujian lain berupa daftar ringkas
+  berjudul Berikutnya dan Sudah dikumpulkan, dan token terbuka di dalam kartu
+  tiket tanpa bingkai dalam.
 - Garis tepi: slate-200 (#E2E8F0).
 - Teks utama: slate-900 (#0F172A). Teks sekunder: slate-600 (#475569).
   Jangan memakai slate-400 ke bawah untuk teks yang harus dibaca.

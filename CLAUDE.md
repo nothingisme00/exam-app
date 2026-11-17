@@ -3003,7 +3003,8 @@ tetapi tetap tenang. PRD 11.3 dan DESIGN.md sudah diperbarui. Tidak ada
 migrasi.
 
 **Daftar ujian** (`Pages/Siswa/Beranda.vue`): pita "Halo, Siti Rahma" dengan
-kelas dan hari, lalu tiap ujian satu kartu tiket. Potongan kiri berisi jam
+kelas dan hari, lalu tiap ujian satu kartu tiket (sejak 17 November 2026 hanya
+ujian sekarang, lihat bagian ruang tunggu siswa di akhir berkas). Potongan kiri berisi jam
 dan tanggal, berwarna `merek-700` untuk ujian yang bisa dikerjakan sekarang
 (`sekarang`), dan tindakannya di bawah garis putus putus. Token berupa enam
 kotak. **Layar selesai** memakai pita yang sama dengan centang hijau.
@@ -5864,3 +5865,42 @@ WebP baru di `storage/app/public/soal` database dev, yang disapu
 `ujian:bersihkan-gambar`. Unggah balik lewat layar Unggah Excel belum diklik
 lewat browser, hanya lewat tes. Tesnya di `tests/Feature/Guru/EksporSoalTest.php`
 dan `IsolasiSekolahTest`.
+
+## Perubahan 17 November 2026: ruang tunggu siswa
+
+Pemilik produk menilai daftar ujian siswa sesudah masuk sesak. Penyebabnya:
+semua ujian berupa kartu tiket yang sama besar, tiap kartu menumpuk tiga baris
+keterangan, dan token terbuka di kotak berbingkai di dalam kartu dengan tata
+tertib di kotak ketiga, jadi enam kotak token menyempit. Pemilik produk memilih
+ujian sekarang paling menonjol dan token tetap di kartu tanpa kotak bertumpuk.
+Lembar dari bawah layar ditawarkan dan tidak dipilih. Server tidak berubah,
+tidak ada migrasi.
+
+Isinya di `Pages/Siswa/Beranda.vue`: kartu tiket untuk ujian `utama`, lalu
+daftar ringkas `ul.daftar` berjudul **Berikutnya** dan **Sudah dikumpulkan**,
+satu baris per ujian berisi jam, mapel, keterangan, dan nilai kalau terlihat.
+Hal yang gampang rusak:
+
+1. **`utama` berisi semua ujian yang ruangnya berjalan** (`bisa_mulai` atau
+   `perlu_izin`). Kalau tidak ada, ujian pertama yang belum dikumpulkan, supaya
+   pagi hari sebelum ruang dibuka kartu besarnya tetap ujian terdekat dalam
+   keadaan menunggu. `berikutnya` dan `selesai` membaca sisanya, jadi tiap
+   ujian hanya muncul sekali.
+2. **Mulai ujian disembunyikan selama token terbuka,** dan tombol Batal di
+   samping Masuk dan mulai mengerjakan yang menutupnya. Tata tertib berupa
+   judul kecil dan teks tanpa latar, dipisah garis tipis dari token.
+3. **Keadaan menunggu punya tombol Periksa lagi** lewat
+   `router.reload({ only: ['ujian'] })`. Halaman ini tidak menyegar sendiri,
+   karena 500 siswa yang menyegar bersamaan membebani server. Jangan diganti
+   penyegaran berkala tanpa bertanya.
+4. **Lencana hanya untuk Sedang dikerjakan.** Belum dikerjakan dan Terkumpul
+   sudah terbaca dari tombol dan judul bagiannya, dan di HP lencana itu
+   menjepit kalimat jadi tiga baris.
+5. Keterangan tiap potongannya `whitespace-nowrap`, supaya terlipat per
+   potongan, bukan di tengah nama ruang.
+
+Diperiksa lewat browse di 320, 360, dan 1366 piksel di porta 8020 dengan tiga
+ruang uji sementara untuk satu siswa yang sudah dihapus lagi: ruang berjalan,
+token terbuka (kotak 37 piksel di 320), keadaan menunggu, Periksa lagi sesudah
+ruang dibuka, ujian berikutnya, dan ujian terkumpul tanpa nilai. Tata tertib,
+ujian dari rumah, dan nilai yang terlihat belum dilihat lewat browser.
