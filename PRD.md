@@ -792,7 +792,7 @@ Ulangan harian tidak tampil di layar operator mana pun kecuali Pengawasan, bagia
 
 Halaman periksa paket menampilkan daftar soal ringkas: teks soal, kunci, bobot, dan tanda cerita atau gambar. Mengetuk satu soal membuka kartu berisi soal utuh beserta gambar soal, cerita dan gambarnya, dan semua pilihan dengan kuncinya, keputusan pemilik produk 17 November 2026. Isinya tetap kosong selama paket disegel.
 
-Tabel di layar staf tidak boleh terpotong di kanan, karena batang gulir disembunyikan di seluruh aplikasi dan kolom yang terpotong tidak memberi tanda apa pun. Tulisan panjang seperti nama mapel dan nama guru boleh terlipat, dan halaman bertabel lebar boleh selebar 1280 piksel (keputusan pemilik produk 17 November 2026).
+Tabel di layar staf tidak boleh terpotong di kanan, karena batang gulir disembunyikan di seluruh aplikasi dan kolom yang terpotong tidak memberi tanda apa pun. Tulisan panjang seperti nama mapel dan nama guru boleh terlipat, dan semua halaman bertabel memenuhi lebar layar dengan ukuran yang sama, hanya dikurangi jarak tepi halaman (keputusan pemilik produk 17 November 2026).
 
 Pengaturan duduk di paling bawah kelompok data induk, karena biasanya hanya dibuka sekali di awal tahun atau saat sekolah mulai berlangganan. Kalau menunya terpotong di layar laptop, butir inilah yang tertutup, bukan butir yang dipakai tiap minggu.
 

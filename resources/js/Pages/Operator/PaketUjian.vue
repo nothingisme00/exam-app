@@ -14,7 +14,7 @@ defineProps({
     <Utama
         judul="Paket ujian"
         :keterangan="tahunAjaran ? tahunAjaran.nama + ' semester ' + tahunAjaran.semester : ''"
-        lebar="max-w-7xl"
+        lebar="max-w-none"
     >
         <section>
             <h2 class="judul-kelompok">

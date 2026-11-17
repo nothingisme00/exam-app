@@ -5709,8 +5709,14 @@ Hal yang gampang rusak:
 1. **`TabelPaket.vue` tanpa `min-w-4xl`,** dan yang boleh terlipat Nama paket,
    Mapel, Guru, Jenis. No, Status, Soal, Peserta, dan tombol tetap
    `whitespace-nowrap`. Jangan menambah nowrap ke kolom berisi nama.
-2. **Paket ujian dan Guru operator `max-w-7xl`.** Beranda operator tetap
-   `max-w-5xl`, tabelnya muat karena kolomnya sudah terlipat.
+2. **Semua halaman bertabel `lebar="max-w-none"`,** jadi memenuhi layar dan
+   sama lebar, permintaan pemilik produk sore hari yang sama sesudah melihat
+   Paket ujian selebar 1280 piksel dengan sisa kosong di layar 1920. Yaitu
+   Paket ujian, Beranda operator, Setoran soal, Guru, Wali kelas, tiga layar
+   impor, Rekap nilai, dan Buku nilai guru. Buku nilai hanya di tab
+   Ringkasan, tab Isi nilai tetap `max-w-3xl` karena isinya kolom isian per
+   siswa. Halaman bertabel baru wajib ikut. Diukur di 1920: isi semua
+   halaman itu 1632 piksel dengan bilah terbuka.
 3. **Tabel baru diukur sebelum dianggap selesai,** lewat
    `[...document.querySelectorAll('.wadah-tabel')].map(w => w.scrollWidth - w.clientWidth)`
    di 1366 dengan bilah terbuka dan di 1920, dengan isi terpanjang yang

@@ -174,7 +174,7 @@ async function hapus() {
 </script>
 
 <template>
-    <Utama judul="Setoran soal" lebar="max-w-5xl">
+    <Utama judul="Setoran soal" lebar="max-w-none">
         <Kosong v-if="! tahunAjaran" judul="Atur tahun ajaran dulu" ikon="tahun">
             <template #aksi>
                 <Link href="/operator/pengaturan" class="tombol tombol-sekunder">Tahun ajaran</Link>

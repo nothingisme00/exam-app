@@ -45,7 +45,7 @@ const keteranganTenggat = computed(() => {
 </script>
 
 <template>
-    <Utama judul="Beranda operator" lebar="max-w-5xl">
+    <Utama judul="Beranda operator" lebar="max-w-none">
         <template #status>
             <Link
                 v-if="periode"

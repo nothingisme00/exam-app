@@ -83,7 +83,7 @@ function simpanKunci(satu) {
     <Utama
         :judul="paket.nama"
         :keterangan="paket.mapel + ' · ' + sebutUjian(paket.jenis_ujian)"
-        lebar="max-w-5xl"
+        lebar="max-w-none"
     >
         <template #aksi>
             <Link href="/guru/hasil" class="tombol tombol-sekunder tombol-kecil">Kembali ke hasil</Link>

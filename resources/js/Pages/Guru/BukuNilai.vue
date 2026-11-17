@@ -320,7 +320,7 @@ function fokusPertama() {
 <template>
     <!-- Kelas ikut di judul, karena keterangan disembunyikan di HP dan guru
          yang memegang beberapa kelas harus tahu buku mana yang terbuka. -->
-    <Utama :judul="buku.mapel + ' ' + buku.kelas" :keterangan="pemegang ? '' : (buku.guru ?? 'Belum dipegang guru')" lebar="max-w-3xl">
+    <Utama :judul="buku.mapel + ' ' + buku.kelas" :keterangan="pemegang ? '' : (buku.guru ?? 'Belum dipegang guru')" :lebar="tabTampil === 'ringkasan' ? 'max-w-none' : 'max-w-3xl'">
         <template #status>
             <span v-if="buku.akhir" class="pil">Terkirim</span>
             <span v-else-if="keadaan === 'menyimpan'" class="pil">Menyimpan</span>

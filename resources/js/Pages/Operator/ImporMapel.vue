@@ -43,7 +43,7 @@ function simpan() {
 </script>
 
 <template>
-    <Utama judul="Impor mata pelajaran" lebar="max-w-4xl">
+    <Utama judul="Impor mata pelajaran" lebar="max-w-none">
         <template #aksi>
             <Link href="/operator/mapel" class="tombol tombol-sekunder tombol-kecil">Kembali</Link>
         </template>

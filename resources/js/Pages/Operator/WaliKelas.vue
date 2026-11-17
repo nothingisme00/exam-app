@@ -28,7 +28,7 @@ function simpan() {
 </script>
 
 <template>
-    <Utama judul="Wali kelas" lebar="max-w-3xl">
+    <Utama judul="Wali kelas" lebar="max-w-none">
         <template #aksi>
             <Link href="/operator/staf" class="tombol tombol-sekunder tombol-kecil">Kembali ke guru</Link>
         </template>
