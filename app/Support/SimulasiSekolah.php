@@ -6,8 +6,8 @@ use App\Enums\Peran;
 use App\Models\Kelas;
 use App\Models\Mapel;
 use App\Models\PaketUjian;
-use App\Models\PeriodeSetoran;
 use App\Models\Pengguna;
+use App\Models\PeriodeSetoran;
 use App\Models\Sekolah;
 use App\Models\SesiUjian;
 use App\Models\TahunAjaran;
@@ -169,7 +169,7 @@ class SimulasiSekolah
 
             // Link pengawas langsung siap, karena sekolah latihan tidak punya
             // operator yang bisa menekan Buat link.
-            $sesi->forceFill(['kunci_pengawas' => Str::random(32)])->save();
+            $sesi->forceFill(['kunci_pengawas' => LinkPengawas::kunciRuang()])->save();
 
             foreach ($kelas->siswa()->pluck('pengguna.id') as $siswaId) {
                 $sesi->peserta()->create([
@@ -198,7 +198,7 @@ class SimulasiSekolah
             ] : null,
             'jumlah_siswa' => $latihan->pengguna()->where('peran', Peran::Siswa)->count(),
             'sesi' => $sesi ? [
-                'link' => $sesi->kunci_pengawas ? url('/pengawas/masuk/'.$sesi->kunci_pengawas) : null,
+                'link' => $sesi->kunci_pengawas ? url(LinkPengawas::ruang($sesi->kunci_pengawas)) : null,
                 'hari' => $sesi->jadwal_mulai->translatedFormat('l, j F Y'),
                 'jam' => $sesi->jadwal_mulai->format('H.i').' sampai '.$sesi->jadwal_selesai->format('H.i'),
                 'keadaan' => match (true) {

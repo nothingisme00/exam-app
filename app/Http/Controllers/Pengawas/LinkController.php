@@ -6,6 +6,7 @@ use App\Enums\Peran;
 use App\Http\Controllers\Controller;
 use App\Models\Pengguna;
 use App\Models\SesiUjian;
+use App\Support\LinkPengawas;
 use App\Support\WewenangPengawas;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -95,7 +96,7 @@ class LinkController extends Controller
 
         // Halangan ditampilkan ulang oleh halaman link itu sendiri.
         if ($sesi === null) {
-            return redirect('/pengawas/masuk/'.$kunci);
+            return redirect(LinkPengawas::ruang($kunci));
         }
 
         return $this->masukkan($request, $sesi, $perangkat);
@@ -142,7 +143,7 @@ class LinkController extends Controller
     {
         return Inertia::render('Pengawas/Masuk', [
             'keadaan' => $keadaan,
-            'alamat' => '/pengawas/masuk/'.$kunci,
+            'alamat' => LinkPengawas::ruang($kunci),
             'sesi' => $sesi === null ? null : [
                 'nama' => $sesi->nama,
                 'ruangan' => $sesi->ruangan,

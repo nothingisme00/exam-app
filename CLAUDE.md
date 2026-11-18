@@ -5958,3 +5958,47 @@ lewat `/latihan-1` dengan token sampai soal pertama, guru melihat kedua
 paketnya, lalu Hapus simulasi bersih termasuk akun pengawas dari link. Koreksi
 esai dan Ulangi belum diklik lewat browser, hanya lewat tes. Tesnya di
 `tests/Feature/Operator/SimulasiTest.php`.
+
+## Perubahan 18 November 2026: alamat sekolah di server dan link pengawas pendek
+
+Pemilik produk membuka `/latihan-1` di server `ujian.asessmendigitalsekolah.web.id`
+dan gagal. Ternyata **semua alamat sekolah `/{kode}` di server membalas 500**,
+termasuk `/gim`, sejak commit pertama. Di laptop tidak pernah kelihatan.
+Penyebabnya `php artisan optimize` di `deploy/pasang.sh`, yang menyimpan daftar
+alamat dalam cache. Sesudah itu `routes/web.php` tidak dijalankan lagi, jadi
+`Route::bind('sekolahMasuk')` yang ditulis di sana tidak terpasang, dan Laravel
+mencari sekolah lewat nomor id berisi `gim` sampai PostgreSQL menolak.
+
+**`Route::bind` wajib di `AppServiceProvider::boot`, bukan `routes/web.php`.**
+Kedua pengikat (`sekolahMasuk` dan `sekolah` milik superadmin) sudah dipindah.
+`AlamatTersimpanTest` menjalankan `route:cache`, memuat ulang aplikasi, lalu
+meminta kode yang tidak ada dan wajib 404. Tes itu merah di kode lama dengan
+galat yang sama dengan server. Tes itu sengaja tanpa `RefreshDatabase` dan
+selalu `route:clear` di akhir. Jangan menjalankan `php artisan optimize` di
+laptop selagi `php artisan test` jalan, karena cache konfigurasi membuat tes
+mengabaikan `phpunit.xml`.
+
+**Link pengawas pendek seperti bit.ly,** permintaan pemilik produk di hari yang
+sama: `/p/k7m2pq` untuk satu ruang dan `/j/h4tw8r` untuk link bersama. Dipilih
+keduanya dan enam huruf (delapan huruf ditawarkan dan tidak dipilih). Satu
+pintunya `App\Support\LinkPengawas`: `kunciRuang`, `kunciBersama`, `ruang`, dan
+`bersama`. Migrasinya `2026_11_18_000200_pendekkan_kunci_pengawas`. Hal yang
+gampang rusak:
+
+1. **Kolom `kunci_pengawas` wajib `varchar`, bukan `char(32)`,** karena char
+   mengisi kunci enam huruf dengan spasi dan linknya rusak.
+2. **Alamat lama `pengawas/masuk/{kunci}` dan `pengawas/jaga/{kunci}` tetap
+   ada,** supaya link yang sudah terkirim lewat WA tetap jalan. Halamannya
+   mengirim formulir ke alamat pendek.
+3. **Membuka link dibatasi `throttle:60,1,link-pengawas` per IP,** di alamat
+   lama dan baru. Enam huruf dari 31 huruf tanpa yang mirip hanya sekitar 887
+   juta kemungkinan, dan batas inilah yang membuatnya tidak bisa ditebak. Jangan
+   dibuang. Satu sekolah keluar lewat satu IP, jadi jangan diturunkan jauh di
+   bawah 60.
+4. **Jangan menulis `/pengawas/masuk/` atau `/pengawas/jaga/` sendiri,** pakai
+   `LinkPengawas::ruang` dan `bersama`.
+5. Kode sekolah minimal dua huruf, jadi `/p` dan `/j` tidak bertabrakan dengan
+   alamat masuk sekolah.
+
+Tesnya di `tests/Feature/AlamatTersimpanTest.php`, `LinkPengawasTest`, dan
+`JagaTest`.

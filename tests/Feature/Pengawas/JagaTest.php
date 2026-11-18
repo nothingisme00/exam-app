@@ -50,10 +50,10 @@ class JagaTest extends TestCase
         $this->actingAs($this->operator)->post('/pengawas/link-bersama')->assertSessionHas('berhasil');
 
         $kunci = $this->guru->sekolah->fresh()->kunci_pengawas;
-        $this->assertSame(32, strlen($kunci));
+        $this->assertMatchesRegularExpression('/^[a-z2-9]{6}$/', $kunci);
 
         $this->get('/pengawas')->assertInertia(
-            fn (AssertableInertia $halaman) => $halaman->where('linkBersama', url('/pengawas/jaga/'.$kunci))
+            fn (AssertableInertia $halaman) => $halaman->where('linkBersama', url('/j/'.$kunci))
         );
     }
 
@@ -294,7 +294,7 @@ class JagaTest extends TestCase
 
     private function alamat(): string
     {
-        return '/pengawas/jaga/'.$this->kunci;
+        return '/j/'.$this->kunci;
     }
 
     private function pilih(SesiUjian $sesi, string $nama): TestResponse

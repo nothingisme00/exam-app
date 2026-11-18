@@ -77,14 +77,23 @@ Route::middleware(['auth', 'peran:siswa'])->prefix('siswa')->group(function () {
 
 // Link pengawas dibuka orang yang belum masuk, jadi di luar kelompok auth.
 // Jam tugas, HP pertama, dan link yang sudah diganti diperiksa di dalamnya.
-Route::get('pengawas/masuk/{kunci}', [PengawasLinkController::class, 'buka']);
-Route::post('pengawas/masuk/{kunci}', [PengawasLinkController::class, 'klaim'])->middleware('throttle:10,1');
+//
+// Sejak 18 November 2026 linknya pendek, /p/k7m2pq untuk satu ruang dan
+// /j/h4tw8r untuk link bersama, lewat LinkPengawas. Alamat panjang lama tetap
+// ada supaya link yang sudah terkirim lewat WA tetap jalan. Kuncinya cuma enam
+// huruf, jadi membuka link juga dibatasi per IP supaya tidak bisa ditebak.
+foreach (['p', 'pengawas/masuk'] as $awal) {
+    Route::get($awal.'/{kunci}', [PengawasLinkController::class, 'buka'])->middleware('throttle:60,1,link-pengawas');
+    Route::post($awal.'/{kunci}', [PengawasLinkController::class, 'klaim'])->middleware('throttle:10,1');
+}
 
 // Link pengawas bersama: satu link untuk semua pengawas sekolah itu, yang
 // membukanya mengetik nama lalu memilih ruangnya sendiri.
-Route::get('pengawas/jaga/{kunci}', [PengawasJagaController::class, 'buka']);
-Route::post('pengawas/jaga/{kunci}', [PengawasJagaController::class, 'pilih'])->middleware('throttle:10,1');
-Route::post('pengawas/jaga/{kunci}/lepas', [PengawasJagaController::class, 'lepas'])->middleware('throttle:10,1');
+foreach (['j', 'pengawas/jaga'] as $awal) {
+    Route::get($awal.'/{kunci}', [PengawasJagaController::class, 'buka'])->middleware('throttle:60,1,link-pengawas');
+    Route::post($awal.'/{kunci}', [PengawasJagaController::class, 'pilih'])->middleware('throttle:10,1');
+    Route::post($awal.'/{kunci}/lepas', [PengawasJagaController::class, 'lepas'])->middleware('throttle:10,1');
+}
 
 // Pengawas adalah guru, operator, atau akun pengawas dari link. Kelompok ini
 // terbuka untuk semua yang sudah masuk dan penyaringnya ada di
@@ -105,11 +114,6 @@ Route::middleware('auth')->prefix('pengawas')->group(function () {
     Route::get('sesi/{sesi}/daftar-hadir', [PengawasSesiController::class, 'daftarHadir']);
     Route::post('sesi/{sesi}/notifikasi', [PengawasSesiController::class, 'notifikasi']);
 });
-
-// {sekolah} hanya dipakai alamat superadmin. Sekolah latihan buatan operator
-// bukan pelanggan, jadi superadmin tidak bisa membuka atau menambah operator
-// ke sana.
-Route::bind('sekolah', fn (string $id) => Sekolah::sungguhan()->findOrFail($id));
 
 // Superadmin adalah pemilik sistem, bukan warga sekolah manapun. Dia tidak
 // punya satupun alamat yang menyentuh soal, jawaban, atau nilai.
@@ -356,11 +360,8 @@ Route::get('up', fn () => response('OK', 200, ['Content-Type' => 'text/plain']))
 // Alamat masuk tiap sekolah, misalnya namadomain.id/gim. Wajib tetap paling
 // akhir, supaya alamat aplikasi seperti /masuk dan /siswa selalu menang.
 // Kode sekolah juga ditolak superadmin kalau sama dengan awal alamat yang
-// sudah ada. Huruf besar diterima karena siswa mengetiknya dari kartu.
-Route::bind('sekolahMasuk', fn (string $kode) => Sekolah::where('aktif', true)
-    ->where('kode', strtolower($kode))
-    ->firstOrFail());
-
+// sudah ada. Pengikat {sekolahMasuk} ada di AppServiceProvider, karena di sini
+// tidak terpasang selama daftar alamat di-cache.
 Route::get('{sekolahMasuk}', [LoginController::class, 'create'])
     ->middleware('guest')
     ->where('sekolahMasuk', '[A-Za-z0-9-]{2,30}');

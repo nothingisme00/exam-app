@@ -4,21 +4,21 @@ namespace App\Http\Controllers\Pengawas;
 
 use App\Enums\Peran;
 use App\Http\Controllers\Controller;
-use Closure;
 use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
 use App\Support\BukaRuang;
 use App\Support\KeadaanPeserta;
+use App\Support\LinkPengawas;
 use App\Support\NomorSesi;
 use App\Support\NotifikasiPengawas;
 use App\Support\TampilanSekolah;
 use App\Support\TutupSesi;
 use App\Support\WewenangPengawas;
+use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
-use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -88,7 +88,7 @@ class SesiController extends Controller
                     ? JagaController::jamBuka($satu)
                     : null,
             ]),
-            'linkBersama' => $kunciBersama === null ? null : url('/pengawas/jaga/'.$kunciBersama),
+            'linkBersama' => $kunciBersama === null ? null : url(LinkPengawas::bersama($kunciBersama)),
             'bisaBuatLink' => $operator,
             'bisaCari' => $operator,
             'hariIni' => today()->translatedFormat('l, j F Y'),
@@ -252,7 +252,7 @@ class SesiController extends Controller
         $mengganti = $sesi->kunci_pengawas !== null;
 
         $sesi->forceFill([
-            'kunci_pengawas' => Str::random(32),
+            'kunci_pengawas' => LinkPengawas::kunciRuang(),
             'perangkat_pengawas' => null,
             'pengawas_id' => null,
         ])->save();
@@ -275,7 +275,7 @@ class SesiController extends Controller
 
         $mengganti = $orang->sekolah->kunci_pengawas !== null;
 
-        $orang->sekolah->forceFill(['kunci_pengawas' => Str::random(32)])->save();
+        $orang->sekolah->forceFill(['kunci_pengawas' => LinkPengawas::kunciBersama()])->save();
 
         return back()->with('berhasil', $mengganti
             ? 'Link baru siap disalin. Link lama sudah tidak berlaku.'
@@ -358,8 +358,8 @@ class SesiController extends Controller
             $bersama = $orang->sekolah->kunci_pengawas;
 
             return redirect(match (true) {
-                $sesi->kunci_pengawas !== null => '/pengawas/masuk/'.$sesi->kunci_pengawas,
-                $bersama !== null => '/pengawas/jaga/'.$bersama,
+                $sesi->kunci_pengawas !== null => LinkPengawas::ruang($sesi->kunci_pengawas),
+                $bersama !== null => LinkPengawas::bersama($bersama),
                 default => '/pengawas',
             });
         }

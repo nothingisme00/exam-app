@@ -10,6 +10,7 @@ use App\Models\Pengguna;
 use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
 use App\Models\TahunAjaran;
+use App\Support\LinkPengawas;
 use App\Support\NomorSesi;
 use App\Support\SasaranMapel;
 use App\Support\TampilanSekolah;
@@ -334,7 +335,7 @@ class SesiUjianController extends Controller
             // Tombol Hapus jadwal tidak disembunyikan, alasannya ditulis.
             'belumBisaHapus' => $this->alasanTidakBisaDihapus($sesi),
             'linkPengawas' => [
-                'alamat' => $sesi->kunci_pengawas ? url('/pengawas/masuk/'.$sesi->kunci_pengawas) : null,
+                'alamat' => $sesi->kunci_pengawas ? url(LinkPengawas::ruang($sesi->kunci_pengawas)) : null,
                 'pemegang' => $sesi->pengawas?->nama,
                 'bisa_dibuka' => $sesi->jadwal_mulai->copy()
                     ->subMinutes(WewenangPengawas::JEDA_SEBELUM_MULAI_MENIT)

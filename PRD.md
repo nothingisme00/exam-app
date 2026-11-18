@@ -60,6 +60,8 @@ tinggal dua tingkat, yaitu pengawas dan operator.
 
 Pengawas adalah penugasan pada satu sesi ujian, dan pengawasnya bisa guru sekolah itu maupun orang luar seperti staf TU atau pengawas silang dari sekolah lain. Keputusan pemilik produk 29 September 2026: operator membuat satu link per ruang lalu mengirimnya sendiri, misalnya lewat WhatsApp. Pengawas membuka link itu dan mengetik namanya, lalu dibuatkan akun peran pengawas yang hanya memegang ruang itu. Nama itu yang tercatat di setiap tindakannya. Akun ini tidak punya kata sandi yang bisa diketik, jadi hanya bisa masuk lewat link.
 
+Sejak 18 November 2026 linknya pendek seperti bit.ly, keputusan pemilik produk: `namadomain/p/k7m2pq` untuk satu ruang dan `namadomain/j/h4tw8r` untuk link bersama, enam huruf dan angka. Supaya enam huruf tidak bisa ditebak, membuka link dibatasi 60 kali semenit per jaringan, selain hanya berlaku di jam tugas dan terkunci di HP pertama. Link panjang yang sudah terkirim sebelumnya tetap jalan.
+
 Link berfungsi seperti kunci, karena pemegangnya bisa melihat token dan menandai hadir. Karena itu link hanya berlaku mulai 30 menit sebelum sesi sampai sesi selesai, atau sampai siswa terakhir di ruang itu selesai kalau ada yang waktunya melewati jam sesi, terkunci di HP pertama yang membukanya, dan langsung mati begitu operator menggantinya. Operator yang membuka link sendiri tidak ikut mengunci link itu.
 
 ---

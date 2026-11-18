@@ -36,7 +36,7 @@ class LinkPengawasTest extends TestCase
             ->post('/pengawas/sesi/'.$this->sesi->id.'/link')
             ->assertSessionHas('berhasil');
 
-        $this->assertSame(32, strlen($this->sesi->fresh()->kunci_pengawas));
+        $this->assertMatchesRegularExpression('/^[a-z2-9]{6}$/', $this->sesi->fresh()->kunci_pengawas);
 
         $this->actingAs($this->guru)->post('/pengawas/sesi/'.$this->sesi->id.'/link')->assertForbidden();
     }
@@ -48,6 +48,39 @@ class LinkPengawasTest extends TestCase
                 ->component('Pengawas/Masuk')
                 ->where('keadaan', 'isi_nama')
                 ->where('sesi.ruangan', 'Ruang 3')
+        );
+    }
+
+    // Link panjang yang sudah terkirim lewat WA sebelum 18 November 2026.
+    public function test_alamat_link_lama_tetap_jalan(): void
+    {
+        $kunci = $this->pasangLink();
+
+        $this->get('/pengawas/masuk/'.$kunci)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->component('Pengawas/Masuk')
+                ->where('keadaan', 'isi_nama')
+                ->where('alamat', '/p/'.$kunci)
+        );
+    }
+
+    // Kuncinya cuma enam huruf, jadi tebakan dibatasi per IP.
+    public function test_membuka_link_dibatasi_supaya_tidak_bisa_ditebak(): void
+    {
+        for ($i = 0; $i < 60; $i++) {
+            $this->get('/p/tebak'.$i)->assertOk();
+        }
+
+        $this->get('/p/tebakx')->assertTooManyRequests();
+    }
+
+    public function test_link_baru_dari_operator_terbuka_lewat_alamat_pendek(): void
+    {
+        $this->actingAs($this->operator)->post('/pengawas/sesi/'.$this->sesi->id.'/link');
+        auth()->logout();
+
+        $this->get('/p/'.$this->sesi->fresh()->kunci_pengawas)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('keadaan', 'isi_nama')
         );
     }
 
@@ -338,7 +371,7 @@ class LinkPengawasTest extends TestCase
 
     private function alamat(string $kunci): string
     {
-        return '/pengawas/masuk/'.$kunci;
+        return '/p/'.$kunci;
     }
 
     private function klaim(string $kunci, string $nama): TestResponse

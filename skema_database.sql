@@ -5,6 +5,11 @@
 -- migrasi Laravel.
 --
 -- Perubahan setelah versi 1:
+-- 18 November 2026, link pengawas pendek.
+-- kunci_pengawas di sesi_ujian dan sekolah jadi varchar(32), karena char(32)
+-- mengisi kunci enam huruf dengan spasi. Indeks unik sesi_kunci_pengawas
+-- ditambah. Definisinya di migrasi 2026_11_18_000200.
+--
 -- 18 November 2026, simulasi gladi bersih.
 -- sekolah.latihan_untuk_id ditambah. Sekolah latihan buatan operator ditandai
 -- lewat kolom ini supaya tidak ikut terhitung sekolah aktif di layar masuk
@@ -109,7 +114,7 @@ CREATE TABLE sekolah (
     kode        varchar(30) UNIQUE,
     -- Rahasia di dalam link pengawas bersama, tempat pengawas mengetik nama
     -- lalu memilih ruangnya sendiri. Diganti operator kalau bocor.
-    kunci_pengawas char(32) UNIQUE,
+    kunci_pengawas varchar(32) UNIQUE,
     -- Logo, warna, nama aplikasi, sebutan UTS dan UAS, dan lima pesan, diatur
     -- operator. Kunci yang tidak ada berarti bawaan di TampilanSekolah::BAWAAN,
     -- jadi tempat baru tidak butuh migrasi. Keputusan pemilik produk 30
@@ -358,7 +363,7 @@ CREATE TABLE sesi_ujian (
     jadwal_selesai    timestamptz NOT NULL,
     token             char(6),
     token_dibuka_pada timestamptz,
-    kunci_pengawas    char(32),   -- rahasia di dalam link pengawas. Diganti operator kalau bocor
+    kunci_pengawas    varchar(32), -- rahasia di dalam link pengawas, enam huruf sejak 18 November 2026. Diganti operator kalau bocor
     perangkat_pengawas char(64),  -- sidik SHA-256 kuki HP pertama yang membuka link
     status            status_sesi NOT NULL DEFAULT 'terjadwal',
     created_at        timestamptz NOT NULL DEFAULT now(),
@@ -368,6 +373,10 @@ CREATE TABLE sesi_ujian (
 );
 
 CREATE INDEX sesi_jadwal ON sesi_ujian (jadwal_mulai);
+
+-- Kunci link pengawas enam huruf tidak boleh kembar antarruang.
+CREATE UNIQUE INDEX sesi_kunci_pengawas ON sesi_ujian (kunci_pengawas)
+    WHERE kunci_pengawas IS NOT NULL;
 
 -- Tabel paling sering disentuh selama ujian berlangsung.
 CREATE TABLE peserta_ujian (

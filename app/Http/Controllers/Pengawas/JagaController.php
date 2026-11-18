@@ -8,12 +8,12 @@ use App\Models\Pengguna;
 use App\Models\PesertaUjian;
 use App\Models\Sekolah;
 use App\Models\SesiUjian;
+use App\Support\LinkPengawas;
 use App\Support\NomorSesi;
 use App\Support\WewenangPengawas;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -76,7 +76,7 @@ class JagaController extends Controller
 
     public function pilih(Request $request, string $kunci): RedirectResponse
     {
-        $alamat = '/pengawas/jaga/'.$kunci;
+        $alamat = LinkPengawas::bersama($kunci);
         $sekolah = $this->sekolah($kunci);
 
         // Link yang mati ditampilkan oleh halamannya sendiri.
@@ -161,7 +161,7 @@ class JagaController extends Controller
     // ujian, jadi itu urusan operator lewat Ganti link.
     public function lepas(Request $request, string $kunci): RedirectResponse
     {
-        $alamat = '/pengawas/jaga/'.$kunci;
+        $alamat = LinkPengawas::bersama($kunci);
         $sekolah = $this->sekolah($kunci);
         $saya = $sekolah === null ? null : $this->akunPerangkat($request, $sekolah);
 
@@ -251,7 +251,7 @@ class JagaController extends Controller
     {
         return Inertia::render('Pengawas/Jaga', [
             'keadaan' => $keadaan,
-            'alamat' => '/pengawas/jaga/'.$kunci,
+            'alamat' => LinkPengawas::bersama($kunci),
             'nama' => $nama,
             'ruang' => $ruang,
             'hariIni' => today()->translatedFormat('l, j F Y'),
