@@ -174,6 +174,8 @@ class TampilanTest extends TestCase
             'nama_aplikasi' => 'CBT SMK Uji',
             'sebutan_uts' => 'PTS',
             'sebutan_uas' => 'PAS',
+            'nama_lengkap_uas' => 'Penilaian Akhir Semester',
+            'sebutan_nomor_kepala' => 'NIY',
             'tata_tertib' => 'HP dalam mode senyap.',
             'pesan_guru' => 'Soal PAS dikumpulkan paling lambat 5 Desember.',
         ])->assertRedirect()->assertSessionHasNoErrors();
@@ -184,6 +186,9 @@ class TampilanTest extends TestCase
         $this->assertSame('CBT SMK Uji', $isi['nama_aplikasi']);
         $this->assertSame('PTS', $isi['sebutan_uts']);
         $this->assertSame('PAS', $isi['sebutan_uas']);
+        $this->assertSame('Penilaian Akhir Semester', $isi['nama_lengkap_uas']);
+        $this->assertSame('Ujian Tengah Semester', $isi['nama_lengkap_uts']);
+        $this->assertSame('NIY', $isi['sebutan_nomor_kepala']);
         $this->assertSame('HP dalam mode senyap.', $isi['tata_tertib']);
         $this->assertSame('Soal PAS dikumpulkan paling lambat 5 Desember.', $isi['pesan_guru']);
     }
@@ -203,6 +208,17 @@ class TampilanTest extends TestCase
 
         $this->assertSame('UAS', $isi['sebutan_uas']);
         $this->assertSame('', $isi['tata_tertib']);
+    }
+
+    public function test_nama_lengkap_ujian_dan_sebutan_nomor_kepala_dibatasi(): void
+    {
+        $operator = $this->buatAkun(Peran::Operator, 'operator');
+
+        $this->actingAs($operator)->put('/operator/tampilan', [
+            'warna' => 'biru',
+            'nama_lengkap_uts' => str_repeat('a', 41),
+            'sebutan_nomor_kepala' => 'KTP',
+        ])->assertSessionHasErrors(['nama_lengkap_uts', 'sebutan_nomor_kepala']);
     }
 
     // Hijau di layar siswa berarti tersimpan, jadi tidak pernah ditawarkan.

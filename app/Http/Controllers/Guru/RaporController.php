@@ -197,6 +197,7 @@ class RaporController extends Controller
             'logo' => TampilanSekolah::merek($sekolah)['logo'],
             'kepala' => $tampilan['kepala_sekolah'],
             'nipKepala' => $tampilan['nip_kepala_sekolah'],
+            'sebutanNomorKepala' => $tampilan['sebutan_nomor_kepala'],
             'tempatTanggal' => trim(($tampilan['kota'] ? $tampilan['kota'].', ' : '').($tanggal?->translatedFormat('j F Y') ?? '')),
             'kelas' => $kelas,
             'fase' => $kelas->tingkat <= 9 ? 'D' : ($kelas->tingkat === 10 ? 'E' : 'F'),

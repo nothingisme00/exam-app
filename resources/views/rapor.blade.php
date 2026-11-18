@@ -235,7 +235,7 @@
                 <p>Kepala sekolah</p>
                 <div class="ruang"></div>
                 <p>({{ $kepala ?: '.................................' }})</p>
-                @if ($nipKepala)<p>NIP {{ $nipKepala }}</p>@endif
+                @if ($nipKepala)<p>{{ $sebutanNomorKepala }} {{ $nipKepala }}</p>@endif
             </div>
         </div>
     @endforeach

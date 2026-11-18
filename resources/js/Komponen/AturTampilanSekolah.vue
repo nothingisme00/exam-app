@@ -14,6 +14,7 @@ const props = defineProps({
     pilihanWarna: { type: Object, required: true },
     alamatMasuk: { type: String, required: true },
     logoKedua: { type: String, default: null },
+    pilihanNomorKepala: { type: Array, required: true },
 })
 
 const halaman = usePage()
@@ -37,6 +38,9 @@ const isian = useForm({
     nama_aplikasi: milikSekolah('nama_aplikasi'),
     sebutan_uts: milikSekolah('sebutan_uts'),
     sebutan_uas: milikSekolah('sebutan_uas'),
+    nama_lengkap_uts: milikSekolah('nama_lengkap_uts'),
+    nama_lengkap_uas: milikSekolah('nama_lengkap_uas'),
+    sebutan_nomor_kepala: props.nilai.sebutan_nomor_kepala,
     pesan_masuk: milikSekolah('pesan_masuk'),
     tata_tertib: milikSekolah('tata_tertib'),
     pesan_selesai: milikSekolah('pesan_selesai'),
@@ -164,7 +168,16 @@ async function hapusLogo(butir) {
                 <!-- Tanda tangan rapor wali kelas, PRD bagian 7.11. -->
                 <div class="grid gap-4 sm:grid-cols-2">
                     <Isian v-model="isian.kepala_sekolah" label="Kepala sekolah" placeholder="Nama lengkap dan gelar" :kesalahan="isian.errors.kepala_sekolah" />
-                    <Isian v-model="isian.nip_kepala_sekolah" label="NIP kepala sekolah" placeholder="Tidak wajib" :kesalahan="isian.errors.nip_kepala_sekolah" />
+                    <!-- Kepala sekolah swasta sering tidak punya NIP, jadi
+                         sebutan nomornya dipilih. Tercetak di kartu dan rapor. -->
+                    <Isian v-slot="{ id }" label="Nomor induk kepala sekolah" :kesalahan="isian.errors.nip_kepala_sekolah || isian.errors.sebutan_nomor_kepala">
+                        <div class="mt-2 flex gap-2">
+                            <select v-model="isian.sebutan_nomor_kepala" class="isian w-28 shrink-0" aria-label="Jenis nomor induk">
+                                <option v-for="sebutan in pilihanNomorKepala" :key="sebutan" :value="sebutan">{{ sebutan }}</option>
+                            </select>
+                            <input :id="id" v-model="isian.nip_kepala_sekolah" type="text" maxlength="30" class="isian min-w-0 flex-1" placeholder="Tidak wajib">
+                        </div>
+                    </Isian>
                     <Isian v-model="isian.kota" label="Kota" placeholder="Bekasi" :kesalahan="isian.errors.kota" />
                 </div>
             </section>
@@ -213,8 +226,17 @@ async function hapusLogo(butir) {
                         <input :id="id" v-model="isian.sebutan_uts" type="text" maxlength="30" class="isian mt-2" :placeholder="bawaan.sebutan_uts">
                     </Isian>
 
+                    <!-- Nama lengkap tercetak di judul kartu ujian. -->
+                    <Isian v-slot="{ id }" label="Nama lengkap UTS" :kesalahan="isian.errors.nama_lengkap_uts">
+                        <input :id="id" v-model="isian.nama_lengkap_uts" type="text" maxlength="40" class="isian mt-2" :placeholder="bawaan.nama_lengkap_uts">
+                    </Isian>
+
                     <Isian v-slot="{ id }" label="Pengganti UAS" :kesalahan="isian.errors.sebutan_uas">
                         <input :id="id" v-model="isian.sebutan_uas" type="text" maxlength="30" class="isian mt-2" :placeholder="bawaan.sebutan_uas">
+                    </Isian>
+
+                    <Isian v-slot="{ id }" label="Nama lengkap UAS" :kesalahan="isian.errors.nama_lengkap_uas">
+                        <input :id="id" v-model="isian.nama_lengkap_uas" type="text" maxlength="40" class="isian mt-2" :placeholder="bawaan.nama_lengkap_uas">
                     </Isian>
                 </div>
             </section>

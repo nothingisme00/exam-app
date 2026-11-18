@@ -135,5 +135,8 @@ return [
         'dibayar_pada' => 'tanggal bayar',
         'sebutan_uts' => 'sebutan UTS',
         'sebutan_uas' => 'sebutan UAS',
+        'nama_lengkap_uts' => 'nama lengkap UTS',
+        'nama_lengkap_uas' => 'nama lengkap UAS',
+        'sebutan_nomor_kepala' => 'jenis nomor induk',
     ],
 ];

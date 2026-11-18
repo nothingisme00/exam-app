@@ -207,7 +207,10 @@ class RaporTest extends TestCase
     public function test_rapor_tercetak_lengkap(): void
     {
         $this->bukuTerkirim();
-        $this->guru->sekolah->update(['tampilan' => ['kepala_sekolah' => 'Drs. Ahmad Fauzi', 'kota' => 'Bekasi']]);
+        $this->guru->sekolah->update(['tampilan' => [
+            'kepala_sekolah' => 'Drs. Ahmad Fauzi', 'kota' => 'Bekasi',
+            'nip_kepala_sekolah' => '123', 'sebutan_nomor_kepala' => 'NUPTK',
+        ]]);
         $this->tahun->update(['tanggal_rapor_akhir' => '2026-12-19']);
 
         $this->actingAs($this->wali)->put($this->alamat('/siswa/'.$this->siswa->id), [
@@ -226,6 +229,7 @@ class RaporTest extends TestCase
             ->assertSee('Tingkatkan terus.')
             ->assertSee('3 hari')
             ->assertSee('Drs. Ahmad Fauzi')
+            ->assertSee('NUPTK 123')
             ->assertSee('Bekasi, 19 Desember 2026')
             ->assertSee('Rina Wati');
     }

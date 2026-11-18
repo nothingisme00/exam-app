@@ -40,6 +40,7 @@ class PengaturanController extends Controller
             'logoKedua' => TampilanSekolah::alamatBerkas($tampilan['logo_kedua']),
             'bawaan' => [...TampilanSekolah::BAWAAN, 'nama_aplikasi' => Pengaturan::ambil('nama_aplikasi')],
             'pilihanWarna' => TampilanSekolah::WARNA,
+            'pilihanNomorKepala' => TampilanSekolah::SEBUTAN_NOMOR_KEPALA,
             'alamatMasuk' => TampilanSekolah::alamatMasuk($sekolah),
             'langganan' => PerpanjangLangganan::ringkasan($sekolah),
             'surelOperator' => $request->user()->email,

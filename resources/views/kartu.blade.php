@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Kartu ujian {{ $kelas->nama }}</title>
+    <title>Kartu {{ $sebutanUjian }} {{ $kelas->nama }}</title>
     {{-- Halaman cetak berdiri sendiri tanpa Tailwind supaya hasil di kertas
          tidak berubah kalau kelas tampilan aplikasi berubah. --}}
     <style>
@@ -41,7 +41,14 @@
             font-size: 16px;
             font-weight: 600;
             cursor: pointer;
+            text-decoration: none;
         }
+
+        /* Pilihan ujian untuk judul kartu. Yang tidak terpilih berbingkai. */
+        .pilihan { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+        .label-pilihan { flex-basis: 100%; color: #475569; }
+        .pilihan .tombol { margin-top: 0; }
+        .pilihan .lain { background: #fff; color: #1d4ed8; box-shadow: inset 0 0 0 2px #1d4ed8; }
 
         /* Enam kartu per lembar A4, dua kolom tiga baris. */
         .lembar {
@@ -62,19 +69,21 @@
             flex-direction: column;
             border: 4px double #0f172a;
             background: #fff;
-            padding: 2.5mm 3.5mm;
+            padding: 2.5mm 3mm;
         }
 
         /* Logo sekolah di kiri, logo kedua di kanan. Sisi yang logonya
            kosong tetap diberi kotak selebar logo supaya judul di tengah. */
-        .kop { display: flex; align-items: center; gap: 2.5mm; padding-bottom: 1.5mm; border-bottom: 2px solid #0f172a; }
-        .kop img, .kop .pengimbang { flex: none; width: 13mm; height: 13mm; object-fit: contain; }
+        .kop { display: flex; align-items: center; gap: 2mm; padding-bottom: 1.5mm; border-bottom: 2px solid #0f172a; }
+        .kop img, .kop .pengimbang { flex: none; width: 12mm; height: 12mm; object-fit: contain; }
         .kop .teks { flex: 1; text-align: center; }
-        .kop .judul { font-size: 16px; font-weight: 700; letter-spacing: .03em; }
+        /* Dua baris, karena KARTU PESERTA UJIAN AKHIR SEMESTER tidak muat
+           sebaris di antara dua logo. */
+        .kop .judul { font-size: 14px; font-weight: 700; line-height: 1.15; text-transform: uppercase; }
         .kop .sekolah { font-size: 12.5px; font-weight: 700; text-transform: uppercase; }
         .kop .tahun { font-size: 12px; }
 
-        .data { width: 100%; margin: 1.5mm 0; border-collapse: collapse; font-size: 15px; }
+        .data { width: 100%; margin: 1mm 0; border-collapse: collapse; font-size: 15px; }
         .data td { padding: .2mm 0; vertical-align: baseline; }
         .data .label { width: 23mm; white-space: nowrap; }
         .data .titik { width: 3mm; }
@@ -95,7 +104,7 @@
         }
         .kaki .catatan { font-weight: 700; line-height: 1.35; }
         .ttd { text-align: center; }
-        .ttd .ruang { height: 9mm; }
+        .ttd .ruang { height: 8mm; }
         .ttd .nama-kepala { font-weight: 700; text-decoration: underline; }
 
         @media screen and (max-width: 600px) {
@@ -108,21 +117,28 @@
             .lembar { max-width: none; gap: 4mm; }
         }
 
-        /* Ditakar lewat PDF Chrome: kartu terpanjang (nama siswa dan nama
-           kepala sekolah dua baris, nama sekolah dua baris) 87 mm dari ruang
-           sekitar 91 mm per baris. Kalau huruf atau baris ditambah, takar
-           ulang supaya tetap enam kartu per lembar. */
+        /* Ditakar lewat PDF Chrome: kartu terpanjang (judul PENILAIAN AKHIR
+           SEMESTER, nama siswa, nama sekolah, dan nama kepala sekolah sama
+           sama dua baris, dua logo) 89,4 mm dari ruang sekitar 91 mm per
+           baris. Kalau huruf atau baris ditambah, takar ulang supaya tetap
+           enam kartu per lembar. */
         @page { size: A4 portrait; margin: 8mm; }
     </style>
 </head>
 <body>
     <div class="atas">
-        <h1>Kartu ujian {{ $kelas->nama }}</h1>
+        <h1>Kartu {{ $sebutanUjian }} {{ $kelas->nama }}</h1>
         <p>{{ $siswa->count() }} kartu. Gunting per kotak, lalu bagikan ke siswa.</p>
         <p>Token ruangan tidak tercetak di kartu. Pengawas menuliskannya di papan tulis saat sesi dimulai.</p>
         @unless ($kepala)
             <p class="ingat">Nama kepala sekolah belum diisi di Pengaturan, jadi tempat namanya dikosongkan.</p>
         @endunless
+        <div class="pilihan">
+            <span class="label-pilihan">Judul kartu</span>
+            @foreach ($pilihan as $jenis => $satu)
+                <a href="{{ $satu['alamat'] }}" class="tombol {{ $jenis === $ujian ? '' : 'lain' }}" @if ($jenis === $ujian) aria-current="true" @endif>{{ $satu['sebutan'] }}</a>
+            @endforeach
+        </div>
         <button type="button" class="tombol" onclick="window.print()">Cetak</button>
     </div>
 
@@ -134,7 +150,7 @@
                         @if ($logo)<img src="{{ $logo }}" alt="">@else<div class="pengimbang"></div>@endif
                     @endif
                     <div class="teks">
-                        <p class="judul">KARTU PESERTA UJIAN</p>
+                        <p class="judul">Kartu peserta<br>{{ $judulUjian }}</p>
                         <p class="sekolah">{{ $sekolah }}</p>
                         <p class="tahun">Tahun Pelajaran {{ $tahunAjaran }}</p>
                     </div>
@@ -164,7 +180,7 @@
                         @else
                             <p>(.................................)</p>
                         @endif
-                        @if ($nipKepala)<p>NIP {{ $nipKepala }}</p>@endif
+                        @if ($nipKepala)<p>{{ $sebutanNomorKepala }} {{ $nipKepala }}</p>@endif
                     </div>
                 </div>
             </div>

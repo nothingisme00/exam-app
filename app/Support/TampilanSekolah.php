@@ -26,6 +26,10 @@ class TampilanSekolah
         'nama_aplikasi' => '',
         'sebutan_uts' => 'UTS',
         'sebutan_uas' => 'UAS',
+        // Nama panjang untuk judul kartu ujian, misalnya Penilaian Akhir
+        // Semester di sekolah yang menyebutnya PAS.
+        'nama_lengkap_uts' => 'Ujian Tengah Semester',
+        'nama_lengkap_uas' => 'Ujian Akhir Semester',
         // Dua pesan ini tidak tampil sama sekali kalau kosong.
         'tata_tertib' => '',
         'pesan_guru' => '',
@@ -35,8 +39,14 @@ class TampilanSekolah
         // Tanda tangan rapor, PRD bagian 7.11.
         'kepala_sekolah' => '',
         'nip_kepala_sekolah' => '',
+        // Kepala sekolah swasta sering tidak punya NIP. Nomornya tetap di
+        // nip_kepala_sekolah supaya isian lama tidak hilang.
+        'sebutan_nomor_kepala' => 'NIP',
         'kota' => '',
     ];
+
+    // NIP pegawai negeri, NIY dan NIPY pegawai yayasan, NUPTK pendidik.
+    public const SEBUTAN_NOMOR_KEPALA = ['NIP', 'NIY', 'NIPY', 'NUPTK'];
 
     // Paletnya ada di resources/css/app.css. Hijau, merah, kuning, jingga,
     // dan toska sengaja tidak ada, karena di layar ini artinya sudah dipakai:
@@ -150,5 +160,12 @@ class TampilanSekolah
         $isi = self::isi($sekolah);
 
         return ['UTS' => $isi['sebutan_uts'], 'UAS' => $isi['sebutan_uas'], PaketUjian::ULANGAN => 'Ulangan harian'];
+    }
+
+    public static function namaLengkap(?Sekolah $sekolah): array
+    {
+        $isi = self::isi($sekolah);
+
+        return ['UTS' => $isi['nama_lengkap_uts'], 'UAS' => $isi['nama_lengkap_uas']];
     }
 }

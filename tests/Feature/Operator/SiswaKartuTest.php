@@ -4,6 +4,8 @@ namespace Tests\Feature\Operator;
 
 use App\Enums\Peran;
 use App\Models\Kelas;
+use App\Models\Mapel;
+use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\TahunAjaran;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -175,7 +177,7 @@ class SiswaKartuTest extends TestCase
 
         $this->actingAs($admin)->get("/operator/kartu/{$kelas->id}")
             ->assertOk()
-            ->assertSee('KARTU PESERTA UJIAN')
+            ->assertSee('Kartu peserta')
             ->assertSee('Tahun Pelajaran 2026/2027')
             ->assertDontSee('Masuk lewat')
             ->assertDontSee('/uji');
@@ -206,6 +208,79 @@ class SiswaKartuTest extends TestCase
             ->assertSee('Kepala Sekolah,')
             ->assertDontSee('Ruang')
             ->assertDontSee('Sesi');
+    }
+
+    // Judul kartu menyebut ujiannya sejak 18 November 2026. Pilihan awalnya
+    // jenis ujian paket terbaru untuk kelas itu, dan operator bisa
+    // menggantinya di halaman cetak.
+    private function paketUntuk(Kelas $kelas, Pengguna $admin, string $jenis): void
+    {
+        $guru = Pengguna::where('peran', Peran::Guru)->first()
+            ?? $this->buatAkun(Peran::Guru, 'budi');
+        $mapel = Mapel::firstOrCreate(['sekolah_id' => $admin->sekolah_id, 'kode' => 'MTK'], ['nama' => 'Matematika']);
+
+        PaketUjian::create([
+            'sekolah_id' => $admin->sekolah_id,
+            'tahun_ajaran_id' => $kelas->tahun_ajaran_id,
+            'mapel_id' => $mapel->id,
+            'nama' => "$jenis Matematika",
+            'jenis_ujian' => $jenis,
+            'status' => 'draf',
+            'dibuat_oleh' => $guru->id,
+        ])->kelas()->attach($kelas->id);
+    }
+
+    public function test_judul_kartu_mengikuti_paket_terbaru_kelas(): void
+    {
+        [$admin, $kelas] = $this->dataAwal();
+        $this->actingAs($admin)->post('/operator/siswa', ['nama' => 'Siti Rahma', 'nomor_induk' => '0051234567', 'kelas_id' => $kelas->id]);
+        $this->paketUntuk($kelas, $admin, 'UTS');
+        $this->paketUntuk($kelas, $admin, 'UAS');
+        $this->paketUntuk($kelas, $admin, PaketUjian::ULANGAN);
+
+        $this->actingAs($admin)->get("/operator/kartu/{$kelas->id}")
+            ->assertOk()
+            ->assertSee('Ujian Akhir Semester')
+            ->assertDontSee('Ujian Tengah Semester');
+    }
+
+    public function test_pilihan_ujian_di_halaman_cetak_menimpa_tebakan(): void
+    {
+        [$admin, $kelas] = $this->dataAwal();
+        $this->actingAs($admin)->post('/operator/siswa', ['nama' => 'Siti Rahma', 'nomor_induk' => '0051234567', 'kelas_id' => $kelas->id]);
+        $this->paketUntuk($kelas, $admin, 'UAS');
+
+        $this->actingAs($admin)->get("/operator/kartu/{$kelas->id}?ujian=UTS")
+            ->assertSee('Ujian Tengah Semester')
+            ->assertSee("/operator/kartu/{$kelas->id}?ujian=UAS", false)
+            ->assertDontSee('Ujian Akhir Semester');
+
+        $this->actingAs($admin)->get("/operator/kartu/{$kelas->id}?ujian=UH")
+            ->assertSee('Ujian Akhir Semester');
+    }
+
+    public function test_kelas_tanpa_paket_memakai_nama_lengkap_sekolah(): void
+    {
+        [$admin, $kelas] = $this->dataAwal();
+        $this->actingAs($admin)->post('/operator/siswa', ['nama' => 'Siti Rahma', 'nomor_induk' => '0051234567', 'kelas_id' => $kelas->id]);
+        $admin->sekolah->update(['tampilan' => ['nama_lengkap_uts' => 'Penilaian Tengah Semester']]);
+
+        $this->actingAs($admin)->get("/operator/kartu/{$kelas->id}")
+            ->assertSee('Penilaian Tengah Semester');
+    }
+
+    public function test_sebutan_nomor_kepala_sekolah_bisa_selain_nip(): void
+    {
+        [$admin, $kelas] = $this->dataAwal();
+        $admin->sekolah->update(['tampilan' => ['nip_kepala_sekolah' => '123', 'sebutan_nomor_kepala' => 'NIY']]);
+
+        $this->actingAs($admin)->post('/operator/siswa', [
+            'nama' => 'Siti Rahma', 'nomor_induk' => '0051234567', 'kelas_id' => $kelas->id,
+        ]);
+
+        $this->actingAs($admin)->get("/operator/kartu/{$kelas->id}")
+            ->assertSee('NIY 123')
+            ->assertDontSee('NIP 123');
     }
 
     public function test_kartu_ujian_membawa_logo_sekolah(): void

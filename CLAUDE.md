@@ -6211,13 +6211,41 @@ Hal yang gampang rusak:
    dipatok 40 mm, karena dengan `auto` nama kepala sekolah yang panjang
    menjepit pesan sampai kartunya setinggi 187 mm.
 7. **Enam kartu per lembar ditakar lewat PDF Chrome tanpa layar** dengan
-   `@page` 8 mm dan jarak 4 mm: nama siswa, nama sekolah, dan nama kepala
-   sekolah bergelar sama sama dua baris, dua logo, dan pesan 150 huruf,
-   kartunya 87 mm dari ruang sekitar 91 mm per baris. Dua belas kartu jadi
-   dua halaman, dengan maupun tanpa logo dan kepala sekolah. Kalau huruf atau
-   baris ditambah, takar ulang.
+   `@page` 8 mm dan jarak 4 mm: judul PENILAIAN AKHIR SEMESTER, nama siswa,
+   nama sekolah, dan nama kepala sekolah bergelar sama sama dua baris, dua
+   logo, dan pesan 150 huruf, kartunya 89,4 mm dari ruang sekitar 91 mm per
+   baris. Dua belas kartu jadi dua halaman, dengan maupun tanpa logo dan
+   kepala sekolah. Sisanya tinggal 1,6 mm, jadi kalau huruf atau baris
+   ditambah, takar ulang.
+
+**Judul kartu menyebut ujiannya,** "KARTU PESERTA" lalu nama lengkap ujian di
+baris kedua, permintaan pemilik produk di hari yang sama. Dipilih dari
+pertanyaan: ujiannya dipilih di halaman cetak (otomatis tanpa tombol tidak
+dipilih), dan nama lengkapnya isian baru di Sebutan ujian (nama tetap dari
+aplikasi tidak dipilih). Hal yang gampang rusak:
+
+1. **Pilihannya `?ujian=UTS` atau `UAS`** lewat tombol di bilah atas yang
+   tidak tercetak, bertulisan sebutan sekolah (PTS, PAS). Selain itu,
+   termasuk `UH`, diabaikan dan jatuh ke tebakan.
+2. **Tebakannya jenis ujian paket terbaru untuk kelas itu** lewat
+   `paket_kelas`, di `KartuController::ujian`, karena paket UAS dibuat sesudah
+   paket UTS. Ulangan harian tidak dihitung. Belum ada paket berarti UTS.
+3. **Nama lengkap dari `TampilanSekolah::namaLengkap`,** kunci
+   `nama_lengkap_uts` dan `nama_lengkap_uas`, bawaannya Ujian Tengah Semester
+   dan Ujian Akhir Semester, paling banyak 40 huruf. Ditulis kapital lewat CSS.
+4. **Judul 14 piksel dan logo 12 mm,** supaya PENILAIAN AKHIR SEMESTER muat
+   sebaris di antara dua logo. Di 15 piksel dengan logo 13 mm ia terlipat
+   tiga baris dan dua belas kartu tumpah ke halaman ketiga.
+5. `KartuController::tampilkan` menerima `Request`, supaya kartu simulasi ikut
+   membaca `?ujian` dan alamat tombolnya.
+
+**Sebutan nomor induk kepala sekolah dipilih,** permintaan pemilik produk di
+hari yang sama karena kepala sekolah swasta sering tidak punya NIP. Pilihannya
+`TampilanSekolah::SEBUTAN_NOMOR_KEPALA`: NIP, NIY, NIPY, NUPTK, bawaannya NIP,
+disimpan di `sebutan_nomor_kepala`. Nomornya tetap di `nip_kepala_sekolah`,
+supaya isian lama tidak hilang. Tercetak di kartu ujian dan rapor.
 
 Diperiksa lewat PDF Chrome tanpa layar dan tangkapannya, termasuk bingkai 320
-dan 360 piksel tanpa gulir ke samping. Layar Pengaturan dengan dua baris logo
-belum dilihat lewat browser. Tesnya di `SiswaKartuTest`, `TampilanTest`, dan
-`SimulasiTest`.
+dan 360 piksel tanpa gulir ke samping. Layar Pengaturan dengan dua baris logo,
+isian nama lengkap, dan pilihan sebutan nomor belum dilihat lewat browser.
+Tesnya di `SiswaKartuTest`, `TampilanTest`, `SimulasiTest`, dan `RaporTest`.

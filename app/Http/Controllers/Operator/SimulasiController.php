@@ -55,7 +55,7 @@ class SimulasiController extends Controller
     {
         $latihan = $this->latihan($request);
 
-        return KartuController::tampilkan(Kelas::where('sekolah_id', $latihan->id)->firstOrFail(), $latihan);
+        return KartuController::tampilkan($request, Kelas::where('sekolah_id', $latihan->id)->firstOrFail(), $latihan);
     }
 
     private function latihan(Request $request): Sekolah
