@@ -87,8 +87,12 @@ class KeadaanPeserta
     // Papan pantau bertanya tiap 5 detik lewat penanda ini, dan baru mengambil
     // daftar lengkap kalau penandanya berubah. Satu query agregat, supaya HP
     // pengawas di jaringan sekolah tidak mengunduh tiga puluh baris siswa tiap
-    // 5 detik. Keadaan terputus dan angka terjawab sengaja tidak ikut, karena
-    // keduanya berubah terus dan tetap disegarkan penuh tiap 30 detik.
+    // 5 detik.
+    //
+    // Jumlah jawaban ikut sejak 18 November 2026, sama dengan hitungan
+    // terjawab di daftar, supaya angka terjawab di papan berubah dalam
+    // beberapa detik, bukan menunggu penyegaran penuh tiap 30 detik. Keadaan
+    // terputus tetap tidak ikut, karena berubah oleh waktu, bukan oleh data.
     public static function penanda(SesiUjian $sesi): string
     {
         $angka = $sesi->peserta()->toBase()->selectRaw(
@@ -97,7 +101,11 @@ class KeadaanPeserta
             count(*) filter (where status = 'mengerjakan') as mengerjakan,
             count(*) filter (where status = 'dikumpulkan') as dikumpulkan,
             count(*) filter (where hadir) as hadir,
-            count(*) filter (where dari_rumah) as dari_rumah"
+            count(*) filter (where dari_rumah) as dari_rumah,
+            (select count(*) from jawaban where jawaban.peserta_id in (
+                select id from peserta_ujian where sesi_id = ?
+            )) as jawaban",
+            [$sesi->id],
         )->first();
 
         return implode('-', [$sesi->status, $sesi->token, ...array_values((array) $angka)]);

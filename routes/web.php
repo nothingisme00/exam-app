@@ -343,8 +343,8 @@ Route::middleware('auth')->prefix('api')->group(function () {
 
     Route::post('ujian/sinkron', [UjianController::class, 'sinkron'])
         // 20 semenit, karena HP yang terkunci bertanya tiap 4 detik
-        // (JEDA_TERKUNCI_DETIK di ujian/mesin.js). HP biasa paling cepat tiap
-        // 20 detik.
+        // (JEDA_TERKUNCI_DETIK di ujian/mesin.js). HP biasa paling cepat tiap 5
+        // detik dan hanya kalau ada yang dikirim.
         ->middleware(['peserta:lanjut', 'throttle:20,1,sinkron']);
 
     Route::post('ujian/kumpulkan', [UjianController::class, 'kumpulkan'])

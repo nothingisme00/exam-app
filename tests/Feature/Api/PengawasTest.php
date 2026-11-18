@@ -66,6 +66,25 @@ class PengawasTest extends TestCase
         );
     }
 
+    // Jawaban baru juga mengubah penanda, supaya hitungan terjawab di papan
+    // ikut berubah dalam beberapa detik, bukan menunggu penyegaran penuh tiap
+    // 30 detik. Permintaan pemilik produk 18 November 2026.
+    public function test_jawaban_baru_mengubah_penanda(): void
+    {
+        $tokenSesi = $this->mulaiUjian()['token_sesi'];
+        $alamat = '/api/pengawas/sesi/'.$this->sesi->id.'/pantau?ringkas=1';
+        $sebelum = $this->actingAs($this->guru)->getJson($alamat)->json('penanda');
+
+        $soal = $this->soalPaket[0];
+        $this->kirimSinkron($tokenSesi, [[
+            'soal_id' => $soal->id,
+            'pilihan_ids' => [$this->pilihanBenar($soal)],
+            'versi_lokal' => 1,
+        ]])->assertOk();
+
+        $this->assertNotSame($sebelum, $this->actingAs($this->guru)->getJson($alamat)->json('penanda'));
+    }
+
     public function test_pertanyaan_ringkas_tetap_menolak_yang_bukan_pengawas(): void
     {
         $this->actingAs($this->buatAkun(Peran::Guru, 'guru-lain'))

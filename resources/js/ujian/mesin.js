@@ -15,7 +15,13 @@ import {
 // server hanya disentuh saat mulai, saat sinkronisasi berkala, dan saat
 // mengumpulkan. Di antara ketiganya jaringan boleh mati selama apapun.
 
-const JEDA_SINKRON_DETIK = 20
+// Denyut hanya memeriksa di perangkat dan baru mengirim kalau ada jawaban
+// baru, hitungan keluar baru, atau sudah waktunya mengabari. Jadi jawaban
+// sampai di papan pantau dalam beberapa detik, dan HP yang menjawab terus
+// paling banyak mengirim 12 kali semenit, di bawah pembatas sinkron 20 di
+// routes/web.php. Dulu 20 detik, diturunkan 18 November 2026 atas permintaan
+// pemilik produk supaya siswa dan pengawas lebih cepat sinkron.
+const JEDA_SINKRON_DETIK = 5
 const JEDA_GAGAL_DETIK = [5, 10, 20, 40]
 
 // Tiap jeda ditambah acakan, tidak pernah dikurangi. Saat jaringan sekolah
@@ -24,10 +30,14 @@ const JEDA_GAGAL_DETIK = [5, 10, 20, 40]
 const ACAKAN_SINKRON = 0.2
 const ACAKAN_GAGAL = 0.5
 
-// Kalau tidak ada jawaban yang berubah, HP tetap mengabari server sekali
-// tiap sekitar satu menit. Tanpa itu siswa yang lama berpikir di satu soal
-// tertulis terputus di papan pantau, yang batasnya dua menit.
-const KABAR_DIAM_DETIK = 60
+// Kalau tidak ada jawaban yang berubah, HP tetap mengabari server tiap 10
+// detik. Tanpa itu siswa yang lama berpikir di satu soal tertulis terputus di
+// papan pantau, dan balasan untuk tombol pengawas seperti Kumpulkan sekarang
+// atau Izinkan masuk ulang baru sampai di HP siswa yang diam semenit
+// kemudian. Dulu 60 detik, diturunkan 18 November 2026. Kiriman kosong ini
+// ringan, tetapi untuk lima sekolah serentak uji beban tests/beban wajib
+// diulang.
+const KABAR_DIAM_DETIK = 10
 
 // Selama terkunci karena keluar halaman, HP bertanya ke server tiap 4 detik
 // apakah pengawas sudah menekan Izinkan lanjut, supaya siswa tidak perlu
@@ -225,7 +235,7 @@ export function buatMesin({ acak = Math.random } = {}) {
         }
 
         // Setiap sinkronisasi yang berhasil menyetel ulang patokannya, jadi
-        // selisih jam yang meleset terkoreksi sendiri paling lama 20 detik.
+        // selisih jam yang meleset terkoreksi sendiri paling lama 10 detik.
         setelPatokan(isi.waktu_server)
         await perbaruiSesi({ selisih_jam: keadaan.selisihJam })
 
@@ -550,7 +560,7 @@ export function buatMesin({ acak = Math.random } = {}) {
             await perbaruiSesi({ jumlah_keluar: keadaan.sesi.jumlah_keluar, terkunci: true })
             kabarkan()
 
-            // Denyut yang sudah terjadwal masih memakai jeda 20 detik. Dijadwal
+            // Denyut yang sudah terjadwal masih memakai jeda biasa. Dijadwal
             // ulang supaya pertanyaan pertama ke server ikut jeda terkunci.
             if (denyut !== null) {
                 jadwalkan()

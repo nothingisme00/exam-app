@@ -211,7 +211,7 @@ function izinkanDariRumah() {
     )
 }
 
-// HP siswa mengirim jawaban paling cepat tiap 20 detik. Angka tersimpan
+// HP siswa mengirim jawaban paling cepat tiap 5 detik. Angka tersimpan
 // ditampilkan dulu supaya pengawas bisa mencocokkannya dengan siswanya,
 // karena yang belum terkirim tidak ikut dinilai.
 async function kumpulkan() {

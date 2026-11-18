@@ -1867,9 +1867,11 @@ ada, jadi alamat API tetap tujuh.
 
 **Kabar saat diam.** HP yang tidak punya jawaban untuk dikirim tetap
 mengirim kabar kosong sekitar semenit sekali (`KABAR_DIAM_DETIK`), supaya
-papan pantau tidak menyebut siswa yang lama berpikir sebagai terputus.
+papan pantau tidak menyebut siswa yang lama berpikir sebagai terputus. Sejak
+18 November 2026 tiap 10 detik, lihat bagian sinkron lebih cepat di akhir
+berkas.
 
-**Acakan jeda.** Denyut 20 detik jadi 20 sampai 24 detik, jeda gagal
+**Acakan jeda.** Denyut 20 detik (5 detik sejak 18 November 2026) jadi 20 sampai 24 detik, jeda gagal
 ditambah paling banyak separuhnya. Tidak pernah dikurangi.
 
 **bcrypt 10,** bukan 12. Server sungguhan wajib mengubah `.env` sendiri.
@@ -6096,3 +6098,37 @@ membuka WA belum dicoba di HP sungguhan.
 
 Nama siswa simulasi sekarang `Siswa Latihan 01` dan seterusnya, supaya urut
 nama di daftar hadir tidak 1, 10, 11, ... 2.
+
+## Perubahan 18 November 2026: siswa dan pengawas lebih cepat sinkron
+
+Pemilik produk minta data siswa dan pengawas sinkron realtime. Ditawari dua
+jalan dan memilih **dipercepat tanpa program baru di server**. Websocket
+seketika tidak dipilih, karena butuh proses tambahan yang dilarang PRD bagian 5
+dan jatuh ke cara lama kalau mati di pagi ujian. Jangan membuat websocket,
+SSE, atau Reverb tanpa bertanya.
+
+Yang berubah hanya tiga angka dan satu kolom penanda:
+
+1. **`JEDA_SINKRON_DETIK` 20 jadi 5** di `ujian/mesin.js`. Denyut hanya
+   memeriksa di HP dan baru mengirim kalau ada jawaban baru, hitungan keluar
+   baru, atau sudah waktunya mengabari, jadi HP yang menjawab terus paling
+   banyak 12 kali semenit di bawah `throttle:20,1,sinkron`.
+2. **`KABAR_DIAM_DETIK` 60 jadi 10.** Balasan untuk tombol pengawas
+   (`sudah_dikumpulkan`, `token_salah`) sampai di HP yang diam dalam 10
+   sampai 15 detik.
+3. **`KeadaanPeserta::penanda` ikut jumlah baris `jawaban`** ruang itu,
+   hitungan yang sama dengan terjawab di daftar. Papan pantau yang bertanya
+   tiap 5 detik langsung mengambil daftar lengkap begitu jawaban masuk.
+   Keadaan Terputus tetap disegarkan penuh tiap putaran keenam.
+4. Jeda gagal (5, 10, 20, 40 detik) dan HP terkunci (4 detik) tidak berubah.
+
+**Beban.** Satu sekolah 500 siswa plafonnya sekitar 50 kiriman ringan per
+detik, kira kira dua kali sebelumnya saat semua siswa diam. Untuk lima sekolah
+serentak (PRD 5.3) uji beban `tests/beban` wajib diulang sebelum sekolah kedua
+masuk. Belum dijalankan.
+
+Diperiksa lewat browse di 370 piksel: jawaban sampai di server sekitar 3 detik
+sesudah dipilih, dan Kumpulkan sekarang dari server sampai di HP siswa yang
+diam sekitar 9 detik tanpa memuat ulang. Papan pantau tidak dilihat bersamaan
+karena browse hanya satu sesi, perubahan penandanya dijaga
+`test_jawaban_baru_mengubah_penanda` di `PengawasTest`.

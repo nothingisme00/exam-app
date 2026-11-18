@@ -221,7 +221,10 @@ describe('mesin ujian', () => {
     // Perangkat hanya mengirim kalau ada jawaban berubah, padahal papan pantau
     // menyebut siswa terputus sesudah dua menit tanpa kabar. Siswa yang lama
     // berpikir di satu soal dulu ikut tertulis terputus.
-    it('mengabari server sekitar tiap semenit walau tidak ada jawaban yang berubah', async () => {
+    // Sejak 18 November 2026 tiap 10 detik, supaya tombol pengawas seperti
+    // Kumpulkan sekarang sampai di HP siswa yang sedang diam dalam beberapa
+    // detik.
+    it('mengabari server tiap 10 detik walau tidak ada jawaban yang berubah', async () => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
 
         const mesin = await mesinBerjalan({ acak: () => 0 })
@@ -232,22 +235,78 @@ describe('mesin ujian', () => {
             mesin.nyalakan()
             await tuntaskan()
 
-            await vi.advanceTimersByTimeAsync(40000)
+            await vi.advanceTimersByTimeAsync(5000)
             await tuntaskan()
 
             expect(kiriman()).toHaveLength(0)
 
-            await vi.advanceTimersByTimeAsync(20000)
+            await vi.advanceTimersByTimeAsync(5000)
             await tuntaskan()
 
             expect(kiriman()).toHaveLength(1)
             expect(kiriman()[0].isi.perubahan).toEqual([])
 
-            // Kabar berikutnya baru semenit sesudah kabar terakhir.
-            await vi.advanceTimersByTimeAsync(40000)
+            // Kabar berikutnya baru 10 detik sesudah kabar terakhir.
+            await vi.advanceTimersByTimeAsync(5000)
             await tuntaskan()
 
             expect(kiriman()).toHaveLength(1)
+
+            await vi.advanceTimersByTimeAsync(5000)
+            await tuntaskan()
+
+            expect(kiriman()).toHaveLength(2)
+        } finally {
+            mesin.matikan()
+            vi.useRealTimers()
+        }
+    })
+
+    // Jawaban sampai di papan pantau dalam beberapa detik, bukan menunggu
+    // denyut 20 detik. Permintaan pemilik produk 18 November 2026.
+    it('jawaban terkirim dalam 5 detik sesudah dipilih', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+
+        const mesin = await mesinBerjalan({ acak: () => 0 })
+        const kiriman = () => jaringan.panggilan.filter((satu) => satu.alamat === '/api/ujian/sinkron')
+
+        try {
+            jaringan.aturBalasan('/api/ujian/sinkron', balasanSinkron([101]))
+            mesin.nyalakan()
+            await tuntaskan()
+            await mesin.jawab(101, { pilihan_ids: [9011] })
+
+            await vi.advanceTimersByTimeAsync(5000)
+            await tuntaskan()
+
+            expect(kiriman()).toHaveLength(1)
+            expect(kiriman()[0].isi.perubahan.map((satu) => satu.soal_id)).toEqual([101])
+        } finally {
+            mesin.matikan()
+            vi.useRealTimers()
+        }
+    })
+
+    // Siswa yang menjawab cepat tidak mengirim tiap ketukan. Paling banyak
+    // sekali tiap 5 detik, jadi 12 kali semenit di bawah pembatas 20.
+    it('menjawab terus tidak mengirim lebih dari sekali tiap 5 detik', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+
+        const mesin = await mesinBerjalan({ acak: () => 0 })
+        const kiriman = () => jaringan.panggilan.filter((satu) => satu.alamat === '/api/ujian/sinkron')
+
+        try {
+            jaringan.aturBalasan('/api/ujian/sinkron', balasanSinkron([101]))
+            mesin.nyalakan()
+            await tuntaskan()
+
+            for (let detik = 0; detik < 20; detik++) {
+                await mesin.jawab(101, { pilihan_ids: [detik % 2 ? 9011 : 9012] })
+                await vi.advanceTimersByTimeAsync(1000)
+                await tuntaskan()
+            }
+
+            expect(kiriman().length).toBeLessThanOrEqual(4)
         } finally {
             mesin.matikan()
             vi.useRealTimers()
@@ -271,8 +330,8 @@ describe('mesin ujian', () => {
             jaringan.matikan()
             await mesin.jawab(101, { pilihan_ids: [9011] })
 
-            // Denyut biasa 20 detik jadi paling lama 24 detik.
-            await vi.advanceTimersByTimeAsync(23900)
+            // Denyut biasa 5 detik jadi paling lama 6 detik.
+            await vi.advanceTimersByTimeAsync(5900)
             await tuntaskan()
 
             expect(percobaan()).toBe(0)
@@ -384,7 +443,7 @@ describe('mesin ujian', () => {
 
             expect(mesin.sisaDetik()).toBe(0)
 
-            await vi.advanceTimersByTimeAsync(20000)
+            await vi.advanceTimersByTimeAsync(5000)
             await tuntaskan()
 
             expect(percobaan()).toBe(1)

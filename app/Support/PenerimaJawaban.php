@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 // terbaru pasti ada di sana, tetapi hanya untuk soal yang memang ada di paket
 // siswa itu dan hanya kalau nomor versinya lebih baru.
 //
-// Alamat ini dipanggil tiap 20 detik oleh ribuan perangkat, dan saat waktu
+// Alamat ini dipanggil tiap 5 sampai 10 detik oleh ribuan perangkat, dan saat waktu
 // habis satu kiriman bisa membawa seluruh soal. Karena itu jumlah query tidak
 // boleh ikut naik bersama jumlah soal: satu query untuk pilihan yang sah dan
 // satu tulisan untuk semua jawaban.

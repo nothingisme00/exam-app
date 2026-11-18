@@ -113,7 +113,7 @@ Lima ratus siswa, ujian 90 menit, sinkronisasi tiap 20 detik menghasilkan sekita
 
 Sejak banyak sekolah, hitungan itu dikalikan jumlah sekolah yang ujian di jam yang sama, karena UTS dan UAS hampir selalu jatuh di minggu dan jam yang sama. Target tahun pertama 2 sampai 5 sekolah, jadi puncaknya sekitar 2.500 siswa dan 125 kiriman per detik. Ada dua lonjakan lain yang lebih berat dari kiriman biasa: 2.500 siswa masuk dalam beberapa menit dengan bcrypt di setiap masuk, dan 2.500 pengumpulan dalam satu menit saat waktu habis. Keputusan pemilik produk 4 Oktober 2026: biaya bcrypt 10, bukan 12, sekitar 56 ms CPU per masuk dibanding 220 ms. Kata sandi siswa dan guru toh tersimpan terenkripsi untuk dicetak di kartu, jadi tambahan perlindungan dari biaya 12 kecil.
 
-Kalau tidak ada jawaban yang berubah, HP tetap mengabari server sekitar semenit sekali. Kabar itu tidak menambah puncak di atas, karena hanya dikirim saat HP tidak punya jawaban untuk dikirim.
+Kalau tidak ada jawaban yang berubah, HP tetap mengabari server tiap 10 detik. Sejak 18 November 2026, atas permintaan pemilik produk supaya siswa dan pengawas lebih cepat sinkron, HP memeriksa tiap 5 detik dan mengirim kalau ada jawaban baru, jadi plafonnya untuk 500 siswa sekitar 50 kiriman ringan per detik, kira kira dua kali angka di atas saat semua siswa diam. Uji beban wajib diulang sebelum lima sekolah memakai server yang sama.
 
 Tahun pertama kemungkinan hanya di bawah 500 siswa serentak, jadi VPS 2 vCPU 4 GB dipakai sepanjang tahun termasuk pekan ujian. Begitu sekolahnya bertambah, VPS 2 vCPU 4 GB tetap dipakai di bulan biasa, lalu diperbesar ke 8 vCPU 16 GB dua hari sebelum pekan ujian dan diperkecil lagi sesudahnya. Angka ini diukur lewat uji beban di PANDUAN.md bagian Uji beban sebelum sekolah pertama masuk, bukan ditebak. Kalau uji beban menunjukkan database yang jadi leher botol, sesi dan cache dipindah ke berkas lewat setelan, masih tanpa Redis.
 
@@ -355,7 +355,7 @@ Keputusan pemilik produk 29 September 2026. Siswa yang sudah selesai menjawab te
 | Sesi masih berjalan | Pengawas ruang itu atau operator |
 | Sesi sudah ditutup | Operator saja |
 
-Yang dinilai hanya jawaban yang sudah sampai di server. Perangkat mengirim paling cepat tiap 20 detik, jadi sebelum tombol ditekan layar menyebut berapa jawaban yang sudah tersimpan dibanding jumlah soal milik siswa itu, supaya pengawas bisa mencocokkannya dengan siswanya dulu.
+Yang dinilai hanya jawaban yang sudah sampai di server. Perangkat mengirim paling cepat tiap 5 detik, jadi sebelum tombol ditekan layar menyebut berapa jawaban yang sudah tersimpan dibanding jumlah soal milik siswa itu, supaya pengawas bisa mencocokkannya dengan siswanya dulu.
 
 Berbeda dengan buka kembali, tombol ini tidak pernah menguntungkan siswa, dan salah tekan bisa dibatalkan operator lewat buka kembali. Karena itu pengawas boleh memakainya. Siapa yang menekan dicatat di baris peserta dan tampil sebagai penanda di papan pantau dan rekap nilai. Sengaja tidak masuk jejak audit, karena jejak audit dikunci pada empat kejadian di bagian 12.
 
@@ -597,9 +597,9 @@ Server menolak jawaban yang stempel waktunya melewati `waktu_selesai`, dengan ke
 
 Yang dikirim hanya perubahan sejak sinkronisasi terakhir yang berhasil. Setiap perubahan membawa `versi_lokal` yang selalu naik, dan server hanya menerima nomor yang lebih besar dari yang tersimpan. Dengan begitu paket yang terkirim dua kali tetap menghasilkan keadaan yang sama.
 
-Jadwalnya setiap 20 detik dan hanya jalan kalau ada perubahan tertunda. Kalau gagal, percobaan berikutnya diberi jeda 5, 10, 20, lalu 40 detik. Ini penting karena saat jaringan sekolah pulih, 500 perangkat akan mencoba mengirim pada detik yang sama.
+Jadwalnya setiap 5 detik sejak 18 November 2026 (dulu 20 detik) dan hanya mengirim kalau ada perubahan tertunda atau sudah 10 detik tanpa kabar. Kalau gagal, percobaan berikutnya diberi jeda 5, 10, 20, lalu 40 detik. Ini penting karena saat jaringan sekolah pulih, 500 perangkat akan mencoba mengirim pada detik yang sama.
 
-Keputusan pemilik produk 4 Oktober 2026: setiap jeda ditambah acakan kecil, tidak pernah dikurangi, supaya perangkat yang terputus bersamaan tidak mencoba ulang bersamaan. Denyut biasa jadi 20 sampai 24 detik, jeda gagal ditambah paling banyak separuhnya. Kalau tidak ada perubahan tertunda, perangkat tetap mengirim kabar kosong sekitar semenit sekali, supaya papan pantau bisa membedakan siswa yang sedang berpikir dari HP yang benar benar terputus.
+Keputusan pemilik produk 4 Oktober 2026: setiap jeda ditambah acakan kecil, tidak pernah dikurangi, supaya perangkat yang terputus bersamaan tidak mencoba ulang bersamaan. Denyut biasa jadi 5 sampai 6 detik, jeda gagal ditambah paling banyak separuhnya. Kalau tidak ada perubahan tertunda, perangkat tetap mengirim kabar kosong tiap 10 detik, supaya papan pantau bisa membedakan siswa yang sedang berpikir dari HP yang benar benar terputus.
 
 Keputusan pemilik produk 5 Oktober 2026: setiap kali halaman ujian ditinggalkan, misalnya pindah ke aplikasi lain, perangkat menaikkan satu angka dan mengirimnya bersama kabar berikutnya. Angka yang belum terkirim ikut membuat perangkat mengirim walaupun tidak ada jawaban yang berubah. Tidak ada akibat apapun di layar siswa.
 
@@ -614,7 +614,7 @@ Begitu server mencatat status `dikumpulkan`, semua perubahan setelah itu ditolak
 | Keadaan | Penanganan |
 | --- | --- |
 | Halaman dimuat ulang di perangkat sama | Data ditemukan di IndexedDB dan langsung lanjut. Server tidak dihubungi |
-| Pindah perangkat karena HP rusak | Jawaban terakhir diambil dari server. Yang hilang paling banyak 20 detik terakhir |
+| Pindah perangkat karena HP rusak | Jawaban terakhir diambil dari server. Yang hilang paling banyak beberapa detik terakhir |
 | Data browser terhapus | Sama seperti pindah perangkat |
 | Keluar dari halaman ujian | Layar soal terkunci sampai pengawas menekan Izinkan lanjut, lalu HP masuk lagi sendiri lewat token ruang yang diingatnya, dalam beberapa detik tanpa memuat ulang. Memuat ulang halaman tetap terkunci |
 
