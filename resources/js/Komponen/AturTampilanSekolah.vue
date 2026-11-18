@@ -21,10 +21,10 @@ const halaman = usePage()
 const namaSekolah = computed(() => halaman.props.merek.nama)
 const logo = computed(() => halaman.props.merek.logo)
 
-// Logo kedua hanya tercetak di kanan kartu ujian, sejak 18 November 2026.
+// Logo kedua hanya tercetak di kiri kartu ujian, sejak 18 November 2026.
 const daftarLogo = computed(() => [
     { judul: 'Logo', alamat: '/operator/tampilan/logo', gambar: logo.value },
-    { judul: 'Logo kedua', keterangan: 'Tercetak di kanan kartu ujian', alamat: '/operator/tampilan/logo-kedua', gambar: props.logoKedua },
+    { judul: 'Logo kedua', keterangan: 'Tercetak di kiri kartu ujian', alamat: '/operator/tampilan/logo-kedua', gambar: props.logoKedua },
 ])
 const tahun = new Date().getFullYear()
 

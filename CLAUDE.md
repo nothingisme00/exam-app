@@ -6200,7 +6200,10 @@ Hal yang gampang rusak:
    semua halaman termasuk HP siswa. Pengaturan menerimanya sebagai prop
    `logoKedua`, kartu lewat `TampilanSekolah::alamatBerkas`. Daftar hadir,
    rapor, dan laporan nilai tidak memakainya, jadi kop kartu tidak lagi kembar
-   dengan mereka di sisi kanan.
+   dengan mereka.
+   **Logo kedua di kiri dan logo sekolah di kanan,** ditukar atas permintaan
+   pemilik produk di hari yang sama, kebalikan dari contoh gambarnya. Di kop
+   daftar hadir, rapor, dan laporan nilai logo sekolah tetap di kiri.
 4. **Kalau hanya satu logo yang ada, sisi lainnya kotak kosong selebar logo,**
    supaya judul tetap di tengah. Tanpa logo sama sekali, kop hanya tulisan.
 5. **Tanda tangan memakai isian rapor** (kepala sekolah, NIP, kota) dengan

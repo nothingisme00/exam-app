@@ -327,7 +327,7 @@ class TampilanTest extends TestCase
         Storage::disk('public')->assertMissing($logo);
     }
 
-    // Logo kedua tercetak di kanan kartu ujian, misalnya Tut Wuri Handayani.
+    // Logo kedua tercetak di kiri kartu ujian, misalnya Tut Wuri Handayani.
     public function test_logo_kedua_dipasang_dan_dihapus_tanpa_menyentuh_logo_sekolah(): void
     {
         Storage::fake('public');

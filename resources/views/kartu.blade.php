@@ -72,7 +72,7 @@
             padding: 2.5mm 3mm;
         }
 
-        /* Logo sekolah di kiri, logo kedua di kanan. Sisi yang logonya
+        /* Logo kedua (Tut Wuri) di kiri, logo sekolah di kanan. Sisi yang logonya
            kosong tetap diberi kotak selebar logo supaya judul di tengah. */
         .kop { display: flex; align-items: center; gap: 2mm; padding-bottom: 1.5mm; border-bottom: 2px solid #0f172a; }
         .kop img, .kop .pengimbang { flex: none; width: 12mm; height: 12mm; object-fit: contain; }
@@ -147,7 +147,7 @@
             <div class="kartu">
                 <div class="kop">
                     @if ($logo || $logoKedua)
-                        @if ($logo)<img src="{{ $logo }}" alt="">@else<div class="pengimbang"></div>@endif
+                        @if ($logoKedua)<img src="{{ $logoKedua }}" alt="">@else<div class="pengimbang"></div>@endif
                     @endif
                     <div class="teks">
                         <p class="judul">Kartu peserta<br>{{ $judulUjian }}</p>
@@ -155,7 +155,7 @@
                         <p class="tahun">Tahun Pelajaran {{ $tahunAjaran }}</p>
                     </div>
                     @if ($logo || $logoKedua)
-                        @if ($logoKedua)<img src="{{ $logoKedua }}" alt="">@else<div class="pengimbang"></div>@endif
+                        @if ($logo)<img src="{{ $logo }}" alt="">@else<div class="pengimbang"></div>@endif
                     @endif
                 </div>
 

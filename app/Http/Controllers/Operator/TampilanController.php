@@ -70,7 +70,7 @@ class TampilanController extends Controller
         return back()->with('berhasil', 'Logo sudah dihapus.');
     }
 
-    // Logo kedua tercetak di kanan kartu ujian, keputusan pemilik produk
+    // Logo kedua tercetak di kiri kartu ujian, keputusan pemilik produk
     // 18 November 2026.
     public function logoKedua(Request $request): RedirectResponse
     {

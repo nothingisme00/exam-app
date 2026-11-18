@@ -18,7 +18,7 @@ class TampilanSekolah
     public const BAWAAN = [
         'warna' => 'biru',
         'logo' => null,
-        // Logo di kanan kartu ujian, misalnya Tut Wuri Handayani. Sengaja
+        // Logo di kiri kartu ujian, misalnya Tut Wuri Handayani. Sengaja
         // tidak ikut merek, karena merek dikirim ke semua halaman.
         'logo_kedua' => null,
         // Kosong berarti nama aplikasi dari Pengaturan superadmin, bukan nama
