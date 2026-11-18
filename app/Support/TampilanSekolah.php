@@ -60,7 +60,7 @@ class TampilanSekolah
             return $request->route('sekolahMasuk');
         }
 
-        $aktif = Sekolah::where('aktif', true)->limit(2)->get();
+        $aktif = Sekolah::sungguhan()->where('aktif', true)->limit(2)->get();
 
         return $aktif->count() === 1 ? $aktif->first() : null;
     }

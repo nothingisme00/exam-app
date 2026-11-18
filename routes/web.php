@@ -27,6 +27,7 @@ use App\Http\Controllers\Operator\PapanSetoranController;
 use App\Http\Controllers\Operator\PengaturanController as OperatorPengaturanController;
 use App\Http\Controllers\Operator\RaporController as OperatorRaporController;
 use App\Http\Controllers\Operator\SesiUjianController;
+use App\Http\Controllers\Operator\SimulasiController;
 use App\Http\Controllers\Operator\SiswaController;
 use App\Http\Controllers\Operator\StafController;
 use App\Http\Controllers\Operator\TahunAjaranController;
@@ -104,6 +105,11 @@ Route::middleware('auth')->prefix('pengawas')->group(function () {
     Route::get('sesi/{sesi}/daftar-hadir', [PengawasSesiController::class, 'daftarHadir']);
     Route::post('sesi/{sesi}/notifikasi', [PengawasSesiController::class, 'notifikasi']);
 });
+
+// {sekolah} hanya dipakai alamat superadmin. Sekolah latihan buatan operator
+// bukan pelanggan, jadi superadmin tidak bisa membuka atau menambah operator
+// ke sana.
+Route::bind('sekolah', fn (string $id) => Sekolah::sungguhan()->findOrFail($id));
 
 // Superadmin adalah pemilik sistem, bukan warga sekolah manapun. Dia tidak
 // punya satupun alamat yang menyentuh soal, jawaban, atau nilai.
@@ -185,6 +191,12 @@ Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix(
     Route::get('pengaturan', [OperatorPengaturanController::class, 'index']);
     // Kata sandi operator sendiri, dari kartu Akun saya di Pengaturan.
     Route::put('akun/kata-sandi', [OperatorAkunController::class, 'kataSandi']);
+    // Simulasi gladi bersih, dari bagian Simulasi di Pengaturan. Sekolah
+    // latihannya selalu dibaca dari sekolah operator, tidak pernah dari kiriman.
+    Route::post('simulasi', [SimulasiController::class, 'store']);
+    Route::post('simulasi/ulangi', [SimulasiController::class, 'ulangi']);
+    Route::delete('simulasi', [SimulasiController::class, 'destroy']);
+    Route::get('simulasi/kartu', [SimulasiController::class, 'kartu']);
 
     Route::post('tahun-ajaran', [TahunAjaranController::class, 'store']);
     Route::put('tahun-ajaran/{tahunAjaran}', [TahunAjaranController::class, 'update']);

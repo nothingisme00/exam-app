@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Sekolah extends Model
 {
@@ -13,7 +15,7 @@ class Sekolah extends Model
     protected $fillable = [
         'nama', 'npsn', 'alamat', 'aktif', 'paket_id',
         'berlangganan_sampai', 'catatan_langganan', 'diarsipkan_pada',
-        'kode', 'tampilan',
+        'kode', 'tampilan', 'latihan_untuk_id',
     ];
 
     protected function casts(): array
@@ -37,6 +39,19 @@ class Sekolah extends Model
     {
         return $this->berlangganan_sampai === null
             || $this->berlangganan_sampai->endOfDay()->isFuture();
+    }
+
+    // Bukan global scope, karena akun di sekolah latihan tetap butuh
+    // $pengguna->sekolah. Dipakai tempat yang menghitung atau mendaftar sekolah.
+    public function scopeSungguhan(Builder $query): void
+    {
+        $query->whereNull('latihan_untuk_id');
+    }
+
+    // Sekolah latihan milik sekolah ini, untuk gladi bersih.
+    public function latihan(): HasOne
+    {
+        return $this->hasOne(Sekolah::class, 'latihan_untuk_id');
     }
 
     public function paket(): BelongsTo

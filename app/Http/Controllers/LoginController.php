@@ -62,7 +62,9 @@ class LoginController extends Controller
             ]);
         }
 
-        $sekolah = Sekolah::where('aktif', true)->orderBy('nama')->get(['id', 'nama']);
+        // Sekolah latihan punya alamat masuknya sendiri, jadi tidak pernah
+        // menambah pilihan di layar masuk sekolah sungguhan.
+        $sekolah = Sekolah::sungguhan()->where('aktif', true)->orderBy('nama')->get(['id', 'nama']);
 
         return Inertia::render('Masuk', [
             // Pilihan sekolah hanya muncul kalau memang ada lebih dari satu.
@@ -122,8 +124,14 @@ class LoginController extends Controller
             ]);
         }
 
+        // Tanpa sekolah_id hanya sekolah sungguhan. Akun latihan selalu masuk
+        // lewat alamat sekolah latihannya, yang mengirim sekolah_id.
         $sekolah = Sekolah::where('aktif', true)
-            ->when($isian['sekolah_id'] ?? null, fn ($isi, $id) => $isi->whereKey($id))
+            ->when(
+                $isian['sekolah_id'] ?? null,
+                fn ($isi, $id) => $isi->whereKey($id),
+                fn ($isi) => $isi->sungguhan(),
+            )
             ->orderBy('nama')
             ->first();
 

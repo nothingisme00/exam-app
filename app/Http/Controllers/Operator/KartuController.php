@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Operator;
 use App\Http\Controllers\Controller;
 use App\Models\Kelas;
 use App\Models\Pengguna;
+use App\Models\Sekolah;
 use App\Support\TampilanSekolah;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -17,6 +18,12 @@ class KartuController extends Controller
     {
         $this->pastikanMilikSekolah($request, $kelas);
 
+        return self::tampilkan($kelas, $request->user()->sekolah);
+    }
+
+    // Dipakai juga kartu siswa simulasi, yang kelasnya milik sekolah latihan.
+    public static function tampilkan(Kelas $kelas, Sekolah $sekolah): View
+    {
         $siswa = $kelas->siswa()
             ->orderByRaw('anggota_kelas.nomor_absen nulls last')
             ->orderBy('nama')
@@ -27,8 +34,6 @@ class KartuController extends Controller
                 'nomor_induk' => $satu->nomor_induk,
                 'kata_sandi' => $satu->kata_sandi_kartu,
             ]);
-
-        $sekolah = $request->user()->sekolah;
 
         return view('kartu', [
             'sekolah' => $sekolah->nama,

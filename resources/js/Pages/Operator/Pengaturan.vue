@@ -1,6 +1,7 @@
 <script setup>
 import AturAkunSaya from '../../Komponen/AturAkunSaya.vue'
 import AturLangganan from '../../Komponen/AturLangganan.vue'
+import AturSimulasi from '../../Komponen/AturSimulasi.vue'
 import AturTahunAjaran from '../../Komponen/AturTahunAjaran.vue'
 import AturTampilanSekolah from '../../Komponen/AturTampilanSekolah.vue'
 import Utama from '../../Layouts/Utama.vue'
@@ -19,6 +20,8 @@ defineProps({
     langganan: { type: Object, required: true },
     surelOperator: { type: String, default: '' },
     akun: { type: Object, required: true },
+    latihan: { type: Object, default: null },
+    siswaLatihanPalingBanyak: { type: Number, required: true },
 })
 </script>
 
@@ -33,6 +36,8 @@ defineProps({
                 :pilihan-warna="pilihanWarna"
                 :alamat-masuk="alamatMasuk"
             />
+
+            <AturSimulasi id="simulasi" class="scroll-mt-24" :latihan="latihan" :paling="siswaLatihanPalingBanyak" />
 
             <AturLangganan id="langganan" class="scroll-mt-24" :langganan="langganan" :surel="surelOperator ?? ''" />
 

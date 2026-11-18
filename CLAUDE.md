@@ -5904,3 +5904,57 @@ ruang uji sementara untuk satu siswa yang sudah dihapus lagi: ruang berjalan,
 token terbuka (kotak 37 piksel di 320), keadaan menunggu, Periksa lagi sesudah
 ruang dibuka, ujian berikutnya, dan ujian terkumpul tanpa nilai. Tata tertib,
 ujian dari rumah, dan nilai yang terlihat belum dilihat lewat browser.
+
+## Perubahan 18 November 2026: simulasi gladi bersih
+
+Pemilik produk minta fitur simulasi untuk guru, pengawas, dan siswa dengan data
+karangan. Ini belum ada di PRD, jadi ditanyakan dulu. Dipilih: gladi bersih
+semua peran (siswa latihan soal sendiri dan sekolah demo untuk calon pembeli
+tidak dipilih), dan operator yang membuatnya dari Pengaturan (superadmin dan
+perintah di laptop tidak dipilih). PRD 7.13 dan 14 sudah diperbarui.
+Migrasinya `2026_11_18_000100_tambah_latihan_ke_sekolah`.
+
+Perumpamaan yang dipakai: kelas kosong yang dipinjam untuk gladi bersih.
+Bangku, kartu, dan lembar soalnya tiruan, jadi data sekolah tidak tersentuh.
+
+Bagian Simulasi di `Operator/Pengaturan.vue` lewat `Komponen/AturSimulasi.vue`,
+alamatnya `/operator/simulasi` (`Operator\SimulasiController`), isinya satu
+pintu `App\Support\SimulasiSekolah`. Isinya **sekolah tersendiri**, bukan kelas
+tiruan di sekolah asli: satu guru latihan, siswa latihan (1 sampai 40), paket
+UTS Matematika sembilan soal contoh yang sudah dikunci, paket UAS kosong untuk
+mencoba menulis soal, dan satu ruang yang link pengawasnya langsung siap. Akun
+latihan masuk lewat `/latihan-{id sekolah asli}`. Hal yang gampang rusak:
+
+1. **Penanda `sekolah.latihan_untuk_id`, scope `Sekolah::sungguhan()`, bukan
+   global scope,** karena `$pengguna->sekolah` milik akun latihan akan jadi
+   null. Scope itu wajib di tempat yang mendaftar atau menghitung sekolah:
+   pilihan sekolah dan sekolah bawaan di `LoginController`,
+   `TampilanSekolah::tamu`, `DaftarSekolah`, dan Langganan superadmin. Tanpa
+   itu layar masuk sekolah tunggal tiba tiba menanyakan sekolah. Tempat baru
+   yang membaca daftar sekolah wajib ikut.
+2. **`Route::bind('sekolah')` hanya sekolah sungguhan,** jadi superadmin 404
+   di rincian sekolah latihan. `{sekolah}` hanya dipakai alamat superadmin.
+   `Route::bind('sekolahMasuk')` sengaja tidak disaring, karena di sanalah
+   akun latihan masuk.
+3. **Kode `latihan-` ditolak superadmin** lewat `not_regex` di formulir
+   Keterangan, supaya tidak bertabrakan dengan `SimulasiSekolah::kode`.
+4. **Logo tidak disalin,** karena `hapusLogo` sekolah latihan akan menghapus
+   berkas milik sekolah asli. Tampilan lain disalin.
+5. **`HapusSekolah::hapus` menghapus sekolah latihannya lebih dulu,** dan
+   empat langkah pertamanya dipisah jadi `hapusUjian`, dipakai Ulangi.
+   Mengarsipkan sekolah mematikan `aktif` latihannya.
+6. **Ulangi ujian membuang semua paket, ruang, dan jawaban latihan tetapi
+   akunnya tetap,** jadi kartu yang sudah dicetak tetap berlaku.
+7. **Sekolah latihan dibaca lewat `latihan()->first()`, bukan properti
+   `latihan`.** Di tes objek akun dipakai ulang antarpermintaan, dan relasi
+   yang sudah termuat null membuat simulasi kedua lolos lalu bertabrakan di
+   indeks unik `kode`. Selalu dari sekolah operator, tidak pernah dari kiriman.
+8. Kartu siswa latihan memakai `KartuController::tampilkan`, yang juga dipakai
+   kartu biasa.
+
+Diperiksa lewat browse di 360 dan 1366 piksel di porta 8020: operator membuat
+simulasi tiga siswa, pengawas masuk lewat link dan membuka sesi, siswa masuk
+lewat `/latihan-1` dengan token sampai soal pertama, guru melihat kedua
+paketnya, lalu Hapus simulasi bersih termasuk akun pengawas dari link. Koreksi
+esai dan Ulangi belum diklik lewat browser, hanya lewat tes. Tesnya di
+`tests/Feature/Operator/SimulasiTest.php`.

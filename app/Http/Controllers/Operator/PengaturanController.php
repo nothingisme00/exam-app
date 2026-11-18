@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\TahunAjaran;
 use App\Support\Pengaturan;
 use App\Support\PerpanjangLangganan;
+use App\Support\SimulasiSekolah;
 use App\Support\TampilanSekolah;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -45,6 +46,8 @@ class PengaturanController extends Controller
                 'nama' => $request->user()->nama,
                 'username' => $request->user()->identitas,
             ],
+            'latihan' => ($latihan = $sekolah->latihan()->first()) ? SimulasiSekolah::ringkasan($latihan) : null,
+            'siswaLatihanPalingBanyak' => SimulasiSekolah::SISWA_PALING_BANYAK,
         ]);
     }
 }

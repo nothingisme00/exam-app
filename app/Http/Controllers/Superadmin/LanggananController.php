@@ -23,7 +23,7 @@ class LanggananController extends Controller
     {
         $ambang = Pengaturan::angka('ambang_peringatan_hari');
 
-        $sekolah = Sekolah::whereNull('diarsipkan_pada')
+        $sekolah = Sekolah::sungguhan()->whereNull('diarsipkan_pada')
             ->orderByRaw('berlangganan_sampai NULLS FIRST')
             ->get()
             ->map(fn (Sekolah $satu) => [

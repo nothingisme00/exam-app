@@ -5,6 +5,11 @@
 -- migrasi Laravel.
 --
 -- Perubahan setelah versi 1:
+-- 18 November 2026, simulasi gladi bersih.
+-- sekolah.latihan_untuk_id ditambah. Sekolah latihan buatan operator ditandai
+-- lewat kolom ini supaya tidak ikut terhitung sekolah aktif di layar masuk
+-- dan layar superadmin. Definisinya di migrasi 2026_11_18_000100.
+--
 -- 13 Oktober 2026, kode cadangan superadmin.
 -- pengguna.dua_langkah_cadangan ditambah, larik sidik HMAC delapan kode sekali
 -- pakai untuk masuk tanpa HP. Kode aslinya tidak pernah disimpan. Definisinya
@@ -110,6 +115,9 @@ CREATE TABLE sekolah (
     -- jadi tempat baru tidak butuh migrasi. Keputusan pemilik produk 30
     -- September 2026.
     tampilan    jsonb NOT NULL DEFAULT '{}',
+    -- Terisi berarti sekolah latihan untuk simulasi gladi bersih milik sekolah
+    -- itu, dibuat operator. Kosong berarti sekolah sungguhan.
+    latihan_untuk_id bigint UNIQUE REFERENCES sekolah (id) ON DELETE CASCADE,
     created_at  timestamptz NOT NULL DEFAULT now(),
     updated_at  timestamptz NOT NULL DEFAULT now()
 );

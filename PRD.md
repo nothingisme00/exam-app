@@ -510,6 +510,17 @@ Paket yang sudah dijadwalkan tetap disegel sampai jam ulangan, termasuk bagi gur
 
 Yang diterima dengan sadar: guru bisa membuka token lebih awal dari jamnya. Siswa tetap baru bisa mulai di jam ulangan, tetapi jadwal itu tidak bisa dibatalkan lagi. Satu paket untuk beberapa kelas di hari yang berjauhan membuat koreksi esai kelas pertama menunggu kelas terakhir selesai, sama dengan UTS. Buat paket per kelas kalau harinya berjauhan.
 
+### 7.13 Simulasi
+
+Keputusan pemilik produk 18 November 2026, untuk gladi bersih dan pelatihan pengawas di tahap 5. Seperti kelas kosong yang dipinjam untuk gladi: bangku, kartu peserta, dan lembar soalnya tiruan, jadi daftar siswa, paket, buku nilai, dan rapor sekolah tidak tersentuh.
+
+1. **Operator membuatnya** dari bagian Simulasi di Pengaturan, dengan jumlah siswa (1 sampai 40) dan jam mulai. Isinya sekolah latihan tersendiri: satu guru latihan, siswa latihan bernama Siswa Latihan 1 dan seterusnya, satu paket UTS Matematika berisi sembilan soal contoh yang sudah dikunci, satu paket kosong untuk mencoba menulis soal, dan satu ruang yang link pengawasnya langsung siap.
+2. **Yang mencoba orang sungguhan.** Guru masuk lewat alamat masuk latihan dengan akun guru latihan, pengawas membuka link pengawas, dan siswa memakai kartu siswa latihan yang dicetak operator. Alurnya sama persis dengan ujian sungguhan: daftar hadir, token, mengerjakan, keluar halaman, tutup sesi, koreksi esai, dan rilis nilai.
+3. **Ulangi ujian** membuang semua paket, jadwal, dan jawaban latihan lalu membuat ulang dengan jam mulai baru. Akunnya tetap, jadi kartu yang sudah dicetak tetap berlaku.
+4. **Hapus simulasi** menghapus sekolah latihan beserta semua akunnya.
+
+Sekolah latihan tidak pernah muncul di layar masuk sekolah sungguhan, tidak dihitung sebagai pelanggan di layar superadmin, dan tidak bisa dibuka superadmin. Mengarsipkan sekolah ikut mematikan latihannya, dan menghapus sekolah ikut menghapusnya.
+
 ---
 
 ## 8. Skema database
@@ -878,7 +889,7 @@ Empat hal saja yang dicatat permanen. Mencatat semuanya membuat catatan tidak te
 | 2 | Perakitan paket, alur persetujuan operator, penjadwalan sesi ruang, penempatan peserta, papan pantau setoran | 1 minggu |
 | 3 | Mesin ujian: layar siswa, IndexedDB, sinkronisasi, waktu, papan pantau pengawas, buka kembali | 3 minggu |
 | 4 | Koreksi otomatis, koreksi esai, rilis nilai, rekap dan ekspor, analisis butir soal | 1 minggu |
-| 5 | Uji coba satu kelas lalu serentak seratus siswa, pelatihan pengawas | 1 minggu |
+| 5 | Uji coba satu kelas lalu serentak seratus siswa, pelatihan pengawas. Simulasi (bagian 7.13) untuk gladi bersihnya | 1 minggu |
 | 6 | Buku nilai guru, rapor wali kelas, papan rapor operator (bagian 7.11). Ekspor e-Rapor tetap menunggu template | 2 minggu |
 | 7 | Ulangan harian yang dipegang guru sendiri, nilainya masuk buku nilai (bagian 7.12) | 1 minggu |
 

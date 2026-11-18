@@ -20,7 +20,8 @@ class DaftarSekolah
 {
     public static function ringkas(): array
     {
-        return Sekolah::query()
+        // Sekolah latihan buatan operator bukan pelanggan.
+        return Sekolah::sungguhan()
             ->withCount([
                 'pengguna as jumlah_operator' => fn ($isi) => $isi->where('peran', Peran::Operator)->where('aktif', true),
                 'pengguna as jumlah_guru' => fn ($isi) => $isi->where('peran', Peran::Guru)->where('aktif', true),
@@ -39,9 +40,11 @@ class DaftarSekolah
     public static function ringkasan(): array
     {
         return [
-            'sekolah_aktif' => Sekolah::whereNull('diarsipkan_pada')->where('aktif', true)->count(),
-            'sekolah_arsip' => Sekolah::whereNotNull('diarsipkan_pada')->count(),
-            'siswa' => Pengguna::where('peran', Peran::Siswa)->whereNotNull('sekolah_id')->count(),
+            'sekolah_aktif' => Sekolah::sungguhan()->whereNull('diarsipkan_pada')->where('aktif', true)->count(),
+            'sekolah_arsip' => Sekolah::sungguhan()->whereNotNull('diarsipkan_pada')->count(),
+            'siswa' => Pengguna::where('peran', Peran::Siswa)
+                ->whereHas('sekolah', fn ($sekolah) => $sekolah->sungguhan())
+                ->count(),
             'pemasukan_bulan_ini' => (int) Langganan::whereBetween('dibayar_pada', [
                 now()->startOfMonth()->toDateString(),
                 now()->endOfMonth()->toDateString(),

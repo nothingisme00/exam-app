@@ -208,12 +208,15 @@ class SekolahController extends Controller
             // luar pola itu tersimpan tetapi tidak pernah bisa dibuka.
             'kode' => [
                 'nullable', 'regex:/^[a-z0-9-]{2,30}$/',
+                // Awalan alamat sekolah latihan, SimulasiSekolah::kode.
+                'not_regex:/^latihan-/',
                 Rule::notIn(self::awalAlamatAplikasi()),
                 Rule::unique('sekolah', 'kode')->ignore($sekolah),
             ],
         ], [
             'kode.regex' => 'Kode berisi 2 sampai 30 huruf, angka, atau tanda hubung, tanpa spasi.',
             'kode.not_in' => 'Kode ini sudah dipakai alamat aplikasi. Pilih kode lain.',
+            'kode.not_regex' => 'Awalan latihan- dipakai simulasi. Pilih kode lain.',
             'kode.unique' => 'Kode ini sudah dipakai sekolah lain. Pilih kode lain.',
         ], ['nama' => 'nama sekolah']);
 
@@ -307,6 +310,9 @@ class SekolahController extends Controller
             'diarsipkan_pada' => $diarsipkan ? now() : null,
             'aktif' => ! $diarsipkan,
         ]);
+
+        // Akun latihan sekolah itu ikut tidak bisa masuk.
+        $sekolah->latihan()->update(['aktif' => ! $diarsipkan]);
 
         JejakSuperadminPencatat::catat(
             $request,
