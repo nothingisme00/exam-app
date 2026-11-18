@@ -548,9 +548,10 @@ describe('mesin ujian', () => {
         globalThis.fetch = fetchAsli
     })
 
-    // Selama terkunci HP bertanya tiap 10 detik apakah pengawas sudah
-    // mengizinkan. Pembatas sinkron 10 kali semenit, jadi 6 masih aman.
-    it('selama terkunci bertanya ke server tiap 10 detik', async () => {
+    // Selama terkunci HP bertanya tiap 4 detik apakah pengawas sudah
+    // mengizinkan, supaya siswa tidak perlu memuat ulang. Pembatas sinkron 20
+    // kali semenit, jadi 15 masih aman.
+    it('selama terkunci bertanya ke server tiap 4 detik', async () => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
 
         const mesin = await mesinBerjalan({ acak: () => 0 })
@@ -568,7 +569,7 @@ describe('mesin ujian', () => {
             // Putaran berikutnya baru dijadwalkan sesudah penyimpanan
             // perangkat selesai, yang berjalan di luar jam palsu.
             for (let i = 0; i < 3; i++) {
-                await vi.advanceTimersByTimeAsync(10000)
+                await vi.advanceTimersByTimeAsync(4000)
                 await tuntaskan()
             }
 
@@ -577,6 +578,68 @@ describe('mesin ujian', () => {
             mesin.matikan()
             vi.useRealTimers()
         }
+    })
+
+    // Selama siswa di aplikasi lain kiriman bisa gagal. Dulu jedanya lalu
+    // memanjang sampai 40 detik lebih, dan sesudah pengawas mengizinkan siswa
+    // menunggu hampir semenit sampai memuat ulang sendiri. Laporan 18 November
+    // 2026. HP yang terkunci hanya sedikit, jadi tidak ikut menahan gelombang.
+    it('selama terkunci jedanya tidak memanjang walau kiriman gagal', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+
+        const mesin = await mesinBerjalan({ acak: () => 0 })
+        const percobaan = () => globalThis.fetch.mock.calls.filter(([alamat]) => alamat === '/api/ujian/sinkron').length
+
+        try {
+            jaringan.aturBalasan('/api/ujian/sinkron', balasanSinkron([]))
+            mesin.nyalakan()
+            await tuntaskan()
+            await mesin.catatKeluar()
+            await tuntaskan()
+
+            jaringan.matikan()
+
+            for (let i = 0; i < 3; i++) {
+                await vi.advanceTimersByTimeAsync(4000)
+                await tuntaskan()
+            }
+
+            const awal = percobaan()
+
+            for (let i = 0; i < 3; i++) {
+                await vi.advanceTimersByTimeAsync(4000)
+                await tuntaskan()
+            }
+
+            expect(percobaan() - awal).toBe(3)
+        } finally {
+            jaringan.hidupkan()
+            mesin.matikan()
+            vi.useRealTimers()
+        }
+    })
+
+    // HP yang terkunci menunggu izin pengawas. sesi_pindah saat ia mencoba masuk
+    // berarti belum diizinkan atau ada HP lain yang lebih dulu masuk, jadi HP
+    // ini tetap di layar terkunci dan mencoba lagi. Dulu mesinnya berhenti
+    // total, dan hanya memuat ulang yang menolong.
+    it('sesi_pindah saat membuka kunci tidak menghentikan mesin', async () => {
+        const mesin = await mesinBerjalan()
+
+        await mesin.catatKeluar()
+        await tuntaskan()
+
+        jaringan.aturBalasan('/api/ujian/sinkron', { kode: 'token_salah' }, 409)
+        jaringan.aturBalasan('/api/ujian/mulai', { kode: 'sesi_pindah' }, 409)
+        await mesin.sinkronSekarang()
+
+        expect(mesin.keadaan.kodeBerhenti).toBeNull()
+        expect(mesin.keadaan.sesi.terkunci).toBe(true)
+
+        jaringan.aturBalasan('/api/ujian/mulai', { ...PAKET, token_sesi: 'token-baru' })
+        await mesin.sinkronSekarang()
+
+        expect(mesin.keadaan.sesi.terkunci).toBe(false)
     })
 
     // Izinkan lanjut mengosongkan token perangkat di server, jadi kiriman

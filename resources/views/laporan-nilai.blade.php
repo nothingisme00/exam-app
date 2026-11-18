@@ -41,7 +41,11 @@
         }
 
         .lembar {
-            max-width: 800px;
+            /* Selebar isi kertas A4, juga di layar. Di HP lembar ini
+               diperkecil utuh lewat skrip di akhir halaman, jadi tampilannya
+               sama dengan hasil cetak dan tidak ada yang terlipat. */
+            width: 190mm;
+            box-sizing: content-box;
             margin: 0 auto;
             padding: 24px;
             border: 1px solid #cbd5e1;
@@ -91,7 +95,7 @@
         @media print {
             body { background: #fff; padding: 0; }
             .atas { display: none; }
-            .lembar { max-width: none; padding: 0; border: 0; }
+            .lembar { width: 190mm; zoom: 1 !important; max-width: none; padding: 0; border: 0; }
             .lembar + .lembar { margin-top: 0; }
             th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
@@ -191,5 +195,22 @@
             </div>
         </div>
     @endforeach
+    <script>
+        // Lembar selebar kertas diperkecil utuh supaya muat di layar HP,
+        // laporan pemilik produk 18 November 2026: tabel terpotong dan isian
+        // patah per kata. Cetakan memakai zoom 1 lewat @media print.
+        (function () {
+            function pas() {
+                document.querySelectorAll('.lembar').forEach(function (lembar) {
+                    lembar.style.zoom = ''
+                    var skala = (document.documentElement.clientWidth - 32) / lembar.offsetWidth
+                    lembar.style.zoom = skala < 1 ? skala : ''
+                })
+            }
+
+            pas()
+            window.addEventListener('resize', pas)
+        })()
+    </script>
 </body>
 </html>

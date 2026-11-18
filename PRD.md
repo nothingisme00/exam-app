@@ -616,7 +616,7 @@ Begitu server mencatat status `dikumpulkan`, semua perubahan setelah itu ditolak
 | Halaman dimuat ulang di perangkat sama | Data ditemukan di IndexedDB dan langsung lanjut. Server tidak dihubungi |
 | Pindah perangkat karena HP rusak | Jawaban terakhir diambil dari server. Yang hilang paling banyak 20 detik terakhir |
 | Data browser terhapus | Sama seperti pindah perangkat |
-| Keluar dari halaman ujian | Layar soal terkunci sampai pengawas menekan Izinkan lanjut, lalu HP masuk lagi sendiri lewat token ruang yang diingatnya. Memuat ulang halaman tetap terkunci |
+| Keluar dari halaman ujian | Layar soal terkunci sampai pengawas menekan Izinkan lanjut, lalu HP masuk lagi sendiri lewat token ruang yang diingatnya, dalam beberapa detik tanpa memuat ulang. Memuat ulang halaman tetap terkunci |
 
 Untuk dua keadaan terakhir, siswa tidak boleh masuk sendiri. Pengawas harus menekan tombol izinkan masuk ulang.
 

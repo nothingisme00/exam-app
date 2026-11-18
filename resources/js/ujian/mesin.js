@@ -29,10 +29,12 @@ const ACAKAN_GAGAL = 0.5
 // tertulis terputus di papan pantau, yang batasnya dua menit.
 const KABAR_DIAM_DETIK = 60
 
-// Selama terkunci karena keluar halaman, HP bertanya ke server tiap 10 detik
-// apakah pengawas sudah menekan Izinkan lanjut. Pembatas sinkron 10 kali
-// semenit per akun, jadi 6 kali semenit masih aman.
-const JEDA_TERKUNCI_DETIK = 10
+// Selama terkunci karena keluar halaman, HP bertanya ke server tiap 4 detik
+// apakah pengawas sudah menekan Izinkan lanjut, supaya siswa tidak perlu
+// memuat ulang. Pembatas sinkron 20 kali semenit per akun di routes/web.php,
+// jadi sekitar 15 kali semenit masih aman. Kalau salah satunya diubah, takar
+// ulang. Dulu 10 detik, diturunkan 18 November 2026.
+const JEDA_TERKUNCI_DETIK = 4
 
 // Pengawas bisa mengumpulkan atas nama siswa. Tanpa sudah_dikumpulkan di
 // sini, perangkat yang masih terbuka terus mencoba kirim diam diam dan siswa
@@ -166,7 +168,12 @@ export function buatMesin({ acak = Math.random } = {}) {
 
             gagalBerturut += 1
 
-            if (KODE_BERHENTI.includes(hasil.kode)) {
+            // Untuk HP yang terkunci, sesi_pindah berarti belum diizinkan atau
+            // ada HP lain yang lebih dulu masuk. HP ini tetap di layar terkunci
+            // dan mencoba lagi di denyut berikutnya. Dulu mesinnya berhenti
+            // total dan hanya memuat ulang yang menolong. HP yang tidak
+            // terkunci dan dikalahkan HP lain tetap berhenti.
+            if (KODE_BERHENTI.includes(hasil.kode) && ! (hasil.kode === 'sesi_pindah' && terkunci())) {
                 await berhenti(hasil.kode)
             }
 
@@ -358,12 +365,20 @@ export function buatMesin({ acak = Math.random } = {}) {
     // Saat jaringan sekolah pulih, lima ratus perangkat mencoba mengirim pada
     // detik yang sama. Jeda yang makin panjang menahan gelombang itu, termasuk
     // coba ulang mengumpulkan sesudah waktu habis.
+    //
+    // HP yang terkunci tidak ikut jeda yang memanjang. Selama siswa di
+    // aplikasi lain kirimannya bisa gagal, dan dulu jedanya lalu sampai 40
+    // detik lebih, jadi sesudah pengawas mengizinkan siswa menunggu hampir
+    // semenit dan memuat ulang sendiri. HP yang terkunci hanya sedikit, jadi
+    // tidak ikut membentuk gelombang.
     function jadwalkan() {
         clearTimeout(denyut)
 
-        const dasar = gagalBerturut === 0
-            ? (terkunci() ? JEDA_TERKUNCI_DETIK : JEDA_SINKRON_DETIK)
-            : JEDA_GAGAL_DETIK[Math.min(gagalBerturut - 1, JEDA_GAGAL_DETIK.length - 1)]
+        const dasar = terkunci()
+            ? JEDA_TERKUNCI_DETIK
+            : gagalBerturut === 0
+                ? JEDA_SINKRON_DETIK
+                : JEDA_GAGAL_DETIK[Math.min(gagalBerturut - 1, JEDA_GAGAL_DETIK.length - 1)]
         const jeda = dasar * (1 + acak() * (gagalBerturut === 0 ? ACAKAN_SINKRON : ACAKAN_GAGAL))
 
         // Galat apapun di satu putaran, misalnya penyimpanan perangkat yang

@@ -4952,9 +4952,15 @@ membaca itu sebagai tanda diizinkan lalu memanggil `mulai` sendiri dengan
    sedang terkunci,** dari `sinkron` dan `kumpulkan`. Sesudah `mulai` ia
    memanggil `muatDariPerangkat`, jadi objek mesin dibuat sebagai `const mesin`
    sebelum dikembalikan. Jawaban yang belum terkirim ikut lewat `gabungkan`.
-4. **Selama terkunci denyutnya 10 detik dan selalu mengirim**
-   (`JEDA_TERKUNCI_DETIK`), 6 kali semenit di bawah `throttle:10,1,sinkron`.
-   Kalau pembatasnya diubah, takar ulang. `catatKeluar` menjadwal ulang denyut
+4. **Selama terkunci denyutnya 4 detik dan selalu mengirim**
+   (`JEDA_TERKUNCI_DETIK`), sekitar 15 kali semenit di bawah
+   `throttle:20,1,sinkron`. Sejak 18 November 2026, dulu 10 detik di bawah 10
+   semenit, karena pemilik produk melihat siswa harus memuat ulang sesudah
+   diizinkan. **HP yang terkunci tidak ikut jeda gagal yang memanjang** (5
+   sampai 40 detik), dan **`sesi_pindah` saat HP terkunci mencoba masuk tidak
+   menghentikan mesin**, HP tetap terkunci dan mencoba lagi. HP yang tidak
+   terkunci dan dikalahkan HP lain tetap berhenti. Kalau pembatasnya diubah,
+   takar ulang. `catatKeluar` menjadwal ulang denyut
    yang sedang berjalan, kalau tidak pertanyaan pertama sesudah terkunci masih
    menunggu jeda 20 detik yang lama. `matikan` mengosongkan `denyut` supaya
    mesin yang belum dinyalakan tidak ikut dijadwalkan.
@@ -6007,8 +6013,19 @@ Tesnya di `tests/Feature/AlamatTersimpanTest.php`, `LinkPengawasTest`, dan
 
 Tiga laporan pemilik produk di hari yang sama.
 
-**Cetak daftar hadir dari HP berantakan, di kertas atau PDF.** Layar sebelum
-dicetak wajar. Penyebab yang paling mungkin Chrome Android membesarkan huruf
+**Cetak daftar hadir dari HP berantakan.** Sore harinya pemilik produk
+mengirim tangkapan layar: yang berantakan justru tampilan di layar HP sebelum
+dicetak. Tabel lebih lebar dari layar, nama terlipat tiga baris, dan isian
+patah per kata. **Empat lembar cetak (`daftar-hadir`, `laporan-nilai`,
+`akun-guru`, `rapor`) sekarang selebar kertas di layar (`width: 190mm`,
+`content-box`) dan diperkecil utuh** lewat skrip kecil di akhir halaman yang
+memasang `zoom` di tiap `.lembar`, dihitung lagi saat layar diputar.
+`@media print` memasang `zoom: 1 !important`, jadi cetakan tidak ikut kecil. Di
+370 piksel tidak ada gulir ke samping dan bentuknya sama dengan kertas;
+hurufnya kecil, pengawas mencubit untuk memperbesar. `kartu.blade.php` tidak
+ikut, karena sudah satu kolom di bawah 600 piksel.
+
+Perbaikan pagi harinya untuk cetakan tetap dipakai: Penyebab yang paling mungkin Chrome Android membesarkan huruf
 sendiri (text autosizing) saat menyusun halaman untuk kertas. Kelima lembar
 cetak (`daftar-hadir`, `kartu`, `laporan-nilai`, `akun-guru`, `rapor`) diberi
 `text-size-adjust: 100%` di `html`. Daftar hadir juga `table-layout: fixed`, dan
