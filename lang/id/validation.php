@@ -138,5 +138,6 @@ return [
         'nama_lengkap_uts' => 'nama lengkap UTS',
         'nama_lengkap_uas' => 'nama lengkap UAS',
         'sebutan_nomor_kepala' => 'jenis nomor induk',
+        'ttd' => 'tanda tangan',
     ],
 ];

@@ -43,6 +43,7 @@ use App\Http\Controllers\Superadmin\LanggananController;
 use App\Http\Controllers\Superadmin\PaketController;
 use App\Http\Controllers\Superadmin\PengaturanController;
 use App\Http\Controllers\Superadmin\SekolahController;
+use App\Http\Controllers\TandaTanganController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [DashboardController::class, 'index'])->name('mula');
@@ -71,6 +72,9 @@ Route::middleware('auth')->group(function () {
     Route::post('keluar', [LoginController::class, 'destroy'])->name('keluar');
 
 });
+
+// Tanda tangan kepala sekolah di kartu ujian dan rapor, dari cakram privat.
+Route::get('tanda-tangan-kepala', TandaTanganController::class)->middleware(['auth', 'peran:operator,guru']);
 
 Route::middleware(['auth', 'peran:siswa'])->prefix('siswa')->group(function () {
     Route::get('/', [SiswaUjianController::class, 'beranda'])->name('siswa.beranda');
@@ -263,6 +267,8 @@ Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix(
     Route::delete('tampilan/logo', [TampilanController::class, 'hapusLogo']);
     Route::post('tampilan/logo-kedua', [TampilanController::class, 'logoKedua']);
     Route::delete('tampilan/logo-kedua', [TampilanController::class, 'hapusLogoKedua']);
+    Route::post('tampilan/tanda-tangan', [TampilanController::class, 'tandaTangan']);
+    Route::delete('tampilan/tanda-tangan', [TampilanController::class, 'hapusTandaTangan']);
 
     Route::get('unduh-data', UnduhDataController::class);
 });

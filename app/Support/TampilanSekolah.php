@@ -21,6 +21,8 @@ class TampilanSekolah
         // Logo di kiri kartu ujian, misalnya Tut Wuri Handayani. Sengaja
         // tidak ikut merek, karena merek dikirim ke semua halaman.
         'logo_kedua' => null,
+        // Jalur tanda tangan kepala sekolah di cakram privat, lihat TandaTangan.
+        'ttd_kepala' => null,
         // Kosong berarti nama aplikasi dari Pengaturan superadmin, bukan nama
         // sekolah, karena aplikasinya dipakai banyak sekolah.
         'nama_aplikasi' => '',

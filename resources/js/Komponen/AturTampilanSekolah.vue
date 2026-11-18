@@ -15,6 +15,8 @@ const props = defineProps({
     alamatMasuk: { type: String, required: true },
     logoKedua: { type: String, default: null },
     pilihanNomorKepala: { type: Array, required: true },
+    ttdKepala: { type: String, default: null },
+    hariIni: { type: String, required: true },
 })
 
 const halaman = usePage()
@@ -79,6 +81,27 @@ async function unggahLogo(peristiwa, butir) {
 async function hapusLogo(butir) {
     if (await tanya(`Hapus ${butir.judul.toLowerCase()}?`, { tombol: 'Hapus', bahaya: true })) {
         router.delete(butir.alamat, { preserveScroll: true })
+    }
+}
+
+// Tanda tangan juga dikecilkan di browser dulu, lalu latarnya dibuang server.
+const ttdBaru = useForm({ ttd: null })
+
+async function unggahTandaTangan(peristiwa) {
+    const asli = peristiwa.target.files[0]
+    peristiwa.target.value = ''
+
+    if (! asli) {
+        return
+    }
+
+    ttdBaru.ttd = await kecilkanGambar(asli)
+    ttdBaru.post('/operator/tampilan/tanda-tangan', { forceFormData: true, preserveScroll: true })
+}
+
+async function hapusTandaTangan() {
+    if (await tanya('Hapus tanda tangan kepala sekolah?', { tombol: 'Hapus', bahaya: true })) {
+        router.delete('/operator/tampilan/tanda-tangan', { preserveScroll: true })
     }
 }
 </script>
@@ -179,6 +202,49 @@ async function hapusLogo(butir) {
                         </div>
                     </Isian>
                     <Isian v-model="isian.kota" label="Kota" placeholder="Bekasi" :kesalahan="isian.errors.kota" />
+                </div>
+
+                <!-- Tanda tangan digital kepala sekolah di kartu ujian dan
+                     rapor. Pratinjaunya tiruan blok tanda tangan kartu di atas
+                     latar kotak kotak, supaya latar yang sudah dibuang terlihat. -->
+                <div>
+                    <p class="text-base font-medium">Tanda tangan kepala sekolah</p>
+                    <p class="text-sm text-slate-600">Foto di kertas putih. Latarnya dibuang otomatis.</p>
+
+                    <div class="mt-2 flex flex-wrap items-center gap-4">
+                        <div
+                            class="w-56 shrink-0 rounded-xl border border-slate-200 px-3 py-2 text-center text-xs text-slate-900"
+                            style="background: repeating-conic-gradient(#e2e8f0 0 25%, #fff 0 50%) 0 0 / 12px 12px"
+                            aria-hidden="true"
+                        >
+                            <p>{{ isian.kota ? isian.kota + ', ' : '' }}{{ hariIni }}</p>
+                            <p>Kepala Sekolah,</p>
+                            <div class="relative h-8">
+                                <img v-if="ttdKepala" :src="ttdKepala" alt="" class="absolute -bottom-1.5 left-1/2 max-h-9.5 max-w-36 -translate-x-1/2 object-contain">
+                            </div>
+                            <p class="font-bold underline">{{ isian.kepala_sekolah || '(.................................)' }}</p>
+                            <p v-if="isian.nip_kepala_sekolah">{{ isian.sebutan_nomor_kepala }} {{ isian.nip_kepala_sekolah }}</p>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+                            <label class="tombol tombol-sekunder tombol-kecil cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-merek-700">
+                                {{ ttdBaru.processing ? 'Mengunggah' : (ttdKepala ? 'Ganti' : 'Unggah') }}
+                                <input
+                                    type="file"
+                                    accept="image/png,image/jpeg,image/webp"
+                                    class="sr-only"
+                                    :disabled="ttdBaru.processing"
+                                    @change="unggahTandaTangan"
+                                >
+                            </label>
+
+                            <button v-if="ttdKepala" type="button" class="tombol tombol-bahaya tombol-kecil" @click="hapusTandaTangan">
+                                Hapus
+                            </button>
+                        </div>
+                    </div>
+
+                    <p v-if="ttdBaru.errors.ttd" class="mt-1 text-base text-red-700">{{ ttdBaru.errors.ttd }}</p>
                 </div>
             </section>
 

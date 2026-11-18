@@ -35,6 +35,9 @@ rclone copy "$SEMENTARA" "$TUJUAN/dump/$TANGGAL"
 # cadangannya. Gambar yang sudah disapu pembersih mingguan memang menetap di
 # cadangan, dan itu harga yang murah.
 rclone copy /var/www/ujian/storage/app/public "$TUJUAN/berkas"
+# Tanda tangan kepala sekolah di cakram privat, bukan public, lihat
+# app/Support/TandaTangan.php.
+rclone copy /var/www/ujian/storage/app/private/ttd "$TUJUAN/ttd"
 
 # Dump yang lebih tua dari dua pekan dibuang. Dibatasi ke awalan dump saja.
 # Kalau menyasar seluruh tujuan, gambar yang masih dipakai ikut terhapus,

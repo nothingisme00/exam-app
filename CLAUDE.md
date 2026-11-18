@@ -6252,3 +6252,46 @@ Diperiksa lewat PDF Chrome tanpa layar dan tangkapannya, termasuk bingkai 320
 dan 360 piksel tanpa gulir ke samping. Layar Pengaturan dengan dua baris logo,
 isian nama lengkap, dan pilihan sebutan nomor belum dilihat lewat browser.
 Tesnya di `SiswaKartuTest`, `TampilanTest`, `SimulasiTest`, dan `RaporTest`.
+
+## Perubahan 18 November 2026: tanda tangan digital kepala sekolah
+
+Operator mengunggah foto tanda tangan kepala sekolah di Pengaturan → Identitas
+sekolah, latarnya dibuang otomatis, lalu dipasang di ruang tanda tangan kartu
+ujian dan rapor, permintaan pemilik produk. Dipakai di keduanya, pilihan
+pemilik produk (kartu saja tidak dipilih). Tidak ada migrasi.
+
+Satu pintunya `App\Support\TandaTangan`: `simpan`, `hapus`, `alamat`, `jalur`,
+dan `bersihkan`. Hal yang gampang rusak:
+
+1. **Disimpan di cakram privat `local` (`storage/app/private/ttd`), bukan
+   `public` seperti logo,** karena tanda tangan bisa dipakai memalsukan surat.
+   Disajikan `GET /tanda-tangan-kepala` (`TandaTanganController`) hanya untuk
+   operator dan guru, dengan sekolah dari akun yang masuk, tanpa parameter
+   model. Jangan memindahkannya ke `public`.
+2. **`deploy/cadangan.sh` menyalin `storage/app/private/ttd` sendiri,** karena
+   cadangan berkas lain hanya `storage/app/public`.
+3. **Latar dibuang dengan kertas setempat,** bukan satu warna kertas untuk
+   seluruh foto. `kertasSetempat` mengambil persentil 90 tiap petak 32 piksel
+   lalu menghaluskannya di antara titik tengah petak. Versi pertama memakai
+   satu warna kertas, dan foto tiruan berbayang ditolak karena sisi gelapnya
+   terbaca tinta. Kedalaman tinta dari persentil 99,95 selisih terhadap kertas
+   setempat, karena goresan sering kurang dari satu persen foto. Di bawah 60
+   ditolak dengan `TandaTangan::PESAN`. Goresan di bawah 20% kedalaman dibuang
+   sebagai bintik kertas, tepi goresan setengah tembus dengan campuran kertas
+   dikeluarkan supaya tidak berbayang putih. Foto 800 x 500 sekitar 0,6 detik.
+4. **Dipotong rapat ke goresannya** dengan sisa 4 piksel dan disimpan PNG
+   paling lebar 400 piksel, supaya letak di tengah ruang tanda tangan tepat.
+5. **Letaknya tidak menambah tinggi kartu.** `<img>` absolute di dalam
+   `.ruang`, tengah mendatar. Kartu: puncaknya pas di bawah tulisan Kepala
+   Sekolah (`max-height` 9,5 mm, `bottom` -1,5 mm). Versi 13 mm menutupi
+   tulisan itu. Rapor: `max-height` 18,5 mm di ruang 16 mm. Pratinjau di
+   `AturTampilanSekolah.vue` meniru kartu di atas latar kotak kotak, dengan
+   tanggal dari prop `hariIni` yang ditulis server.
+6. **`TampilanController::update` membawa `ttd_kepala`** bersama kedua logo,
+   dan `SimulasiSekolah` membuangnya. Tesnya di `TandaTanganTest` dan
+   `SimulasiTest`.
+
+Diperiksa dengan foto tiruan berbayang bertinta biru di scratchpad dan kartu
+lewat PDF Chrome tanpa layar. Belum dicoba dengan foto tanda tangan sungguhan
+dari HP, dan rapor bertanda tangan belum dilihat tangkapannya. Tesnya di
+`tests/Feature/Operator/TandaTanganTest.php`, `SiswaKartuTest`, dan `RaporTest`.

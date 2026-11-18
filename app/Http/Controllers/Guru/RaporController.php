@@ -12,6 +12,7 @@ use App\Support\KemajuanRapor;
 use App\Support\NilaiRapor;
 use App\Support\SasaranMapel;
 use App\Support\TampilanSekolah;
+use App\Support\TandaTangan;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -198,6 +199,7 @@ class RaporController extends Controller
             'kepala' => $tampilan['kepala_sekolah'],
             'nipKepala' => $tampilan['nip_kepala_sekolah'],
             'sebutanNomorKepala' => $tampilan['sebutan_nomor_kepala'],
+            'ttdKepala' => TandaTangan::alamat($sekolah),
             'tempatTanggal' => trim(($tampilan['kota'] ? $tampilan['kota'].', ' : '').($tanggal?->translatedFormat('j F Y') ?? '')),
             'kelas' => $kelas,
             'fase' => $kelas->tingkat <= 9 ? 'D' : ($kelas->tingkat === 10 ? 'E' : 'F'),

@@ -210,6 +210,7 @@ class RaporTest extends TestCase
         $this->guru->sekolah->update(['tampilan' => [
             'kepala_sekolah' => 'Drs. Ahmad Fauzi', 'kota' => 'Bekasi',
             'nip_kepala_sekolah' => '123', 'sebutan_nomor_kepala' => 'NUPTK',
+            'ttd_kepala' => 'ttd/01JBQF8X2N4VQ7K3RMWZH5PTCD.png',
         ]]);
         $this->tahun->update(['tanggal_rapor_akhir' => '2026-12-19']);
 
@@ -230,6 +231,7 @@ class RaporTest extends TestCase
             ->assertSee('3 hari')
             ->assertSee('Drs. Ahmad Fauzi')
             ->assertSee('NUPTK 123')
+            ->assertSee('/tanda-tangan-kepala?v=01JBQF8X2N4VQ7K3RMWZH5PTCD')
             ->assertSee('Bekasi, 19 Desember 2026')
             ->assertSee('Rina Wati');
     }

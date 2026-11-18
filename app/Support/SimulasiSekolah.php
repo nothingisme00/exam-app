@@ -52,7 +52,7 @@ class SimulasiSekolah
                 'latihan_untuk_id' => $induk->id,
                 // Logo tidak disalin. Menghapus logo di sekolah latihan akan
                 // ikut menghapus berkas milik sekolah asli.
-                'tampilan' => Arr::except($induk->tampilan ?? [], ['logo', 'logo_kedua']),
+                'tampilan' => Arr::except($induk->tampilan ?? [], ['logo', 'logo_kedua', 'ttd_kepala']),
             ]);
 
             $tahunInduk = $induk->tahunAjaran()->where('aktif', true)->first();

@@ -87,7 +87,17 @@
         .tanda-tangan > div { width: 60mm; text-align: center; }
         .tanda-tangan .ruang { height: 16mm; }
         .kepala { margin: 4mm auto 0; width: 70mm; text-align: center; break-inside: avoid; }
-        .kepala .ruang { height: 16mm; }
+        /* Tanda tangan digital kepala sekolah, letaknya sama dengan kartu ujian. */
+        .kepala .ruang { position: relative; height: 16mm; }
+        .kepala .ruang img {
+            position: absolute;
+            left: 50%;
+            bottom: -2.5mm;
+            transform: translateX(-50%);
+            max-width: 50mm;
+            max-height: 18.5mm;
+            object-fit: contain;
+        }
 
         @media print {
             body { background: #fff; padding: 0; }
@@ -233,7 +243,7 @@
             <div class="kepala">
                 <p>Mengetahui,</p>
                 <p>Kepala sekolah</p>
-                <div class="ruang"></div>
+                <div class="ruang">@if ($ttdKepala)<img src="{{ $ttdKepala }}" alt="">@endif</div>
                 <p>({{ $kepala ?: '.................................' }})</p>
                 @if ($nipKepala)<p>{{ $sebutanNomorKepala }} {{ $nipKepala }}</p>@endif
             </div>

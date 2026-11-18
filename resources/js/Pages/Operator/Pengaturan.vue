@@ -19,6 +19,8 @@ defineProps({
     alamatMasuk: { type: String, required: true },
     logoKedua: { type: String, default: null },
     pilihanNomorKepala: { type: Array, required: true },
+    ttdKepala: { type: String, default: null },
+    hariIni: { type: String, required: true },
     langganan: { type: Object, required: true },
     surelOperator: { type: String, default: '' },
     akun: { type: Object, required: true },
@@ -39,6 +41,8 @@ defineProps({
                 :alamat-masuk="alamatMasuk"
                 :logo-kedua="logoKedua"
                 :pilihan-nomor-kepala="pilihanNomorKepala"
+                :ttd-kepala="ttdKepala"
+                :hari-ini="hariIni"
             />
 
             <AturSimulasi id="simulasi" class="scroll-mt-24" :latihan="latihan" :paling="siswaLatihanPalingBanyak" />

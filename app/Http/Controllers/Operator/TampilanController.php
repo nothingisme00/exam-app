@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Operator;
 use App\Http\Controllers\Controller;
 use App\Support\GambarSoal;
 use App\Support\TampilanSekolah;
+use App\Support\TandaTangan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 // Operator mengatur tampilan sekolahnya sendiri, keputusan pemilik produk
 // 30 September 2026. Ada di kelompok /operator, jadi ikut hanya bisa dibaca
@@ -45,11 +47,11 @@ class TampilanController extends Controller
         ]);
 
         // Isian kosong tidak disimpan, jadi kembali ke nilai bawaan di
-        // TampilanSekolah::BAWAAN. Kedua logo punya alamatnya sendiri dan
-        // dibawa apa adanya.
+        // TampilanSekolah::BAWAAN. Kedua logo dan tanda tangan punya alamatnya
+        // sendiri dan dibawa apa adanya.
         $sekolah = $request->user()->sekolah;
         $sekolah->update(['tampilan' => [
-            ...Arr::only($sekolah->tampilan, ['logo', 'logo_kedua']),
+            ...Arr::only($sekolah->tampilan, ['logo', 'logo_kedua', 'ttd_kepala']),
             ...array_filter($isian, fn ($nilai) => $nilai !== null),
         ]]);
 
@@ -82,6 +84,29 @@ class TampilanController extends Controller
         TampilanSekolah::hapusLogo($request->user()->sekolah, 'logo_kedua');
 
         return back()->with('berhasil', 'Logo kedua sudah dihapus.');
+    }
+
+    // Tanda tangan kepala sekolah untuk kartu ujian dan rapor, latarnya
+    // dibuang di TandaTangan::bersihkan.
+    public function tandaTangan(Request $request): RedirectResponse
+    {
+        $request->validate(
+            ['ttd' => ['required', ...GambarSoal::ATURAN]],
+            ['ttd.dimensions' => GambarSoal::PESAN_SISI],
+        );
+
+        if (! TandaTangan::simpan($request->user()->sekolah, $request->file('ttd'))) {
+            throw ValidationException::withMessages(['ttd' => TandaTangan::PESAN]);
+        }
+
+        return back()->with('berhasil', 'Tanda tangan sudah dipasang.');
+    }
+
+    public function hapusTandaTangan(Request $request): RedirectResponse
+    {
+        TandaTangan::hapus($request->user()->sekolah);
+
+        return back()->with('berhasil', 'Tanda tangan sudah dihapus.');
     }
 
     private function pasang(Request $request, string $kunci): RedirectResponse

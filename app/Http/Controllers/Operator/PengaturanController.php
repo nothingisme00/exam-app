@@ -8,6 +8,7 @@ use App\Support\Pengaturan;
 use App\Support\PerpanjangLangganan;
 use App\Support\SimulasiSekolah;
 use App\Support\TampilanSekolah;
+use App\Support\TandaTangan;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -41,6 +42,10 @@ class PengaturanController extends Controller
             'bawaan' => [...TampilanSekolah::BAWAAN, 'nama_aplikasi' => Pengaturan::ambil('nama_aplikasi')],
             'pilihanWarna' => TampilanSekolah::WARNA,
             'pilihanNomorKepala' => TampilanSekolah::SEBUTAN_NOMOR_KEPALA,
+            'ttdKepala' => TandaTangan::alamat($sekolah),
+            // Tanggal pratinjau tanda tangan ditulis server, karena data bahasa
+            // Indonesia di Chrome lama belum tentu ada.
+            'hariIni' => now()->translatedFormat('j F Y'),
             'alamatMasuk' => TampilanSekolah::alamatMasuk($sekolah),
             'langganan' => PerpanjangLangganan::ringkasan($sekolah),
             'surelOperator' => $request->user()->email,

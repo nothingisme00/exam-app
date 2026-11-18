@@ -104,7 +104,19 @@
         }
         .kaki .catatan { font-weight: 700; line-height: 1.35; }
         .ttd { text-align: center; }
-        .ttd .ruang { height: 8mm; }
+        /* Tanda tangan digital duduk di tengah ruang dan menumpang sedikit ke
+           nama di bawahnya seperti tanda tangan basah, tanpa menambah tinggi
+           kartu. Latarnya sudah transparan dari TandaTangan::bersihkan. */
+        .ttd .ruang { position: relative; height: 8mm; }
+        .ttd .ruang img {
+            position: absolute;
+            left: 50%;
+            bottom: -1.5mm;
+            transform: translateX(-50%);
+            max-width: 36mm;
+            max-height: 9.5mm;
+            object-fit: contain;
+        }
         .ttd .nama-kepala { font-weight: 700; text-decoration: underline; }
 
         @media screen and (max-width: 600px) {
@@ -174,7 +186,7 @@
                     <div class="ttd">
                         <p>{{ $tempatTanggal }}</p>
                         <p>Kepala Sekolah,</p>
-                        <div class="ruang"></div>
+                        <div class="ruang">@if ($ttdKepala)<img src="{{ $ttdKepala }}" alt="">@endif</div>
                         @if ($kepala)
                             <p class="nama-kepala">{{ $kepala }}</p>
                         @else

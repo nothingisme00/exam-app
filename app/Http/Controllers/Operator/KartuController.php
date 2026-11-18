@@ -8,6 +8,7 @@ use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\Sekolah;
 use App\Support\TampilanSekolah;
+use App\Support\TandaTangan;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 
@@ -58,6 +59,7 @@ class KartuController extends Controller
             'kepala' => $tampilan['kepala_sekolah'],
             'nipKepala' => $tampilan['nip_kepala_sekolah'],
             'sebutanNomorKepala' => $tampilan['sebutan_nomor_kepala'],
+            'ttdKepala' => TandaTangan::alamat($sekolah),
             'tempatTanggal' => ($tampilan['kota'] ? $tampilan['kota'].', ' : '').now()->translatedFormat('j F Y'),
         ]);
     }

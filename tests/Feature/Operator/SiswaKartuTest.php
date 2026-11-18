@@ -269,6 +269,19 @@ class SiswaKartuTest extends TestCase
             ->assertSee('Penilaian Tengah Semester');
     }
 
+    public function test_kartu_memuat_tanda_tangan_kepala_sekolah_kalau_ada(): void
+    {
+        [$admin, $kelas] = $this->dataAwal();
+        $this->actingAs($admin)->post('/operator/siswa', ['nama' => 'Siti Rahma', 'nomor_induk' => '0051234567', 'kelas_id' => $kelas->id]);
+
+        $this->actingAs($admin)->get("/operator/kartu/{$kelas->id}")->assertDontSee('/tanda-tangan-kepala');
+
+        $admin->sekolah->update(['tampilan' => ['ttd_kepala' => 'ttd/01JBQF8X2N4VQ7K3RMWZH5PTCD.png']]);
+
+        $this->actingAs($admin)->get("/operator/kartu/{$kelas->id}")
+            ->assertSee('/tanda-tangan-kepala?v=01JBQF8X2N4VQ7K3RMWZH5PTCD');
+    }
+
     public function test_sebutan_nomor_kepala_sekolah_bisa_selain_nip(): void
     {
         [$admin, $kelas] = $this->dataAwal();
