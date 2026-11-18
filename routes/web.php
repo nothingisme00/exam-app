@@ -43,13 +43,16 @@ use App\Http\Controllers\Superadmin\LanggananController;
 use App\Http\Controllers\Superadmin\PaketController;
 use App\Http\Controllers\Superadmin\PengaturanController;
 use App\Http\Controllers\Superadmin\SekolahController;
-use App\Models\Sekolah;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [DashboardController::class, 'index'])->name('mula');
 
 Route::middleware('guest')->group(function () {
-    Route::get('masuk', [LoginController::class, 'create'])->name('masuk');
+    // no-store supaya tombol kembali selalu bertanya ke server, bukan memakai
+    // salinan di tembolok browser. Tanpa itu siswa yang layar soalnya dikunci
+    // bisa kembali sampai halaman masuk, padahal server akan mengalihkannya ke
+    // beranda lalu ke layar terkunci. Laporan 18 November 2026.
+    Route::get('masuk', [LoginController::class, 'create'])->name('masuk')->middleware('cache.headers:no_store');
     Route::post('masuk', [LoginController::class, 'store']);
     // Kode dari HP superadmin. Lima tebakan semenit, dan sesi menunggunya
     // habis dalam lima menit, jadi sejuta kemungkinan tidak bisa dicoba habis.
@@ -363,5 +366,5 @@ Route::get('up', fn () => response('OK', 200, ['Content-Type' => 'text/plain']))
 // sudah ada. Pengikat {sekolahMasuk} ada di AppServiceProvider, karena di sini
 // tidak terpasang selama daftar alamat di-cache.
 Route::get('{sekolahMasuk}', [LoginController::class, 'create'])
-    ->middleware('guest')
+    ->middleware(['guest', 'cache.headers:no_store'])
     ->where('sekolahMasuk', '[A-Za-z0-9-]{2,30}');

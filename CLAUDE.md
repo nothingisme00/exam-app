@@ -6002,3 +6002,59 @@ gampang rusak:
 
 Tesnya di `tests/Feature/AlamatTersimpanTest.php`, `LinkPengawasTest`, dan
 `JagaTest`.
+
+## Perubahan 18 November 2026: cetak dari HP, tombol kembali, alarm tanpa kotak
+
+Tiga laporan pemilik produk di hari yang sama.
+
+**Cetak daftar hadir dari HP berantakan, di kertas atau PDF.** Layar sebelum
+dicetak wajar. Penyebab yang paling mungkin Chrome Android membesarkan huruf
+sendiri (text autosizing) saat menyusun halaman untuk kertas. Kelima lembar
+cetak (`daftar-hadir`, `kartu`, `laporan-nilai`, `akun-guru`, `rapor`) diberi
+`text-size-adjust: 100%` di `html`. Daftar hadir juga `table-layout: fixed`, dan
+`.lembar` di `@media print` dipatok `190mm`. PDF 40 siswa dari jendela 360
+piksel di Chromium tetap selembar. Pencetakan Android sungguhan tidak bisa
+ditiru Chromium, jadi kalau masih berantakan di HP, minta foto atau PDF-nya.
+
+**Tombol kembali tidak bisa membawa siswa keluar dari layar terkunci.** Tiga
+lapis, ketiganya wajib, karena Chrome melompati entri riwayat yang dibuat
+tanpa ketukan:
+
+1. `tanganiKembali` di `Siswa/Ujian.vue` menambah entri lagi selama `terkunci`
+   atau `perluToken`, tanpa pindah soal.
+2. `Siswa/Beranda.vue` langsung `location.replace('/siswa/ujian')` kalau isi
+   perangkat milik siswa itu masih terkunci dan soalnya masih ada. Sengaja dari
+   isi perangkat, bukan `terkunci` di server, karena siswa yang pindah HP tidak
+   punya soal di HP barunya dan pengalihan dari server akan melempar beranda
+   dan halaman ujian bolak balik tanpa henti.
+3. **Halaman masuk `no-store`** lewat `cache.headers:no_store` di `GET masuk`
+   dan `{sekolahMasuk}`, dan **`app.js` memuat ulang halaman yang dipulihkan
+   dari bfcache** (`pageshow` dengan `persisted`). Tanpa keduanya tombol
+   kembali menampilkan halaman masuk dari tembolok browser tanpa bertanya ke
+   server, jadi pengalihan siswa yang sudah masuk ke beranda tidak terjadi. Ini
+   ketahuan lewat browse.
+
+Kembali terus sampai keluar dari Chrome tetap mungkin, dan itu sudah terhitung
+keluar halaman.
+
+**Alarm tanpa kotak apa pun.** Pemilik produk memilih tanpa kotak "Izinkan
+notifikasi" dari Chrome, sudah diberi tahu akibatnya alarm tidak terdengar
+selama pengawas membuka aplikasi lain. Hal yang gampang rusak:
+
+1. **`PapanPantau.vue` tidak meminta izin notifikasi maupun mendaftarkan
+   langganan,** dan prop `kunciNotifikasi` tidak dikirim lagi. Kode server Web
+   Push (`NotifikasiPengawas`, `POST /pengawas/sesi/{sesi}/notifikasi`, tabel
+   `notifikasi_pengawas`) dan penangan `push` di `pekerja-ujian.js` dibiarkan
+   supaya bisa dinyalakan lagi. Jangan memanggil `Notification.requestPermission`
+   tanpa bertanya.
+2. **Suara disiapkan satu pendengar `click` dan `keydown` di `app.js`** untuk
+   alamat berawalan `/p/`, `/j/`, dan `/pengawas`, bukan di papan pantau. Konteks
+   suara `bunyi.js` hidup terus selama pindah halaman Inertia, jadi ketukan Masuk
+   sebagai pengawas sudah menyiapkan alarm. Diperiksa lewat browse: konteks
+   suaranya `running` begitu papan pantau terbuka, tanpa ketukan tambahan.
+   Halaman siswa tidak ikut, supaya HP siswa tidak membuat konteks suara.
+3. Papan pantau yang dimuat ulang baru bersuara sesudah ketukan pertama. Itu
+   aturan browser, dan sesuai pilihan pemilik produk tidak ada tulisan untuk itu.
+
+Nama siswa simulasi sekarang `Siswa Latihan 01` dan seterusnya, supaya urut
+nama di daftar hadir tidak 1, 10, 11, ... 2.

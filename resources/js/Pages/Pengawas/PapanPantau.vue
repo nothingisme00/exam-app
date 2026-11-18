@@ -6,9 +6,8 @@ import Ikon from '../../Komponen/Ikon.vue'
 import KepalaDaftarPeserta from '../../Komponen/KepalaDaftarPeserta.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Utama from '../../Layouts/Utama.vue'
-import { bunyikan, hentikanBunyi, siapkanBunyi } from '../../bunyi.js'
+import { bunyikan, hentikanBunyi } from '../../bunyi.js'
 import { catatanKeluar, JEDA_PANTAU_DETIK, keluarBaru, perluSegarPenuh } from '../../keluarHalaman.js'
-import { notifikasiDidukung, nyalakanNotifikasi } from '../../notifikasi.js'
 import { segarBerkala } from '../../segar.js'
 import { tanya } from '../../tanya.js'
 import { ambil } from '../../ujian/kirim.js'
@@ -18,8 +17,6 @@ const props = defineProps({
     // Operator boleh membuka lagi ruang yang sudah ditutup.
     bisaBukaLagi: { type: Boolean, default: false },
     alasanBukaKembali: { type: Array, required: true },
-    // Kosong kalau kunci notifikasi belum diisi di .env server.
-    kunciNotifikasi: { type: String, default: null },
 })
 
 const peserta = ref([])
@@ -89,35 +86,11 @@ let hentikan = null
 const ditandai = ref(new Set())
 let keluarLama = null
 
-// Browser menolak suara sebelum halaman disentuh, dan notifikasi HP hanya bisa
-// diizinkan dari ketukan. Tanpa tombol apa pun, keputusan pemilik produk 13
-// November 2026: suara disiapkan di setiap ketukan apa saja, dan izin
-// notifikasi diminta saat Buka sesi ditekan. Ruang yang sudah dibuka orang
-// lain memintanya di ketukan pertama, karena pengawasnya tidak pernah menekan
-// Buka sesi.
-//
-// Wajib click, bukan pointerdown. Di layar sentuh Chrome baru menganggap
-// ketukan sebagai izin bunyi saat jari diangkat, jadi pointerdown dulu sering
-// tidak menyiapkan apa pun.
-const pakaiNotifikasi = Boolean(props.kunciNotifikasi) && notifikasiDidukung()
-let izinDiminta = false
-
-function mintaIzinNotifikasi() {
-    if (! pakaiNotifikasi || izinDiminta || Notification.permission !== 'default') {
-        return
-    }
-
-    izinDiminta = true
-    nyalakanNotifikasi(props.kunciNotifikasi, props.sesi.id, true)
-}
-
-function saatKetuk() {
-    siapkanBunyi()
-
-    if (! perluDaftarHadir.value) {
-        mintaIzinNotifikasi()
-    }
-}
+// Suara disiapkan oleh pendengar ketukan di app.js, di semua halaman pengawas,
+// jadi ketukan Masuk sebagai pengawas di link sudah menyiapkannya sebelum
+// halaman ini terbuka. Kotak izin notifikasi HP tidak pernah diminta sejak 18
+// November 2026, keputusan pemilik produk: tanpa kotak apa pun, walaupun
+// akibatnya alarm tidak terdengar selama pengawas membuka aplikasi lain.
 
 const namaDitandai = computed(() => {
     const nama = peserta.value.filter((orang) => ditandai.value.has(orang.id)).map((orang) => orang.nama)
@@ -193,9 +166,6 @@ function alihSemua() {
 // dikirim ke teman di rumah, jadi yang tidak dicentang ditolak walaupun
 // tahu tokennya. Server tetap menerima yang tidak hadir.
 async function bukaSesi() {
-    // Diminta sebelum tanya, selagi ketukan pengawas masih dianggap browser.
-    mintaIzinNotifikasi()
-
     const tidakHadir = peserta.value.filter((orang) => ! hadir.value.includes(orang.id)).map((orang) => orang.id)
 
     if (tidakHadir.length > 0
@@ -244,39 +214,18 @@ async function tahanLayar() {
     }
 }
 
-// Kabar dari pekerja-ujian.js saat notifikasi tiba selagi halaman terbuka.
-function saatKabarPush(peristiwa) {
-    if (peristiwa.data?.jenis === 'keluar' && peristiwa.data.sesi === props.sesi.id) {
-        segarkan()
-    }
-}
-
 onMounted(() => {
     segarkan()
     hentikan = segarBerkala(denyutPantau, JEDA_PANTAU_DETIK)
 
-    // Fase tangkap, supaya tetap terdengar walau tombolnya menghentikan
-    // peristiwa.
-    document.addEventListener('click', saatKetuk, true)
-    document.addEventListener('keydown', saatKetuk, true)
     document.addEventListener('visibilitychange', tahanLayar)
-    navigator.serviceWorker?.addEventListener('message', saatKabarPush)
     tahanLayar()
-
-    // HP yang sudah pernah mengizinkan didaftarkan untuk ruang ini tanpa
-    // ketukan.
-    if (pakaiNotifikasi) {
-        nyalakanNotifikasi(props.kunciNotifikasi, props.sesi.id)
-    }
 })
 
 onUnmounted(() => {
     hentikan?.()
     hentikanBunyi()
-    document.removeEventListener('click', saatKetuk, true)
-    document.removeEventListener('keydown', saatKetuk, true)
     document.removeEventListener('visibilitychange', tahanLayar)
-    navigator.serviceWorker?.removeEventListener('message', saatKabarPush)
     penahanLayar?.release().catch(() => {})
 })
 </script>

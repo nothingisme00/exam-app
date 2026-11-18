@@ -215,7 +215,7 @@ class SimulasiTest extends TestCase
     {
         $this->buat(2);
 
-        $this->get('/operator/simulasi/kartu')->assertOk()->assertSee('Siswa Latihan 2');
+        $this->get('/operator/simulasi/kartu')->assertOk()->assertSee('Siswa Latihan 02');
     }
 
     public function test_mengarsipkan_sekolah_asli_mematikan_sekolah_latihannya(): void

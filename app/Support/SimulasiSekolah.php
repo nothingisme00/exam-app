@@ -104,7 +104,9 @@ class SimulasiSekolah
                 $siswa = Pengguna::create([
                     'sekolah_id' => $latihan->id,
                     'peran' => Peran::Siswa,
-                    'nama' => 'Siswa Latihan '.$nomor,
+                    // Nol di depan supaya urut nama tetap 01, 02, ... 10,
+                    // bukan 1, 10, 11, ... 2 di daftar hadir.
+                    'nama' => sprintf('Siswa Latihan %02d', $nomor),
                     'identitas' => end($dipakai),
                     'kata_sandi' => $sandi,
                     'kata_sandi_kartu' => $sandi,

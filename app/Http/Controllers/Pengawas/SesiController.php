@@ -177,8 +177,9 @@ class SesiController extends Controller
             // Tanpa status sesi, karena layar menyegarkan statusnya sendiri.
             'bisaBukaLagi' => WewenangPengawas::bolehBukaLagi($orang, $sesi),
             'alasanBukaKembali' => WewenangPengawas::ALASAN,
-            // Kosong kalau kunci notifikasi belum diisi di .env.
-            'kunciNotifikasi' => NotifikasiPengawas::aktif() ? config('services.notifikasi.publik') : null,
+            // Kunci notifikasi HP tidak dikirim lagi sejak 18 November 2026,
+            // karena pemilik produk memilih tanpa kotak izin apa pun. Alamat
+            // simpan langganan di bawah dibiarkan supaya bisa dinyalakan lagi.
         ]);
     }
 

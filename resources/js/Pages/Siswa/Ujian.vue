@@ -118,7 +118,18 @@ function keSoal(tujuan) {
 }
 
 // Tombol kembali browser memindahkan ke soal sebelumnya, bukan keluar ujian.
+//
+// Selama layar dikunci, kembali tidak ke mana mana sampai pengawas mengizinkan,
+// permintaan pemilik produk 18 November 2026. Entri yang ditambah di sini bisa
+// dilompati Chrome karena bukan dari ketukan, jadi beranda siswa juga
+// mengembalikan HP yang terkunci ke halaman ini.
 function tanganiKembali(peristiwa) {
+    if (terkunci.value || isi.value.perluToken) {
+        history.pushState({ nomor: nomor.value }, '')
+
+        return
+    }
+
     const tujuan = peristiwa.state?.nomor
 
     nomor.value = typeof tujuan === 'number' ? tujuan : Math.max(0, nomor.value - 1)

@@ -1,5 +1,6 @@
 import { createApp, h } from 'vue'
 import { createInertiaApp, router, usePage } from '@inertiajs/vue3'
+import { siapkanBunyi } from './bunyi.js'
 import { tandaiMemuat } from './memuat.js'
 import { ikutiMerek } from './merek.js'
 
@@ -14,6 +15,37 @@ import '@fontsource-variable/inter'
 ikutiMerek(() => usePage().props?.merek)
 
 tandaiMemuat(router)
+
+// Alarm papan pantau selalu siap tanpa tombol maupun kotak izin, keputusan
+// pemilik produk 18 November 2026. Browser menolak suara sebelum halaman
+// diketuk, jadi setiap ketukan di halaman pengawas mana pun menyiapkannya,
+// termasuk Masuk sebagai pengawas di link /p/ dan /j/. Konteks suaranya hidup
+// terus selama pindah halaman Inertia, jadi alarm sudah siap begitu papan
+// pantau terbuka. Halaman siswa tidak ikut, supaya HP siswa tidak membuat
+// konteks suara.
+//
+// Fase tangkap, supaya tetap jalan walau tombolnya menghentikan peristiwa.
+// Wajib click, bukan pointerdown, karena Chrome di layar sentuh baru
+// menganggap ketukan sebagai izin bunyi saat jari diangkat.
+function siapkanAlarm() {
+    if (/^\/(p|j|pengawas)(\/|$)/.test(window.location.pathname)) {
+        siapkanBunyi()
+    }
+}
+
+document.addEventListener('click', siapkanAlarm, true)
+document.addEventListener('keydown', siapkanAlarm, true)
+
+// Halaman yang dipulihkan tombol kembali dari tembolok browser (bfcache) tidak
+// bertanya ke server maupun memasang ulang komponen. Siswa yang layar soalnya
+// dikunci dulu bisa kembali ke halaman masuk atau beranda lama lewat jalan
+// ini. Dimuat ulang, supaya server dan beranda siswa mengembalikannya ke layar
+// terkunci. Laporan pemilik produk 18 November 2026.
+window.addEventListener('pageshow', (peristiwa) => {
+    if (peristiwa.persisted) {
+        window.location.reload()
+    }
+})
 
 // Tiap halaman jadi potongan sendiri, jadi HP siswa tidak ikut mengunduh
 // layar operator dan guru. Potongan yang pernah dibuka disimpan service

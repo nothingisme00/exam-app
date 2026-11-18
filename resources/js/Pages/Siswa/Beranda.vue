@@ -68,8 +68,29 @@ const selesai = computed(() => props.ujian.filter((satu) => satu.status === 'dik
 const adaYangTertunda = computed(() =>
     lokal.value !== null && ! props.ujian.some((satu) => satu.id === lokal.value.peserta_id))
 
+// HP yang layar soalnya dikunci karena keluar halaman tidak boleh berhenti di
+// beranda, permintaan pemilik produk 18 November 2026. Tombol kembali bisa
+// melompati penahan di halaman ujian, jadi beranda yang mengembalikannya.
+// Sengaja dari isi perangkat, bukan dari server: siswa yang pindah ke HP lain
+// tidak punya soal di HP barunya, dan pengalihan dari server membuat beranda
+// dan halaman ujian saling melempar tanpa henti.
+function terkunciDiSini(sesi) {
+    return sesi?.siswa_id === props.siswaId
+        && sesi.terkunci === true
+        && sesi.status !== 'dikumpulkan'
+        && sesi.soal?.length > 0
+}
+
+// Halaman yang dipulihkan dari bfcache dimuat ulang oleh app.js, jadi
+// pemeriksaan ini selalu jalan.
 onMounted(async () => {
     const sesi = await bacaSesi().catch(() => null)
+
+    if (terkunciDiSini(sesi)) {
+        window.location.replace('/siswa/ujian')
+
+        return
+    }
 
     // PC lab dipakai bergantian. Data siswa lain dibuang, sama seperti saat
     // masuk lewat token. Dulu kartu di atas menawarkannya sebagai ujian yang

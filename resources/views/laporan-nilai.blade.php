@@ -10,6 +10,9 @@
          lain. --}}
     <style>
         * { box-sizing: border-box; }
+        /* Chrome di Android membesarkan huruf sendiri saat mencetak, lihat
+           daftar-hadir.blade.php. */
+        html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
         body {
             margin: 0;

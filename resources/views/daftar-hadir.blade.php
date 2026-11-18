@@ -11,6 +11,12 @@
     <style>
         * { box-sizing: border-box; }
 
+        /* Chrome di Android membesarkan huruf sendiri saat menyusun halaman
+           untuk kertas, karena lebar kertas tidak sama dengan lebar layar HP.
+           Baris jadi tinggi dan kolom terlipat, jadi cetakan dari HP pengawas
+           berantakan padahal di laptop rapi. Laporan 18 November 2026. */
+        html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
         body {
             margin: 0;
             padding: 16px;
@@ -65,7 +71,9 @@
         .info .label-kanan { width: 14mm; }
         .info .isi-kanan { width: 36mm; }
 
-        .daftar { font-size: 12px; }
+        /* Lebar kolom tetap, supaya nama panjang terlipat di kolomnya sendiri
+           dan tidak mendorong kolom lain keluar lembar. */
+        .daftar { font-size: 12px; table-layout: fixed; }
         .daftar th, .daftar td { border: 1px solid #0f172a; padding: .5mm 1.5mm; vertical-align: middle; }
         .daftar th { height: 7mm; background: #dbeafe; text-align: center; }
         /* Jarak baris dan sel dirapatkan supaya tulisan tidak memaksa baris
@@ -98,7 +106,8 @@
         @media print {
             body { background: #fff; padding: 0; }
             .atas { display: none; }
-            .lembar { max-width: none; padding: 0; border: 0; }
+            /* A4 dikurangi margin 10 mm, tidak mengikuti lebar layar HP. */
+            .lembar { width: 190mm; max-width: none; padding: 0; border: 0; }
             th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
 
