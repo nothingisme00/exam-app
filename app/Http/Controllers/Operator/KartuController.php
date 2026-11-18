@@ -35,13 +35,20 @@ class KartuController extends Controller
                 'kata_sandi' => $satu->kata_sandi_kartu,
             ]);
 
+        $tampilan = TampilanSekolah::isi($sekolah);
+
         return view('kartu', [
             'sekolah' => $sekolah->nama,
-            'logo' => TampilanSekolah::merek($sekolah)['logo'],
+            'logo' => TampilanSekolah::alamatBerkas($tampilan['logo']),
+            'logoKedua' => TampilanSekolah::alamatBerkas($tampilan['logo_kedua']),
             'kelas' => $kelas,
             'tahunAjaran' => $kelas->tahunAjaran->nama,
             'siswa' => $siswa,
-            'catatan' => TampilanSekolah::isi($sekolah)['catatan_kartu'],
+            'catatan' => $tampilan['catatan_kartu'],
+            // Tanda tangan memakai isian rapor, bertanggal hari kartu dicetak.
+            'kepala' => $tampilan['kepala_sekolah'],
+            'nipKepala' => $tampilan['nip_kepala_sekolah'],
+            'tempatTanggal' => ($tampilan['kota'] ? $tampilan['kota'].', ' : '').now()->translatedFormat('j F Y'),
         ]);
     }
 }

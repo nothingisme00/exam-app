@@ -18,6 +18,9 @@ class TampilanSekolah
     public const BAWAAN = [
         'warna' => 'biru',
         'logo' => null,
+        // Logo di kanan kartu ujian, misalnya Tut Wuri Handayani. Sengaja
+        // tidak ikut merek, karena merek dikirim ke semua halaman.
+        'logo_kedua' => null,
         // Kosong berarti nama aplikasi dari Pengaturan superadmin, bukan nama
         // sekolah, karena aplikasinya dipakai banyak sekolah.
         'nama_aplikasi' => '',
@@ -28,7 +31,7 @@ class TampilanSekolah
         'pesan_guru' => '',
         'pesan_selesai' => 'Terima kasih. Anda boleh meninggalkan ruangan setelah diizinkan pengawas.',
         'pesan_masuk' => 'Siswa memakai username dan kata sandi yang tertulis di kartu ujian. Kartu hilang, mintalah kartu baru ke pengawas.',
-        'catatan_kartu' => 'Simpan kartu ini. Kartu hilang, mintalah kartu baru ke pengawas.',
+        'catatan_kartu' => 'Bawa kartu ini setiap hari ujian. Jangan berikan username dan kata sandi ke siapapun. Kartu hilang, minta kartu baru ke pengawas.',
         // Tanda tangan rapor, PRD bagian 7.11.
         'kepala_sekolah' => '',
         'nip_kepala_sekolah' => '',
@@ -83,8 +86,13 @@ class TampilanSekolah
             'nama' => $sekolah ? $sekolah->nama : $aplikasi,
             'aplikasi' => $isi['nama_aplikasi'] ?: $aplikasi,
             'warna' => $isi['warna'],
-            'logo' => $isi['logo'] ? Storage::disk('public')->url($isi['logo']) : null,
+            'logo' => self::alamatBerkas($isi['logo']),
         ];
+    }
+
+    public static function alamatBerkas(?string $jalur): ?string
+    {
+        return $jalur ? Storage::disk('public')->url($jalur) : null;
     }
 
     // Logo ikut terunduh oleh ratusan siswa di pagi hari ujian, jadi
@@ -93,7 +101,7 @@ class TampilanSekolah
     // berlatar kosong jadi kotak hitam di bilah bertinta gelap.
     public const SISI_LOGO = 256;
 
-    public static function simpanLogo(Sekolah $sekolah, UploadedFile $berkas): void
+    public static function simpanLogo(Sekolah $sekolah, UploadedFile $berkas, string $kunci = 'logo'): void
     {
         $sumber = imagecreatefromstring(file_get_contents($berkas->getRealPath()));
 
@@ -116,18 +124,18 @@ class TampilanSekolah
 
         // Nama berkas selalu baru, jadi HP yang menyimpan logo lama di
         // tembolok langsung mengambil yang baru. Berkas lamanya dibuang.
-        $lama = $sekolah->tampilan['logo'] ?? null;
-        $sekolah->update(['tampilan' => [...$sekolah->tampilan, 'logo' => $nama]]);
+        $lama = $sekolah->tampilan[$kunci] ?? null;
+        $sekolah->update(['tampilan' => [...$sekolah->tampilan, $kunci => $nama]]);
 
         if ($lama) {
             Storage::disk('public')->delete($lama);
         }
     }
 
-    public static function hapusLogo(Sekolah $sekolah): void
+    public static function hapusLogo(Sekolah $sekolah, string $kunci = 'logo'): void
     {
-        $lama = $sekolah->tampilan['logo'] ?? null;
-        $sekolah->update(['tampilan' => Arr::except($sekolah->tampilan, 'logo')]);
+        $lama = $sekolah->tampilan[$kunci] ?? null;
+        $sekolah->update(['tampilan' => Arr::except($sekolah->tampilan, $kunci)]);
 
         if ($lama) {
             Storage::disk('public')->delete($lama);

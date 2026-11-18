@@ -261,6 +261,8 @@ Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix(
     Route::put('tampilan', [TampilanController::class, 'update']);
     Route::post('tampilan/logo', [TampilanController::class, 'logo']);
     Route::delete('tampilan/logo', [TampilanController::class, 'hapusLogo']);
+    Route::post('tampilan/logo-kedua', [TampilanController::class, 'logoKedua']);
+    Route::delete('tampilan/logo-kedua', [TampilanController::class, 'hapusLogoKedua']);
 
     Route::get('unduh-data', UnduhDataController::class);
 });

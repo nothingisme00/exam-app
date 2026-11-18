@@ -17,6 +17,7 @@ defineProps({
     bawaan: { type: Object, required: true },
     pilihanWarna: { type: Object, required: true },
     alamatMasuk: { type: String, required: true },
+    logoKedua: { type: String, default: null },
     langganan: { type: Object, required: true },
     surelOperator: { type: String, default: '' },
     akun: { type: Object, required: true },
@@ -35,6 +36,7 @@ defineProps({
                 :bawaan="bawaan"
                 :pilihan-warna="pilihanWarna"
                 :alamat-masuk="alamatMasuk"
+                :logo-kedua="logoKedua"
             />
 
             <AturSimulasi id="simulasi" class="scroll-mt-24" :latihan="latihan" :paling="siswaLatihanPalingBanyak" />

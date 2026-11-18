@@ -87,6 +87,14 @@ class SimulasiTest extends TestCase
         );
     }
 
+    // Hapus logo di sekolah latihan akan menghapus berkas milik sekolah asli.
+    public function test_kedua_logo_tidak_disalin_ke_sekolah_latihan(): void
+    {
+        $this->sekolah->update(['tampilan' => ['warna' => 'ungu', 'logo' => 'logo/a.webp', 'logo_kedua' => 'logo/b.webp']]);
+
+        $this->assertSame(['warna' => 'ungu'], $this->buat()->tampilan);
+    }
+
     public function test_simulasi_kedua_ditolak(): void
     {
         $this->buat();

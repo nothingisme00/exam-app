@@ -28,6 +28,7 @@
         .atas { max-width: 800px; margin: 0 auto 16px; }
         .atas h1 { margin: 0 0 4px; font-size: 20px; }
         .atas p { color: #475569; }
+        .atas .ingat { margin-top: 4px; color: #92400e; }
 
         .tombol {
             display: inline-block;
@@ -42,6 +43,7 @@
             cursor: pointer;
         }
 
+        /* Enam kartu per lembar A4, dua kolom tiga baris. */
         .lembar {
             max-width: 800px;
             margin: 0 auto;
@@ -50,32 +52,51 @@
             gap: 12px;
         }
 
+        /* Bingkai ganda meniru contoh dari pemilik produk 18 November 2026.
+           Bukan bayangan, karena bayangan belum tentu ikut tercetak. */
         .kartu {
             break-inside: avoid;
-            border: 1px solid #94a3b8;
-            border-radius: 8px;
+            /* Kaki didorong ke dasar kartu, supaya kartu bernama pendek
+               sejajar dengan sebelahnya yang namanya dua baris. */
+            display: flex;
+            flex-direction: column;
+            border: 4px double #0f172a;
             background: #fff;
-            padding: 2.5mm 4mm;
+            padding: 2.5mm 3.5mm;
         }
 
-        /* Kop sama dengan daftar hadir. Pengimbang selebar logo di kanan
-           menjaga tulisan tetap di tengah kartu. */
-        .kop { display: flex; align-items: center; gap: 3mm; padding-bottom: 2mm; border-bottom: 2px solid #0f172a; }
+        /* Logo sekolah di kiri, logo kedua di kanan. Sisi yang logonya
+           kosong tetap diberi kotak selebar logo supaya judul di tengah. */
+        .kop { display: flex; align-items: center; gap: 2.5mm; padding-bottom: 1.5mm; border-bottom: 2px solid #0f172a; }
         .kop img, .kop .pengimbang { flex: none; width: 13mm; height: 13mm; object-fit: contain; }
         .kop .teks { flex: 1; text-align: center; }
-        .kop .judul { font-size: 16px; font-weight: 700; letter-spacing: .04em; }
-        /* 12,5 piksel supaya nama sekolah panjang tetap dua baris. Di 13
-           piksel ia terlipat tiga dan delapan kartu tidak muat selembar. */
+        .kop .judul { font-size: 16px; font-weight: 700; letter-spacing: .03em; }
         .kop .sekolah { font-size: 12.5px; font-weight: 700; text-transform: uppercase; }
         .kop .tahun { font-size: 12px; }
 
-        .data { width: 100%; margin-top: 2mm; border-collapse: collapse; font-size: 15px; }
-        .data td { padding: .3mm 0; vertical-align: baseline; }
-        .data .label { width: 24mm; white-space: nowrap; }
+        .data { width: 100%; margin: 1.5mm 0; border-collapse: collapse; font-size: 15px; }
+        .data td { padding: .2mm 0; vertical-align: baseline; }
+        .data .label { width: 23mm; white-space: nowrap; }
         .data .titik { width: 3mm; }
-        .data .rahasia { font-family: ui-monospace, monospace; font-size: 19px; font-weight: 700; letter-spacing: .06em; }
+        .data .nama { font-size: 16px; font-weight: 700; }
+        .data .rahasia { font-family: ui-monospace, monospace; font-size: 18px; font-weight: 700; letter-spacing: .06em; }
 
-        .catatan { margin-top: 2mm; border-top: 1px dashed #94a3b8; padding-top: 1.5mm; font-size: 12px; color: #475569; }
+        /* Pesan sekolah di kiri ditebalkan supaya terbaca, tanda tangan
+           kepala sekolah di kanan. */
+        .kaki {
+            display: grid;
+            grid-template-columns: 1fr 40mm;
+            gap: 3mm;
+            align-items: end;
+            margin-top: auto;
+            border-top: 1px dashed #64748b;
+            padding-top: 1.5mm;
+            font-size: 11.5px;
+        }
+        .kaki .catatan { font-weight: 700; line-height: 1.35; }
+        .ttd { text-align: center; }
+        .ttd .ruang { height: 9mm; }
+        .ttd .nama-kepala { font-weight: 700; text-decoration: underline; }
 
         @media screen and (max-width: 600px) {
             .lembar { grid-template-columns: 1fr; }
@@ -84,10 +105,14 @@
         @media print {
             body { background: #fff; padding: 0; }
             .atas { display: none; }
-            .lembar { max-width: none; gap: 8px; }
+            .lembar { max-width: none; gap: 4mm; }
         }
 
-        @page { size: A4 portrait; margin: 10mm; }
+        /* Ditakar lewat PDF Chrome: kartu terpanjang (nama siswa dan nama
+           kepala sekolah dua baris, nama sekolah dua baris) 87 mm dari ruang
+           sekitar 91 mm per baris. Kalau huruf atau baris ditambah, takar
+           ulang supaya tetap enam kartu per lembar. */
+        @page { size: A4 portrait; margin: 8mm; }
     </style>
 </head>
 <body>
@@ -95,6 +120,9 @@
         <h1>Kartu ujian {{ $kelas->nama }}</h1>
         <p>{{ $siswa->count() }} kartu. Gunting per kotak, lalu bagikan ke siswa.</p>
         <p>Token ruangan tidak tercetak di kartu. Pengawas menuliskannya di papan tulis saat sesi dimulai.</p>
+        @unless ($kepala)
+            <p class="ingat">Nama kepala sekolah belum diisi di Pengaturan, jadi tempat namanya dikosongkan.</p>
+        @endunless
         <button type="button" class="tombol" onclick="window.print()">Cetak</button>
     </div>
 
@@ -102,17 +130,21 @@
         @foreach ($siswa as $satu)
             <div class="kartu">
                 <div class="kop">
-                    @if ($logo)<img src="{{ $logo }}" alt="">@endif
+                    @if ($logo || $logoKedua)
+                        @if ($logo)<img src="{{ $logo }}" alt="">@else<div class="pengimbang"></div>@endif
+                    @endif
                     <div class="teks">
                         <p class="judul">KARTU PESERTA UJIAN</p>
                         <p class="sekolah">{{ $sekolah }}</p>
                         <p class="tahun">Tahun Pelajaran {{ $tahunAjaran }}</p>
                     </div>
-                    @if ($logo)<div class="pengimbang"></div>@endif
+                    @if ($logo || $logoKedua)
+                        @if ($logoKedua)<img src="{{ $logoKedua }}" alt="">@else<div class="pengimbang"></div>@endif
+                    @endif
                 </div>
 
                 <table class="data">
-                    <tr><td class="label">Nama</td><td class="titik">:</td><td><b>{{ $satu['nama'] }}</b></td></tr>
+                    <tr><td class="label">Nama</td><td class="titik">:</td><td class="nama">{{ $satu['nama'] }}</td></tr>
                     <tr><td class="label">Kelas</td><td class="titik">:</td><td>{{ $kelas->nama }}</td></tr>
                     @if ($satu['nomor_induk'])
                         <tr><td class="label">NISN</td><td class="titik">:</td><td>{{ $satu['nomor_induk'] }}</td></tr>
@@ -121,7 +153,20 @@
                     <tr><td class="label">Kata sandi</td><td class="titik">:</td><td class="rahasia">{{ $satu['kata_sandi'] ?? 'belum ada' }}</td></tr>
                 </table>
 
-                <p class="catatan">{{ $catatan }}</p>
+                <div class="kaki">
+                    <p class="catatan">{{ $catatan }}</p>
+                    <div class="ttd">
+                        <p>{{ $tempatTanggal }}</p>
+                        <p>Kepala Sekolah,</p>
+                        <div class="ruang"></div>
+                        @if ($kepala)
+                            <p class="nama-kepala">{{ $kepala }}</p>
+                        @else
+                            <p>(.................................)</p>
+                        @endif
+                        @if ($nipKepala)<p>NIP {{ $nipKepala }}</p>@endif
+                    </div>
+                </div>
             </div>
         @endforeach
     </div>

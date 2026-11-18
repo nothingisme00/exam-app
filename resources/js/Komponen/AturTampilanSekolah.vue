@@ -1,6 +1,6 @@
 <script setup>
 import { router, useForm, usePage } from '@inertiajs/vue3'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import Ikon from './Ikon.vue'
 import Isian from './Isian.vue'
 import { kecilkanGambar } from '../gambar.js'
@@ -13,11 +13,18 @@ const props = defineProps({
     bawaan: { type: Object, required: true },
     pilihanWarna: { type: Object, required: true },
     alamatMasuk: { type: String, required: true },
+    logoKedua: { type: String, default: null },
 })
 
 const halaman = usePage()
 const namaSekolah = computed(() => halaman.props.merek.nama)
 const logo = computed(() => halaman.props.merek.logo)
+
+// Logo kedua hanya tercetak di kanan kartu ujian, sejak 18 November 2026.
+const daftarLogo = computed(() => [
+    { judul: 'Logo', alamat: '/operator/tampilan/logo', gambar: logo.value },
+    { judul: 'Logo kedua', keterangan: 'Tercetak di kanan kartu ujian', alamat: '/operator/tampilan/logo-kedua', gambar: props.logoKedua },
+])
 const tahun = new Date().getFullYear()
 
 // Isian yang dikosongkan kembali ke bawaan, jadi kalimat bawaan hanya jadi
@@ -50,8 +57,9 @@ function simpan() {
 // Logo dikirim begitu dipilih. Foto dari HP bisa melewati batas unggah PHP,
 // jadi dikecilkan dulu di browser seperti gambar soal.
 const logoBaru = useForm({ logo: null })
+const sedangDiunggah = ref(null)
 
-async function unggahLogo(peristiwa) {
+async function unggahLogo(peristiwa, butir) {
     const asli = peristiwa.target.files[0]
     peristiwa.target.value = ''
 
@@ -59,13 +67,14 @@ async function unggahLogo(peristiwa) {
         return
     }
 
+    sedangDiunggah.value = butir.alamat
     logoBaru.logo = await kecilkanGambar(asli)
-    logoBaru.post('/operator/tampilan/logo', { forceFormData: true, preserveScroll: true })
+    logoBaru.post(butir.alamat, { forceFormData: true, preserveScroll: true })
 }
 
-async function hapusLogo() {
-    if (await tanya('Hapus logo sekolah?', { tombol: 'Hapus', bahaya: true })) {
-        router.delete('/operator/tampilan/logo', { preserveScroll: true })
+async function hapusLogo(butir) {
+    if (await tanya(`Hapus ${butir.judul.toLowerCase()}?`, { tombol: 'Hapus', bahaya: true })) {
+        router.delete(butir.alamat, { preserveScroll: true })
     }
 }
 </script>
@@ -78,34 +87,35 @@ async function hapusLogo() {
             <section class="kartu space-y-4">
                 <h3 class="text-lg font-semibold">Identitas sekolah</h3>
 
-                <div>
-                    <p class="text-base font-medium">Logo</p>
+                <div v-for="butir in daftarLogo" :key="butir.alamat">
+                    <p class="text-base font-medium">{{ butir.judul }}</p>
+                    <p v-if="butir.keterangan" class="text-sm text-slate-600">{{ butir.keterangan }}</p>
 
                     <div class="mt-2 flex items-center gap-4">
                         <div class="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-2">
-                            <img v-if="logo" :src="logo" alt="Logo sekolah" class="max-h-full max-w-full object-contain">
+                            <img v-if="butir.gambar" :src="butir.gambar" :alt="butir.judul" class="max-h-full max-w-full object-contain">
                             <span v-else class="text-sm text-slate-500">Belum ada</span>
                         </div>
 
                         <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
                             <label class="tombol tombol-sekunder tombol-kecil cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-merek-700">
-                                {{ logoBaru.processing ? 'Mengunggah logo' : (logo ? 'Ganti logo' : 'Unggah logo') }}
+                                {{ logoBaru.processing && sedangDiunggah === butir.alamat ? 'Mengunggah' : (butir.gambar ? 'Ganti' : 'Unggah') }}
                                 <input
                                     type="file"
                                     accept="image/png,image/jpeg,image/webp"
                                     class="sr-only"
                                     :disabled="logoBaru.processing"
-                                    @change="unggahLogo"
+                                    @change="unggahLogo($event, butir)"
                                 >
                             </label>
 
-                            <button v-if="logo" type="button" class="tombol tombol-bahaya tombol-kecil" @click="hapusLogo">
-                                Hapus logo
+                            <button v-if="butir.gambar" type="button" class="tombol tombol-bahaya tombol-kecil" @click="hapusLogo(butir)">
+                                Hapus
                             </button>
                         </div>
                     </div>
 
-                    <p v-if="logoBaru.errors.logo" class="mt-1 text-base text-red-700">{{ logoBaru.errors.logo }}</p>
+                    <p v-if="logoBaru.errors.logo && sedangDiunggah === butir.alamat" class="mt-1 text-base text-red-700">{{ logoBaru.errors.logo }}</p>
                 </div>
 
                 <!-- Kodenya ditetapkan pengelola aplikasi, bukan operator,

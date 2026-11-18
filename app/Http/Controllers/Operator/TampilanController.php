@@ -42,11 +42,11 @@ class TampilanController extends Controller
         ]);
 
         // Isian kosong tidak disimpan, jadi kembali ke nilai bawaan di
-        // TampilanSekolah::BAWAAN. Logo punya alamatnya sendiri dan dibawa
-        // apa adanya.
+        // TampilanSekolah::BAWAAN. Kedua logo punya alamatnya sendiri dan
+        // dibawa apa adanya.
         $sekolah = $request->user()->sekolah;
         $sekolah->update(['tampilan' => [
-            ...Arr::only($sekolah->tampilan, 'logo'),
+            ...Arr::only($sekolah->tampilan, ['logo', 'logo_kedua']),
             ...array_filter($isian, fn ($nilai) => $nilai !== null),
         ]]);
 
@@ -57,14 +57,7 @@ class TampilanController extends Controller
     // pratinjaunya langsung berganti tanpa menunggu tombol simpan.
     public function logo(Request $request): RedirectResponse
     {
-        $request->validate(
-            ['logo' => ['required', ...GambarSoal::ATURAN]],
-            ['logo.dimensions' => GambarSoal::PESAN_SISI],
-        );
-
-        TampilanSekolah::simpanLogo($request->user()->sekolah, $request->file('logo'));
-
-        return back()->with('berhasil', 'Logo sudah dipasang.');
+        return $this->pasang($request, 'logo');
     }
 
     public function hapusLogo(Request $request): RedirectResponse
@@ -72,5 +65,31 @@ class TampilanController extends Controller
         TampilanSekolah::hapusLogo($request->user()->sekolah);
 
         return back()->with('berhasil', 'Logo sudah dihapus.');
+    }
+
+    // Logo kedua tercetak di kanan kartu ujian, keputusan pemilik produk
+    // 18 November 2026.
+    public function logoKedua(Request $request): RedirectResponse
+    {
+        return $this->pasang($request, 'logo_kedua');
+    }
+
+    public function hapusLogoKedua(Request $request): RedirectResponse
+    {
+        TampilanSekolah::hapusLogo($request->user()->sekolah, 'logo_kedua');
+
+        return back()->with('berhasil', 'Logo kedua sudah dihapus.');
+    }
+
+    private function pasang(Request $request, string $kunci): RedirectResponse
+    {
+        $request->validate(
+            ['logo' => ['required', ...GambarSoal::ATURAN]],
+            ['logo.dimensions' => GambarSoal::PESAN_SISI],
+        );
+
+        TampilanSekolah::simpanLogo($request->user()->sekolah, $request->file('logo'), $kunci);
+
+        return back()->with('berhasil', 'Logo sudah dipasang.');
     }
 }

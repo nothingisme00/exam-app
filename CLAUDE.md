@@ -3793,6 +3793,10 @@ migrasi.
 Kartunya di `resources/views/kartu.blade.php`: kop berlogo, judul KARTU
 PESERTA UJIAN, nama sekolah, dan Tahun Pelajaran dari `kelas.tahunAjaran`,
 lalu Nama, Kelas, NISN, Username, dan Kata sandi berderet dengan titik dua.
+**Sejak 18 November 2026 berbingkai ganda, enam kartu per lembar, dan
+bertanda tangan kepala sekolah,** lihat bagian di akhir berkas. Butir 1 dan 2
+di bawah sudah tidak berlaku.
+
 Hal yang gampang rusak:
 
 1. **Kopnya kembar dengan `daftar-hadir.blade.php`,** termasuk pengimbang
@@ -6168,3 +6172,52 @@ Diperiksa lewat browse di 360 dan 1366 piksel di porta 8020 dengan ruang uji
 sementara XII DKV 1 Bahasa Indonesia dan X TKJ 1 Matematika yang sudah dihapus
 lagi, dan PDF-nya dua halaman. Tesnya di `DaftarHadirTest`, `PengawasTest`, dan
 `tests/js/hadir.test.js`.
+
+## Perubahan 18 November 2026: kartu ujian bingkai ganda
+
+Pemilik produk minta kartu ujian meniru contoh gambar berbingkai ganda dengan
+logo kiri dan kanan, tanda tangan kepala sekolah, dan pesan kiri bawah yang
+ditebalkan supaya terbaca. Dipilih dari pertanyaan: baris Ruang dan Sesi di
+contoh **dibuang** (kartu dicetak per kelas, ruang dan sesi berbeda tiap mapel),
+logo kanan dari **isian baru Logo kedua** (Tut Wuri tetap di kode dan kanan
+kosong tidak dipilih), dan **enam kartu per lembar** dengan tanda tangan
+(delapan tanpa tanda tangan tidak dipilih). Tidak ada migrasi.
+
+Kalimat bawaan `catatan_kartu` diganti jadi "Bawa kartu ini setiap hari ujian.
+Jangan berikan username dan kata sandi ke siapapun. Kartu hilang, minta kartu
+baru ke pengawas." Sekolah yang menulis pesannya sendiri tidak berubah.
+
+Hal yang gampang rusak:
+
+1. **Logo kedua kunci `logo_kedua` di `sekolah.tampilan`,** dipasang lewat
+   `POST` dan `DELETE /operator/tampilan/logo-kedua`, satu pintu dengan logo
+   lewat parameter `$kunci` di `TampilanSekolah::simpanLogo` dan `hapusLogo`.
+2. **`TampilanController::update` wajib membawa kedua logo** lewat
+   `Arr::only(..., ['logo', 'logo_kedua'])`, kalau tidak Simpan tampilan
+   menghapus logo kedua diam diam. `SimulasiSekolah` membuang keduanya dengan
+   alasan yang sama dengan logo. Tesnya di `TampilanTest` dan `SimulasiTest`.
+3. **Logo kedua sengaja tidak ada di `merek`,** karena prop itu dikirim ke
+   semua halaman termasuk HP siswa. Pengaturan menerimanya sebagai prop
+   `logoKedua`, kartu lewat `TampilanSekolah::alamatBerkas`. Daftar hadir,
+   rapor, dan laporan nilai tidak memakainya, jadi kop kartu tidak lagi kembar
+   dengan mereka di sisi kanan.
+4. **Kalau hanya satu logo yang ada, sisi lainnya kotak kosong selebar logo,**
+   supaya judul tetap di tengah. Tanpa logo sama sekali, kop hanya tulisan.
+5. **Tanda tangan memakai isian rapor** (kepala sekolah, NIP, kota) dengan
+   tanggal hari kartu dicetak. Nama yang kosong dicetak titik titik untuk
+   diisi tangan, dan bilah atas yang tidak tercetak menyebutnya.
+6. **Kaki didorong ke dasar kartu** lewat flex kolom dan `margin-top: auto`,
+   supaya kartu bernama pendek sejajar dengan sebelahnya. Kolom tanda tangan
+   dipatok 40 mm, karena dengan `auto` nama kepala sekolah yang panjang
+   menjepit pesan sampai kartunya setinggi 187 mm.
+7. **Enam kartu per lembar ditakar lewat PDF Chrome tanpa layar** dengan
+   `@page` 8 mm dan jarak 4 mm: nama siswa, nama sekolah, dan nama kepala
+   sekolah bergelar sama sama dua baris, dua logo, dan pesan 150 huruf,
+   kartunya 87 mm dari ruang sekitar 91 mm per baris. Dua belas kartu jadi
+   dua halaman, dengan maupun tanpa logo dan kepala sekolah. Kalau huruf atau
+   baris ditambah, takar ulang.
+
+Diperiksa lewat PDF Chrome tanpa layar dan tangkapannya, termasuk bingkai 320
+dan 360 piksel tanpa gulir ke samping. Layar Pengaturan dengan dua baris logo
+belum dilihat lewat browser. Tesnya di `SiswaKartuTest`, `TampilanTest`, dan
+`SimulasiTest`.

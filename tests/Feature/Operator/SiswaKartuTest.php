@@ -181,6 +181,33 @@ class SiswaKartuTest extends TestCase
             ->assertDontSee('/uji');
     }
 
+    // Bingkai ganda dengan tanda tangan kepala sekolah sejak 18 November
+    // 2026. Ruang dan sesi tidak dicetak, karena berbeda tiap mapel.
+    public function test_kartu_ujian_bertanda_tangan_kepala_sekolah_dan_logo_kedua(): void
+    {
+        [$admin, $kelas] = $this->dataAwal();
+        $admin->sekolah->update(['tampilan' => [
+            'logo_kedua' => 'logo/tutwuri.webp',
+            'kepala_sekolah' => 'Drs. Ahmad Yani, M.Pd.',
+            'nip_kepala_sekolah' => '196501011990031001',
+            'kota' => 'Binjai',
+        ]]);
+
+        $this->actingAs($admin)->post('/operator/siswa', [
+            'nama' => 'Siti Rahma', 'nomor_induk' => '0051234567', 'kelas_id' => $kelas->id,
+        ]);
+
+        $this->actingAs($admin)->get("/operator/kartu/{$kelas->id}")
+            ->assertOk()
+            ->assertSee('/storage/logo/tutwuri.webp')
+            ->assertSee('Drs. Ahmad Yani, M.Pd.')
+            ->assertSee('NIP 196501011990031001')
+            ->assertSee('Binjai, '.now()->translatedFormat('j F Y'))
+            ->assertSee('Kepala Sekolah,')
+            ->assertDontSee('Ruang')
+            ->assertDontSee('Sesi');
+    }
+
     public function test_kartu_ujian_membawa_logo_sekolah(): void
     {
         [$admin, $kelas] = $this->dataAwal();

@@ -311,6 +311,42 @@ class TampilanTest extends TestCase
         Storage::disk('public')->assertMissing($logo);
     }
 
+    // Logo kedua tercetak di kanan kartu ujian, misalnya Tut Wuri Handayani.
+    public function test_logo_kedua_dipasang_dan_dihapus_tanpa_menyentuh_logo_sekolah(): void
+    {
+        Storage::fake('public');
+        $operator = $this->buatAkun(Peran::Operator, 'operator');
+
+        $this->actingAs($operator)->post('/operator/tampilan/logo', ['logo' => $this->pngTransparan(100, 100)]);
+        $this->actingAs($operator)->post('/operator/tampilan/logo-kedua', [
+            'logo' => $this->pngTransparan(600, 300),
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $isi = TampilanSekolah::isi($operator->sekolah->fresh());
+        $this->assertSame('image/webp', getimagesizefromstring(Storage::disk('public')->get($isi['logo_kedua']))['mime']);
+
+        $this->actingAs($operator)->delete('/operator/tampilan/logo-kedua')->assertRedirect();
+
+        $sesudah = TampilanSekolah::isi($operator->sekolah->fresh());
+        $this->assertNull($sesudah['logo_kedua']);
+        $this->assertSame($isi['logo'], $sesudah['logo']);
+        Storage::disk('public')->assertMissing($isi['logo_kedua']);
+        Storage::disk('public')->assertExists($isi['logo']);
+    }
+
+    // Logo dikirim lewat alamatnya sendiri, jadi menyimpan isian lain wajib
+    // membawanya apa adanya.
+    public function test_simpan_tampilan_tidak_menghapus_logo_kedua(): void
+    {
+        $operator = $this->buatAkun(Peran::Operator, 'operator');
+        $operator->sekolah->update(['tampilan' => ['logo' => 'logo/a.webp', 'logo_kedua' => 'logo/b.webp']]);
+
+        $this->actingAs($operator)->put('/operator/tampilan', ['warna' => 'ungu'])->assertSessionHasNoErrors();
+
+        $isi = TampilanSekolah::isi($operator->sekolah->fresh());
+        $this->assertSame(['logo/a.webp', 'logo/b.webp'], [$isi['logo'], $isi['logo_kedua']]);
+    }
+
     public function test_pesan_operator_tampil_di_beranda_guru(): void
     {
         $guru = $this->buatAkun(Peran::Guru, 'budi');
