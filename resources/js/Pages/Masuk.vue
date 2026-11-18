@@ -115,7 +115,7 @@ function kirim() {
                             :maxlength="KATA_SANDI.max"
                             autocomplete="current-password"
                             autocapitalize="off"
-                            class="isian pr-14"
+                            class="isian tanpa-mata-bawaan pr-14"
                         >
 
                         <button

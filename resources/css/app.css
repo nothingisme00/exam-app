@@ -157,6 +157,14 @@ body {
     }
 }
 
+/* Kotak kata sandi yang punya tombol mata sendiri, misalnya di layar masuk.
+   Edge menambahkan tombol mata bawaannya begitu kotak diketik, jadi dulu ada
+   dua mata bersebelahan. Laporan pemilik produk 18 November 2026. */
+.tanpa-mata-bawaan::-ms-reveal,
+.tanpa-mata-bawaan::-ms-clear {
+    display: none;
+}
+
 /* Bentuk dasar dipusatkan di sini supaya seluruh layar memakai ukuran, warna,
    dan tinggi sentuh yang sama tanpa menyalin deretan kelas panjang.
 
