@@ -6037,24 +6037,45 @@ tanpa ketukan:
 Kembali terus sampai keluar dari Chrome tetap mungkin, dan itu sudah terhitung
 keluar halaman.
 
-**Alarm tanpa kotak apa pun.** Pemilik produk memilih tanpa kotak "Izinkan
-notifikasi" dari Chrome, sudah diberi tahu akibatnya alarm tidak terdengar
-selama pengawas membuka aplikasi lain. Hal yang gampang rusak:
+**Alarm sampai walau pengawas membuka aplikasi lain, lewat kotak wajib.** Pagi
+hari itu pemilik produk sempat memilih tanpa kotak apa pun, lalu sore harinya
+bertanya apakah alarm bisa tetap jalan saat pengawas membuka WA. Sudah
+dijelaskan bahwa itu hanya lewat notifikasi HP, dan Android mewajibkan kotak
+Izinkan dari Chrome untuk semua aplikasi. Dipilih: notifikasi dinyalakan lagi,
+didahului kotak aplikasi sendiri yang besar dan **tidak bisa ditutup**. Hal
+yang gampang rusak:
 
-1. **`PapanPantau.vue` tidak meminta izin notifikasi maupun mendaftarkan
-   langganan,** dan prop `kunciNotifikasi` tidak dikirim lagi. Kode server Web
-   Push (`NotifikasiPengawas`, `POST /pengawas/sesi/{sesi}/notifikasi`, tabel
-   `notifikasi_pengawas`) dan penangan `push` di `pekerja-ujian.js` dibiarkan
-   supaya bisa dinyalakan lagi. Jangan memanggil `Notification.requestPermission`
-   tanpa bertanya.
-2. **Suara disiapkan satu pendengar `click` dan `keydown` di `app.js`** untuk
+1. **`Komponen/AlarmWajib.vue` menutupi papan pantau** selama
+   `Notification.permission` bukan `granted`. Memakai `KartuPopup` tanpa
+   menangani `tutup`, jadi Esc dan ketukan di latar tidak menutupnya. Jangan
+   menambahkan tombol tutup.
+2. **Tombol Nyalakan alarm memanggil `Notification.requestPermission`
+   langsung,** lalu pendaftaran langganan jalan di belakang lewat
+   `periksaIzin`. Kalau menunggu `nyalakanNotifikasi` utuh, kotaknya tertahan
+   selama layanan push lambat menjawab.
+3. **Lanjut tanpa alarm hanya ada saat Chrome sudah memblokir,** dan tidak
+   diingat, jadi kotak muncul lagi tiap papan pantau dibuka. Izin dibaca ulang
+   di `visibilitychange`, untuk pengawas yang membuka pengaturan Chrome lalu
+   kembali.
+4. **Kotak hanya muncul kalau `kunciNotifikasi` ada dan `notifikasiDidukung()`,**
+   yaitu https dengan kunci `NOTIFIKASI_KUNCI_*` di `.env` server. Lewat http
+   di jaringan sekolah tidak ada kotak, karena notifikasi memang tidak bisa
+   jalan di sana. Server yang kuncinya kosong juga tanpa kotak, jadi pastikan
+   kunci itu terisi di server.
+5. **Suara disiapkan satu pendengar `click` dan `keydown` di `app.js`** untuk
    alamat berawalan `/p/`, `/j/`, dan `/pengawas`, bukan di papan pantau. Konteks
    suara `bunyi.js` hidup terus selama pindah halaman Inertia, jadi ketukan Masuk
    sebagai pengawas sudah menyiapkan alarm. Diperiksa lewat browse: konteks
    suaranya `running` begitu papan pantau terbuka, tanpa ketukan tambahan.
    Halaman siswa tidak ikut, supaya HP siswa tidak membuat konteks suara.
-3. Papan pantau yang dimuat ulang baru bersuara sesudah ketukan pertama. Itu
-   aturan browser, dan sesuai pilihan pemilik produk tidak ada tulisan untuk itu.
+6. Papan pantau yang dimuat ulang baru membunyikan sirene sesudah ketukan
+   pertama. Itu aturan browser. Notifikasi HP tetap datang tanpa ketukan.
+
+Diperiksa lewat browse di 360 piksel dengan izin yang ditiru: kotak muncul
+begitu papan pantau terbuka, Esc dan ketukan latar tidak menutupnya, izin
+diterima menutupnya, izin ditolak memunculkan langkah pengaturan, dan memuat
+ulang tanpa izin memunculkan kotak lagi. Bunyi notifikasi saat pengawas
+membuka WA belum dicoba di HP sungguhan.
 
 Nama siswa simulasi sekarang `Siswa Latihan 01` dan seterusnya, supaya urut
 nama di daftar hadir tidak 1, 10, 11, ... 2.

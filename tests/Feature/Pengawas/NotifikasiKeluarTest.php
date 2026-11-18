@@ -134,6 +134,21 @@ class NotifikasiKeluarTest extends TestCase
         Http::assertNothingSent();
     }
 
+    // Kotak Nyalakan alarm di papan pantau butuh kunci ini. Tanpa kunci di
+    // server, kotaknya tidak muncul karena notifikasi tidak bisa jalan.
+    public function test_papan_pantau_membawa_kunci_notifikasi(): void
+    {
+        $this->actingAs($this->guru)->get('/pengawas/sesi/'.$this->sesi->id)->assertInertia(
+            fn ($halaman) => $halaman->where('kunciNotifikasi', config('services.notifikasi.publik'))
+        );
+
+        config(['services.notifikasi.rahasia' => null]);
+
+        $this->get('/pengawas/sesi/'.$this->sesi->id)->assertInertia(
+            fn ($halaman) => $halaman->where('kunciNotifikasi', null)
+        );
+    }
+
     private function langganan(array $ganti = [], $orang = null): TestResponse
     {
         return $this->actingAs($orang ?? $this->guru)->postJson('/pengawas/sesi/'.$this->sesi->id.'/notifikasi', [

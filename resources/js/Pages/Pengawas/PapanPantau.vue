@@ -1,13 +1,15 @@
 <script setup>
 import { Link, router, usePage } from '@inertiajs/vue3'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import AlarmWajib from '../../Komponen/AlarmWajib.vue'
 import BarisPeserta, { KEADAAN } from '../../Komponen/BarisPeserta.vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import KepalaDaftarPeserta from '../../Komponen/KepalaDaftarPeserta.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Utama from '../../Layouts/Utama.vue'
-import { bunyikan, hentikanBunyi } from '../../bunyi.js'
+import { bunyikan, hentikanBunyi, siapkanBunyi } from '../../bunyi.js'
 import { catatanKeluar, JEDA_PANTAU_DETIK, keluarBaru, perluSegarPenuh } from '../../keluarHalaman.js'
+import { notifikasiDidukung, nyalakanNotifikasi } from '../../notifikasi.js'
 import { segarBerkala } from '../../segar.js'
 import { tanya } from '../../tanya.js'
 import { ambil } from '../../ujian/kirim.js'
@@ -17,6 +19,8 @@ const props = defineProps({
     // Operator boleh membuka lagi ruang yang sudah ditutup.
     bisaBukaLagi: { type: Boolean, default: false },
     alasanBukaKembali: { type: Array, required: true },
+    // Kosong kalau kunci notifikasi belum diisi di .env server.
+    kunciNotifikasi: { type: String, default: null },
 })
 
 const peserta = ref([])
@@ -86,11 +90,57 @@ let hentikan = null
 const ditandai = ref(new Set())
 let keluarLama = null
 
-// Suara disiapkan oleh pendengar ketukan di app.js, di semua halaman pengawas,
-// jadi ketukan Masuk sebagai pengawas di link sudah menyiapkannya sebelum
-// halaman ini terbuka. Kotak izin notifikasi HP tidak pernah diminta sejak 18
-// November 2026, keputusan pemilik produk: tanpa kotak apa pun, walaupun
-// akibatnya alarm tidak terdengar selama pengawas membuka aplikasi lain.
+// Sirene disiapkan oleh pendengar ketukan di app.js, di semua halaman
+// pengawas, jadi ketukan Masuk sebagai pengawas di link sudah menyiapkannya.
+//
+// Supaya alarm tetap sampai saat pengawas membuka aplikasi lain, HP wajib
+// mengizinkan notifikasi, dan Chrome hanya mau bertanya dari ketukan. Keputusan
+// pemilik produk 18 November 2026: kotak besar AlarmWajib menutupi papan ini
+// sampai alarm dinyalakan. Lewat http atau tanpa kunci server, notifikasi
+// memang tidak bisa jalan, jadi kotaknya tidak muncul.
+const pakaiNotifikasi = Boolean(props.kunciNotifikasi) && notifikasiDidukung()
+const izin = ref(pakaiNotifikasi ? Notification.permission : 'granted')
+const sedangIzin = ref(false)
+
+// Hanya untuk halaman ini, tidak diingat, jadi kotak muncul lagi setiap papan
+// pantau dibuka sampai alarm dinyalakan.
+const lanjutTanpaAlarm = ref(false)
+const perluAlarm = computed(() => izin.value !== 'granted' && ! lanjutTanpaAlarm.value)
+
+function bacaIzin() {
+    if (pakaiNotifikasi) {
+        izin.value = Notification.permission
+    }
+}
+
+// Izin diminta langsung di sini, lalu pendaftarannya jalan di belakang, supaya
+// kotak hilang begitu Izinkan ditekan walaupun layanan push lambat menjawab.
+async function nyalakanAlarm() {
+    siapkanBunyi()
+    sedangIzin.value = true
+    await Promise.resolve(Notification.requestPermission()).catch(() => {})
+    sedangIzin.value = false
+    periksaIzin()
+}
+
+// Pengawas yang membuka izin lewat pengaturan Chrome lalu kembali. HP yang
+// baru diizinkan langsung didaftarkan untuk ruang ini.
+function periksaIzin() {
+    const tadi = izin.value
+
+    bacaIzin()
+
+    if (tadi !== 'granted' && izin.value === 'granted') {
+        nyalakanNotifikasi(props.kunciNotifikasi, props.sesi.id)
+    }
+}
+
+// Kabar dari pekerja-ujian.js saat notifikasi tiba selagi halaman terbuka.
+function saatKabarPush(peristiwa) {
+    if (peristiwa.data?.jenis === 'keluar' && peristiwa.data.sesi === props.sesi.id) {
+        segarkan()
+    }
+}
 
 const namaDitandai = computed(() => {
     const nama = peserta.value.filter((orang) => ditandai.value.has(orang.id)).map((orang) => orang.nama)
@@ -219,13 +269,23 @@ onMounted(() => {
     hentikan = segarBerkala(denyutPantau, JEDA_PANTAU_DETIK)
 
     document.addEventListener('visibilitychange', tahanLayar)
+    document.addEventListener('visibilitychange', periksaIzin)
+    navigator.serviceWorker?.addEventListener('message', saatKabarPush)
     tahanLayar()
+
+    // HP yang sudah pernah mengizinkan didaftarkan untuk ruang ini tanpa
+    // ketukan.
+    if (pakaiNotifikasi && izin.value === 'granted') {
+        nyalakanNotifikasi(props.kunciNotifikasi, props.sesi.id)
+    }
 })
 
 onUnmounted(() => {
     hentikan?.()
     hentikanBunyi()
     document.removeEventListener('visibilitychange', tahanLayar)
+    document.removeEventListener('visibilitychange', periksaIzin)
+    navigator.serviceWorker?.removeEventListener('message', saatKabarPush)
     penahanLayar?.release().catch(() => {})
 })
 </script>
@@ -238,6 +298,15 @@ onUnmounted(() => {
         <template v-if="! dariLink" #aksi>
             <Link href="/pengawas" class="tombol tombol-sekunder tombol-kecil">Kembali</Link>
         </template>
+
+        <AlarmWajib
+            v-if="perluAlarm"
+            :ditolak="izin === 'denied'"
+            :sedang="sedangIzin"
+            @nyalakan="nyalakanAlarm"
+            @periksa="periksaIzin"
+            @lanjut="lanjutTanpaAlarm = true"
+        />
 
         <p
             v-if="catatanGagal"
