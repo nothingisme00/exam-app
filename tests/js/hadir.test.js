@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest'
+import { kelompokkanHadir } from '../../resources/js/hadir.js'
+
+const siswa = (nama, kelas, mapel) => ({ id: nama, nama, kelas, mapel })
+
+describe('daftar hadir per mapel', () => {
+    it('ruang satu mapel tetap satu kelompok, urut kelas lalu nama', () => {
+        const hasil = kelompokkanHadir([
+            siswa('Siti', 'X DKV 2', 'Matematika'),
+            siswa('Budi', 'X DKV 10', 'Matematika'),
+            siswa('Andi', 'X DKV 2', 'Matematika'),
+        ])
+
+        expect(hasil).toHaveLength(1)
+        expect(hasil[0].peserta.map((orang) => orang.nama)).toEqual(['Andi', 'Siti', 'Budi'])
+    })
+
+    it('ruang dua mapel jadi dua kelompok urut abjad', () => {
+        const hasil = kelompokkanHadir([
+            siswa('Siti', 'X DKV 1', 'Matematika'),
+            siswa('Citra', 'XI TKJ 2', 'Bahasa Inggris'),
+        ])
+
+        expect(hasil.map((satu) => satu.mapel)).toEqual(['Bahasa Inggris', 'Matematika'])
+    })
+
+    it('dua agama di satu kelas jadi dua kelompok', () => {
+        const hasil = kelompokkanHadir([
+            siswa('Siti', 'X DKV 1', 'Agama Islam'),
+            siswa('Maria', 'X DKV 1', 'Agama Kristen'),
+            siswa('Ahmad', 'X DKV 1', 'Agama Islam'),
+        ])
+
+        expect(hasil.map((satu) => [satu.mapel, satu.peserta.length])).toEqual([['Agama Islam', 2], ['Agama Kristen', 1]])
+    })
+})

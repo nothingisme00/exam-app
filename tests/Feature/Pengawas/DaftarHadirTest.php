@@ -3,6 +3,8 @@
 namespace Tests\Feature\Pengawas;
 
 use App\Enums\Peran;
+use App\Models\Kelas;
+use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
@@ -87,8 +89,7 @@ class DaftarHadirTest extends TestCase
         $this->actingAs($this->operator)->get($this->alamat())
             ->assertOk()
             ->assertDontSee('Tidak hadir</td>', false)
-            ->assertViewHas('hadir', fn ($nilai) => $nilai === null)
-            ->assertViewHas('tidakHadir', fn ($nilai) => $nilai === null);
+            ->assertViewHas('lembar', fn ($lembar) => $lembar[0]['hadir'] === null && $lembar[0]['tidakHadir'] === null);
     }
 
     public function test_sesudah_dibuka_yang_tidak_dicentang_sudah_tertulis(): void
@@ -105,8 +106,8 @@ class DaftarHadirTest extends TestCase
                 'Jumlah peserta hadir', '1 orang',
             ])
             ->assertViewHas('jumlah', 2)
-            ->assertViewHas('hadir', 1)
-            ->assertViewHas('tidakHadir', 1);
+            ->assertViewHas('lembar', fn ($lembar) => $lembar[0]['jumlah'] === 2
+                && $lembar[0]['hadir'] === 1 && $lembar[0]['tidakHadir'] === 1);
     }
 
     public function test_nama_pengawas_tercetak(): void
@@ -139,7 +140,47 @@ class DaftarHadirTest extends TestCase
         $this->actingAs($pengawas)->get($this->alamat())->assertForbidden();
     }
 
-    private function tempatkan(string $nama): PesertaUjian
+    // Daftar hadir sekolah biasanya per mapel yang diujikan, keputusan pemilik
+    // produk 18 November 2026. Ruang gabungan dua mapel jadi dua lembar, tiap
+    // lembar dengan nomor, jumlah, dan tanda tangan pengawasnya sendiri.
+    public function test_ruang_dua_mapel_jadi_dua_lembar(): void
+    {
+        $bahasa = $this->buatPaketDraf(['mapel_id' => $this->mapelLain()->id, 'status' => 'terkunci']);
+        $this->tempatkan('Andi Saputra', $bahasa);
+        $this->tempatkan('Budi Santoso', $bahasa);
+
+        $balasan = $this->actingAs($this->operator)->get($this->alamat())->assertOk();
+
+        $balasan->assertViewHas('lembar', fn ($lembar) => $lembar->count() === 2
+            && $lembar[0]['mapel'] === 'Bahasa Indonesia' && $lembar[0]['jumlah'] === 2
+            && $lembar[1]['mapel'] === 'Matematika' && $lembar[1]['jumlah'] === 1);
+        $balasan->assertSeeTextInOrder([
+            'Bahasa Indonesia', 'Andi Saputra', 'Budi Santoso', 'Pengawas',
+            'Matematika', 'Siti Rahma', 'Pengawas',
+        ]);
+        $this->assertSame(2, substr_count($balasan->getContent(), 'class="lembar"'));
+    }
+
+    // Dua kelas satu mapel tetap selembar, kolom Kelas yang membedakannya.
+    public function test_dua_kelas_satu_mapel_tetap_selembar(): void
+    {
+        $kelasLain = Kelas::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'tahun_ajaran_id' => $this->tahun->id,
+            'nama' => 'XII DKV 2',
+            'tingkat' => 12,
+        ]);
+        $andi = $this->tempatkan('Andi Saputra');
+        $this->kelas->siswa()->detach($andi->siswa_id);
+        $kelasLain->siswa()->attach($andi->siswa_id, ['nomor_absen' => 1]);
+
+        $this->actingAs($this->operator)->get($this->alamat())
+            ->assertOk()
+            ->assertViewHas('lembar', fn ($lembar) => $lembar->count() === 1)
+            ->assertSeeInOrder(['Siti Rahma', 'XII DKV 1', 'Andi Saputra', 'XII DKV 2']);
+    }
+
+    private function tempatkan(string $nama, ?PaketUjian $paket = null): PesertaUjian
     {
         $siswa = Pengguna::create([
             'sekolah_id' => $this->guru->sekolah_id,
@@ -153,7 +194,7 @@ class DaftarHadirTest extends TestCase
 
         return $this->sesi->peserta()->create([
             'siswa_id' => $siswa->id,
-            'paket_id' => $this->paket->id,
+            'paket_id' => ($paket ?? $this->paket)->id,
             'status' => 'belum_masuk',
         ]);
     }

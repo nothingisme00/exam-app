@@ -301,36 +301,45 @@ class SesiController extends Controller
             ])
             ->get();
 
-        $peserta = $semua
+        // Satu mapel satu lembar, keputusan pemilik produk 18 November 2026,
+        // karena daftar hadir sekolah diarsipkan per mapel yang diujikan.
+        // Ruang satu mapel tetap selembar walaupun kelasnya lebih dari satu.
+        $lembar = $semua
             ->map(fn (PesertaUjian $satu) => [
                 'identitas' => $satu->siswa->identitas,
                 'nama' => $satu->siswa->nama,
                 'kelas' => $satu->siswa->kelas->first()?->nama ?? '',
+                'mapel' => $satu->paket->mapel->nama,
                 'tidak_hadir' => $dibuka && ! $satu->hadir,
                 'dari_rumah' => $satu->dari_rumah,
             ])
-            ->sortBy([['kelas', 'asc'], ['nama', 'asc']])
-            ->values();
+            ->sortBy([['mapel', 'asc'], ['kelas', 'asc'], ['nama', 'asc']])
+            ->groupBy('mapel')
+            ->map(function ($peserta, $mapel) use ($dibuka) {
+                $hadir = $dibuka ? $peserta->where('tidak_hadir', false)->count() : null;
 
-        $hadir = $dibuka ? $peserta->where('tidak_hadir', false)->count() : null;
+                return [
+                    'mapel' => $mapel,
+                    'peserta' => $peserta->values(),
+                    'jumlah' => $peserta->count(),
+                    'hadir' => $hadir,
+                    'tidakHadir' => $dibuka ? $peserta->count() - $hadir : null,
+                    // Baris dibagi rata supaya satu lembar muat selembar A4. Di
+                    // bawah 5 mm tanda tangan tidak muat lagi, jadi mapel yang
+                    // lebih besar lanjut ke kertas kedua.
+                    'tinggiBaris' => max(5, min(9, floor(self::RUANG_BARIS_MM / max(1, $peserta->count()) * 10) / 10)),
+                ];
+            })
+            ->values();
 
         return view('daftar-hadir', [
             'sekolah' => $request->user()->sekolah->nama,
             'logo' => TampilanSekolah::merek($request->user()->sekolah)['logo'],
             'sesi' => $sesi,
-            // Satu ruang boleh berisi beberapa paket, jadi mapelnya bisa lebih
-            // dari satu.
-            'mapel' => $semua->pluck('paket.mapel.nama')->unique()->sort()->join(', '),
             'nomorSesi' => NomorSesi::untuk(collect([$sesi]))[$sesi->id],
-            'peserta' => $peserta,
-            'jumlah' => $peserta->count(),
-            'hadir' => $hadir,
-            'tidakHadir' => $dibuka ? $peserta->count() - $hadir : null,
+            'lembar' => $lembar,
+            'jumlah' => $semua->count(),
             'pengawas' => $sesi->pengawas?->nama,
-            // Baris dibagi rata supaya satu ruang muat selembar A4. Di bawah
-            // 5 mm tanda tangan tidak muat lagi, jadi ruang yang lebih besar
-            // lanjut ke lembar kedua.
-            'tinggiBaris' => max(5, min(9, floor(self::RUANG_BARIS_MM / max(1, $peserta->count()) * 10) / 10)),
         ]);
     }
 

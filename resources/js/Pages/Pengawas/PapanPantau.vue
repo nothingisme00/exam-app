@@ -8,6 +8,7 @@ import KepalaDaftarPeserta from '../../Komponen/KepalaDaftarPeserta.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { bunyikan, hentikanBunyi, siapkanBunyi } from '../../bunyi.js'
+import { kelompokkanHadir } from '../../hadir.js'
 import { catatanKeluar, JEDA_PANTAU_DETIK, keluarBaru, perluSegarPenuh } from '../../keluarHalaman.js'
 import { notifikasiDidukung, nyalakanNotifikasi } from '../../notifikasi.js'
 import { segarBerkala } from '../../segar.js'
@@ -212,6 +213,21 @@ function alihSemua() {
     hadir.value = semuaHadir.value ? [] : peserta.value.map((orang) => orang.id)
 }
 
+// Ruang gabungan dua mapel dipisah per mapel, masing masing dengan hitungan
+// dan Centang semua sendiri. Kelas di kartu hanya kalau kelasnya lebih dari
+// satu, supaya ruang satu kelas tetap seperti dulu.
+const kelompokHadir = computed(() => kelompokkanHadir(peserta.value))
+const sebutKelas = computed(() => new Set(peserta.value.map((orang) => orang.kelas)).size > 1)
+
+const hadirDi = (kelompok) => kelompok.peserta.filter((orang) => hadir.value.includes(orang.id)).length
+
+function alihKelompok(kelompok) {
+    const ids = kelompok.peserta.map((orang) => orang.id)
+    const lain = hadir.value.filter((id) => ! ids.includes(id))
+
+    hadir.value = hadirDi(kelompok) === ids.length ? lain : [...lain, ...ids]
+}
+
 // Token baru terbit sesudah daftar hadir disimpan. Token bisa dipotret lalu
 // dikirim ke teman di rumah, jadi yang tidak dicentang ditolak walaupun
 // tahu tokennya. Server tetap menerima yang tidak hadir.
@@ -339,7 +355,9 @@ onUnmounted(() => {
 
             <p v-if="memuat" class="mt-4 text-base text-slate-600">Memuat daftar siswa.</p>
 
-            <div v-else-if="peserta.length > 0" class="mt-4 flex min-h-11 items-center justify-between gap-3">
+            <!-- Di ruang gabungan tiap mapel punya Centang semua sendiri, jadi
+                 baris seisi ruang disembunyikan supaya tombolnya tidak dobel. -->
+            <div v-else-if="peserta.length > 0 && kelompokHadir.length === 1" class="mt-4 flex min-h-11 items-center justify-between gap-3">
                 <p class="text-base font-semibold">
                     Siswa <span class="font-medium text-slate-600 tabular-nums">{{ peserta.length }}</span>
                 </p>
@@ -348,24 +366,41 @@ onUnmounted(() => {
                 </button>
             </div>
 
-            <!-- Tiap siswa satu kartu terpisah, sama dengan daftar sesudah dibuka. -->
-            <ul v-if="! memuat" class="mt-2 space-y-2">
-                <li v-for="orang in peserta" :key="orang.id">
-                    <label
-                        class="flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border-2 px-4 py-2"
-                        :class="hadir.includes(orang.id) ? 'border-merek-200 bg-merek-50' : 'border-slate-200/80 bg-white'"
-                    >
-                        <input
-                            type="checkbox"
-                            class="h-6 w-6 shrink-0 accent-merek-700"
-                            :checked="hadir.includes(orang.id)"
-                            @change="alih(orang.id)"
-                        >
-                        <span class="min-w-0 grow truncate text-base font-medium">{{ orang.nama }}</span>
-                        <span class="shrink-0 text-sm text-slate-600">{{ orang.identitas }}</span>
-                    </label>
-                </li>
-            </ul>
+            <template v-if="! memuat">
+                <div v-for="kelompok in kelompokHadir" :key="kelompok.mapel" class="mt-2">
+                    <div v-if="kelompokHadir.length > 1" class="mt-6 flex min-h-11 items-center justify-between gap-3">
+                        <h3 class="min-w-0 text-base font-semibold">
+                            {{ kelompok.mapel }}
+                            <span class="font-medium whitespace-nowrap text-slate-600 tabular-nums">{{ hadirDi(kelompok) }} dari {{ kelompok.peserta.length }}</span>
+                        </h3>
+                        <button type="button" class="tombol tombol-sekunder tombol-kecil shrink-0" @click="alihKelompok(kelompok)">
+                            {{ hadirDi(kelompok) === kelompok.peserta.length ? 'Hapus centang' : 'Centang semua' }}
+                        </button>
+                    </div>
+
+                    <!-- Tiap siswa satu kartu terpisah, sama dengan daftar sesudah dibuka. -->
+                    <ul class="mt-2 space-y-2">
+                        <li v-for="orang in kelompok.peserta" :key="orang.id">
+                            <label
+                                class="flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border-2 px-4 py-2"
+                                :class="hadir.includes(orang.id) ? 'border-merek-200 bg-merek-50' : 'border-slate-200/80 bg-white'"
+                            >
+                                <input
+                                    type="checkbox"
+                                    class="h-6 w-6 shrink-0 accent-merek-700"
+                                    :checked="hadir.includes(orang.id)"
+                                    @change="alih(orang.id)"
+                                >
+                                <span class="min-w-0 grow">
+                                    <span class="block truncate text-base font-medium">{{ orang.nama }}</span>
+                                    <span v-if="sebutKelas" class="block truncate text-sm text-slate-600">{{ orang.kelas }}</span>
+                                </span>
+                                <span class="shrink-0 text-sm text-slate-600">{{ orang.identitas }}</span>
+                            </label>
+                        </li>
+                    </ul>
+                </div>
+            </template>
         </section>
 
         <!-- Empat bagian berjudul, pilihan pemilik produk 9 Oktober 2026:

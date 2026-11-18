@@ -2557,8 +2557,9 @@ terbaca satu kelompok.
 **Cetak daftar hadir** atas permintaan pemilik produk di hari yang sama:
 
 1. **Mapel, hari, pukul, ruang, dan nomor sesi ditulis sekali di atas tabel,**
-   bukan kolom, pilihan pemilik produk dari tiga pratinjau. Satu ruang boleh
-   berisi beberapa paket, jadi mapelnya bisa "Bahasa Inggris, Matematika".
+   bukan kolom, pilihan pemilik produk dari tiga pratinjau. Ruang gabungan
+   dua mapel dicetak satu lembar per mapel sejak 18 November 2026, lihat
+   bagian daftar hadir per mapel di akhir berkas.
 2. **Nomor sesi dihitung sendiri** di `Pengawas\SesiController::nomorSesi`,
    yaitu urutan jam mulai hari itu di tahun ajaran yang sama. Semua ruang yang
    mulai 07:30 jadi Sesi 1, yang mulai 10:00 jadi Sesi 2. Tidak ada kolom
@@ -6132,3 +6133,38 @@ sesudah dipilih, dan Kumpulkan sekarang dari server sampai di HP siswa yang
 diam sekitar 9 detik tanpa memuat ulang. Papan pantau tidak dilihat bersamaan
 karena browse hanya satu sesi, perubahan penandanya dijaga
 `test_jawaban_baru_mengubah_penanda` di `PengawasTest`.
+
+## Perubahan 18 November 2026: daftar hadir per mapel
+
+Pemilik produk bertanya bagaimana daftar hadir pengawas di ruang gabungan, dan
+membetulkan bahwa daftar hadir sekolah biasanya **per mapel yang diujikan**,
+dengan mekanisme sesimpel mungkin. Satu lembar per kelas sempat dipilih lalu
+diganti per mapel di hari yang sama. PRD 7.4 dan 11.4 sudah diperbarui. Tidak
+ada migrasi dan alamat API tetap tujuh.
+
+Satu mapel satu kelompok di HP pengawas, dan satu lembar di kertas. Tidak ada
+isian baru, mapelnya dibaca dari paket tiap siswa. Agama Islam dan Agama
+Kristen di kelas yang sama otomatis dua lembar. Hal yang gampang rusak:
+
+1. **Ruang satu mapel tidak berubah,** termasuk dua kelas yang sama sama
+   Matematika. Kolom Kelas tetap ada di lembar cetak karena itu.
+2. **`KeadaanPeserta::daftar` membawa `mapel` dan `kelas`,** kelasnya dibaca
+   di tahun ajaran sesi, bukan kelas siswa tahun lalu. Dua eager load
+   tambahan, bukan query per baris.
+3. **Pengelompokan di layar lewat `kelompokkanHadir` di `resources/js/hadir.js`,**
+   diuji `tests/js/hadir.test.js`: mapel urut abjad, isinya urut kelas lalu
+   nama. `PapanPantau.vue` menulis kelas di kartu hanya kalau kelas di ruang
+   itu lebih dari satu.
+4. **Di ruang gabungan baris Siswa 30 dan Centang semua seisi ruang
+   disembunyikan,** karena tombolnya terbaca dobel dengan Centang semua mapel
+   pertama. Tiap mapel punya hitungan "8 dari 15" dan tombolnya sendiri.
+   Kartu hitungan di atas, `bukaSesi`, dan kiriman `tidak_hadir` tidak berubah.
+5. **`daftarHadir` mengirim `lembar`,** satu butir per mapel berisi peserta,
+   jumlah, hadir, tidak hadir, dan `tinggiBaris` sendiri. `jumlah` seisi ruang
+   tetap untuk bilah `.atas`. Nomor mulai 1 di tiap lembar, dan
+   `.lembar + .lembar` memakai `break-before: page` seperti `laporan-nilai`.
+
+Diperiksa lewat browse di 360 dan 1366 piksel di porta 8020 dengan ruang uji
+sementara XII DKV 1 Bahasa Indonesia dan X TKJ 1 Matematika yang sudah dihapus
+lagi, dan PDF-nya dua halaman. Tesnya di `DaftarHadirTest`, `PengawasTest`, dan
+`tests/js/hadir.test.js`.

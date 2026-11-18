@@ -5,8 +5,10 @@ namespace Tests\Feature\Api;
 use App\Enums\Peran;
 use App\Models\BukaKembali;
 use App\Models\Jawaban;
+use App\Models\Kelas;
 use App\Models\Pengguna;
 use App\Models\Soal;
+use App\Models\TahunAjaran;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\MembuatSesiUjian;
@@ -42,6 +44,31 @@ class PengawasTest extends TestCase
             ->assertJsonPath('ringkasan.mengerjakan', 1);
 
         $this->assertNotEmpty($balasan->json('waktu_server'));
+    }
+
+    // Daftar hadir di HP dikelompokkan per mapel, dan tiap kartu menyebut
+    // kelasnya. Kelas dibaca di tahun ajaran sesi, bukan kelas siswa tahun lalu.
+    public function test_papan_pantau_membawa_mapel_dan_kelas(): void
+    {
+        $lama = TahunAjaran::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'nama' => '2020/2021',
+            'semester' => 1,
+            'aktif' => false,
+        ]);
+        $kelasLama = Kelas::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'tahun_ajaran_id' => $lama->id,
+            'nama' => 'X DKV 1',
+            'tingkat' => 10,
+        ]);
+        $kelasLama->siswa()->attach($this->siswa->id, ['nomor_absen' => 1]);
+
+        $this->actingAs($this->guru)
+            ->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')
+            ->assertOk()
+            ->assertJsonPath('peserta.0.mapel', 'Matematika')
+            ->assertJsonPath('peserta.0.kelas', 'XII DKV 1');
     }
 
     // Papan pantau bertanya tiap 5 detik. Pertanyaan ringkas hanya membawa

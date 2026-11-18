@@ -57,6 +57,9 @@
             background: #fff;
         }
 
+        /* Ruang gabungan dua mapel dicetak satu lembar per mapel. */
+        .lembar + .lembar { margin-top: 16px; break-before: page; }
+
         p { margin: 0; }
 
         /* Logo di kiri supaya kop pendek. Pengimbang selebar logo di kanan
@@ -112,6 +115,7 @@
             .atas { display: none; }
             /* A4 dikurangi margin 10 mm, tidak mengikuti lebar layar HP. */
             .lembar { width: 190mm; zoom: 1 !important; max-width: none; padding: 0; border: 0; }
+            .lembar + .lembar { margin-top: 0; }
             th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
 
@@ -121,10 +125,11 @@
 <body>
     <div class="atas">
         <h1>Daftar hadir {{ $sesi->ruangan }}</h1>
-        <p>{{ $jumlah }} peserta. Cetak lalu edarkan untuk ditandatangani siswa.</p>
+        <p>{{ $jumlah }} peserta{{ $lembar->count() > 1 ? ', '.$lembar->count().' lembar' : '' }}. Cetak lalu edarkan untuk ditandatangani siswa.</p>
         <button type="button" class="tombol" onclick="window.print()">Cetak</button>
     </div>
 
+    @foreach ($lembar as $satuLembar)
     <div class="lembar">
         <div class="kop">
             @if ($logo)<img src="{{ $logo }}" alt="">@endif
@@ -139,7 +144,7 @@
         <table class="info">
             <tr>
                 <td class="label">Mata pelajaran</td>
-                <td>: {{ $mapel }}</td>
+                <td>: {{ $satuLembar['mapel'] }}</td>
                 <td class="label-kanan">Ruang</td>
                 <td class="isi-kanan">: {{ $sesi->ruangan }}</td>
             </tr>
@@ -156,7 +161,7 @@
             </tr>
         </table>
 
-        <table class="daftar" style="--tinggi-baris: {{ $tinggiBaris }}mm">
+        <table class="daftar" style="--tinggi-baris: {{ $satuLembar['tinggiBaris'] }}mm">
             <thead>
                 <tr>
                     <th class="no">Nomor</th>
@@ -168,7 +173,7 @@
                 </tr>
             </thead>
             <tbody>
-                @foreach ($peserta as $satu)
+                @foreach ($satuLembar['peserta'] as $satu)
                     <tr>
                         <td class="no">{{ $loop->iteration }}</td>
                         <td class="identitas">{{ $satu['identitas'] }}</td>
@@ -189,15 +194,15 @@
                 <table class="jumlah">
                     <tr>
                         <td>1. Jumlah peserta yang seharusnya hadir</td>
-                        <td>: <span class="isian">{{ $jumlah }}</span> orang</td>
+                        <td>: <span class="isian">{{ $satuLembar['jumlah'] }}</span> orang</td>
                     </tr>
                     <tr>
                         <td>2. Jumlah peserta yang tidak hadir</td>
-                        <td>: <span class="isian">{{ $tidakHadir ?? '' }}</span> orang</td>
+                        <td>: <span class="isian">{{ $satuLembar['tidakHadir'] ?? '' }}</span> orang</td>
                     </tr>
                     <tr>
                         <td>3. Jumlah peserta hadir</td>
-                        <td>: <span class="isian">{{ $hadir ?? '' }}</span> orang</td>
+                        <td>: <span class="isian">{{ $satuLembar['hadir'] ?? '' }}</span> orang</td>
                     </tr>
                 </table>
             </div>
@@ -209,6 +214,7 @@
             </div>
         </div>
     </div>
+    @endforeach
     <script>
         // Lembar selebar kertas diperkecil utuh supaya muat di layar HP,
         // laporan pemilik produk 18 November 2026: tabel terpotong dan isian

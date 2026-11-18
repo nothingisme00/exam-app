@@ -30,8 +30,10 @@ class KeadaanPeserta
         return $query
             ->with([
                 'siswa:id,nama,identitas,nomor_induk',
-                'paket' => fn ($isi) => $isi->select('id', 'nama', 'durasi_menit')->withCount('soal'),
-                'sesi:id,ruangan,status,jadwal_selesai',
+                'siswa.kelas:id,nama,tahun_ajaran_id',
+                'paket' => fn ($isi) => $isi->select('id', 'nama', 'mapel_id', 'durasi_menit')->withCount('soal'),
+                'paket.mapel:id,nama',
+                'sesi:id,tahun_ajaran_id,ruangan,status,jadwal_selesai',
                 'dikumpulkanOleh:id,nama',
             ])
             ->withCount('jawaban')
@@ -44,6 +46,11 @@ class KeadaanPeserta
                 'identitas' => $satu->siswa->identitas,
                 ...($denganNisn ? ['nomor_induk' => $satu->siswa->nomor_induk] : []),
                 'paket' => $satu->paket->nama,
+                // Daftar hadir ruang gabungan dikelompokkan per mapel, dan
+                // kelasnya dibaca di tahun ajaran sesi, sama dengan lembar
+                // cetaknya. Sejak 18 November 2026.
+                'mapel' => $satu->paket->mapel->nama,
+                'kelas' => $satu->siswa->kelas->firstWhere('tahun_ajaran_id', $satu->sesi->tahun_ajaran_id)?->nama ?? '',
                 'keadaan' => $keadaan = self::keadaan($satu, $batas),
                 // Berapa lama HP siswa yang terputus tidak berkabar, supaya
                 // pengawas bisa membedakan kedipan jaringan dari HP yang mati.
