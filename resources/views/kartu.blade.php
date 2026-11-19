@@ -79,16 +79,16 @@
         .kop .teks { flex: 1; text-align: center; }
         /* Dua baris, karena KARTU PESERTA UJIAN AKHIR SEMESTER tidak muat
            sebaris di antara dua logo. */
-        .kop .judul { font-size: 11px; font-weight: 700; line-height: 1.1; text-transform: uppercase; }
-        .kop .sekolah { font-size: 10px; line-height: 1.15; font-weight: 700; text-transform: uppercase; }
+        .kop .judul { font-size: 12px; font-weight: 700; line-height: 1.1; text-transform: uppercase; }
+        .kop .sekolah { font-size: 10.5px; line-height: 1.15; font-weight: 700; text-transform: uppercase; }
         .kop .tahun { font-size: 10px; }
 
-        .data { width: 100%; margin: .8mm 0; border-collapse: collapse; font-size: 11.5px; line-height: 1.15; }
+        .data { width: 100%; margin: .8mm 0; border-collapse: collapse; font-size: 12.5px; line-height: 1.1; }
         .data td { padding: 0; vertical-align: baseline; }
         .data .label { width: 20mm; white-space: nowrap; }
         .data .titik { width: 3mm; }
-        .data .nama { font-size: 12px; font-weight: 700; }
-        .data .rahasia { font-family: ui-monospace, monospace; font-size: 12.5px; font-weight: 700; letter-spacing: .06em; }
+        .data .nama { font-size: 13px; font-weight: 700; }
+        .data .rahasia { font-family: ui-monospace, monospace; font-size: 13.5px; font-weight: 700; letter-spacing: .06em; }
 
         /* Pesan sekolah di kiri ditebalkan supaya terbaca, tanda tangan
            kepala sekolah di kanan. */
@@ -100,7 +100,7 @@
             margin-top: auto;
             border-top: 1px dashed #64748b;
             padding-top: 1mm;
-            font-size: 9px;
+            font-size: 9.5px;
             line-height: 1.2;
         }
         .kaki .catatan { font-weight: 700; }
@@ -127,15 +127,15 @@
         @media print {
             body { background: #fff; padding: 0; }
             .atas { display: none; }
-            .lembar { max-width: none; gap: 3mm; }
+            .lembar { max-width: none; gap: 2mm; }
         }
 
         /* Ditakar lewat PDF Chrome: kartu terpanjang (judul PENILAIAN AKHIR
            SEMESTER, nama siswa, nama sekolah, dan nama kepala sekolah sama
-           sama dua baris, dua logo, tanda tangan) 65,9 mm dari ruang 68 mm
+           sama dua baris, dua logo, tanda tangan) 68,3 mm dari ruang 69,7 mm
            per baris. Kalau huruf atau baris ditambah, takar ulang supaya
            tetap delapan kartu per lembar. */
-        @page { size: A4 portrait; margin: 8mm; }
+        @page { size: A4 portrait; margin: 6mm; }
     </style>
 </head>
 <body>

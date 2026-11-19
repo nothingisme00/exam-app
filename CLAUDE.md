@@ -6221,13 +6221,15 @@ Hal yang gampang rusak:
 7. **Delapan kartu per lembar sejak 19 November 2026,** atas permintaan
    pemilik produk supaya kartu lebih rapat dan hurufnya lebih kecil (tetap
    enam ditawarkan dan tidak dipilih). Ditakar lewat PDF Chrome tanpa layar
-   dengan `@page` 8 mm dan jarak 3 mm: judul PENILAIAN AKHIR SEMESTER, nama
+   dengan `@page` 6 mm dan jarak 2 mm: judul PENILAIAN AKHIR SEMESTER, nama
    siswa, nama sekolah, dan nama kepala sekolah bergelar sama sama dua baris,
-   dua logo, tanda tangan, dan pesan 150 huruf, kartunya 65,9 mm dari ruang
-   68 mm per baris. Enam belas kartu jadi dua halaman, dengan maupun tanpa
-   logo dan kepala sekolah. Hurufnya data 11,5 piksel, nama 12, username dan
-   kata sandi 12,5, kop 10 sampai 11, pesan dan tanda tangan 9. Sisanya
-   tinggal 2 mm, jadi kalau huruf atau baris ditambah, takar ulang.
+   dua logo, tanda tangan, dan pesan 150 huruf, kartunya 68,3 mm dari ruang
+   69,7 mm per baris. Enam belas kartu jadi dua halaman, dengan maupun tanpa
+   logo dan kepala sekolah. Hurufnya data 12,5 piksel, nama 13, username dan
+   kata sandi 13,5, kop 10 sampai 12, pesan dan tanda tangan 9,5, dibesarkan
+   sedikit di hari yang sama atas permintaan pemilik produk dengan tepi kertas
+   dan jarak kartu yang dikecilkan. Sisanya tinggal 1,4 mm, jadi kalau huruf
+   atau baris ditambah, takar ulang.
 
 **Judul kartu menyebut ujiannya,** "KARTU PESERTA" lalu nama lengkap ujian di
 baris kedua, permintaan pemilik produk di hari yang sama. Dipilih dari
@@ -6244,7 +6246,7 @@ aplikasi tidak dipilih). Hal yang gampang rusak:
 3. **Nama lengkap dari `TampilanSekolah::namaLengkap`,** kunci
    `nama_lengkap_uts` dan `nama_lengkap_uas`, bawaannya Ujian Tengah Semester
    dan Ujian Akhir Semester, paling banyak 40 huruf. Ditulis kapital lewat CSS.
-4. **Judul 11 piksel dan logo 10 mm** sejak 19 November 2026, supaya
+4. **Judul 12 piksel dan logo 10 mm** sejak 19 November 2026, supaya
    PENILAIAN AKHIR SEMESTER muat sebaris di antara dua logo. Kalau terlipat
    tiga baris, enam belas kartu tumpah ke halaman ketiga.
 5. `KartuController::tampilkan` menerima `Request`, supaya kartu simulasi ikut
