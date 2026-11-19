@@ -791,14 +791,36 @@ function simpan() {
                         </button>
                     </div>
 
-                        <!-- Baris sendiri selebar kartu, menjorok sejajar kotak
+                        <!-- Ubin gambar di baris sendiri, menjorok sejajar kotak
                              pilihan, supaya tidak terjepit tombol di kanan saat
-                             Atur pilihan terbuka di HP. -->
-                        <div v-if="pratinjauPilihan[nomor]" class="mt-2 flex flex-wrap items-end gap-2 pl-13">
-                            <img :src="pratinjauPilihan[nomor]" :alt="'Gambar pilihan ' + HURUF[nomor]" class="max-h-28 max-w-full rounded-lg border border-slate-200">
-                            <button type="button" class="tombol tombol-sekunder tombol-kecil whitespace-nowrap" @click="buangGambarPilihan(nomor)">
-                                Buang gambar
-                            </button>
+                             Atur pilihan terbuka di HP. Ukurannya tetap dan
+                             gambarnya object-contain, jadi foto tegak maupun
+                             lebar tampil utuh dan semua pilihan sama tinggi.
+                             Mengetuk ubin mengganti gambar, × di pojok membuang.
+                             Permintaan pemilik produk 19 November 2026. -->
+                        <div v-if="pratinjauPilihan[nomor]" class="mt-1.5 pl-13">
+                            <div class="relative inline-block">
+                                <label
+                                    class="flex h-24 w-32 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50 p-1 transition-colors hover:border-merek-400"
+                                    title="Ganti gambar"
+                                >
+                                    <img :src="pratinjauPilihan[nomor]" :alt="'Gambar pilihan ' + HURUF[nomor]" class="max-h-full max-w-full object-contain">
+                                    <span class="sr-only">Ganti gambar pilihan {{ HURUF[nomor] }}</span>
+                                    <input type="file" accept="image/*" class="sr-only" @change="pilihGambarPilihan(nomor, $event)">
+                                </label>
+                                <!-- Bulatan 28 piksel, area sentuhnya 44 piksel. -->
+                                <button
+                                    type="button"
+                                    class="absolute -top-3.5 -right-3.5 flex size-11 items-center justify-center"
+                                    :aria-label="'Buang gambar pilihan ' + HURUF[nomor]"
+                                    title="Buang gambar"
+                                    @click="buangGambarPilihan(nomor)"
+                                >
+                                    <span class="flex size-7 items-center justify-center rounded-full bg-slate-900 text-white hover:bg-red-700">
+                                        <Ikon nama="tutup" kelas="h-4 w-4" />
+                                    </span>
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>

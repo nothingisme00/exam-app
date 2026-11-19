@@ -6895,6 +6895,10 @@ per pilihan, boleh tanpa tulisan. Hal yang gampang rusak:
 8. **Gambar mini di formulir tulis soal di baris sendiri di bawah barisnya,**
    menjorok `pl-13`, bukan di dalam kolom kotak pilihan, karena di HP 360
    dengan Atur pilihan terbuka kolom itu tinggal 86 piksel.
+   Bentuknya ubin tetap 128×96 piksel berisi gambar `object-contain`, jadi
+   foto tegak dan lebar sama tinggi, permintaan pemilik produk di hari yang
+   sama. Mengetuk ubin mengganti gambar, bulatan × di pojok kanan atas
+   membuang, dengan area sentuh 44 piksel.
 
 Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 sebagai Budi di
 paket 20: pilihan bergambar di formulir dan pratinjau HP siswa, simpan pilihan
