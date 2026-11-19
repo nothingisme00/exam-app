@@ -432,14 +432,20 @@ class PaketUjianController extends Controller
 
         $isian = SoalDalamPaket::periksa($request);
 
-        SoalDalamPaket::tulis(
+        // Soal yang sama persis sudah ada biasanya kiriman ulang sesudah
+        // balasan pertama hilang di jaringan lemah. Dibalas hijau karena
+        // soalnya memang tersimpan, dan layar tetap mengosongkan formulirnya.
+        $soal = SoalDalamPaket::tulis(
             $paket,
             $request->user(),
             [...$isian, 'gambar_pilihan' => SoalDalamPaket::gambarPilihan($request)],
             $request->hasFile('gambar') ? GambarSoal::simpan($request->file('gambar')) : null,
+            lewatiKembar: true,
         );
 
-        return back()->with('berhasil', 'Soal tersimpan.');
+        return back()->with('berhasil', $soal->wasRecentlyCreated
+            ? 'Soal tersimpan.'
+            : 'Soal ini sudah tersimpan di nomor '.$soal->pivot->urutan.'.');
     }
 
     // Satu method untuk cerita baru dan cerita lama, karena kartunya sama.

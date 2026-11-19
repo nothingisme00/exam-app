@@ -160,8 +160,12 @@ class ImporSoalController extends Controller
         // Isiannya dipilih satu per satu, bukan diteruskan utuh, karena layar
         // periksa bisa mengirim apa saja. Bobot tidak dibaca sama sekali: bobot
         // PG dan PGK dihitung saat paket dikunci, dan tiap esai bernilai 10.
-        DB::transaction(function () use ($request, $paket) {
+        //
+        // Soal yang sudah ada di paket dilewati, misalnya berkas yang sama
+        // diunggah dua kali, dan cerita yang sama dipakai ulang.
+        $baru = DB::transaction(function () use ($request, $paket) {
             $cerita = [];
+            $baru = 0;
 
             foreach ($request->input('soal') as $satu) {
                 $esai = $satu['jenis'] === 'esai';
@@ -170,13 +174,10 @@ class ImporSoalController extends Controller
                 // Gambar cerita dari soal pertamanya. Soal cerita berikutnya
                 // membawa gambar yang sama lewat SAMA.
                 if ($teks !== '' && ! isset($cerita[$teks])) {
-                    $cerita[$teks] = $paket->stimulus()->create([
-                        'teks' => $teks,
-                        'gambar' => $satu['gambar_cerita'] ?? null,
-                    ])->id;
+                    $cerita[$teks] = SoalDalamPaket::ceritaDi($paket, $teks, $satu['gambar_cerita'] ?? null);
                 }
 
-                SoalDalamPaket::tulis($paket, $request->user(), [
+                $soal = SoalDalamPaket::tulis($paket, $request->user(), [
                     'jenis' => $satu['jenis'],
                     'teks' => $satu['teks'],
                     'pilihan' => $esai ? [] : ($satu['pilihan'] ?? []),
@@ -184,14 +185,23 @@ class ImporSoalController extends Controller
                     'gambar_pilihan' => array_values((array) ($satu['gambar_pilihan'] ?? [])),
                     'kunci' => $esai ? null : $satu['kunci'],
                     'stimulus_id' => $cerita[$teks] ?? null,
-                ], $satu['gambar'] ?? null, rapikan: false);
+                ], $satu['gambar'] ?? null, rapikan: false, lewatiKembar: true);
+
+                $baru += (int) $soal->wasRecentlyCreated;
             }
 
             UrutanSoal::rapikan($paket);
+
+            return $baru;
         });
 
-        return redirect('/guru/paket/'.$paket->id)
-            ->with('berhasil', count($isian['soal']).' soal sudah masuk paket.');
+        $dilewati = count($isian['soal']) - $baru;
+
+        return redirect('/guru/paket/'.$paket->id)->with('berhasil', match (true) {
+            $baru === 0 => 'Semua soal di berkas itu sudah ada di paket ini.',
+            $dilewati === 0 => $baru.' soal sudah masuk paket.',
+            default => $baru.' soal sudah masuk paket. '.$dilewati.' soal dilewati karena sudah ada.',
+        });
     }
 
     private function keterangan(PaketUjian $paket): array

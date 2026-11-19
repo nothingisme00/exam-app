@@ -1,66 +1,111 @@
 <script setup>
+import { computed, ref } from 'vue'
 import Ikon from './Ikon.vue'
 import KartuPopup from './KartuPopup.vue'
 
-// Kartu Ada yang baru untuk guru dan operator, berkepala warna sekolah
-// bermotif pita layar masuk, pilihan pemilik produk 19 November 2026.
+// Kartu Ada yang baru untuk guru dan operator. Sejak sore 19 November 2026
+// dibaca per halaman, satu hal baru satu halaman, meniru contoh gambar
+// pemilik produk: panel ikon biru muda, baris versi, judul, kalimat, titik
+// halaman, lalu Lewati dan Berikutnya. Kepala pita-bulatan yang lama dibuang.
 //
 // Yang wajib muncul dari pemeriksaan tiap menit sesudah versi baru terpasang
-// selagi halaman terbuka. Sengaja tidak menangani tutup dari KartuPopup,
-// seperti AlarmWajib, jadi Esc dan ketukan di latar tidak menutupnya, dan
-// satu satunya tombol memuat ulang. Yang tidak wajib muncul saat masuk atau
-// pindah halaman, karena kode terbarunya sudah terpakai.
+// selagi halaman terbuka. Tanpa tombol X, Esc dan latar tidak menutupnya,
+// Lewati melompat ke halaman terakhir, dan tombol di halaman terakhir memuat
+// ulang. Pola yang sama dengan AlarmWajib. Yang tidak wajib muncul saat
+// masuk atau pindah halaman, karena kode terbarunya sudah terpakai.
 const props = defineProps({
-    // { tanggal, poin }. Tanggal kosong berarti kalimat umum tanpa catatan baru.
+    // { tanggal, halaman: [{ ikon, judul, isi }] }. Tanggal kosong berarti
+    // kalimat umum tanpa catatan baru.
     isi: { type: Object, required: true },
     wajib: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['tutup'])
 
+const ke = ref(0)
+const jumlah = computed(() => props.isi.halaman.length)
+const halaman = computed(() => props.isi.halaman[ke.value])
+const terakhir = computed(() => ke.value === jumlah.value - 1)
+
+const keterangan = computed(() => [
+    props.isi.tanggal ? 'Baru di versi ' + props.isi.tanggal : null,
+    jumlah.value > 1 ? (ke.value + 1) + ' dari ' + jumlah.value : null,
+].filter(Boolean).join(' · '))
+
 function tutupLewatLatar() {
     if (! props.wajib) {
         emit('tutup', false)
     }
 }
+
+function lewati() {
+    if (props.wajib) {
+        ke.value = jumlah.value - 1
+    } else {
+        emit('tutup', false)
+    }
+}
+
+function lanjut() {
+    if (terakhir.value) {
+        emit('tutup', props.wajib)
+    } else {
+        ke.value++
+    }
+}
 </script>
 
 <template>
-    <KartuPopup @tutup="tutupLewatLatar">
+    <KartuPopup lebar="max-w-sm" @tutup="tutupLewatLatar">
         <template #judul>
-            <!-- Menempel ke tepi kartu, melawan padding .kartu. -->
-            <div class="pita-bulatan -mx-4 -mt-4 rounded-t-[14px] px-4 pt-5 pb-5 sm:-mx-6 sm:-mt-6 sm:px-6">
-                <div class="flex items-center gap-3">
-                    <span class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-white text-merek-700">
-                        <Ikon nama="lonceng" kelas="h-6 w-6" />
-                    </span>
-                    <div class="min-w-0">
-                        <h2 class="text-xl font-semibold text-white">{{ isi.tanggal ? 'Ada yang baru' : 'Aplikasi sudah diperbarui' }}</h2>
-                        <p v-if="isi.tanggal" class="text-sm text-white/80">Versi {{ isi.tanggal }}</p>
-                    </div>
-                </div>
+            <div class="relative flex h-36 shrink-0 items-center justify-center rounded-xl bg-merek-50">
+                <span class="flex size-20 items-center justify-center rounded-2xl border-2 border-merek-200 bg-white text-merek-700">
+                    <Ikon :nama="halaman.ikon" kelas="h-10 w-10" />
+                </span>
+                <button
+                    v-if="! wajib"
+                    type="button"
+                    aria-label="Tutup"
+                    class="absolute top-0 right-0 flex size-11 items-center justify-center rounded-tombol text-slate-600 hover:bg-white hover:text-slate-900"
+                    @click="emit('tutup', false)"
+                >
+                    <Ikon nama="tutup" kelas="h-5 w-5" />
+                </button>
             </div>
         </template>
 
-        <ul class="mt-5 space-y-3">
-            <li v-for="(satu, nomor) in isi.poin" :key="nomor" class="flex items-start gap-3">
-                <span class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-merek-50 text-merek-700">
-                    <Ikon nama="centang" kelas="h-4 w-4" />
-                </span>
-                <span class="text-base">{{ satu }}</span>
-            </li>
-        </ul>
+        <div aria-live="polite">
+            <p v-if="keterangan" class="mt-5 text-sm text-slate-600">{{ keterangan }}</p>
+            <h2 class="text-xl font-semibold text-slate-900" :class="keterangan ? 'mt-1' : 'mt-5'">{{ halaman.judul }}</h2>
+            <p class="mt-2 text-base text-slate-600">{{ halaman.isi }}</p>
+        </div>
 
-        <p v-if="wajib" class="mt-5 rounded-xl border border-merek-200 bg-merek-50 px-4 py-3 text-base text-merek-900">
+        <p v-if="wajib && terakhir" class="mt-4 rounded-xl border border-merek-200 bg-merek-50 px-4 py-3 text-base text-merek-900">
             Muat ulang halaman supaya pembaruannya terpakai. Soal yang sedang diketik tetap aman.
         </p>
 
-        <template #tombol>
-            <button v-if="wajib" type="button" class="tombol tombol-utama w-full" @click="emit('tutup', true)">
-                <Ikon nama="ulang" kelas="h-5 w-5 shrink-0" />
-                Muat ulang sekarang
-            </button>
-            <button v-else type="button" class="tombol tombol-utama w-full" @click="emit('tutup', false)">Mengerti</button>
-        </template>
+        <div class="mt-6 flex flex-wrap items-center gap-3">
+            <div v-if="jumlah > 1" aria-hidden="true" class="flex items-center gap-1.5">
+                <span
+                    v-for="nomor in jumlah"
+                    :key="nomor"
+                    class="h-2 rounded-full transition-all duration-200 motion-reduce:transition-none"
+                    :class="nomor - 1 === ke ? 'w-5 bg-merek-700' : 'w-2 bg-slate-300'"
+                />
+            </div>
+
+            <div class="ml-auto flex items-center gap-2">
+                <button v-if="! terakhir" type="button" class="tombol tombol-kecil text-slate-700 hover:bg-slate-100" @click="lewati">Lewati</button>
+                <!-- Fokus awal di sini, bukan di X yang tergambar bercincin. -->
+                <button type="button" autofocus class="tombol tombol-utama tombol-kecil" @click="lanjut">
+                    <template v-if="! terakhir">Berikutnya</template>
+                    <template v-else-if="wajib">
+                        <Ikon nama="ulang" kelas="h-5 w-5 shrink-0" />
+                        Muat ulang sekarang
+                    </template>
+                    <template v-else>Mengerti</template>
+                </button>
+            </div>
+        </div>
     </KartuPopup>
 </template>

@@ -120,6 +120,11 @@ npm run build
 soal manapun dan sudah lebih dari sehari. Tambahkan `--lihat-saja` untuk
 memeriksa dulu tanpa menghapus.
 
+`php artisan ujian:hapus-soal-kembar` menghapus soal yang terduplikasi di paket
+yang masih ditulis guru, misalnya karena tombol simpan ditekan dua kali saat
+sinyal lemah. Jalankan sekali di server sesudah pembaruan 19 November 2026,
+mulai dengan `--lihat-saja` untuk melihat daftarnya dulu.
+
 `npm test` menjalankan tes mesin ujian di sisi perangkat, yaitu antrian
 jawaban, sinkronisasi saat jaringan mati, dan hitung mundur. Bagian itu
 seluruhnya berjalan di HP siswa jadi tidak bisa dijaga `artisan test`.

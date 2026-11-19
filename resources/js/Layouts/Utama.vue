@@ -778,6 +778,6 @@ function tekanUrungkan() {
             </template>
         </KartuPopup>
 
-        <KartuPembaruan v-else-if="kartuPembaruan" :isi="kartuPembaruan.isi" :wajib="kartuPembaruan.baru" @tutup="tutupPembaruan" />
+        <KartuPembaruan v-else-if="kartuPembaruan" :key="kartuPembaruan.pembaruan.versi + kartuPembaruan.baru" :isi="kartuPembaruan.isi" :wajib="kartuPembaruan.baru" @tutup="tutupPembaruan" />
     </div>
 </template>

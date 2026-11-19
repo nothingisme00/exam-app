@@ -124,7 +124,8 @@ class GambarSoalTest extends TestCase
     public function test_gambar_yang_isinya_sama_jadi_satu_berkas(): void
     {
         $this->tulis(['gambar' => $this->berkasTetap('rumus.png')])->assertSessionHasNoErrors();
-        $this->tulis(['gambar' => $this->berkasTetap('rumus-salinan.png')])->assertSessionHasNoErrors();
+        // Teksnya beda, karena soal yang sama persis tidak tersimpan dua kali.
+        $this->tulis(['teks' => 'Soal kedua bergambar sama', 'gambar' => $this->berkasTetap('rumus-salinan.png')])->assertSessionHasNoErrors();
 
         $soal = $this->paket->soal()->orderBy('soal.id')->get();
 

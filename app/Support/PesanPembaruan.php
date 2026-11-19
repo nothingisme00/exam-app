@@ -53,9 +53,17 @@ class PesanPembaruan
     private static function catatan(string $peran): ?array
     {
         foreach ((array) config('pembaruan', []) as $butir) {
-            $poin = array_values(array_filter((array) ($butir[$peran] ?? [])));
+            // Satu halaman kartu per hal baru, bentuknya ikon, judul, isi.
+            // Ikon nama di Komponen/Ikon.vue, bawaannya lonceng.
+            $halaman = [];
 
-            if ($poin === []) {
+            foreach ((array) ($butir[$peran] ?? []) as $satu) {
+                if (! empty($satu['judul'])) {
+                    $halaman[] = ['ikon' => $satu['ikon'] ?? 'lonceng', 'judul' => $satu['judul'], 'isi' => $satu['isi'] ?? ''];
+                }
+            }
+
+            if ($halaman === []) {
                 continue;
             }
 
@@ -66,7 +74,7 @@ class PesanPembaruan
                 return null;
             }
 
-            return ['id' => (string) $butir['id'], 'tanggal' => $tanggal->translatedFormat('j F Y'), 'poin' => $poin];
+            return ['id' => (string) $butir['id'], 'tanggal' => $tanggal->translatedFormat('j F Y'), 'halaman' => $halaman];
         }
 
         return null;

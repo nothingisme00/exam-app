@@ -235,6 +235,8 @@ Tanpa aturan ini, nilai ujian tahun lalu berubah artinya dan tidak bisa lagi dij
 
 **Deteksi duplikat** sederhana berdasarkan hash teks ternormalisasi, disimpan di kolom `sidik_teks`. Saat guru menyimpan soal yang mirip dengan yang sudah ada, tampilkan peringatan tanpa memblokir.
 
+**Soal kembar tidak tersimpan dua kali** (keputusan pemilik produk 19 November 2026). Soal yang isinya sama persis dengan soal di paket yang sama, yaitu teks, gambar, cerita, pilihan, dan kuncinya, tidak disimpan lagi, baik lewat mengetik, impor Excel, maupun Ambil dari bank. Guru mendapat kabar soal itu sudah tersimpan di nomor berapa. Ini menjaga jaringan sekolah yang lemah: balasan simpan yang hilang membuat guru menekan lagi padahal soalnya sudah sampai. Tombol Salin tetap membuat salinan karena memang disengaja.
+
 ### 7.3 Paket ujian
 
 Paket adalah tempat soal ditulis. Bank soal hanya jalan pintas untuk menyalin soal lama ke dalamnya, bukan gudang yang harus diisi lebih dulu. Perakitan otomatis dengan aturan bab dan level tetap tidak ada.
@@ -800,7 +802,7 @@ Beranda pengawasan operator hanya berisi ruang yang ujian hari ini, semua ruang,
 
 Halaman utamanya daftar pekerjaan, bukan statistik. Contohnya "soal UTS Matematika X belum dikumpulkan, batas 5 Oktober" dan "esai UAS DKV XII menunggu koreksi, 112 jawaban". Paket ujian dan hasil dicapai lewat menu. Di sampingnya kalender bulanan yang menandai batas pengumpulan soal dan jadwal ujian paket guru itu, keputusan pemilik produk 3 Oktober 2026 menggantikan dua pintu yang dulu mengulang menu.
 
-**Kartu Ada yang baru** (keputusan pemilik produk 19 November 2026, berlaku juga untuk operator). Setiap kali versi baru aplikasi dipasang, guru dan operator melihat kartu berisi daftar singkat apa yang baru, hanya yang menyangkut perannya. Kalau belum ada catatan baru, isinya satu kalimat umum bahwa aplikasi sudah diperbaiki. Muncul saat masuk, dan juga di layar yang sedang terbuka lewat pemeriksaan tiap menit tanpa perlu pindah halaman. Di sana kartunya wajib: tidak bisa ditutup, dan satu satunya tombol Muat ulang sekarang. Sekali ditutup tidak muncul lagi di perangkat itu sampai ada pembaruan berikutnya. Isinya ditulis bersama kode tiap pembaruan, bukan di layar. Siswa dan pengawas tidak pernah melihatnya.
+**Kartu Ada yang baru** (keputusan pemilik produk 19 November 2026, berlaku juga untuk operator). Setiap kali versi baru aplikasi dipasang, guru dan operator melihat kartu berisi apa yang baru, hanya yang menyangkut perannya, dibaca satu hal per halaman dengan tombol Lewati dan Berikutnya. Kalau belum ada catatan baru, isinya satu kalimat umum bahwa aplikasi sudah diperbaiki. Muncul saat masuk, dan juga di layar yang sedang terbuka lewat pemeriksaan tiap menit tanpa perlu pindah halaman. Di sana kartunya wajib: tidak bisa ditutup, dan satu satunya tombol Muat ulang sekarang. Sekali ditutup tidak muncul lagi di perangkat itu sampai ada pembaruan berikutnya. Isinya ditulis bersama kode tiap pembaruan, bukan di layar. Siswa dan pengawas tidak pernah melihatnya.
 
 Sejak 19 November 2026 guru yang belum punya paket untuk jenis ujian yang target soalnya sudah ditetapkan operator mendapat pekerjaan "Buat paket UAS" beserta target dan batasnya. Pekerjaan itu hilang begitu guru membuat satu paket jenis itu, apapun mapelnya, karena aplikasi tidak mencatat mapel yang diajar tiap guru.
 

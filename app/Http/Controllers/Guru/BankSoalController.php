@@ -108,8 +108,12 @@ class BankSoalController extends Controller
         ], ['soal.required' => 'Pilih dulu soal yang mau diambil.']);
 
         $jumlah = SoalDalamPaket::salin($paket, $request->user(), $isian['soal']);
+        $dilewati = count(array_unique($isian['soal'])) - $jumlah;
 
-        return redirect('/guru/paket/'.$paket->id)
-            ->with('berhasil', $jumlah.' soal diambil dari bank.');
+        return redirect('/guru/paket/'.$paket->id)->with('berhasil', match (true) {
+            $jumlah === 0 => 'Soal yang dipilih sudah ada di paket ini.',
+            $dilewati === 0 => $jumlah.' soal diambil dari bank.',
+            default => $jumlah.' soal diambil dari bank. '.$dilewati.' soal dilewati karena sudah ada.',
+        });
     }
 }

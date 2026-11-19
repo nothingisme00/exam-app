@@ -520,6 +520,12 @@ KETIK (di server, sebagai pengelola):
       php artisan ujian:matikan-dua-langkah USERNAME
       Lalu masuk lagi dan pindai QR yang baru.
 
+  Ada soal guru yang terduplikasi di satu paket
+      Di server, sebagai pengguna ujian:
+      php artisan ujian:hapus-soal-kembar --lihat-saja
+      Periksa daftarnya, lalu jalankan lagi tanpa --lihat-saja. Hanya paket
+      yang masih ditulis guru atau baru diajukan yang dibersihkan.
+
   Perintah apapun yang tidak dikenali di server
       Pastikan Anda sedang di pengguna yang benar. Kata di awal baris
       menunjukkan pengguna: pengelola atau ujian.

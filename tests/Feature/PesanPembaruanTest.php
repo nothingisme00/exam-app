@@ -17,13 +17,20 @@ class PesanPembaruanTest extends TestCase
     use MembuatAkun;
     use RefreshDatabase;
 
+    private const GAMBAR = ['ikon' => 'gambar', 'judul' => 'Gambar di pilihan jawaban', 'isi' => 'Pilihan jawaban bisa diberi gambar.'];
+
+    private static function halaman(string $judul): array
+    {
+        return ['judul' => $judul, 'isi' => $judul.'.'];
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
 
         config(['pembaruan' => [
-            ['id' => today()->toDateString(), 'guru' => ['Pilihan jawaban bisa diberi gambar.'], 'operator' => []],
-            ['id' => today()->subDays(3)->toDateString(), 'guru' => ['Lama untuk guru.'], 'operator' => ['Periksa paket lebih lengkap.']],
+            ['id' => today()->toDateString(), 'guru' => [self::GAMBAR, ['judul' => '', 'isi' => 'Tanpa judul dibuang.']], 'operator' => []],
+            ['id' => today()->subDays(3)->toDateString(), 'guru' => [self::halaman('Lama untuk guru')], 'operator' => [self::halaman('Periksa paket lebih lengkap')]],
         ]]);
     }
 
@@ -31,12 +38,13 @@ class PesanPembaruanTest extends TestCase
     {
         $guru = PesanPembaruan::untuk($this->buatAkun(Peran::Guru, 'budi'));
         $this->assertSame(today()->toDateString(), $guru['catatan']['id']);
-        $this->assertSame(['Pilihan jawaban bisa diberi gambar.'], $guru['catatan']['poin']);
+        $this->assertSame([self::GAMBAR], $guru['catatan']['halaman'], 'Halaman tanpa judul dibuang.');
 
         // Pembaruan terbaru tanpa kalimat operator dilewati.
         $operator = PesanPembaruan::untuk($this->buatAkun(Peran::Operator, 'opr'));
         $this->assertSame(today()->subDays(3)->toDateString(), $operator['catatan']['id']);
-        $this->assertSame(['Periksa paket lebih lengkap.'], $operator['catatan']['poin']);
+        // Ikon yang tidak ditulis jadi lonceng.
+        $this->assertSame([['ikon' => 'lonceng', 'judul' => 'Periksa paket lebih lengkap', 'isi' => 'Periksa paket lebih lengkap.']], $operator['catatan']['halaman']);
     }
 
     public function test_siswa_pengawas_dan_superadmin_tidak_dikabari(): void
@@ -51,7 +59,7 @@ class PesanPembaruanTest extends TestCase
     // Akun guru baru tidak perlu disambut kabar dari bulan lalu.
     public function test_pembaruan_yang_lebih_tua_dari_tiga_puluh_hari_diabaikan(): void
     {
-        config(['pembaruan' => [['id' => today()->subDays(31)->toDateString(), 'guru' => ['Lama sekali.']]]]);
+        config(['pembaruan' => [['id' => today()->subDays(31)->toDateString(), 'guru' => [self::halaman('Lama sekali')]]]]);
 
         $this->assertNull(PesanPembaruan::untuk($this->buatAkun(Peran::Guru, 'budi'))['catatan']);
     }
@@ -77,7 +85,7 @@ class PesanPembaruanTest extends TestCase
 
         $this->actingAs($this->buatAkun(Peran::Guru, 'budi'))->getJson('/pembaruan')
             ->assertOk()
-            ->assertJsonPath('pembaruan.catatan.poin', ['Pilihan jawaban bisa diberi gambar.'])
+            ->assertJsonPath('pembaruan.catatan.halaman', [self::GAMBAR])
             ->assertJsonPath('pembaruan.versi', PesanPembaruan::versi());
     }
 
@@ -95,7 +103,13 @@ class PesanPembaruanTest extends TestCase
 
         foreach ($catatan as $butir) {
             $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}(-\d+)?$/', $butir['id']);
-            $this->assertNotSame([], [...($butir['guru'] ?? []), ...($butir['operator'] ?? [])]);
+            $halaman = [...($butir['guru'] ?? []), ...($butir['operator'] ?? [])];
+            $this->assertNotSame([], $halaman);
+
+            foreach ($halaman as $satu) {
+                $this->assertNotEmpty($satu['judul'] ?? null, $butir['id']);
+                $this->assertNotEmpty($satu['isi'] ?? null, $butir['id']);
+            }
         }
     }
 }

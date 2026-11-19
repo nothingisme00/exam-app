@@ -82,7 +82,13 @@ class SoalDalamPaket
     // Penulis banyak soal sekaligus (impor dan salinan bank) memberi rapikan
     // false lalu merapikan sekali di akhir. Dirapikan tiap soal membuat
     // jumlah UPDATE tumbuh kuadratik. Audit November 2026.
-    public static function tulis(PaketUjian $paket, Pengguna $guru, array $isian, ?string $gambar = null, bool $rapikan = true): Soal
+    //
+    // Dengan lewatiKembar, soal yang sama persis dengan soal di paket ini
+    // tidak tersimpan, dan yang kembali soal lamanya. Pemanggil membedakannya
+    // lewat wasRecentlyCreated. Barisnya ditulis dulu lalu dibuang, supaya
+    // pembandingnya membaca soal yang sudah dirapikan PenulisSoal, bukan
+    // menulis ulang aturan pilihan kosong di sini.
+    public static function tulis(PaketUjian $paket, Pengguna $guru, array $isian, ?string $gambar = null, bool $rapikan = true, bool $lewatiKembar = false): Soal
     {
         // Cerita milik paket lain tidak boleh dipakai, kalau tidak soal di paket
         // ini akan menampilkan cerita dari paket yang belum tentu dibuka.
@@ -90,7 +96,7 @@ class SoalDalamPaket
             throw ValidationException::withMessages(['stimulus_id' => 'Cerita itu bukan milik paket ini.']);
         }
 
-        return DB::transaction(function () use ($paket, $guru, $isian, $gambar, $rapikan) {
+        return DB::transaction(function () use ($paket, $guru, $isian, $gambar, $rapikan, $lewatiKembar) {
             $soal = PenulisSoal::tulis(new Soal([
                 'sekolah_id' => $paket->sekolah_id,
                 'pembuat_id' => $guru->id,
@@ -104,6 +110,12 @@ class SoalDalamPaket
                 'bobot' => self::bobotBawaan($isian['jenis']),
                 'gambar' => $gambar,
             ]);
+
+            if ($lewatiKembar && $kembar = SoalKembar::cari($paket, $soal)) {
+                $soal->delete();
+
+                return $kembar;
+            }
 
             $paket->soal()->attach($soal->id, [
                 'urutan' => ((int) $paket->soal()->max('urutan')) + 1,
@@ -240,11 +252,13 @@ class SoalDalamPaket
             throw ValidationException::withMessages(['soal' => 'Ada soal yang tidak bisa diambil. Muat ulang halaman ini lalu pilih lagi.']);
         }
 
+        // Mengembalikan jumlah yang benar benar masuk. Soal yang sudah ada di
+        // paket tujuan dilewati, misalnya guru mengambil soal yang sama dua kali.
         return DB::transaction(function () use ($tujuan, $guru, $sumber) {
-            self::salinSoal($tujuan, $guru, $sumber);
+            $baru = self::salinSoal($tujuan, $guru, $sumber, lewatiKembar: true);
             UrutanSoal::rapikan($tujuan);
 
-            return $sumber->count();
+            return count(array_filter($baru, fn (Soal $soal) => $soal->wasRecentlyCreated));
         });
     }
 
@@ -269,25 +283,38 @@ class SoalDalamPaket
         });
     }
 
-    // Satu cerita disalin sekali walaupun beberapa soalnya ikut. Mengembalikan
-    // soal baru menurut urutan sumber.
-    private static function salinSoal(PaketUjian $tujuan, Pengguna $guru, Collection $sumber): array
+    // Satu cerita disalin sekali walaupun beberapa soalnya ikut, dan cerita
+    // paket tujuan yang teks dan gambarnya sama dipakai ulang. Tanpa itu soal
+    // kembar yang dilewati meninggalkan cerita kosong. Mengembalikan soal
+    // menurut urutan sumber, soal lama untuk yang dilewati.
+    private static function salinSoal(PaketUjian $tujuan, Pengguna $guru, Collection $sumber, bool $lewatiKembar = false): array
     {
         $cerita = [];
         $baru = [];
 
         foreach ($sumber->values() as $soal) {
             if ($soal->stimulus && ! isset($cerita[$soal->stimulus_id])) {
-                $cerita[$soal->stimulus_id] = $tujuan->stimulus()->create([
-                    'teks' => $soal->stimulus->teks,
-                    'gambar' => $soal->stimulus->gambar,
-                ])->id;
+                $cerita[$soal->stimulus_id] = self::ceritaDi($tujuan, $soal->stimulus->teks, $soal->stimulus->gambar);
             }
 
-            $baru[] = self::tulis($tujuan, $guru, self::isianSalinan($soal, $soal->stimulus ? $cerita[$soal->stimulus_id] : null), $soal->gambar, rapikan: false);
+            $baru[] = self::tulis(
+                $tujuan,
+                $guru,
+                self::isianSalinan($soal, $soal->stimulus ? $cerita[$soal->stimulus_id] : null),
+                $soal->gambar,
+                rapikan: false,
+                lewatiKembar: $lewatiKembar,
+            );
         }
 
         return $baru;
+    }
+
+    // Dipakai juga impor Excel, supaya unggah ulang berkas yang sama tidak
+    // membuat cerita kembar.
+    public static function ceritaDi(PaketUjian $paket, string $teks, ?string $gambar): int
+    {
+        return $paket->stimulus()->firstOrCreate(['teks' => $teks, 'gambar' => $gambar])->id;
     }
 
     // Salin soal di paket yang sama, permintaan pemilik produk 19 November

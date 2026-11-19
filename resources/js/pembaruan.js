@@ -14,6 +14,8 @@ const KUNCI = 'pembaruan-ditutup'
 
 export const KALIMAT_UMUM = 'Ada perbaikan kecil supaya aplikasi lebih lancar dan rapi.'
 
+export const HALAMAN_UMUM = { ikon: 'lonceng', judul: 'Aplikasi sudah diperbarui', isi: KALIMAT_UMUM }
+
 // Satu menit, pilihan pemilik produk 19 November 2026 supaya kartunya cepat
 // muncul. Ringan, karena servernya hanya membaca config tanpa query.
 export const JEDA_PERIKSA_DETIK = 60
@@ -54,16 +56,16 @@ export function perluTampil(pembaruan) {
     return Boolean(pembaruan?.versi) && pembaruan.versi !== bacaDitutup().versi
 }
 
-// Poin catatan kalau belum pernah dibaca di perangkat ini, selain itu satu
-// kalimat umum tanpa tanggal.
+// Halaman catatan kalau belum pernah dibaca di perangkat ini, selain itu satu
+// halaman kalimat umum tanpa tanggal.
 export function isiKartu(pembaruan) {
     const catatan = pembaruan.catatan
 
-    if (catatan && catatan.id !== bacaDitutup().catatan) {
-        return { tanggal: catatan.tanggal, poin: catatan.poin }
+    if (catatan?.halaman?.length && catatan.id !== bacaDitutup().catatan) {
+        return { tanggal: catatan.tanggal, halaman: catatan.halaman }
     }
 
-    return { tanggal: null, poin: [KALIMAT_UMUM] }
+    return { tanggal: null, halaman: [HALAMAN_UMUM] }
 }
 
 // Lewat fetch biasa, bukan router.reload. Kunjungan Inertia sesudah versi

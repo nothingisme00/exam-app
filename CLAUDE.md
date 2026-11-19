@@ -6948,9 +6948,22 @@ terbaca, tetapi kartunya tidak lagi bergantung padanya.
 
 **Setiap perubahan yang terlihat di layar guru atau operator wajib menambah
 satu butir di paling atas `config/pembaruan.php`,** ditulis bersama fiturnya:
-`id` tanggal pemasangan, lalu kalimat pendek bahasa sekolah di `guru` dan
-`operator`. Tanpa itu kartunya tidak muncul. Peran yang daftarnya kosong tidak
-dikabari.
+`id` tanggal pemasangan, lalu daftar halaman di `guru` dan `operator`. Tanpa
+itu kartunya tidak muncul. Peran yang daftarnya kosong tidak dikabari.
+
+**Malam harinya kartu dibaca per halaman,** meniru gambar contoh pemilik
+produk, dengan ilustrasi ikon besar (tiruan layar SVG dan tangkapan layar asli
+tidak dipilih). Tiap halaman satu hal baru berbentuk
+`['ikon' => 'gambar', 'judul' => '...', 'isi' => '...']`: panel `merek-50` berisi
+ubin ikon, baris kecil "Baru di versi 19 November 2026 · 1 dari 2", judul
+tebal, satu atau dua kalimat, titik halaman, lalu Lewati dan Berikutnya.
+Kepala `pita-bulatan` sudah dibuang. Kartu wajib tetap tanpa X, Lewati
+melompat ke halaman terakhir, dan tombol halaman terakhirnya Muat ulang
+sekarang. Ikon wajib nama yang ada di `Komponen/Ikon.vue`, bawaannya lonceng.
+Halaman tanpa judul dibuang `PesanPembaruan`. Fokus awal di tombol
+Berikutnya lewat `autofocus`, karena tombol X yang terfokus tergambar
+bercincin. `Utama.vue` memberi kartunya `:key` dari versi, supaya kartu wajib
+yang datang menggantikan kartu lain mulai dari halaman pertama.
 
 Hal yang gampang rusak:
 
@@ -6966,9 +6979,8 @@ Hal yang gampang rusak:
    halaman, tombolnya Mengerti. Dari pemeriksaan, kalau `id`-nya lain dari
    prop halaman, kartu wajib menyuruh memuat ulang dengan satu tombol Muat
    ulang sekarang. `KartuPembaruan` mengabaikan `tutup` dari `KartuPopup`
-   selama `wajib`, pola yang sama dengan `AlarmWajib.vue`. Kepalanya melawan
-   padding `.kartu` lewat margin negatif, jadi kalau padding itu berubah,
-   sesuaikan. Keduanya mencatat `id` di `localStorage` kunci `pembaruan-ditutup`.
+   selama `wajib`, pola yang sama dengan `AlarmWajib.vue`. Keduanya mencatat
+   `id` di `localStorage` kunci `pembaruan-ditutup`.
 4. **Alamatnya di luar `langganan` dan `perawatan`,** dengan
    `throttle:10,1,pembaruan`. Middleware `peran` mengalihkan peran lain
    ke berandanya sendiri, bukan 403.
@@ -6982,3 +6994,54 @@ ulang, dan butir baru yang ditambah ke config selagi halaman Paket ujian
 terbuka memunculkan kartu Muat ulang tanpa halaman berganti (jeda diperpendek
 sementara untuk uji). Sebagai operator belum dilihat lewat browser. Tesnya di
 `tests/Feature/PesanPembaruanTest.php` dan `tests/js/pembaruan.test.js`.
+
+## Perubahan 19 November 2026: soal kembar tidak tersimpan dua kali
+
+Pemilik produk melihat soal guru yang terduplikasi di server. Database laptop
+dan beta bersih, jadi penyebabnya ditelusuri dari kode. Yang paling mungkin:
+balasan simpan hilang di jaringan lemah, `onNetworkError` di `TulisSoal.vue`
+menulis belum terkirim, dan guru menekan lagi padahal soal pertama sudah
+tersimpan. Juga draf perangkat yang kembali sesudah halaman tertutup selagi
+menyimpan, dan berkas Excel atau Ambil dari bank yang diulang. Pemilik produk
+memilih soal kembar **dilewati otomatis** (ditanya dulu tidak dipilih) dan soal
+kembar lama **dihapus lewat perintah server** (tanda di daftar soal tidak
+dipilih). PRD 7.2 sudah diperbarui. Tidak ada migrasi.
+
+Satu pintunya `App\Support\SoalKembar`. Hal yang gampang rusak:
+
+1. **Kembar berarti satu paket dengan jenis, teks, gambar, cerita (teks dan
+   gambar), serta pilihan urut huruf beserta kuncinya sama.** Teks
+   dibandingkan sesudah spasinya dirapatkan, bukan lewat `SidikTeks`, karena
+   `SidikTeks` membuang tanda baca sehingga `7+8` dan `7-8` terbaca sama.
+   `sidik_teks` hanya penyaring calon. Gembok pilihan dan tanda tidak diacak
+   tidak dibandingkan.
+2. **`SoalDalamPaket::tulis(..., lewatiKembar: true)` menulis barisnya dulu
+   lalu membuangnya kalau kembar,** supaya yang dibandingkan soal yang sudah
+   dirapikan `PenulisSoal` (pilihan kosong dibuang). Yang kembali soal lamanya,
+   dan pemanggil membedakannya lewat `wasRecentlyCreated`. Dipakai tulis soal
+   ("Soal ini sudah tersimpan di nomor 5.", hijau supaya formulir tetap
+   kosong), impor Excel, dan Ambil dari bank. **Tombol Salin
+   (`gandakan`), Salin ke jenjang lain, dan simulasi sengaja tidak.**
+3. **Cerita lewat `SoalDalamPaket::ceritaDi`,** yang memakai ulang cerita
+   paket bertulisan dan bergambar sama. Dipakai impor dan salinan bank. Tanpa
+   itu soal kembar yang dilewati meninggalkan cerita kosong, dan unggah ulang
+   berkas membuat dua blok cerita bertulisan sama.
+4. **Kabar impor dan bank menyebut yang dilewati,** misalnya "1 soal sudah
+   masuk paket. 3 soal dilewati karena sudah ada."
+
+**Perintah `php artisan ujian:hapus-soal-kembar`,** dengan `--lihat-saja`,
+dijalankan sekali di server sesudah dipasang. Langkahnya di PANDUAN.md. Hal
+yang gampang rusak:
+
+1. **Hanya paket draf dan diajukan tanpa peserta.** Paket terkunci hanya
+   disebut di keluaran.
+2. **Yang disimpan soal bertanda tidak diacak kalau ada,** karena tempatnya
+   dipilih guru, selain itu nomor paling kecil. Sisanya dilepas, dihapus
+   `SoalYatim::bersihkan`, nomor dirapikan, dan cerita yang jadi kosong
+   dihapus.
+3. **Jangan memakai `except` untuk membuang urutan di koleksi Eloquent.**
+   `Eloquent\Collection::except` membuang lewat id model, bukan urutan, dan
+   versi pertama perintah ini menghapus semua soal karenanya. Ketahuan dari tes.
+
+Dijalankan `--lihat-saja` di database laptop dan beta, keduanya bersih. Belum
+dijalankan di server. Tesnya di `tests/Feature/Guru/SoalKembarTest.php`.

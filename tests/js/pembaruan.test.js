@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { JEDA_PERIKSA_DETIK, KALIMAT_UMUM, bacaDitutup, isiKartu, perluTampil, tandaiDitutup } from '../../resources/js/pembaruan.js'
+import { HALAMAN_UMUM, JEDA_PERIKSA_DETIK, bacaDitutup, isiKartu, perluTampil, tandaiDitutup } from '../../resources/js/pembaruan.js'
 
-const catatan = { id: '2026-11-19', tanggal: '19 November 2026', poin: ['Pilihan jawaban bisa diberi gambar.'] }
+const catatan = { id: '2026-11-19', tanggal: '19 November 2026', halaman: [{ ikon: 'gambar', judul: 'Gambar di pilihan', isi: 'Pilihan jawaban bisa diberi gambar.' }] }
 
 // Kartu Ada yang baru, 19 November 2026. Muncul tiap versi baru terpasang,
 // dan catatan yang sudah dibaca di perangkat ini tidak diulang.
@@ -22,7 +22,7 @@ describe('kartu pembaruan', () => {
         const pembaruan = { versi: 'a1', catatan }
 
         expect(perluTampil(pembaruan)).toBe(true)
-        expect(isiKartu(pembaruan)).toEqual({ tanggal: '19 November 2026', poin: catatan.poin })
+        expect(isiKartu(pembaruan)).toEqual({ tanggal: '19 November 2026', halaman: catatan.halaman })
 
         tandaiDitutup(pembaruan)
 
@@ -35,18 +35,18 @@ describe('kartu pembaruan', () => {
         const baru = { versi: 'b2', catatan }
 
         expect(perluTampil(baru)).toBe(true)
-        expect(isiKartu(baru)).toEqual({ tanggal: null, poin: [KALIMAT_UMUM] })
+        expect(isiKartu(baru)).toEqual({ tanggal: null, halaman: [HALAMAN_UMUM] })
     })
 
-    it('catatan baru tampil dengan poinnya', () => {
+    it('catatan baru tampil dengan halamannya', () => {
         tandaiDitutup({ versi: 'a1', catatan })
-        const baru = { versi: 'b2', catatan: { ...catatan, id: '2026-11-19-2', poin: ['Kotak baru.'] } }
+        const baru = { versi: 'b2', catatan: { ...catatan, id: '2026-11-19-2', halaman: [{ judul: 'Kotak baru', isi: '' }] } }
 
-        expect(isiKartu(baru).poin).toEqual(['Kotak baru.'])
+        expect(isiKartu(baru).halaman).toEqual([{ judul: 'Kotak baru', isi: '' }])
     })
 
     it('versi baru tanpa catatan sama sekali tampil dengan kalimat umum', () => {
-        expect(isiKartu({ versi: 'c3', catatan: null }).poin).toEqual([KALIMAT_UMUM])
+        expect(isiKartu({ versi: 'c3', catatan: null }).halaman).toEqual([HALAMAN_UMUM])
     })
 
     // Sebelum versi dibaca dari hasil bangun, yang tersimpan hanya id catatan.
@@ -55,7 +55,7 @@ describe('kartu pembaruan', () => {
 
         expect(bacaDitutup()).toEqual({ versi: null, catatan: '2026-11-19' })
         expect(perluTampil({ versi: 'a1', catatan })).toBe(true)
-        expect(isiKartu({ versi: 'a1', catatan }).poin).toEqual([KALIMAT_UMUM])
+        expect(isiKartu({ versi: 'a1', catatan }).halaman).toEqual([HALAMAN_UMUM])
     })
 
     it('tidak tampil tanpa pembaruan', () => {
