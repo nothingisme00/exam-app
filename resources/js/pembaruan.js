@@ -7,9 +7,9 @@
 // halaman berhenti. Akibatnya paling jauh kartunya muncul lagi.
 const KUNCI = 'pembaruan-ditutup'
 
-// Lima menit. Pembaruan jarang dan tidak mendesak, dan layar yang terbuka di
-// pagi ujian tidak boleh ikut membebani server.
-export const JEDA_PERIKSA_DETIK = 300
+// Satu menit, pilihan pemilik produk 19 November 2026 supaya kartunya cepat
+// muncul. Ringan, karena servernya hanya membaca config tanpa query.
+export const JEDA_PERIKSA_DETIK = 60
 
 export function bacaDitutup() {
     try {

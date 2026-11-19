@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { bacaDitutup, perluTampil, tandaiDitutup } from '../../resources/js/pembaruan.js'
+import { JEDA_PERIKSA_DETIK, bacaDitutup, perluTampil, tandaiDitutup } from '../../resources/js/pembaruan.js'
 
 // Kartu Ada yang baru, 19 November 2026. Ditutup sekali per perangkat, lalu
 // tidak muncul lagi sampai ada pembaruan baru.
@@ -46,4 +46,10 @@ describe('kartu pembaruan', () => {
         expect(bacaDitutup()).toBeNull()
         expect(perluTampil({ id: '2026-11-19' })).toBe(true)
     })
+})
+
+// Diperiksa tiap menit, pilihan pemilik produk, supaya kartu wajib muncul
+// cepat tanpa pindah halaman.
+it('memeriksa tiap satu menit', () => {
+    expect(JEDA_PERIKSA_DETIK).toBe(60)
 })

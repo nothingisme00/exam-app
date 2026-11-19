@@ -9,6 +9,7 @@ import { buangSemuaDraf } from '../soal/draf.js'
 import { jawabPertanyaan, pertanyaan } from '../tanya.js'
 import Ikon from '../Komponen/Ikon.vue'
 import IkonMenu from '../Komponen/IkonMenu.vue'
+import KartuPembaruan from '../Komponen/KartuPembaruan.vue'
 import KartuPopup from '../Komponen/KartuPopup.vue'
 
 // Tiga tingkat yang selalu sama di semua layar. Bilah samping untuk pindah
@@ -166,7 +167,7 @@ onUnmounted(() => window.removeEventListener('resize', taruhUlang))
 
 // Kartu Ada yang baru untuk guru dan operator, keputusan pemilik produk 19
 // November 2026. Dari prop saat masuk atau pindah halaman, artinya kode
-// terbaru sudah terpakai. Dari pemeriksaan lima menit kalau versi baru
+// terbaru sudah terpakai. Dari pemeriksaan tiap menit kalau versi baru
 // terpasang selagi halaman ini terbuka, dan saat itu kartunya menyuruh
 // memuat ulang. Soal yang sedang diketik dan nilai yang belum terkirim sudah
 // tersimpan di perangkat, jadi muat ulang tidak menghilangkannya.
@@ -773,26 +774,6 @@ function tekanUrungkan() {
             </template>
         </KartuPopup>
 
-        <KartuPopup v-else-if="kartuPembaruan" @tutup="tutupPembaruan(false)">
-            <template #judul>
-                <h2 class="text-lg font-semibold">Ada yang baru</h2>
-                <p class="mt-1 text-sm text-slate-600">Diperbarui {{ kartuPembaruan.tanggal }}</p>
-            </template>
-
-            <ul class="mt-4 list-disc space-y-2 pl-5 text-base">
-                <li v-for="(satu, nomor) in kartuPembaruan.poin" :key="nomor">{{ satu }}</li>
-            </ul>
-            <p v-if="kartuPembaruan.baru" class="mt-4 border-l-4 border-merek-600 pl-4 text-base font-medium">
-                Muat ulang halaman ini supaya pembaruannya terpakai.
-            </p>
-
-            <template #tombol>
-                <template v-if="kartuPembaruan.baru">
-                    <button type="button" class="tombol tombol-sekunder" @click="tutupPembaruan(false)">Nanti</button>
-                    <button type="button" class="tombol tombol-utama" @click="tutupPembaruan(true)">Muat ulang</button>
-                </template>
-                <button v-else type="button" class="tombol tombol-utama" @click="tutupPembaruan(false)">Mengerti</button>
-            </template>
-        </KartuPopup>
+        <KartuPembaruan v-else-if="kartuPembaruan" :pembaruan="kartuPembaruan" :wajib="kartuPembaruan.baru" @tutup="tutupPembaruan" />
     </div>
 </template>

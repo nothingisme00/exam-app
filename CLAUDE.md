@@ -6916,6 +6916,13 @@ yang terbuka memeriksa tiap 5 menit (tiap menit tidak dipilih), dan sekali
 ditutup tidak muncul lagi di perangkat itu (dicatat server tidak dipilih).
 PRD 11.5 sudah diperbarui. Tidak ada migrasi.
 
+**Diubah di hari yang sama:** kartunya berkepala warna sekolah bermotif
+`pita-bulatan` lewat `Komponen/KartuPembaruan.vue` (lembar dari bawah dan pita
+di atas halaman tidak dipilih), pemeriksaan tiap **1 menit**, dan kartu dari
+pemeriksaan **wajib**: tidak bisa ditutup lewat Esc maupun latar, satu satunya
+tombol Muat ulang sekarang (boleh ditunda tidak dipilih). Jangan menambahkan
+tombol Nanti tanpa bertanya.
+
 **Setiap perubahan yang terlihat di layar guru atau operator wajib menambah
 satu butir di paling atas `config/pembaruan.php`,** ditulis bersama fiturnya:
 `id` tanggal pemasangan, lalu kalimat pendek bahasa sekolah di `guru` dan
@@ -6931,11 +6938,14 @@ Hal yang gampang rusak:
    `router.reload`.** Kunjungan Inertia sesudah versi baru terpasang melihat
    versi aset berbeda dan memuat ulang halaman sendiri, padahal guru bisa
    sedang mengetik. Jeda dan tab tersembunyi lewat `segarBerkala` dari
-   `segar.js`, 300 detik (`JEDA_PERIKSA_DETIK` di `resources/js/pembaruan.js`).
+   `segar.js`, 60 detik (`JEDA_PERIKSA_DETIK` di `resources/js/pembaruan.js`).
 3. **Dua bentuk kartu di `Utama.vue`.** Dari prop saat masuk atau pindah
    halaman, tombolnya Mengerti. Dari pemeriksaan, kalau `id`-nya lain dari
-   prop halaman, kartu menyuruh memuat ulang dengan tombol Nanti dan Muat
-   ulang. Keduanya mencatat `id` di `localStorage` kunci `pembaruan-ditutup`.
+   prop halaman, kartu wajib menyuruh memuat ulang dengan satu tombol Muat
+   ulang sekarang. `KartuPembaruan` mengabaikan `tutup` dari `KartuPopup`
+   selama `wajib`, pola yang sama dengan `AlarmWajib.vue`. Kepalanya melawan
+   padding `.kartu` lewat margin negatif, jadi kalau padding itu berubah,
+   sesuaikan. Keduanya mencatat `id` di `localStorage` kunci `pembaruan-ditutup`.
 4. **Alamatnya di luar `langganan` dan `perawatan`,** dengan
    `throttle:10,1,pembaruan`. Middleware `peran` mengalihkan peran lain
    ke berandanya sendiri, bukan 403.
