@@ -7,6 +7,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title inertia>{{ $page['props']['merek']['aplikasi'] }}</title>
+    {{-- Tanpa logo diisi bulatan huruf oleh merek.js. data:, mencegah browser
+         meminta favicon.ico yang kosong. --}}
+    <link rel="icon" href="{{ $page['props']['merek']['logo'] ?? 'data:,' }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @inertiaHead
 </head>

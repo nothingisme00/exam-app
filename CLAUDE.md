@@ -6567,3 +6567,32 @@ dengan lencana kuning Belum ada paket. Hal yang gampang rusak:
    tagihan setoran.
 
 Tesnya di `PekerjaanGuruTest` dan `PaketBaruTest`.
+
+## Perubahan 19 November 2026: ikon tab mengikuti logo sekolah
+
+Dulu tab browser tanpa ikon, karena `public/favicon.ico` kosong. Atas
+permintaan pemilik produk ikon tab sekarang logo yang diunggah operator di
+Pengaturan. Sekolah tanpa logo dan superadmin mendapat bulatan huruf awal
+berwarna sekolah, pilihan pemilik produk (ikon bawaan browser tidak dipilih).
+Server tidak berubah, tidak ada migrasi.
+
+Satu pintunya `ikonTab` di `resources/js/merek.js`, dipasang `pasangMerek`
+bersama warna dan judul tab. Hal yang gampang rusak:
+
+1. **`app.blade.php` menulis `<link rel="icon">` dari `merek.logo`, atau
+   `data:,` kalau kosong,** supaya browser tidak meminta `favicon.ico` yang
+   kosong. Logonya tidak ditambah kunci baru di prop `merek`.
+2. **Warna bulatan dibaca dari `--color-merek-700` lewat
+   `getComputedStyle`,** sesudah `data-warna` terpasang. Hex palet tetap hanya
+   di `app.css`. Kalau terbaca kosong jatuh ke biru bawaan.
+3. **`ikutiMerek` memakai `immediate: true`,** karena bulatan huruf hanya
+   digambar di browser. Tanpa itu halaman pertama sekolah tanpa logo tidak
+   punya ikon sampai pindah halaman.
+4. **Huruf dari `merek.nama` dengan kata jenjang di depan dilewati** beserta
+   Negeri atau Swasta, jadi SMK Swasta Galang Insan Mandiri berhuruf G, bukan
+   S untuk semua SMK.
+
+Diperiksa lewat browse di porta 8020: layar masuk berhuruf U, operator
+sekolah 3 berganti C tanpa memuat ulang, dan logo sementara di sekolah 3 yang
+sudah dilepas lagi. Tab sungguhan tidak terlihat di browse tanpa layar. Tesnya
+di `tests/js/merek.test.js`.
