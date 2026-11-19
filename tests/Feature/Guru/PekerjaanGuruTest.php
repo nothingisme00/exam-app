@@ -9,7 +9,6 @@ use App\Models\PeriodeSetoran;
 use App\Models\Soal;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\MembuatSesiUjian;
 use Tests\TestCase;
@@ -293,59 +292,22 @@ class PekerjaanGuruTest extends TestCase
         $this->assertNull($this->pekerjaan()->firstWhere('jenis', 'rilis'));
     }
 
-    // Tagihan buku nilai baru muncul sesudah operator mengisi tanggal rapor,
-    // pilihan pemilik produk 19 November 2026.
-    public function test_buku_nilai_ditagih_sejak_tanggal_rapor_diisi(): void
-    {
-        $buku = $this->buatBuku();
-
-        $this->assertNull($this->pekerjaan()->firstWhere('jenis', 'buku_nilai'));
-
-        $this->tahun->forceFill(['tanggal_rapor_tengah' => now()->addDays(10)->toDateString()])->save();
-        $tagihan = $this->pekerjaan()->firstWhere('jenis', 'buku_nilai');
-
-        $this->assertSame('Kirim buku nilai Matematika XII DKV 1', $tagihan['judul']);
-        $this->assertSame('tengah semester', $tagihan['rapor']);
-        $this->assertSame(10, $tagihan['sisa_hari']);
-        $this->assertSame('/guru/nilai/'.$buku->id, $tagihan['alamat']);
-
-        $buku->forceFill(['dikirim_tengah_pada' => now()])->save();
-        $this->assertNull($this->pekerjaan()->firstWhere('jenis', 'buku_nilai'));
-
-        // Tanggal tengah sudah lewat, sekarang menagih rapor akhir.
-        $this->tahun->forceFill([
-            'tanggal_rapor_tengah' => now()->subDays(30)->toDateString(),
-            'tanggal_rapor_akhir' => now()->addDays(20)->toDateString(),
-        ])->save();
-        $tagihan = $this->pekerjaan()->firstWhere('jenis', 'buku_nilai');
-
-        $this->assertSame('akhir semester', $tagihan['rapor']);
-        $this->assertSame(20, $tagihan['sisa_hari']);
-    }
-
-    public function test_rapor_wali_kelas_menyebut_mapel_dan_siswa_yang_belum(): void
+    // Tagihan kirim buku nilai dan rapor wali kelas sempat ada 19 November
+    // 2026 dan dibatalkan pemilik produk di hari yang sama.
+    public function test_buku_nilai_dan_rapor_tidak_ditagih_walaupun_tanggal_rapor_terisi(): void
     {
         $this->kelas->forceFill(['wali_kelas_id' => $this->guru->id])->save();
-        $buku = $this->buatBuku();
-
-        $this->assertNull($this->pekerjaan()->firstWhere('jenis', 'rapor'));
-
-        $this->tahun->forceFill(['tanggal_rapor_akhir' => now()->addDays(5)->toDateString()])->save();
-        $rapor = $this->pekerjaan()->firstWhere('jenis', 'rapor');
-
-        $this->assertSame('Rapor akhir semester XII DKV 1', $rapor['judul']);
-        $this->assertSame(1, $rapor['mapel_belum']);
-        $this->assertSame(1, $rapor['siswa_belum']);
-        $this->assertSame('/guru/rapor/'.$this->kelas->id, $rapor['alamat']);
-
-        $buku->forceFill(['dikirim_akhir_pada' => now()])->save();
-        DB::table('rapor_siswa')->insert([
+        BukuNilai::create([
+            'sekolah_id' => $this->guru->sekolah_id,
             'kelas_id' => $this->kelas->id,
-            'siswa_id' => $this->siswa->id,
-            'jenis' => 'akhir',
+            'mapel_id' => $this->mapel->id,
+            'guru_id' => $this->guru->id,
         ]);
+        $this->tahun->forceFill(['tanggal_rapor_akhir' => now()->addDays(5)->toDateString()])->save();
 
-        $this->assertNull($this->pekerjaan()->firstWhere('jenis', 'rapor'));
+        $this->actingAs($this->guru)->get('/guru')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->has('pekerjaan', 0)
+        );
     }
 
     // Kartu paket di atas daftar pekerjaan: paket milik guru yang belum
@@ -409,15 +371,5 @@ class PekerjaanGuruTest extends TestCase
     {
         $this->peserta->forceFill(['status' => 'dikumpulkan', 'dikumpulkan_pada' => now()])->save();
         $this->sesi->forceFill(['status' => 'ditutup'])->save();
-    }
-
-    private function buatBuku(): BukuNilai
-    {
-        return BukuNilai::create([
-            'sekolah_id' => $this->guru->sekolah_id,
-            'kelas_id' => $this->kelas->id,
-            'mapel_id' => $this->mapel->id,
-            'guru_id' => $this->guru->id,
-        ]);
     }
 }

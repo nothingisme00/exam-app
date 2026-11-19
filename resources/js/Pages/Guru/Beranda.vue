@@ -26,8 +26,6 @@ const SEBUTAN = {
     rilis: { kata: 'Siap dirilis', warna: 'hijau' },
     setoran: { kata: 'Batas pengumpulan', warna: 'kuning' },
     paket_baru: { kata: 'Belum ada paket', warna: 'kuning' },
-    buku_nilai: { kata: 'Belum dikirim', warna: 'kuning' },
-    rapor: { kata: 'Wali kelas', warna: 'kuning' },
 }
 
 const nama = computed(() => usePage().props.pengguna.nama)
@@ -46,7 +44,7 @@ function sisa(satu) {
 // pemisahnya pindah ke awal baris begitu terlipat di HP. Di sini titiknya
 // menempel di ujung potongan sebelumnya.
 function keterangan(satu) {
-    const tanggal = satu.tenggat ? [(satu.jenis === 'buku_nilai' || satu.jenis === 'rapor' ? 'rapor ' : 'batas ') + satu.tenggat] : []
+    const tanggal = satu.tenggat ? ['batas ' + satu.tenggat] : []
 
     switch (satu.jenis) {
         case 'setoran':
@@ -57,14 +55,6 @@ function keterangan(satu) {
             return [satu.paket]
         case 'rilis':
             return ['Semua esai sudah dikoreksi', satu.jumlah + ' siswa']
-        case 'buku_nilai':
-            return ['Rapor ' + satu.rapor, ...tanggal]
-        case 'rapor':
-            return [
-                satu.mapel_belum ? satu.mapel_belum + ' mapel belum dikirim' : null,
-                satu.siswa_belum ? satu.siswa_belum + ' siswa belum diisi' : null,
-                ...tanggal,
-            ].filter(Boolean)
         default:
             return []
     }

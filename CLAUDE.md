@@ -6682,11 +6682,16 @@ Tesnya di `tests/js/beranda.test.js`, `tests/js/setoran.test.js`,
 Pemilik produk minta sisi guru dimodernkan dan ditambah fungsinya. Dipilih dari
 pertanyaan: beranda guru, daftar Paket ujian, dan lembar jawaban siswa (Hasil,
 buku nilai, dan rapor tidak disentuh), kartu per paket di beranda (donat seperti
-operator dan daftar saja tidak dipilih), tiga pekerjaan baru (mengawas hari ini
-tidak dipilih), tagihan rapor sejak tanggal rapor diisi (dua minggu sebelumnya
-dan sepanjang semester tidak dipilih), dan tombol status berangka di Paket ujian
-(dikelompokkan jenis ujian tidak dipilih). PRD 11.5 sudah diperbarui. Tidak ada
-migrasi.
+operator dan daftar saja tidak dipilih), pekerjaan baru Nilai siap dirilis, dan
+tombol status berangka di Paket ujian (dikelompokkan jenis ujian tidak dipilih).
+PRD 11.5 sudah diperbarui. Tidak ada migrasi.
+
+**Tagihan kirim buku nilai dan rapor wali kelas dibatalkan di hari yang sama.**
+Keduanya sempat dibuat, muncul sejak operator mengisi tanggal rapor, lalu pemilik
+produk melihatnya di layar dan menolaknya: yang dimaksud modern bukan tagihan
+tambahan. Jangan dikembalikan tanpa bertanya. Tesnya
+`test_buku_nilai_dan_rapor_tidak_ditagih_walaupun_tanggal_rapor_terisi`. Arah
+tampilan modern untuk guru menunggu gambar contoh dari pemilik produk.
 
 Ini sengaja membalik komentar lama "bukan kartu statistik" di `PekerjaanGuru`.
 Tiap kartu tetap satu tautan ke paketnya. Jangan menambah kartu angka yang tidak
@@ -6710,22 +6715,17 @@ Hal yang gampang rusak:
 4. **Siap dirilis** hanya sesudah `KoreksiEsai::alasanBelumBisa` null, esai
    belum nol, dan masih ada peserta `dikumpulkan` yang `dirilis` false.
    Tombolnya ke `/guru/hasil`, karena konfirmasi Rilis ada di sana.
-5. **`PekerjaanGuru::jenisRapor`:** akhir kalau `tanggal_rapor_akhir` terisi dan
-   tanggal tengah kosong atau sudah lewat, tengah kalau `tanggal_rapor_tengah`
-   terisi, selain itu tidak ada tagihan buku nilai maupun rapor. Siswa belum
-   diisi memakai aturan "Belum diisi" `RaporKelas.vue`: tanpa `rapor_siswa`
-   jenis itu dan tanpa ekskul. Mapel belum lewat `KemajuanRapor::untuk`.
-6. **Keterangan pekerjaan di beranda bukan `.meta`.** Tiap potongan
+5. **Keterangan pekerjaan di beranda bukan `.meta`.** Tiap potongan
    `whitespace-nowrap` dengan titik menempel di ujung potongan sebelumnya lewat
    `&nbsp;·`, supaya titiknya tidak pindah ke awal baris di HP. Koreksi dan
    rilis tidak punya kunci `sisa_hari` sama sekali, jadi `sisa` memeriksa
    `typeof`, bukan `=== null`. Itu sempat tertulis "lewat NaN hari".
-7. **`SaringKeadaan.vue` menerima `daftar` dan `label`.** Bawaannya tetap
+6. **`SaringKeadaan.vue` menerima `daftar` dan `label`.** Bawaannya tetap
    keadaan siswa pengawas. Daftar Paket ujian hanya mengirim status yang ada
    paketnya dan menyembunyikan tombolnya kalau hanya satu status. Saring dan
    cari lewat `saringDaftarPaket`, diuji `tests/js/beranda.test.js`. Daftar
    paket guru membawa `dikembalikan`, bukan `catatan_panitia`.
-8. **Urutan lembar jawaban lewat `HasilController::urutanLembar`:** peserta yang
+7. **Urutan lembar jawaban lewat `HasilController::urutanLembar`:** peserta yang
    bukan `belum_masuk`, urut `lower(nama)`, sama dengan tombol Lihat jawaban di
    rekap. Panah kiri dan kanan pindah siswa kecuali di isian atau selagi kartu
    `tanya` terbuka, dan skor esai yang diketik tapi belum disimpan ditanyakan
@@ -6734,7 +6734,5 @@ Hal yang gampang rusak:
 Diperiksa lewat browse di 360 dan 1366 piksel di porta 8020 sebagai Budi:
 beranda dengan kartu paket, koreksi, siap dirilis, dan setoran, daftar Paket
 ujian dengan tombol status, dan lembar jawaban paket 21 dengan tombol, panah
-kanan, dan kartu Buang. Tanpa geser ke samping di HP. Tagihan buku nilai dan
-rapor hanya lewat tes, karena buku nilai Budi di database dev sudah terkirim.
-Tesnya di `PekerjaanGuruTest`, `LembarJawabanTest`, `PaketBaruTest`, dan
+kanan, dan kartu Buang. Tanpa geser ke samping di HP. Tesnya di `PekerjaanGuruTest`, `LembarJawabanTest`, `PaketBaruTest`, dan
 `tests/js/beranda.test.js`.

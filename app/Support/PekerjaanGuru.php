@@ -2,14 +2,11 @@
 
 namespace App\Support;
 
-use App\Models\BukuNilai;
 use App\Models\Jawaban;
-use App\Models\Kelas;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\PeriodeSetoran;
 use App\Models\TahunAjaran;
-use Illuminate\Support\Facades\DB;
 
 // Halaman utama guru menjawab sekarang harus apa, karena guru memakai
 // aplikasi ini beberapa kali setahun dan pasti lupa caranya setiap kali.
@@ -27,15 +24,14 @@ class PekerjaanGuru
             return [];
         }
 
-        $jenisRapor = self::jenisRapor($tahun);
-
+        // Tagihan kirim buku nilai dan rapor wali kelas sempat ada di sini
+        // 19 November 2026 dan dibatalkan pemilik produk di hari yang sama.
+        // Jangan dikembalikan tanpa bertanya.
         return [
             ...self::paketDikembalikan($guru, $tahun),
             ...self::hasilUjian($guru, $tahun),
             ...self::belumAdaPaket($guru, $tahun),
             ...self::setoranSoal($guru, $tahun),
-            ...($jenisRapor ? self::bukuNilai($guru, $tahun, $jenisRapor) : []),
-            ...($jenisRapor ? self::rapor($guru, $tahun, $jenisRapor) : []),
         ];
     }
 
@@ -220,97 +216,5 @@ class PekerjaanGuru
             })
             ->values()
             ->all();
-    }
-
-    // Tagihan buku nilai dan rapor baru muncul sesudah operator mengisi
-    // tanggal rapor, pilihan pemilik produk 19 November 2026, supaya guru
-    // tidak dikejar sepanjang semester. Rapor tengah dulu, akhir sesudah
-    // tanggal tengahnya lewat.
-    private static function jenisRapor(TahunAjaran $tahun): ?string
-    {
-        $tengah = $tahun->tanggal_rapor_tengah;
-        $akhir = $tahun->tanggal_rapor_akhir;
-
-        if ($akhir && ($tengah === null || $tengah->lt(today()))) {
-            return 'akhir';
-        }
-
-        return $tengah ? 'tengah' : null;
-    }
-
-    private static function tanggalRapor(TahunAjaran $tahun, string $jenis)
-    {
-        return $jenis === 'tengah' ? $tahun->tanggal_rapor_tengah : $tahun->tanggal_rapor_akhir;
-    }
-
-    // Buku yang sudah dikirim akhir sudah terkunci, jadi tidak ditagih rapor
-    // tengah lagi.
-    private static function bukuNilai(Pengguna $guru, TahunAjaran $tahun, string $jenis): array
-    {
-        $kata = $jenis === 'tengah' ? 'tengah semester' : 'akhir semester';
-
-        return BukuNilai::where('guru_id', $guru->id)
-            ->whereHas('kelas', fn ($kelas) => $kelas->where('tahun_ajaran_id', $tahun->id))
-            ->whereNull('dikirim_akhir_pada')
-            ->when($jenis === 'tengah', fn ($isi) => $isi->whereNull('dikirim_tengah_pada'))
-            ->with(['mapel:id,nama', 'kelas:id,nama,tingkat'])
-            ->get()
-            ->sortBy([['kelas.tingkat', 'asc'], ['kelas.nama', 'asc'], ['mapel.nama', 'asc']])
-            ->map(fn (BukuNilai $buku) => [
-                'jenis' => 'buku_nilai',
-                'judul' => 'Kirim buku nilai '.$buku->mapel->nama.' '.$buku->kelas->nama,
-                'rapor' => $kata,
-                ...self::tenggat(self::tanggalRapor($tahun, $jenis)),
-                'alamat' => '/guru/nilai/'.$buku->id,
-                'tombol' => 'Buka buku nilai',
-            ])
-            ->values()
-            ->all();
-    }
-
-    // Kelas yang walinya guru ini. Mapel belum terkirim dibaca lewat
-    // KemajuanRapor, sama dengan layar rapor wali kelas, dan siswa belum diisi
-    // memakai aturan "Belum diisi" di RaporKelas.vue: tanpa isian rapor jenis
-    // itu dan tanpa ekskul.
-    private static function rapor(Pengguna $guru, TahunAjaran $tahun, string $jenis): array
-    {
-        $kelas = Kelas::where('tahun_ajaran_id', $tahun->id)
-            ->where('wali_kelas_id', $guru->id)
-            ->orderBy('nama')
-            ->get(['id', 'nama']);
-
-        if ($kelas->isEmpty()) {
-            return [];
-        }
-
-        $kemajuan = KemajuanRapor::untuk($kelas);
-        $belumDiisi = DB::table('anggota_kelas as a')
-            ->whereIn('a.kelas_id', $kelas->pluck('id'))
-            ->whereNotExists(fn ($isi) => $isi->from('rapor_siswa as r')
-                ->whereColumn('r.kelas_id', 'a.kelas_id')
-                ->whereColumn('r.siswa_id', 'a.siswa_id')
-                ->where('r.jenis', $jenis))
-            ->whereNotExists(fn ($isi) => $isi->from('ekskul_siswa as e')
-                ->whereColumn('e.kelas_id', 'a.kelas_id')
-                ->whereColumn('e.siswa_id', 'a.siswa_id'))
-            ->groupBy('a.kelas_id')
-            ->selectRaw('a.kelas_id, count(*) as jumlah')
-            ->pluck('jumlah', 'kelas_id');
-
-        return $kelas->map(function (Kelas $satu) use ($kemajuan, $belumDiisi, $jenis, $tahun) {
-            $milik = $kemajuan[$satu->id];
-            $mapel = collect($milik['buku'])->where($jenis, false)->count() + count($milik['belum_dipegang']);
-            $siswa = (int) ($belumDiisi[$satu->id] ?? 0);
-
-            return $mapel === 0 && $siswa === 0 ? null : [
-                'jenis' => 'rapor',
-                'judul' => 'Rapor '.($jenis === 'tengah' ? 'tengah semester ' : 'akhir semester ').$satu->nama,
-                'mapel_belum' => $mapel,
-                'siswa_belum' => $siswa,
-                ...self::tenggat(self::tanggalRapor($tahun, $jenis)),
-                'alamat' => '/guru/rapor/'.$satu->id,
-                'tombol' => 'Buka rapor',
-            ];
-        })->filter()->values()->all();
     }
 }
