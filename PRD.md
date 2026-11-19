@@ -458,7 +458,7 @@ Keputusan pemilik produk 30 September 2026. Aplikasi dijual ke sekolah lain, dan
 
 Yang sengaja tidak bisa diatur:
 
-- **Isi layar pengerjaan soal.** Layar itu hanya ikut warnanya. Bagian atasnya tetap tiga hal sesuai bagian 11.2, dan tidak ada pesan operator yang sampai ke sana.
+- **Isi layar pengerjaan soal.** Layar itu hanya ikut warnanya. Bagian atasnya tetap empat hal sesuai bagian 11.2, dan tidak ada pesan operator yang sampai ke sana.
 - **Warna bebas.** Operator memilih dari lima warna yaitu biru, biru tua, nila, ungu, dan plum, yang tulisannya sudah diperiksa terbaca. Hijau, merah, kuning, jingga, dan toska tidak ada karena artinya sudah dipakai: hijau tersimpan, merah bahaya dan terlambat, kuning ragu.
 - **Semua tulisan.** Hanya tempat pesan di atas. Mengganti tiap label berarti membongkar puluhan layar, dan membuka jalan merusak kalimat penenang di layar ujian.
 - **Jenis huruf, gambar latar, dan ikon tab.** Huruf harus ikut tersimpan di HP untuk layar ujian, dan gambar latar menambah unduhan ratusan siswa di pagi hari ujian.
@@ -607,13 +607,14 @@ Keputusan pemilik produk 5 Oktober 2026: setiap kali halaman ujian ditinggalkan,
 
 Perangkat yang menang, kecuali dua hal yang selalu milik server yaitu `waktu_selesai` dan status `dikumpulkan`. Jawaban terbaru pasti berada di perangkat siswa.
 
-Begitu server mencatat status `dikumpulkan`, semua perubahan setelah itu ditolak. Tanpa aturan ini siswa bisa mengumpulkan, keluar, lalu membuka lagi dan mengubah jawaban.
+Begitu server mencatat status `dikumpulkan`, semua perubahan setelah itu ditolak. Tanpa aturan ini siswa bisa mengumpulkan, keluar, lalu membuka lagi dan mengubah jawaban. Ini berlaku juga untuk kiriman yang tiba bersamaan dengan Kumpulkan sekarang dari pengawas atau penutup otomatis: setiap kiriman dari HP memegang baris pesertanya sampai selesai menulis, jadi yang datang belakangan membaca keadaan terbaru (pemeriksaan 19 November 2026).
 
 ### 9.5 Pemulihan sesi
 
 | Keadaan | Penanganan |
 | --- | --- |
-| Halaman dimuat ulang di perangkat sama | Data ditemukan di IndexedDB dan langsung lanjut. Server tidak dihubungi |
+| Halaman dimuat ulang di perangkat sama | Data ditemukan di IndexedDB dan langsung lanjut. Server tidak dihubungi. Sejak 19 November 2026 yang dimaksud adalah tombol Muat ulang di bilah atas layar soal, yang menggambar ulang soal dan langsung mengirim jawaban tanpa meninggalkan halaman. Muat ulang lewat menu browser terhitung keluar halaman, karena HP tidak bisa membedakannya dari menutup browser lalu membuka aplikasi lain. Menarik layar ke bawah tidak memuat ulang halaman ujian |
+| Akun dikeluarkan di tengah ujian, misalnya kata sandinya diganti operator | Layar meminta siswa masuk lagi. Soal dan jawaban tetap di perangkat, dan sesudah masuk lagi beranda menawarkan Lanjutkan ujian |
 | Pindah perangkat karena HP rusak | Jawaban terakhir diambil dari server. Yang hilang paling banyak beberapa detik terakhir |
 | Data browser terhapus | Sama seperti pindah perangkat |
 | Keluar dari halaman ujian | Layar soal terkunci sampai pengawas menekan Izinkan lanjut, lalu HP masuk lagi sendiri lewat token ruang yang diingatnya, dalam beberapa detik tanpa memuat ulang. Memuat ulang halaman tetap terkunci |
@@ -627,6 +628,8 @@ Kalau siswa memasukkan token lagi di perangkat yang sama, jawaban di perangkat y
 Urutannya tidak boleh dibalik. Kirim seluruh jawaban ke server, tunggu konfirmasi berhasil, baru tampilkan layar selesai dan hapus data lokal.
 
 Kalau pengiriman gagal, yang muncul bukan pesan kesalahan melainkan keterangan bahwa jawaban sudah aman tersimpan dan sedang dikirim, dengan tombol coba lagi.
+
+**Tombol kumpulkan baru hidup di 10 menit terakhir** (keputusan pemilik produk 19 November 2026), supaya siswa yang selesai cepat tidak meninggalkan ruangan. Sebelum itu tombolnya mati dengan keterangan kapan hidup. Pengumpulan otomatis di 00:00 dan Kumpulkan sekarang milik pengawas tidak terpengaruh. Satu HP hanya mengirim satu kumpulan pada satu waktu, dan kiriman yang tidak berbalas dilepas sesudah batas tunggu supaya tidak menahan kiriman berikutnya.
 
 **Waktu habis saat jaringan mati** (keputusan pemilik produk 16 Oktober 2026). Begitu hitung mundur sampai 00:00, soal tidak bisa diubah lagi dan layar menulis bahwa jawaban tersimpan di perangkat dan sedang dikirim, jangan tutup halaman ini. Perangkat terus mencoba mengumpulkan dengan jeda yang sama seperti sinkronisasi sampai server menerimanya. Kalau server menolak karena kelonggaran satu menit sudah lewat, jawaban yang belum terkirim tetap di perangkat dan layar menyebut jumlahnya beserta perintah memanggil pengawas. Pengawas menekan Buka kembali, siswa memasukkan token, dan jawaban itu ikut terkirim lewat aturan di bagian 9.5. Akibat yang diterima sadar: siswa juga mendapat lagi sisa waktu sejak perangkatnya terakhir mengirim. Dulu perangkat hanya mencoba sekali di detik nol, dan jawaban menit terakhir tertinggal di perangkat tanpa ada yang tahu.
 
@@ -732,7 +735,7 @@ Perangkat yang memetakan kode ke kalimat, bukan server, karena kalimat untuk sis
 
 Satu middleware memuat baris peserta berdasarkan siswa yang sedang masuk lalu memeriksa kepemilikan, token sesi, status, dan waktu. Semua alamat ujian melewatinya tanpa kecuali, dan tidak ada pemeriksaan yang ditulis ulang di dalam controller.
 
-Pembatasan laju untuk `sinkron` adalah sepuluh permintaan per menit per peserta.
+Pembatasan laju untuk `sinkron` adalah dua puluh permintaan per menit per peserta sejak 18 November 2026, karena HP yang terkunci bertanya tiap 4 detik.
 
 ---
 
@@ -750,15 +753,17 @@ Ukuran huruf minimal 16 piksel, karena di bawah itu browser HP memperbesar sendi
 
 Satu soal per layar, bukan gulir panjang berisi semua soal. Di layar enam inci, daftar panjang membuat siswa kehilangan posisi dan tidak sadar ada soal terlewat.
 
-Bagian atas menempel dan berisi tiga hal saja yaitu nomor soal keberapa dari berapa, sisa waktu, dan titik kecil status tersimpan. Bagian bawah menempel berisi tombol sebelumnya, tandai ragu, dan berikutnya.
+Bagian atas menempel dan berisi empat hal saja yaitu nomor soal keberapa dari berapa, sisa waktu, titik kecil status tersimpan, dan tombol Muat ulang berupa ikon (sejak 19 November 2026, keputusan pemilik produk). Bagian bawah menempel berisi tombol sebelumnya, tandai ragu, dan berikutnya.
+
+Teks soal, cerita, dan pilihan yang berisi kata panjang tanpa spasi, misalnya alamat atau rumus, dipatahkan supaya tidak keluar dari layar HP.
 
 Pilihan jawaban dibuat sebagai tombol selebar layar dengan tinggi minimal 44 piksel, bukan lingkaran kecil di samping teks. Seluruh baris bisa ditekan.
 
-Gambar soal harus bisa diketuk untuk diperbesar. Ini wajib untuk jurusan DKV.
+Gambar soal harus bisa diketuk untuk diperbesar. Ini wajib untuk jurusan DKV. Gambar yang diperbesar tampil seukuran aslinya, paling sedikit selebar layar, dan bisa digeser.
 
 Papan nomor soal dibuka lewat satu tombol dan muncul sebagai lembar yang naik dari bawah, dengan tiga warna yaitu terisi, kosong, dan ditandai ragu.
 
-Nama dan kelas siswa tercetak miring dan sangat tipis berulang menutupi seluruh layar pengerjaan, di atas semua isi termasuk papan nomor dan gambar yang diperbesar, keputusan pemilik produk 10 Oktober 2026. Gunanya supaya foto atau tangkapan layar soal yang tersebar menunjuk siapa pemotretnya. Tanda air ini tidak bisa disentuh, jadi semua tombol dan pilihan jawaban tetap ditekan seperti biasa, dan bukan bagian dari bilah atas yang tetap berisi tiga hal. Kelas yang tertulis adalah kelas siswa di tahun ajaran aktif. Layar lain milik siswa tidak memakainya, karena di sana tidak ada soal.
+Nama dan kelas siswa tercetak miring dan sangat tipis berulang menutupi seluruh layar pengerjaan, di atas semua isi termasuk papan nomor dan gambar yang diperbesar, keputusan pemilik produk 10 Oktober 2026. Gunanya supaya foto atau tangkapan layar soal yang tersebar menunjuk siapa pemotretnya. Tanda air ini tidak bisa disentuh, jadi semua tombol dan pilihan jawaban tetap ditekan seperti biasa, dan bukan bagian dari bilah atas yang tetap berisi empat hal. Kelas yang tertulis adalah kelas siswa di tahun ajaran aktif. Layar lain milik siswa tidak memakainya, karena di sana tidak ada soal.
 
 Soal dikerjakan di layar penuh, keputusan pemilik produk 12 November 2026. Layar soal mulai dengan kartu bertombol Mulai mengerjakan, karena browser hanya mau masuk layar penuh lewat ketukan. Kalau siswa keluar dari layar penuh, kejadian itu terhitung keluar halaman.
 
@@ -766,7 +771,7 @@ Keluar halaman, yaitu pindah aplikasi, pindah tab, atau lepas layar penuh, mengu
 
 ### 11.3 Empat kesalahan yang harus dihindari
 
-1. Tombol kumpulkan dekat tombol berikutnya. Taruh di papan nomor soal dan di akhir soal terakhir saja, selalu lewat konfirmasi yang menyebut berapa soal belum terjawab
+1. Tombol kumpulkan dekat tombol berikutnya. Taruh di papan nomor soal dan di akhir soal terakhir saja, selalu lewat konfirmasi yang menyebut berapa soal belum terjawab. Keduanya baru hidup di 10 menit terakhir, bagian 9.6
 2. Hitung mundur berkedip merah di menit terakhir. Cukup berubah warna sekali ke kuning di lima menit terakhir tanpa animasi, karena merah tidak pernah muncul di layar siswa
 3. Konfirmasi setiap pindah soal. Siswa pindah soal ratusan kali
 4. Mematikan tombol kembali browser secara agresif. Tangani dengan benar yaitu tombol kembali memindahkan ke soal sebelumnya
@@ -827,7 +832,7 @@ Satu kalimat mengikat seluruh rancangan keamanan: **semua keputusan yang menentu
 | Siswa melihat kunci di penyimpanan browser | Kunci tidak pernah dikirim ke perangkat. Urutan pilihan wajib teracak agar tidak membocorkan pola, dan nomor pilihan yang ikut terkirim juga tidak berurutan sesuai tulisan guru |
 | Satu akun dikerjakan dua orang | Token ruangan dari pengawas, satu sesi aktif per akun, percobaan masuk kedua langsung muncul di layar pengawas |
 | Kata sandi superadmin bocor, lalu dipakai memperpanjang semua sekolah gratis atau masuk sebagai operator | Superadmin wajib memakai kode 6 angka dari Google Authenticator setiap masuk, sejak 13 Oktober 2026. Kalau HP-nya hilang, ia masuk dengan salah satu dari delapan kode cadangan sekali pakai yang dibuat saat kodenya dinyalakan. Kalau kode cadangannya juga hilang, kodenya hanya bisa dimatikan dari server. Kode berlaku per sesi masuk, bukan per akun, jadi sesi yang hanya memakai kata sandi tidak ikut naik begitu kode dinyalakan di perangkat lain. Kata sandi operator yang dibuat superadmin 16 huruf acak |
-| Siswa sesi berikutnya di PC lab yang sama membaca soal dan jawaban siswa sebelumnya | Isi perangkat hanya dibuka untuk pemiliknya, dan teks soal dibuang begitu perangkat itu tidak bisa lagi melanjutkan tanpa token. Lihat bagian 9.1 |
+| Siswa sesi berikutnya di PC lab yang sama membaca soal dan jawaban siswa sebelumnya | Isi perangkat hanya dibuka untuk pemiliknya, dan teks soal beserta gambarnya dibuang begitu perangkat itu tidak bisa lagi melanjutkan tanpa token. Lihat bagian 9.1 |
 | Orang berikutnya di PC lab menekan tombol Kembali sesudah guru atau operator keluar | Riwayat halaman di browser dienkripsi lewat HTTPS dan kuncinya dibuang saat keluar. Draf soal beserta kuncinya dan antrean nilai dibuang saat halaman masuk dibuka. Gambar soal hanya disimpan service worker untuk layar ujian siswa |
 | Siswa memotret atau menangkap layar soal lalu menyebarkannya | Nama dan kelas siswa tercetak tipis menutupi seluruh layar pengerjaan, jadi foto yang tersebar menunjuk pemotretnya. Lihat bagian 11.2 |
 | Siswa membuka aplikasi lain di HP | Soal dikerjakan di layar penuh, dan keluar dari layar penuh maupun pindah aplikasi dicatat sebagai jumlah keluar halaman lalu ditampilkan di papan pantau dan rekap nilai. Papan pantau selalu berbunyi dan menandai siswanya, dan HP pengawas dikabari lewat notifikasi yang hanya berisi nama siswa dan ruangnya. Pengawas wajib menyalakannya lewat kotak besar di papan pantau. Alamat notifikasi hanya diterima dari layanan push yang dikenal, supaya server tidak bisa disuruh mengirim ke jaringan dalam. Sejak 12 November 2026 layar soalnya terkunci sampai pengawas menekan Izinkan lanjut, dan sejak 18 November 2026 tombol kembali tidak bisa membawa siswa keluar dari layar terkunci. Ini keputusan sadar pemilik produk walaupun telepon masuk dan layar yang mati sendiri ikut mengunci, dan layar HP ditahan menyala di https untuk mengurangi kunci yang tidak perlu |

@@ -28,14 +28,17 @@ class PesertaUjianAktif
 
     public function handle(Request $request, Closure $next, string $tahap = 'lanjut'): Response
     {
-        // Mulai berjalan utuh di dalam kunci baris peserta. Tanpa itu dua
-        // permintaan yang bertabrakan sama sama lolos pemeriksaan perangkat
+        // Setiap permintaan berjalan utuh di dalam kunci baris peserta. Tanpa
+        // itu dua mulai yang bertabrakan sama sama lolos pemeriksaan perangkat
         // kedua, lalu token dan undian soal tersimpan dari permintaan yang
-        // berbeda dan HP menampilkan soal yang tidak dinilai. Permintaan kedua
-        // menunggu, lalu membaca keadaan terbaru dan ditolak sesi_pindah.
-        return $tahap === 'mulai'
-            ? DB::transaction(fn () => $this->periksa($request, $next, $tahap))
-            : $this->periksa($request, $next, $tahap);
+        // berbeda dan HP menampilkan soal yang tidak dinilai.
+        //
+        // Sinkron dan kumpulkan ikut sejak 19 November 2026. Dulu kiriman yang
+        // sudah lolos pemeriksaan tetap menulis jawaban sesudah pengawas atau
+        // penutup otomatis mengumpulkan dan menilai, jadi jawabannya tersimpan
+        // tanpa pernah ikut nilai, melanggar PRD 9.4. Sekarang yang datang
+        // kedua menunggu, lalu membaca keadaan terbaru.
+        return DB::transaction(fn () => $this->periksa($request, $next, $tahap));
     }
 
     private function periksa(Request $request, Closure $next, string $tahap): Response
@@ -80,7 +83,15 @@ class PesertaUjianAktif
         // papan tulis, jadi masuk tanpa token. Token kosong tidak pernah sah
         // untuk siswa lain. Ruangnya tetap harus sudah dibuka, supaya jamnya
         // sama dengan teman seruangnya.
+        //
+        // HP menyebut ujian yang dipilih siswa lewat tujuan. Siswa dari rumah
+        // yang punya dua ujian sehari tidak membawa token pembeda, dan selama
+        // ruang pagi belum ditutup dulu kepesertaan pagi yang sudah
+        // dikumpulkan yang terambil. Bukan peserta_id, karena isian itu milik
+        // hitungan keluar dari isi perangkat, yang bisa milik ujian lain.
+        // Kiriman lama tanpa tujuan tetap seperti dulu.
         $peserta = PesertaUjian::where('siswa_id', $siswa->id)
+            ->when($request->filled('tujuan'), fn ($isi) => $isi->whereKey($request->integer('tujuan')))
             ->when($token === '', fn ($isi) => $isi->where('dari_rumah', true))
             ->whereHas('sesi', fn ($sesi) => $sesi
                 ->when($token !== '', fn ($isi) => $isi->where('token', $token))
@@ -136,7 +147,7 @@ class PesertaUjianAktif
             return 'token_salah';
         }
 
-        $peserta = PesertaUjian::where('siswa_id', $siswaId)->where('token_sesi', $token)->first();
+        $peserta = PesertaUjian::where('siswa_id', $siswaId)->where('token_sesi', $token)->lockForUpdate()->first();
 
         if ($peserta !== null) {
             return $peserta;

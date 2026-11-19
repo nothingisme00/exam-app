@@ -70,6 +70,43 @@ class BerandaSiswaTest extends TestCase
         );
     }
 
+    // Ujian yang tidak sempat dimulai tidak bisa dikerjakan lagi, jadi tidak
+    // ditampilkan, keputusan pemilik produk 19 November 2026. Dulu ujian
+    // kemarin jadi kartu besar menunggu pengawas dan mendorong ujian hari ini
+    // ke bawah, dan siswa yang datang sesudah jam selesai ditawari Mulai lalu
+    // dibalas belum waktunya.
+    public function test_ujian_di_ruang_yang_sudah_ditutup_tidak_ditampilkan(): void
+    {
+        $this->sesi->forceFill(['status' => 'ditutup', 'token' => null])->save();
+
+        $this->actingAs($this->siswa)->get('/siswa')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->has('ujian', 0)
+        );
+    }
+
+    public function test_ujian_yang_jamnya_lewat_sebelum_dimulai_tidak_ditampilkan(): void
+    {
+        $this->travelTo($this->sesi->jadwal_selesai->copy()->addMinute());
+
+        $this->actingAs($this->siswa)->get('/siswa')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->has('ujian', 0)
+        );
+    }
+
+    // Siswa yang masih punya sisa waktu boleh melanjutkan walaupun ruangnya
+    // ditutup, jadi ujiannya tetap tampil.
+    public function test_yang_sedang_mengerjakan_di_ruang_tertutup_tetap_tampil(): void
+    {
+        $this->mulaiUjian();
+        $this->sesi->forceFill(['status' => 'ditutup', 'token' => null])->save();
+
+        $this->actingAs($this->siswa)->get('/siswa')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->has('ujian', 1)
+                ->where('ujian.0.status', 'mengerjakan')
+        );
+    }
+
     public function test_sesi_yang_belum_dibuka_belum_bisa_dimulai(): void
     {
         $this->sesi->forceFill(['status' => 'terjadwal', 'token' => null])->save();

@@ -19,6 +19,14 @@ class UjianController extends Controller
             ->with(['sesi', 'paket.mapel:id,nama'])
             ->whereHas('sesi', fn ($isi) => $isi->whereDate('jadwal_mulai', '>=', now()->subDay()))
             ->get()
+            // Ujian yang belum sempat dimulai dan tidak bisa dimulai lagi,
+            // karena ruangnya ditutup atau jam selesainya lewat, tidak
+            // ditampilkan, keputusan pemilik produk 19 November 2026. Dulu
+            // ujian kemarin jadi kartu besar menunggu pengawas dan mendorong
+            // ujian hari ini ke bawah. Ujian susulannya muncul sendiri begitu
+            // dijadwalkan.
+            ->reject(fn (PesertaUjian $satu) => $satu->status === 'belum_masuk'
+                && ($satu->sesi->status === 'ditutup' || now()->gt($satu->sesi->jadwal_selesai)))
             ->sortBy(fn (PesertaUjian $satu) => $satu->sesi->jadwal_mulai)
             ->map(function (PesertaUjian $satu) {
                 // PRD 7.3: operator yang menentukan apakah siswa boleh melihat

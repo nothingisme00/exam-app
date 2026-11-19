@@ -1507,7 +1507,7 @@ Hal yang gampang rusak:
 
 1. **Layar pengerjaan soal hanya ikut warnanya.** `Siswa/Ujian.vue` tidak
    memakai logo, nama aplikasi, maupun pesan operator. Bagian atasnya
-   tetap tiga hal sesuai PRD 11.2.
+   tetap sesuai PRD 11.2, empat hal sejak 19 November 2026.
 2. **Warna lewat `data-warna` di tag html.** Ditulis `app.blade.php` dari
    `merek.warna`, supaya halaman ujian yang disimpan service worker ikut
    membawanya, lalu dipasang lagi oleh `pasangMerek` di `resources/js/merek.js`
@@ -3044,9 +3044,10 @@ Hal yang gampang rusak:
 8. **Bilah bawah dua baris:** Sebelumnya dan Berikutnya berpanah di atas,
    Ragu berbendera dan Nomor soal berhitungan di bawah. Tiga tombol sebaris
    tidak muat ditambah ikon di 360 piksel. Tombolnya memakai `px-3` dan
-   `px-4` supaya muat di 320 piksel. Tombol Kumpulkan tetap hanya di papan
-   nomor. Di 320 piksel dengan jam berjam dan Sedang dikirim, judul bilah
-   atas terlipat dua baris, dan itu diterima.
+   `px-4` supaya muat di 320 piksel. Tombol Kumpulkan tidak pernah di bilah
+   bawah, lihat bagian 19 November tentang pemeriksaan sisi siswa. Di 320
+   piksel dengan jam berjam dan Sedang dikirim, judul bilah atas terlipat
+   dua baris, dan itu diterima.
 9. **`PratinjauSiswa.vue` ikut meniru** huruf pilihan dan letak kalimat
    pilihan ganda kompleks.
 
@@ -6328,3 +6329,89 @@ baris jumlah soal cerita dan bergambar. Hal yang gampang rusak:
    pindah ke kartu ringkasan sebagai "Untuk 8 kelas" beserta namanya, dengan
    angka dari `paket.jumlah_kelas` di `lihat`. Di HP kelas tujuan jadi
    terbaca, karena keterangan judul memang disembunyikan di sana.
+
+## Perubahan 19 November 2026: pemeriksaan sisi siswa
+
+Pemilik produk minta jalur siswa diperiksa lagi untuk bug, celah keamanan, dan
+kesalahan tampilan. Kunci jawaban tetap aman. Yang diperbaiki di bawah, tiap
+perbaikan dimulai dari tes yang merah di kode lama. Pemilik produk memutuskan
+empat hal: tombol Muat ulang di bilah atas, tombol Kumpulkan juga di bawah soal
+terakhir dan keduanya baru hidup di 10 menit terakhir, ujian terlewat
+disembunyikan dari beranda, dan tidak ada kalimat peringatan kunci di kotak
+token. PRD 9.4, 9.5, 9.6, 10.5, 11.2, 11.3, dan 12 sudah diperbarui. Tidak ada
+migrasi dan alamat API tetap tujuh.
+
+Hal yang gampang rusak:
+
+1. **Middleware `peserta` menjalankan semua tahap di `DB::transaction`, dan
+   `lewatTokenSesi` memakai `lockForUpdate()`.** Dulu hanya `mulai`, jadi
+   kiriman sinkron yang sudah lolos pemeriksaan tetap menulis jawaban sesudah
+   pengawas atau penutup otomatis mengumpulkan dan menilai, melanggar PRD 9.4.
+   `KumpulkanPeserta::tutup` juga membaca ulang status dengan kunci dan berhenti
+   kalau sudah dikumpulkan, supaya salinan basi tidak menilai dua kali dan
+   menimpa jam kumpul. Tesnya `test_kiriman_dari_hp_mengunci_baris_pesertanya`
+   dan `test_salinan_basi_tidak_menimpa_pengumpul`.
+2. **`mulai` menerima `tujuan`, nomor kepesertaan yang dipilih siswa,** lewat
+   `mesin.mulai(token, tujuan)` dari beranda dan dari HP terkunci yang masuk
+   lagi. Dulu siswa dari rumah dengan dua ujian sehari mendapat kepesertaan
+   pagi yang sudah dikumpulkan selama ruang pagi belum ditutup. **Bukan
+   `peserta_id`,** karena isian itu milik hitungan keluar dari isi perangkat,
+   yang bisa milik ujian lain, dan HP lama tetap mengirimnya begitu.
+3. **Beranda siswa membuang kepesertaan `belum_masuk` yang ruangnya ditutup
+   atau jam selesainya lewat.** Yang sudah mengerjakan tetap tampil, dan di
+   ruang yang tidak berjalan ditulis "Panggil pengawas untuk melanjutkan".
+4. **`kirim.js` punya `batasMs` dan `signal`.** Sinkron dibatasi 20 detik dan
+   kumpulkan 60 detik, karena kiriman yang menggantung dulu menahan semua
+   kiriman berikutnya lewat `sedangKirim`. **`mulai` dan kabar keluar
+   `keepalive` sengaja tanpa batas:** mulai yang dibatalkan padahal sudah
+   diterima server dibalas `sesi_pindah` saat diulang. Status 401 dan 419 jadi
+   kode `perlu_masuk`, seperti 429 jadi `terlalu_sering`.
+5. **Semua kiriman mesin lewat `kirimMesin`,** yang menyalakan
+   `keadaan.perluMasuk` dan mematikannya lagi begitu ada kiriman diterima.
+   Layar Masuk lagi di `Ujian.vue` menautkan ke `/siswa`. Selama layar itu,
+   keluar halaman tidak dihitung, karena tombolnya sendiri meninggalkan halaman
+   dan hitungannya akan mengunci siswa begitu ia masuk lagi.
+6. **`kumpulkan` memakai satu janji selama masih berjalan.** Di 00:00 hitung
+   mundur halaman dan denyut sama sama mengumpulkan. Batas 60 detik wajib tetap
+   ada, kalau tidak satu kiriman yang menggantung menahan semua kumpulan.
+7. **Tombol Muat ulang tidak memuat ulang halaman.** `mesin.muatUlang`
+   membatalkan sinkron yang menggantung, menunggu `kirimanSinkron` selesai,
+   lalu `sinkron({ paksa: true })`. Halamannya menaikkan `:key` di `<main>`
+   supaya gambar yang gagal diminta lagi. Muat ulang lewat browser tetap
+   terhitung keluar halaman, karena HP tidak bisa membedakannya dari menutup
+   browser lalu membuka WA. Menarik layar ke bawah dimatikan lewat
+   `overscroll-behavior-y: contain` di `html` dan `body` selama layar ujian
+   terbuka.
+8. **Tombol Kumpulkan hidup di 10 menit terakhir** (`MENIT_KUMPULKAN` di
+   `Ujian.vue`), di lembar Nomor soal dan di bawah soal terakhir, dengan
+   `pesanKumpulkanNanti`. Hanya di layar. Siswa yang menembusnya lewat alat
+   pengembang hanya merugikan dirinya, dan pengawas yang menjaga ruangan.
+9. **`bersihkan` dan `buangSoal` ikut membuang gambar `/storage/soal/` dari
+   semua simpanan `caches`,** supaya siswa sesi berikutnya di PC lab tidak bisa
+   membukanya. Dijaga `typeof caches` karena simpanan itu tidak ada lewat http.
+10. **Gambar diperbesar seukuran aslinya** lewat `max-w-none
+    min-w-[min(100%,48rem)] shrink-0` di lapisan `overflow-auto`. Tanpa
+    `shrink-0` flex memampatkannya lagi selebar layar.
+11. **Teks soal, cerita, dan pilihan `wrap-break-word`,** pilihan juga
+    `min-w-0`. Tanpa itu alamat panjang melebarkan tombol keluar layar.
+12. Beranda menampilkan kartu kuning `pesanTertinggalDiBeranda` kalau isi
+    perangkat milik siswa itu sudah tanpa soal tetapi masih punya jawaban
+    tertunda, karena memulai ujian lain di perangkat yang sama membuangnya.
+    Bagian token jadi `<form>`, jadi Enter di papan ketik mengirim token.
+
+Dicatat dan tidak diubah: kunci keluar halaman hanya ditegakkan di HP, jadi
+siswa yang paham alat pengembang di PC lab bisa membukanya sendiri walaupun
+papan pantau tetap menulis Terkunci. Menegakkannya di server berisiko membuang
+jawaban siswa jujur yang belum terkirim saat terkunci. Halaman selesai butuh
+jaringan, `/api/ujian/kumpulkan` tanpa pembatas laju, dan kiriman buatan yang
+aneh dibalas 500 untuk pengirimnya sendiri.
+
+Diperiksa lewat browse di 360 piksel di porta 8020 dengan siswa, paket, dan
+ruang sementara yang sudah dihapus lagi: Enter di token, bilah atas empat hal
+sebaris, alamat panjang tidak melebar, gambar diperbesar bisa digeser,
+Kumpulkan mati lalu hidup sesudah sisa waktu diturunkan dan Muat ulang
+ditekan, dan layar Masuk lagi sesudah `POST /keluar`. Belum dicoba di HP
+sungguhan: tarik layar ke bawah dan Enter di papan ketik Android. Tesnya di
+`SinkronUjianTest`, `KumpulkanOlehPengawasTest`, `DariRumahTest`,
+`BerandaSiswaTest`, `tests/js/kirim.test.js`, `mesin.test.js`,
+`kumpulkan.test.js`, dan `pesan.test.js`.

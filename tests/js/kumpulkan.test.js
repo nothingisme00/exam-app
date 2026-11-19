@@ -59,6 +59,25 @@ describe('mengumpulkan', () => {
         expect(await penyimpanan.bacaJawaban()).toHaveLength(0)
     })
 
+    // Di 00:00 hitung mundur di halaman dan denyut mesin sama sama
+    // mengumpulkan, tepat saat semua HP sekolah mengumpulkan bersamaan.
+    it('dua permintaan mengumpulkan bersamaan hanya mengirim sekali', async () => {
+        const mesin = await mesinBerjalan()
+
+        jaringan.aturBalasan('/api/ujian/kumpulkan', {
+            waktu_server: '2026-12-08T02:20:00+07:00',
+            waktu_selesai: '2026-12-08T03:30:00+07:00',
+            status: 'dikumpulkan',
+            diterima: [],
+        })
+
+        const [pertama, kedua] = await Promise.all([mesin.kumpulkan(), mesin.kumpulkan()])
+
+        expect(pertama.berhasil).toBe(true)
+        expect(kedua.berhasil).toBe(true)
+        expect(jaringan.panggilan.filter((satu) => satu.alamat === '/api/ujian/kumpulkan')).toHaveLength(1)
+    })
+
     it('pengiriman yang tidak sampai tidak menghapus jawaban di perangkat', async () => {
         const mesin = await mesinBerjalan()
 

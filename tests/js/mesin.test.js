@@ -54,6 +54,90 @@ describe('mesin ujian', () => {
         expect(mesin.keadaan.soal.map((satu) => satu.id)).toEqual([101, 102])
     })
 
+    // Siswa dari rumah yang punya dua ujian sehari tidak membawa token
+    // pembeda, jadi HP menyebut ujian yang dipilih siswa di beranda.
+    it('mulai menyebut ujian yang dipilih siswa', async () => {
+        jaringan.aturBalasan('/api/ujian/mulai', PAKET)
+
+        await buatMesin().mulai('', PAKET.peserta_id)
+
+        expect(jaringan.panggilan[0].isi).toEqual({ token: '', tujuan: PAKET.peserta_id })
+    })
+
+    // Kata sandi siswa diganti operator di tengah ujian, atau akunnya
+    // dimatikan. Dulu HP mengira jaringannya putus dan menulis sedang dikirim
+    // selamanya, tanpa siswa tahu harus masuk lagi.
+    it('akun yang dikeluarkan meminta masuk lagi tanpa membuang apapun', async () => {
+        const mesin = await mesinBerjalan()
+
+        await mesin.jawab(101, { pilihan_ids: [9011] })
+        jaringan.aturBalasan('/api/ujian/sinkron', { message: 'Unauthenticated.' }, 401)
+        await mesin.sinkronSekarang()
+
+        expect(mesin.keadaan.perluMasuk).toBe(true)
+        expect(mesin.keadaan.kodeBerhenti).toBeNull()
+        expect(await penyimpanan.bacaSoal()).toHaveLength(2)
+        expect(await penyimpanan.bacaJawaban()).toHaveLength(1)
+
+        // Sesudah masuk lagi, misalnya dari tab lain, kiriman diterima lagi.
+        jaringan.aturBalasan('/api/ujian/sinkron', balasanSinkron([101]))
+        await mesin.sinkronSekarang()
+
+        expect(mesin.keadaan.perluMasuk).toBe(false)
+        expect(mesin.keadaan.tertunda).toBe(0)
+    })
+
+    // Wifi sekolah yang tersendat bisa membuat satu kiriman tidak pernah
+    // dibalas. Dulu kiriman itu menahan semua kiriman berikutnya, dan layar
+    // menulis sedang dikirim walaupun jaringannya sudah pulih.
+    it('tombol muat ulang membatalkan kiriman yang menggantung lalu langsung mengirim', async () => {
+        const mesin = await mesinBerjalan()
+
+        await mesin.jawab(101, { pilihan_ids: [9011] })
+
+        const jaringanBiasa = globalThis.fetch
+        globalThis.fetch = vi.fn((alamat, pengaturan) => new Promise((selesai, gagal) => {
+            pengaturan.signal?.addEventListener('abort', () => gagal(new Error('dibatalkan')))
+        }))
+
+        const menggantung = mesin.sinkronSekarang()
+
+        globalThis.fetch = jaringanBiasa
+        jaringan.aturBalasan('/api/ujian/sinkron', balasanSinkron([101]))
+
+        await expect(mesin.muatUlang()).resolves.toBe(true)
+        await expect(menggantung).resolves.toBe(false)
+        expect(mesin.keadaan.tertunda).toBe(0)
+        expect(jaringan.panggilan.at(-1).alamat).toBe('/api/ujian/sinkron')
+    })
+
+    it('kiriman yang menggantung dilepas sendiri sesudah batas tunggu', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+
+        try {
+            const mesin = await mesinBerjalan()
+
+            await mesin.jawab(101, { pilihan_ids: [9011] })
+
+            const jaringanBiasa = globalThis.fetch
+            globalThis.fetch = vi.fn((alamat, pengaturan) => new Promise((selesai, gagal) => {
+                pengaturan.signal?.addEventListener('abort', () => gagal(new Error('dibatalkan')))
+            }))
+
+            const menggantung = mesin.sinkronSekarang()
+
+            globalThis.fetch = jaringanBiasa
+            await vi.advanceTimersByTimeAsync(20000)
+
+            await expect(menggantung).resolves.toBe(false)
+
+            jaringan.aturBalasan('/api/ujian/sinkron', balasanSinkron([101]))
+            await expect(mesin.sinkronSekarang()).resolves.toBe(true)
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+
     // Pembatas Laravel membalas tanpa kode. Tanpa kode tersendiri, siswa yang
     // salah mengetik token sepuluh kali mengira jaringannya terputus.
     it('menebak token terlalu sering diberi kode tersendiri', async () => {
@@ -720,7 +804,7 @@ describe('mesin ujian', () => {
 
         const masuk = jaringan.panggilan.filter((satu) => satu.alamat === '/api/ujian/mulai')
 
-        expect(masuk.at(-1).isi).toEqual({ token: '482913', keluar: 1, peserta_id: PAKET.peserta_id })
+        expect(masuk.at(-1).isi).toEqual({ token: '482913', tujuan: PAKET.peserta_id, keluar: 1, peserta_id: PAKET.peserta_id })
         expect(mesin.keadaan.sesi.terkunci).toBe(false)
         expect(mesin.keadaan.sesi.token_sesi).toBe('token-baru')
         expect(mesin.keadaan.jawaban.get(101).pilihan_ids).toEqual([9011])
@@ -764,7 +848,7 @@ describe('mesin ujian', () => {
         const hasil = await lagi.bukaDenganToken('363181')
 
         expect(hasil.berhasil).toBe(true)
-        expect(masuk().at(-1).isi).toEqual({ token: '363181', keluar: 1, peserta_id: PAKET.peserta_id })
+        expect(masuk().at(-1).isi).toEqual({ token: '363181', tujuan: PAKET.peserta_id, keluar: 1, peserta_id: PAKET.peserta_id })
         expect(lagi.keadaan.perluToken).toBe(false)
         expect(lagi.keadaan.sesi.terkunci).toBe(false)
         expect(lagi.keadaan.sesi.token_ruang).toBe('363181')
@@ -880,6 +964,40 @@ describe('perangkat yang dipakai bergantian', () => {
 
         // Lanjut di perangkat ini hanya lewat token, yang memuat ulang paketnya.
         await expect(buatMesin().muatDariPerangkat(PAKET.siswa_id)).resolves.toBe(false)
+    })
+
+    // Gambar soal disimpan service worker supaya ujian tetap jalan saat
+    // jaringan mati. Sejak satu paket bisa dibagi ke beberapa sesi, gambar yang
+    // tertinggal bisa dibuka siswa sesi berikutnya di PC lab yang sama lewat
+    // alat pengembang sebelum ujiannya mulai. Aset aplikasi tetap disimpan.
+    it('gambar soal ikut dibuang bersama teksnya', async () => {
+        const GAMBAR = 'https://ujian.test/storage/soal/abc.webp'
+        const ASET = 'https://ujian.test/build/assets/app-123.js'
+        const isi = new Set([GAMBAR, ASET])
+
+        globalThis.caches = {
+            keys: async () => ['ujian-v2'],
+            open: async () => ({
+                keys: async () => [...isi].map((url) => ({ url })),
+                delete: async (permintaan) => isi.delete(permintaan.url),
+            }),
+        }
+
+        try {
+            const mesin = await mesinBerjalan()
+
+            jaringan.aturBalasan('/api/ujian/sinkron', { kode: 'sudah_dikumpulkan' }, 422)
+            await mesin.sinkronSekarang()
+
+            expect([...isi]).toEqual([ASET])
+
+            isi.add(GAMBAR)
+            await penyimpanan.bersihkan()
+
+            expect([...isi]).toEqual([ASET])
+        } finally {
+            delete globalThis.caches
+        }
     })
 
     // PC yang mati di tengah ujian tidak pernah menerima kode berhenti, jadi

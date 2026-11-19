@@ -5,6 +5,7 @@ namespace Tests\Feature\Api;
 use App\Enums\Peran;
 use App\Models\Pengguna;
 use App\Models\PesertaUjian;
+use App\Support\KumpulkanPeserta;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\MembuatSesiUjian;
 use Tests\TestCase;
@@ -117,6 +118,28 @@ class KumpulkanOlehPengawasTest extends TestCase
 
         $this->assertSame($this->guru->id, $this->peserta->dikumpulkan_oleh_id);
         $this->assertEquals($waktu, $this->peserta->dikumpulkan_pada);
+    }
+
+    // Pengawas, penutup otomatis, dan HP siswa bisa menutup pada detik yang
+    // sama, masing masing memegang salinan peserta yang dibaca sebelum yang
+    // lain menyimpan. Salinan basi tidak boleh menilai ulang atau
+    // mengosongkan pengumpulnya.
+    public function test_salinan_basi_tidak_menimpa_pengumpul(): void
+    {
+        $this->mulaiUjian();
+        $basi = $this->peserta->fresh();
+
+        $this->kumpulkanOleh($this->guru)->assertOk();
+        $waktu = $this->peserta->fresh()->dikumpulkan_pada;
+
+        $this->travel(5)->seconds();
+        KumpulkanPeserta::tutup($basi);
+
+        $this->peserta->refresh();
+
+        $this->assertSame($this->guru->id, $this->peserta->dikumpulkan_oleh_id);
+        $this->assertEquals($waktu, $this->peserta->dikumpulkan_pada);
+        $this->assertSame('dikumpulkan', $basi->status, 'Pemanggil ikut membaca keadaan terbaru.');
     }
 
     public function test_guru_yang_bukan_pengawas_ruang_itu_ditolak(): void

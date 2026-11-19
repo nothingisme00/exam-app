@@ -92,6 +92,8 @@ function kirim() {
                         :maxlength="USERNAME.max"
                         autocomplete="username"
                         autocapitalize="off"
+                        autocorrect="off"
+                        spellcheck="false"
                         class="isian mt-2"
                     >
                 </Isian>
@@ -100,7 +102,9 @@ function kirim() {
                      kartu ujian dan guru dari tabel akun. Keduanya huruf dan
                      angka acak yang gampang salah ketik di papan ketik HP,
                      dan salah masuk pada pagi ujian berarti memanggil
-                     pengawas. -->
+                     pengawas. Koreksi otomatis papan ketik dimatikan di kedua
+                     isian, supaya username dan kata sandi yang ditampilkan
+                     tidak diganti kata yang mirip. -->
                 <Isian
                     v-slot="{ id }"
                     v-model="isian.kata_sandi"
@@ -115,6 +119,8 @@ function kirim() {
                             :maxlength="KATA_SANDI.max"
                             autocomplete="current-password"
                             autocapitalize="off"
+                            autocorrect="off"
+                            spellcheck="false"
                             class="isian tanpa-mata-bawaan pr-14"
                         >
 

@@ -22,6 +22,17 @@ class KumpulkanPeserta
         // batal, karena penjaga di atas tidak akan pernah menilai ulang.
         // Sekaligus puluhan commit per siswa jadi satu saat waktu habis.
         DB::transaction(function () use ($peserta, $oleh) {
+            // Dibaca ulang dengan kunci. Pengawas, penutup otomatis, dan HP
+            // siswa bisa menutup pada detik yang sama, dan model milik
+            // pemanggil bisa dibaca sebelum yang lain menyimpan. Tanpa ini
+            // nilainya dihitung dua kali dan jam kumpul serta pengumpulnya
+            // tertimpa yang datang belakangan.
+            if (PesertaUjian::whereKey($peserta->id)->lockForUpdate()->value('status') === 'dikumpulkan') {
+                $peserta->refresh();
+
+                return;
+            }
+
             $peserta->forceFill([
                 'status' => 'dikumpulkan',
                 'dikumpulkan_pada' => now(),

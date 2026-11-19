@@ -384,11 +384,13 @@ aplikasi dan hampir selalu dibuka di HP.
 
 Satu soal per layar, bukan gulir panjang berisi semua soal.
 
-Bagian atas menempel dan berisi tiga hal saja, dari kiri ke kanan:
+Bagian atas menempel dan berisi empat hal saja, dari kiri ke kanan:
 - Nomor soal, tulis "Soal 7 dari 40"
 - Sisa waktu, tulis "01:12:35"
 - Titik kecil berwarna dengan teks pendek di sampingnya: titik hijau dengan
   tulisan "Tersimpan", atau titik kuning dengan tulisan "Menunggu kirim"
+- Tombol Muat ulang berupa ikon panah melingkar 44 piksel, sejak 19 November
+  2026. Menggambar ulang soal dan mengirim jawaban tanpa memuat ulang halaman
 
 Isi layar:
 - Teks soal ukuran 18 piksel, leading-relaxed

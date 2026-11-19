@@ -46,6 +46,14 @@ const KABAR_DIAM_DETIK = 10
 // ulang. Dulu 10 detik, diturunkan 18 November 2026.
 const JEDA_TERKUNCI_DETIK = 4
 
+// Kiriman yang tidak berbalas dalam waktu ini dianggap jaringan putus, supaya
+// tidak menahan kiriman berikutnya. Mengumpulkan lebih longgar karena di
+// 00:00 semua HP sekolah mengumpulkan bersamaan. Mulai sengaja tanpa batas:
+// mulai yang dibatalkan padahal sudah diterima server dibalas sesi_pindah
+// saat diulang, dan siswa harus memanggil pengawas.
+const BATAS_SINKRON_MS = 20000
+const BATAS_KUMPULKAN_MS = 60000
+
 // Pengawas bisa mengumpulkan atas nama siswa. Tanpa sudah_dikumpulkan di
 // sini, perangkat yang masih terbuka terus mencoba kirim diam diam dan siswa
 // mengira jawabannya masih diterima.
@@ -80,6 +88,9 @@ export function buatMesin({ acak = Math.random } = {}) {
         // Pengawas sudah mengizinkan, tapi HP tidak bisa masuk sendiri. Layar
         // terkunci lalu meminta token ruang. Tidak disimpan di perangkat.
         perluToken: false,
+        // Akunnya sudah dikeluarkan, misalnya kata sandinya diganti operator.
+        // Layar meminta siswa masuk lagi. Tidak disimpan di perangkat.
+        perluMasuk: false,
         // Server sudah menerima kumpulan. Bisa datang dari tombol siswa atau
         // dari denyut sesudah waktu habis, jadi layar membaca tanda ini.
         selesai: false,
@@ -93,9 +104,26 @@ export function buatMesin({ acak = Math.random } = {}) {
     let sedangKirim = false
     let kontakTerakhir = null
     let keluarTerkirim = 0
+    let kirimanSinkron = null
+    let hentikanSinkron = null
+    let kumpulanBerjalan = null
 
     function kabarkan() {
         pendengar({ ...keadaan, jawaban: new Map(keadaan.jawaban) })
+    }
+
+    // Satu pintu kiriman mesin. Akun yang sudah dikeluarkan dibalas
+    // perlu_masuk, dan layar meminta siswa masuk lagi tanpa membuang soal
+    // maupun jawaban. Begitu ada kiriman yang diterima lagi, misalnya siswa
+    // sudah masuk dari tab lain, tandanya padam sendiri.
+    async function kirimMesin(alamat, isi, kepala, lain) {
+        const hasil = await kirim(alamat, isi, kepala, lain)
+
+        if (hasil.berhasil || hasil.kode === 'perlu_masuk') {
+            keadaan.perluMasuk = ! hasil.berhasil
+        }
+
+        return hasil
     }
 
     // Jam dinding perangkat bisa diubah siswa kapan saja. Karena itu hitung
@@ -166,7 +194,7 @@ export function buatMesin({ acak = Math.random } = {}) {
             return { berhasil: false, kode: null }
         }
 
-        const hasil = await mesin.mulai(token)
+        const hasil = await mesin.mulai(token, keadaan.sesi.peserta_id)
 
         if (! hasil.berhasil) {
             if (hasil.kode === 'token_salah') {
@@ -279,9 +307,15 @@ export function buatMesin({ acak = Math.random } = {}) {
 
         sedangKirim = true
 
-        const hasil = await kirim('/api/ujian/sinkron', { perubahan, keluar }, {
+        // Disimpan supaya tombol Muat ulang bisa membatalkan kiriman yang
+        // menggantung lalu langsung mengirim lagi.
+        const pengendali = new AbortController()
+        hentikanSinkron = () => pengendali.abort()
+        kirimanSinkron = kirimMesin('/api/ujian/sinkron', { perubahan, keluar }, {
             'X-Token-Sesi': keadaan.sesi.token_sesi,
-        })
+        }, { batasMs: BATAS_SINKRON_MS, signal: pengendali.signal })
+
+        const hasil = await kirimanSinkron
 
         sedangKirim = false
 
@@ -322,12 +356,25 @@ export function buatMesin({ acak = Math.random } = {}) {
         return true
     }
 
+    // Satu kumpulan pada satu waktu. Di 00:00 hitung mundur di halaman dan
+    // denyut mesin sama sama mengumpulkan, tepat saat semua HP sekolah
+    // mengumpulkan bersamaan. Yang kedua menunggu balasan yang pertama.
+    function kumpulkan() {
+        if (! kumpulanBerjalan) {
+            kumpulanBerjalan = kirimKumpulan().finally(() => {
+                kumpulanBerjalan = null
+            })
+        }
+
+        return kumpulanBerjalan
+    }
+
     // Urutannya tidak boleh dibalik. Kirim dulu, tunggu konfirmasi, baru
     // layar selesai muncul dan data lokal dihapus.
-    async function kumpulkan() {
-        const hasil = await kirim('/api/ujian/kumpulkan', { perubahan: antrian(), keluar: jumlahKeluar() }, {
+    async function kirimKumpulan() {
+        const hasil = await kirimMesin('/api/ujian/kumpulkan', { perubahan: antrian(), keluar: jumlahKeluar() }, {
             'X-Token-Sesi': keadaan.sesi.token_sesi,
-        })
+        }, { batasMs: BATAS_KUMPULKAN_MS })
 
         if (! hasil.berhasil) {
             // Waktu habis sesudah pengawas mengizinkan tapi sebelum HP sempat
@@ -411,14 +458,17 @@ export function buatMesin({ acak = Math.random } = {}) {
             pendengar = fungsi
         },
 
-        async mulai(token) {
+        // tujuan adalah nomor ujian yang dipilih siswa, supaya siswa dari rumah
+        // yang punya dua ujian sehari tidak masuk ke ujian yang salah.
+        async mulai(token, tujuan) {
             const lama = await bacaSesi().catch(() => null)
 
             // Keluar halaman yang belum sempat terlapor ikut dibawa, supaya
             // server mencatatnya tanpa mengunci lagi siswa yang baru diizinkan
             // masuk. Server hanya memakainya kalau nomor pesertanya sama.
-            const hasil = await kirim('/api/ujian/mulai', {
+            const hasil = await kirimMesin('/api/ujian/mulai', {
                 token,
+                tujuan,
                 ...(lama?.jumlah_keluar > 0 ? { keluar: lama.jumlah_keluar, peserta_id: lama.peserta_id } : {}),
             })
 
@@ -548,7 +598,7 @@ export function buatMesin({ acak = Math.random } = {}) {
             // gagal, denyut terkunci tetap membawa hitungannya.
             const keluar = keadaan.sesi.jumlah_keluar
 
-            kirim('/api/ujian/sinkron', { perubahan: [], keluar }, {
+            kirimMesin('/api/ujian/sinkron', { perubahan: [], keluar }, {
                 'X-Token-Sesi': keadaan.sesi.token_sesi,
             }, { keepalive: true }).then((hasil) => {
                 if (hasil.berhasil) {
@@ -580,6 +630,19 @@ export function buatMesin({ acak = Math.random } = {}) {
         },
 
         sinkronSekarang: () => sinkron({ paksa: true }),
+
+        // Tombol Muat ulang di bilah atas layar soal, keputusan pemilik produk
+        // 19 November 2026. Halamannya tidak dimuat ulang, karena muat ulang
+        // lewat browser terhitung keluar halaman. Kiriman yang menggantung
+        // dibatalkan, lalu jawaban langsung dikirim.
+        async muatUlang() {
+            if (sedangKirim) {
+                hentikanSinkron()
+                await kirimanSinkron
+            }
+
+            return sinkron({ paksa: true })
+        },
 
         bukaDenganToken: (token) => bukaKunci(token),
     }

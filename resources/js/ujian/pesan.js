@@ -14,12 +14,34 @@ export const PESAN_KODE = {
     sudah_dikumpulkan: 'Ujian ini sudah dikumpulkan.',
     waktu_habis: 'Waktu ujian sudah habis.',
     terlalu_sering: 'Tunggu satu menit, lalu ketik tokennya sekali lagi dengan teliti.',
+    // Diberi HP sendiri dari balasan 401 dan 419, misalnya kata sandi siswa
+    // diganti operator di tengah ujian.
+    perlu_masuk: 'Anda perlu masuk lagi. Jawaban yang sudah diisi tetap tersimpan di perangkat ini.',
 }
 
 export const PESAN_TERTUNDA = 'Jawaban Anda tersimpan di perangkat dan sedang dikirim.'
 
 // Layar sesudah 00:00 selagi HP masih mencoba mengumpulkan.
 export const PESAN_WAKTU_HABIS = PESAN_TERTUNDA + ' Jangan tutup halaman ini.'
+
+// Waktu habis yang ditolak server, padahal tidak ada jawaban yang tertinggal.
+// Tidak ada yang perlu dikerjakan pengawas.
+export const PESAN_SEMUA_TERSIMPAN = 'Semua jawaban Anda sudah tersimpan.'
+
+// Layar masuk lagi. Kata sandi baru hanya diketahui operator.
+export const PESAN_SANDI_BERUBAH = 'Kalau kata sandinya tidak cocok, panggil pengawas.'
+
+// Tombol Kumpulkan baru hidup di menit terakhir, keputusan pemilik produk 19
+// November 2026.
+export function pesanKumpulkanNanti(menit) {
+    return 'Bisa dikumpulkan saat sisa waktu ' + menit + ' menit.'
+}
+
+// Beranda, untuk ujian yang berhenti dengan jawaban tertinggal di HP. Memulai
+// ujian lain di perangkat yang sama membuangnya.
+export function pesanTertinggalDiBeranda(jumlah) {
+    return 'Ada ' + jumlah + ' jawaban ujian sebelumnya yang belum terkirim di perangkat ini. Panggil pengawas sebelum memulai ujian lain.'
+}
 
 // Layar soal terkunci sesudah keluar halaman, sampai pengawas mengizinkan.
 // HP membuka sendiri, jadi siswa cukup menunggu.

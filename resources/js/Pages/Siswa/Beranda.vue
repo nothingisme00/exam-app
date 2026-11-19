@@ -7,8 +7,8 @@ import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { sebutUjian } from '../../sebutan.js'
 import { buatMesin } from '../../ujian/mesin.js'
-import { bacaSesi, bersihkan } from '../../ujian/penyimpanan.js'
-import { terjemahkan } from '../../ujian/pesan.js'
+import { bacaJawaban, bacaSesi, bersihkan } from '../../ujian/penyimpanan.js'
+import { pesanTertinggalDiBeranda, terjemahkan } from '../../ujian/pesan.js'
 
 const props = defineProps({
     ujian: { type: Array, required: true },
@@ -25,6 +25,7 @@ const pengguna = usePage().props.pengguna
 const mesin = buatMesin()
 
 const lokal = ref(null)
+const tertinggal = ref(0)
 const dibuka = ref(null)
 const token = ref('')
 const fokusToken = ref(false)
@@ -105,6 +106,15 @@ onMounted(async () => {
     // Lanjut di perangkat ini hanya kalau soalnya masih ada. Sesudah ujiannya
     // berhenti soalnya dibuang, dan lanjutnya lewat token.
     lokal.value = sesi && sesi.status !== 'dikumpulkan' && sesi.soal?.length ? sesi : null
+
+    // Ujian yang berhenti dengan jawaban tertinggal di HP ini, misalnya waktu
+    // habis saat jaringan mati. Jawaban itu baru terkirim lewat Buka kembali,
+    // dan memulai ujian lain di perangkat ini membuangnya. Aturan 7.
+    if (sesi && sesi.status !== 'dikumpulkan' && ! sesi.soal?.length) {
+        const jawaban = await bacaJawaban().catch(() => [])
+
+        tertinggal.value = jawaban.filter((satu) => satu.terkirim !== satu.versi_lokal).length
+    }
 })
 
 function buka(satu) {
@@ -135,13 +145,27 @@ function kursorKeUjung(peristiwa) {
     peristiwa.target.setSelectionRange(panjang, panjang)
 }
 
-async function mulai() {
+// Nomor ujiannya ikut, supaya siswa dari rumah yang punya dua ujian sehari
+// masuk ke ujian yang dia pilih.
+async function mulai(satu) {
+    if (sedangMulai.value) {
+        return
+    }
+
     sedangMulai.value = true
     pesan.value = ''
 
-    const hasil = await mesin.mulai(token.value.trim())
+    const hasil = await mesin.mulai(token.value.trim(), satu.id)
 
     sedangMulai.value = false
+
+    // Akunnya sudah dikeluarkan atau sesinya kedaluwarsa. Memuat ulang
+    // membawa siswa ke halaman masuk, atau memperbarui sesinya.
+    if (hasil.kode === 'perlu_masuk') {
+        window.location.reload()
+
+        return
+    }
 
     if (! hasil.berhasil) {
         pesan.value = terjemahkan(hasil.kode)
@@ -165,6 +189,10 @@ async function mulai() {
             </p>
         </template>
 
+        <div v-if="tertinggal > 0" class="kartu mb-4 border-amber-300 bg-amber-50">
+            <p class="text-base font-semibold text-amber-900">{{ pesanTertinggalDiBeranda(tertinggal) }}</p>
+        </div>
+
         <div v-if="adaYangTertunda" class="kartu mb-4 border-merek-700">
             <p class="text-base font-semibold">Ada ujian yang belum selesai di perangkat ini</p>
             <p class="mt-1 text-base text-slate-600">
@@ -174,7 +202,7 @@ async function mulai() {
         </div>
 
         <Kosong v-if="ujian.length === 0" judul="Belum ada ujian" ikon="paket">
-            Jadwal ujian Anda muncul di sini pada hari pelaksanaannya.
+            Jadwal ujian Anda muncul di sini begitu dijadwalkan sekolah.
         </Kosong>
 
         <div v-else class="space-y-8">
@@ -219,7 +247,9 @@ async function mulai() {
                                 Mulai ujian
                             </button>
 
-                            <div v-else class="space-y-5">
+                            <!-- Formulir, supaya Enter atau Go di papan ketik HP
+                                 sesudah angka keenam langsung mengirim. -->
+                            <form v-else class="space-y-5" @submit.prevent="mulai(satu)">
                                 <!-- Tata tertib dari operator sekolah, dibaca tepat
                                      sebelum mulai. Kata gagal dan error sudah ditolak
                                      saat operator menyimpannya. -->
@@ -256,6 +286,7 @@ async function mulai() {
                                                 :value="token"
                                                 type="text"
                                                 inputmode="numeric"
+                                                enterkeyhint="go"
                                                 autocomplete="off"
                                                 class="absolute inset-0 h-full w-full cursor-text text-base opacity-0"
                                                 @input="isiToken"
@@ -271,10 +302,9 @@ async function mulai() {
 
                                 <div class="flex flex-col gap-3 sm:flex-row-reverse">
                                     <button
-                                        type="button"
+                                        type="submit"
                                         class="tombol tombol-utama w-full sm:w-auto sm:grow"
                                         :disabled="(! satu.dari_rumah && token.length !== 6) || sedangMulai"
-                                        @click="mulai"
                                     >
                                         {{ sedangMulai ? 'Sedang menyiapkan soal' : 'Masuk dan mulai mengerjakan' }}
                                     </button>
@@ -287,7 +317,7 @@ async function mulai() {
                                         Batal
                                     </button>
                                 </div>
-                            </div>
+                            </form>
                         </template>
 
                         <p v-else-if="satu.perlu_izin" class="text-base text-slate-600">
@@ -295,6 +325,13 @@ async function mulai() {
                             {{ satu.dari_rumah
                                 ? 'Hubungi wali kelas atau operator untuk melanjutkan di sini.'
                                 : 'Panggil pengawas untuk melanjutkan di sini.' }}
+                        </p>
+
+                        <!-- Sudah mulai tapi ruangnya tidak berjalan lagi,
+                             misalnya ditutup selagi siswa masih punya waktu.
+                             Ruangnya tidak akan dibuka tanpa pengawas. -->
+                        <p v-else-if="satu.status === 'mengerjakan'" class="text-base text-slate-600">
+                            Panggil pengawas untuk melanjutkan.
                         </p>
 
                         <div v-else class="flex flex-wrap items-center gap-3">

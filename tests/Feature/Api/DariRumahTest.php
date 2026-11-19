@@ -5,7 +5,9 @@ namespace Tests\Feature\Api;
 use App\Enums\Peran;
 use App\Models\LogAudit;
 use App\Models\Pengguna;
+use App\Models\SesiUjian;
 use App\Support\AnalisisButir;
+use App\Support\KumpulkanPeserta;
 use App\Support\RekapNilaiExcel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
@@ -130,6 +132,45 @@ class DariRumahTest extends TestCase
         $this->mulaiTanpaToken()->assertOk();
 
         $this->assertSame('mengerjakan', $this->peserta->fresh()->status);
+    }
+
+    // Siswa yang sakit seharian diizinkan dari rumah untuk ujian pagi dan
+    // siang. Ruang pagi belum ditutup waktu ruang siang dibuka, dan tanpa
+    // nomor ujian pintu tanpa token mengambil kepesertaan pagi yang sudah
+    // dikumpulkan, lalu siswa dibalas "Ujian ini sudah dikumpulkan".
+    public function test_dua_ujian_dari_rumah_sehari_membuka_ujian_yang_dipilih(): void
+    {
+        $this->izinkanDariRumah($this->operator)->assertOk();
+        $this->mulaiTanpaToken()->assertOk();
+        KumpulkanPeserta::tutup($this->peserta->fresh());
+
+        $siang = SesiUjian::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'nama' => 'UAS Ganjil Sesi 2 Ruang 5',
+            'ruangan' => 'Ruang 5',
+            'pengawas_id' => $this->guru->id,
+            'jadwal_mulai' => now()->subMinutes(2),
+            'jadwal_selesai' => now()->addHours(2),
+            'status' => 'berjalan',
+            'token' => '771204',
+            'token_dibuka_pada' => now()->subMinute(),
+        ]);
+
+        $pesertaSiang = $siang->peserta()->create([
+            'siswa_id' => $this->siswa->id,
+            'paket_id' => $this->paket->id,
+            'status' => 'belum_masuk',
+            'hadir' => true,
+            'dari_rumah' => true,
+        ]);
+
+        $this->actingAs($this->siswa)
+            ->postJson('/api/ujian/mulai', ['token' => '', 'tujuan' => $pesertaSiang->id])
+            ->assertOk()
+            ->assertJsonPath('peserta_id', $pesertaSiang->id);
+
+        $this->assertSame('mengerjakan', $pesertaSiang->fresh()->status);
+        $this->assertSame('dikumpulkan', $this->peserta->fresh()->status);
     }
 
     public function test_siswa_dari_rumah_ditolak_sesudah_ruangnya_ditutup(): void

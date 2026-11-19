@@ -125,6 +125,27 @@ class SinkronUjianTest extends TestCase
         $this->assertEmpty(array_filter($sql, fn (string $satu) => str_contains($satu, 'paket_soal')));
     }
 
+    // Kiriman jawaban dan kumpulan dari HP memegang baris pesertanya sampai
+    // selesai menulis. Tanpa itu kiriman yang sudah lolos pemeriksaan tetap
+    // menulis sesudah pengawas atau penutup otomatis mengumpulkan dan
+    // menilai, jadi jawabannya tersimpan tanpa pernah ikut nilai. PRD 9.4.
+    public function test_kiriman_dari_hp_mengunci_baris_pesertanya(): void
+    {
+        foreach (['sinkron', 'kumpulkan'] as $alamat) {
+            $sql = [];
+            DB::listen(function ($query) use (&$sql) {
+                $sql[] = strtolower($query->sql);
+            });
+
+            $this->kirimSinkron($this->tokenSesi, [], $alamat)->assertOk();
+
+            $this->assertNotEmpty(
+                array_filter($sql, fn (string $satu) => str_contains($satu, 'from "peserta_ujian"') && str_contains($satu, 'for update')),
+                $alamat.' tidak mengunci baris peserta.',
+            );
+        }
+    }
+
     // Dialihkan ke halaman masuk berarti fetch di HP menerima 200 berisi HTML,
     // dan mesin bisa mengira kirimannya diterima. Jadi alamat JSON dibalas 401
     // dan jawabannya tetap menunggu di perangkat.

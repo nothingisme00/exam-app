@@ -165,12 +165,39 @@ export function tandaiTerkirim(terkirim) {
     })
 }
 
-export function bersihkan() {
-    return jalankan(LEMARI, 'readwrite', (urusan) => {
+export async function bersihkan() {
+    await jalankan(LEMARI, 'readwrite', (urusan) => {
         LEMARI.forEach((nama) => urusan.objectStore(nama).clear())
 
         return {}
     })
+
+    await buangGambarSoal()
+}
+
+// Gambar soal ikut dibuang bersama teksnya. Service worker menyimpannya supaya
+// ujian tetap jalan saat jaringan mati, dan dulu gambarnya tertinggal untuk
+// siswa sesi berikutnya di PC lab yang sama, yang bisa membukanya lewat alat
+// pengembang sebelum ujiannya mulai. Simpanan ini hanya ada lewat https dan
+// localhost, dan gagal membuangnya tidak boleh menahan apapun.
+async function buangGambarSoal() {
+    if (typeof caches === 'undefined') {
+        return
+    }
+
+    try {
+        for (const nama of await caches.keys()) {
+            const simpanan = await caches.open(nama)
+
+            for (const permintaan of await simpanan.keys()) {
+                if (new URL(permintaan.url).pathname.startsWith('/storage/soal/')) {
+                    await simpanan.delete(permintaan)
+                }
+            }
+        }
+    } catch {
+        // Gambarnya tertinggal, tetapi ujiannya tetap jalan.
+    }
 }
 
 // Sama dengan PesertaUjianAktif::KELONGGARAN_DETIK di server.
@@ -183,9 +210,9 @@ const KELONGGARAN_MS = 60 * 1000
 // Jawaban yang belum terkirim dan nomor pesertanya tetap ada, aturan 7, supaya
 // mulai sesudah Buka kembali masih bisa menggabungkannya. Yang sudah terkirim
 // ikut dibuang karena server sudah memegangnya. Daftar soal juga tersimpan di
-// catatan sesi, jadi ikut dikosongkan di sana.
-export function buangSoal() {
-    return jalankan(LEMARI, 'readwrite', (urusan) => {
+// catatan sesi, jadi ikut dikosongkan di sana. Gambarnya juga.
+export async function buangSoal() {
+    await jalankan(LEMARI, 'readwrite', (urusan) => {
         urusan.objectStore('soal').clear()
 
         const meta = urusan.objectStore('meta')
@@ -208,6 +235,8 @@ export function buangSoal() {
 
         return {}
     })
+
+    await buangGambarSoal()
 }
 
 // Dipanggil halaman masuk. PC yang mati di tengah ujian tidak pernah menerima

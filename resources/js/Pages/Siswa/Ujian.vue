@@ -3,11 +3,28 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import * as layarPenuh from '../../ujian/layarPenuh.js'
 import { buatMesin } from '../../ujian/mesin.js'
-import { bentukWaktu, LANGKAH_TERKUNCI, PESAN_PERLU_TOKEN, PESAN_TERKUNCI, PESAN_WAKTU_HABIS, pesanTertinggal, terjemahkan } from '../../ujian/pesan.js'
+import {
+    bentukWaktu,
+    LANGKAH_TERKUNCI,
+    PESAN_PERLU_TOKEN,
+    PESAN_SANDI_BERUBAH,
+    PESAN_SEMUA_TERSIMPAN,
+    PESAN_TERKUNCI,
+    PESAN_WAKTU_HABIS,
+    pesanKumpulkanNanti,
+    pesanTertinggal,
+    terjemahkan,
+} from '../../ujian/pesan.js'
 
 // Jam berganti kuning sekali di lima menit terakhir, bukan merah, karena
 // merah tidak pernah muncul di layar siswa. PRD 11.3.
 const AMBANG_MENIPIS_DETIK = 5 * 60
+
+// Tombol Kumpulkan baru hidup di 10 menit terakhir, keputusan pemilik produk
+// 19 November 2026, supaya siswa yang selesai cepat tidak meninggalkan
+// ruangan. Pengumpulan otomatis di 00:00 dan Kumpulkan sekarang milik
+// pengawas tidak terpengaruh.
+const MENIT_KUMPULKAN = 10
 
 // Huruf mengikuti urutan tampil yang sudah diacak server, seperti lembar
 // jawaban. Bukan urutan tulisan guru, jadi tidak membocorkan apapun.
@@ -46,6 +63,8 @@ const soalSekarang = computed(() => isi.value.soal[nomor.value] ?? null)
 const jumlah = computed(() => isi.value.soal.length)
 const belumTerjawab = computed(() => isi.value.soal.filter((satu) => ! terisi(satu.id)).length)
 const waktuMenipis = computed(() => sisa.value !== null && sisa.value <= AMBANG_MENIPIS_DETIK)
+const bolehKumpulkan = computed(() => sisa.value !== null && sisa.value <= MENIT_KUMPULKAN * 60)
+const soalTerakhir = computed(() => nomor.value === jumlah.value - 1)
 // Sesudah 00:00 soal tidak bisa diubah lagi, dan mesin terus mencoba
 // mengumpulkan sampai diterima atau ditolak.
 // Kecuali HP yang sedang meminta token ruang, karena tanpa token itu
@@ -133,7 +152,16 @@ function tanganiKembali(peristiwa) {
     const tujuan = peristiwa.state?.nomor
 
     nomor.value = typeof tujuan === 'number' ? tujuan : Math.max(0, nomor.value - 1)
+
+    // Semua lapisan ikut tertutup. Dulu hanya papan nomor, jadi gambar soal
+    // yang diperbesar tetap menutupi soal lain dan konfirmasi Kumpulkan tetap
+    // terbuka. Konfirmasi yang sedang mengirim dibiarkan.
     papan.value = false
+    gambarBesar.value = null
+
+    if (! sedangKumpul.value) {
+        konfirmasi.value = false
+    }
 }
 
 async function kumpulkan() {
@@ -187,8 +215,11 @@ async function tahanLayar() {
     }
 }
 
+// Layar Masuk lagi tidak menghitung keluar halaman. Tombolnya sendiri
+// meninggalkan halaman ini, dan hitungan yang terbawa akan mengunci siswa
+// begitu ia masuk lagi.
 function catatKeluar() {
-    if (isi.value.selesai || waktuHabis.value || performance.now() - keluarTerakhir < 2000) {
+    if (isi.value.selesai || isi.value.perluMasuk || waktuHabis.value || performance.now() - keluarTerakhir < 2000) {
         return
     }
 
@@ -235,6 +266,28 @@ async function lanjutDenganToken() {
     }
 }
 
+// Tombol Muat ulang di bilah atas, keputusan pemilik produk 19 November 2026.
+// Halamannya tidak dimuat ulang, karena muat ulang lewat browser terhitung
+// keluar halaman dan melepas layar penuh. Isi soal digambar ulang supaya
+// gambar yang gagal dimuat diminta lagi, lalu jawaban langsung dikirim.
+const muatKe = ref(0)
+const sedangMuat = ref(false)
+
+async function muatUlang() {
+    muatKe.value += 1
+    sedangMuat.value = true
+    await mesin.muatUlang().catch(() => false)
+    sedangMuat.value = false
+}
+
+// Menarik layar ke bawah di Chrome Android memuat ulang halaman, dan muat
+// ulang terhitung keluar halaman: soal terkunci dan alarm pengawas berbunyi.
+// Dimatikan selama halaman ujian terbuka.
+function aturTarikSegarkan(nilai) {
+    document.documentElement.style.overscrollBehaviorY = nilai
+    document.body.style.overscrollBehaviorY = nilai
+}
+
 async function mintaLayarPenuh() {
     if (! await layarPenuh.minta()) {
         layarPenuhDitolak.value = true
@@ -271,6 +324,7 @@ onMounted(async () => {
     }
 
     siap.value = true
+    aturTarikSegarkan('contain')
     detik()
     detak = setInterval(detik, 1000)
     mesin.nyalakan()
@@ -289,6 +343,7 @@ onUnmounted(() => {
     document.removeEventListener('visibilitychange', saatTersembunyi)
     lepasLayarPenuh?.()
     penahanLayar?.release().catch(() => {})
+    aturTarikSegarkan('')
 })
 </script>
 
@@ -299,6 +354,15 @@ onUnmounted(() => {
             <p class="mt-2 text-base text-slate-600">
                 Kembali ke daftar ujian lalu masukkan token dari pengawas.
             </p>
+            <a href="/siswa" class="tombol tombol-utama mt-6 inline-flex">Kembali ke daftar ujian</a>
+        </div>
+
+        <!-- Waktu habis yang ditolak server tanpa jawaban yang tertinggal.
+             Tidak ada yang perlu dikerjakan pengawas, jadi tidak disuruh
+             memanggilnya. -->
+        <div v-else-if="isi.kodeBerhenti === 'waktu_habis' && isi.tertunda === 0" class="mx-auto max-w-lg px-4 py-16 text-center">
+            <h1 class="text-2xl font-semibold">Waktu habis</h1>
+            <p class="mt-2 text-base text-slate-600">{{ PESAN_SEMUA_TERSIMPAN }}</p>
             <a href="/siswa" class="tombol tombol-utama mt-6 inline-flex">Kembali ke daftar ujian</a>
         </div>
 
@@ -320,6 +384,16 @@ onUnmounted(() => {
             <p v-else-if="isi.tertunda === 0" class="mt-2 text-base text-slate-600">
                 Jawaban Anda tetap tersimpan. Panggil pengawas.
             </p>
+        </div>
+
+        <!-- Akunnya dikeluarkan, misalnya kata sandinya diganti operator.
+             Soal dan jawaban tetap di perangkat. Daftar ujian mengalihkan ke
+             halaman masuk, lalu menawarkan Lanjutkan ujian. -->
+        <div v-else-if="isi.perluMasuk" class="mx-auto max-w-lg px-4 py-16 text-center">
+            <h1 class="text-2xl font-semibold">Masuk lagi</h1>
+            <p class="mt-2 text-base text-slate-600">{{ terjemahkan('perlu_masuk') }}</p>
+            <p class="mt-2 text-base text-slate-600">{{ PESAN_SANDI_BERUBAH }}</p>
+            <a href="/siswa" class="tombol tombol-utama mt-6 inline-flex">Masuk lagi</a>
         </div>
 
         <div v-else-if="siap && waktuHabis" class="mx-auto max-w-lg px-4 py-16 text-center">
@@ -415,8 +489,10 @@ onUnmounted(() => {
         </div>
 
         <template v-else-if="siap">
+            <!-- Empat hal sejak 19 November 2026: nomor soal, sisa waktu,
+                 titik tersimpan, dan tombol Muat ulang. -->
             <header class="sticky top-0 z-10 border-b border-slate-200 bg-white">
-                <div class="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
+                <div class="mx-auto flex max-w-2xl items-center gap-2 px-4 py-2 sm:gap-3">
                     <p class="grow text-base font-semibold">
                         Soal {{ nomor + 1 }} dari {{ jumlah }}
                     </p>
@@ -438,17 +514,30 @@ onUnmounted(() => {
                             {{ isi.tertunda === 0 ? 'Tersimpan' : 'Sedang dikirim' }}
                         </span>
                     </span>
+
+                    <button
+                        type="button"
+                        class="flex size-11 shrink-0 items-center justify-center rounded-tombol border border-slate-300 bg-white text-slate-700 disabled:opacity-50"
+                        aria-label="Muat ulang"
+                        title="Muat ulang"
+                        :disabled="sedangMuat"
+                        @click="muatUlang"
+                    >
+                        <Ikon nama="ulang" kelas="h-5 w-5" />
+                    </button>
                 </div>
             </header>
 
-            <main v-if="soalSekarang" class="mx-auto max-w-2xl px-4 pb-40 pt-6">
+            <!-- Kuncinya naik tiap Muat ulang, jadi isi soal dan gambarnya
+                 digambar ulang. -->
+            <main v-if="soalSekarang" :key="muatKe" class="mx-auto max-w-2xl px-4 pb-40 pt-6">
                 <!-- Soal cerita. Bacaannya diulang di tiap soal kelompoknya,
                      supaya siswa tidak perlu kembali ke soal sebelumnya. -->
                 <div
                     v-if="soalSekarang.stimulus"
                     class="mb-5 rounded-xl border border-slate-200 bg-slate-50 p-4"
                 >
-                    <p class="whitespace-pre-line text-lg leading-relaxed">{{ soalSekarang.stimulus.teks }}</p>
+                    <p class="whitespace-pre-line wrap-break-word text-lg leading-relaxed">{{ soalSekarang.stimulus.teks }}</p>
                     <button
                         v-if="soalSekarang.stimulus.gambar"
                         type="button"
@@ -463,7 +552,10 @@ onUnmounted(() => {
                     </button>
                 </div>
 
-                <p class="whitespace-pre-line text-lg leading-relaxed">{{ soalSekarang.teks }}</p>
+                <!-- Alamat, rumus, atau nama berkas tanpa spasi dipatahkan.
+                     Tanpa itu tulisannya melebar keluar layar HP, dan ujungnya
+                     tidak terlihat karena batang gulir disembunyikan. -->
+                <p class="whitespace-pre-line wrap-break-word text-lg leading-relaxed">{{ soalSekarang.teks }}</p>
 
                 <button
                     v-if="soalSekarang.gambar"
@@ -524,11 +616,23 @@ onUnmounted(() => {
                                     ]"
                                     aria-hidden="true"
                                 >{{ HURUF[urut] }}</span>
-                                <span>{{ pilihan.teks }}</span>
+                                <span class="min-w-0 wrap-break-word">{{ pilihan.teks }}</span>
                             </button>
                         </li>
                     </ul>
                 </template>
+
+                <!-- PRD 11.3: tombol Kumpulkan di papan nomor dan di akhir
+                     soal terakhir, jauh dari Berikutnya, selalu lewat
+                     konfirmasi. -->
+                <div v-if="soalTerakhir" class="mt-8 border-t border-slate-200 pt-6">
+                    <button type="button" class="tombol tombol-utama w-full" :disabled="! bolehKumpulkan" @click="konfirmasi = true">
+                        Kumpulkan jawaban
+                    </button>
+                    <p v-if="! bolehKumpulkan" class="mt-2 text-center text-base text-slate-600">
+                        {{ pesanKumpulkanNanti(MENIT_KUMPULKAN) }}
+                    </p>
+                </div>
             </main>
 
             <!-- Dua baris: pindah soal di atas, Ragu dan Nomor soal di bawah.
@@ -616,9 +720,12 @@ onUnmounted(() => {
                     </ul>
 
                     <div class="mt-6 border-t border-slate-200 pt-4">
-                        <button type="button" class="tombol tombol-utama w-full" @click="konfirmasi = true">
+                        <button type="button" class="tombol tombol-utama w-full" :disabled="! bolehKumpulkan" @click="konfirmasi = true">
                             Kumpulkan jawaban
                         </button>
+                        <p v-if="! bolehKumpulkan" class="mt-2 text-center text-base text-slate-600">
+                            {{ pesanKumpulkanNanti(MENIT_KUMPULKAN) }}
+                        </p>
                     </div>
                 </div>
             </div>
@@ -663,12 +770,18 @@ onUnmounted(() => {
                 </div>
             </div>
 
+            <!-- Seukuran aslinya, paling sedikit selebar layar, dan bisa
+                 digeser. Dulu dibatasi selebar layar, jadi di HP sama besar
+                 dengan di soal dan tidak membesar sama sekali, padahal PRD
+                 11.2 mewajibkannya untuk DKV. Gambarnya tidak boleh
+                 menyusut, kalau tidak flex memampatkannya lagi. -->
             <div
                 v-if="gambarBesar"
-                class="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/90 p-4"
+                class="fixed inset-0 z-40 flex overflow-auto bg-slate-900/90 p-4"
                 @click="gambarBesar = null"
             >
-                <img :src="gambarBesar" alt="Gambar soal diperbesar" class="max-h-full max-w-full">
+                <img :src="gambarBesar" alt="Gambar soal diperbesar" class="m-auto max-w-none min-w-[min(100%,48rem)] shrink-0">
+                <button type="button" class="tombol tombol-sekunder tombol-kecil fixed top-4 right-4">Tutup</button>
             </div>
 
             <!-- Tanda air nama dan kelas, supaya foto soal yang tersebar
