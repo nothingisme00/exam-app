@@ -3,7 +3,9 @@ import { Link, router } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Lencana from '../../Komponen/Lencana.vue'
+import TeksRumus from '../../Komponen/TeksRumus.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { datar } from '../../soal/rumus.js'
 import { sebutUjian } from '../../sebutan.js'
 
 const props = defineProps({
@@ -275,7 +277,7 @@ function simpanKunci(satu) {
                         <h2 class="text-base font-semibold">Nomor {{ satu.nomor }}</h2>
                         <Lencana v-if="satu.perlu_diperiksa" warna="merah">Perlu diperiksa</Lencana>
                     </div>
-                    <p class="mt-1 line-clamp-2 text-base text-slate-700">{{ satu.teks }}</p>
+                    <p class="mt-1 line-clamp-2 text-base text-slate-700">{{ datar(satu.teks) }}</p>
 
                     <div class="mt-3 grid gap-3 sm:grid-cols-2">
                         <div class="rounded-lg bg-slate-50 p-3">
@@ -370,7 +372,7 @@ function simpanKunci(satu) {
                                         :value="nomor"
                                         class="h-5 w-5"
                                     >
-                                    <span class="text-base">{{ HURUF[nomor] }}. {{ pilih.teks }}</span>
+                                    <span class="text-base">{{ HURUF[nomor] }}. <TeksRumus :teks="pilih.teks" /></span>
                                 </label>
                             </li>
                         </ul>

@@ -4,7 +4,9 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
+import TeksRumus from '../../Komponen/TeksRumus.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { datar } from '../../soal/rumus.js'
 
 const props = defineProps({
     paket: { type: Object, required: true },
@@ -141,7 +143,7 @@ onUnmounted(() => window.removeEventListener('keydown', tanganiTombol))
                 class="tombol tombol-kecil"
                 :class="satu.id === soal.id ? 'tombol-utama' : 'tombol-sekunder'"
                 :aria-current="satu.id === soal.id ? 'page' : undefined"
-                :title="satu.teks"
+                :title="datar(satu.teks)"
             >
                 Esai {{ urut + 1 }}
                 <template v-if="satu.belum === 0">
@@ -162,7 +164,7 @@ onUnmounted(() => window.removeEventListener('keydown', tanganiTombol))
             <p class="text-sm font-semibold text-merek-800">
                 <template v-if="banyakEsai">Esai {{ urutEsai + 1 }} · </template>Skor maksimal {{ soal.bobot }}
             </p>
-            <p class="mt-2 whitespace-pre-line text-base text-slate-900">{{ soal.teks }}</p>
+            <p class="mt-2 whitespace-pre-line text-base text-slate-900"><TeksRumus :teks="soal.teks" /></p>
         </section>
 
         <Kosong v-if="jawaban.length === 0" class="mt-4" judul="Belum ada jawaban" ikon="paket" />

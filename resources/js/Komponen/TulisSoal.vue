@@ -4,6 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTem
 import { kecilkanGambar } from '../gambar.js'
 import { bacaDraf, dariDataUrl, keDataUrl, simpanDraf } from '../soal/draf.js'
 import { gantiJenis, hapusPilihan, kunciTerpilih, lembarDariSoal, lembarKosong, PALING_SEDIKIT, tahanPosisi, tandaiKunci, yangKurang } from '../soal/lembar.js'
+import { datar } from '../soal/rumus.js'
 import { bisaDitulis, ketikKecil, tempelTeks } from '../soal/tempel.js'
 import { layarSm } from '../layar.js'
 import { tanya } from '../tanya.js'
@@ -410,7 +411,7 @@ function simpan() {
                  daftar soal, jadi kartunya tanpa tombol. -->
             <div v-if="ceritaAktif" class="rounded-xl border border-merek-200 bg-merek-50 p-4">
                 <p class="text-base font-semibold text-merek-800">{{ ceritaAktif.nama }}</p>
-                <p class="mt-1 line-clamp-2 whitespace-pre-line text-base text-slate-700">{{ ceritaAktif.teks }}</p>
+                <p class="mt-1 line-clamp-2 whitespace-pre-line text-base text-slate-700">{{ datar(ceritaAktif.teks) }}</p>
             </div>
 
             <div>

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
+import TeksRumus from '../../Komponen/TeksRumus.vue'
 import * as layarPenuh from '../../ujian/layarPenuh.js'
 import { buatMesin } from '../../ujian/mesin.js'
 import {
@@ -537,7 +538,7 @@ onUnmounted(() => {
                     v-if="soalSekarang.stimulus"
                     class="mb-5 rounded-xl border border-slate-200 bg-slate-50 p-4"
                 >
-                    <p class="whitespace-pre-line wrap-break-word text-lg leading-relaxed">{{ soalSekarang.stimulus.teks }}</p>
+                    <p class="whitespace-pre-line wrap-break-word text-lg leading-relaxed"><TeksRumus :teks="soalSekarang.stimulus.teks" /></p>
                     <button
                         v-if="soalSekarang.stimulus.gambar"
                         type="button"
@@ -555,7 +556,7 @@ onUnmounted(() => {
                 <!-- Alamat, rumus, atau nama berkas tanpa spasi dipatahkan.
                      Tanpa itu tulisannya melebar keluar layar HP, dan ujungnya
                      tidak terlihat karena batang gulir disembunyikan. -->
-                <p class="whitespace-pre-line wrap-break-word text-lg leading-relaxed">{{ soalSekarang.teks }}</p>
+                <p class="whitespace-pre-line wrap-break-word text-lg leading-relaxed"><TeksRumus :teks="soalSekarang.teks" /></p>
 
                 <button
                     v-if="soalSekarang.gambar"
@@ -616,7 +617,7 @@ onUnmounted(() => {
                                     ]"
                                     aria-hidden="true"
                                 >{{ HURUF[urut] }}</span>
-                                <span class="min-w-0 wrap-break-word">{{ pilihan.teks }}</span>
+                                <span class="min-w-0 wrap-break-word"><TeksRumus :teks="pilihan.teks" /></span>
                             </button>
                         </li>
                     </ul>

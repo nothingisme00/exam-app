@@ -2,7 +2,9 @@
 import { Link, router } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 import Kosong from '../../Komponen/Kosong.vue'
+import TeksRumus from '../../Komponen/TeksRumus.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { datar } from '../../soal/rumus.js'
 import { tempelTeks } from '../../soal/tempel.js'
 
 const props = defineProps({
@@ -202,7 +204,7 @@ function simpan() {
             </li>
             <li v-if="awalCerita(nomor)" class="rounded-xl border border-merek-200 bg-merek-50 p-4">
                 <p class="text-base font-semibold text-merek-800">{{ namaCerita(satu) }}</p>
-                <p class="mt-1 line-clamp-3 whitespace-pre-line text-base">{{ satu.cerita }}</p>
+                <p class="mt-1 line-clamp-3 whitespace-pre-line text-base">{{ datar(satu.cerita) }}</p>
                 <img
                     v-if="satu.gambar_cerita_alamat"
                     :src="satu.gambar_cerita_alamat"
@@ -221,7 +223,7 @@ function simpan() {
 
                     <div class="min-w-0 grow">
                         <!-- Alt+Enter di sel Excel jadi baris baru. -->
-                        <p v-if="! dibuka.has(satu.ke)" class="text-base whitespace-pre-line">{{ satu.teks }}</p>
+                        <p v-if="! dibuka.has(satu.ke)" class="text-base whitespace-pre-line"><TeksRumus :teks="satu.teks" /></p>
 
                         <textarea
                             v-else
@@ -269,7 +271,7 @@ function simpan() {
                                         class="w-7 shrink-0 text-base font-semibold"
                                         :class="kunciTerpilih(satu, urut) ? 'text-emerald-700' : 'text-slate-600'"
                                     >{{ huruf }}</span>
-                                    <span class="text-base">{{ satu.pilihan[urut] }}</span>
+                                    <span class="text-base"><TeksRumus :teks="satu.pilihan[urut]" /></span>
                                     <span
                                         v-if="kunciTerpilih(satu, urut)"
                                         class="text-base font-semibold text-emerald-700"

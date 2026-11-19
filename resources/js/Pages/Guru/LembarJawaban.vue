@@ -2,6 +2,7 @@
 import { Link, router, usePage } from '@inertiajs/vue3'
 import { reactive, ref } from 'vue'
 import Lencana from '../../Komponen/Lencana.vue'
+import TeksRumus from '../../Komponen/TeksRumus.vue'
 import Utama from '../../Layouts/Utama.vue'
 
 const props = defineProps({
@@ -82,7 +83,7 @@ const salah = (satu) => (terakhir.value === satu.id ? halaman.props.errors.skor 
                     <Lencana :warna="keadaan(satu).warna">{{ keadaan(satu).kata }}</Lencana>
                 </div>
 
-                <p class="mt-2 whitespace-pre-line text-base">{{ satu.teks }}</p>
+                <p class="mt-2 whitespace-pre-line text-base"><TeksRumus :teks="satu.teks" /></p>
                 <img
                     v-if="satu.gambar"
                     :src="satu.gambar"
@@ -104,7 +105,7 @@ const salah = (satu) => (terakhir.value === satu.id ? halaman.props.errors.skor 
                         <!-- Di HP lencananya turun ke bawah teks. Kalau di kanan,
                              dua lencana menjepit teks pilihan jadi satu kata per baris. -->
                         <div class="min-w-0 grow sm:flex sm:items-start sm:gap-3">
-                            <p class="grow whitespace-pre-line text-base">{{ pilih.teks }}</p>
+                            <p class="grow whitespace-pre-line text-base"><TeksRumus :teks="pilih.teks" /></p>
                             <p v-if="pilih.dipilih || pilih.benar" class="mt-1 flex flex-wrap gap-1 sm:mt-0 sm:shrink-0">
                                 <Lencana v-if="pilih.dipilih" warna="biru">Jawaban siswa</Lencana>
                                 <Lencana v-if="pilih.benar" warna="hijau">Kunci</Lencana>

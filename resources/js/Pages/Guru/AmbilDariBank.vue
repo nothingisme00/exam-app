@@ -6,6 +6,7 @@ import Ikon from '../../Komponen/Ikon.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { datar } from '../../soal/rumus.js'
 
 const props = defineProps({
     paket: { type: Object, required: true },
@@ -238,7 +239,7 @@ function ambil() {
                                 >
                                     <span class="w-6 shrink-0 text-right text-sm leading-6 text-slate-500 tabular-nums">{{ soal.nomor }}</span>
                                     <span class="min-w-0 grow">
-                                        <span class="line-clamp-2 text-base">{{ soal.teks }}</span>
+                                        <span class="line-clamp-2 text-base">{{ datar(soal.teks) }}</span>
                                         <!-- Baris kedua hanya kalau ada yang perlu dikatakan. -->
                                         <span
                                             v-if="tanda(soal).length || soal.sudah_ada"

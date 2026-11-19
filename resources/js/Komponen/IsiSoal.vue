@@ -4,6 +4,7 @@ export const JENIS = { pg: 'Pilihan ganda', pgk: 'PG kompleks', kategori: 'PG ka
 
 <script setup>
 import Lencana from './Lencana.vue'
+import TeksRumus from './TeksRumus.vue'
 
 // Badan satu soal beserta kuncinya: cerita, teks, gambar, lalu pilihan atau
 // keterangan esai. Dipakai kartu DetailSoal dan halaman Periksa paket operator
@@ -25,7 +26,7 @@ const HURUF = ['A', 'B', 'C', 'D', 'E']
 <template>
     <div v-if="denganCerita && soal.cerita" class="mb-4 rounded-xl bg-slate-50 p-4">
         <p class="text-sm font-semibold text-slate-600">Cerita</p>
-        <p class="mt-1 whitespace-pre-line text-base">{{ soal.cerita.teks }}</p>
+        <p class="mt-1 whitespace-pre-line text-base"><TeksRumus :teks="soal.cerita.teks" /></p>
         <img
             v-if="soal.cerita.gambar"
             :src="soal.cerita.gambar"
@@ -35,7 +36,7 @@ const HURUF = ['A', 'B', 'C', 'D', 'E']
         >
     </div>
 
-    <p class="whitespace-pre-line text-base">{{ soal.teks }}</p>
+    <p class="whitespace-pre-line text-base"><TeksRumus :teks="soal.teks" /></p>
     <img
         v-if="soal.gambar"
         :src="soal.gambar"
@@ -63,7 +64,7 @@ const HURUF = ['A', 'B', 'C', 'D', 'E']
             <!-- Di HP lencananya turun ke bawah teks, pola LembarJawaban,
                  supaya teks pilihan tidak terjepit. -->
             <div class="min-w-0 grow sm:flex sm:items-start sm:gap-3">
-                <p class="grow whitespace-pre-line text-base">{{ pilih.teks }}</p>
+                <p class="grow whitespace-pre-line text-base"><TeksRumus :teks="pilih.teks" /></p>
                 <p v-if="pilih.benar" class="mt-1 sm:mt-0 sm:shrink-0">
                     <Lencana warna="hijau">Kunci</Lencana>
                 </p>

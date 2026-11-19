@@ -9,6 +9,7 @@
 // susun seperti tombol naik dan turun.
 import { computed, reactive } from 'vue'
 import KartuPopup from './KartuPopup.vue'
+import { datar } from '../soal/rumus.js'
 import { ditahan, susunBlok, susunTetap } from '../soal/urutan.js'
 
 const props = defineProps({
@@ -93,7 +94,7 @@ const adaPengacak = props.dikerjakan !== null && props.dikerjakan < props.soal.l
                         <span v-if="satu.cerita" class="block pt-2 font-semibold">
                             {{ namaCerita(satu.cerita) }} · {{ satu.soal.length }} soal
                         </span>
-                        <span class="line-clamp-2" :class="{ 'pt-2': ! satu.cerita }">{{ satu.soal[0].teks }}</span>
+                        <span class="line-clamp-2" :class="{ 'pt-2': ! satu.cerita }">{{ datar(satu.soal[0].teks) }}</span>
                     </td>
                     <td class="py-2 text-center align-top">
                         <!-- Teks berpapan ketik angka, bukan type="number", supaya

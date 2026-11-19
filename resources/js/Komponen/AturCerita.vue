@@ -8,6 +8,7 @@ import { useForm } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 import { kecilkanGambar } from '../gambar.js'
 import { keDataUrl } from '../soal/draf.js'
+import { datar } from '../soal/rumus.js'
 import { tempelTeks } from '../soal/tempel.js'
 import KartuPopup from './KartuPopup.vue'
 
@@ -141,7 +142,7 @@ function simpan() {
                             <span class="flex h-7 min-w-7 shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white px-1 text-sm font-semibold tabular-nums text-slate-700">
                                 {{ satu.nomor }}
                             </span>
-                            <span class="line-clamp-2 pt-0.5 text-base">{{ satu.teks }}</span>
+                            <span class="line-clamp-2 pt-0.5 text-base">{{ datar(satu.teks) }}</span>
                         </label>
                     </li>
                 </ul>

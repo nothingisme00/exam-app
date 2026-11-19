@@ -37,7 +37,7 @@ class EksporSoalTest extends TestCase
         $cerita = $this->paket->stimulus()->create(['teks' => "Bacalah tabel berikut.\nBaris kedua.", 'gambar' => $gambarCerita]);
 
         SoalDalamPaket::tulis($this->paket, $this->guru, ['jenis' => 'pg', 'teks' => 'Berapa 7 dikali 8?', 'pilihan' => ['54', '56', '63'], 'kunci' => 1], $gambar);
-        SoalDalamPaket::tulis($this->paket, $this->guru, ['jenis' => 'pg', 'teks' => 'Cerita satu', 'pilihan' => ['A2', 'B2'], 'kunci' => 0, 'stimulus_id' => $cerita->id]);
+        SoalDalamPaket::tulis($this->paket, $this->guru, ['jenis' => 'pg', 'teks' => 'Cerita satu [[x+1/x−2]]', 'pilihan' => ['[[1/2]]', 'B2'], 'kunci' => 0, 'stimulus_id' => $cerita->id]);
         SoalDalamPaket::tulis($this->paket, $this->guru, ['jenis' => 'pg', 'teks' => 'Cerita dua', 'pilihan' => ['A3', 'B3', 'C3', 'D3', 'E3'], 'kunci' => 4, 'stimulus_id' => $cerita->id]);
         SoalDalamPaket::tulis($this->paket, $this->guru, ['jenis' => 'pgk', 'teks' => 'Bilangan prima?', 'pilihan' => ['2', '4', '5'], 'kunci' => [0, 2]]);
         SoalDalamPaket::tulis($this->paket, $this->guru, ['jenis' => 'kategori', 'teks' => 'Danau Toba di Jawa.', 'kunci' => 1]);
@@ -50,8 +50,10 @@ class EksporSoalTest extends TestCase
 
         $this->assertSame('pg', $hasil['jenis']);
         $this->assertSame([], $hasil['kesalahan']);
-        $this->assertSame(['Berapa 7 dikali 8?', 'Cerita satu', 'Cerita dua'], array_column($hasil['soal'], 'teks'));
+        $this->assertSame(['Berapa 7 dikali 8?', 'Cerita satu [[x+1/x−2]]', 'Cerita dua'], array_column($hasil['soal'], 'teks'));
         $this->assertSame(['54', '56', '63', '', ''], $hasil['soal'][0]['pilihan']);
+        // Tanda pecahan bertumpuk ikut pulang pergi apa adanya.
+        $this->assertSame(['[[1/2]]', 'B2', '', '', ''], $hasil['soal'][1]['pilihan']);
         $this->assertSame([1, 0, 4], array_column($hasil['soal'], 'kunci'));
 
         // Gambar soal ikut, cerita ditulis sekali lalu SAMA beserta gambarnya.

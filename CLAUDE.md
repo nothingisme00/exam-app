@@ -2390,8 +2390,8 @@ sebagai gambar. Tidak ada migrasi, soal tetap teks polos.
 
 **Satu pintunya `resources/js/soal/tempel.js`,** diuji `tests/js/tempel.test.js`.
 Saat guru menekan Ctrl+V, yang dibaca versi HTML papan klip, lalu ditulis ulang
-memakai huruf pangkat Unicode (x², H₂O, ∫₀²) dan pecahan sebaris
-((x+1)/(x-2)). `@paste` dipasang sekali di `<form>` `TulisSoal.vue` dan di
+memakai huruf pangkat Unicode (x², H₂O, ∫₀²). Pecahan bertumpuk sejak 19
+November 2026, lihat bagian di akhir berkas. `@paste` dipasang sekali di `<form>` `TulisSoal.vue` dan di
 daftar `Guru/PratinjauImpor.vue`. Jalur Excel lewat `App\Support\TeksRumus`
 di `BacaTemplateSoal`, diuji `tests/Unit/TeksRumusTest.php` dan
 `ImporSoalTest`.
@@ -6415,3 +6415,61 @@ sungguhan: tarik layar ke bawah dan Enter di papan ketik Android. Tesnya di
 `SinkronUjianTest`, `KumpulkanOlehPengawasTest`, `DariRumahTest`,
 `BerandaSiswaTest`, `tests/js/kirim.test.js`, `mesin.test.js`,
 `kumpulkan.test.js`, dan `pesan.test.js`.
+
+## Perubahan 19 November 2026: pecahan bertumpuk
+
+Pemilik produk minta rumus matematika bisa memakai pecahan yang ditulis ke
+bawah, bukan hanya sebaris. Dipilih dari pertanyaan: tanda `[[atas/bawah]]`
+yang disisipkan tombol Pecahan (garis miring berkurung otomatis tidak dipilih,
+karena soal lama dan tulisan biasa seperti (Senin)/(Selasa) ikut berubah), dan
+pecahan dari Word yang ditempel ikut bertumpuk. PRD 7.2 dan lampiran template
+soal sudah diperbarui. Soal tetap teks polos, server tidak berubah, tidak ada
+migrasi, dan tidak ada pustaka rumus.
+
+Satu pintunya `resources/js/soal/rumus.js`: `potong` mengubah teks jadi
+potongan teks dan `{ atas, bawah }` bersarang, `datar` menulisnya ulang
+sebaris berkurung, dan `kurung` yang pindah dari `tempel.js`. Gambarnya
+`Komponen/TeksRumus.vue` dengan kelas `.pecahan` di `app.css`. Hal yang
+gampang rusak:
+
+1. **`rumus.js` ikut terunduh ke HP siswa, jadi jangan mengimpor `tempel.js`
+   dari sana.** `tempel.js` yang mengimpor `rumus.js`. Potongan halaman siswa
+   hanya bertambah `TeksRumus` sekitar 1,6 KB.
+2. **Tampilan utuh memakai `<TeksRumus :teks>`, ringkasan yang dipotong
+   `line-clamp` atau `title` memakai `datar()`.** Utuh: layar ujian siswa,
+   `PratinjauSiswa`, `IsiSoal` (DetailSoal dan Periksa paket), lembar jawaban,
+   teks soal Koreksi esai, Periksa soal impor, dan pilihan analisis butir.
+   Ringkas: daftar soal beserta "Kunci: ...", Atur cerita, Atur tidak diacak,
+   kartu cerita aktif, Ambil dari bank, tampilan baca saja paket, butir analisis,
+   dan cerita di Periksa soal impor. Layar baru yang menampilkan teks soal atau
+   pilihan wajib ikut aturan ini. Jawaban esai siswa tetap mentah.
+3. **`TeksRumus` tanpa pembungkus,** jadi `<p>` induknya tetap memegang
+   `whitespace-pre-line`, ukuran huruf, dan `wrap-break-word`. Anak tengah
+   `.pecahan` adalah `sr-only` "per" untuk pembaca layar.
+4. **`.pecahan` hanya `inline-flex` dan garis bawah,** tanpa `color-mix` dan
+   `:has`, dan hurufnya tidak diperkecil karena layar siswa minimal 16 piksel.
+5. **Tanda yang belum lengkap tampil apa adanya,** supaya tulisan setengah
+   jadi di pratinjau tidak hilang. Pembelahnya garis miring pertama yang tidak
+   bersarang dan tidak berkurung, jadi `[[(a/b)/c]]` terbelah di garis kedua.
+6. **Tempel Word:** `m:f` dan `mfrac` bergaris jadi `[[atas/bawah]]`. Pecahan
+   Word yang sebaris atau miring (`m:type` `lin`, `skw`, `noBar`) dan MathML
+   `bevelled` atau `linethickness="0"` tetap sebaris. Pecahan di dalam pangkat
+   atau indeks tetap sebaris lewat `datar` di `kecilkan`, `x^(1/2)`.
+7. **Tombol Pecahan mencatat kotak tujuannya saat ditekan,** karena isian
+   Atas ikut tercatat `catatKotak` di `TulisSoal` begitu dipilih. Kotak soal
+   menyimpan letak kursor dan bloknya walau fokus pindah, jadi tulisan yang
+   diblok jadi isi Atas lalu digantikan pecahannya. Enter di Atas pindah ke
+   Bawah, Enter di Bawah menyisipkan, keduanya `.prevent` supaya formulir
+   soal tidak terkirim.
+8. Jalur Excel tidak berubah. Tandanya terbaca apa adanya dan ikut pulang
+   pergi lewat Unduh Excel.
+9. Kotak cerita di `AturCerita.vue` tidak punya papan Rumus. Pecahan di cerita
+   lewat tempel dari Word atau mengetik tandanya.
+
+Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 dengan paket 20
+database dev: tombol Pecahan tanpa blok dan dengan blok, Enter dan Batal,
+pratinjau HP siswa dengan pecahan bersarang dan pilihan berpecahan, tanpa geser
+ke samping. Draf perangkatnya sudah dibuang. Layar ujian siswa sungguhan belum
+dilihat lewat browser, hanya lewat `PratinjauSiswa` yang memakai komponen dan
+kelas yang sama. Tesnya di `tests/js/rumus.test.js`, `tests/js/tempel.test.js`,
+dan `EksporSoalTest`.

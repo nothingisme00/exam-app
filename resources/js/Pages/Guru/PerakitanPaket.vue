@@ -13,6 +13,7 @@ import UbahKelasTujuan from '../../Komponen/UbahKelasTujuan.vue'
 import UnduhSoal from '../../Komponen/UnduhSoal.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { sebutUjian } from '../../sebutan.js'
+import { datar } from '../../soal/rumus.js'
 import { tanya } from '../../tanya.js'
 
 const props = defineProps({
@@ -165,12 +166,12 @@ function kunciBaca(satu) {
 
     // PG kategori cukup "Kunci Benar", hurufnya tidak berarti apa apa.
     if (satu.jenis === 'kategori') {
-        return { huruf: satu.pilihan[benar[0]]?.teks ?? '', teks: '' }
+        return { huruf: datar(satu.pilihan[benar[0]]?.teks), teks: '' }
     }
 
     return {
         huruf: benar.map((urut) => HURUF[urut]).join(', '),
-        teks: benar.length === 1 ? satu.pilihan[benar[0]].teks : '',
+        teks: benar.length === 1 ? datar(satu.pilihan[benar[0]].teks) : '',
     }
 }
 
@@ -438,7 +439,7 @@ async function kirim() {
                             {{ urut + 1 }}
                         </span>
                         <span class="min-w-0 grow">
-                            <span class="line-clamp-2 text-base">{{ satu.teks }}</span>
+                            <span class="line-clamp-2 text-base">{{ datar(satu.teks) }}</span>
                             <span v-if="satu.jenis === 'esai'" class="mt-1 block text-sm text-slate-600">Esai</span>
                             <!-- Satu baris saja, teks kunci yang panjang dipotong. -->
                             <span v-else class="mt-1 block truncate text-sm text-slate-600">

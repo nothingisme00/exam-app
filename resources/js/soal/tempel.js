@@ -1,7 +1,10 @@
+import { datar, kurung } from './rumus.js'
+
 // Rumus yang ditempel guru dari Word, Excel, atau situs web ditulis ulang
 // sebagai teks biasa yang tetap terbaca di HP siswa, keputusan pemilik produk
 // 5 Oktober 2026. Soal tetap disimpan sebagai teks polos, jadi pangkat dan
-// indeks memakai huruf pangkat Unicode (x², H₂O) dan pecahan ditulis sebaris.
+// indeks memakai huruf pangkat Unicode (x², H₂O). Pecahan ditandai
+// [[atas/bawah]] dan tampil bertumpuk sejak 19 November 2026.
 //
 // Teks polos papan klip tidak bisa dipakai, karena Word menulis rumusnya
 // sebagai x^2 dan ∫_0^2▒〖x^2 dx〗, dan format pangkat biasa hilang sama sekali.
@@ -28,7 +31,9 @@ function peta(dari, ke) {
     return Object.fromEntries([...dari].map((huruf, nomor) => [huruf, tujuan[nomor]]))
 }
 
+// Pecahan di dalam pangkat atau indeks tetap sebaris, x^(1/2).
 function kecilkan(teks, daftar, tanda) {
+    teks = datar(teks)
     const rapat = teks.replace(/\s+/g, '')
 
     if ([...rapat].every((huruf) => daftar[huruf])) {
@@ -45,35 +50,11 @@ export function hurufKecil(huruf, arah) {
     return (arah === 'naik' ? PANGKAT : INDEKS)[huruf] ?? huruf
 }
 
-// Pecahan dan akar ditulis sebaris, jadi isi yang lebih dari satu suku diberi
-// kurung supaya (x+1)/(x-2) tidak terbaca x+1/x-2.
-function kurung(teks, selalu = false) {
-    if (berkurung(teks) || (! selalu && ! /[\s+\-−±×÷·*/=<>≤≥≠]/.test(teks))) {
-        return teks
-    }
-
-    return '(' + teks + ')'
-}
-
-function berkurung(teks) {
-    if (! teks.startsWith('(') || ! teks.endsWith(')')) {
-        return false
-    }
-
-    let dalam = 0
-
-    for (let nomor = 0; nomor < teks.length; nomor++) {
-        dalam += teks[nomor] === '(' ? 1 : teks[nomor] === ')' ? -1 : 0
-
-        if (dalam === 0 && nomor < teks.length - 1) {
-            return false
-        }
-    }
-
-    return true
-}
-
-const pecahan = (atas, bawah) => kurung(atas.trim()) + '/' + kurung(bawah.trim())
+// Pecahan Word dan MathML jadi pecahan bertumpuk, lihat soal/rumus.js. Yang di
+// sumbernya memang sebaris, miring, atau tanpa garis tetap ditulis sebaris.
+const pecahan = (atas, bawah, sebaris = false) => (sebaris
+    ? kurung(atas.trim()) + '/' + kurung(bawah.trim())
+    : '[[' + atas.trim() + '/' + bawah.trim() + ']]')
 
 const AKAR = { '': '√', 2: '√', 3: '∛', 4: '∜' }
 const akar = (derajat, isi) => (AKAR[derajat] ?? naik(derajat) + '√') + kurung(isi.trim())
@@ -243,7 +224,7 @@ function rumusWord(simpul, keadaan) {
         case 'm:spre':
             return naik(bagian('sup')) + turun(bagian('sub')) + bagian('e')
         case 'm:f':
-            return pecahan(bagian('num'), bagian('den'))
+            return pecahan(bagian('num'), bagian('den'), nilaiPengaturan(anakBernama(simpul, 'm:fpr')[0], 'm:type', 'bar') !== 'bar')
         case 'm:rad':
             return akar(bagian('deg').trim(), bagian('e'))
         case 'm:nary':
@@ -319,7 +300,7 @@ function rumusMathMl(simpul, keadaan) {
         case 'mover':
             return AKSEN[ke(1)] ? beriTanda(ke(0), AKSEN[ke(1)]) : ke(0) + naik(ke(1)) + jeda()
         case 'mfrac':
-            return pecahan(ke(0), ke(1))
+            return pecahan(ke(0), ke(1), simpul.getAttribute('bevelled') === 'true' || /^0(\D|$)/.test(simpul.getAttribute('linethickness') ?? ''))
         case 'msqrt':
             return akar('', semua())
         case 'mroot':

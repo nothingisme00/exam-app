@@ -43,10 +43,10 @@ describe('tempel dari Word', () => {
 
         expect(hasil.teks).toBe([
             'Tentukan akar dari x²-5x+6=0 dengan cara memfaktorkan.',
-            'Hasil dari (x+1)/(x-2) untuk x = 3 adalah',
+            'Hasil dari [[x+1/x-2]] untuk x = 3 adalah',
             'Nilai √(x+1) dan ∛8 adalah',
             'Hitung ∫₀² x²dx dan ∑_(i=1)ⁿ i',
-            'Akar akarnya x₁+x₂=-b/a dan sudut sin θ=1/2',
+            'Akar akarnya x₁+x₂=-[[b/a]] dan sudut sin θ=[[1/2]]',
             'Ion SO₄²⁻ dan Fe³⁺',
             'Matriks A=[1, 2; 3, 4]',
             'Rumus air H₂O dan ion SO₄²⁻ serta x² + yⁿ⁺¹',
@@ -94,7 +94,7 @@ describe('tempel dari Excel dan situs', () => {
             + '<span class="katex-html" aria-hidden="true"><span class="mord mathnormal">x</span><span class="mord mtight">2</span>'
             + '<span class="mbin">+</span><span class="mfrac">12</span></span></span>.</p>'
 
-        expect(teksTempelan(html, 'Hitung x2+12x^2+\\frac{1}{2}.')).toEqual({ teks: 'Hitung x²+1/2.', peringatan: null })
+        expect(teksTempelan(html, 'Hitung x2+12x^2+\\frac{1}{2}.')).toEqual({ teks: 'Hitung x²+[[1/2]].', peringatan: null })
     })
 
     it('membaca MathML dari MathJax', () => {
@@ -103,6 +103,34 @@ describe('tempel dari Excel dan situs', () => {
             + '<mo>=</mo><msubsup><mo>∑</mo><mi>k</mi><mi>n</mi></msubsup><mi>k</mi></math></mjx-assistive-mml></mjx-container>'
 
         expect(teksTempelan(html, '').teks).toBe('√(x+1)=∑ₖⁿ k')
+    })
+})
+
+// Sejak 19 November 2026 pecahan bergaris jadi [[atas/bawah]] yang tampil
+// bertumpuk. Yang di sumbernya memang sebaris atau miring tetap sebaris.
+describe('pecahan', () => {
+    const word = (isi) => '<p>A <!--[if gte msEquation 12]><m:oMath>' + isi + '</m:oMath><![endif]--></p>'
+    const mathml = (isi) => '<p><math>' + isi + '</math></p>'
+
+    it('menulis pecahan Word yang sebaris atau miring tetap sebaris', () => {
+        const lin = '<m:f><m:fPr><m:type m:val="lin"/></m:fPr><m:num><m:r>x+1</m:r></m:num><m:den><m:r>2</m:r></m:den></m:f>'
+        const bar = '<m:f><m:num><m:r>x+1</m:r></m:num><m:den><m:r>2</m:r></m:den></m:f>'
+
+        expect(teksTempelan(word(lin), '').teks).toBe('A (x+1)/2')
+        expect(teksTempelan(word(bar), '').teks).toBe('A [[x+1/2]]')
+    })
+
+    it('menulis pecahan MathML miring atau tanpa garis tetap sebaris', () => {
+        expect(teksTempelan(mathml('<mfrac bevelled="true"><mi>a</mi><mi>b</mi></mfrac>'), '').teks).toBe('a/b')
+        expect(teksTempelan(mathml('<mfrac linethickness="0"><mi>n</mi><mi>k</mi></mfrac>'), '').teks).toBe('n/k')
+    })
+
+    it('menulis pecahan di dalam pangkat tetap sebaris', () => {
+        expect(teksTempelan(mathml('<msup><mi>x</mi><mfrac><mn>1</mn><mn>2</mn></mfrac></msup>'), '').teks).toBe('x^(1/2)')
+    })
+
+    it('tidak memberi kurung pada pecahan di dalam akar', () => {
+        expect(teksTempelan(mathml('<msqrt><mfrac><mn>1</mn><mn>2</mn></mfrac></msqrt>'), '').teks).toBe('√[[1/2]]')
     })
 })
 

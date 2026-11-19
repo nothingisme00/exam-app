@@ -18,6 +18,7 @@ import { computed, ref } from 'vue'
 import AturTidakDiacak from './AturTidakDiacak.vue'
 import Ikon from './Ikon.vue'
 import { layarSm } from '../layar.js'
+import { datar } from '../soal/rumus.js'
 import { ditahan, geserBlok, geserDalamBlok, susunBlok } from '../soal/urutan.js'
 
 const props = defineProps({
@@ -72,7 +73,7 @@ function keterangan(satu) {
         JENIS[satu.jenis],
         satu.jenis === 'esai'
             ? null
-            : 'Kunci: ' + satu.pilihan.filter((pilih) => pilih.benar).map((pilih) => pilih.teks).join(', '),
+            : 'Kunci: ' + satu.pilihan.filter((pilih) => pilih.benar).map((pilih) => datar(pilih.teks)).join(', '),
         satu.gambar ? 'Gambar' : null,
         ditahanPilihan ? ditahanPilihan + ' pilihan ditahan' : null,
     ].filter(Boolean).join(' · ')
@@ -238,7 +239,7 @@ function diUjung(urut, arah) {
                                 {{ urut + 1 }}
                             </span>
                             <span class="min-w-0">
-                                <span class="line-clamp-2 text-base sm:line-clamp-1">{{ satu.teks }}</span>
+                                <span class="line-clamp-2 text-base sm:line-clamp-1">{{ datar(satu.teks) }}</span>
                                 <span class="mt-0.5 block truncate text-sm text-slate-500">{{ keterangan(satu) }}</span>
                             </span>
                         </button>
