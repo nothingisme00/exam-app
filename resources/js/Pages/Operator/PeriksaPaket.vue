@@ -2,8 +2,7 @@
 import { Link, router, useForm } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 import AturanPaket from '../../Komponen/AturanPaket.vue'
-import DetailSoal from '../../Komponen/DetailSoal.vue'
-import Ikon from '../../Komponen/Ikon.vue'
+import IsiSoal, { JENIS } from '../../Komponen/IsiSoal.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import UnduhSoal from '../../Komponen/UnduhSoal.vue'
 import Utama from '../../Layouts/Utama.vue'
@@ -49,21 +48,22 @@ function simpanAturan() {
     })
 }
 
-const HURUF = ['A', 'B', 'C', 'D', 'E']
+// Komposisi tipe soal buatan guru, permintaan pemilik produk 19 November
+// 2026. Dihitung dari soal yang sudah dikirim, jadi ikut kosong selama disegel.
+const komposisi = computed(() => Object.entries(JENIS)
+    .map(([jenis, label]) => ({ label, jumlah: props.soal.filter((satu) => satu.jenis === jenis).length }))
+    .filter((satu) => satu.jumlah > 0))
 
-// Soal yang kartu detailnya terbuka, lewat urutan di daftar.
-const dibuka = ref(null)
-const soalDibuka = computed(() => (dibuka.value === null ? null : props.soal[dibuka.value] ?? null))
+const tambahan = computed(() => [
+    [props.soal.filter((satu) => satu.stimulus_id).length, 'soal cerita'],
+    [props.soal.filter((satu) => satu.gambar).length, 'bergambar'],
+].filter(([jumlah]) => jumlah > 0).map(([jumlah, kata]) => jumlah + ' ' + kata).join(' · '))
 
-// Hurufnya urutan tulisan guru, sama dengan kartu detail. PG kategori cukup
-// tulisan kuncinya, misalnya Benar.
-function kunciBaca(satu) {
-    const benar = satu.pilihan.flatMap((pilih, urut) => (pilih.benar ? [urut] : []))
-
-    return satu.jenis === 'kategori'
-        ? satu.pilihan[benar[0]]?.teks ?? ''
-        : benar.map((urut) => HURUF[urut]).join(', ')
-}
+// Soal satu cerita selalu berurutan lewat UrutanSoal::urutkan, jadi cerita
+// ditulis di soal pertamanya saja. Isinya nomor soal pertama cerita itu.
+const awalCerita = computed(() => props.soal.map((satu) => (
+    satu.stimulus_id ? props.soal.findIndex((lain) => lain.stimulus_id === satu.stimulus_id) : null
+)))
 
 // Bobot datang dari server sebagai teks seperti "1.00", karena kolomnya
 // numeric(6,2). Tanpa Number, reduce menempelkan teksnya dan layar menulis
@@ -192,6 +192,16 @@ async function buangJawaban() {
                 </button>
             </div>
 
+            <template v-if="komposisi.length">
+                <dl class="mt-3 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-4">
+                    <div v-for="satu in komposisi" :key="satu.label" class="flex flex-col justify-between">
+                        <dt class="text-sm text-slate-600">{{ satu.label }}</dt>
+                        <dd class="text-lg font-semibold tabular-nums">{{ satu.jumlah }}</dd>
+                    </div>
+                </dl>
+                <p v-if="tambahan" class="mt-2 text-sm text-slate-600 tabular-nums">{{ tambahan }}</p>
+            </template>
+
             <p
                 v-if="belumBisaDikunci"
                 class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-base text-amber-900"
@@ -264,43 +274,28 @@ async function buangJawaban() {
 
         <p v-if="isiTersegel" class="kartu mt-4 text-base text-slate-600">Isi disegel sampai ujian mulai.</p>
 
-        <!-- Daftar ringkas, ketuk soal membuka kartu detail berisi teks utuh,
-             gambar, cerita, dan kunci, keputusan pemilik produk 17 November
-             2026. Pola yang sama dengan tampilan baca saja paket guru. -->
-        <ol v-else-if="soal.length" class="daftar mt-4">
-            <li v-for="(satu, urut) in soal" :key="satu.id">
-                <button
-                    type="button"
-                    class="flex w-full items-start gap-3 p-4 text-left transition-colors hover:bg-slate-50"
-                    @click="dibuka = urut"
-                >
+        <!-- Soal utuh beserta pilihan dan kuncinya tanpa diketuk, keputusan
+             pemilik produk 19 November 2026 yang membatalkan daftar ringkas
+             berkartu detail 17 November. -->
+        <ol v-else-if="soal.length" class="mt-4 space-y-3">
+            <li v-for="(satu, urut) in soal" :key="satu.id" class="kartu">
+                <div class="mb-3 flex flex-wrap items-center gap-2">
                     <span class="flex size-8 shrink-0 items-center justify-center rounded-md bg-slate-100 text-sm font-semibold text-slate-700 tabular-nums">
                         {{ urut + 1 }}
                     </span>
-                    <span class="min-w-0 grow">
-                        <span class="line-clamp-2 text-base">{{ satu.teks }}</span>
-                        <!-- Satu baris saja, teks kunci yang panjang dipotong. -->
-                        <span class="mt-1 block truncate text-sm text-slate-600">
-                            <span v-if="satu.jenis === 'esai'">Esai</span>
-                            <span v-else class="font-medium text-emerald-700">Kunci {{ kunciBaca(satu) }}</span>
-                            · Bobot {{ angka(satu.bobot) }}
-                        </span>
-                        <span v-if="satu.gambar || satu.cerita" class="mt-2 flex flex-wrap gap-2">
-                            <Lencana v-if="satu.cerita" warna="netral">Cerita</Lencana>
-                            <Lencana v-if="satu.gambar" warna="netral">Gambar</Lencana>
-                        </span>
-                    </span>
-                    <Ikon nama="panah" kelas="mt-1 h-5 w-5 shrink-0 text-slate-400 sm:hidden" />
-                    <span class="tombol tombol-sekunder tombol-kecil hidden shrink-0 sm:inline-flex">Detail</span>
-                </button>
+                    <Lencana>{{ JENIS[satu.jenis] }}</Lencana>
+                    <span class="text-sm text-slate-600 tabular-nums">Bobot {{ angka(satu.bobot) }}</span>
+                </div>
+
+                <p
+                    v-if="awalCerita[urut] !== null && awalCerita[urut] !== urut"
+                    class="mb-3 text-sm text-slate-600"
+                >
+                    Cerita sama dengan soal {{ awalCerita[urut] + 1 }}
+                </p>
+
+                <IsiSoal :soal="satu" :dengan-cerita="awalCerita[urut] === urut" />
             </li>
         </ol>
-
-        <DetailSoal
-            v-if="soalDibuka"
-            :judul="'Soal nomor ' + (dibuka + 1)"
-            :soal="soalDibuka"
-            @tutup="dibuka = null"
-        />
     </Utama>
 </template>

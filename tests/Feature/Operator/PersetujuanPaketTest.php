@@ -159,6 +159,7 @@ class PersetujuanPaketTest extends TestCase
 
         $this->actingAs($this->panitia)->get('/operator/paket/'.$paket->id)->assertInertia(
             fn (AssertableInertia $halaman) => $halaman
+                ->where('soal.0.stimulus_id', $cerita->id)
                 ->where('soal.0.gambar', fn ($alamat) => str_ends_with($alamat, 'grafik.webp'))
                 ->where('soal.0.cerita.teks', 'Bacalah tabel berikut.')
                 ->where('soal.0.cerita.gambar', fn ($alamat) => str_ends_with($alamat, 'tabel.webp'))

@@ -96,12 +96,13 @@ class PaketUjianController extends Controller
             'jawabanDibuangPada' => $paket->jawaban_dibuang_pada?->translatedFormat('j F Y'),
             'isiTersegel' => $tersegel,
             'unduhan' => $tersegel ? [] : EksporSoal::ringkas($isi),
-            // Bentuknya sama dengan kartu DetailSoal.vue milik guru, supaya
-            // operator membaca soal utuh beserta gambarnya dari kartu yang
-            // sama, keputusan pemilik produk 17 November 2026.
+            // Bentuknya sama dengan IsiSoal.vue milik guru, supaya operator
+            // membaca soal utuh beserta gambarnya dari komponen yang sama.
+            // stimulus_id dipakai layar untuk menulis cerita sekali saja.
             'soal' => $tersegel ? [] : $isi
                 ->map(fn (Soal $satu) => [
                     'id' => $satu->id,
+                    'stimulus_id' => $satu->stimulus_id,
                     'bobot' => $satu->pivot->bobot,
                     'jenis' => $satu->jenis,
                     'teks' => $satu->teks,

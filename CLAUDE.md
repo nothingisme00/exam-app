@@ -5739,11 +5739,13 @@ Hal yang gampang rusak:
    di 1366 dengan bilah terbuka dan di 1920, dengan isi terpanjang yang
    mungkin. Semuanya wajib 0. Diukur hari itu untuk Paket ujian, Beranda,
    Setoran soal, dan Guru.
-4. **Periksa paket memakai `Komponen/DetailSoal.vue`,** jadi bentuk soal dari
+4. **Periksa paket memakai `Komponen/IsiSoal.vue`,** badan kartu
+   `DetailSoal.vue`, jadi bentuk soal dari
    `Operator\PaketUjianController::lihat` wajib sama dengan
    `BankSoalController::detail`: `gambar` lewat `GambarSoal::alamat`, `cerita`
-   berupa `{ teks, gambar }`. Datanya sudah ikut di halaman, kartu tidak
-   bertanya ke server. Segel tidak berubah.
+   berupa `{ teks, gambar }`. Datanya sudah ikut di halaman. Segel tidak
+   berubah. Daftar ringkas berkartu detail sudah diganti soal utuh 19 November
+   2026, lihat bagian di akhir berkas.
 5. Nama gambar tersimpan diawali `soal/`. Data uji yang ditulis tanpa awalan
    itu memberi gambar rusak, dan itu bukan bug layar.
 
@@ -6295,3 +6297,28 @@ Diperiksa dengan foto tiruan berbayang bertinta biru di scratchpad dan kartu
 lewat PDF Chrome tanpa layar. Belum dicoba dengan foto tanda tangan sungguhan
 dari HP, dan rapor bertanda tangan belum dilihat tangkapannya. Tesnya di
 `tests/Feature/Operator/TandaTanganTest.php`, `SiswaKartuTest`, dan `RaporTest`.
+
+## Perubahan 19 November 2026: soal utuh dan komposisi di Periksa paket
+
+Pemilik produk minta operator bisa melihat soal, kunci, dan tipe soal dari
+paket yang diajukan guru, beserta komposisi tipe soalnya. Datanya sudah ada,
+tetapi tampil sebagai daftar ringkas yang harus diketuk satu per satu. Pemilik
+produk memilih soal utuh tanpa diketuk, membatalkan daftar ringkas 17 November
+2026. Tidak ada migrasi.
+
+Halaman `Operator/PeriksaPaket.vue` sekarang satu kartu per soal berisi nomor,
+lencana jenis, bobot, lalu badan soal lewat `Komponen/IsiSoal.vue`: cerita,
+teks, gambar, dan pilihan A sampai E dengan kunci hijau. Kartu ringkasan di atas
+mendapat kotak berlabel komposisi tipe soal (Pilihan ganda 15, Esai 3) dan satu
+baris jumlah soal cerita dan bergambar. Hal yang gampang rusak:
+
+1. **`IsiSoal.vue` dipakai juga `DetailSoal.vue`,** jadi layar Ambil dari bank
+   dan tampilan baca saja paket guru ikut berubah kalau komponen itu diubah.
+   Peta `JENIS` diekspor dari sana, jangan ditulis ulang.
+2. **Cerita ditulis sekali di soal pertamanya,** lewat `awalCerita` yang
+   membaca `stimulus_id` di tiap soal dari `lihat`. Soal berikutnya menulis
+   "Cerita sama dengan soal 3". Ini bergantung pada `UrutanSoal::urutkan` yang
+   menjaga soal satu cerita berurutan.
+3. **Komposisi dihitung di layar dari prop `soal`,** tanpa query baru. Selama
+   paket disegel prop itu kosong, jadi komposisinya ikut tidak tampil.
+4. Gambar `loading="lazy"`, karena paket bergambar dibuka di HP operator.
