@@ -6,11 +6,11 @@ use Normalizer;
 use PhpOffice\PhpSpreadsheet\RichText\RichText;
 use PhpOffice\PhpSpreadsheet\RichText\Run;
 
-// Pasangan resources/js/soal/tempel.js untuk jalur template Excel. Guru yang
+// Pasangan resources/js/soal/tempel.js dan rumus.js untuk jalur template Excel. Guru yang
 // menulis x² lewat format superscript di sel, atau menempel rumus Word ke
 // sel, mendapat soal yang sama dengan yang menempel di halaman tulis soal.
 //
-// Peta hurufnya sengaja ditulis ulang dari tempel.js, dan keduanya diuji
+// Peta hurufnya sengaja ditulis ulang dari rumus.js, dan keduanya diuji
 // dengan contoh yang sama. Kalau satu diubah, ubah yang lain, karena dua jalur
 // input harus menghasilkan soal yang sama persis.
 class TeksRumus

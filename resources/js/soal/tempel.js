@@ -1,20 +1,13 @@
-import { datar, kurung } from './rumus.js'
+import { batas, kurung, naik, turun } from './rumus.js'
 
 // Rumus yang ditempel guru dari Word, Excel, atau situs web ditulis ulang
 // sebagai teks biasa yang tetap terbaca di HP siswa, keputusan pemilik produk
-// 5 Oktober 2026. Soal tetap disimpan sebagai teks polos, jadi pangkat dan
-// indeks memakai huruf pangkat Unicode (x², H₂O). Pecahan ditandai
-// [[atas/bawah]] dan tampil bertumpuk sejak 19 November 2026.
+// 5 Oktober 2026. Soal tetap disimpan sebagai teks polos, memakai huruf
+// pangkat Unicode (x², H₂O) dan tanda rumus di soal/rumus.js.
 //
 // Teks polos papan klip tidak bisa dipakai, karena Word menulis rumusnya
 // sebagai x^2 dan ∫_0^2▒〖x^2 dx〗, dan format pangkat biasa hilang sama sekali.
 // Yang dibaca versi HTML-nya. Contoh sungguhan ada di tests/js/contoh-tempel.
-
-// Hanya huruf dari blok pangkat dan indeks Unicode, ditambah ¹²³ dari Latin-1.
-// Inter tidak memuat blok itu, jadi hurufnya diambil dari huruf bawaan HP, dan
-// huruf pangkat di luar blok ini seperti ᵃ belum tentu ada di Android lama.
-const PANGKAT = peta('0123456789+-−=()ni', '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁻⁼⁽⁾ⁿⁱ')
-const INDEKS = peta('0123456789+-−=()aehklmnopstx', '₀₁₂₃₄₅₆₇₈₉₊₋₋₌₍₎ₐₑₕₖₗₘₙₒₚₛₜₓ')
 
 const HILANG = 'Ada rumus atau gambar yang tidak ikut tertempel. Tempel sebagai gambar.'
 const RUMIT = 'Matriks dan rumus bertumpuk kurang rapi sebagai teks. Tempel sebagai gambar.'
@@ -25,30 +18,11 @@ const PERLU_DIBACA = /msEquation|<math[\s>]|<su[bp][\s>]|vertical-align:\s*su(pe
 
 const OPERATOR_BESAR = /^[∑∏∫∬∭∮⋃⋂]$/
 
-function peta(dari, ke) {
-    const tujuan = [...ke]
-
-    return Object.fromEntries([...dari].map((huruf, nomor) => [huruf, tujuan[nomor]]))
-}
-
-// Pecahan di dalam pangkat atau indeks tetap sebaris, x^(1/2).
-function kecilkan(teks, daftar, tanda) {
-    teks = datar(teks)
-    const rapat = teks.replace(/\s+/g, '')
-
-    if ([...rapat].every((huruf) => daftar[huruf])) {
-        return [...rapat].map((huruf) => daftar[huruf]).join('')
-    }
-
-    return tanda + ([...rapat].length === 1 ? rapat : kurung(teks.trim(), true))
-}
-
-export const naik = (teks) => kecilkan(teks, PANGKAT, '^')
-export const turun = (teks) => kecilkan(teks, INDEKS, '_')
-
-export function hurufKecil(huruf, arah) {
-    return (arah === 'naik' ? PANGKAT : INDEKS)[huruf] ?? huruf
-}
+// Integral, sigma, dan limit memakai batas bertumpuk, lihat soal/rumus.js.
+// Lambang lain tetap pangkat dan indeks biasa.
+const bawahAtas = (dasar, bawah, atas) => (OPERATOR_BESAR.test(dasar) || dasar === 'lim'
+    ? dasar + batas(bawah, atas)
+    : dasar + turun(bawah) + naik(atas))
 
 // Pecahan Word dan MathML jadi pecahan bertumpuk, lihat soal/rumus.js. Yang di
 // sumbernya memang sebaris, miring, atau tanpa garis tetap ditulis sebaris.
@@ -228,15 +202,14 @@ function rumusWord(simpul, keadaan) {
         case 'm:rad':
             return akar(bagian('deg').trim(), bagian('e'))
         case 'm:nary':
-            return nilaiPengaturan(anakBernama(simpul, 'm:narypr')[0], 'm:chr', '∫')
-                + turun(bagian('sub')) + naik(bagian('sup')) + ' ' + bagian('e')
+            return bawahAtas(nilaiPengaturan(anakBernama(simpul, 'm:narypr')[0], 'm:chr', '∫'), bagian('sub'), bagian('sup')) + ' ' + bagian('e')
         case 'm:func': {
             const isi = bagian('e')
 
             return bagian('fname') + (isi.startsWith('(') ? '' : ' ') + isi
         }
         case 'm:limlow':
-            return bagian('e') + turun(bagian('lim'))
+            return bawahAtas(bagian('e'), bagian('lim'), '')
         case 'm:limupp':
             return bagian('e') + naik(bagian('lim'))
         case 'm:d': {
@@ -293,10 +266,10 @@ function rumusMathMl(simpul, keadaan) {
             return ke(0) + naik(ke(1)) + jeda()
         case 'msub':
         case 'munder':
-            return ke(0) + turun(ke(1)) + jeda()
+            return bawahAtas(ke(0), ke(1), '') + jeda()
         case 'msubsup':
         case 'munderover':
-            return ke(0) + turun(ke(1)) + naik(ke(2)) + jeda()
+            return bawahAtas(ke(0), ke(1), ke(2)) + jeda()
         case 'mover':
             return AKSEN[ke(1)] ? beriTanda(ke(0), AKSEN[ke(1)]) : ke(0) + naik(ke(1)) + jeda()
         case 'mfrac':
@@ -353,20 +326,4 @@ export function tempelTeks(peristiwa) {
     }
 
     return hasil
-}
-
-// Tombol x² dan x₂ yang menyala, seperti tombol yang sama di Word. Huruf yang
-// tidak punya versi kecil tetap ditulis biasa. Ketikan lewat papan ketik HP
-// yang menyusun kata (composition) tidak tertangkap di sini, angka tetap.
-export function ketikKecil(peristiwa, arah) {
-    if (! arah || peristiwa.inputType !== 'insertText' || ! peristiwa.data || ! bisaDitulis(peristiwa.target)) {
-        return
-    }
-
-    const hasil = [...peristiwa.data].map((huruf) => hurufKecil(huruf, arah)).join('')
-
-    if (hasil !== peristiwa.data) {
-        peristiwa.preventDefault()
-        sisipkan(peristiwa.target, hasil)
-    }
 }

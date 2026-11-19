@@ -2426,7 +2426,7 @@ Hal yang gampang rusak:
    tidak memuat blok itu jadi hurufnya diambil dari huruf bawaan HP, dan huruf
    pangkat di luar blok seperti ᵃ belum tentu ada di Android lama. Kalau ada
    huruf tanpa versi kecil, ditulis utuh `x^(q+1)`, tidak dicampur.
-5. **Peta hurufnya kembar di `tempel.js` dan `TeksRumus.php`,** dengan contoh
+5. **Peta hurufnya kembar di `rumus.js` dan `TeksRumus.php`,** dengan contoh
    tes yang sama. Kalau satu diubah, ubah yang lain.
 6. **NFKC hanya per huruf rumus miring** (U+1D400 ke atas dan ℎ), karena ke
    seluruh teks ia juga meratakan ² jadi 2.
@@ -2445,6 +2445,8 @@ Hal yang gampang rusak:
 11. **`tests/js/persiapan.js` memakai `??=` untuk `document`,** supaya tiruan
     kuki tidak menimpa dokumen happy-dom di `tempel.test.js`.
 
+Mode pangkat lewat kurung sejak 19 November 2026, lihat bagian rumus lebih
+lengkap di akhir berkas, jadi catatan composition di bawah sudah tidak berlaku.
 Belum dicoba di HP sungguhan: huruf yang disusun papan ketik HP
 (composition) tidak lewat `insertText`, jadi mode pangkat di HP mungkin hanya
 mengubah angka dan tanda. Simbol papan dan huruf pangkat juga belum dilihat di
@@ -6473,3 +6475,61 @@ ke samping. Draf perangkatnya sudah dibuang. Layar ujian siswa sungguhan belum
 dilihat lewat browser, hanya lewat `PratinjauSiswa` yang memakai komponen dan
 kelas yang sama. Tesnya di `tests/js/rumus.test.js`, `tests/js/tempel.test.js`,
 dan `EksporSoalTest`.
+
+## Perubahan 19 November 2026: rumus lebih lengkap
+
+Sore hari yang sama pemilik produk minta pangkat apa saja (bukan hanya angka
+dan n), logaritma, dan integral. Dipilih dari pertanyaan: pangkat **tetap mode
+ketik seperti Word** (isian seperti Pecahan tidak dipilih), logaritma **²log 8**
+dengan basis di kiri atas (log₂ 8 tidak dipilih), dan tambahan sigma dengan
+batas, limit, akar bergaris atas, dan indeks apa saja. Indeks dibuat mode ketik
+seperti pangkat, bukan isian seperti tulisan pilihannya, supaya tombol x² dan
+x₂ yang bersebelahan bekerja sama. PRD 7.2 dan lampiran template soal sudah
+diperbarui. Soal tetap teks polos, server dan Excel tidak berubah.
+
+Tandanya ditulis di kepala `resources/js/soal/rumus.js`: `x^(a+b)` `x^2` untuk
+pangkat, `U_(n+1)` `x_1` untuk indeks, `^(2)log 8`, `∫_(0)^(2)`, `∑_(i=1)^(n)`,
+`lim_(x→0)`, dan `√(x+1)` `∛(8)` `⁵√(x)`. `potong` mengembalikan token berjenis
+(`pecahan`, `pangkat`, `indeks`, `batas`, `akar`), dan `TeksRumus.vue`
+menggambar tiap jenis. Peta huruf pangkat beserta `naik`, `turun`, dan `batas`
+pindah ke `rumus.js`. Hal yang gampang rusak:
+
+1. **`^` dan `_` hanya dibaca kalau diikuti kurung berpasangan, deretan angka,
+   atau satu huruf.** Akibatnya tulisan biasa seperti `data_siswa` ikut
+   terbaca indeks. Diterima karena jarang ada di teks soal. Akar hanya kalau
+   diikuti kurung, jadi `√8` tetap teks biasa.
+2. **Batas hanya terbentuk kalau pangkat atau indeks menempel langsung
+   sesudah ∫∬∭∮∑∏ atau `lim`.** ∫ batasnya di samping kanan, ∑ ∏ dan lim di
+   atas dan bawah. Urutan DOM lambang, dari, sampai supaya pembaca layar
+   membacanya benar, dan batas atas dinaikkan lewat `order` di CSS.
+3. **Logaritma tidak punya token sendiri.** Pangkat di depan `log` sudah
+   tampil sebagai basis kiri atas.
+4. **`.akar` dan `.batas-samping` `white-space: nowrap`,** kalau tidak lambang
+   ∫ atau √ tertinggal sendirian di ujung baris HP sementara isinya turun.
+   Tombol ∫ dan ∑ memakai spasi tak terpatahkan sesudah lambang untuk alasan
+   yang sama.
+5. **Mode x² dan x₂ menyisipkan `^()` atau `_()` dan menaruh kursor di
+   dalamnya.** Menekan lagi mencari kurung tutup lewat `tutupKurung`: kosong
+   dibuang, yang semua hurufnya punya huruf pangkat diganti Unicode (`^(2)`
+   jadi `²`), lalu kursor keluar. `ketikKecil` dan `hurufKecil` sudah dibuang,
+   jadi ketikan papan ketik HP yang menyusun kata kini ikut masuk pangkat.
+6. **Keadaan mode dipegang `ketikan` di `PapanRumus.vue`, bukan dibaca dari
+   `arah`,** karena nilai v-model baru kembali dari induk sesudah digambar
+   ulang. Ini ketahuan lewat browse: penekanan cepat membuka kurung baru
+   alih alih menutup. `arah` yang jadi null dari luar (simpan, tutup papan)
+   hanya melupakan `ketikan`, kurungnya dibiarkan karena tetap tampil benar.
+7. **Tombol berisian satu daftar `RUMUS`,** berisi label isian, yang wajib,
+   isian yang diisi tulisan terblok (`blok`), dan `susun`. Ref isiannya lewat
+   ref fungsi per urutan, karena larik ref bawaan v-for tidak menjamin urutan
+   dan Enter pindah ke isian berikutnya. √ ∫ ∑ keluar dari deretan simbol biasa.
+8. **Tempel Word dan MathML menulis ∫ ∑ ∏ dan lim dengan batas** lewat
+   `bawahAtas` di `tempel.js`, jadi rumus Word `∫₀²` sekarang `∫_(0)^(2)`.
+9. Potongan halaman siswa `TeksRumus` sekarang sekitar 2,1 KB terkompresi,
+   tetap tanpa `tempel.js`.
+
+Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 dengan paket 20
+database dev: mode x² dan x₂ termasuk pangkat dan indeks berturut turut, blok
+lalu x², tiap tombol berisian, dan pratinjau HP siswa tanpa geser ke samping.
+Draf perangkatnya sudah dibuang. Layar ujian siswa sungguhan dan HP Android
+sungguhan belum dicoba. Tesnya di `tests/js/rumus.test.js` dan
+`tests/js/tempel.test.js`.

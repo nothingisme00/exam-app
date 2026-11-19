@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { hurufKecil, ketikKecil, naik, sisipkan, teksTempelan, tempelTeks, turun } from '../../resources/js/soal/tempel.js'
+import { naik, turun } from '../../resources/js/soal/rumus.js'
+import { sisipkan, teksTempelan, tempelTeks } from '../../resources/js/soal/tempel.js'
 
 // Isi papan klip di folder contoh-tempel diambil sungguhan dari Word dan
 // Excel 16 lewat otomasi, 5 Oktober 2026, lalu bagian <head> dibuang kecuali
@@ -29,12 +30,6 @@ describe('pangkat dan indeks', () => {
         expect(naik('(q+1)')).toBe('^(q+1)')
         expect(turun('i=1')).toBe('_(i=1)')
     })
-
-    it('mengubah satu huruf ketikan dan membiarkan yang tidak punya versi kecil', () => {
-        expect(hurufKecil('2', 'naik')).toBe('²')
-        expect(hurufKecil('2', 'turun')).toBe('₂')
-        expect(hurufKecil('q', 'naik')).toBe('q')
-    })
 })
 
 describe('tempel dari Word', () => {
@@ -45,7 +40,7 @@ describe('tempel dari Word', () => {
             'Tentukan akar dari x²-5x+6=0 dengan cara memfaktorkan.',
             'Hasil dari [[x+1/x-2]] untuk x = 3 adalah',
             'Nilai √(x+1) dan ∛8 adalah',
-            'Hitung ∫₀² x²dx dan ∑_(i=1)ⁿ i',
+            'Hitung ∫_(0)^(2) x²dx dan ∑_(i=1)^(n) i',
             'Akar akarnya x₁+x₂=-[[b/a]] dan sudut sin θ=[[1/2]]',
             'Ion SO₄²⁻ dan Fe³⁺',
             'Matriks A=[1, 2; 3, 4]',
@@ -102,7 +97,7 @@ describe('tempel dari Excel dan situs', () => {
             + '<mjx-assistive-mml display="inline"><math><msqrt><mi>x</mi><mo>+</mo><mn>1</mn></msqrt>'
             + '<mo>=</mo><msubsup><mo>∑</mo><mi>k</mi><mi>n</mi></msubsup><mi>k</mi></math></mjx-assistive-mml></mjx-container>'
 
-        expect(teksTempelan(html, '').teks).toBe('√(x+1)=∑ₖⁿ k')
+        expect(teksTempelan(html, '').teks).toBe('√(x+1)=∑_(k)^(n) k')
     })
 })
 
@@ -127,6 +122,12 @@ describe('pecahan', () => {
 
     it('menulis pecahan di dalam pangkat tetap sebaris', () => {
         expect(teksTempelan(mathml('<msup><mi>x</mi><mfrac><mn>1</mn><mn>2</mn></mfrac></msup>'), '').teks).toBe('x^(1/2)')
+    })
+
+    it('menulis limit dan integral MathML dengan batas', () => {
+        expect(teksTempelan(mathml('<munder><mo>lim</mo><mrow><mi>x</mi><mo>→</mo><mn>0</mn></mrow></munder><mi>f</mi>'), '').teks)
+            .toBe('lim_(x→0)f')
+        expect(teksTempelan(mathml('<msubsup><mo>∫</mo><mi>a</mi><mi>b</mi></msubsup><mi>x</mi>'), '').teks).toBe('∫_(a)^(b) x')
     })
 
     it('tidak memberi kurung pada pecahan di dalam akar', () => {
@@ -192,15 +193,5 @@ describe('menyisipkan ke kotak', () => {
         expect(soal.value).toBe('Rumus x² dan H₂O')
         expect(ditolak).toBe(true)
         expect(hasil.peringatan).toBeNull()
-    })
-
-    it('mengetik pangkat selama tombolnya menyala', () => {
-        const soal = kotak('textarea', 'x', 1)
-        let ditolak = false
-
-        ketikKecil({ target: soal, inputType: 'insertText', data: '2', preventDefault: () => { ditolak = true } }, 'naik')
-
-        expect(soal.value).toBe('x²')
-        expect(ditolak).toBe(true)
     })
 })

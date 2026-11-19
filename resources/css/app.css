@@ -431,6 +431,70 @@ body {
         border-bottom: 1.5px solid currentColor;
     }
 
+    /* Pangkat, indeks, akar, dan batas integral, sigma, limit sejak 19
+       November 2026. Hanya inline-flex, order, dan garis, tanpa fitur CSS
+       baru, karena Chrome lama di HP siswa. */
+    .pangkat,
+    .indeks {
+        font-size: 0.75em;
+        line-height: 0;
+    }
+
+    .pangkat {
+        vertical-align: 0.55em;
+    }
+
+    .indeks {
+        vertical-align: -0.3em;
+    }
+
+    /* Lambang tidak boleh terpisah dari isi atau batasnya saat baris terlipat. */
+    .akar,
+    .batas-samping {
+        white-space: nowrap;
+    }
+
+    .akar-isi {
+        display: inline-block;
+        margin-left: 0.05em;
+        padding: 0.1em 0.15em 0;
+        border-top: 1.5px solid currentColor;
+    }
+
+    .operator-besar {
+        font-size: 1.4em;
+        line-height: 1;
+        vertical-align: middle;
+    }
+
+    .batas,
+    .batas-tengah {
+        display: inline-flex;
+        flex-direction: column;
+        line-height: 1.15;
+        vertical-align: middle;
+    }
+
+    .batas {
+        justify-content: space-between;
+        min-height: 2.2em;
+        margin-right: 0.2em;
+        font-size: 0.7em;
+    }
+
+    .batas-tengah {
+        align-items: center;
+        margin: 0 0.15em;
+    }
+
+    .batas-kecil {
+        font-size: 0.7em;
+    }
+
+    .batas-atas {
+        order: -1;
+    }
+
     /* Jarak dalam 16 piksel di HP, supaya isian di layar 320 piksel tidak
        terhimpit. Sejak 3 Oktober 2026 layar staf dirancang untuk HP sama
        pentingnya dengan laptop.

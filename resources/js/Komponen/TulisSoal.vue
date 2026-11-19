@@ -5,7 +5,7 @@ import { kecilkanGambar } from '../gambar.js'
 import { bacaDraf, dariDataUrl, keDataUrl, simpanDraf } from '../soal/draf.js'
 import { gantiJenis, hapusPilihan, kunciTerpilih, lembarDariSoal, lembarKosong, PALING_SEDIKIT, tahanPosisi, tandaiKunci, yangKurang } from '../soal/lembar.js'
 import { datar } from '../soal/rumus.js'
-import { bisaDitulis, ketikKecil, tempelTeks } from '../soal/tempel.js'
+import { bisaDitulis, tempelTeks } from '../soal/tempel.js'
 import { layarSm } from '../layar.js'
 import { tanya } from '../tanya.js'
 import PapanRumus from './PapanRumus.vue'
@@ -382,7 +382,6 @@ function simpan() {
             @keydown.meta.enter.prevent="simpan"
             @paste="tempel"
             @focusin="catatKotak"
-            @beforeinput="ketikKecil($event, arahKetik)"
         >
             <div
                 v-if="dikembalikan && ! sunting"
