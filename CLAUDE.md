@@ -3796,7 +3796,7 @@ migrasi.
 Kartunya di `resources/views/kartu.blade.php`: kop berlogo, judul KARTU
 PESERTA UJIAN, nama sekolah, dan Tahun Pelajaran dari `kelas.tahunAjaran`,
 lalu Nama, Kelas, NISN, Username, dan Kata sandi berderet dengan titik dua.
-**Sejak 18 November 2026 berbingkai ganda, enam kartu per lembar, dan
+**Sejak 18 November 2026 berbingkai ganda, delapan kartu per lembar, dan
 bertanda tangan kepala sekolah,** lihat bagian di akhir berkas. Butir 1 dan 2
 di bawah sudah tidak berlaku.
 
@@ -6185,7 +6185,7 @@ logo kiri dan kanan, tanda tangan kepala sekolah, dan pesan kiri bawah yang
 ditebalkan supaya terbaca. Dipilih dari pertanyaan: baris Ruang dan Sesi di
 contoh **dibuang** (kartu dicetak per kelas, ruang dan sesi berbeda tiap mapel),
 logo kanan dari **isian baru Logo kedua** (Tut Wuri tetap di kode dan kanan
-kosong tidak dipilih), dan **enam kartu per lembar** dengan tanda tangan
+kosong tidak dipilih), dan **enam kartu per lembar** dengan tanda tangan, delapan sejak 19 November 2026 lewat huruf yang lebih kecil
 (delapan tanpa tanda tangan tidak dipilih). Tidak ada migrasi.
 
 Kalimat bawaan `catatan_kartu` diganti jadi "Bawa kartu ini setiap hari ujian.
@@ -6216,15 +6216,18 @@ Hal yang gampang rusak:
    diisi tangan, dan bilah atas yang tidak tercetak menyebutnya.
 6. **Kaki didorong ke dasar kartu** lewat flex kolom dan `margin-top: auto`,
    supaya kartu bernama pendek sejajar dengan sebelahnya. Kolom tanda tangan
-   dipatok 40 mm, karena dengan `auto` nama kepala sekolah yang panjang
+   dipatok 36 mm, karena dengan `auto` nama kepala sekolah yang panjang
    menjepit pesan sampai kartunya setinggi 187 mm.
-7. **Enam kartu per lembar ditakar lewat PDF Chrome tanpa layar** dengan
-   `@page` 8 mm dan jarak 4 mm: judul PENILAIAN AKHIR SEMESTER, nama siswa,
-   nama sekolah, dan nama kepala sekolah bergelar sama sama dua baris, dua
-   logo, dan pesan 150 huruf, kartunya 89,4 mm dari ruang sekitar 91 mm per
-   baris. Dua belas kartu jadi dua halaman, dengan maupun tanpa logo dan
-   kepala sekolah. Sisanya tinggal 1,6 mm, jadi kalau huruf atau baris
-   ditambah, takar ulang.
+7. **Delapan kartu per lembar sejak 19 November 2026,** atas permintaan
+   pemilik produk supaya kartu lebih rapat dan hurufnya lebih kecil (tetap
+   enam ditawarkan dan tidak dipilih). Ditakar lewat PDF Chrome tanpa layar
+   dengan `@page` 8 mm dan jarak 3 mm: judul PENILAIAN AKHIR SEMESTER, nama
+   siswa, nama sekolah, dan nama kepala sekolah bergelar sama sama dua baris,
+   dua logo, tanda tangan, dan pesan 150 huruf, kartunya 65,9 mm dari ruang
+   68 mm per baris. Enam belas kartu jadi dua halaman, dengan maupun tanpa
+   logo dan kepala sekolah. Hurufnya data 11,5 piksel, nama 12, username dan
+   kata sandi 12,5, kop 10 sampai 11, pesan dan tanda tangan 9. Sisanya
+   tinggal 2 mm, jadi kalau huruf atau baris ditambah, takar ulang.
 
 **Judul kartu menyebut ujiannya,** "KARTU PESERTA" lalu nama lengkap ujian di
 baris kedua, permintaan pemilik produk di hari yang sama. Dipilih dari
@@ -6241,9 +6244,9 @@ aplikasi tidak dipilih). Hal yang gampang rusak:
 3. **Nama lengkap dari `TampilanSekolah::namaLengkap`,** kunci
    `nama_lengkap_uts` dan `nama_lengkap_uas`, bawaannya Ujian Tengah Semester
    dan Ujian Akhir Semester, paling banyak 40 huruf. Ditulis kapital lewat CSS.
-4. **Judul 14 piksel dan logo 12 mm,** supaya PENILAIAN AKHIR SEMESTER muat
-   sebaris di antara dua logo. Di 15 piksel dengan logo 13 mm ia terlipat
-   tiga baris dan dua belas kartu tumpah ke halaman ketiga.
+4. **Judul 11 piksel dan logo 10 mm** sejak 19 November 2026, supaya
+   PENILAIAN AKHIR SEMESTER muat sebaris di antara dua logo. Kalau terlipat
+   tiga baris, enam belas kartu tumpah ke halaman ketiga.
 5. `KartuController::tampilkan` menerima `Request`, supaya kartu simulasi ikut
    membaca `?ujian` dan alamat tombolnya.
 
@@ -6288,8 +6291,9 @@ dan `bersihkan`. Hal yang gampang rusak:
    paling lebar 400 piksel, supaya letak di tengah ruang tanda tangan tepat.
 5. **Letaknya tidak menambah tinggi kartu.** `<img>` absolute di dalam
    `.ruang`, tengah mendatar. Kartu: puncaknya pas di bawah tulisan Kepala
-   Sekolah (`max-height` 9,5 mm, `bottom` -1,5 mm). Versi 13 mm menutupi
-   tulisan itu. Rapor: `max-height` 18,5 mm di ruang 16 mm. Pratinjau di
+   Sekolah (`max-height` 6,2 mm, `bottom` -1,2 mm, ruang 5 mm sejak kartu
+   jadi delapan per lembar). Puncaknya = tinggi ruang ditambah `bottom`,
+   lebih dari itu menutupi tulisan Kepala Sekolah. Rapor: `max-height` 18,5 mm di ruang 16 mm. Pratinjau di
    `AturTampilanSekolah.vue` meniru kartu di atas latar kotak kotak, dengan
    tanggal dari prop `hariIni` yang ditulis server.
 6. **`TampilanController::update` membawa `ttd_kepala`** bersama kedua logo,

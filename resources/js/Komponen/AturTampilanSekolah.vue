@@ -220,7 +220,7 @@ async function hapusTandaTangan() {
                             <p>{{ isian.kota ? isian.kota + ', ' : '' }}{{ hariIni }}</p>
                             <p>Kepala Sekolah,</p>
                             <div class="relative h-8">
-                                <img v-if="ttdKepala" :src="ttdKepala" alt="" class="absolute -bottom-1.5 left-1/2 max-h-9.5 max-w-36 -translate-x-1/2 object-contain">
+                                <img v-if="ttdKepala" :src="ttdKepala" alt="" class="absolute -bottom-2 left-1/2 max-h-10 max-w-48 -translate-x-1/2 object-contain">
                             </div>
                             <p class="font-bold underline">{{ isian.kepala_sekolah || '(.................................)' }}</p>
                             <p v-if="isian.nip_kepala_sekolah">{{ isian.sebutan_nomor_kepala }} {{ isian.nip_kepala_sekolah }}</p>

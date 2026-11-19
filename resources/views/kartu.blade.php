@@ -50,7 +50,7 @@
         .pilihan .tombol { margin-top: 0; }
         .pilihan .lain { background: #fff; color: #1d4ed8; box-shadow: inset 0 0 0 2px #1d4ed8; }
 
-        /* Enam kartu per lembar A4, dua kolom tiga baris. */
+        /* Delapan kartu per lembar A4, dua kolom empat baris. */
         .lembar {
             max-width: 800px;
             margin: 0 auto;
@@ -69,52 +69,53 @@
             flex-direction: column;
             border: 4px double #0f172a;
             background: #fff;
-            padding: 2.5mm 3mm;
+            padding: 1.5mm 2.5mm;
         }
 
         /* Logo kedua (Tut Wuri) di kiri, logo sekolah di kanan. Sisi yang logonya
            kosong tetap diberi kotak selebar logo supaya judul di tengah. */
-        .kop { display: flex; align-items: center; gap: 2mm; padding-bottom: 1.5mm; border-bottom: 2px solid #0f172a; }
-        .kop img, .kop .pengimbang { flex: none; width: 12mm; height: 12mm; object-fit: contain; }
+        .kop { display: flex; align-items: center; gap: 1.5mm; padding-bottom: .8mm; border-bottom: 2px solid #0f172a; }
+        .kop img, .kop .pengimbang { flex: none; width: 10mm; height: 10mm; object-fit: contain; }
         .kop .teks { flex: 1; text-align: center; }
         /* Dua baris, karena KARTU PESERTA UJIAN AKHIR SEMESTER tidak muat
            sebaris di antara dua logo. */
-        .kop .judul { font-size: 14px; font-weight: 700; line-height: 1.15; text-transform: uppercase; }
-        .kop .sekolah { font-size: 12.5px; font-weight: 700; text-transform: uppercase; }
-        .kop .tahun { font-size: 12px; }
+        .kop .judul { font-size: 11px; font-weight: 700; line-height: 1.1; text-transform: uppercase; }
+        .kop .sekolah { font-size: 10px; line-height: 1.15; font-weight: 700; text-transform: uppercase; }
+        .kop .tahun { font-size: 10px; }
 
-        .data { width: 100%; margin: 1mm 0; border-collapse: collapse; font-size: 15px; }
-        .data td { padding: .2mm 0; vertical-align: baseline; }
-        .data .label { width: 23mm; white-space: nowrap; }
+        .data { width: 100%; margin: .8mm 0; border-collapse: collapse; font-size: 11.5px; line-height: 1.15; }
+        .data td { padding: 0; vertical-align: baseline; }
+        .data .label { width: 20mm; white-space: nowrap; }
         .data .titik { width: 3mm; }
-        .data .nama { font-size: 16px; font-weight: 700; }
-        .data .rahasia { font-family: ui-monospace, monospace; font-size: 18px; font-weight: 700; letter-spacing: .06em; }
+        .data .nama { font-size: 12px; font-weight: 700; }
+        .data .rahasia { font-family: ui-monospace, monospace; font-size: 12.5px; font-weight: 700; letter-spacing: .06em; }
 
         /* Pesan sekolah di kiri ditebalkan supaya terbaca, tanda tangan
            kepala sekolah di kanan. */
         .kaki {
             display: grid;
-            grid-template-columns: 1fr 40mm;
+            grid-template-columns: 1fr 36mm;
             gap: 3mm;
             align-items: end;
             margin-top: auto;
             border-top: 1px dashed #64748b;
-            padding-top: 1.5mm;
-            font-size: 11.5px;
+            padding-top: 1mm;
+            font-size: 9px;
+            line-height: 1.2;
         }
-        .kaki .catatan { font-weight: 700; line-height: 1.35; }
+        .kaki .catatan { font-weight: 700; }
         .ttd { text-align: center; }
         /* Tanda tangan digital duduk di tengah ruang dan menumpang sedikit ke
            nama di bawahnya seperti tanda tangan basah, tanpa menambah tinggi
            kartu. Latarnya sudah transparan dari TandaTangan::bersihkan. */
-        .ttd .ruang { position: relative; height: 8mm; }
+        .ttd .ruang { position: relative; height: 5mm; }
         .ttd .ruang img {
             position: absolute;
             left: 50%;
-            bottom: -1.5mm;
+            bottom: -1.2mm;
             transform: translateX(-50%);
-            max-width: 36mm;
-            max-height: 9.5mm;
+            max-width: 30mm;
+            max-height: 6.2mm;
             object-fit: contain;
         }
         .ttd .nama-kepala { font-weight: 700; text-decoration: underline; }
@@ -126,14 +127,14 @@
         @media print {
             body { background: #fff; padding: 0; }
             .atas { display: none; }
-            .lembar { max-width: none; gap: 4mm; }
+            .lembar { max-width: none; gap: 3mm; }
         }
 
         /* Ditakar lewat PDF Chrome: kartu terpanjang (judul PENILAIAN AKHIR
            SEMESTER, nama siswa, nama sekolah, dan nama kepala sekolah sama
-           sama dua baris, dua logo) 89,4 mm dari ruang sekitar 91 mm per
-           baris. Kalau huruf atau baris ditambah, takar ulang supaya tetap
-           enam kartu per lembar. */
+           sama dua baris, dua logo, tanda tangan) 65,9 mm dari ruang 68 mm
+           per baris. Kalau huruf atau baris ditambah, takar ulang supaya
+           tetap delapan kartu per lembar. */
         @page { size: A4 portrait; margin: 8mm; }
     </style>
 </head>
