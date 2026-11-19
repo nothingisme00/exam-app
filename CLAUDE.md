@@ -6634,20 +6634,45 @@ Hal yang gampang rusak:
    `TabelPaket`, dan Draf sengaja abu. Legenda selalu bertulisan dan berangka,
    jadi warna bukan satu satunya penanda.
 5. **Kartu batang "soal terkumpul" lama di beranda sudah dibuang,** angkanya
-   pindah ke tengah donat dan satu baris di bawahnya. Jangan dikembalikan,
-   nanti ditulis dua kali. Setoran soal tetap memakai batangnya.
+   pindah ke angka utama kartu Ringkasan. Jangan dikembalikan, nanti ditulis
+   dua kali. Setoran soal tetap memakai batangnya.
 6. **Batang jenjang dan jenis ujian hanya tampil kalau lebih dari satu,**
-   kalau tidak angkanya sama dengan tengah donat.
-7. **Dua kolom mulai `xl`,** `minmax(0,3fr)_minmax(0,2fr)`. Baris Alur kerja
-   `grow` supaya setinggi kartu Ringkasan. Di bawah 1280 piksel kartu turun ke
-   bawah Alur kerja.
-8. **Saringan hanya di layar,** tombol "Terkunci · 2 ✕" di samping judul Semua
-   paket melepasnya. Tidak diingat dan tidak masuk alamat.
-9. `BerandaOperator::paket` sekarang juga mengirim `jenjang`, yang sejak dulu
-   dibaca kartu HP `TabelPaket` tetapi tidak pernah dikirim beranda.
+   kalau tidak angkanya sama dengan angka utama.
+7. **Kartu Ringkasan sorotan utama, selebar halaman di paling atas,** di atas
+   Alur kerja, permintaan pemilik produk di sore yang sama. Menggantikan dua
+   kolom berdampingan yang dibuat siangnya. Isinya angka utama persen besar,
+   donat tebal berujung bulat (tengahnya jumlah paket), batang, dan kotak
+   kertas `merek-50`. Tiga kolom mulai `xl`, dua mulai `md`, satu di HP,
+   lewat computed `susunan` yang membuang kolom kosong.
+8. **Klik grafik menyaring tanpa menggulir.** Dulu langsung menggulir ke
+   tabel, dan dengan kartu di paling atas operator kehilangan grafiknya.
+   Baris pilihan di dasar kartu menulis "Terkunci · 2 paket" dengan tombol
+   Lihat 2 paket yang menggulir (emit `lihat`) dan Lepas. Baris ini juga
+   pengganti keterangan melayang di HP. Tombol "Terkunci · 2 ✕" di judul
+   Semua paket tetap. Saringan tidak diingat dan tidak masuk alamat.
+9. **Keterangan melayang hanya untuk tetikus dan papan ketik.** Fokus sesudah
+   sentuhan dilewati lewat `lewatSentuhan`, karena Chrome di HP ikut
+   memfokus tombol yang diketuk. Boleh berbayangan karena melayang di atas
+   halaman, seperti lima benda di aturan bayangan.
+10. **Persen selalu `persenBulat` di `beranda.js`, dibulatkan ke bawah.**
+    Dengan `Math.round` 1109 dari 1110 tertulis 100%.
+11. **Letak potongan donat dari `potonganDonat`.** Tiap potongan dikurangi
+    celah dan dua ujung bulat. Porsi yang terlalu kecil jadi titik, dulu
+    akhirnya jatuh sebelum awalnya dan busurnya tergambar terbalik. Titik
+    digambar `l 0.01 0`, karena jalur sepanjang nol tidak digambar browser.
+12. **Yang memudar hanya teman sekelompok pilihan,** jadi memilih status tidak
+    memudarkan batang jenis ujian. Legenda hanya mati kalau jumlahnya nol dan
+    tidak sedang dipilih.
+13. **Gerak saat muncul sekali saja** lewat `muncul` di `onMounted`, 600 ms
+    `ease-laci`, dan `motion-reduce:transition-none` di tiap elemen bergerak.
+14. `BerandaOperator::paket` sekarang juga mengirim `jenjang`, yang sejak dulu
+    dibaca kartu HP `TabelPaket` tetapi tidak pernah dikirim beranda.
 
 Diperiksa lewat browse di porta 8020 sebagai operator sekolah 3 di 360, 1366,
-dan 1920 piksel: tinggi kedua kolom sama, klik potongan Terkunci menyaring
-tabel jadi dua paket, tanpa geser ke samping di HP, dan `.wadah-tabel` 0.
+dan 1920 piksel: keterangan melayang saat diarahkan, klik potongan Terkunci
+menyaring tabel jadi dua paket tanpa menggulir, Lihat 2 paket menggulir,
+ketukan di HP tanpa keterangan melayang, tanpa geser ke samping di HP, dan
+`.wadah-tabel` 0. Data dev hanya satu jenjang, jadi batang jenjang belum
+terlihat, dan porsi donat kecil hanya lewat tes.
 Tesnya di `tests/js/beranda.test.js`, `tests/js/setoran.test.js`,
 `SasaranMapelTest`, `PapanSetoranTest`, dan `BerandaOperatorTest`.

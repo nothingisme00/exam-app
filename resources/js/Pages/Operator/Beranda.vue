@@ -1,6 +1,6 @@
 <script setup>
 import { Link } from '@inertiajs/vue3'
-import { computed, nextTick, ref } from 'vue'
+import { computed, ref } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import RingkasanBeranda from '../../Komponen/RingkasanBeranda.vue'
@@ -33,8 +33,9 @@ const langkahSekarang = computed(() => {
     return belum >= 0 ? belum : props.alur.findIndex((satu) => satu.selesai === null)
 })
 
-// Pilihan dari grafik ringkasan, { jenis, kunci }. Sesudah memilih halaman
-// digulir ke tabel, supaya terlihat apa yang berubah.
+// Pilihan dari grafik ringkasan, { jenis, kunci }. Memilih tidak menggulir
+// sendiri, karena grafiknya di paling atas. Tombol Lihat di baris pilihan
+// kartu yang menggulir ke tabel.
 const pilihan = ref(null)
 const semuaPaket = ref(null)
 const paketTampil = computed(() => saringPaket(props.paket, pilihan.value))
@@ -57,13 +58,8 @@ const namaPilihan = computed(() => {
     return props.paket.find((p) => p.tingkat_angka === satu.kunci)?.jenjang ?? 'Tanpa jenjang'
 })
 
-async function pilih(baru) {
-    pilihan.value = baru
-
-    if (baru) {
-        await nextTick()
-        semuaPaket.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
+function lihatPaket() {
+    semuaPaket.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 const keteranganTenggat = computed(() => {
@@ -92,62 +88,64 @@ const keteranganTenggat = computed(() => {
         </template>
 
         <div class="bagian">
-            <!-- Alur kerja dan grafik ringkasan berdampingan mulai 1280
-                 piksel, permintaan pemilik produk 19 November 2026. Di bawah
-                 itu grafik turun ke bawah Alur kerja. -->
-            <div class="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-                <!-- Alur kerja paling atas, permintaan pemilik produk 12 November
-                     2026. Pita kuning data induk dilebur ke langkah pertama. -->
-                <section class="flex flex-col">
-                    <h2 class="judul-kelompok">Alur kerja</h2>
+            <!-- Grafik ringkasan jadi sorotan utama, selebar halaman di paling
+                 atas, permintaan pemilik produk 19 November 2026. Kartu batang
+                 "soal terkumpul" yang dulu di sini dilebur ke dalamnya. -->
+            <section v-if="paket.length">
+                <h2 class="judul-kelompok">Ringkasan</h2>
+                <RingkasanBeranda
+                    class="mt-3"
+                    :paket="paket"
+                    :ringkasan="ringkasan"
+                    :pilihan="pilihan"
+                    @pilih="pilihan = $event"
+                    @lihat="lihatPaket"
+                />
+            </section>
 
-                    <!-- Baris ikut memanjang supaya Alur kerja setinggi kartu Ringkasan
-                         di sebelahnya. -->
-                    <ol class="daftar mt-3 flex grow flex-col">
-                        <li v-for="(langkah, urut) in alur" :key="langkah.judul" class="flex grow items-center gap-3 px-4 py-3">
-                            <span
-                                class="flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
-                                :class="langkah.selesai
-                                    ? 'bg-emerald-100 text-emerald-700'
-                                    : urut === langkahSekarang ? 'bg-merek-700 text-white' : 'bg-slate-100 text-slate-600'"
+            <!-- Alur kerja, permintaan pemilik produk 12 November 2026, di bawah
+                 grafik ringkasan sejak 19 November. Pita kuning data induk
+                 dilebur ke langkah pertama. -->
+            <section>
+                <h2 class="judul-kelompok">Alur kerja</h2>
+
+                <ol class="daftar mt-3">
+                    <li v-for="(langkah, urut) in alur" :key="langkah.judul" class="flex items-center gap-3 px-4 py-3">
+                        <span
+                            class="flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
+                            :class="langkah.selesai
+                                ? 'bg-emerald-100 text-emerald-700'
+                                : urut === langkahSekarang ? 'bg-merek-700 text-white' : 'bg-slate-100 text-slate-600'"
+                        >
+                            <Ikon v-if="langkah.selesai" nama="centang" kelas="h-4 w-4" />
+                            <template v-else>{{ urut + 1 }}</template>
+                            <span v-if="langkah.selesai" class="sr-only">Selesai</span>
+                        </span>
+
+                        <div class="min-w-0 grow">
+                            <p class="text-base">
+                                <span class="font-semibold">{{ langkah.judul }}</span>
+                                <span class="text-slate-600 max-sm:block"><span class="max-sm:hidden"> · </span>{{ langkah.kalimat }}</span>
+                            </p>
+                            <p
+                                v-if="langkah.keterangan"
+                                class="text-sm"
+                                :class="urut === langkahSekarang ? 'text-amber-800' : 'text-slate-500'"
                             >
-                                <Ikon v-if="langkah.selesai" nama="centang" kelas="h-4 w-4" />
-                                <template v-else>{{ urut + 1 }}</template>
-                                <span v-if="langkah.selesai" class="sr-only">Selesai</span>
-                            </span>
+                                {{ langkah.keterangan }}
+                            </p>
+                        </div>
 
-                            <div class="min-w-0 grow">
-                                <p class="text-base">
-                                    <span class="font-semibold">{{ langkah.judul }}</span>
-                                    <span class="text-slate-600 max-sm:block"><span class="max-sm:hidden"> · </span>{{ langkah.kalimat }}</span>
-                                </p>
-                                <p
-                                    v-if="langkah.keterangan"
-                                    class="text-sm"
-                                    :class="urut === langkahSekarang ? 'text-amber-800' : 'text-slate-500'"
-                                >
-                                    {{ langkah.keterangan }}
-                                </p>
-                            </div>
-
-                            <Link
-                                :href="langkah.alamat"
-                                class="tombol tombol-kecil shrink-0"
-                                :class="urut === langkahSekarang ? 'tombol-utama' : 'tombol-sekunder'"
-                            >
-                                Buka
-                            </Link>
-                        </li>
-                    </ol>
-                </section>
-
-                <!-- Kartu batang "soal terkumpul" yang dulu di bawah Alur kerja
-                     dilebur ke sini, supaya angkanya tidak ditulis dua kali. -->
-                <section v-if="paket.length" class="flex flex-col">
-                    <h2 class="judul-kelompok">Ringkasan</h2>
-                    <RingkasanBeranda class="mt-3 grow" :paket="paket" :ringkasan="ringkasan" :pilihan="pilihan" @pilih="pilih" />
-                </section>
-            </div>
+                        <Link
+                            :href="langkah.alamat"
+                            class="tombol tombol-kecil shrink-0"
+                            :class="urut === langkahSekarang ? 'tombol-utama' : 'tombol-sekunder'"
+                        >
+                            Buka
+                        </Link>
+                    </li>
+                </ol>
+            </section>
 
             <p
                 v-if="langganan.sisa_hari !== null && langganan.sisa_hari <= langganan.ambang_hari"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { busur, perJenis, perJenjang, perStatus, saringPaket } from '../../resources/js/beranda.js'
+import { busur, perJenis, perJenjang, persenBulat, perStatus, potonganDonat, saringPaket } from '../../resources/js/beranda.js'
 
 // Grafik ringkasan beranda operator, 19 November 2026. Tiap grafik menyaring
 // tabel Semua paket, jadi penyaring dan hitungannya wajib sama.
@@ -40,7 +40,48 @@ describe('grafik ringkasan beranda operator', () => {
         expect(saringPaket(PAKET, { jenis: 'ujian', kunci: 'UAS' }).map((p) => p.id)).toEqual([2, 3, 4])
     })
 
+    it('paket tanpa jenjang bisa dipilih sendiri', () => {
+        expect(saringPaket(PAKET, { jenis: 'jenjang', kunci: null }).map((p) => p.id)).toEqual([4])
+    })
+
+    // Math.round dulu menulis 100% untuk soal yang belum lengkap.
+    it('persen dibulatkan ke bawah', () => {
+        expect(persenBulat(1109, 1110)).toBe(99)
+        expect(persenBulat(1110, 1110)).toBe(100)
+        expect(persenBulat(0, 0)).toBeNull()
+    })
+
     it('busur setengah lingkaran dari atas ke bawah', () => {
         expect(busur(50, 50, 40, 0, Math.PI)).toBe('M 50.00 10.00 A 40 40 0 0 1 50.00 90.00')
+    })
+})
+
+// Dulu potongan yang porsinya di bawah celah tergambar terbalik.
+describe('potongan donat', () => {
+    const status = (jumlah) => jumlah.map((n, i) => ({ kunci: 's' + i, jumlah: n }))
+
+    it('porsi kecil jadi titik, tidak pernah busur terbalik', () => {
+        const potongan = potonganDonat(status([199, 1]), { celah: 0.06, ujung: 0.14 })
+
+        expect(potongan[1].titik).toBe(true)
+        for (const satu of potongan) {
+            expect(satu.akhir).toBeGreaterThanOrEqual(satu.mulai)
+        }
+    })
+
+    it('porsi cukup besar jadi busur dengan celah dan ujung', () => {
+        const [a, b] = potonganDonat(status([1, 1]), { celah: 0.06, ujung: 0.14 })
+
+        expect(a.mulai).toBeCloseTo(0.17)
+        expect(a.akhir).toBeCloseTo(Math.PI - 0.17)
+        expect(b.tengah).toBeCloseTo(Math.PI * 1.5)
+        expect(a.porsi + b.porsi).toBe(1)
+    })
+
+    it('satu status saja lingkaran penuh, status kosong dilewati', () => {
+        const potongan = potonganDonat(status([0, 5, 0]))
+
+        expect(potongan).toHaveLength(1)
+        expect(potongan[0].penuh).toBe(true)
     })
 })

@@ -66,6 +66,39 @@ export function saringPaket(paket, pilihan) {
     })[pilihan.jenis] === pilihan.kunci)
 }
 
+// Dibulatkan ke bawah, supaya 100% hanya kalau benar benar lengkap. Dengan
+// Math.round, 1109 dari 1110 soal tertulis 100%.
+export function persenBulat(terkumpul, target) {
+    return target > 0 ? Math.floor((terkumpul / target) * 100) : null
+}
+
+// Letak potongan donat. Tiap potongan dikurangi celah dan dua ujung bulat
+// (ujung = setengah tebal cincin dibagi jari jari, dalam radian). Porsi yang
+// terlalu kecil untuk itu jadi satu titik di tengah porsinya, kalau tidak
+// akhirnya jatuh sebelum awalnya dan busurnya tergambar terbalik.
+export function potonganDonat(status, { celah = 0.06, ujung = 0 } = {}) {
+    const ada = status.filter((satu) => satu.jumlah > 0)
+    const total = ada.reduce((jumlah, satu) => jumlah + satu.jumlah, 0)
+    let sudut = 0
+
+    return ada.map((satu) => {
+        const lebar = (satu.jumlah / total) * Math.PI * 2
+        const awal = sudut
+        sudut += lebar
+        const tengah = awal + lebar / 2
+
+        if (ada.length === 1) {
+            return { ...satu, porsi: 1, tengah, penuh: true }
+        }
+
+        if (lebar <= celah + ujung * 2) {
+            return { ...satu, porsi: satu.jumlah / total, tengah, titik: true, mulai: tengah, akhir: tengah }
+        }
+
+        return { ...satu, porsi: satu.jumlah / total, tengah, mulai: awal + celah / 2 + ujung, akhir: awal + lebar - celah / 2 - ujung }
+    })
+}
+
 // Potongan donat sebagai busur SVG. Sudut dimulai dari atas, searah jarum jam.
 export function busur(cx, cy, r, mulai, akhir) {
     const titik = (sudut) => [cx + r * Math.sin(sudut), cy - r * Math.cos(sudut)]

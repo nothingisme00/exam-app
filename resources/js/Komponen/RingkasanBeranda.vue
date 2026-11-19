@@ -1,12 +1,15 @@
 <script setup>
-import { computed } from 'vue'
-import { busur, perJenis, perJenjang, perStatus } from '../beranda.js'
+import { computed, onMounted, ref } from 'vue'
+import Ikon from './Ikon.vue'
+import { busur, perJenis, perJenjang, persenBulat, perStatus, potonganDonat, saringPaket } from '../beranda.js'
 import { sebutUjian } from '../sebutan.js'
 import { lembarKertas } from '../setoran.js'
 
-// Kartu grafik di samping Alur kerja, permintaan pemilik produk 19 November
-// 2026. Tiap potongan, baris legenda, dan batang bisa diklik, lalu beranda
-// menyaring tabel Semua paket. Klik lagi pilihan yang sama melepasnya.
+// Sorotan utama beranda operator, permintaan pemilik produk 19 November 2026.
+// Tiap potongan, baris legenda, dan batang bisa diklik untuk menyaring tabel
+// Semua paket. Klik tidak menggulir sendiri, karena kartu ini di paling atas
+// dan operator akan kehilangan grafiknya. Baris pilihan di dasar kartu yang
+// membawa ke tabel, dan baris itu juga pengganti keterangan melayang di HP.
 // SVG ditulis langsung tanpa pustaka grafik, supaya halaman tetap ringan.
 const props = defineProps({
     paket: { type: Array, required: true },
@@ -14,142 +17,297 @@ const props = defineProps({
     pilihan: { type: Object, default: null },
 })
 
-const emit = defineEmits(['pilih'])
+const emit = defineEmits(['pilih', 'lihat'])
+
+const R = 64
+const TEBAL = 18
+const TEBAL_SOROT = 22
 
 const status = computed(() => perStatus(props.paket))
 const jenjang = computed(() => perJenjang(props.paket))
 const jenis = computed(() => perJenis(props.paket, sebutUjian))
 const lembar = computed(() => lembarKertas(props.paket))
+const persen = computed(() => persenBulat(props.ringkasan.terkumpul, props.ringkasan.target))
 
-const persen = computed(() =>
-    props.ringkasan.target > 0 ? Math.round((props.ringkasan.terkumpul / props.ringkasan.target) * 100) : null)
+// Batang hanya kalau lebih dari satu, kalau tidak angkanya sama dengan angka utama.
+const kelompokBatang = computed(() => [
+    { judul: 'Soal per jenjang', jenis: 'jenjang', isi: jenjang.value },
+    { judul: 'Soal per jenis ujian', jenis: 'ujian', isi: jenis.value },
+].filter((kelompok) => kelompok.isi.length > 1))
 
-// Celah antarpotongan supaya warna yang bersebelahan tetap terpisah.
-const CELAH = 0.04
-const potongan = computed(() => {
-    const ada = status.value.filter((satu) => satu.jumlah > 0)
-    const total = ada.reduce((jumlah, satu) => jumlah + satu.jumlah, 0)
-    let sudut = 0
+const potongan = computed(() =>
+    potonganDonat(status.value, { celah: 0.06, ujung: TEBAL / 2 / R }).map((satu) => ({
+        ...satu,
+        // Jalur sepanjang nol tidak digambar browser, jadi titik diberi
+        // panjang sangat kecil supaya ujung bulatnya tetap tampil.
+        jalur: satu.titik
+            ? `M ${titik(satu.tengah).join(' ')} l 0.01 0`
+            : satu.penuh ? null : busur(80, 80, R, satu.mulai, satu.akhir),
+    })))
 
-    return ada.map((satu) => {
-        const lebar = (satu.jumlah / total) * Math.PI * 2
-        const mulai = sudut
-        sudut += lebar
+function titik(sudut) {
+    return [(80 + R * Math.sin(sudut)).toFixed(2), (80 - R * Math.cos(sudut)).toFixed(2)]
+}
 
-        // Satu status saja berarti lingkaran penuh, dan busur tidak bisa
-        // menggambar lingkaran utuh.
-        return { ...satu, penuh: ada.length === 1, jalur: busur(60, 60, 48, mulai + CELAH / 2, mulai + lebar - CELAH / 2) }
-    })
-})
+// Gerak saat muncul, sekali saja. Dimatikan lewat motion-reduce di kelasnya.
+const muncul = ref(false)
+onMounted(() => requestAnimationFrame(() => { muncul.value = true }))
 
 function aktif(jenisPilihan, kunci) {
     return props.pilihan?.jenis === jenisPilihan && props.pilihan.kunci === kunci
 }
 
+const sorot = ref(null)
+
+function disorot(jenisPilihan, kunci) {
+    return aktif(jenisPilihan, kunci) || (sorot.value?.jenis === jenisPilihan && sorot.value.kunci === kunci)
+}
+
+// Yang memudar hanya teman sekelompok pilihan. Memilih status tidak
+// memudarkan batang jenis ujian, karena batang itu tidak ikut tersaring.
 function redup(jenisPilihan, kunci) {
-    return props.pilihan !== null && ! aktif(jenisPilihan, kunci)
+    return props.pilihan?.jenis === jenisPilihan && ! aktif(jenisPilihan, kunci)
 }
 
 function pilih(jenisPilihan, kunci) {
     emit('pilih', aktif(jenisPilihan, kunci) ? null : { jenis: jenisPilihan, kunci })
 }
 
-function lebarBatang(satu) {
-    return satu.target > 0 ? Math.round((satu.terkumpul / satu.target) * 100) : 0
+function isiStatus(satu) {
+    return { judul: satu.nama, isi: satu.jumlah + ' paket · ' + persenBulat(satu.jumlah, props.paket.length) + '%' }
 }
+
+function isiBatang(satu) {
+    return { judul: satu.nama, isi: satu.terkumpul + ' dari ' + satu.target + ' soal · ' + persenBulat(satu.terkumpul, satu.target) + '%' }
+}
+
+// Keterangan melayang untuk tetikus dan papan ketik. Sentuhan dilewati,
+// karena ketukan langsung memilih dan baris pilihan yang menjelaskannya.
+const kartu = ref(null)
+const keterangan = ref(null)
+
+// Chrome di HP ikut memberi fokus ke tombol yang diketuk, jadi fokus sesudah
+// sentuhan juga dilewati. Papan ketik menyalakannya lagi.
+let lewatSentuhan = false
+
+function catatPenunjuk(event) {
+    lewatSentuhan = event.pointerType === 'touch'
+}
+
+function tampilkan(event, jenisPilihan, kunci, isi) {
+    if (event.pointerType === 'touch' || (event.type === 'focus' && lewatSentuhan)) {
+        return
+    }
+
+    const kotak = kartu.value.getBoundingClientRect()
+    const sasaran = event.currentTarget.getBoundingClientRect()
+    const x = sasaran.left + sasaran.width / 2 - kotak.left
+
+    sorot.value = { jenis: jenisPilihan, kunci }
+    keterangan.value = { ...isi, x: Math.min(Math.max(x, 96), kotak.width - 96), y: sasaran.top - kotak.top }
+}
+
+function sembunyikan() {
+    sorot.value = null
+    keterangan.value = null
+}
+
+const infoPilihan = computed(() => {
+    const satu = props.pilihan
+
+    if (! satu) {
+        return null
+    }
+
+    const sumber = { status: status.value, jenjang: jenjang.value, ujian: jenis.value }[satu.jenis]
+    const butir = sumber.find((isi) => isi.kunci === satu.kunci)
+    const jumlah = saringPaket(props.paket, satu).length
+
+    return {
+        nama: butir?.nama ?? '',
+        isi: satu.jenis === 'status' || ! butir ? jumlah + ' paket' : isiBatang(butir).isi + ' · ' + jumlah + ' paket',
+        jumlah,
+    }
+})
+
+function lebarBatang(satu) {
+    return muncul.value ? persenBulat(satu.terkumpul, satu.target) + '%' : '0%'
+}
+
+const susunan = computed(() => {
+    const batang = kelompokBatang.value.length > 0
+    const kertas = lembar.value > 0
+
+    if (batang && kertas) {
+        return 'md:grid-cols-2 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,0.75fr)]'
+    }
+
+    return batang || kertas ? 'lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]' : ''
+})
 </script>
 
 <template>
-    <div class="kartu flex flex-col gap-5">
-        <div class="flex flex-wrap items-center gap-5">
-            <!-- Donat dibaca lewat legenda yang bertulisan dan berangka, jadi
-                 SVG-nya disembunyikan dari pembaca layar. -->
-            <svg viewBox="0 0 120 120" class="size-32 shrink-0" aria-hidden="true">
-                <circle cx="60" cy="60" r="48" fill="none" stroke="#f1f5f9" stroke-width="16" />
-                <template v-for="satu in potongan" :key="satu.kunci">
-                    <circle
-                        v-if="satu.penuh"
-                        cx="60" cy="60" r="48" fill="none" :stroke="satu.warna" stroke-width="16"
-                        class="cursor-pointer transition-opacity"
-                        :opacity="redup('status', satu.kunci) ? 0.3 : 1"
-                        @click="pilih('status', satu.kunci)"
-                    >
-                        <title>{{ satu.nama }}, {{ satu.jumlah }} paket</title>
-                    </circle>
-                    <path
-                        v-else
-                        :d="satu.jalur" fill="none" :stroke="satu.warna" stroke-width="16"
-                        class="cursor-pointer transition-opacity hover:opacity-80"
-                        :opacity="redup('status', satu.kunci) ? 0.3 : 1"
-                        @click="pilih('status', satu.kunci)"
-                    >
-                        <title>{{ satu.nama }}, {{ satu.jumlah }} paket</title>
-                    </path>
-                </template>
-                <text x="60" y="58" text-anchor="middle" class="fill-slate-900 text-[22px] font-semibold tabular-nums">
-                    {{ persen === null ? paket.length : persen + '%' }}
-                </text>
-                <text x="60" y="76" text-anchor="middle" class="fill-slate-500 text-[10px]">
-                    {{ persen === null ? 'paket' : 'soal terkumpul' }}
-                </text>
-            </svg>
+    <div ref="kartu" class="kartu relative" @pointerdown.capture="catatPenunjuk" @keydown.capture="lewatSentuhan = false">
+        <div class="grid gap-x-8 gap-y-6" :class="susunan">
+            <!-- Angka utama, donat status, dan legenda. -->
+            <div>
+                <div class="flex flex-wrap items-center justify-between gap-6">
+                    <div class="min-w-40">
+                        <p class="text-5xl leading-none font-semibold tracking-tight text-merek-800 tabular-nums">
+                            <template v-if="persen !== null">{{ persen }}<span class="text-3xl">%</span></template>
+                            <template v-else>{{ ringkasan.jumlah_paket }}</template>
+                        </p>
+                        <p class="mt-2 text-base font-semibold text-slate-900">
+                            {{ persen !== null ? 'soal terkumpul' : 'paket' }}
+                        </p>
+                        <p v-if="persen !== null" class="text-sm text-slate-600 tabular-nums">
+                            {{ ringkasan.terkumpul }} dari {{ ringkasan.target }} soal · {{ ringkasan.jumlah_paket }} paket
+                        </p>
+                    </div>
 
-            <ul class="min-w-44 grow space-y-0.5">
-                <li v-for="satu in status" :key="satu.kunci">
-                    <button
-                        type="button"
-                        class="flex min-h-9 w-full items-center gap-2.5 rounded-tombol px-2 text-left text-base transition-opacity hover:bg-slate-50 disabled:cursor-default disabled:hover:bg-transparent"
-                        :class="{ 'opacity-40': redup('status', satu.kunci), 'bg-slate-100': aktif('status', satu.kunci) }"
-                        :disabled="satu.jumlah === 0"
-                        :aria-pressed="aktif('status', satu.kunci)"
-                        @click="pilih('status', satu.kunci)"
+                    <!-- Donat dibaca lewat legenda yang bertulisan dan berangka,
+                         jadi SVG-nya disembunyikan dari pembaca layar. -->
+                    <svg
+                        viewBox="0 0 160 160"
+                        class="size-40 shrink-0 transition duration-[600ms] ease-laci motion-reduce:transition-none"
+                        :class="muncul ? 'scale-100 opacity-100' : 'scale-90 opacity-0'"
+                        aria-hidden="true"
                     >
-                        <span class="size-3 shrink-0 rounded-sm" :style="{ backgroundColor: satu.warna }" />
-                        <span class="grow" :class="satu.jumlah === 0 ? 'text-slate-400' : 'text-slate-700'">{{ satu.nama }}</span>
-                        <span class="tabular-nums" :class="satu.jumlah === 0 ? 'text-slate-400' : 'font-semibold text-slate-900'">{{ satu.jumlah }}</span>
-                    </button>
-                </li>
-            </ul>
-        </div>
+                        <circle cx="80" cy="80" :r="R" fill="none" stroke="#f1f5f9" :stroke-width="TEBAL" />
+                        <template v-for="satu in potongan" :key="satu.kunci">
+                            <circle
+                                v-if="satu.penuh"
+                                cx="80" cy="80" :r="R" fill="none"
+                                :stroke="satu.warna"
+                                class="cursor-pointer transition-[stroke-width,opacity] duration-200 motion-reduce:transition-none"
+                                :style="{ strokeWidth: disorot('status', satu.kunci) ? TEBAL_SOROT : TEBAL }"
+                                :opacity="redup('status', satu.kunci) ? 0.25 : 1"
+                                @pointerenter="tampilkan($event, 'status', satu.kunci, isiStatus(satu))"
+                                @pointerleave="sembunyikan"
+                                @click="pilih('status', satu.kunci)"
+                            />
+                            <path
+                                v-else
+                                :d="satu.jalur"
+                                fill="none"
+                                :stroke="satu.warna"
+                                stroke-linecap="round"
+                                class="cursor-pointer transition-[stroke-width,opacity] duration-200 motion-reduce:transition-none"
+                                :style="{ strokeWidth: disorot('status', satu.kunci) ? TEBAL_SOROT : TEBAL }"
+                                :opacity="redup('status', satu.kunci) ? 0.25 : 1"
+                                @pointerenter="tampilkan($event, 'status', satu.kunci, isiStatus(satu))"
+                                @pointerleave="sembunyikan"
+                                @click="pilih('status', satu.kunci)"
+                            />
+                        </template>
+                        <text x="80" y="80" text-anchor="middle" class="fill-slate-900 text-[30px] font-semibold tabular-nums">
+                            {{ paket.length }}
+                        </text>
+                        <text x="80" y="100" text-anchor="middle" class="fill-slate-500 text-[13px]">paket</text>
+                    </svg>
+                </div>
 
-        <p v-if="ringkasan.target" class="text-sm text-slate-600">
-            <span class="font-semibold text-slate-900 tabular-nums">{{ ringkasan.terkumpul }}</span>
-            dari {{ ringkasan.target }} soal terkumpul · {{ ringkasan.jumlah_paket }} paket
-        </p>
-
-        <!-- Batang soal per jenjang dan per jenis ujian, masing masing hanya
-             kalau lebih dari satu, kalau tidak angkanya sama dengan tengah donat. -->
-        <template v-for="kelompok in [
-            { judul: 'Soal per jenjang', jenis: 'jenjang', isi: jenjang.length > 1 ? jenjang : [] },
-            { judul: 'Soal per jenis ujian', jenis: 'ujian', isi: jenis.length > 1 ? jenis : [] },
-        ]" :key="kelompok.jenis">
-            <div v-if="kelompok.isi.length">
-                <h3 class="text-sm font-semibold text-slate-600">{{ kelompok.judul }}</h3>
-                <ul class="mt-1.5 space-y-0.5">
-                    <li v-for="satu in kelompok.isi" :key="String(satu.kunci)">
+                <ul class="mt-5 grid gap-x-4 gap-y-0.5 sm:grid-cols-2">
+                    <li v-for="satu in status" :key="satu.kunci">
                         <button
                             type="button"
-                            class="grid min-h-9 w-full grid-cols-[5.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-tombol px-2 text-left text-sm transition-opacity hover:bg-slate-50"
-                            :class="{ 'opacity-40': redup(kelompok.jenis, satu.kunci), 'bg-slate-100': aktif(kelompok.jenis, satu.kunci) }"
-                            :aria-pressed="aktif(kelompok.jenis, satu.kunci)"
-                            :aria-label="satu.nama + ', ' + satu.terkumpul + ' dari ' + satu.target + ' soal'"
-                            :title="satu.nama + ': ' + satu.terkumpul + ' dari ' + satu.target + ' soal (' + lebarBatang(satu) + '%)'"
-                            @click="pilih(kelompok.jenis, satu.kunci)"
+                            class="flex min-h-10 w-full items-center gap-2.5 rounded-tombol px-2.5 text-left text-base transition-colors hover:bg-slate-50 disabled:cursor-default disabled:hover:bg-transparent"
+                            :class="{ 'opacity-40': redup('status', satu.kunci), 'bg-slate-100 hover:bg-slate-100': aktif('status', satu.kunci) }"
+                            :disabled="satu.jumlah === 0 && ! aktif('status', satu.kunci)"
+                            :aria-pressed="aktif('status', satu.kunci)"
+                            @pointerenter="satu.jumlah && tampilkan($event, 'status', satu.kunci, isiStatus(satu))"
+                            @pointerleave="sembunyikan"
+                            @focus="satu.jumlah && tampilkan($event, 'status', satu.kunci, isiStatus(satu))"
+                            @blur="sembunyikan"
+                            @click="pilih('status', satu.kunci)"
                         >
-                            <span class="truncate text-slate-700">{{ satu.nama }}</span>
-                            <span class="h-2 overflow-hidden rounded-full bg-slate-100">
-                                <span class="block h-full rounded-full bg-merek-700" :style="{ width: lebarBatang(satu) + '%' }" />
-                            </span>
-                            <span class="tabular-nums text-slate-600">{{ satu.terkumpul }}/{{ satu.target }}</span>
+                            <span class="size-3 shrink-0 rounded-full" :style="{ backgroundColor: satu.warna }" />
+                            <span class="grow" :class="satu.jumlah === 0 ? 'text-slate-400' : 'text-slate-700'">{{ satu.nama }}</span>
+                            <span class="tabular-nums" :class="satu.jumlah === 0 ? 'text-slate-400' : 'font-semibold text-slate-900'">{{ satu.jumlah }}</span>
                         </button>
                     </li>
                 </ul>
             </div>
-        </template>
 
-        <!-- Perkiraan kertas kalau dicetak, rumusnya lembarKertas di setoran.js. -->
-        <p v-if="lembar > 0" class="mt-auto border-t border-slate-100 pt-3 text-sm text-slate-500">
-            Setara {{ lembar.toLocaleString('id-ID') }} lembar kertas kalau dicetak
-        </p>
+            <!-- Batang soal per jenjang dan per jenis ujian. -->
+            <div v-if="kelompokBatang.length" class="space-y-5">
+                <div v-for="kelompok in kelompokBatang" :key="kelompok.jenis">
+                    <h3 class="text-sm font-semibold text-slate-600">{{ kelompok.judul }}</h3>
+                    <ul class="mt-2 space-y-1">
+                        <li v-for="satu in kelompok.isi" :key="String(satu.kunci)">
+                            <button
+                                type="button"
+                                class="block w-full rounded-tombol px-2.5 py-2 text-left transition-colors hover:bg-slate-50"
+                                :class="{ 'opacity-40': redup(kelompok.jenis, satu.kunci), 'bg-slate-100 hover:bg-slate-100': aktif(kelompok.jenis, satu.kunci) }"
+                                :aria-pressed="aktif(kelompok.jenis, satu.kunci)"
+                                :aria-label="satu.nama + ', ' + isiBatang(satu).isi"
+                                @pointerenter="tampilkan($event, kelompok.jenis, satu.kunci, isiBatang(satu))"
+                                @pointerleave="sembunyikan"
+                                @focus="tampilkan($event, kelompok.jenis, satu.kunci, isiBatang(satu))"
+                                @blur="sembunyikan"
+                                @click="pilih(kelompok.jenis, satu.kunci)"
+                            >
+                                <span class="flex items-baseline justify-between gap-3 text-sm">
+                                    <span class="truncate font-medium text-slate-800">{{ satu.nama }}</span>
+                                    <span class="shrink-0 tabular-nums text-slate-600">
+                                        {{ satu.terkumpul }}/{{ satu.target }}
+                                        <span class="font-semibold text-slate-900">· {{ persenBulat(satu.terkumpul, satu.target) }}%</span>
+                                    </span>
+                                </span>
+                                <span class="mt-1.5 block h-2.5 overflow-hidden rounded-full bg-slate-100">
+                                    <span
+                                        class="block h-full rounded-full bg-merek-700 transition-[width] duration-[600ms] ease-laci motion-reduce:transition-none"
+                                        :style="{ width: lebarBatang(satu) }"
+                                    />
+                                </span>
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Perkiraan kertas kalau dicetak, rumusnya lembarKertas di setoran.js. -->
+            <div
+                v-if="lembar > 0"
+                class="flex flex-col justify-center rounded-xl bg-merek-50 p-5 transition duration-[600ms] ease-laci motion-reduce:transition-none"
+                :class="[kelompokBatang.length ? 'md:col-span-2 xl:col-span-1' : '', muncul ? 'opacity-100' : 'opacity-0']"
+            >
+                <span class="flex size-10 items-center justify-center rounded-xl bg-white text-merek-700">
+                    <Ikon nama="cetak" kelas="h-5 w-5" />
+                </span>
+                <p class="mt-3 text-3xl leading-none font-semibold tracking-tight text-merek-800 tabular-nums">
+                    {{ lembar.toLocaleString('id-ID') }}
+                </p>
+                <p class="mt-1.5 text-base font-semibold text-slate-900">lembar kertas tidak perlu dicetak</p>
+                <p class="mt-1 text-sm text-slate-600">10 soal per lembar ditambah lembar jawaban tiap siswa</p>
+            </div>
+        </div>
+
+        <!-- Baris pilihan. Satu satunya jalan ke tabel sesudah memilih. -->
+        <div
+            v-if="infoPilihan"
+            class="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3"
+            role="status"
+        >
+            <p class="grow text-base">
+                <span class="font-semibold text-slate-900">{{ infoPilihan.nama }}</span>
+                <span class="text-slate-600"> · {{ infoPilihan.isi }}</span>
+            </p>
+            <button v-if="infoPilihan.jumlah" type="button" class="tombol tombol-utama tombol-kecil" @click="emit('lihat')">
+                Lihat {{ infoPilihan.jumlah }} paket
+            </button>
+            <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="emit('pilih', null)">Lepas</button>
+        </div>
+
+        <!-- Keterangan melayang. Melayang di atas halaman, jadi boleh berbayangan. -->
+        <div
+            v-if="keterangan"
+            class="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm whitespace-nowrap shadow-md"
+            :style="{ left: keterangan.x + 'px', top: keterangan.y - 8 + 'px' }"
+            aria-hidden="true"
+        >
+            <p class="font-semibold text-slate-900">{{ keterangan.judul }}</p>
+            <p class="text-slate-600 tabular-nums">{{ keterangan.isi }}</p>
+        </div>
     </div>
 </template>
