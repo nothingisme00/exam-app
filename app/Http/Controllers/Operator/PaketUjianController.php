@@ -78,6 +78,7 @@ class PaketUjianController extends Controller
             'paket' => [
                 ...$this->ringkas($paket->loadCount(['soal', 'peserta'])->load(['mapel:id,nama', 'pembuat:id,nama', 'kelas:id,nama'])),
                 'durasi_menit' => $paket->durasi_menit,
+                'jumlah_kelas' => $paket->kelas->count(),
                 'acak_soal' => $paket->acak_soal,
                 'tampilkan_nilai' => $paket->tampilkan_nilai,
                 'jumlah_soal_ditulis' => $paket->jumlah_soal_ditulis,

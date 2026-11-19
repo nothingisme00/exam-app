@@ -138,12 +138,15 @@ class PersetujuanPaketTest extends TestCase
         $soal = $this->isiBankSoal(1, 'Aljabar');
         $paket = $this->buatPaketDraf(['status' => 'diajukan']);
         $paket->soal()->attach($soal[0]->id, ['urutan' => 1, 'bobot' => 1]);
+        $paket->kelas()->attach($this->kelas->id);
 
         $this->actingAs($this->panitia)->get('/operator/paket/'.$paket->id)->assertInertia(
             fn (AssertableInertia $halaman) => $halaman
                 ->component('Operator/PeriksaPaket')
                 ->has('soal', 1)
                 ->where('soal.0.pilihan.0.benar', true)
+                ->where('paket.kelas', 'XII DKV 1')
+                ->where('paket.jumlah_kelas', 1)
         );
     }
 

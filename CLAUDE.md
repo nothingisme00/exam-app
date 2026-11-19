@@ -6322,3 +6322,9 @@ baris jumlah soal cerita dan bergambar. Hal yang gampang rusak:
 3. **Komposisi dihitung di layar dari prop `soal`,** tanpa query baru. Selama
    paket disegel prop itu kosong, jadi komposisinya ikut tidak tampil.
 4. Gambar `loading="lazy"`, karena paket bergambar dibuka di HP operator.
+5. **Keterangan judul hanya nama guru,** atas permintaan pemilik produk di
+   hari yang sama karena baris itu padat dan nama gurunya terpotong. Mapel dan
+   jenis ujian tidak diulang karena sudah ada di nama paket. Kelas tujuan
+   pindah ke kartu ringkasan sebagai "Untuk 8 kelas" beserta namanya, dengan
+   angka dari `paket.jumlah_kelas` di `lihat`. Di HP kelas tujuan jadi
+   terbaca, karena keterangan judul memang disembunyikan di sana.

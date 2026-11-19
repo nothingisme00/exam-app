@@ -6,7 +6,6 @@ import IsiSoal, { JENIS } from '../../Komponen/IsiSoal.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import UnduhSoal from '../../Komponen/UnduhSoal.vue'
 import Utama from '../../Layouts/Utama.vue'
-import { sebutUjian } from '../../sebutan.js'
 import { tanya } from '../../tanya.js'
 
 const props = defineProps({
@@ -135,7 +134,7 @@ async function buangJawaban() {
 <template>
     <Utama
         :judul="paket.nama"
-        :keterangan="[paket.mapel, paket.kelas, sebutUjian(paket.jenis_ujian), paket.guru ?? 'guru sudah dihapus'].filter(Boolean).join(' · ')"
+        :keterangan="paket.guru ?? 'guru sudah dihapus'"
         lebar="max-w-4xl"
     >
         <template #aksi>
@@ -190,6 +189,15 @@ async function buangJawaban() {
                 >
                     Hapus paket
                 </button>
+            </div>
+
+            <!-- Keterangan judul hanya nama guru, karena mapel dan jenis ujian
+                 sudah ada di nama paket. Kelas tujuan pindah ke sini supaya
+                 tidak memotong nama guru, keputusan pemilik produk 19 November
+                 2026. -->
+            <div v-if="paket.kelas" class="mt-3">
+                <p class="text-sm text-slate-600 tabular-nums">Untuk {{ paket.jumlah_kelas }} kelas</p>
+                <p class="mt-0.5 text-base">{{ paket.kelas }}</p>
             </div>
 
             <template v-if="komposisi.length">
