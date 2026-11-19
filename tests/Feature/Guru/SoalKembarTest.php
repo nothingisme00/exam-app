@@ -190,6 +190,56 @@ class SoalKembarTest extends TestCase
         $this->assertSame(2, $terkunci->soal()->count());
     }
 
+    // Paket yang sudah disetor tidak bisa ditambah soalnya oleh guru, jadi
+    // yang jadi kurang dikembalikan ke draf dengan catatan, sama dengan
+    // tombol Kembalikan milik operator.
+    public function test_paket_diajukan_yang_jadi_kurang_dikembalikan_ke_guru(): void
+    {
+        $this->soalLangsung();
+        $this->soalLangsung(['teks' => 'Soal lain']);
+        $this->soalLangsung();
+        $this->paket->update(['status' => 'diajukan', 'jumlah_soal_ditulis' => 3]);
+
+        $this->artisan('ujian:hapus-soal-kembar')
+            ->expectsOutputToContain('dikembalikan ke guru')
+            ->assertSuccessful();
+
+        $this->paket->refresh();
+
+        $this->assertSame('draf', $this->paket->status);
+        $this->assertSame('Ada 1 soal kembar yang dihapus. Tulis 3 soal dulu, baru 2.', $this->paket->catatan_panitia);
+    }
+
+    public function test_paket_diajukan_yang_masih_cukup_tetap_diajukan(): void
+    {
+        $this->soalLangsung();
+        $this->soalLangsung(['teks' => 'Soal lain']);
+        $this->soalLangsung();
+        $this->paket->update(['status' => 'diajukan', 'jumlah_soal_ditulis' => 2, 'jumlah_soal_dikerjakan' => 2]);
+
+        $this->artisan('ujian:hapus-soal-kembar')->assertSuccessful();
+
+        $this->paket->refresh();
+
+        $this->assertSame('diajukan', $this->paket->status);
+        $this->assertNull($this->paket->catatan_panitia);
+    }
+
+    // Dengan lihat saja tidak ada yang berubah, tetapi keluarannya sudah
+    // menyebut paket yang akan dikembalikan.
+    public function test_lihat_saja_menyebut_paket_yang_akan_dikembalikan(): void
+    {
+        $this->soalLangsung();
+        $this->soalLangsung();
+        $this->paket->update(['status' => 'diajukan', 'jumlah_soal_ditulis' => 2]);
+
+        $this->artisan('ujian:hapus-soal-kembar --lihat-saja')
+            ->expectsOutputToContain('akan dikembalikan ke guru')
+            ->assertSuccessful();
+
+        $this->assertSame('diajukan', $this->paket->refresh()->status);
+    }
+
     private function soalLangsung(array $ganti = []): Soal
     {
         return SoalDalamPaket::tulis($this->paket, $this->guru, $this->isianPilihanGanda($ganti));

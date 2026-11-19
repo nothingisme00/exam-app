@@ -6,6 +6,7 @@ use App\Models\PaketUjian;
 use App\Models\Soal;
 use App\Support\SoalKembar;
 use App\Support\SoalYatim;
+use App\Support\TerapkanKetentuan;
 use App\Support\UrutanSoal;
 use Illuminate\Console\Command;
 use Illuminate\Support\Collection;
@@ -19,6 +20,11 @@ use Illuminate\Support\Facades\DB;
 // dengan Kembalikan. Paket terkunci hanya disebut: bobotnya sudah dihitung
 // dan isinya sudah diperiksa operator.
 //
+// Paket diajukan yang soalnya jadi kurang dari target atau tidak bisa
+// dikunci lagi dikembalikan ke draf dengan catatan untuk guru, keputusan
+// pemilik produk 19 November 2026, karena guru tidak bisa menambah soal di
+// paket yang sudah disetor.
+//
 // Di tiap kelompok yang disimpan soal bertanda tidak diacak kalau ada,
 // karena tempatnya dipilih guru, selain itu nomor paling kecil.
 class HapusSoalKembar extends Command
@@ -31,12 +37,13 @@ class HapusSoalKembar extends Command
     {
         $lihatSaja = (bool) $this->option('lihat-saja');
         $jumlah = 0;
+        $dikembalikan = 0;
 
         PaketUjian::with('pembuat')
             ->whereIn('status', ['draf', 'diajukan'])
             ->whereDoesntHave('peserta')
             ->orderBy('id')
-            ->each(function (PaketUjian $paket) use ($lihatSaja, &$jumlah) {
+            ->each(function (PaketUjian $paket) use ($lihatSaja, &$jumlah, &$dikembalikan) {
                 // Bukan except, karena koleksi Eloquent membuang lewat id soal.
                 $buang = SoalKembar::kelompok($paket)->flatMap(function (Collection $kelompok) {
                     $simpan = $kelompok->first(fn (Soal $soal) => $soal->pivot->tetap) ?? $kelompok->first();
@@ -51,8 +58,22 @@ class HapusSoalKembar extends Command
                 $jumlah += $buang->count();
                 $this->line($this->keterangan($paket, $buang));
 
-                if (! $lihatSaja) {
-                    DB::transaction(fn () => $this->hapus($paket, $buang));
+                // Lihat saja menjalankan penghapusan yang sama lalu
+                // membatalkannya, supaya paket yang akan dikembalikan ke guru
+                // terbaca tepat tanpa menulis ulang aturannya.
+                DB::beginTransaction();
+
+                try {
+                    $this->hapus($paket, $buang);
+                    $alasan = $paket->status === 'diajukan' ? TerapkanKetentuan::alasanKembali($paket) : null;
+
+                    if ($alasan) {
+                        $this->kembalikan($paket, $buang->count(), $alasan);
+                        $this->warn('  '.($lihatSaja ? 'Akan dikembalikan' : 'Dikembalikan').' ke guru: '.$alasan);
+                        $dikembalikan++;
+                    }
+                } finally {
+                    $lihatSaja ? DB::rollBack() : DB::commit();
                 }
             });
 
@@ -70,7 +91,23 @@ class HapusSoalKembar extends Command
             default => $jumlah.' soal kembar sudah dihapus.',
         });
 
+        if ($dikembalikan > 0) {
+            $this->info($dikembalikan.' paket '.($lihatSaja ? 'akan dikembalikan' : 'dikembalikan').' ke guru karena soalnya jadi kurang.');
+        }
+
         return self::SUCCESS;
+    }
+
+    // Kolom yang sama dengan tombol Kembalikan milik operator. Catatannya
+    // dibaca guru di layar paketnya.
+    private function kembalikan(PaketUjian $paket, int $dihapus, string $alasan): void
+    {
+        $paket->update([
+            'status' => 'draf',
+            'disetujui_oleh' => null,
+            'dikunci_pada' => null,
+            'catatan_panitia' => 'Ada '.$dihapus.' soal kembar yang dihapus. '.$alasan,
+        ]);
     }
 
     private function hapus(PaketUjian $paket, Collection $buang): void

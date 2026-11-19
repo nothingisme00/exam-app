@@ -525,6 +525,8 @@ KETIK (di server, sebagai pengelola):
       php artisan ujian:hapus-soal-kembar --lihat-saja
       Periksa daftarnya, lalu jalankan lagi tanpa --lihat-saja. Hanya paket
       yang masih ditulis guru atau baru diajukan yang dibersihkan.
+      Paket diajukan yang soalnya jadi kurang dikembalikan ke guru dengan
+      catatan, supaya guru bisa menambah soalnya.
 
   Perintah apapun yang tidak dikenali di server
       Pastikan Anda sedang di pengguna yang benar. Kata di awal baris

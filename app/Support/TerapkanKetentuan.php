@@ -95,7 +95,9 @@ class TerapkanKetentuan
         });
     }
 
-    private static function alasanKembali(PaketUjian $paket): ?string
+    // Dipakai juga ujian:hapus-soal-kembar untuk paket diajukan yang soalnya
+    // jadi kurang sesudah soal kembarnya dihapus.
+    public static function alasanKembali(PaketUjian $paket): ?string
     {
         $jumlah = $paket->soal()->count();
 

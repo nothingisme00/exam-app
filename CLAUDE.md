@@ -7039,7 +7039,15 @@ yang gampang rusak:
    dipilih guru, selain itu nomor paling kecil. Sisanya dilepas, dihapus
    `SoalYatim::bersihkan`, nomor dirapikan, dan cerita yang jadi kosong
    dihapus.
-3. **Jangan memakai `except` untuk membuang urutan di koleksi Eloquent.**
+3. **Paket diajukan yang soalnya jadi kurang dikembalikan ke draf,** atas
+   permintaan pemilik produk di malam yang sama, karena guru tidak bisa
+   menambah soal di paket yang sudah disetor. Syaratnya
+   `TerapkanKetentuan::alasanKembali` (kurang dari target atau ditolak
+   `KunciPaket::alasanIsi`), kolomnya sama dengan tombol Kembalikan, dan
+   catatannya "Ada 2 soal kembar yang dihapus. Tulis 30 soal dulu, baru 28.".
+   `--lihat-saja` menjalankan penghapusan yang sama di dalam transaksi lalu
+   membatalkannya, supaya paket yang akan dikembalikan sudah tersebut.
+4. **Jangan memakai `except` untuk membuang urutan di koleksi Eloquent.**
    `Eloquent\Collection::except` membuang lewat id model, bukan urutan, dan
    versi pertama perintah ini menghapus semua soal karenanya. Ketahuan dari tes.
 
