@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\Peran;
 use App\Models\Mapel;
+use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Support\SasaranMapel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -55,6 +56,22 @@ class SasaranMapelTest extends TestCase
         $this->assertSame(4, $ringkas['jumlah']);
         $this->assertSame(['DKV' => 2, 'TLM' => 1], $ringkas['jurusan']);
         $this->assertSame(['Islam' => 2, 'Kristen' => 1], $ringkas['agama']);
+    }
+
+    // Dipakai perkiraan kertas yang dihemat di Setoran soal dan beranda
+    // operator. Paket agama hanya menghitung siswa beragama itu.
+    public function test_jumlah_siswa_tiap_paket_mengikuti_sasaran_mapel(): void
+    {
+        $kristen = Mapel::create(['sekolah_id' => $this->guru->sekolah_id, 'kode' => 'PAK', 'nama' => 'Agama Kristen', 'agama' => 'Kristen']);
+        $umum = $this->buatPaketDraf();
+        $agama = $this->buatPaketDraf(['mapel_id' => $kristen->id, 'nama' => 'UAS Agama Kristen']);
+        $kosong = $this->buatPaketDraf(['nama' => 'Tanpa kelas']);
+        $umum->kelas()->attach($this->kelas->id);
+        $agama->kelas()->attach($this->kelas->id);
+
+        $siswa = SasaranMapel::jumlahSiswaPaket(PaketUjian::with(['mapel', 'kelas:kelas.id'])->get());
+
+        $this->assertSame([$umum->id => 4, $agama->id => 1, $kosong->id => 0], $siswa);
     }
 
     public function test_ejaan_agama_dirapikan(): void

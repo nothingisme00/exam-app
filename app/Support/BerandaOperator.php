@@ -175,17 +175,23 @@ class BerandaOperator
 
     private static function paket(TahunAjaran $tahun): Collection
     {
-        return PaketUjian::where('tahun_ajaran_id', $tahun->id)
+        $semua = PaketUjian::where('tahun_ajaran_id', $tahun->id)
             ->bukanUlangan()
-            ->with(['mapel:id,nama', 'pembuat:id,nama'])
+            ->with(['mapel:id,nama,jurusan,agama', 'pembuat:id,nama', 'kelas:kelas.id'])
             ->withCount(['soal', 'peserta'])
-            ->get()
+            ->get();
+        $siswa = SasaranMapel::jumlahSiswaPaket($semua);
+
+        return $semua
             ->map(fn (PaketUjian $paket) => [
                 'id' => $paket->id,
                 'nama' => $paket->nama,
                 'mapel' => $paket->mapel->nama,
                 'guru' => $paket->pembuat?->nama,
                 'jenis_ujian' => $paket->jenis_ujian,
+                'jenjang' => PaketUjian::namaTingkat($paket->tingkat),
+                'tingkat_angka' => $paket->tingkat,
+                'siswa' => $siswa[$paket->id],
                 'status' => $paket->status,
                 'jumlah_soal' => $paket->soal_count,
                 'target' => $paket->jumlah_soal_ditulis,

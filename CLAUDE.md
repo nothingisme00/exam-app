@@ -365,7 +365,8 @@ Susunan bulannya di `resources/js/kalender.js`, dirangkai dari angka dan
 bukan `toISOString`, karena UTC menggeser tanggal di WIB. Ada tesnya di
 `tests/js/kalender.test.js`. Judul halaman boleh
 punya satu pil keadaan lewat celah `status`, misalnya tenggat setoran.
-Beranda operator sengaja tidak memakai kolom kanan.
+Beranda operator sengaja tidak memakai kolom kanan sampai 19 November 2026,
+lihat bagian grafik ringkasan beranda operator di akhir berkas.
 
 **Patokan layar staf ada dua sejak 3 Oktober 2026: HP 360 piksel dan
 laptop 1366 kali 768,** atas permintaan pemilik produk karena tidak semua
@@ -512,7 +513,8 @@ dari atas:
    panel aturan `PeriksaPaket.vue` kalau target kosong walaupun durasi terisi,
    dan `return_url` Tripay menuju `#langganan`. Tombol baru yang menunjuk
    halaman lain wajib dicek tulisannya terhadap isi halaman tujuannya.
-3. Satu baris kemajuan, yaitu soal terkumpul dibanding total target.
+3. Satu baris kemajuan, yaitu soal terkumpul dibanding total target. Sejak
+   19 November 2026 pindah ke tengah donat kartu Ringkasan.
    Soal yang melebihi target sengaja tidak dihitung, supaya satu paket
    yang kelebihan tidak menutupi paket lain yang masih kosong.
 4. Perlu tindakan: paket kurang soal yang tenggatnya lewat, paket yang
@@ -6596,3 +6598,56 @@ Diperiksa lewat browse di porta 8020: layar masuk berhuruf U, operator
 sekolah 3 berganti C tanpa memuat ulang, dan logo sementara di sekolah 3 yang
 sudah dilepas lagi. Tab sungguhan tidak terlihat di browse tanpa layar. Tesnya
 di `tests/js/merek.test.js`.
+
+## Perubahan 19 November 2026: grafik ringkasan beranda operator dan kertas yang dihemat
+
+Dua permintaan pemilik produk. **Setoran soal** mendapat perkiraan kertas di
+bawah batang kemajuan: "Setara 90 lembar kertas kalau dicetak". **Beranda
+operator** mendapat kartu grafik Ringkasan di samping Alur kerja, berisi donat
+status paket, batang soal per jenjang, batang soal per jenis ujian, dan baris
+kertas yang sama. Ini sengaja membatalkan sebagian aturan beranda operator
+("papan paket, bukan dasbor statistik", tanpa kolom kanan). Sudah ditanyakan,
+dan pemilik produk setuju dengan syarat **grafiknya bisa diklik**: potongan,
+baris legenda, dan batang menyaring tabel Semua paket lalu menggulir ke sana.
+Tidak ada migrasi dan tidak ada pustaka grafik.
+
+Pilihan yang tidak dipilih: kertas dihitung dari siswa yang sudah ujian, 20
+soal per lembar, dan grafik yang hanya untuk dibaca.
+
+Hal yang gampang rusak:
+
+1. **Rumus kertas satu tempat, `lembarKertas` di `resources/js/setoran.js`:**
+   tiap siswa sasaran mendapat `ceil(soal terkumpul / 10)` lembar soal
+   ditambah satu lembar jawaban (`SOAL_PER_LEMBAR`). Soal terkumpul tidak
+   melebihi target, dan paket tanpa soal atau tanpa target tidak dihitung.
+   Menerima baris bertarget `minimal` (Setoran soal) dan `target` (beranda).
+2. **Siswa sasaran per paket lewat `SasaranMapel::jumlahSiswaPaket`,** satu
+   query untuk semua paket, dipakai `SetoranSoal::tagihan` dan
+   `BerandaOperator::paket` sebagai kunci `siswa`. Paketnya wajib memuat
+   `kelas:kelas.id` dan mapel beserta jurusan dan agama. Jangan menghitung
+   anggota kelas sendiri, nanti paket agama menghitung seisi kelas.
+3. **Logika grafik di `resources/js/beranda.js`** (`perStatus`, `perJenjang`,
+   `perJenis`, `saringPaket`), diuji `tests/js/beranda.test.js`. Urutan dan
+   nama status kembar dengan `status()` di `TabelPaket.vue`: Dikembalikan adalah
+   draf yang membawa catatan. Kalau satu diubah, ubah yang lain.
+4. **Warna donat di `STATUS`** satu tingkat lebih pekat dari lencana
+   `TabelPaket`, dan Draf sengaja abu. Legenda selalu bertulisan dan berangka,
+   jadi warna bukan satu satunya penanda.
+5. **Kartu batang "soal terkumpul" lama di beranda sudah dibuang,** angkanya
+   pindah ke tengah donat dan satu baris di bawahnya. Jangan dikembalikan,
+   nanti ditulis dua kali. Setoran soal tetap memakai batangnya.
+6. **Batang jenjang dan jenis ujian hanya tampil kalau lebih dari satu,**
+   kalau tidak angkanya sama dengan tengah donat.
+7. **Dua kolom mulai `xl`,** `minmax(0,3fr)_minmax(0,2fr)`. Baris Alur kerja
+   `grow` supaya setinggi kartu Ringkasan. Di bawah 1280 piksel kartu turun ke
+   bawah Alur kerja.
+8. **Saringan hanya di layar,** tombol "Terkunci · 2 ✕" di samping judul Semua
+   paket melepasnya. Tidak diingat dan tidak masuk alamat.
+9. `BerandaOperator::paket` sekarang juga mengirim `jenjang`, yang sejak dulu
+   dibaca kartu HP `TabelPaket` tetapi tidak pernah dikirim beranda.
+
+Diperiksa lewat browse di porta 8020 sebagai operator sekolah 3 di 360, 1366,
+dan 1920 piksel: tinggi kedua kolom sama, klik potongan Terkunci menyaring
+tabel jadi dua paket, tanpa geser ke samping di HP, dan `.wadah-tabel` 0.
+Tesnya di `tests/js/beranda.test.js`, `tests/js/setoran.test.js`,
+`SasaranMapelTest`, `PapanSetoranTest`, dan `BerandaOperatorTest`.

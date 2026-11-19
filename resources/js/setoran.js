@@ -32,6 +32,22 @@ export function saring(tagihan, { status = 'semua', jenis = 'semua', jenjang = '
     })
 }
 
+// Perkiraan kertas kalau ujiannya dicetak, permintaan pemilik produk 19
+// November 2026: tiap siswa sasaran mendapat lembar soal 10 soal per lembar
+// ditambah satu lembar jawaban. Dihitung dari soal yang sudah terkumpul, jadi
+// angkanya naik seiring guru menyetor. Dipakai Setoran soal (baris bertarget
+// `minimal`) dan beranda operator (baris bertarget `target`).
+export const SOAL_PER_LEMBAR = 10
+
+export function lembarKertas(daftar) {
+    return daftar.reduce((total, satu) => {
+        const target = satu.minimal ?? satu.target
+        const terkumpul = target ? Math.min(satu.jumlah_soal, target) : 0
+
+        return terkumpul > 0 ? total + (satu.siswa ?? 0) * (Math.ceil(terkumpul / SOAL_PER_LEMBAR) + 1) : total
+    }, 0)
+}
+
 // Angka di atas tabel, dihitung dari baris yang sudah disaring jenis ujiannya.
 // Soal yang melebihi target tidak ikut dihitung, sama dengan BerandaOperator,
 // supaya satu paket yang kelebihan tidak menutupi paket lain yang masih kosong.

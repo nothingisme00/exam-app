@@ -108,6 +108,19 @@ class SasaranMapel
         return $ringkas['jumlah'];
     }
 
+    // Jumlah siswa sasaran tiap paket, [paket_id => jumlah], satu query untuk
+    // semua paket. Paketnya wajib sudah memuat kelas dan mapel beserta
+    // jurusan dan agamanya. Dipakai Setoran soal dan beranda operator untuk
+    // menghitung kertas yang dihemat.
+    public static function jumlahSiswaPaket(Collection $paket): array
+    {
+        $ringkas = self::ringkasKelas($paket->flatMap(fn ($satu) => $satu->kelas->pluck('id'))->unique()->values());
+
+        return $paket->mapWithKeys(fn ($satu) => [
+            $satu->id => $satu->kelas->sum(fn (Kelas $kelas) => self::jumlahCocok($ringkas[$kelas->id], $satu->mapel)),
+        ])->all();
+    }
+
     // Pilihan jurusan di formulir mapel dan template: jurusan siswa ditambah
     // jurusan kelas, karena siswa lama mungkin belum punya jurusan sendiri.
     public static function jurusanSekolah(int $sekolahId): Collection

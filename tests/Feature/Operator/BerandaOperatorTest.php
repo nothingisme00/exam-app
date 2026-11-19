@@ -195,7 +195,7 @@ class BerandaOperatorTest extends TestCase
 
     public function test_beranda_operator_membawa_papan_paket(): void
     {
-        $this->paket('UTS Matematika', ['jumlah_soal_ditulis' => 2], 1);
+        $this->paket('UTS Matematika', ['jumlah_soal_ditulis' => 2], 1)->kelas()->attach($this->kelas->id);
         $operator = $this->buatAkun(Peran::Operator, 'operator');
 
         $this->actingAs($operator)->get('/operator')->assertInertia(
@@ -205,6 +205,9 @@ class BerandaOperatorTest extends TestCase
                 ->where('paket.0.jumlah_soal', 1)
                 ->where('paket.0.target', 2)
                 ->where('paket.0.jumlah_peserta', 0)
+                // Untuk grafik ringkasan dan kertas yang dihemat.
+                ->where('paket.0.jenjang', PaketUjian::namaTingkat($this->kelas->tingkat))
+                ->where('paket.0.siswa', 1)
                 ->where('kurangDataInduk', null)
         );
     }

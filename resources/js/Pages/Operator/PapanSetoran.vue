@@ -5,7 +5,7 @@ import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Isian from '../../Komponen/Isian.vue'
 import Utama from '../../Layouts/Utama.vue'
-import { namaJenjang, ringkas, saring, tulisDurasi, urutkan } from '../../setoran.js'
+import { lembarKertas, namaJenjang, ringkas, saring, tulisDurasi, urutkan } from '../../setoran.js'
 import { sebutUjian } from '../../sebutan.js'
 import { tanya } from '../../tanya.js'
 
@@ -91,6 +91,7 @@ const KOLOM = [
 const jenisAda = computed(() => props.jenisUjian.filter((satu) => props.tagihan.some((baris) => baris.jenis_ujian === satu)))
 const sejenis = computed(() => saring(props.tagihan, { jenis: jenis.value }))
 const angka = computed(() => ringkas(sejenis.value))
+const lembar = computed(() => lembarKertas(sejenis.value))
 const persenSoal = computed(() => (angka.value.target > 0 ? Math.round((angka.value.terkumpul / angka.value.target) * 100) : 0))
 
 // Jenjang menyaring tabel saja, seperti kotak cari, jadi angka di pilihan
@@ -380,24 +381,30 @@ async function hapus() {
                 <template v-else>
                     <!-- Satu batang kemajuan, sama dengan beranda operator.
                          Soal yang melebihi target tidak ikut dihitung. -->
-                    <div class="kartu mt-3 sm:flex sm:items-center sm:gap-6">
-                        <p class="shrink-0 text-base">
-                            <span class="angka-besar">{{ angka.terkumpul }}</span>
-                            <span class="text-slate-600"> dari {{ angka.target }} soal terkumpul</span>
-                        </p>
-                        <div class="mt-3 flex grow items-center gap-3 sm:mt-0">
-                            <div
-                                class="h-2.5 grow overflow-hidden rounded-full bg-slate-100"
-                                role="progressbar"
-                                :aria-valuenow="angka.terkumpul"
-                                aria-valuemin="0"
-                                :aria-valuemax="angka.target"
-                                aria-label="Soal terkumpul"
-                            >
-                                <div class="h-full rounded-full bg-merek-700 transition-[width] duration-500" :style="{ width: persenSoal + '%' }" />
+                    <div class="kartu mt-3">
+                        <div class="sm:flex sm:items-center sm:gap-6">
+                            <p class="shrink-0 text-base">
+                                <span class="angka-besar">{{ angka.terkumpul }}</span>
+                                <span class="text-slate-600"> dari {{ angka.target }} soal terkumpul</span>
+                            </p>
+                            <div class="mt-3 flex grow items-center gap-3 sm:mt-0">
+                                <div
+                                    class="h-2.5 grow overflow-hidden rounded-full bg-slate-100"
+                                    role="progressbar"
+                                    :aria-valuenow="angka.terkumpul"
+                                    aria-valuemin="0"
+                                    :aria-valuemax="angka.target"
+                                    aria-label="Soal terkumpul"
+                                >
+                                    <div class="h-full rounded-full bg-merek-700 transition-[width] duration-500" :style="{ width: persenSoal + '%' }" />
+                                </div>
+                                <span class="w-12 shrink-0 text-right text-base tabular-nums text-slate-600">{{ persenSoal }}%</span>
                             </div>
-                            <span class="w-12 shrink-0 text-right text-base tabular-nums text-slate-600">{{ persenSoal }}%</span>
                         </div>
+                        <!-- Perkiraan kertas kalau dicetak, lihat lembarKertas. -->
+                        <p v-if="lembar > 0" class="mt-2 text-sm text-slate-500">
+                            Setara {{ lembar.toLocaleString('id-ID') }} lembar kertas kalau dicetak
+                        </p>
                     </div>
 
                     <!-- Status, jenjang, dan cari satu baris, permintaan

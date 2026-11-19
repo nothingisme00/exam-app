@@ -210,6 +210,18 @@ class PapanSetoranTest extends TestCase
         );
     }
 
+    // Untuk perkiraan kertas yang dihemat di bawah batang kemajuan.
+    public function test_tagihan_membawa_jumlah_siswa_kelas_tujuan(): void
+    {
+        $paket = $this->paketDenganTarget('UTS Matematika', 5);
+        $paket->kelas()->attach($this->kelas->id);
+        $this->kelas->siswa()->attach($this->buatAkun(Peran::Siswa, 'siti1')->id);
+
+        $this->actingAs($this->panitia)->get('/operator/setoran')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('tagihan.0.siswa', 1)
+        );
+    }
+
     public function test_status_setoran_mengikuti_jumlah_soal_di_paket(): void
     {
         $paket = $this->paketDenganTarget('UTS Matematika', 5);

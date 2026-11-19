@@ -18,11 +18,14 @@ class SetoranSoal
 
     public static function tagihan(TahunAjaran $tahun): array
     {
-        return PaketUjian::where('tahun_ajaran_id', $tahun->id)
+        $semua = PaketUjian::where('tahun_ajaran_id', $tahun->id)
             ->whereNotNull('jumlah_soal_ditulis')
-            ->with(['pembuat:id,nama', 'mapel:id,nama'])
+            ->with(['pembuat:id,nama', 'mapel:id,nama,jurusan,agama', 'kelas:kelas.id'])
             ->withCount('soal')
-            ->get()
+            ->get();
+        $siswa = SasaranMapel::jumlahSiswaPaket($semua);
+
+        return $semua
             ->map(fn (PaketUjian $paket) => [
                 'id' => $paket->id,
                 'guru_id' => $paket->dibuat_oleh,
@@ -38,6 +41,8 @@ class SetoranSoal
                 'minimal' => $paket->jumlah_soal_ditulis,
                 'kurang' => max(0, $paket->jumlah_soal_ditulis - $paket->soal_count),
                 'status' => self::status($paket->soal_count, $paket->jumlah_soal_ditulis),
+                // Untuk perkiraan kertas yang dihemat, lihat lembarKertas di setoran.js.
+                'siswa' => $siswa[$paket->id],
             ])
             // Pembanding sortBy menerima dua baris sekaligus. Yang hanya
             // membaca satu baris mengacak urutannya, lihat KeadaanPeserta.
