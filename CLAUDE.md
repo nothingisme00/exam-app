@@ -1961,6 +1961,11 @@ manapun, bahkan tidak di bank soal yang membaca lewat paket. Lebih buruk,
 baris yatim itu masih mencatat nama gambarnya jadi `BersihkanGambarSoal`
 menyangka gambarnya masih dipakai. Saat perbaikan ini dibuat, 9 dari 12 baris
 soal di database dev adalah yatim beserta 30 baris pilihan jawaban.
+**Sejak 19 November 2026 `hapusSoal` hanya melepas kaitannya,** supaya kabar
+Urungkan bisa memasangnya lagi. Barisnya dihapus saat soal berikutnya
+dikeluarkan dari sesi yang sama, atau oleh penyapu mingguan. Lihat bagian
+seret, salin, dan urungkan di akhir berkas. `HapusPaket` tetap menghapus
+langsung.
 
 **Penyapu mingguan menyapu baris soal yatim dulu, baru gambar,** dan urutan itu
 wajib. Gambar baru bebas sesudah baris pemiliknya hilang.
@@ -6809,3 +6814,138 @@ pilihan panjang sesudah layar dikecilkan, ubah soal nomor 1 lalu Batal, PG
 kompleks berhuruf persegi, dan pratinjau HP di kedua lebar. Tanpa geser ke
 samping di HP. Tidak ada soal yang tersimpan selama pemeriksaan. Tempel dari Word
 sungguhan dan papan ketik HP sungguhan belum dicoba, hanya peristiwa buatan.
+
+## Perubahan 19 November 2026: seret, salin, urungkan, pilihan kembar, gambar pilihan
+
+Pemilik produk bertanya fitur apa lagi yang dibutuhkan guru saat menulis soal,
+lalu memilih lima dari sepuluh yang ditawarkan. Yang tidak dipilih: tempel
+naskah utuh, coba kerjakan paket, dan gembok otomatis. PRD 7.2 dan bagian 15
+sudah diperbarui. Migrasinya `2026_11_19_000100_tambah_gambar_ke_pilihan_soal`.
+
+**Seret untuk mengurutkan** di `Komponen/DaftarSoal.vue`, lewat pegangan ikon
+`geser`. Pointer Events dengan `setPointerCapture` dan `touch-action: none`,
+bukan drag and drop HTML5 yang tidak jalan di layar sentuh Chrome lama. Hal
+yang gampang rusak:
+
+1. **Aturan blok sama dengan tombol naik turun,** lewat `pindahBlok` dan
+   `pindahDalamBlok` di `soal/urutan.js`, diuji `tests/js/urutan.test.js`.
+   Soal lepas dan cerita pindah sebagai blok, anggota hanya di dalam
+   ceritanya. Dilepas berarti satu `emit('ubah')`, jadi penyimpanannya tetap
+   `PUT /susun`.
+2. **Tujuan dicari lewat `data-blok`, `data-urut`, dan `data-cerita`,** dan
+   pencarinya dibatasi `#isi-daftar-soal`. `[data-urut]` tanpa batas itu ikut
+   menemukan butir menu `Utama.vue`.
+3. **Tombol naik dan turun tetap ada** untuk papan ketik dan pembaca layar.
+   Di HP pegangannya di balik Atur urutan.
+
+**Salin soal** lewat ikon `salin` di baris soal,
+`POST /guru/paket/{paket}/soal/{soal}/salin` (`salinSoal`, isinya
+`SoalDalamPaket::gandakan`). Salinan tetap di cerita yang sama, duduk tepat di
+bawah aslinya lewat `UrutanSoal::taruh`, tidak membawa tanda tidak diacak, dan
+langsung terbuka di formulir. Gambar dipakai bersama.
+
+**Urungkan sesudah Keluarkan.** Pertanyaan "Keluarkan soal ini?" tetap ada,
+pilihan pemilik produk. Hal yang gampang rusak:
+
+1. **`hapusSoal` hanya melepas kaitan** dan mencatat soal, paket, nomor,
+   bobot, dan tanda tetapnya di sesi kunci `soal_dikeluarkan`. Soal yang
+   dicatat sebelumnya baru dihapus `SoalYatim` saat itu. Yang ditinggal guru
+   disapu `ujian:bersihkan-gambar` hari Minggu.
+2. **`kembalikanSoal` membaca sesi, bukan kiriman layar,** dan hanya
+   memasang soal milik sekolah itu yang tidak terpasang di paket manapun.
+3. **Tombolnya di dalam kabar hijau, berwarna putih,** karena tindakan tidak
+   pernah hijau. Flash `urungkan` dibagikan `HandleInertiaRequests`, dan kabar
+   bertombol tinggal 8 detik.
+
+**Pilihan kembar** "Pilihan B dan D sama" menahan simpan, tanpa peduli huruf
+besar dan spasi. Kembar di `pilihanKembar` di `soal/lembar.js` dan
+`SoalDalamPaket::pilihanKembar`, yang dipakai juga `ValidasiSoalImpor` dan
+layar periksa impor. Pilihan tanpa tulisan tidak dibandingkan.
+
+**Gambar di pilihan jawaban,** kolom `pilihan_soal.gambar`, paling banyak satu
+per pilihan, boleh tanpa tulisan. Hal yang gampang rusak:
+
+1. **Pilihan terisi kalau bertulisan atau bergambar,** di semua tempat yang
+   menghitung pilihan: `pilihanTerisi` di `lembar.js`,
+   `SoalDalamPaket::periksaPilihan`, `PenulisSoal::tulisPilihan`,
+   `BacaTemplateSoal::susunPilihanGanda`, `ValidasiSoalImpor`, dan layar
+   periksa impor. Kunci ke pilihan yang kosong keduanya tetap ditolak.
+2. **Baris pilihan ditulis ulang tiap disimpan,** jadi gambar lama dikirim
+   balik lewat `gambar_pilihan_lama.N`, dan `SoalDalamPaket::gambarPilihan`
+   hanya menerima nama yang sudah dipakai pilihan soal itu. Berkas baru lewat
+   `gambar_pilihan_baru.N`.
+3. **Kiriman layar wajib bernomor,** lewat `transform` di `TulisSoal.vue`.
+   FormData Inertia mengirim larik sebagai `key[]` tanpa nomor, dan campuran
+   berkas dengan isian kosong membuat PHP menomori berkasnya terpisah, jadi
+   gambar jatuh ke pilihan yang salah.
+4. **`hapusPilihan` ikut menggeser kedua larik gambar,** seperti kunci dan
+   gembok. Draf perangkat menyimpan gambar pilihan sebagai data URL dan
+   membuangnya bersama gambar soal kalau penyimpanan penuh.
+5. **Ke HP siswa kuncinya `['id', 'teks', 'gambar']`,** dijaga
+   `MulaiUjianTest`. Di `Siswa/Ujian.vue` gambarnya di dalam tombol pilihan,
+   dan tombol perbesar terpisah di pojoknya supaya memperbesar tidak memilih.
+6. **`BersihkanGambarSoal` dan `PemakaianSekolah::besarGambar` ikut membaca
+   `pilihan_soal.gambar`.** Tanpa yang pertama semua gambar pilihan terhapus
+   Minggu pertama. Tabel baru yang menyimpan nama gambar wajib ikut keduanya.
+7. **Excel:** gambar di baris A sampai E (menurun) atau kolom PILIHAN A sampai
+   E (mendatar lama) jadi gambar pilihan itu di `BacaTemplateSoal::tempelan`,
+   bukan gambar soal. Dua gambar di satu pilihan dan gambar pilihan di
+   template esai atau kategori jadi `pesan_berkas`. `TemplateSoal::tulisBlok`
+   menempel gambar pilihan di barisnya, jadi Unduh Excel tetap pulang pergi.
+8. **Gambar mini di formulir tulis soal di baris sendiri di bawah barisnya,**
+   menjorok `pl-13`, bukan di dalam kolom kotak pilihan, karena di HP 360
+   dengan Atur pilihan terbuka kolom itu tinggal 86 piksel.
+
+Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 sebagai Budi di
+paket 20: pilihan bergambar di formulir dan pratinjau HP siswa, simpan pilihan
+B yang hanya bergambar sebagai kunci ("Kunci: B (gambar)"), dan buka lagi soal
+itu untuk diubah dengan gambarnya utuh. Soal ujinya sudah dibuang lagi. Layar
+ujian siswa sungguhan dengan gambar pilihan dan template bergambar pilihan
+lewat Excel 2016 belum dilihat, hanya lewat tes. Tesnya di
+`tests/Feature/Guru/SalinDanUrungkanTest.php`, `PaketUjianTest`,
+`ImporSoalTest`, `EksporSoalTest`, `BersihkanGambarTest`, `MulaiUjianTest`,
+`SoalYatimTest`, `IsolasiSekolahTest`, `tests/js/urutan.test.js`,
+`lembar.test.js`, dan `draf.test.js`.
+
+## Perubahan 19 November 2026: kartu Ada yang baru
+
+Pemilik produk ingin guru dan operator tahu kalau aplikasi diperbarui, saat
+masuk maupun selagi layarnya terbuka, tanpa memuat ulang sendiri. Dipilih:
+otomatis lengkap dengan isinya (ditulis superadmin tidak dipilih), layar
+yang terbuka memeriksa tiap 5 menit (tiap menit tidak dipilih), dan sekali
+ditutup tidak muncul lagi di perangkat itu (dicatat server tidak dipilih).
+PRD 11.5 sudah diperbarui. Tidak ada migrasi.
+
+**Setiap perubahan yang terlihat di layar guru atau operator wajib menambah
+satu butir di paling atas `config/pembaruan.php`,** ditulis bersama fiturnya:
+`id` tanggal pemasangan, lalu kalimat pendek bahasa sekolah di `guru` dan
+`operator`. Tanpa itu kartunya tidak muncul. Peran yang daftarnya kosong tidak
+dikabari.
+
+Hal yang gampang rusak:
+
+1. **Satu pintu `App\Support\PesanPembaruan::untuk`,** dipakai prop bersama
+   `pembaruan` dan `GET /pembaruan`. Hanya guru dan operator. Butir yang
+   lebih tua dari 30 hari diabaikan.
+2. **Pemeriksaan berkala lewat `fetch` ke `GET /pembaruan`, bukan
+   `router.reload`.** Kunjungan Inertia sesudah versi baru terpasang melihat
+   versi aset berbeda dan memuat ulang halaman sendiri, padahal guru bisa
+   sedang mengetik. Jeda dan tab tersembunyi lewat `segarBerkala` dari
+   `segar.js`, 300 detik (`JEDA_PERIKSA_DETIK` di `resources/js/pembaruan.js`).
+3. **Dua bentuk kartu di `Utama.vue`.** Dari prop saat masuk atau pindah
+   halaman, tombolnya Mengerti. Dari pemeriksaan, kalau `id`-nya lain dari
+   prop halaman, kartu menyuruh memuat ulang dengan tombol Nanti dan Muat
+   ulang. Keduanya mencatat `id` di `localStorage` kunci `pembaruan-ditutup`.
+4. **Alamatnya di luar `langganan` dan `perawatan`,** dengan
+   `throttle:10,1,pembaruan`. Middleware `peran` mengalihkan peran lain
+   ke berandanya sendiri, bukan 403.
+5. **Di folder `config`,** jadi ikut tersimpan `php artisan optimize` saat
+   dipasang. Di laptop config tidak disimpan, jadi perubahannya langsung
+   terbaca.
+
+Diperiksa lewat browse di 360 dan 1366 piksel di porta 8020 sebagai Budi:
+kartu muncul sesudah masuk, tidak muncul lagi sesudah ditutup dan dimuat
+ulang, dan butir baru yang ditambah ke config selagi halaman Paket ujian
+terbuka memunculkan kartu Muat ulang tanpa halaman berganti (jeda diperpendek
+sementara untuk uji). Sebagai operator belum dilihat lewat browser. Tesnya di
+`tests/Feature/PesanPembaruanTest.php` dan `tests/js/pembaruan.test.js`.

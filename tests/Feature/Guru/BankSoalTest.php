@@ -118,7 +118,7 @@ class BankSoalTest extends TestCase
         $this->assertSame('Berapakah hasil dari 7 dikali 8?', $detail['teks']);
         $this->assertNull($detail['cerita']);
         $this->assertSame(
-            [['teks' => '54', 'benar' => false], ['teks' => '56', 'benar' => true], ['teks' => '63', 'benar' => false], ['teks' => '48', 'benar' => false]],
+            [['teks' => '54', 'gambar' => null, 'benar' => false], ['teks' => '56', 'gambar' => null, 'benar' => true], ['teks' => '63', 'gambar' => null, 'benar' => false], ['teks' => '48', 'gambar' => null, 'benar' => false]],
             $detail['pilihan'],
         );
     }

@@ -66,7 +66,17 @@ describe('draf soal di perangkat guru', () => {
 
         simpanDraf(7, soal)
 
-        expect(bacaDraf(7)).toEqual({ ...soal, gambar: null })
+        expect(bacaDraf(7)).toEqual({ ...soal, gambar: null, gambar_pilihan: null })
+    })
+
+    // Gambar pilihan, 19 November 2026, ikut dibuang kalau penyimpanan penuh.
+    it('penyimpanan penuh ikut membuang gambar pilihan', () => {
+        localStorage.batas = 300
+
+        simpanDraf(7, { ...soal, gambar: null, gambar_pilihan: ['data:image/webp;base64,' + 'B'.repeat(400), null] })
+
+        expect(bacaDraf(7).gambar_pilihan).toBeNull()
+        expect(bacaDraf(7).pilihan).toEqual(['Jakarta', 'Bandung'])
     })
 
     it('Keluar hanya membuang draf soal', () => {

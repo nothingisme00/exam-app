@@ -87,6 +87,7 @@ class EksporSoal
             if (in_array($jenis, ['pg', 'pgk'], true)) {
                 foreach (TemplateSoal::HURUF as $urut => $huruf) {
                     $isi[$huruf] = $pilihan[$urut]->teks ?? '';
+                    $isi['gambar_pilihan'][$urut] = $pilihan[$urut]->gambar ?? null;
                 }
             }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ditahan, geserBlok, geserDalamBlok, susunBlok, susunTetap } from '../../resources/js/soal/urutan.js'
+import { ditahan, geserBlok, geserDalamBlok, pindahBlok, pindahDalamBlok, susunBlok, susunTetap } from '../../resources/js/soal/urutan.js'
 
 // Soal 1 lepas, soal 2 sampai 4 satu cerita, soal 5 lepas.
 const soal = [
@@ -104,5 +104,33 @@ describe('urutan soal guru', () => {
 
         expect(tetap(susunTetap(semua, { 5: 5 }))).toEqual([5])
         expect(id(susunTetap(semua, {}))).toEqual([1, 2, 3, 4, 5])
+    })
+})
+
+// Seret untuk mengurutkan, 19 November 2026. Aturan bloknya sama dengan
+// tombol naik dan turun.
+describe('seret soal', () => {
+    it('blok berpindah ke letak mana saja', () => {
+        expect(id(pindahBlok(soal, 0, 2))).toEqual([2, 3, 4, 5, 1])
+        expect(id(pindahBlok(soal, 2, 0))).toEqual([5, 1, 2, 3, 4])
+        expect(id(pindahBlok(soal, 1, 2))).toEqual([1, 5, 2, 3, 4])
+    })
+
+    it('tidak berpindah mengembalikan daftar yang sama', () => {
+        expect(pindahBlok(soal, 1, 1)).toBe(soal)
+        expect(pindahBlok(soal, 0, 3)).toBe(soal)
+    })
+
+    it('anggota cerita hanya berpindah di dalam ceritanya', () => {
+        expect(id(pindahDalamBlok(soal, 1, 3))).toEqual([1, 3, 4, 2, 5])
+        expect(id(pindahDalamBlok(soal, 3, 1))).toEqual([1, 4, 2, 3, 5])
+        expect(pindahDalamBlok(soal, 1, 0)).toBe(soal)
+        expect(pindahDalamBlok(soal, 0, 1)).toBe(soal)
+    })
+
+    it('tanda tidak diacak ikut soalnya', () => {
+        const tetap = soal.map((satu) => ({ ...satu, tetap: satu.id === 1 }))
+
+        expect(pindahBlok(tetap, 0, 2).at(-1)).toEqual({ id: 1, stimulus_id: null, tetap: true })
     })
 })

@@ -11,7 +11,7 @@ class PilihanSoal extends Model
 
     public $timestamps = false;
 
-    protected $fillable = ['soal_id', 'urutan', 'teks', 'benar', 'tetap'];
+    protected $fillable = ['soal_id', 'urutan', 'teks', 'gambar', 'benar', 'tetap'];
 
     protected function casts(): array
     {

@@ -32,6 +32,10 @@ class SoalDalamPaket
         // Berkas yang melewati upload_max_filesize dibuang PHP sebelum
         // sampai ke sini, jadi aturan max di atas tidak pernah sempat jalan.
         'gambar.uploaded' => 'Gambarnya terlalu besar untuk dikirim. Potong atau kecilkan dulu gambarnya.',
+        'gambar_pilihan_baru.*.image' => 'Gambar pilihan itu bukan gambar. Pakai JPG, PNG, atau WebP.',
+        'gambar_pilihan_baru.*.max' => 'Gambar pilihannya terlalu besar. Paling besar 4 MB.',
+        'gambar_pilihan_baru.*.dimensions' => GambarSoal::PESAN_SISI,
+        'gambar_pilihan_baru.*.uploaded' => 'Gambar pilihannya terlalu besar untuk dikirim. Potong atau kecilkan dulu gambarnya.',
     ];
 
     public static function periksa(Request $request): array
@@ -47,6 +51,13 @@ class SoalDalamPaket
             'tetap.*' => ['integer', 'between:0,4'],
             'gambar' => ['nullable', ...GambarSoal::ATURAN],
             'hapus_gambar' => ['nullable', 'boolean'],
+            // Gambar di pilihan jawaban, sejajar dengan pilihan. Yang baru
+            // berupa berkas, yang dipertahankan berupa nama, lihat
+            // gambarPilihan di bawah.
+            'gambar_pilihan_baru' => ['nullable', 'array'],
+            'gambar_pilihan_baru.*' => ['nullable', ...GambarSoal::ATURAN],
+            'gambar_pilihan_lama' => ['nullable', 'array'],
+            'gambar_pilihan_lama.*' => ['nullable', 'string'],
             'lanjut' => ['nullable', 'boolean'],
         ], [
             'teks.required' => 'Tulis pertanyaannya.',
@@ -273,19 +284,69 @@ class SoalDalamPaket
                 ])->id;
             }
 
-            $pilihan = $soal->pilihan->sortBy('urutan')->values();
-
-            $baru[] = self::tulis($tujuan, $guru, [
-                'jenis' => $soal->jenis,
-                'teks' => $soal->teks,
-                'stimulus_id' => $soal->stimulus ? $cerita[$soal->stimulus_id] : null,
-                'pilihan' => $pilihan->pluck('teks')->all(),
-                'kunci' => $pilihan->filter->benar->keys()->all(),
-                'tetap' => $pilihan->filter->tetap->keys()->all(),
-            ], $soal->gambar, rapikan: false);
+            $baru[] = self::tulis($tujuan, $guru, self::isianSalinan($soal, $soal->stimulus ? $cerita[$soal->stimulus_id] : null), $soal->gambar, rapikan: false);
         }
 
         return $baru;
+    }
+
+    // Salin soal di paket yang sama, permintaan pemilik produk 19 November
+    // 2026, untuk soal mirip yang hanya berbeda angkanya. Tetap di ceritanya,
+    // bukan cerita baru seperti salinan bank, dan langsung di bawah aslinya.
+    // Tanda tidak diacak tidak ikut, karena dua soal tidak bisa ditahan di
+    // nomor yang sama.
+    public static function gandakan(PaketUjian $paket, Soal $soal, Pengguna $guru): Soal
+    {
+        $soal->load('pilihan');
+        $nomor = (int) $paket->soal()->whereKey($soal->id)->first()->pivot->urutan;
+
+        return DB::transaction(function () use ($paket, $soal, $guru, $nomor) {
+            $baru = self::tulis($paket, $guru, self::isianSalinan($soal, $soal->stimulus_id), $soal->gambar, rapikan: false);
+            UrutanSoal::taruh($paket, $baru->id, $nomor + 1);
+
+            return $baru;
+        });
+    }
+
+    private static function isianSalinan(Soal $soal, ?int $stimulusId): array
+    {
+        $pilihan = $soal->pilihan->sortBy('urutan')->values();
+
+        return [
+            'jenis' => $soal->jenis,
+            'teks' => $soal->teks,
+            'stimulus_id' => $stimulusId,
+            'pilihan' => $pilihan->pluck('teks')->all(),
+            // Berkasnya dipakai bersama, sama dengan gambar soal.
+            'gambar_pilihan' => $pilihan->pluck('gambar')->all(),
+            'kunci' => $pilihan->filter->benar->keys()->all(),
+            'tetap' => $pilihan->filter->tetap->keys()->all(),
+        ];
+    }
+
+    // Dua pilihan yang isinya sama, dibandingkan tanpa peduli huruf besar dan
+    // spasi berlebih. Mengembalikan huruf keduanya, misalnya ['B', 'D'].
+    // Kembarannya pilihanKembar di resources/js/soal/lembar.js, dipakai juga
+    // ValidasiSoalImpor supaya jalur Excel tidak lolos.
+    public static function pilihanKembar(array $pilihan): ?array
+    {
+        $dilihat = [];
+
+        foreach (array_values($pilihan) as $nomor => $teks) {
+            $rata = mb_strtolower(preg_replace('/\s+/u', ' ', trim((string) $teks)));
+
+            if ($rata === '') {
+                continue;
+            }
+
+            if (isset($dilihat[$rata])) {
+                return [chr(65 + $dilihat[$rata]), chr(65 + $nomor)];
+            }
+
+            $dilihat[$rata] = $nomor;
+        }
+
+        return null;
     }
 
     // Tiap esai bernilai 10, dan guru memberi skor 0 sampai 10 sesudah ujian.
@@ -312,8 +373,22 @@ class SoalDalamPaket
 
         $pilihan = array_map(fn ($teks) => trim((string) $teks), $request->input('pilihan', []));
 
-        if (count(array_filter($pilihan, fn (string $teks) => $teks !== '')) < 2) {
+        // Pilihan bergambar saja juga terisi sejak 19 November 2026.
+        $terisi = array_map(
+            fn ($nomor) => $pilihan[$nomor] !== ''
+                || $request->hasFile('gambar_pilihan_baru.'.$nomor)
+                || filled($request->input('gambar_pilihan_lama.'.$nomor)),
+            array_keys($pilihan),
+        );
+
+        if (count(array_filter($terisi)) < 2) {
             $pemeriksa->errors()->add('pilihan', 'Isi paling sedikit dua pilihan jawaban.');
+
+            return;
+        }
+
+        if ($kembar = self::pilihanKembar($pilihan)) {
+            $pemeriksa->errors()->add('pilihan', 'Pilihan '.$kembar[0].' dan '.$kembar[1].' isinya sama.');
 
             return;
         }
@@ -343,11 +418,31 @@ class SoalDalamPaket
         // Kunci menunjuk nomor pilihan seperti yang dikirim, jadi kunci yang
         // menunjuk pilihan kosong akan menghasilkan soal tanpa jawaban benar.
         foreach ($kunci as $nomor) {
-            if (($pilihan[(int) $nomor] ?? '') === '') {
+            if (! ($terisi[(int) $nomor] ?? false)) {
                 $pemeriksa->errors()->add('kunci', 'Kunci jawaban menunjuk pilihan yang masih kosong.');
 
                 return;
             }
         }
+    }
+
+    // Nama gambar tiap pilihan sesudah disimpan, sejajar dengan pilihan.
+    // Dipanggil sesudah periksa, supaya kiriman yang ditolak tidak
+    // meninggalkan berkas. Gambar baru menang atas gambar lama. Gambar lama
+    // hanya nama yang memang sudah dipakai pilihan soal itu, karena baris
+    // pilihan ditulis ulang tiap disimpan dan nama dari layar tidak dipercaya.
+    public static function gambarPilihan(Request $request, ?Soal $soal = null): array
+    {
+        $boleh = $soal ? $soal->pilihan()->whereNotNull('gambar')->pluck('gambar')->all() : [];
+
+        return array_map(function ($nomor) use ($request, $boleh) {
+            if ($request->hasFile('gambar_pilihan_baru.'.$nomor)) {
+                return GambarSoal::simpan($request->file('gambar_pilihan_baru.'.$nomor));
+            }
+
+            $lama = $request->input('gambar_pilihan_lama.'.$nomor);
+
+            return in_array($lama, $boleh, true) ? $lama : null;
+        }, array_keys((array) $request->input('pilihan', [])));
     }
 }

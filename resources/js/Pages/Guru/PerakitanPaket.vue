@@ -215,10 +215,30 @@ function ubahSusunan(baru) {
     }, { preserveScroll: true })
 }
 
+// Pertanyaannya tetap ada, pilihan pemilik produk 19 November 2026. Kabar
+// sesudahnya membawa tombol Urungkan sebagai jaring kedua.
 async function keluarkan(satu) {
     if (await tanya('Keluarkan soal ini?', { tombol: 'Keluarkan', bahaya: true })) {
         router.delete(alamat + '/soal/' + satu.id, { preserveScroll: true })
     }
+}
+
+// Salinannya langsung di bawah aslinya dan dibuka di formulir untuk diubah,
+// misalnya diganti angkanya. Perubahan soal yang sedang dibuka ditanyakan
+// dulu, sama dengan berpindah soal.
+async function salin(satu) {
+    if (! await tulis.value.bolehPindah()) {
+        return
+    }
+
+    router.post(alamat + '/soal/' + satu.id + '/salin', {}, {
+        preserveScroll: true,
+        onSuccess: () => {
+            const urut = susunan.value.findIndex((isi) => isi.id === satu.id)
+
+            disunting.value = susunan.value[urut + 1]?.id ?? null
+        },
+    })
 }
 
 async function hapusPaket() {
@@ -371,6 +391,7 @@ async function kirim() {
                         @pilih="pilih"
                         @ubah="ubahSusunan"
                         @keluarkan="keluarkan"
+                        @salin="salin"
                         @atur-cerita="aturCerita"
                         @hapus-cerita="hapusCerita"
                     />

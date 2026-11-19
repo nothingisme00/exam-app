@@ -113,6 +113,6 @@ class SoalBergembokTest extends TestCase
         $soal = PaketSoalUntukPerangkat::susun($this->peserta->fresh())[0];
 
         $this->assertArrayNotHasKey('tetap', $soal);
-        $this->assertSame(['id', 'teks'], array_keys($soal['pilihan'][0]));
+        $this->assertSame(['id', 'teks', 'gambar'], array_keys($soal['pilihan'][0]));
     }
 }

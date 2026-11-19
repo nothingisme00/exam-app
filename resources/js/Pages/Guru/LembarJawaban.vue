@@ -139,7 +139,10 @@ onUnmounted(() => window.removeEventListener('keydown', tanganiTombol))
                         <!-- Di HP lencananya turun ke bawah teks. Kalau di kanan,
                              dua lencana menjepit teks pilihan jadi satu kata per baris. -->
                         <div class="min-w-0 grow sm:flex sm:items-start sm:gap-3">
-                            <p class="grow whitespace-pre-line text-base"><TeksRumus :teks="pilih.teks" /></p>
+                            <div class="grow">
+                                <p v-if="pilih.teks" class="whitespace-pre-line text-base"><TeksRumus :teks="pilih.teks" /></p>
+                                <img v-if="pilih.gambar" :src="pilih.gambar" :alt="'Gambar pilihan ' + HURUF[nomor]" loading="lazy" class="max-h-40 rounded-lg border border-slate-200" :class="{ 'mt-2': pilih.teks }">
+                            </div>
                             <p v-if="pilih.dipilih || pilih.benar" class="mt-1 flex flex-wrap gap-1 sm:mt-0 sm:shrink-0">
                                 <Lencana v-if="pilih.dipilih" warna="biru">Jawaban siswa</Lencana>
                                 <Lencana v-if="pilih.benar" warna="hijau">Kunci</Lencana>

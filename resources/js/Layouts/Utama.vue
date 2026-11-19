@@ -3,6 +3,8 @@ import { Link, router, usePage } from '@inertiajs/vue3'
 import { computed, nextTick, onMounted, onUnmounted, ref, useSlots, useTemplateRef, watch } from 'vue'
 import { bacaBilahTertutup, bacaPil, simpanBilahTertutup, simpanPil } from '../bilah.js'
 import { layarLg, layarSm, papanKetikTerbuka } from '../layar.js'
+import { JEDA_PERIKSA_DETIK, perluTampil, periksaPembaruan, tandaiDitutup } from '../pembaruan.js'
+import { segarBerkala } from '../segar.js'
 import { buangSemuaDraf } from '../soal/draf.js'
 import { jawabPertanyaan, pertanyaan } from '../tanya.js'
 import Ikon from '../Komponen/Ikon.vue'
@@ -162,6 +164,41 @@ onMounted(() => {
 
 onUnmounted(() => window.removeEventListener('resize', taruhUlang))
 
+// Kartu Ada yang baru untuk guru dan operator, keputusan pemilik produk 19
+// November 2026. Dari prop saat masuk atau pindah halaman, artinya kode
+// terbaru sudah terpakai. Dari pemeriksaan lima menit kalau versi baru
+// terpasang selagi halaman ini terbuka, dan saat itu kartunya menyuruh
+// memuat ulang. Soal yang sedang diketik dan nilai yang belum terkirim sudah
+// tersimpan di perangkat, jadi muat ulang tidak menghilangkannya.
+const kartuPembaruan = ref(perluTampil(halaman.props.pembaruan) ? { ...halaman.props.pembaruan, baru: false } : null)
+
+function tutupPembaruan(muatUlang) {
+    tandaiDitutup(kartuPembaruan.value.id)
+    kartuPembaruan.value = null
+
+    if (muatUlang) {
+        window.location.reload()
+    }
+}
+
+let hentikanPeriksa = null
+
+onMounted(() => {
+    if (! ['guru', 'operator'].includes(pengguna.value?.peran)) {
+        return
+    }
+
+    hentikanPeriksa = segarBerkala(async () => {
+        const terbaru = await periksaPembaruan()
+
+        if (terbaru && terbaru.id !== halaman.props.pembaruan?.id && perluTampil(terbaru)) {
+            kartuPembaruan.value = { ...terbaru, baru: true }
+        }
+    }, JEDA_PERIKSA_DETIK)
+})
+
+onUnmounted(() => hentikanPeriksa?.())
+
 // Tablet guru yang diputar melewati 1024 piksel berganti dari nav bawah ke
 // bilah samping. Pilnya baru bisa ditaruh sesudah bilahnya tergambar.
 watch(layarLg, () => nextTick(taruhUlang))
@@ -270,6 +307,9 @@ function keluar() {
 // hilang setelah ditutup.
 const kabar = ref(null)
 const pesan = ref(null)
+// Alamat tombol Urungkan, misalnya sesudah soal dikeluarkan dari paket.
+// Kabarnya bertahan 8 detik supaya sempat ditekan.
+const urungkan = ref(null)
 let jedaKabar = null
 
 watch(() => halaman.props, (props) => {
@@ -282,10 +322,19 @@ watch(() => halaman.props, (props) => {
     }
 
     kabar.value = props.berhasil
+    urungkan.value = props.urungkan ?? null
     clearTimeout(jedaKabar)
     // Pesan panjang seperti "Cetak ulang kartunya" butuh waktu dibaca.
-    jedaKabar = setTimeout(() => (kabar.value = null), Math.max(3000, props.berhasil.length * 80))
+    jedaKabar = setTimeout(() => (kabar.value = null), urungkan.value ? 8000 : Math.max(3000, props.berhasil.length * 80))
 }, { immediate: true })
+
+function tekanUrungkan() {
+    const alamat = urungkan.value
+
+    kabar.value = null
+    urungkan.value = null
+    router.post(alamat, {}, { preserveScroll: true })
+}
 </script>
 
 <template>
@@ -683,6 +732,17 @@ watch(() => halaman.props, (props) => {
                         />
                     </svg>
                     {{ kabar }}
+                    <!-- Hanya tombol ini yang bisa diketuk. Kabarnya sendiri
+                         tetap tembus supaya tidak menghalangi halaman.
+                         Tombolnya putih, karena tindakan tidak pernah hijau. -->
+                    <button
+                        v-if="urungkan"
+                        type="button"
+                        class="pointer-events-auto ml-2 min-h-11 rounded-tombol bg-white px-3 font-semibold text-slate-900 hover:bg-slate-100"
+                        @click="tekanUrungkan"
+                    >
+                        Urungkan
+                    </button>
                 </p>
             </Transition>
         </div>
@@ -710,6 +770,28 @@ watch(() => halaman.props, (props) => {
                 <button type="button" class="tombol tombol-utama" @click="pesan = null">
                     Mengerti
                 </button>
+            </template>
+        </KartuPopup>
+
+        <KartuPopup v-else-if="kartuPembaruan" @tutup="tutupPembaruan(false)">
+            <template #judul>
+                <h2 class="text-lg font-semibold">Ada yang baru</h2>
+                <p class="mt-1 text-sm text-slate-600">Diperbarui {{ kartuPembaruan.tanggal }}</p>
+            </template>
+
+            <ul class="mt-4 list-disc space-y-2 pl-5 text-base">
+                <li v-for="(satu, nomor) in kartuPembaruan.poin" :key="nomor">{{ satu }}</li>
+            </ul>
+            <p v-if="kartuPembaruan.baru" class="mt-4 border-l-4 border-merek-600 pl-4 text-base font-medium">
+                Muat ulang halaman ini supaya pembaruannya terpakai.
+            </p>
+
+            <template #tombol>
+                <template v-if="kartuPembaruan.baru">
+                    <button type="button" class="tombol tombol-sekunder" @click="tutupPembaruan(false)">Nanti</button>
+                    <button type="button" class="tombol tombol-utama" @click="tutupPembaruan(true)">Muat ulang</button>
+                </template>
+                <button v-else type="button" class="tombol tombol-utama" @click="tutupPembaruan(false)">Mengerti</button>
             </template>
         </KartuPopup>
     </div>

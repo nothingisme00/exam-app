@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gantiJenis, hapusPilihan, lembarDariSoal, lembarKosong, tahanPosisi, tandaiKunci, yangKurang } from '../../resources/js/soal/lembar.js'
+import { gantiJenis, hapusPilihan, lembarDariSoal, lembarKosong, pilihanKembar, pilihanTerisi, tahanPosisi, tandaiKunci, yangKurang } from '../../resources/js/soal/lembar.js'
 
 // Lembar soal yang diisi guru. Logikanya ditaruh di berkas sendiri supaya
 // bisa diuji tanpa membuka halaman, karena kesalahan di sini membuat kunci
@@ -168,5 +168,48 @@ describe('lembar soal', () => {
     it('lembar baru berisi lima pilihan A sampai E', () => {
         expect(lembarKosong().pilihan).toEqual(['', '', '', '', ''])
         expect(lembarKosong('pgk').pilihan).toHaveLength(5)
+    })
+})
+
+// Dua pilihan yang isinya sama menahan simpan, 19 November 2026. Kembar
+// dengan SoalDalamPaket::pilihanKembar.
+describe('pilihan kembar', () => {
+    it('ditemukan tanpa peduli huruf besar dan spasi berlebih', () => {
+        expect(pilihanKembar(['50', '60', ' 60 ', '70'])).toEqual([1, 2])
+        expect(pilihanKembar(['Ibu  pergi', 'ibu pergi'])).toEqual([0, 1])
+        expect(pilihanKembar(['50', '60', '', ''])).toBeNull()
+    })
+
+    it('menahan simpan dengan menyebut hurufnya', () => {
+        const lembar = { ...lembarKosong('pg'), teks: 'Soal', pilihan: ['50', '60', '70', '60', ''], kunci: 0 }
+
+        expect(yangKurang(lembar)).toBe('Pilihan B dan D sama')
+    })
+})
+
+// Gambar di pilihan jawaban, keputusan pemilik produk 19 November 2026.
+describe('gambar pilihan', () => {
+    it('ikut bergeser saat pilihan di atasnya dihapus', () => {
+        const lembar = { ...lembarKosong('pg'), pilihan: ['a', 'b', 'c', 'd', 'e'] }
+        const berkas = { nama: 'segitiga.webp' }
+        lembar.gambar_pilihan_baru[3] = berkas
+        lembar.gambar_pilihan_lama[4] = 'soal/lama.webp'
+
+        hapusPilihan(lembar, 1)
+
+        expect(lembar.gambar_pilihan_baru).toEqual([null, null, berkas, null])
+        expect(lembar.gambar_pilihan_lama).toEqual([null, null, null, 'soal/lama.webp'])
+    })
+
+    it('membuat pilihan tanpa tulisan terhitung terisi dan boleh jadi kunci', () => {
+        const lembar = { ...lembarKosong('pg'), teks: 'Bangun mana yang segitiga?', pilihan: ['Lingkaran', '', '', '', ''], kunci: 1 }
+
+        expect(pilihanTerisi(lembar, 1)).toBe(false)
+        expect(yangKurang(lembar)).not.toBeNull()
+
+        lembar.gambar_pilihan_lama[1] = 'soal/segitiga.webp'
+
+        expect(pilihanTerisi(lembar, 1)).toBe(true)
+        expect(yangKurang(lembar)).toBeNull()
     })
 })

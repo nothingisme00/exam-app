@@ -25,7 +25,7 @@ class PaketSoalUntukPerangkat
         $soal = $peserta->soalDikerjakan()
             ->with([
                 'pilihan' => fn ($isi) => $isi
-                    ->select('id', 'soal_id', 'teks', 'urutan', 'tetap')
+                    ->select('id', 'soal_id', 'teks', 'gambar', 'urutan', 'tetap')
                     ->orderBy('urutan'),
                 'stimulus:id,teks,gambar',
             ])
@@ -80,6 +80,8 @@ class PaketSoalUntukPerangkat
             $pilihan[$tempat] = $teracak[$urut];
         }
 
-        return array_map(fn (PilihanSoal $pilih) => ['id' => $pilih->id, 'teks' => $pilih->teks], $pilihan);
+        // Gambar pilihan sejak 19 November 2026. Namanya sidik isi berkas, jadi
+        // tidak membawa apapun tentang kunci.
+        return array_map(fn (PilihanSoal $pilih) => ['id' => $pilih->id, 'teks' => $pilih->teks, 'gambar' => GambarSoal::alamat($pilih->gambar)], $pilihan);
     }
 }

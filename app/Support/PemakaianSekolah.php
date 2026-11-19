@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Enums\Peran;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
+use App\Models\PilihanSoal;
 use App\Models\Sekolah;
 use App\Models\Soal;
 use App\Models\Stimulus;
@@ -78,6 +79,11 @@ class PemakaianSekolah
             ->merge(
                 Stimulus::whereNotNull('gambar')
                     ->whereHas('paket', fn ($paket) => $paket->where('sekolah_id', $sekolah->id))
+                    ->pluck('gambar')
+            )
+            ->merge(
+                PilihanSoal::whereNotNull('gambar')
+                    ->whereHas('soal', fn ($soal) => $soal->where('sekolah_id', $sekolah->id))
                     ->pluck('gambar')
             )
             ->unique()

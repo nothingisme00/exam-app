@@ -358,8 +358,16 @@ class PaketUjianController extends Controller
                 'stimulus_id' => $satu->stimulus_id,
                 // Layar guru pemilik paket, bukan perangkat siswa. Kunci boleh
                 // tampil di sini supaya guru bisa memeriksa soalnya sendiri.
+                // Nama gambar pilihan ikut, supaya formulir ubah soal bisa
+                // mempertahankannya. Server hanya menerima nama milik soal itu.
                 'pilihan' => $satu->pilihan->sortBy('urutan')->values()
-                    ->map(fn ($pilih) => ['teks' => $pilih->teks, 'benar' => $pilih->benar, 'tetap' => $pilih->tetap])->all(),
+                    ->map(fn ($pilih) => [
+                        'teks' => $pilih->teks,
+                        'benar' => $pilih->benar,
+                        'tetap' => $pilih->tetap,
+                        'gambar' => GambarSoal::alamat($pilih->gambar),
+                        'gambar_nama' => $pilih->gambar,
+                    ])->all(),
             ])->values()->all(),
             // Cerita dinomori menurut urutan dibuat, supaya guru menyebutnya
             // Cerita 1, Cerita 2 tanpa perlu memberi judul.
@@ -422,10 +430,12 @@ class PaketUjianController extends Controller
             return $tolak;
         }
 
+        $isian = SoalDalamPaket::periksa($request);
+
         SoalDalamPaket::tulis(
             $paket,
             $request->user(),
-            SoalDalamPaket::periksa($request),
+            [...$isian, 'gambar_pilihan' => SoalDalamPaket::gambarPilihan($request)],
             $request->hasFile('gambar') ? GambarSoal::simpan($request->file('gambar')) : null,
         );
 
@@ -463,10 +473,12 @@ class PaketUjianController extends Controller
             return back()->with('pesan', 'Soal ini dipakai paket lain. Keluarkan lalu tulis ulang.');
         }
 
+        $isian = SoalDalamPaket::periksa($request);
+
         SoalDalamPaket::ubah(
             $paket,
             $soal,
-            SoalDalamPaket::periksa($request),
+            [...$isian, 'gambar_pilihan' => SoalDalamPaket::gambarPilihan($request, $soal)],
             $request->hasFile('gambar') ? GambarSoal::simpan($request->file('gambar')) : null,
             $request->boolean('hapus_gambar'),
         );
@@ -518,15 +530,85 @@ class PaketUjianController extends Controller
         // terhapus lewat paket draf sendiri. Audit 9 Oktober 2026.
         abort_unless($paket->soal()->whereKey($soal->id)->exists(), 404);
 
-        // Satu transaksi, kalau tidak soal yang sudah lepas dari paket tetapi
-        // gagal terhapus jadi yatim yang tidak terlihat layar manapun.
-        DB::transaction(function () use ($paket, $soal) {
+        // Sejak 19 November 2026 soalnya baru dihapus saat soal berikutnya
+        // dikeluarkan, supaya kabar Urungkan bisa memasangnya lagi. Letaknya
+        // dicatat di sesi guru, jadi Urungkan tidak mempercayai kiriman layar.
+        // Yang tertinggal karena guru pergi disapu ujian:bersihkan-gambar.
+        $letak = $paket->soal()->whereKey($soal->id)->first()->pivot;
+        $catatan = [
+            'soal' => $soal->id,
+            'paket' => $paket->id,
+            'nomor' => (int) $letak->urutan,
+            'bobot' => $letak->bobot,
+            'tetap' => (bool) $letak->tetap,
+        ];
+        $sebelumnya = $request->session()->pull(self::SOAL_DIKELUARKAN);
+
+        DB::transaction(function () use ($paket, $soal, $sebelumnya) {
             $paket->soal()->detach($soal->id);
-            SoalYatim::bersihkan([$soal->id]);
+
+            if ($sebelumnya) {
+                SoalYatim::bersihkan([$sebelumnya['soal']]);
+            }
+
             UrutanSoal::rapikan($paket);
         });
 
-        return back()->with('berhasil', 'Soal dikeluarkan.');
+        $request->session()->put(self::SOAL_DIKELUARKAN, $catatan);
+
+        return back()
+            ->with('berhasil', 'Soal '.$catatan['nomor'].' dikeluarkan.')
+            ->with('urungkan', '/guru/paket/'.$paket->id.'/kembalikan-soal');
+    }
+
+    private const SOAL_DIKELUARKAN = 'soal_dikeluarkan';
+
+    // Urungkan dari kabar sesudah soal dikeluarkan. Hanya soal yang dicatat
+    // sesi guru ini untuk paket ini, dan hanya selama soal itu belum terpasang
+    // di paket manapun. Ceritanya ikut kalau masih ada, dan tanda tidak
+    // diacaknya kembali seperti semula.
+    public function kembalikanSoal(Request $request, PaketUjian $paket): RedirectResponse
+    {
+        if ($tolak = $this->tolakKalauBukanDraf($request, $paket)) {
+            return $tolak;
+        }
+
+        $catatan = $request->session()->get(self::SOAL_DIKELUARKAN);
+        $soal = $catatan && $catatan['paket'] === $paket->id
+            ? Soal::where('sekolah_id', $paket->sekolah_id)->whereDoesntHave('paketUjian')->find($catatan['soal'])
+            : null;
+
+        if ($soal === null) {
+            return back()->with('pesan', 'Soal itu sudah tidak bisa dikembalikan.');
+        }
+
+        DB::transaction(function () use ($paket, $soal, $catatan) {
+            if ($soal->stimulus_id && ! $paket->stimulus()->whereKey($soal->stimulus_id)->exists()) {
+                $soal->update(['stimulus_id' => null]);
+            }
+
+            $paket->soal()->attach($soal->id, ['urutan' => 0, 'bobot' => $catatan['bobot'], 'tetap' => $catatan['tetap']]);
+            UrutanSoal::taruh($paket, $soal->id, $catatan['nomor']);
+        });
+
+        $request->session()->forget(self::SOAL_DIKELUARKAN);
+
+        return back()->with('berhasil', 'Soal '.$catatan['nomor'].' dikembalikan.');
+    }
+
+    // Salin soal ini, untuk soal mirip yang hanya berbeda angkanya. Salinannya
+    // langsung di bawah aslinya, dan halaman membukanya di formulir.
+    public function salinSoal(Request $request, PaketUjian $paket, Soal $soal): RedirectResponse
+    {
+        if ($tolak = $this->tolakKalauBukanDraf($request, $paket)) {
+            return $tolak;
+        }
+
+        abort_unless($paket->soal()->whereKey($soal->id)->exists(), 404);
+
+        SoalDalamPaket::gandakan($paket, $soal, $request->user());
+
+        return back()->with('berhasil', 'Soal disalin.');
     }
 
     public function susun(Request $request, PaketUjian $paket): RedirectResponse

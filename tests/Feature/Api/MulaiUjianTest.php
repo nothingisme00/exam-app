@@ -124,7 +124,7 @@ class MulaiUjianTest extends TestCase
             $this->assertSame(['id', 'jenis', 'teks', 'gambar', 'bobot', 'stimulus', 'pilihan'], array_keys($soal));
 
             foreach ($soal['pilihan'] as $pilihan) {
-                $this->assertSame(['id', 'teks'], array_keys($pilihan));
+                $this->assertSame(['id', 'teks', 'gambar'], array_keys($pilihan));
             }
         }
     }

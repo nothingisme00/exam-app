@@ -93,7 +93,8 @@ class TemplateSoal
 
     // Diisi soal sejak 17 November 2026, untuk unduh soal paket lewat
     // EksporSoal. Tiap butir berkunci nama bagian (CERITA, SOAL, A, KUNCI),
-    // ditambah gambar dan gambar_cerita berupa nama berkas GambarSoal. Tanpa
+    // ditambah gambar, gambar_cerita, dan gambar_pilihan berupa nama berkas
+    // GambarSoal. Tanpa
     // soal hasilnya template kosong yang sama persis dengan dulu.
     public static function buat(string $jenis, array $soal = []): Spreadsheet
     {
@@ -139,7 +140,9 @@ class TemplateSoal
                 'kategori' => 'Wajib diisi: SOAL berupa satu pernyataan, dan KUNCI berupa Benar atau Salah. Baris biru boleh kosong.',
                 default => 'Wajib diisi: SOAL, A, B, dan KUNCI berupa satu huruf A sampai E. Baris biru boleh kosong.',
             },
-            'GAMBAR: tempel gambarnya (Ctrl+V) di baris GAMBAR. Boleh dikecilkan, asal pojok kiri atasnya tetap di baris itu.',
+            in_array($jenis, ['pg', 'pgk'], true)
+                ? 'GAMBAR: tempel gambarnya (Ctrl+V) di baris GAMBAR, atau di baris A sampai E untuk gambar pilihan. Boleh dikecilkan, asal pojok kiri atasnya tetap di baris itu.'
+                : 'GAMBAR: tempel gambarnya (Ctrl+V) di baris GAMBAR. Boleh dikecilkan, asal pojok kiri atasnya tetap di baris itu.',
             'CERITA: tulis lengkap di soal pertamanya, soal berikutnya cukup diisi SAMA. Gambar di baris CERITA ikut tampil di semua soalnya.',
             'Menempel teks dari Word: klik dua kali selnya dulu, baru tempel, supaya tidak terpecah ke baris bawah.',
         ];
@@ -211,9 +214,11 @@ class TemplateSoal
                 $kertas->setCellValueExplicit([3, $baris], $soal[$nama], DataType::TYPE_STRING);
             }
 
-            $gambar = match ($nama) {
-                'GAMBAR' => $soal['gambar'] ?? null,
-                'CERITA' => $soal['gambar_cerita'] ?? null,
+            // Gambar pilihan di baris pilihannya sejak 19 November 2026.
+            $gambar = match (true) {
+                $nama === 'GAMBAR' => $soal['gambar'] ?? null,
+                $nama === 'CERITA' => $soal['gambar_cerita'] ?? null,
+                in_array($nama, self::HURUF, true) => $soal['gambar_pilihan'][array_search($nama, self::HURUF, true)] ?? null,
                 default => null,
             };
 

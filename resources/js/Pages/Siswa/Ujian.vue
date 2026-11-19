@@ -597,13 +597,16 @@ onUnmounted(() => {
                          letaknya tidak bergeser satu piksel. Pilihan ganda
                          tetap lingkaran dan pilihan ganda kompleks tetap kotak. -->
                     <ul class="space-y-3" :class="soalSekarang.jenis === 'pgk' ? 'mt-3' : 'mt-6'">
-                        <li v-for="(pilihan, urut) in soalSekarang.pilihan" :key="pilihan.id">
+                        <li v-for="(pilihan, urut) in soalSekarang.pilihan" :key="pilihan.id" class="relative">
                             <button
                                 type="button"
                                 class="flex min-h-14 w-full items-center gap-3 rounded-xl border px-4 py-3 text-left text-lg leading-relaxed transition-colors duration-150 motion-reduce:transition-none"
-                                :class="dipilih(soalSekarang.id, pilihan.id)
-                                    ? 'border-merek-700 bg-merek-50 ring-1 ring-merek-700'
-                                    : 'border-slate-300 bg-white'"
+                                :class="[
+                                    dipilih(soalSekarang.id, pilihan.id)
+                                        ? 'border-merek-700 bg-merek-50 ring-1 ring-merek-700'
+                                        : 'border-slate-300 bg-white',
+                                    { 'pr-14': pilihan.gambar },
+                                ]"
                                 :aria-pressed="dipilih(soalSekarang.id, pilihan.id)"
                                 @click="pilih(soalSekarang, pilihan.id)"
                             >
@@ -617,7 +620,28 @@ onUnmounted(() => {
                                     ]"
                                     aria-hidden="true"
                                 >{{ HURUF[urut] }}</span>
-                                <span class="min-w-0 wrap-break-word"><TeksRumus :teks="pilihan.teks" /></span>
+                                <span class="min-w-0 grow wrap-break-word">
+                                    <TeksRumus v-if="pilihan.teks" :teks="pilihan.teks" />
+                                    <img
+                                        v-if="pilihan.gambar"
+                                        :src="pilihan.gambar"
+                                        :alt="'Gambar pilihan ' + HURUF[urut]"
+                                        class="block max-h-48 rounded-lg border border-slate-200"
+                                        :class="{ 'mt-2': pilihan.teks }"
+                                    >
+                                </span>
+                            </button>
+                            <!-- Gambar pilihan, 19 November 2026. Mengetuk pilihannya
+                                 memilih, jadi memperbesar lewat tombol sendiri di
+                                 pojok, bukan di dalam tombol pilihan. -->
+                            <button
+                                v-if="pilihan.gambar"
+                                type="button"
+                                class="absolute top-1.5 right-1.5 flex size-11 items-center justify-center rounded-tombol text-slate-600"
+                                :aria-label="'Perbesar gambar pilihan ' + HURUF[urut]"
+                                @click="gambarBesar = pilihan.gambar"
+                            >
+                                <Ikon nama="perbesar" kelas="h-5 w-5" />
                             </button>
                         </li>
                     </ul>

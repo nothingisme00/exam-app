@@ -131,6 +131,8 @@ class IsolasiSekolahTest extends TestCase
             ['post', "/guru/paket/{$draf}/soal"],
             ['post', "/guru/paket/{$draf}/soal/{$soal}"],
             ['delete', "/guru/paket/{$draf}/soal/{$soal}"],
+            ['post', "/guru/paket/{$draf}/soal/{$soal}/salin"],
+            ['post', "/guru/paket/{$draf}/kembalikan-soal"],
             ['put', "/guru/paket/{$draf}/susun"],
             ['get', "/guru/paket/{$draf}/unggah"],
             ['post', "/guru/paket/{$draf}/unggah"],

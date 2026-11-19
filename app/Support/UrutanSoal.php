@@ -82,6 +82,27 @@ class UrutanSoal
         }
     }
 
+    // Menaruh satu soal yang sudah terpasang di paket ke nomor tertentu, lalu
+    // menomori ulang. Dipakai Salin soal (tepat di bawah aslinya) dan
+    // Urungkan sesudah soal dikeluarkan (kembali ke nomor asalnya). Soal
+    // cerita tetap dikumpulkan di bloknya lewat rapikan.
+    public static function taruh(PaketUjian $paket, int $idSoal, int $nomor): void
+    {
+        $urutan = $paket->soal()->orderBy('paket_soal.urutan')->pluck('soal.id')
+            ->map(fn ($id) => (int) $id)
+            ->reject(fn ($id) => $id === $idSoal)
+            ->values()
+            ->all();
+
+        array_splice($urutan, max(0, min($nomor - 1, count($urutan))), 0, [$idSoal]);
+
+        foreach ($urutan as $urut => $id) {
+            $paket->soal()->updateExistingPivot($id, ['urutan' => $urut + 1]);
+        }
+
+        self::rapikan($paket);
+    }
+
     // Blok cerita ditahan kalau salah satu anggotanya ditahan, supaya soal
     // yang baru ditulis ke cerita itu ikut terkunci tanpa disetel lagi.
     private static function ditahan(array $kelompok): bool

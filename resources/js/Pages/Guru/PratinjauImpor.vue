@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import TeksRumus from '../../Komponen/TeksRumus.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { pilihanKembar } from '../../soal/lembar.js'
 import { datar } from '../../soal/rumus.js'
 import { tempelTeks } from '../../soal/tempel.js'
 
@@ -94,10 +95,18 @@ function periksa(satu) {
 
     if (berpilihan(satu)) {
         const pilihan = satu.pilihan.map((teks) => (teks ?? '').trim())
+        // Pilihan terisi kalau bertulisan atau bergambar.
+        const terisi = pilihan.map((teks, nomor) => teks !== '' || Boolean(satu.gambar_pilihan?.[nomor]))
         const kunci = ganda(satu) ? (satu.kunci ?? []) : (satu.kunci === null || satu.kunci === undefined ? [] : [satu.kunci])
 
-        if (pilihan.filter((teks) => teks !== '').length < 2) {
+        if (terisi.filter(Boolean).length < 2) {
             pesan.push('pilihan jawabannya kurang dari dua')
+        }
+
+        const kembar = pilihanKembar(pilihan)
+
+        if (kembar) {
+            pesan.push('pilihan ' + HURUF[kembar[0]] + ' dan ' + HURUF[kembar[1]] + ' isinya sama')
         }
 
         if (kunci.length === 0) {
@@ -105,7 +114,7 @@ function periksa(satu) {
         }
 
         for (const nomor of kunci) {
-            if (pilihan[nomor] === '') {
+            if (! terisi[nomor]) {
                 pesan.push('kunci jawabannya ' + HURUF[nomor] + ' tetapi pilihan ' + HURUF[nomor] + ' kosong')
             }
         }
@@ -147,6 +156,7 @@ function simpan() {
             pilihan: satu.pilihan,
             kunci: satu.kunci,
             gambar: satu.gambar,
+            gambar_pilihan: satu.gambar_pilihan ?? [],
             cerita: satu.cerita,
             gambar_cerita: satu.gambar_cerita,
         })),
@@ -264,14 +274,16 @@ function simpan() {
                                         class="isian"
                                         :aria-label="'Pilihan ' + huruf"
                                     >
+                                    <img v-if="satu.gambar_pilihan_alamat?.[urut]" :src="satu.gambar_pilihan_alamat[urut]" :alt="'Gambar pilihan ' + huruf" class="h-11 w-auto shrink-0 rounded-lg border border-slate-200">
                                 </template>
 
-                                <template v-else-if="satu.pilihan[urut]">
+                                <template v-else-if="satu.pilihan[urut] || satu.gambar_pilihan_alamat?.[urut]">
                                     <span
                                         class="w-7 shrink-0 text-base font-semibold"
                                         :class="kunciTerpilih(satu, urut) ? 'text-emerald-700' : 'text-slate-600'"
                                     >{{ huruf }}</span>
-                                    <span class="text-base"><TeksRumus :teks="satu.pilihan[urut]" /></span>
+                                    <span v-if="satu.pilihan[urut]" class="text-base"><TeksRumus :teks="satu.pilihan[urut]" /></span>
+                                    <img v-if="satu.gambar_pilihan_alamat?.[urut]" :src="satu.gambar_pilihan_alamat[urut]" :alt="'Gambar pilihan ' + huruf" class="max-h-24 rounded-lg border border-slate-200">
                                     <span
                                         v-if="kunciTerpilih(satu, urut)"
                                         class="text-base font-semibold text-emerald-700"

@@ -6,6 +6,7 @@ use App\Enums\Peran;
 use App\Models\Pengguna;
 use App\Models\SesiUjian;
 use App\Support\Pengaturan;
+use App\Support\PesanPembaruan;
 use App\Support\TampilanSekolah;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -115,8 +116,13 @@ class HandleInertiaRequests extends Middleware
             'sebutan' => fn () => TampilanSekolah::sebutan($pengguna?->sekolah),
             'tautan' => $this->menu($request, $pengguna),
             'pengumuman' => $this->pengumuman($pengguna),
+            // Kartu Ada yang baru, 19 November 2026. Hanya guru dan operator.
+            'pembaruan' => fn () => PesanPembaruan::untuk($pengguna),
             'pesan' => fn () => $request->session()->get('pesan'),
             'berhasil' => fn () => $request->session()->get('berhasil'),
+            // Alamat tombol Urungkan di kabar berhasil, misalnya sesudah soal
+            // dikeluarkan dari paket.
+            'urungkan' => fn () => $request->session()->get('urungkan'),
         ];
     }
 

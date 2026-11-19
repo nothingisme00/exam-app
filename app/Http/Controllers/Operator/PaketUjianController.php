@@ -113,7 +113,7 @@ class PaketUjianController extends Controller
                         'gambar' => GambarSoal::alamat($satu->stimulus->gambar),
                     ] : null,
                     'pilihan' => $satu->pilihan->sortBy('urutan')->values()
-                        ->map(fn ($pilih) => ['teks' => $pilih->teks, 'benar' => $pilih->benar]),
+                        ->map(fn ($pilih) => ['teks' => $pilih->teks, 'gambar' => GambarSoal::alamat($pilih->gambar), 'benar' => $pilih->benar]),
                 ])->values(),
         ]);
     }

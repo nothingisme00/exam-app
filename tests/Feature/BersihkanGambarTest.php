@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Soal;
+use App\Support\SoalDalamPaket;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -75,6 +76,28 @@ class BersihkanGambarTest extends TestCase
         $this->artisan('ujian:bersihkan-gambar')->assertSuccessful();
 
         Storage::disk('public')->assertExists('soal/cerita.webp');
+    }
+
+    // Gambar pilihan, sejak 19 November 2026, kolomnya di pilihan_soal.
+    // Kalau tidak ikut dihitung, semua gambar pilihan terhapus Minggu pertama.
+    public function test_gambar_pilihan_tidak_disentuh(): void
+    {
+        Storage::disk('public')->put('soal/pilihan.webp', 'isi');
+        touch(Storage::disk('public')->path('soal/pilihan.webp'), now()->subDays(3)->timestamp);
+
+        $this->siapkanGuru();
+        $paket = $this->buatPaketDraf();
+        SoalDalamPaket::tulis($paket, $this->guru, [
+            'jenis' => 'pg',
+            'teks' => 'Bangun mana yang segitiga?',
+            'pilihan' => ['Lingkaran', ''],
+            'gambar_pilihan' => [null, 'soal/pilihan.webp'],
+            'kunci' => 1,
+        ]);
+
+        $this->artisan('ujian:bersihkan-gambar')->assertSuccessful();
+
+        Storage::disk('public')->assertExists('soal/pilihan.webp');
     }
 
     public function test_gambar_yang_baru_diunggah_diberi_tenggang(): void

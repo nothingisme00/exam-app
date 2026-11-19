@@ -59,13 +59,29 @@ class ValidasiSoalImpor
         }
 
         $pilihan = array_map(fn ($teks) => trim((string) $teks), $satu['pilihan'] ?? []);
+        $gambar = array_values((array) ($satu['gambar_pilihan'] ?? []));
         $kunci = array_values(array_filter(
             (array) ($satu['kunci'] ?? []),
             fn ($nomor) => is_numeric($nomor),
         ));
 
-        if (count(array_filter($pilihan, fn ($teks) => $teks !== '')) < 2) {
+        foreach ($gambar as $nama) {
+            if ($nama !== null && ! GambarSoal::sah($nama)) {
+                $pesan[] = 'gambar pilihannya tidak terbaca, unggah ulang berkas Excelnya';
+
+                break;
+            }
+        }
+
+        // Pilihan terisi kalau bertulisan atau bergambar.
+        $terisi = array_map(fn ($nomor) => $pilihan[$nomor] !== '' || ($gambar[$nomor] ?? null) !== null, array_keys($pilihan));
+
+        if (count(array_filter($terisi)) < 2) {
             $pesan[] = 'pilihan jawabannya kurang dari dua';
+        }
+
+        if ($kembar = SoalDalamPaket::pilihanKembar($pilihan)) {
+            $pesan[] = 'pilihan '.$kembar[0].' dan '.$kembar[1].' isinya sama';
         }
 
         if ($kunci === []) {
@@ -79,7 +95,7 @@ class ValidasiSoalImpor
         }
 
         foreach ($kunci as $nomor) {
-            if (($pilihan[(int) $nomor] ?? '') === '') {
+            if (! ($terisi[(int) $nomor] ?? false)) {
                 $pesan[] = 'kunci jawabannya menunjuk pilihan yang kosong';
 
                 break;

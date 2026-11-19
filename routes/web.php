@@ -36,6 +36,7 @@ use App\Http\Controllers\Operator\UnduhDataController;
 use App\Http\Controllers\Pengawas\JagaController as PengawasJagaController;
 use App\Http\Controllers\Pengawas\LinkController as PengawasLinkController;
 use App\Http\Controllers\Pengawas\SesiController as PengawasSesiController;
+use App\Http\Controllers\PembaruanController;
 use App\Http\Controllers\PerawatanController;
 use App\Http\Controllers\Siswa\UjianController as SiswaUjianController;
 use App\Http\Controllers\Superadmin\JejakController;
@@ -72,6 +73,10 @@ Route::middleware('auth')->group(function () {
     Route::post('keluar', [LoginController::class, 'destroy'])->name('keluar');
 
 });
+
+// Pesan Ada yang baru, diperiksa layar yang terbuka tiap lima menit. Di luar
+// langganan dan perawatan, karena isinya hanya kalimat.
+Route::get('pembaruan', PembaruanController::class)->middleware(['auth', 'peran:operator,guru', 'throttle:10,1,pembaruan']);
 
 // Tanda tangan kepala sekolah di kartu ujian dan rapor, dari cakram privat.
 Route::get('tanda-tangan-kepala', TandaTanganController::class)->middleware(['auth', 'peran:operator,guru']);
@@ -287,6 +292,8 @@ Route::middleware(['auth', 'peran:guru', 'langganan', 'perawatan'])->prefix('gur
     // POST, bukan PUT, karena kirimannya bisa membawa berkas gambar.
     Route::post('paket/{paket}/soal/{soal}', [PaketUjianController::class, 'ubahSoal']);
     Route::delete('paket/{paket}/soal/{soal}', [PaketUjianController::class, 'hapusSoal']);
+    Route::post('paket/{paket}/soal/{soal}/salin', [PaketUjianController::class, 'salinSoal']);
+    Route::post('paket/{paket}/kembalikan-soal', [PaketUjianController::class, 'kembalikanSoal']);
     Route::post('paket/{paket}/cerita', [PaketUjianController::class, 'simpanCerita']);
     Route::post('paket/{paket}/cerita/{stimulus}', [PaketUjianController::class, 'simpanCerita']);
     Route::delete('paket/{paket}/cerita/{stimulus}', [PaketUjianController::class, 'hapusCerita']);

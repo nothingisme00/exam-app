@@ -30,7 +30,8 @@ const props = defineProps({
 })
 
 const HURUF = 'ABCDEFGH'
-const pilihanTerisi = computed(() => props.pilihan.filter((teks) => teks.trim()))
+// Tiap pilihan berupa { teks, gambar }, karena pilihan boleh bergambar saja.
+const pilihanTerisi = computed(() => props.pilihan.filter((satu) => satu.teks.trim() || satu.gambar))
 const total = computed(() => Math.max(props.jumlah ?? 0, props.nomor))
 </script>
 
@@ -109,7 +110,10 @@ const total = computed(() => Math.max(props.jumlah ?? 0, props.nomor))
                                     class="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-slate-400 text-base font-semibold text-slate-700"
                                     :class="jenis === 'pgk' ? 'rounded-md' : 'rounded-full'"
                                 >{{ HURUF[urut] }}</span>
-                                <span class="min-w-0 wrap-break-word"><TeksRumus :teks="isi" /></span>
+                                <span class="min-w-0 grow wrap-break-word">
+                                    <TeksRumus v-if="isi.teks.trim()" :teks="isi.teks" />
+                                    <img v-if="isi.gambar" :src="isi.gambar" alt="" class="block max-h-40 rounded-lg border border-slate-200" :class="{ 'mt-2': isi.teks.trim() }">
+                                </span>
                             </li>
                         </ul>
                     </template>

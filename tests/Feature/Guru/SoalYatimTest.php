@@ -31,12 +31,16 @@ class SoalYatimTest extends TestCase
         $this->paket = $this->buatPaketDraf();
     }
 
+    // Sejak 19 November 2026 soalnya baru dihapus saat soal berikutnya
+    // dikeluarkan atau saat penyapu mingguan jalan, supaya Urungkan bisa
+    // memasangnya lagi. Yang tetap dijaga: soal itu tidak tinggal selamanya.
     public function test_soal_yang_dikeluarkan_dari_paket_draf_benar_benar_terhapus(): void
     {
         $soal = $this->isiBankSoal(1, 'Aljabar')[0];
         $this->paket->soal()->attach($soal->id, ['urutan' => 1, 'bobot' => 1]);
 
         $this->keluarkan($soal)->assertSessionHasNoErrors();
+        $this->artisan('ujian:bersihkan-gambar')->assertSuccessful();
 
         $this->assertNull(Soal::find($soal->id), 'Soal yang dikeluarkan harus ikut terhapus.');
         $this->assertSame(0, PilihanSoal::where('soal_id', $soal->id)->count());

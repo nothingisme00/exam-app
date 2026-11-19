@@ -130,6 +130,7 @@ class AnalisisButir
                 return [
                     'id' => $pilihan->id,
                     'teks' => $pilihan->teks,
+                    'gambar' => GambarSoal::alamat($pilihan->gambar),
                     'benar' => $pilihan->benar,
                     'persen' => $persen,
                     // Pengecoh yang hampir tidak dipilih siapapun tidak

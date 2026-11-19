@@ -49,7 +49,7 @@ class PilihanTetapTest extends TestCase
 
         $pilihan = $this->mulaiUjian()['soal'][0]['pilihan'][0];
 
-        $this->assertSame(['id', 'teks'], array_keys($pilihan));
+        $this->assertSame(['id', 'teks', 'gambar'], array_keys($pilihan));
     }
 
     // Pilihan kosong dibuang lalu dinomori ulang. Tanda tetap harus ikut

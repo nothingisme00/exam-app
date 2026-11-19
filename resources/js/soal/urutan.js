@@ -49,6 +49,38 @@ export function geserDalamBlok(soal, urut, arah) {
     return salinan
 }
 
+// Seret untuk mengurutkan, permintaan pemilik produk 19 November 2026.
+// Aturannya sama dengan tombol naik dan turun: soal lepas dan cerita pindah
+// sebagai blok, anggota cerita hanya di dalam ceritanya. `ke` adalah letak
+// barunya di daftar hasil. Daftar yang sama dikembalikan kalau tidak ada yang
+// berpindah, supaya tidak ada simpanan yang sia sia.
+export function pindahBlok(soal, dari, ke) {
+    const blok = susunBlok(soal)
+
+    if (dari === ke || ke < 0 || ke >= blok.length) {
+        return soal
+    }
+
+    const [dipindah] = blok.splice(dari, 1)
+    blok.splice(ke, 0, dipindah)
+
+    return blok.flatMap((satu) => satu.soal)
+}
+
+export function pindahDalamBlok(soal, dari, ke) {
+    const cerita = soal[dari]?.stimulus_id
+
+    if (dari === ke || ! cerita || soal[ke]?.stimulus_id !== cerita) {
+        return soal
+    }
+
+    const salinan = [...soal]
+    const [dipindah] = salinan.splice(dari, 1)
+    salinan.splice(ke, 0, dipindah)
+
+    return salinan
+}
+
 // Soal yang tidak diacak dipilih guru lewat kartu AturTidakDiacak, lengkap
 // dengan nomor tampilnya. Server menahan soal itu di nomornya lewat
 // UrutanSoal::acak, jadi nomor di daftar guru sama dengan nomor yang dilihat

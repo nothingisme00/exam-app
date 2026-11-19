@@ -14,12 +14,12 @@
 // gembok kecil di tiap baris yang sulit dipahami.
 //
 // Menyimpan urutan dan menanyakan konfirmasi tetap di halaman perakitan.
-import { computed, ref } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 import AturTidakDiacak from './AturTidakDiacak.vue'
 import Ikon from './Ikon.vue'
 import { layarSm } from '../layar.js'
 import { datar } from '../soal/rumus.js'
-import { ditahan, geserBlok, geserDalamBlok, susunBlok } from '../soal/urutan.js'
+import { ditahan, geserBlok, geserDalamBlok, pindahBlok, pindahDalamBlok, susunBlok } from '../soal/urutan.js'
 
 const props = defineProps({
     soal: { type: Array, required: true },
@@ -29,15 +29,33 @@ const props = defineProps({
     dikerjakan: { type: Number, default: null },
 })
 
-const emit = defineEmits(['pilih', 'ubah', 'keluarkan', 'aturCerita', 'hapusCerita'])
+const emit = defineEmits(['pilih', 'ubah', 'keluarkan', 'salin', 'aturCerita', 'hapusCerita'])
 
 const JENIS = { pg: 'PG', pgk: 'PG kompleks', kategori: 'PG kategori', esai: 'Esai' }
 
 const TOMBOL_IKON = 'flex h-11 w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-white hover:text-slate-900 disabled:opacity-30 disabled:hover:bg-transparent sm:h-9 sm:w-9'
 
-const blok = computed(() => susunBlok(props.soal))
+// Seret untuk mengurutkan, permintaan pemilik produk 19 November 2026.
+// Selama diseret, daftar digambar dari urutan sementara. Dilepas, urutannya
+// dikirim sekali lewat ubah, sama dengan tombol naik dan turun. Lewat Pointer
+// Events, bukan drag and drop HTML5 yang tidak jalan di layar sentuh.
+const seret = ref(null)
+const isiDaftar = useTemplateRef('isiDaftar')
 
-// Blok milik tiap soal, dicari lewat urutan datarnya.
+const daftar = computed(() => {
+    const s = seret.value
+
+    if (! s) {
+        return props.soal
+    }
+
+    return s.jenis === 'blok' ? pindahBlok(props.soal, s.dari, s.ke) : pindahDalamBlok(props.soal, s.dari, s.ke)
+})
+
+const blok = computed(() => susunBlok(daftar.value))
+
+// Blok milik tiap soal, dicari lewat urutan datarnya. Selama diseret,
+// semuanya dibaca dari urutan sementara.
 const blokSoal = computed(() => blok.value.flatMap((satu, nomor) => satu.soal.map(() => nomor)))
 
 const ceritaDari = (id) => props.cerita.find((satu) => satu.id === id)
@@ -73,8 +91,10 @@ function keterangan(satu) {
         JENIS[satu.jenis],
         satu.jenis === 'esai'
             ? null
-            : 'Kunci: ' + satu.pilihan.filter((pilih) => pilih.benar).map((pilih) => datar(pilih.teks)).join(', '),
-        satu.gambar ? 'Gambar' : null,
+            // Kunci bergambar saja ditulis hurufnya, kalau tidak barisnya
+            // berbunyi "Kunci:" tanpa apa apa.
+            : 'Kunci: ' + satu.pilihan.flatMap((pilih, urut) => (pilih.benar ? [datar(pilih.teks) || 'ABCDE'[urut] + ' (gambar)'] : [])).join(', '),
+        satu.gambar || satu.pilihan.some((pilih) => pilih.gambar) ? 'Gambar' : null,
         ditahanPilihan ? ditahanPilihan + ' pilihan ditahan' : null,
     ].filter(Boolean).join(' · ')
 }
@@ -107,6 +127,113 @@ function diUjung(urut, arah) {
     }
 
     return props.soal[urut + arah]?.stimulus_id !== satu.stimulus_id
+}
+
+// Pegangan hanya ada kalau ada tempat untuk berpindah.
+const bisaDiseretBlok = computed(() => blok.value.length > 1)
+const anggotaCerita = (urut) => blok.value[blokSoal.value[urut]].soal.length
+
+// Soal yang sedang diubah ditandai lewat id, supaya tandanya tidak lompat ke
+// soal lain selama urutan sementara berubah.
+const idDisunting = computed(() => props.soal[props.disunting]?.id)
+
+function diseret(urut) {
+    const s = seret.value
+
+    return Boolean(s) && (s.jenis === 'blok'
+        ? blok.value[blokSoal.value[urut]].soal.some((satu) => satu.id === s.id)
+        : daftar.value[urut].id === s.id)
+}
+
+function mulaiSeret(peristiwa, jenis, urut) {
+    if (peristiwa.button > 0) {
+        return
+    }
+
+    peristiwa.preventDefault()
+
+    // Tanpa tangkapan, gerakannya tetap terbaca selama jari di atas pegangan.
+    try {
+        peristiwa.currentTarget.setPointerCapture(peristiwa.pointerId)
+    } catch {
+        // Diabaikan.
+    }
+
+    const dari = jenis === 'blok' ? blokSoal.value[urut] : urut
+
+    seret.value = { jenis, dari, ke: dari, id: props.soal[urut].id, cerita: props.soal[urut].stimulus_id, y: peristiwa.clientY }
+    requestAnimationFrame(gulirSendiri)
+}
+
+function ikutiSeret(peristiwa) {
+    if (seret.value) {
+        seret.value.y = peristiwa.clientY
+        cariTujuan()
+    }
+}
+
+// Letak tujuan dibaca dari baris yang sedang tergambar. Baris yang dilewati
+// sampai tengahnya bertukar tempat dengan yang diseret. Blok cerita dibaca
+// dari judul sampai anggota terakhirnya.
+function cariTujuan() {
+    const s = seret.value
+    const kunci = s.jenis === 'blok' ? 'blok' : 'urut'
+    const rentang = new Map()
+
+    isiDaftar.value?.querySelectorAll('[data-' + kunci + ']').forEach((baris) => {
+        if (s.jenis === 'anggota' && Number(baris.dataset.cerita) !== s.cerita) {
+            return
+        }
+
+        const nomor = Number(baris.dataset[kunci])
+        const kotak = baris.getBoundingClientRect()
+        const lama = rentang.get(nomor)
+
+        rentang.set(nomor, lama
+            ? { atas: Math.min(lama.atas, kotak.top), bawah: Math.max(lama.bawah, kotak.bottom) }
+            : { atas: kotak.top, bawah: kotak.bottom })
+    })
+
+    const urut = [...rentang].sort((a, b) => a[0] - b[0])
+    const tengah = ([, kotak]) => (kotak.atas + kotak.bawah) / 2
+    const naik = urut.find((satu) => satu[0] < s.ke && s.y < tengah(satu))
+    const turun = urut.filter((satu) => satu[0] > s.ke && s.y > tengah(satu)).at(-1)
+    const ke = naik?.[0] ?? turun?.[0] ?? s.ke
+
+    if (ke !== s.ke) {
+        s.ke = ke
+    }
+}
+
+// Halaman ikut menggulir kalau jari di dekat tepi atas, atau di atas bilah
+// Kirim dan nav bawah di tepi bawah. Daftar empat puluh soal lebih panjang
+// dari satu layar HP.
+function gulirSendiri() {
+    const s = seret.value
+
+    if (! s) {
+        return
+    }
+
+    const laju = s.y < 96 ? -12 : s.y > window.innerHeight - 150 ? 12 : 0
+
+    if (laju) {
+        window.scrollBy(0, laju)
+        cariTujuan()
+    }
+
+    requestAnimationFrame(gulirSendiri)
+}
+
+function selesaiSeret() {
+    if (! seret.value) {
+        return
+    }
+
+    const hasil = daftar.value
+
+    seret.value = null
+    ubah(hasil)
 }
 </script>
 
@@ -153,13 +280,15 @@ function diUjung(urut, arah) {
                 @tutup="kartuTetap = false"
             />
 
-            <ol class="mt-3 space-y-1">
-                <template v-for="(satu, urut) in soal" :key="satu.id">
+            <ol ref="isiDaftar" class="mt-3 space-y-1" :class="{ 'select-none': seret }">
+                <template v-for="(satu, urut) in daftar" :key="satu.id">
                     <!-- Judul blok cerita, tepat di atas soal pertamanya. Satu
                          cerita selalu ditahan utuh lewat judulnya. -->
                     <li
                         v-if="satu.stimulus_id && blok[blokSoal[urut]].mulai === urut"
-                        class="flex flex-wrap items-center gap-x-2 pt-2 pr-1 pl-2"
+                        class="flex flex-wrap items-center gap-x-2 rounded-xl pt-2 pr-1 pl-2"
+                        :class="{ 'bg-merek-50': diseret(urut) && seret.jenis === 'blok' }"
+                        :data-blok="blokSoal[urut]"
                     >
                         <p class="min-w-0 grow text-base font-semibold">
                             {{ namaCerita(satu.stimulus_id) }}
@@ -179,6 +308,18 @@ function diUjung(urut, arah) {
                                 Ubah
                             </button>
                             <div class="sm:flex" :class="atur ? 'flex' : 'hidden'">
+                                <span
+                                    v-if="bisaDiseretBlok"
+                                    class="flex h-11 w-9 cursor-grab touch-none items-center justify-center text-slate-400 hover:text-slate-700 active:cursor-grabbing sm:h-9"
+                                    :title="'Seret untuk memindah ' + namaCerita(satu.stimulus_id)"
+                                    aria-hidden="true"
+                                    @pointerdown="mulaiSeret($event, 'blok', urut)"
+                                    @pointermove="ikutiSeret"
+                                    @pointerup="selesaiSeret"
+                                    @pointercancel="seret = null"
+                                >
+                                    <Ikon nama="geser" kelas="h-5 w-5" />
+                                </span>
                                 <button
                                     type="button"
                                     :class="TOMBOL_IKON"
@@ -220,12 +361,18 @@ function diUjung(urut, arah) {
 
                     <li
                         class="flex items-center gap-x-2 rounded-xl pr-1"
-                        :class="[disunting === urut ? 'bg-merek-50' : 'hover:bg-slate-50', { 'ml-6': satu.stimulus_id }]"
+                        :class="[
+                            idDisunting === satu.id || diseret(urut) ? 'bg-merek-50' : 'hover:bg-slate-50',
+                            { 'ml-6': satu.stimulus_id, 'ring-1 ring-merek-200': diseret(urut) && seret.jenis === 'anggota' },
+                        ]"
+                        :data-blok="blokSoal[urut]"
+                        :data-urut="urut"
+                        :data-cerita="satu.stimulus_id ?? undefined"
                     >
                         <button
                             type="button"
                             class="flex min-w-0 flex-1 items-start gap-3 rounded-xl px-2 py-2.5 text-left"
-                            :aria-pressed="disunting === urut"
+                            :aria-pressed="idDisunting === satu.id"
                             title="Ubah soal ini"
                             @click="emit('pilih', disunting === urut ? null : urut)"
                         >
@@ -233,7 +380,7 @@ function diUjung(urut, arah) {
                                 class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border text-sm font-semibold tabular-nums"
                                 :class="[
                                     tertahan(urut) ? 'border-amber-500 bg-amber-100 text-amber-900' : 'border-emerald-600 bg-emerald-100 text-emerald-900',
-                                    { 'ring-2 ring-merek-700 ring-offset-1': disunting === urut },
+                                    { 'ring-2 ring-merek-700 ring-offset-1': idDisunting === satu.id },
                                 ]"
                             >
                                 {{ urut + 1 }}
@@ -247,6 +394,20 @@ function diUjung(urut, arah) {
                         <!-- Di HP tombolnya baru muncul lewat Atur urutan, supaya
                              teks soal tidak terpotong jadi beberapa huruf. -->
                         <div class="shrink-0 sm:flex" :class="atur ? 'flex' : 'hidden'">
+                            <!-- Pegangan seret. Tombol naik dan turun tetap ada
+                                 untuk papan ketik dan pembaca layar. -->
+                            <span
+                                v-if="satu.stimulus_id ? anggotaCerita(urut) > 1 : bisaDiseretBlok"
+                                class="flex h-11 w-9 cursor-grab touch-none items-center justify-center text-slate-400 hover:text-slate-700 active:cursor-grabbing sm:h-9"
+                                :title="'Seret untuk memindah soal ' + (urut + 1)"
+                                aria-hidden="true"
+                                @pointerdown="mulaiSeret($event, satu.stimulus_id ? 'anggota' : 'blok', urut)"
+                                @pointermove="ikutiSeret"
+                                @pointerup="selesaiSeret"
+                                @pointercancel="seret = null"
+                            >
+                                <Ikon nama="geser" kelas="h-5 w-5" />
+                            </span>
                             <button
                                 type="button"
                                 :class="TOMBOL_IKON"
@@ -270,6 +431,15 @@ function diUjung(urut, arah) {
                                 <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                                     <path fill-rule="evenodd" d="M10 16a1 1 0 0 1-.7-.3l-5-5a1 1 0 0 1 1.4-1.4L9 12.6V5a1 1 0 1 1 2 0v7.6l3.3-3.3a1 1 0 0 1 1.4 1.4l-5 5a1 1 0 0 1-.7.3Z" clip-rule="evenodd" />
                                 </svg>
+                            </button>
+                            <button
+                                type="button"
+                                :class="TOMBOL_IKON"
+                                :aria-label="'Salin soal ' + (urut + 1)"
+                                :title="'Salin soal ' + (urut + 1)"
+                                @click="emit('salin', satu)"
+                            >
+                                <Ikon nama="salin" kelas="h-5 w-5" />
                             </button>
                             <button
                                 type="button"

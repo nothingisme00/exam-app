@@ -372,7 +372,10 @@ function simpanKunci(satu) {
                                         :value="nomor"
                                         class="h-5 w-5"
                                     >
-                                    <span class="text-base">{{ HURUF[nomor] }}. <TeksRumus :teks="pilih.teks" /></span>
+                                    <span class="text-base">
+                                        {{ HURUF[nomor] }}. <TeksRumus :teks="pilih.teks" />
+                                        <img v-if="pilih.gambar" :src="pilih.gambar" :alt="'Gambar pilihan ' + HURUF[nomor]" loading="lazy" class="mt-1 block max-h-24 rounded-lg border border-slate-200">
+                                    </span>
                                 </label>
                             </li>
                         </ul>

@@ -688,8 +688,10 @@ class ImporSoalTest extends TestCase
         $lembar = $this->templateLembar('pg', [
             ['1', 'Perhatikan grafik berikut.', 'Naik', 'Turun', '', '', '', 'A'],
         ]);
+        // Gambar di baris A jadi gambar pilihan sejak 19 November 2026, jadi
+        // gambar keduanya di baris SOAL.
         $this->tempelGambar($lembar, 1, 'GAMBAR');
-        $this->tempelGambar($lembar, 1, 'A', 500);
+        $this->tempelGambar($lembar, 1, 'SOAL', 500);
 
         $this->actingAs($this->guru)
             ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => [$this->simpanBerkas($lembar)]])
@@ -698,6 +700,68 @@ class ImporSoalTest extends TestCase
                     ->where('soal.0.pesan_berkas', ['ada lebih dari satu gambar di soal ini, sisakan satu'])
                     ->where('kesalahan.0.baris', $this->barisSoal(1))
             );
+    }
+
+    // Gambar di pilihan jawaban, keputusan pemilik produk 19 November 2026.
+    // Pilihan yang hanya bergambar tetap terhitung terisi dan boleh jadi kunci.
+    public function test_gambar_di_baris_pilihan_jadi_gambar_pilihan(): void
+    {
+        $lembar = $this->templateLembar('pg', [
+            ['1', 'Bangun mana yang segitiga?', 'Lingkaran', '', '', '', '', 'B'],
+        ]);
+        $this->tempelGambar($lembar, 1, 'A');
+        $this->tempelGambar($lembar, 1, 'B', 500);
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => [$this->simpanBerkas($lembar)]])
+            ->assertInertia(function (AssertableInertia $halaman) {
+                $soal = $halaman->toArray()['props']['soal'][0];
+
+                $this->assertSame([], $halaman->toArray()['props']['kesalahan']);
+                $this->assertNull($soal['gambar'], 'Gambar pilihan bukan gambar soal.');
+                $this->assertTrue(GambarSoal::sah($soal['gambar_pilihan'][0]));
+                $this->assertTrue(GambarSoal::sah($soal['gambar_pilihan'][1]));
+                $this->assertSame([null, null, null], array_slice($soal['gambar_pilihan'], 2));
+                $this->assertSame(1, $soal['kunci']);
+            });
+    }
+
+    public function test_dua_gambar_di_satu_pilihan_jadi_kesalahan(): void
+    {
+        $lembar = $this->templateLembar('pg', [
+            ['1', 'Bangun mana yang segitiga?', 'Lingkaran', 'Segitiga', '', '', '', 'B'],
+        ]);
+        $this->tempelGambar($lembar, 1, 'B');
+        $this->tempelGambar($lembar, 1, 'B', 500);
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => [$this->simpanBerkas($lembar)]])
+            ->assertInertia(
+                fn (AssertableInertia $halaman) => $halaman
+                    ->where('soal.0.pesan_berkas', ['ada lebih dari satu gambar di pilihan B, sisakan satu'])
+            );
+    }
+
+    public function test_menyimpan_gambar_pilihan_ke_pilihannya(): void
+    {
+        $nama = GambarSoal::simpan(UploadedFile::fake()->image('segitiga.png', 300, 300));
+        $soal = fn (array $gambar) => [
+            'teks' => 'Bangun mana yang segitiga?',
+            'pilihan' => ['Lingkaran', '', '', '', ''],
+            'gambar_pilihan' => $gambar,
+            'kunci' => 1,
+            'gambar' => null,
+        ];
+
+        $this->simpanImpor('pg', [$soal([null, $nama, null, null, null])])->assertSessionHas('berhasil');
+
+        $pilihan = Soal::firstOrFail()->pilihan()->orderBy('urutan')->get();
+        $this->assertSame(['Lingkaran', ''], $pilihan->pluck('teks')->all());
+        $this->assertSame([null, $nama], $pilihan->pluck('gambar')->all());
+        $this->assertTrue((bool) $pilihan[1]->benar);
+
+        // Nama yang bukan buatan aplikasi ditolak.
+        $this->simpanImpor('pg', [$soal([null, 'soal/../../../.env', null, null, null])])->assertSessionHasErrors();
     }
 
     // Cerita wajib bertulisan, sama dengan formulir tulis soal.

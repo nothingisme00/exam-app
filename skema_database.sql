@@ -264,6 +264,7 @@ CREATE TABLE pilihan_soal (
     teks    text NOT NULL,
     benar   boolean NOT NULL DEFAULT false,
     tetap   boolean NOT NULL DEFAULT false,  -- tidak ikut diacak, misalnya "Semua jawaban benar"
+    gambar  varchar(255),             -- nama berkas di folder soal/, teks boleh kosong kalau ada gambar
     UNIQUE (soal_id, urutan)
 );
 

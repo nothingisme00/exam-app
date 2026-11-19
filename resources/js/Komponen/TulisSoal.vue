@@ -3,7 +3,7 @@ import { useForm } from '@inertiajs/vue3'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { kecilkanGambar } from '../gambar.js'
 import { bacaDraf, dariDataUrl, keDataUrl, simpanDraf } from '../soal/draf.js'
-import { gantiJenis, hapusPilihan, kunciTerpilih, lembarDariSoal, lembarKosong, PALING_SEDIKIT, tahanPosisi, tandaiKunci, yangKurang } from '../soal/lembar.js'
+import { gantiJenis, hapusPilihan, kunciTerpilih, lembarDariSoal, lembarKosong, PALING_SEDIKIT, pilihanTerisi, tahanPosisi, tandaiKunci, yangKurang } from '../soal/lembar.js'
 import { datar } from '../soal/rumus.js'
 import { bisaDitulis, pecahSoal, sisipkan, teksTempelan, tempelTeks } from '../soal/tempel.js'
 import { layarSm } from '../layar.js'
@@ -50,13 +50,17 @@ function isiDariDraf() {
     const kosong = { ...lembarKosong(draf?.jenis), hapus_gambar: false }
 
     try {
+        const pilihan = draf?.pilihan ?? kosong.pilihan
+
         return ! draf ? kosong : {
             ...kosong,
             teks: draf.teks ?? '',
-            pilihan: draf.pilihan ?? kosong.pilihan,
+            pilihan,
             kunci: draf.kunci ?? kosong.kunci,
             tetap: draf.tetap ?? [],
             gambar: draf.gambar ? dariDataUrl(draf.gambar) : null,
+            gambar_pilihan_baru: pilihan.map((teks, nomor) => (draf.gambar_pilihan?.[nomor] ? dariDataUrl(draf.gambar_pilihan[nomor]) : null)),
+            gambar_pilihan_lama: pilihan.map(() => null),
         }
     } catch {
         return kosong
@@ -64,6 +68,11 @@ function isiDariDraf() {
 }
 
 const isian = useForm(isiDariDraf())
+
+// Pratinjau gambar tiap pilihan, sejajar dengan pilihan. Data URL untuk
+// gambar baru supaya ikut tersimpan di draf, alamat server untuk gambar lama.
+// Tidak di dalam isian, karena isian ikut terkirim utuh.
+const pratinjauPilihan = ref(isian.pilihan.map((teks, nomor) => (isian.gambar_pilihan_baru[nomor] ? draf.gambar_pilihan[nomor] : null)))
 // Data URL, bukan alamat blob, supaya gambar yang sama bisa ikut tersimpan
 // di draf dan langsung tampil lagi sesudah halamannya dibuka ulang.
 const gambarBaru = ref(isian.gambar ? draf.gambar : null)
@@ -92,16 +101,18 @@ const pratinjauTerbuka = ref(false)
 const pratinjau = computed(() => ({
     jenis: isian.jenis,
     teks: isian.teks,
-    pilihan: kategori.value ? PILIHAN_KATEGORI : isian.pilihan,
+    pilihan: kategori.value
+        ? PILIHAN_KATEGORI.map((teks) => ({ teks, gambar: null }))
+        : isian.pilihan.map((teks, nomor) => ({ teks, gambar: pratinjauPilihan.value[nomor] })),
     gambar: gambarBaru.value,
     durasi: props.durasi,
     nomor: props.sunting?.nomor ?? props.nomorBerikut,
     stimulus: ceritaAktif.value,
 }))
 
-// Gembok dan hapus per pilihan jarang dipakai dan menghimpit kotak pilihan
-// sampai tinggal 78 piksel di HP 320 piksel. Di HP keduanya baru muncul
-// lewat tautan Tahan atau hapus pilihan. Di layar lebar selalu tampil.
+// Gambar, gembok, dan hapus per pilihan jarang dipakai dan menghimpit kotak
+// pilihan sampai tinggal 78 piksel di HP 320 piksel. Di HP ketiganya baru
+// muncul lewat tombol Atur pilihan. Di layar lebar selalu tampil.
 const aturPilihan = ref(false)
 
 // Kursor langsung di kotak pertanyaan. Guru yang mengetik puluhan soal tidak
@@ -158,7 +169,13 @@ function tempel(peristiwa) {
 
     if (gambar && bisaDitulis(peristiwa.target) && ! data.getData('text/plain').trim()) {
         peristiwa.preventDefault()
-        pasangGambar(gambar)
+
+        // Ditempel di kotak pilihan, jadi gambar pilihan itu.
+        if (peristiwa.target.dataset.nomor !== undefined) {
+            pasangGambarPilihan(Number(peristiwa.target.dataset.nomor), gambar)
+        } else {
+            pasangGambar(gambar)
+        }
 
         return
     }
@@ -175,7 +192,7 @@ function tempel(peristiwa) {
 // selama kotak pilihan masih kosong, supaya pilihan yang sudah diketik guru
 // tidak tertimpa. Terjemahan rumus Word tetap jalan lewat teksTempelan.
 function tempelBerpilihan(peristiwa) {
-    if (peristiwa.target !== kotakTeks.value || ! berpilihan.value || isian.pilihan.some((teks) => teks.trim())) {
+    if (peristiwa.target !== kotakTeks.value || ! berpilihan.value || isian.pilihan.some((teks, nomor) => pilihanTerisi(isian, nomor))) {
         return false
     }
 
@@ -194,6 +211,9 @@ function tempelBerpilihan(peristiwa) {
     }
 
     isian.pilihan = pecah.pilihan
+    isian.gambar_pilihan_baru = pecah.pilihan.map(() => null)
+    isian.gambar_pilihan_lama = pecah.pilihan.map(() => null)
+    pratinjauPilihan.value = pecah.pilihan.map(() => null)
     isian.tetap = []
     isian.kunci = ganda.value ? pecah.kunci : (pecah.kunci.length === 1 ? pecah.kunci[0] : null)
     peringatanTempel.value = terjemahan?.peringatan ?? null
@@ -279,7 +299,44 @@ function kunciLewatPapanKetik(peristiwa) {
 function tambahPilihan() {
     if (bolehTambah.value) {
         isian.pilihan.push('')
+        isian.gambar_pilihan_baru.push(null)
+        isian.gambar_pilihan_lama.push(null)
+        pratinjauPilihan.value.push(null)
     }
+}
+
+// Pratinjaunya ikut bergeser bersama gambar di lembar, lewat hapusPilihan.
+function hapusSatuPilihan(nomor) {
+    if (bolehHapus.value) {
+        pratinjauPilihan.value.splice(nomor, 1)
+        hapusPilihan(isian, nomor)
+    }
+}
+
+// Gambar di pilihan jawaban, sejak 19 November 2026. Lewat kecilkanGambar
+// seperti gambar soal, jadi foto HP tidak melewati batas unggah.
+async function pasangGambarPilihan(nomor, asli) {
+    menyiapkanGambar.value = true
+    const berkas = await kecilkanGambar(asli)
+
+    isian.gambar_pilihan_baru[nomor] = berkas
+    isian.gambar_pilihan_lama[nomor] = null
+    pratinjauPilihan.value[nomor] = await keDataUrl(berkas)
+    menyiapkanGambar.value = false
+}
+
+function pilihGambarPilihan(nomor, peristiwa) {
+    if (peristiwa.target.files[0]) {
+        pasangGambarPilihan(nomor, peristiwa.target.files[0])
+    }
+
+    peristiwa.target.value = ''
+}
+
+function buangGambarPilihan(nomor) {
+    isian.gambar_pilihan_baru[nomor] = null
+    isian.gambar_pilihan_lama[nomor] = null
+    pratinjauPilihan.value[nomor] = null
 }
 
 function pilihGambar(peristiwa) {
@@ -310,7 +367,8 @@ function buangGambar() {
 // begitu paketnya terkirim, jadi Kirim menunggu formulir ini kosong.
 const adaIsian = computed(() => Boolean(isian.teks.trim()
     || isian.pilihan.some((teks) => teks.trim())
-    || gambarBaru.value))
+    || gambarBaru.value
+    || pratinjauPilihan.value.some(Boolean)))
 
 // Soal baru yang setengah jadi disisihkan selama guru mengubah soal lama,
 // lalu kembali utuh sesudah Simpan atau Batal, pilihan pemilik produk 16
@@ -321,10 +379,11 @@ let sisihan = null
 let awalSunting = ''
 const formulir = useTemplateRef('formulir')
 
-function isiLembar(data, gambar) {
+function isiLembar(data, gambar, pratinjau = data.pilihan.map(() => null)) {
     isian.clearErrors()
     Object.assign(isian, data)
     gambarBaru.value = gambar
+    pratinjauPilihan.value = [...pratinjau]
     peringatanTempel.value = null
     terputus.value = false
     arahKetik.value = null
@@ -333,7 +392,7 @@ function isiLembar(data, gambar) {
 watch(() => props.sunting?.id, async (id) => {
     if (! id) {
         if (sisihan) {
-            isiLembar(sisihan.data, sisihan.gambarBaru)
+            isiLembar(sisihan.data, sisihan.gambarBaru, sisihan.pratinjauPilihan)
             sisihan = null
         }
 
@@ -342,10 +401,16 @@ watch(() => props.sunting?.id, async (id) => {
 
     if (! sisihan) {
         tulisDraf()
-        sisihan = { data: isian.data(), gambarBaru: gambarBaru.value }
+        sisihan = { data: isian.data(), gambarBaru: gambarBaru.value, pratinjauPilihan: [...pratinjauPilihan.value] }
     }
 
-    isiLembar({ ...lembarDariSoal(props.sunting), hapus_gambar: false }, props.sunting.gambar)
+    const lembar = lembarDariSoal(props.sunting)
+
+    isiLembar(
+        { ...lembar, hapus_gambar: false },
+        props.sunting.gambar,
+        lembar.gambar_pilihan_lama.map((nama, nomor) => (nama ? props.sunting.pilihan[nomor].gambar : null)),
+    )
     awalSunting = JSON.stringify(isian.data())
 
     // Daftar soal ada di bawah formulir, jadi formulirnya digulir masuk
@@ -393,11 +458,12 @@ function tulisDraf() {
             kunci: isian.kunci,
             tetap: isian.tetap,
             gambar: gambarBaru.value,
+            gambar_pilihan: pratinjauPilihan.value,
         }
         : null)
 }
 
-watch([() => isian.data(), gambarBaru], () => {
+watch([() => isian.data(), gambarBaru, pratinjauPilihan], () => {
     clearTimeout(jedaDraf)
     jedaDraf = setTimeout(tulisDraf, 500)
 }, { deep: true })
@@ -439,6 +505,9 @@ function lembarBerikutnya() {
     isian.clearErrors()
     isian.teks = kosong.teks
     isian.pilihan = kosong.pilihan
+    isian.gambar_pilihan_baru = kosong.gambar_pilihan_baru
+    isian.gambar_pilihan_lama = kosong.gambar_pilihan_lama
+    pratinjauPilihan.value = kosong.pilihan.map(() => null)
     isian.kunci = ganda.value ? [] : null
     isian.tetap = []
     buangGambar()
@@ -455,6 +524,18 @@ function simpan() {
     const diubah = props.sunting
 
     terputus.value = false
+
+    // Inertia menulis larik di FormData tanpa nomor (pilihan[]), dan PHP
+    // menomori berkas terpisah dari isian teks. Larik gambar pilihan yang
+    // bolong akan menempelkan gambar ke pilihan yang salah, jadi keduanya
+    // dikirim bernomor sebagai objek.
+    const bernomor = (larik) => Object.fromEntries((larik ?? []).flatMap((isi, nomor) => (isi ? [[nomor, isi]] : [])))
+
+    isian.transform((data) => ({
+        ...data,
+        gambar_pilihan_baru: bernomor(data.gambar_pilihan_baru),
+        gambar_pilihan_lama: bernomor(data.gambar_pilihan_lama),
+    }))
 
     isian.post('/guru/paket/' + props.paketId + '/soal' + (diubah ? '/' + diubah.id : ''), {
         forceFormData: true,
@@ -610,7 +691,8 @@ function simpan() {
                 </p>
 
                 <div class="mt-3 space-y-2">
-                    <div v-for="(kosong, nomor) in isian.pilihan" :key="nomor" class="flex items-start gap-2">
+                    <div v-for="(kosong, nomor) in isian.pilihan" :key="nomor">
+                    <div class="flex items-start gap-2">
                         <!-- Bulatan huruf menggantikan radio bawaan, pilihan
                              pemilik produk 19 November 2026. Bulat untuk PG dan
                              persegi untuk PG kompleks, sama dengan layar siswa. -->
@@ -634,6 +716,7 @@ function simpan() {
                             <textarea
                                 v-tumbuh
                                 data-pilihan
+                                :data-nomor="nomor"
                                 rows="1"
                                 class="isian block resize-none"
                                 :class="kunciTerpilih(isian, nomor) ? 'border-merek-700 bg-merek-50 pr-20' : ''"
@@ -649,6 +732,18 @@ function simpan() {
                                 aria-hidden="true"
                             >Kunci</span>
                         </div>
+
+                        <!-- Gambar pilihan, 19 November 2026. Bisa juga ditempel
+                             langsung dengan Ctrl+V di kotak pilihannya. -->
+                        <label
+                            class="h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-tombol border border-slate-200 text-slate-400 hover:text-slate-700 sm:flex"
+                            :class="aturPilihan ? 'flex' : 'hidden'"
+                            :title="'Gambar untuk pilihan ' + HURUF[nomor]"
+                        >
+                            <Ikon nama="gambar" kelas="h-5 w-5" />
+                            <span class="sr-only">Gambar untuk pilihan {{ HURUF[nomor] }}</span>
+                            <input type="file" accept="image/*" class="sr-only" @change="pilihGambarPilihan(nomor, $event)">
+                        </label>
 
                         <!-- Pilihan selalu diacak di layar siswa. Gembok menahan
                              satu pilihan di posisinya, misalnya "Semua benar" di E.
@@ -690,10 +785,21 @@ function simpan() {
                             :class="aturPilihan ? 'flex' : 'hidden'"
                             :aria-label="'Hapus pilihan ' + HURUF[nomor]"
                             :title="'Hapus pilihan ' + HURUF[nomor]"
-                            @click="hapusPilihan(isian, nomor)"
+                            @click="hapusSatuPilihan(nomor)"
                         >
                             &times;
                         </button>
+                    </div>
+
+                        <!-- Baris sendiri selebar kartu, menjorok sejajar kotak
+                             pilihan, supaya tidak terjepit tombol di kanan saat
+                             Atur pilihan terbuka di HP. -->
+                        <div v-if="pratinjauPilihan[nomor]" class="mt-2 flex flex-wrap items-end gap-2 pl-13">
+                            <img :src="pratinjauPilihan[nomor]" :alt="'Gambar pilihan ' + HURUF[nomor]" class="max-h-28 max-w-full rounded-lg border border-slate-200">
+                            <button type="button" class="tombol tombol-sekunder tombol-kecil whitespace-nowrap" @click="buangGambarPilihan(nomor)">
+                                Buang gambar
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -712,7 +818,7 @@ function simpan() {
                         :aria-pressed="aturPilihan"
                         @click="aturPilihan = ! aturPilihan"
                     >
-                        {{ aturPilihan ? 'Selesai' : 'Tahan atau hapus pilihan' }}
+                        {{ aturPilihan ? 'Selesai' : 'Atur pilihan' }}
                     </button>
                 </div>
             </div>

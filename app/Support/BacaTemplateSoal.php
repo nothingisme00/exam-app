@@ -96,12 +96,23 @@ class BacaTemplateSoal
                 $pesanBerkas[] = 'GAMBAR berisi nama '.$isi['gambar'].'. Tempel gambarnya langsung di Excel';
             }
 
+            $adaGambarPilihan = array_filter($tempel['pilihan']) !== [];
+
+            if ($adaGambarPilihan && ! in_array($jenis, ['pg', 'pgk'], true)) {
+                $pesanBerkas[] = 'gambar di pilihan hanya untuk pilihan ganda, pindahkan ke GAMBAR';
+                $tempel['pilihan'] = array_fill(0, count(TemplateSoal::HURUF), null);
+            }
+
+            $isi['gambar_pilihan'] = $tempel['pilihan'];
+
             $satu = match ($jenis) {
                 'esai' => self::susunEsai($isi, $baris),
                 'kategori' => self::susunKategori($isi, $baris),
                 default => self::susunPilihanGanda($isi, $baris, $jenis),
             };
 
+            $satu['gambar_pilihan'] = $tempel['pilihan'];
+            $satu['gambar_pilihan_alamat'] = array_map(fn ($nama) => GambarSoal::alamat($nama), $tempel['pilihan']);
             $satu['gambar'] = $tempel['soal'];
             $satu['gambar_alamat'] = GambarSoal::alamat($tempel['soal']);
             $satu['gambar_cerita'] = $tempel['cerita'];
@@ -136,31 +147,50 @@ class BacaTemplateSoal
                 continue;
             }
 
-            $cerita = $tempat['bagian'] === 'CERITA' || ($tempat['bagian'] === null && $kolom === $bacaan['kolom_cerita']);
-            $hasil[$tempat['soal']][$cerita ? 'cerita' : 'soal'][] = $satu;
+            // Gambar di baris A sampai E (menurun) atau kolom PILIHAN A sampai
+            // E (mendatar) jadi gambar pilihan itu, sejak 19 November 2026.
+            $huruf = $tempat['bagian'] ?? ($bacaan['kolom_pilihan'][$kolom] ?? null);
+            $pilihan = array_search($huruf, TemplateSoal::HURUF, true);
+
+            $kunci = match (true) {
+                $tempat['bagian'] === 'CERITA' || ($tempat['bagian'] === null && $kolom === $bacaan['kolom_cerita']) => 'cerita',
+                $pilihan !== false => $pilihan,
+                default => 'soal',
+            };
+
+            $hasil[$tempat['soal']][$kunci][] = $satu;
         }
 
         return $hasil;
     }
 
     // Disimpan lewat GambarSoal, jadi gambar dari Excel ikut dikecilkan ke
-    // WebP 800 piksel seperti gambar yang diunggah.
+    // WebP 800 piksel seperti gambar yang diunggah. Kunci angka 0 sampai 4
+    // adalah gambar pilihan A sampai E.
     private static function simpanTempelan(array $tempat, array &$pesan): array
     {
-        $hasil = ['soal' => null, 'cerita' => null];
+        $hasil = ['soal' => null, 'cerita' => null, 'pilihan' => array_fill(0, count(TemplateSoal::HURUF), null)];
 
         foreach ($tempat as $jenis => $daftar) {
             if (count($daftar) > 1) {
-                $pesan[] = $jenis === 'cerita'
-                    ? 'ada lebih dari satu gambar di CERITA, sisakan satu'
-                    : 'ada lebih dari satu gambar di soal ini, sisakan satu';
+                $pesan[] = match (true) {
+                    $jenis === 'cerita' => 'ada lebih dari satu gambar di CERITA, sisakan satu',
+                    is_int($jenis) => 'ada lebih dari satu gambar di pilihan '.TemplateSoal::HURUF[$jenis].', sisakan satu',
+                    default => 'ada lebih dari satu gambar di soal ini, sisakan satu',
+                };
 
                 continue;
             }
 
-            $hasil[$jenis] = GambarSoal::simpanIsi(self::isiGambar($daftar[0]));
+            $nama = GambarSoal::simpanIsi(self::isiGambar($daftar[0]));
 
-            if ($hasil[$jenis] === null) {
+            if (is_int($jenis)) {
+                $hasil['pilihan'][$jenis] = $nama;
+            } else {
+                $hasil[$jenis] = $nama;
+            }
+
+            if ($nama === null) {
                 $pesan[] = 'gambar yang ditempel tidak terbaca, simpan sebagai JPG atau PNG lalu tempel lagi';
             }
         }
@@ -267,7 +297,13 @@ class BacaTemplateSoal
             $letak[$baris] = ['soal' => $baris, 'bagian' => null];
         }
 
-        return ['nama' => array_keys($kolom), 'isi' => $isi, 'letak' => $letak, 'kolom_cerita' => $kolom['CERITA'] ?? null];
+        return [
+            'nama' => array_keys($kolom),
+            'isi' => $isi,
+            'letak' => $letak,
+            'kolom_cerita' => $kolom['CERITA'] ?? null,
+            'kolom_pilihan' => array_flip(array_intersect_key($kolom, array_flip(TemplateSoal::HURUF))),
+        ];
     }
 
     // Satu soal satu blok baris, nama bagiannya di kolom BAGIAN dan isinya di
@@ -315,7 +351,7 @@ class BacaTemplateSoal
             }
         }
 
-        return ['nama' => array_keys($nama), 'isi' => $isi, 'letak' => $letak, 'kolom_cerita' => null];
+        return ['nama' => array_keys($nama), 'isi' => $isi, 'letak' => $letak, 'kolom_cerita' => null, 'kolom_pilihan' => []];
     }
 
     private static function sel(Worksheet $kertas, int $kolom, int $baris): string
@@ -365,16 +401,18 @@ class BacaTemplateSoal
         $kesalahan = [];
         $pilihan = $isi['pilihan'];
         $ganda = $jenis === 'pgk';
+        // Pilihan terisi kalau bertulisan atau bergambar.
+        $terisi = array_map(fn ($teks, $gambar) => $teks !== '' || $gambar !== null, $pilihan, $isi['gambar_pilihan']);
 
         if ($isi['teks'] === '') {
             $kesalahan[] = 'SOAL masih kosong';
         }
 
-        if (count(array_filter($pilihan, fn ($teks) => $teks !== '')) < 2) {
+        if (count(array_filter($terisi)) < 2) {
             $kesalahan[] = 'pilihan jawabannya kurang dari dua';
         }
 
-        $kunci = self::kunci($isi['kunci'], $pilihan, $ganda);
+        $kunci = self::kunci($isi['kunci'], $terisi, $ganda);
 
         if ($kunci['pesan'] !== null) {
             $kesalahan[] = $kunci['pesan'];
@@ -402,7 +440,7 @@ class BacaTemplateSoal
     // Satu huruf yang salah mengosongkan seluruh kunci, bukan dipotong. Dulu
     // A,C dengan pilihan C kosong terbaca A saja, lolos pemeriksaan layar, dan
     // soalnya tersimpan dengan satu jawaban benar tanpa guru sadar.
-    private static function kunci(string $tulisan, array $pilihan, bool $ganda): array
+    private static function kunci(string $tulisan, array $terisi, bool $ganda): array
     {
         $salah = fn (string $pesan) => ['nomor' => [], 'pesan' => $pesan];
 
@@ -425,7 +463,7 @@ class BacaTemplateSoal
                 return $salah('kuncinya ditulis '.$satu.', seharusnya huruf A sampai E');
             }
 
-            if ($pilihan[$temu] === '') {
+            if (! $terisi[$temu]) {
                 return $salah('kunci jawabannya '.$satu.' tetapi pilihan '.$satu.' kosong');
             }
 

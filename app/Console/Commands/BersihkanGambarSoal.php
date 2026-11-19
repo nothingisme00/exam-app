@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\PilihanSoal;
 use App\Models\Soal;
 use App\Models\Stimulus;
 use App\Support\SoalYatim;
@@ -34,9 +35,12 @@ class BersihkanGambarSoal extends Command
         $this->sapuSoalYatim();
 
         $cakram = Storage::disk('public');
-        // Gambar cerita ikut disimpan di folder yang sama lewat GambarSoal.
+        // Gambar cerita dan gambar pilihan (sejak 19 November 2026) ikut
+        // disimpan di folder yang sama lewat GambarSoal. Tanpa pilihan_soal di
+        // sini, semua gambar pilihan terhapus pada Minggu pertama.
         $dipakai = Soal::whereNotNull('gambar')->pluck('gambar')
             ->merge(Stimulus::whereNotNull('gambar')->pluck('gambar'))
+            ->merge(PilihanSoal::whereNotNull('gambar')->pluck('gambar'))
             ->flip();
         $batas = now()->subHours(self::TENGGANG_JAM)->timestamp;
 

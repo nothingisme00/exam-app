@@ -31,7 +31,7 @@ class PenulisSoal
         $soal->pilihan()->delete();
 
         if (in_array($isian['jenis'], ['pg', 'pgk'], true)) {
-            self::tulisPilihan($soal, $isian['pilihan'], (array) $isian['kunci'], (array) ($isian['tetap'] ?? []));
+            self::tulisPilihan($soal, $isian['pilihan'], (array) $isian['kunci'], (array) ($isian['tetap'] ?? []), (array) ($isian['gambar_pilihan'] ?? []));
         }
 
         // PG kategori selalu Benar lalu Salah, apapun isi kiriman. Keduanya
@@ -48,7 +48,11 @@ class PenulisSoal
     //
     // Pilihan yang ditahan guru tetap di posisinya sesudah dinomori ulang,
     // jadi "Semua jawaban benar" yang ditulis di E tetap di baris terakhir.
-    private static function tulisPilihan(Soal $soal, array $pilihan, array $kunci, array $tetap = []): void
+    //
+    // Sejak 19 November 2026 pilihan boleh bergambar, sejajar dengan pilihan
+    // lewat $gambar. Pilihan bergambar saja tidak dibuang walaupun teksnya
+    // kosong.
+    private static function tulisPilihan(Soal $soal, array $pilihan, array $kunci, array $tetap = [], array $gambar = []): void
     {
         $kunci = array_map('intval', $kunci);
         $tetap = array_map('intval', $tetap);
@@ -56,14 +60,16 @@ class PenulisSoal
 
         foreach ($pilihan as $nomor => $teks) {
             $teks = trim((string) $teks);
+            $berkas = $gambar[$nomor] ?? null;
 
-            if ($teks === '') {
+            if ($teks === '' && ! $berkas) {
                 continue;
             }
 
             $baris[] = [
                 'urutan' => count($baris),
                 'teks' => $teks,
+                'gambar' => $berkas ?: null,
                 'benar' => in_array((int) $nomor, $kunci, true),
                 'tetap' => in_array((int) $nomor, $tetap, true),
             ];

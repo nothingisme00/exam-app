@@ -91,7 +91,7 @@ class BankSoalController extends Controller
             // Relasi pilihan tidak berurutan, nomor barisnya diacak sejak audit
             // 9 Oktober 2026.
             'pilihan' => $soal->pilihan->sortBy('urutan')->values()
-                ->map(fn ($pilih) => ['teks' => $pilih->teks, 'benar' => $pilih->benar])
+                ->map(fn ($pilih) => ['teks' => $pilih->teks, 'gambar' => GambarSoal::alamat($pilih->gambar), 'benar' => $pilih->benar])
                 ->all(),
         ];
     }

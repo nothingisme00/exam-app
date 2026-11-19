@@ -153,6 +153,12 @@ const BENTUK = {
 
     rumus: ['M3.5 13l2-1 3 6.5L12 5h8.5', 'M14 12l5 6', 'M19 12l-5 6'],
 
+    // Pegangan seret dan salin di daftar soal.
+    // Titiknya lingkaran kecil, karena garis 1,6 piksel terlalu tipis sebagai titik.
+    geser: [6, 12, 18].flatMap((y) => [9, 15].map((x) => `M${x - 1} ${y}a1 1 0 1 0 2 0a1 1 0 1 0-2 0`)),
+
+    salin: ['M8.5 8.5h11v11h-11z', 'M15.5 8.5v-4h-11v11h4'],
+
     peringatan: ['M12 3.5L2.5 20h19z', 'M12 10v4.5', 'M12 17.5h.01'],
 
     kosong: ['M3.5 13.5h5l1.5 2.5h4l1.5-2.5h5', 'M5.5 5h13l2 8.5V19h-17v-5.5z'],

@@ -3,6 +3,8 @@
 namespace Tests\Feature\Guru;
 
 use App\Models\PaketUjian;
+use App\Models\PilihanSoal;
+use App\Support\GambarSoal;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -297,7 +299,10 @@ class PaketUjianTest extends TestCase
 
         $this->actingAs($this->guru)->get('/guru/paket/'.$paket->id)->assertInertia(
             fn (AssertableInertia $halaman) => $halaman
-                ->where('soal.0.pilihan', [['teks' => '54', 'benar' => false, 'tetap' => false], ['teks' => '56', 'benar' => true, 'tetap' => false]])
+                ->where('soal.0.pilihan', [
+                    ['teks' => '54', 'gambar' => null, 'gambar_nama' => null, 'benar' => false, 'tetap' => false],
+                    ['teks' => '56', 'gambar' => null, 'gambar_nama' => null, 'benar' => true, 'tetap' => false],
+                ])
         );
     }
 
@@ -361,6 +366,74 @@ class PaketUjianTest extends TestCase
 
         $this->ubahSoal($paket, $soal->id, ['hapus_gambar' => true]);
         $this->assertNull($soal->fresh()->gambar);
+    }
+
+    // Gambar di pilihan jawaban, keputusan pemilik produk 19 November 2026.
+    // Pilihan bergambar saja tetap disimpan dan boleh jadi kunci.
+    public function test_pilihan_bergambar_saja_tersimpan_dan_bisa_jadi_kunci(): void
+    {
+        Storage::fake('public');
+        $paket = $this->buatPaketDraf();
+
+        $this->tulisSoal($paket, [
+            'pilihan' => ['Lingkaran', ''],
+            'gambar_pilihan_baru' => [1 => UploadedFile::fake()->image('segitiga.png', 300, 300)],
+            'kunci' => 1,
+        ])->assertSessionHasNoErrors();
+
+        $pilihan = $paket->soal()->firstOrFail()->pilihan()->orderBy('urutan')->get();
+
+        $this->assertSame(['Lingkaran', ''], $pilihan->pluck('teks')->all());
+        $this->assertNull($pilihan[0]->gambar);
+        $this->assertTrue(GambarSoal::sah($pilihan[1]->gambar));
+        $this->assertTrue((bool) $pilihan[1]->benar);
+    }
+
+    public function test_kunci_ke_pilihan_tanpa_tulisan_dan_gambar_ditolak(): void
+    {
+        $paket = $this->buatPaketDraf();
+
+        $this->tulisSoal($paket, ['pilihan' => ['Lingkaran', 'Segitiga', ''], 'kunci' => 2])
+            ->assertSessionHasErrors('kunci');
+    }
+
+    // Baris pilihan ditulis ulang tiap disimpan, jadi gambar lama dikirim
+    // balik lewat namanya. Hanya nama milik soal itu yang diterima.
+    public function test_gambar_pilihan_dipertahankan_diganti_atau_dibuang_saat_diubah(): void
+    {
+        Storage::fake('public');
+        $paket = $this->buatPaketDraf();
+        $this->tulisSoal($paket, ['gambar_pilihan_baru' => [0 => UploadedFile::fake()->image('a.png', 300, 300)]]);
+        $soal = $paket->soal()->firstOrFail();
+        $lama = $soal->pilihan()->where('urutan', 0)->value('gambar');
+        $gambarPilihan = fn () => $soal->pilihan()->orderBy('urutan')->pluck('gambar')->all();
+
+        $this->ubahSoal($paket, $soal->id, ['gambar_pilihan_lama' => [0 => $lama]])->assertSessionHasNoErrors();
+        $this->assertSame([$lama, null], $gambarPilihan());
+
+        // Tulisan A dikosongkan, pilihannya tetap karena bergambar.
+        $this->ubahSoal($paket, $soal->id, ['pilihan' => ['', '56'], 'gambar_pilihan_lama' => [0 => $lama], 'kunci' => 1])->assertSessionHasNoErrors();
+        $this->assertSame([$lama, null], $gambarPilihan());
+
+        $this->ubahSoal($paket, $soal->id, ['gambar_pilihan_baru' => [1 => UploadedFile::fake()->image('b.png', 400, 300)]])->assertSessionHasNoErrors();
+        [$a, $b] = $gambarPilihan();
+        $this->assertNull($a, 'Tanpa nama lama, gambar A dibuang.');
+        $this->assertTrue(GambarSoal::sah($b));
+    }
+
+    public function test_nama_gambar_pilihan_milik_soal_lain_tidak_diterima(): void
+    {
+        Storage::fake('public');
+        $paket = $this->buatPaketDraf();
+        $this->tulisSoal($paket, ['teks' => 'Soal bergambar', 'gambar_pilihan_baru' => [0 => UploadedFile::fake()->image('a.png', 300, 300)]]);
+        $this->tulisSoal($paket, ['teks' => 'Soal kedua']);
+        [$satu, $dua] = $paket->soal()->orderBy('pivot_urutan')->get();
+        $milikLain = $satu->pilihan()->whereNotNull('gambar')->value('gambar');
+
+        $this->ubahSoal($paket, $dua->id, ['gambar_pilihan_lama' => [0 => $milikLain]]);
+        $this->tulisSoal($paket, ['teks' => 'Soal ketiga', 'gambar_pilihan_lama' => [0 => $milikLain]]);
+
+        $this->assertSame(1, PilihanSoal::where('gambar', $milikLain)->count());
     }
 
     // Soal tetap di ceritanya. Kiriman cerita dari layar tidak dibaca.

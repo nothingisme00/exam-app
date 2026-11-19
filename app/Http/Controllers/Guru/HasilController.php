@@ -160,6 +160,7 @@ class HasilController extends Controller
                     'pilihan' => $satu->pilihan->sortBy('urutan')->values()
                         ->map(fn (PilihanSoal $pilih) => [
                             'teks' => $pilih->teks,
+                            'gambar' => GambarSoal::alamat($pilih->gambar),
                             'benar' => $pilih->benar,
                             'dipilih' => in_array($pilih->id, $dipilih, true),
                         ])->all(),

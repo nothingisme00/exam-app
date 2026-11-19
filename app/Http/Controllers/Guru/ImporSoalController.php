@@ -180,6 +180,8 @@ class ImporSoalController extends Controller
                     'jenis' => $satu['jenis'],
                     'teks' => $satu['teks'],
                     'pilihan' => $esai ? [] : ($satu['pilihan'] ?? []),
+                    // Namanya sudah lolos GambarSoal::sah di ValidasiSoalImpor.
+                    'gambar_pilihan' => array_values((array) ($satu['gambar_pilihan'] ?? [])),
                     'kunci' => $esai ? null : $satu['kunci'],
                     'stimulus_id' => $cerita[$teks] ?? null,
                 ], $satu['gambar'] ?? null, rapikan: false);
