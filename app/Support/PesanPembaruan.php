@@ -6,13 +6,19 @@ use App\Enums\Peran;
 use App\Models\Pengguna;
 use Illuminate\Support\Carbon;
 
-// Pesan Ada yang baru untuk guru dan operator, dari config/pembaruan.php.
-// Dipakai prop bersama dan alamat GET /pembaruan yang diperiksa layar tiap
-// lima menit, supaya keduanya selalu sepakat.
+// Pesan Ada yang baru untuk guru dan operator. Dipakai prop bersama dan
+// alamat GET /pembaruan yang diperiksa layar tiap menit, supaya keduanya
+// selalu sepakat.
+//
+// Kartunya muncul tiap versi baru terpasang, bukan tiap catatan baru ditulis,
+// karena pemilik produk memilih otomatis. Versi dibaca dari sidik manifest
+// hasil npm run build, sama dengan versi aset Inertia, jadi setiap pemasangan
+// yang mengubah tampilan dihitung tanpa perlu menulis apa pun. Catatannya dari
+// config/pembaruan.php, dan layar yang memutuskan apakah catatan itu sudah
+// pernah dibaca di perangkat itu.
 //
 // Siswa tidak pernah menerimanya, sama dengan pengumuman. Pengawas dari link
-// dan superadmin juga tidak, karena catatannya ditulis untuk layar guru dan
-// operator.
+// dan superadmin juga tidak.
 class PesanPembaruan
 {
     // Akun guru baru tidak perlu disambut kabar dari bulan lalu.
@@ -30,6 +36,22 @@ class PesanPembaruan
             return null;
         }
 
+        $catatan = self::catatan($peran);
+        $versi = self::versi() ?? $catatan['id'] ?? null;
+
+        return $versi === null ? null : ['versi' => $versi, 'catatan' => $catatan];
+    }
+
+    // Tanpa hasil bangun, misalnya selama Vite dev, versi ikut catatan terbaru.
+    public static function versi(): ?string
+    {
+        $manifest = public_path('build/manifest.json');
+
+        return file_exists($manifest) ? md5_file($manifest) : null;
+    }
+
+    private static function catatan(string $peran): ?array
+    {
         foreach ((array) config('pembaruan', []) as $butir) {
             $poin = array_values(array_filter((array) ($butir[$peran] ?? [])));
 
@@ -37,7 +59,8 @@ class PesanPembaruan
                 continue;
             }
 
-            $tanggal = Carbon::parse($butir['id']);
+            // id boleh diberi akhiran -2 untuk pembaruan kedua di hari yang sama.
+            $tanggal = Carbon::parse(substr($butir['id'], 0, 10));
 
             if ($tanggal->lt(today()->subDays(self::UMUR_HARI))) {
                 return null;

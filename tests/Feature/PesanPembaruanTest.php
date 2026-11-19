@@ -30,13 +30,13 @@ class PesanPembaruanTest extends TestCase
     public function test_tiap_peran_hanya_mendapat_kalimat_untuknya(): void
     {
         $guru = PesanPembaruan::untuk($this->buatAkun(Peran::Guru, 'budi'));
-        $this->assertSame(today()->toDateString(), $guru['id']);
-        $this->assertSame(['Pilihan jawaban bisa diberi gambar.'], $guru['poin']);
+        $this->assertSame(today()->toDateString(), $guru['catatan']['id']);
+        $this->assertSame(['Pilihan jawaban bisa diberi gambar.'], $guru['catatan']['poin']);
 
         // Pembaruan terbaru tanpa kalimat operator dilewati.
         $operator = PesanPembaruan::untuk($this->buatAkun(Peran::Operator, 'opr'));
-        $this->assertSame(today()->subDays(3)->toDateString(), $operator['id']);
-        $this->assertSame(['Periksa paket lebih lengkap.'], $operator['poin']);
+        $this->assertSame(today()->subDays(3)->toDateString(), $operator['catatan']['id']);
+        $this->assertSame(['Periksa paket lebih lengkap.'], $operator['catatan']['poin']);
     }
 
     public function test_siswa_pengawas_dan_superadmin_tidak_dikabari(): void
@@ -53,7 +53,20 @@ class PesanPembaruanTest extends TestCase
     {
         config(['pembaruan' => [['id' => today()->subDays(31)->toDateString(), 'guru' => ['Lama sekali.']]]]);
 
-        $this->assertNull(PesanPembaruan::untuk($this->buatAkun(Peran::Guru, 'budi')));
+        $this->assertNull(PesanPembaruan::untuk($this->buatAkun(Peran::Guru, 'budi'))['catatan']);
+    }
+
+    // Kartu muncul tiap versi baru terpasang, walaupun tanpa catatan baru,
+    // karena pemilik produk memilih otomatis. Versinya sidik hasil bangun.
+    public function test_versi_dari_sidik_hasil_bangun(): void
+    {
+        $this->assertFileExists(public_path('build/manifest.json'), 'Jalankan npm run build dulu.');
+
+        config(['pembaruan' => []]);
+        $pembaruan = PesanPembaruan::untuk($this->buatAkun(Peran::Guru, 'budi'));
+
+        $this->assertSame(md5_file(public_path('build/manifest.json')), $pembaruan['versi']);
+        $this->assertNull($pembaruan['catatan']);
     }
 
     public function test_alamat_pemeriksaan_hanya_untuk_guru_dan_operator(): void
@@ -64,13 +77,14 @@ class PesanPembaruanTest extends TestCase
 
         $this->actingAs($this->buatAkun(Peran::Guru, 'budi'))->getJson('/pembaruan')
             ->assertOk()
-            ->assertJsonPath('pembaruan.poin', ['Pilihan jawaban bisa diberi gambar.']);
+            ->assertJsonPath('pembaruan.catatan.poin', ['Pilihan jawaban bisa diberi gambar.'])
+            ->assertJsonPath('pembaruan.versi', PesanPembaruan::versi());
     }
 
     public function test_prop_ikut_di_halaman_guru(): void
     {
         $this->actingAs($this->buatAkun(Peran::Guru, 'budi'))->get('/guru')->assertInertia(
-            fn (AssertableInertia $halaman) => $halaman->where('pembaruan.id', today()->toDateString())
+            fn (AssertableInertia $halaman) => $halaman->where('pembaruan.catatan.id', today()->toDateString())
         );
     }
 
@@ -80,7 +94,7 @@ class PesanPembaruanTest extends TestCase
         $catatan = require base_path('config/pembaruan.php');
 
         foreach ($catatan as $butir) {
-            $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}$/', $butir['id']);
+            $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}(-\d+)?$/', $butir['id']);
             $this->assertNotSame([], [...($butir['guru'] ?? []), ...($butir['operator'] ?? [])]);
         }
     }

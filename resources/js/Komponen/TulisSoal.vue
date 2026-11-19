@@ -692,7 +692,7 @@ function simpan() {
 
                 <div class="mt-3 space-y-2">
                     <div v-for="(kosong, nomor) in isian.pilihan" :key="nomor">
-                    <div class="flex items-start gap-2">
+                    <div class="flex flex-wrap items-start gap-2 sm:flex-nowrap">
                         <!-- Bulatan huruf menggantikan radio bawaan, pilihan
                              pemilik produk 19 November 2026. Bulat untuk PG dan
                              persegi untuk PG kompleks, sama dengan layar siswa. -->
@@ -712,14 +712,21 @@ function simpan() {
                             {{ HURUF[nomor] }}
                         </button>
 
-                        <div class="relative min-w-0 grow">
+                        <!-- Satu bingkai berisi tulisan lalu gambar, seperti
+                             tombol pilihan di HP siswa, pilihan pemilik produk
+                             19 November 2026. Bingkainya .bingkai-isian, sama
+                             dengan kotak soal, jadi garis fokusnya milik bingkai. -->
+                        <div
+                            class="bingkai-isian relative min-w-0 basis-0 grow"
+                            :class="kunciTerpilih(isian, nomor) ? 'border-merek-700 bg-merek-50' : ''"
+                        >
                             <textarea
                                 v-tumbuh
                                 data-pilihan
                                 :data-nomor="nomor"
                                 rows="1"
-                                class="isian block resize-none"
-                                :class="kunciTerpilih(isian, nomor) ? 'border-merek-700 bg-merek-50 pr-20' : ''"
+                                class="block min-h-12 w-full resize-none bg-transparent px-4 py-3 text-base focus-visible:outline-none"
+                                :class="kunciTerpilih(isian, nomor) ? 'pr-20' : ''"
                                 :value="isian.pilihan[nomor]"
                                 :enterkeyhint="nomor < isian.pilihan.length - 1 ? 'next' : 'done'"
                                 :aria-label="'Pilihan ' + HURUF[nomor]"
@@ -731,8 +738,44 @@ function simpan() {
                                 class="pointer-events-none absolute top-3.5 right-4 text-sm font-semibold text-merek-700"
                                 aria-hidden="true"
                             >Kunci</span>
+
+                            <!-- Ubin tetap 128x96 dengan gambar object-contain,
+                                 jadi foto tegak dan lebar sama tinggi. Mengetuk
+                                 ubin mengganti gambar, bulatan x membuang. Di
+                                 dalam ubin, karena bingkainya overflow-hidden. -->
+                            <div v-if="pratinjauPilihan[nomor]" class="px-4 pb-3">
+                                <div class="relative inline-block">
+                                    <label
+                                        class="flex h-24 w-32 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white p-1 transition-colors hover:border-merek-400"
+                                        title="Ganti gambar"
+                                    >
+                                        <img :src="pratinjauPilihan[nomor]" :alt="'Gambar pilihan ' + HURUF[nomor]" class="max-h-full max-w-full object-contain">
+                                        <span class="sr-only">Ganti gambar pilihan {{ HURUF[nomor] }}</span>
+                                        <input type="file" accept="image/*" class="sr-only" @change="pilihGambarPilihan(nomor, $event)">
+                                    </label>
+                                    <!-- Bulatan 28 piksel, area sentuhnya 44 piksel. -->
+                                    <button
+                                        type="button"
+                                        class="absolute -top-2 -right-2 flex size-11 items-start justify-end"
+                                        :aria-label="'Buang gambar pilihan ' + HURUF[nomor]"
+                                        title="Buang gambar"
+                                        @click="buangGambarPilihan(nomor)"
+                                    >
+                                        <span class="flex size-7 items-center justify-center rounded-full bg-slate-900 text-white hover:bg-red-700">
+                                            <Ikon nama="tutup" kelas="h-4 w-4" />
+                                        </span>
+                                    </button>
+                                </div>
+                            </div>
                         </div>
 
+                        <!-- Di HP tiga tombol ini turun ke bawah kotak, rata kanan,
+                             karena di samping kotak mereka menjepitnya jadi 84
+                             piksel dan tulisan terlipat per suku kata. -->
+                        <div
+                            class="shrink-0 gap-2 max-sm:basis-full max-sm:justify-end"
+                            :class="aturPilihan || (isian.tetap ?? []).includes(nomor) ? 'flex' : 'hidden sm:flex'"
+                        >
                         <!-- Gambar pilihan, 19 November 2026. Bisa juga ditempel
                              langsung dengan Ctrl+V di kotak pilihannya. -->
                         <label
@@ -789,39 +832,8 @@ function simpan() {
                         >
                             &times;
                         </button>
-                    </div>
-
-                        <!-- Ubin gambar di baris sendiri, menjorok sejajar kotak
-                             pilihan, supaya tidak terjepit tombol di kanan saat
-                             Atur pilihan terbuka di HP. Ukurannya tetap dan
-                             gambarnya object-contain, jadi foto tegak maupun
-                             lebar tampil utuh dan semua pilihan sama tinggi.
-                             Mengetuk ubin mengganti gambar, × di pojok membuang.
-                             Permintaan pemilik produk 19 November 2026. -->
-                        <div v-if="pratinjauPilihan[nomor]" class="mt-1.5 pl-13">
-                            <div class="relative inline-block">
-                                <label
-                                    class="flex h-24 w-32 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50 p-1 transition-colors hover:border-merek-400"
-                                    title="Ganti gambar"
-                                >
-                                    <img :src="pratinjauPilihan[nomor]" :alt="'Gambar pilihan ' + HURUF[nomor]" class="max-h-full max-w-full object-contain">
-                                    <span class="sr-only">Ganti gambar pilihan {{ HURUF[nomor] }}</span>
-                                    <input type="file" accept="image/*" class="sr-only" @change="pilihGambarPilihan(nomor, $event)">
-                                </label>
-                                <!-- Bulatan 28 piksel, area sentuhnya 44 piksel. -->
-                                <button
-                                    type="button"
-                                    class="absolute -top-3.5 -right-3.5 flex size-11 items-center justify-center"
-                                    :aria-label="'Buang gambar pilihan ' + HURUF[nomor]"
-                                    title="Buang gambar"
-                                    @click="buangGambarPilihan(nomor)"
-                                >
-                                    <span class="flex size-7 items-center justify-center rounded-full bg-slate-900 text-white hover:bg-red-700">
-                                        <Ikon nama="tutup" kelas="h-4 w-4" />
-                                    </span>
-                                </button>
-                            </div>
                         </div>
+                    </div>
                     </div>
                 </div>
 

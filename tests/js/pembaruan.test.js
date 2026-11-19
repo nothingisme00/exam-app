@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { JEDA_PERIKSA_DETIK, bacaDitutup, perluTampil, tandaiDitutup } from '../../resources/js/pembaruan.js'
+import { JEDA_PERIKSA_DETIK, KALIMAT_UMUM, bacaDitutup, isiKartu, perluTampil, tandaiDitutup } from '../../resources/js/pembaruan.js'
 
-// Kartu Ada yang baru, 19 November 2026. Ditutup sekali per perangkat, lalu
-// tidak muncul lagi sampai ada pembaruan baru.
+const catatan = { id: '2026-11-19', tanggal: '19 November 2026', poin: ['Pilihan jawaban bisa diberi gambar.'] }
+
+// Kartu Ada yang baru, 19 November 2026. Muncul tiap versi baru terpasang,
+// dan catatan yang sudah dibaca di perangkat ini tidak diulang.
 describe('kartu pembaruan', () => {
     beforeEach(() => {
         globalThis.localStorage = {
@@ -16,18 +18,49 @@ describe('kartu pembaruan', () => {
         }
     })
 
-    it('tampil sampai ditutup, lalu tampil lagi untuk pembaruan baru', () => {
-        expect(perluTampil({ id: '2026-11-19' })).toBe(true)
+    it('tampil dengan catatannya, lalu tidak tampil lagi sesudah ditutup', () => {
+        const pembaruan = { versi: 'a1', catatan }
 
-        tandaiDitutup('2026-11-19')
+        expect(perluTampil(pembaruan)).toBe(true)
+        expect(isiKartu(pembaruan)).toEqual({ tanggal: '19 November 2026', poin: catatan.poin })
 
-        expect(perluTampil({ id: '2026-11-19' })).toBe(false)
-        expect(perluTampil({ id: '2026-11-25' })).toBe(true)
+        tandaiDitutup(pembaruan)
+
+        expect(perluTampil(pembaruan)).toBe(false)
+    })
+
+    // Ini yang dulu salah: perubahan tanpa catatan baru tidak pernah dikabarkan.
+    it('versi baru tetap tampil walaupun catatannya sama, dengan kalimat umum', () => {
+        tandaiDitutup({ versi: 'a1', catatan })
+        const baru = { versi: 'b2', catatan }
+
+        expect(perluTampil(baru)).toBe(true)
+        expect(isiKartu(baru)).toEqual({ tanggal: null, poin: [KALIMAT_UMUM] })
+    })
+
+    it('catatan baru tampil dengan poinnya', () => {
+        tandaiDitutup({ versi: 'a1', catatan })
+        const baru = { versi: 'b2', catatan: { ...catatan, id: '2026-11-19-2', poin: ['Kotak baru.'] } }
+
+        expect(isiKartu(baru).poin).toEqual(['Kotak baru.'])
+    })
+
+    it('versi baru tanpa catatan sama sekali tampil dengan kalimat umum', () => {
+        expect(isiKartu({ versi: 'c3', catatan: null }).poin).toEqual([KALIMAT_UMUM])
+    })
+
+    // Sebelum versi dibaca dari hasil bangun, yang tersimpan hanya id catatan.
+    it('isi lama berupa teks dibaca sebagai catatan yang sudah dibaca', () => {
+        localStorage.setItem('pembaruan-ditutup', '2026-11-19')
+
+        expect(bacaDitutup()).toEqual({ versi: null, catatan: '2026-11-19' })
+        expect(perluTampil({ versi: 'a1', catatan })).toBe(true)
+        expect(isiKartu({ versi: 'a1', catatan }).poin).toEqual([KALIMAT_UMUM])
     })
 
     it('tidak tampil tanpa pembaruan', () => {
         expect(perluTampil(null)).toBe(false)
-        expect(perluTampil(undefined)).toBe(false)
+        expect(perluTampil({ versi: null })).toBe(false)
     })
 
     // Jendela penyamaran bisa menolak penyimpanan. Halamannya tidak boleh
@@ -42,14 +75,11 @@ describe('kartu pembaruan', () => {
             },
         }
 
-        expect(() => tandaiDitutup('2026-11-19')).not.toThrow()
-        expect(bacaDitutup()).toBeNull()
-        expect(perluTampil({ id: '2026-11-19' })).toBe(true)
+        expect(() => tandaiDitutup({ versi: 'a1', catatan })).not.toThrow()
+        expect(perluTampil({ versi: 'a1', catatan })).toBe(true)
     })
-})
 
-// Diperiksa tiap menit, pilihan pemilik produk, supaya kartu wajib muncul
-// cepat tanpa pindah halaman.
-it('memeriksa tiap satu menit', () => {
-    expect(JEDA_PERIKSA_DETIK).toBe(60)
+    it('memeriksa tiap satu menit', () => {
+        expect(JEDA_PERIKSA_DETIK).toBe(60)
+    })
 })

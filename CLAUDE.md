@@ -6898,7 +6898,13 @@ per pilihan, boleh tanpa tulisan. Hal yang gampang rusak:
    Bentuknya ubin tetap 128×96 piksel berisi gambar `object-contain`, jadi
    foto tegak dan lebar sama tinggi, permintaan pemilik produk di hari yang
    sama. Mengetuk ubin mengganti gambar, bulatan × di pojok kanan atas
-   membuang, dengan area sentuh 44 piksel.
+   membuang, dengan area sentuh 44 piksel. **Sore harinya ubin pindah ke
+   dalam kotak pilihannya,** pilihan pemilik produk: kotak pilihan jadi satu
+   `.bingkai-isian` berisi textarea tanpa bingkai lalu ubin gambar, dan tanda
+   kunci `border-merek-700 bg-merek-50` milik bingkai. Bulatan × di dalam ubin
+   karena bingkainya `overflow-hidden`. Di HP ketiga tombol baris (gambar,
+   gembok, hapus) turun ke bawah kotak lewat `flex-wrap` dan `basis-full`,
+   karena di samping kotak mereka menjepitnya jadi 84 piksel.
 
 Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 sebagai Budi di
 paket 20: pilihan bergambar di formulir dan pratinjau HP siswa, simpan pilihan
@@ -6926,6 +6932,19 @@ di atas halaman tidak dipilih), pemeriksaan tiap **1 menit**, dan kartu dari
 pemeriksaan **wajib**: tidak bisa ditutup lewat Esc maupun latar, satu satunya
 tombol Muat ulang sekarang (boleh ditunda tidak dipilih). Jangan menambahkan
 tombol Nanti tanpa bertanya.
+
+**Sore harinya kartu muncul tiap versi baru, bukan tiap catatan baru,**
+karena pemilik produk melihat kartunya tidak muncul lagi sesudah perubahan
+yang tidak saya beri catatan. Versinya sidik `public/build/manifest.json`
+(`PesanPembaruan::versi`, sama dengan versi aset Inertia), jadi setiap
+`npm run build` dan setiap pemasangan dihitung. Kiriman berbentuk
+`{versi, catatan}`. Perangkat menyimpan versi yang ditutup dan `id` catatan
+yang sudah dibaca, dan catatan yang sudah dibaca diganti `KALIMAT_UMUM`
+"Ada perbaikan kecil supaya aplikasi lebih lancar dan rapi." dengan judul
+Aplikasi sudah diperbarui. Akibatnya perubahan yang hanya di server tanpa
+mengubah tampilan tidak dikabarkan. `id` catatan boleh berakhiran `-2` untuk
+pembaruan kedua di hari yang sama. Catatan tetap wajib ditulis supaya isinya
+terbaca, tetapi kartunya tidak lagi bergantung padanya.
 
 **Setiap perubahan yang terlihat di layar guru atau operator wajib menambah
 satu butir di paling atas `config/pembaruan.php`,** ditulis bersama fiturnya:

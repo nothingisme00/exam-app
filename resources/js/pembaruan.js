@@ -1,34 +1,69 @@
 // Kartu Ada yang baru untuk guru dan operator, keputusan pemilik produk 19
-// November 2026. Isinya dari config/pembaruan.php di server.
+// November 2026. Server mengirim versi (sidik hasil bangun) dan catatan dari
+// config/pembaruan.php.
 //
-// Ditutup sekali di perangkat ini, lalu tidak muncul lagi sampai ada
-// pembaruan baru. Penyimpanan dibungkus try seperti bilah.js, karena bisa
-// ditolak di jendela penyamaran, dan gagal mengingat tidak boleh membuat
-// halaman berhenti. Akibatnya paling jauh kartunya muncul lagi.
+// Kartu muncul tiap versi baru, walaupun belum ada catatan baru, karena
+// pemilik produk memilih otomatis. Dulu kartu hanya muncul kalau catatannya
+// baru, dan perubahan tanpa catatan tidak pernah dikabarkan. Catatan yang
+// sudah pernah dibaca di perangkat ini tidak diulang, diganti kalimat umum.
+//
+// Penyimpanan dibungkus try seperti bilah.js, karena bisa ditolak di jendela
+// penyamaran, dan gagal mengingat tidak boleh membuat halaman berhenti.
+// Akibatnya paling jauh kartunya muncul lagi.
 const KUNCI = 'pembaruan-ditutup'
+
+export const KALIMAT_UMUM = 'Ada perbaikan kecil supaya aplikasi lebih lancar dan rapi.'
 
 // Satu menit, pilihan pemilik produk 19 November 2026 supaya kartunya cepat
 // muncul. Ringan, karena servernya hanya membaca config tanpa query.
 export const JEDA_PERIKSA_DETIK = 60
 
+// Isi lama berupa teks tanggal catatan, sebelum versi dibaca dari hasil bangun.
 export function bacaDitutup() {
     try {
-        return localStorage.getItem(KUNCI)
+        const isi = localStorage.getItem(KUNCI)
+
+        if (! isi) {
+            return { versi: null, catatan: null }
+        }
+
+        if (! isi.startsWith('{')) {
+            return { versi: null, catatan: isi }
+        }
+
+        const data = JSON.parse(isi)
+
+        return { versi: data.versi ?? null, catatan: data.catatan ?? null }
     } catch {
-        return null
+        return { versi: null, catatan: null }
     }
 }
 
-export function tandaiDitutup(id) {
+export function tandaiDitutup(pembaruan) {
     try {
-        localStorage.setItem(KUNCI, id)
+        localStorage.setItem(KUNCI, JSON.stringify({
+            versi: pembaruan.versi,
+            catatan: pembaruan.catatan?.id ?? bacaDitutup().catatan,
+        }))
     } catch {
         // Lihat catatan di atas.
     }
 }
 
 export function perluTampil(pembaruan) {
-    return Boolean(pembaruan?.id) && pembaruan.id !== bacaDitutup()
+    return Boolean(pembaruan?.versi) && pembaruan.versi !== bacaDitutup().versi
+}
+
+// Poin catatan kalau belum pernah dibaca di perangkat ini, selain itu satu
+// kalimat umum tanpa tanggal.
+export function isiKartu(pembaruan) {
+    const catatan = pembaruan.catatan
+
+    if (catatan && catatan.id !== bacaDitutup().catatan) {
+        return { tanggal: catatan.tanggal, poin: catatan.poin }
+    }
+
+    return { tanggal: null, poin: [KALIMAT_UMUM] }
 }
 
 // Lewat fetch biasa, bukan router.reload. Kunjungan Inertia sesudah versi

@@ -3,7 +3,7 @@ import { Link, router, usePage } from '@inertiajs/vue3'
 import { computed, nextTick, onMounted, onUnmounted, ref, useSlots, useTemplateRef, watch } from 'vue'
 import { bacaBilahTertutup, bacaPil, simpanBilahTertutup, simpanPil } from '../bilah.js'
 import { layarLg, layarSm, papanKetikTerbuka } from '../layar.js'
-import { JEDA_PERIKSA_DETIK, perluTampil, periksaPembaruan, tandaiDitutup } from '../pembaruan.js'
+import { JEDA_PERIKSA_DETIK, isiKartu, perluTampil, periksaPembaruan, tandaiDitutup } from '../pembaruan.js'
 import { segarBerkala } from '../segar.js'
 import { buangSemuaDraf } from '../soal/draf.js'
 import { jawabPertanyaan, pertanyaan } from '../tanya.js'
@@ -171,10 +171,14 @@ onUnmounted(() => window.removeEventListener('resize', taruhUlang))
 // terpasang selagi halaman ini terbuka, dan saat itu kartunya menyuruh
 // memuat ulang. Soal yang sedang diketik dan nilai yang belum terkirim sudah
 // tersimpan di perangkat, jadi muat ulang tidak menghilangkannya.
-const kartuPembaruan = ref(perluTampil(halaman.props.pembaruan) ? { ...halaman.props.pembaruan, baru: false } : null)
+//
+// Dibandingkan lewat versi hasil bangun, bukan id catatan, supaya setiap
+// pemasangan dikabarkan walaupun catatannya belum ditulis.
+const bukaKartu = (pembaruan, baru) => ({ pembaruan, isi: isiKartu(pembaruan), baru })
+const kartuPembaruan = ref(perluTampil(halaman.props.pembaruan) ? bukaKartu(halaman.props.pembaruan, false) : null)
 
 function tutupPembaruan(muatUlang) {
-    tandaiDitutup(kartuPembaruan.value.id)
+    tandaiDitutup(kartuPembaruan.value.pembaruan)
     kartuPembaruan.value = null
 
     if (muatUlang) {
@@ -192,8 +196,8 @@ onMounted(() => {
     hentikanPeriksa = segarBerkala(async () => {
         const terbaru = await periksaPembaruan()
 
-        if (terbaru && terbaru.id !== halaman.props.pembaruan?.id && perluTampil(terbaru)) {
-            kartuPembaruan.value = { ...terbaru, baru: true }
+        if (terbaru && terbaru.versi !== halaman.props.pembaruan?.versi && perluTampil(terbaru)) {
+            kartuPembaruan.value = bukaKartu(terbaru, true)
         }
     }, JEDA_PERIKSA_DETIK)
 })
@@ -774,6 +778,6 @@ function tekanUrungkan() {
             </template>
         </KartuPopup>
 
-        <KartuPembaruan v-else-if="kartuPembaruan" :pembaruan="kartuPembaruan" :wajib="kartuPembaruan.baru" @tutup="tutupPembaruan" />
+        <KartuPembaruan v-else-if="kartuPembaruan" :isi="kartuPembaruan.isi" :wajib="kartuPembaruan.baru" @tutup="tutupPembaruan" />
     </div>
 </template>

@@ -11,7 +11,8 @@ import KartuPopup from './KartuPopup.vue'
 // satu satunya tombol memuat ulang. Yang tidak wajib muncul saat masuk atau
 // pindah halaman, karena kode terbarunya sudah terpakai.
 const props = defineProps({
-    pembaruan: { type: Object, required: true },
+    // { tanggal, poin }. Tanggal kosong berarti kalimat umum tanpa catatan baru.
+    isi: { type: Object, required: true },
     wajib: { type: Boolean, default: false },
 })
 
@@ -34,15 +35,15 @@ function tutupLewatLatar() {
                         <Ikon nama="lonceng" kelas="h-6 w-6" />
                     </span>
                     <div class="min-w-0">
-                        <h2 class="text-xl font-semibold text-white">Ada yang baru</h2>
-                        <p class="text-sm text-white/80">Versi {{ pembaruan.tanggal }}</p>
+                        <h2 class="text-xl font-semibold text-white">{{ isi.tanggal ? 'Ada yang baru' : 'Aplikasi sudah diperbarui' }}</h2>
+                        <p v-if="isi.tanggal" class="text-sm text-white/80">Versi {{ isi.tanggal }}</p>
                     </div>
                 </div>
             </div>
         </template>
 
         <ul class="mt-5 space-y-3">
-            <li v-for="(satu, nomor) in pembaruan.poin" :key="nomor" class="flex items-start gap-3">
+            <li v-for="(satu, nomor) in isi.poin" :key="nomor" class="flex items-start gap-3">
                 <span class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-merek-50 text-merek-700">
                     <Ikon nama="centang" kelas="h-4 w-4" />
                 </span>
