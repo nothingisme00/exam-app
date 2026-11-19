@@ -235,6 +235,20 @@ class PaketBaruTest extends TestCase
         );
     }
 
+    // Batang soal dan tombol status Dikembalikan di daftar paket guru,
+    // 19 November 2026.
+    public function test_daftar_paket_guru_membawa_target_dan_tanda_dikembalikan(): void
+    {
+        $this->buatPaketDraf(['jumlah_soal_ditulis' => 30, 'catatan_panitia' => 'Kunci nomor 3 keliru.']);
+
+        $this->actingAs($this->guru)->get('/guru/paket')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('daftar.0.target', 30)
+                ->where('daftar.0.dikembalikan', true)
+                ->missing('daftar.0.catatan_panitia')
+        );
+    }
+
     // Operator menetapkan ketentuan sekali per jenis ujian di awal tahun,
     // lalu tiap paket baru lahir membawa ketiga angkanya. Tanpa ini guru
     // menulis soal tanpa tahu berapa yang diminta.

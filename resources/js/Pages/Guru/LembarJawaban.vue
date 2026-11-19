@@ -1,13 +1,16 @@
 <script setup>
 import { Link, router, usePage } from '@inertiajs/vue3'
-import { reactive, ref } from 'vue'
+import { onMounted, onUnmounted, reactive, ref } from 'vue'
+import Ikon from '../../Komponen/Ikon.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import TeksRumus from '../../Komponen/TeksRumus.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { pertanyaan, tanya } from '../../tanya.js'
 
 const props = defineProps({
     paket: { type: Object, required: true },
     peserta: { type: Object, required: true },
+    urutan: { type: Object, required: true },
     belumBisaDinilai: { type: String, default: null },
     soal: { type: Array, required: true },
 })
@@ -58,6 +61,37 @@ function simpan(satu) {
 }
 
 const salah = (satu) => (terakhir.value === satu.id ? halaman.props.errors.skor : null)
+
+// Pindah ke siswa sebelum atau sesudahnya, permintaan pemilik produk 19
+// November 2026. Skor yang sudah diketik tapi belum disimpan ditanyakan
+// dulu, karena halaman siswa berikutnya mengosongkannya.
+const belumDisimpan = () => props.soal.some((satu) => skorBaru[satu.id] !== '' && Number(skorBaru[satu.id]) !== satu.skor)
+
+async function pindahSiswa(id) {
+    if (! id || (belumDisimpan() && ! await tanya('Skor yang belum disimpan dibuang?', { tombol: 'Buang' }))) {
+        return
+    }
+
+    router.visit('/guru/hasil/' + props.paket.id + '/peserta/' + id)
+}
+
+// Panah kiri dan kanan di papan ketik, kecuali selagi mengetik skor atau
+// kartu tanya terbuka.
+function tanganiTombol(peristiwa) {
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(peristiwa.target.tagName) || pertanyaan.value
+        || peristiwa.altKey || peristiwa.ctrlKey || peristiwa.metaKey || peristiwa.shiftKey) {
+        return
+    }
+
+    if (peristiwa.key === 'ArrowLeft') {
+        pindahSiswa(props.urutan.sebelum)
+    } else if (peristiwa.key === 'ArrowRight') {
+        pindahSiswa(props.urutan.sesudah)
+    }
+}
+
+onMounted(() => window.addEventListener('keydown', tanganiTombol))
+onUnmounted(() => window.removeEventListener('keydown', tanganiTombol))
 </script>
 
 <template>
@@ -153,5 +187,35 @@ const salah = (satu) => (terakhir.value === satu.id ? halaman.props.errors.skor 
                 </template>
             </li>
         </ul>
+
+        <template v-if="urutan.jumlah > 1" #kaki>
+            <div class="flex items-center gap-3">
+                <button
+                    type="button"
+                    class="tombol tombol-sekunder tombol-kecil shrink-0"
+                    aria-label="Siswa sebelumnya"
+                    :disabled="! urutan.sebelum"
+                    @click="pindahSiswa(urutan.sebelum)"
+                >
+                    <Ikon nama="kembali" kelas="h-5 w-5 shrink-0" />
+                    <span class="sr-only sm:not-sr-only">Sebelumnya</span>
+                </button>
+
+                <p class="min-w-0 grow text-center text-sm font-semibold tabular-nums">
+                    <template v-if="urutan.ke">Siswa {{ urutan.ke }} dari {{ urutan.jumlah }}</template>
+                </p>
+
+                <button
+                    type="button"
+                    class="tombol tombol-sekunder tombol-kecil shrink-0"
+                    aria-label="Siswa berikutnya"
+                    :disabled="! urutan.sesudah"
+                    @click="pindahSiswa(urutan.sesudah)"
+                >
+                    <span class="sr-only sm:not-sr-only">Berikutnya</span>
+                    <Ikon nama="panah" kelas="h-5 w-5 shrink-0" />
+                </button>
+            </div>
+        </template>
     </Utama>
 </template>

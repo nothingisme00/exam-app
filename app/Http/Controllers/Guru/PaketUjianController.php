@@ -54,8 +54,9 @@ class PaketUjianController extends Controller
                     'jenis_ujian' => $paket->jenis_ujian,
                     'durasi_menit' => $paket->durasi_menit,
                     'status' => $paket->status,
-                    'catatan_panitia' => $paket->catatan_panitia,
+                    'dikembalikan' => $paket->status === 'draf' && $paket->catatan_panitia !== null,
                     'jumlah_soal' => $paket->soal_count,
+                    'target' => $paket->jumlah_soal_ditulis,
                 ])
             : collect();
 

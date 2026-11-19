@@ -6676,3 +6676,65 @@ ketukan di HP tanpa keterangan melayang, tanpa geser ke samping di HP, dan
 terlihat, dan porsi donat kecil hanya lewat tes.
 Tesnya di `tests/js/beranda.test.js`, `tests/js/setoran.test.js`,
 `SasaranMapelTest`, `PapanSetoranTest`, dan `BerandaOperatorTest`.
+
+## Perubahan 19 November 2026: sisi guru lebih hidup
+
+Pemilik produk minta sisi guru dimodernkan dan ditambah fungsinya. Dipilih dari
+pertanyaan: beranda guru, daftar Paket ujian, dan lembar jawaban siswa (Hasil,
+buku nilai, dan rapor tidak disentuh), kartu per paket di beranda (donat seperti
+operator dan daftar saja tidak dipilih), tiga pekerjaan baru (mengawas hari ini
+tidak dipilih), tagihan rapor sejak tanggal rapor diisi (dua minggu sebelumnya
+dan sepanjang semester tidak dipilih), dan tombol status berangka di Paket ujian
+(dikelompokkan jenis ujian tidak dipilih). PRD 11.5 sudah diperbarui. Tidak ada
+migrasi.
+
+Ini sengaja membalik komentar lama "bukan kartu statistik" di `PekerjaanGuru`.
+Tiap kartu tetap satu tautan ke paketnya. Jangan menambah kartu angka yang tidak
+bisa diketuk.
+
+Hal yang gampang rusak:
+
+1. **Batang soal satu komponen `Komponen/BatangSoal.vue`,** dipakai
+   `TabelPaket.vue`, beranda guru, dan daftar Paket ujian. Warna lencana status
+   lewat `lencanaPaket` di `resources/js/beranda.js`, dipakai ketiganya juga.
+2. **Kartu paket lewat `PekerjaanGuru::paketSaya`,** prop `paket` berisi
+   `daftar` paling banyak `KARTU_PAKET` dan `jumlah`. Paket `selesai` tidak ikut.
+   Ulangan harian yang bukan draf menuju `/jadwal`, sama dengan daftar Paket
+   ujian, karena isinya disegel.
+3. **Esai menunggu dihitung `dikumpulkan × soal esai − jawaban esai berskor`**
+   di `PekerjaanGuru::hasilUjian`, tanpa menulis baris. Baris esai yang
+   dikosongkan siswa baru dibuat `esaiBelumDikoreksi` saat daftar Hasil dibuka,
+   jadi menghitung baris tanpa skor dulu melewatkannya dan bisa menyebut nilai
+   siap dirilis padahal Rilis masih ditolak. Ini bergantung pada esai yang
+   selalu ikut semua siswa (`PengundiSoal`).
+4. **Siap dirilis** hanya sesudah `KoreksiEsai::alasanBelumBisa` null, esai
+   belum nol, dan masih ada peserta `dikumpulkan` yang `dirilis` false.
+   Tombolnya ke `/guru/hasil`, karena konfirmasi Rilis ada di sana.
+5. **`PekerjaanGuru::jenisRapor`:** akhir kalau `tanggal_rapor_akhir` terisi dan
+   tanggal tengah kosong atau sudah lewat, tengah kalau `tanggal_rapor_tengah`
+   terisi, selain itu tidak ada tagihan buku nilai maupun rapor. Siswa belum
+   diisi memakai aturan "Belum diisi" `RaporKelas.vue`: tanpa `rapor_siswa`
+   jenis itu dan tanpa ekskul. Mapel belum lewat `KemajuanRapor::untuk`.
+6. **Keterangan pekerjaan di beranda bukan `.meta`.** Tiap potongan
+   `whitespace-nowrap` dengan titik menempel di ujung potongan sebelumnya lewat
+   `&nbsp;·`, supaya titiknya tidak pindah ke awal baris di HP. Koreksi dan
+   rilis tidak punya kunci `sisa_hari` sama sekali, jadi `sisa` memeriksa
+   `typeof`, bukan `=== null`. Itu sempat tertulis "lewat NaN hari".
+7. **`SaringKeadaan.vue` menerima `daftar` dan `label`.** Bawaannya tetap
+   keadaan siswa pengawas. Daftar Paket ujian hanya mengirim status yang ada
+   paketnya dan menyembunyikan tombolnya kalau hanya satu status. Saring dan
+   cari lewat `saringDaftarPaket`, diuji `tests/js/beranda.test.js`. Daftar
+   paket guru membawa `dikembalikan`, bukan `catatan_panitia`.
+8. **Urutan lembar jawaban lewat `HasilController::urutanLembar`:** peserta yang
+   bukan `belum_masuk`, urut `lower(nama)`, sama dengan tombol Lihat jawaban di
+   rekap. Panah kiri dan kanan pindah siswa kecuali di isian atau selagi kartu
+   `tanya` terbuka, dan skor esai yang diketik tapi belum disimpan ditanyakan
+   dulu lewat `tanya`.
+
+Diperiksa lewat browse di 360 dan 1366 piksel di porta 8020 sebagai Budi:
+beranda dengan kartu paket, koreksi, siap dirilis, dan setoran, daftar Paket
+ujian dengan tombol status, dan lembar jawaban paket 21 dengan tombol, panah
+kanan, dan kartu Buang. Tanpa geser ke samping di HP. Tagihan buku nilai dan
+rapor hanya lewat tes, karena buku nilai Budi di database dev sudah terkirim.
+Tesnya di `PekerjaanGuruTest`, `LembarJawabanTest`, `PaketBaruTest`, dan
+`tests/js/beranda.test.js`.

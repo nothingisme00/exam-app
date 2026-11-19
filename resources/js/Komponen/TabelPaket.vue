@@ -1,6 +1,8 @@
 <script setup>
 import { Link } from '@inertiajs/vue3'
+import BatangSoal from './BatangSoal.vue'
 import Lencana from './Lencana.vue'
+import { lencanaPaket } from '../beranda.js'
 import { sebutUjian } from '../sebutan.js'
 
 // Tabel paket bergaya lembar kerja, dipakai beranda operator dan daftar
@@ -9,28 +11,7 @@ defineProps({
     paket: { type: Array, required: true },
 })
 
-const STATUS = {
-    draf: { nama: 'Draf', warna: 'netral' },
-    diajukan: { nama: 'Diajukan', warna: 'kuning' },
-    terkunci: { nama: 'Terkunci', warna: 'biru' },
-    selesai: { nama: 'Selesai', warna: 'hijau' },
-}
-
-function status(satu) {
-    return satu.dikembalikan ? { nama: 'Dikembalikan', warna: 'merah' } : STATUS[satu.status]
-}
-
-function persen(satu) {
-    return satu.target ? Math.min(100, Math.round((satu.jumlah_soal / satu.target) * 100)) : 0
-}
-
-function warnaBatang(satu) {
-    if (satu.jumlah_soal >= satu.target) {
-        return 'bg-merek-700'
-    }
-
-    return satu.jumlah_soal === 0 ? 'bg-red-500' : 'bg-amber-500'
-}
+const status = lencanaPaket
 </script>
 
 <template>
@@ -52,9 +33,7 @@ function warnaBatang(satu) {
                     </span>
                 </p>
                 <div class="mt-2 flex items-center gap-3 text-base tabular-nums">
-                    <div v-if="satu.target" class="h-1.5 grow overflow-hidden rounded-full bg-slate-100">
-                        <div class="h-full rounded-full" :class="warnaBatang(satu)" :style="{ width: persen(satu) + '%' }" />
-                    </div>
+                    <BatangSoal v-if="satu.target" :jumlah="satu.jumlah_soal" :target="satu.target" class="grow" />
                     <span class="shrink-0 text-slate-600">
                         {{ satu.target ? satu.jumlah_soal + '/' + satu.target : satu.jumlah_soal }} soal · {{ satu.jumlah_peserta }} peserta
                     </span>
@@ -106,9 +85,7 @@ function warnaBatang(satu) {
                         <td class="tabular-nums">
                             <template v-if="satu.target">
                                 <div class="flex items-center gap-2">
-                                    <div class="h-1.5 w-14 overflow-hidden rounded-full bg-slate-100">
-                                        <div class="h-full rounded-full" :class="warnaBatang(satu)" :style="{ width: persen(satu) + '%' }" />
-                                    </div>
+                                    <BatangSoal :jumlah="satu.jumlah_soal" :target="satu.target" class="w-14" />
                                     <span class="shrink-0">{{ satu.jumlah_soal }}/{{ satu.target }}</span>
                                 </div>
                             </template>

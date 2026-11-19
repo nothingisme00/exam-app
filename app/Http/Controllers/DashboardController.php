@@ -54,10 +54,12 @@ class DashboardController extends Controller
         ]);
     }
 
-    // Daftar pekerjaan, bukan dasbor statistik. Isinya disusun PekerjaanGuru.
+    // Kartu paket milik guru lalu daftar pekerjaan, keduanya disusun
+    // PekerjaanGuru.
     public function guru(Request $request): Response
     {
         return Inertia::render('Guru/Beranda', [
+            'paket' => PekerjaanGuru::paketSaya($request->user()),
             'pekerjaan' => PekerjaanGuru::untuk($request->user()),
             'tanggal' => TanggalPenting::guru($request->user()),
             // Ditulis operator di halaman Tampilan sekolah, misalnya tenggat

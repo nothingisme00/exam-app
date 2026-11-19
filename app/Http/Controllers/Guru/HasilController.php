@@ -138,6 +138,7 @@ class HasilController extends Controller
                 'nilai' => $peserta->nilai === null ? null : (float) $peserta->nilai,
                 'dirilis' => $peserta->dirilis,
             ],
+            'urutan' => $this->urutanLembar($paket, $peserta),
             // Lembarnya tetap bisa dibaca selama ujian berjalan, tapi isian
             // skor esai baru muncul sesudah ujiannya selesai.
             'belumBisaDinilai' => KoreksiEsai::alasanBelumBisa($paket),
@@ -165,6 +166,29 @@ class HasilController extends Controller
                 ];
             })->values()->all(),
         ]);
+    }
+
+    // Siswa sebelum dan sesudahnya, supaya guru tidak kembali ke rekap untuk
+    // tiap siswa, permintaan pemilik produk 19 November 2026. Isi dan
+    // urutannya sama dengan tombol Lihat jawaban di rekap: siswa yang pernah
+    // masuk, urut nama tanpa peduli huruf besar.
+    private function urutanLembar(PaketUjian $paket, PesertaUjian $peserta): array
+    {
+        $ids = $paket->peserta()
+            ->where('peserta_ujian.status', '!=', 'belum_masuk')
+            ->join('pengguna', 'pengguna.id', '=', 'peserta_ujian.siswa_id')
+            ->orderByRaw('lower(pengguna.nama)')
+            ->orderBy('peserta_ujian.id')
+            ->pluck('peserta_ujian.id')
+            ->all();
+        $ke = array_search($peserta->id, $ids, true);
+
+        return [
+            'ke' => $ke === false ? null : $ke + 1,
+            'jumlah' => count($ids),
+            'sebelum' => $ke === false || $ke === 0 ? null : $ids[$ke - 1],
+            'sesudah' => $ke === false ? null : $ids[$ke + 1] ?? null,
+        ];
     }
 
     // Koreksi per soal, bukan per siswa. Guru membuka soal nomor lima lalu

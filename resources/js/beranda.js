@@ -3,8 +3,8 @@
 // jadi tidak ada query baru. Tiap grafik bisa diklik dan menyaring tabel
 // Semua paket lewat saring di bawah.
 
-// Urutan dan nama kembar dengan status() di TabelPaket.vue. Dikembalikan
-// adalah draf yang membawa catatan operator.
+// Dikembalikan adalah draf yang membawa catatan operator. Nama di sini juga
+// tulisan lencana lewat lencanaPaket.
 export const STATUS = [
     { kunci: 'draf', nama: 'Draf', warna: '#64748b' },
     { kunci: 'dikembalikan', nama: 'Dikembalikan', warna: '#ef4444' },
@@ -15,6 +15,25 @@ export const STATUS = [
 
 export function statusPaket(satu) {
     return satu.dikembalikan ? 'dikembalikan' : satu.status
+}
+
+// Warna lencana status, dipakai tabel paket operator, beranda guru, dan
+// daftar paket guru. Satu tingkat lebih pucat dari warna donat di atas.
+const WARNA_LENCANA = { draf: 'netral', dikembalikan: 'merah', diajukan: 'kuning', terkunci: 'biru', selesai: 'hijau' }
+
+export function lencanaPaket(satu) {
+    const kunci = statusPaket(satu)
+
+    return { nama: STATUS.find((isi) => isi.kunci === kunci).nama, warna: WARNA_LENCANA[kunci] }
+}
+
+// Daftar paket guru, 19 November 2026: tombol status berangka dan kotak cari
+// nama, mapel, atau kelas.
+export function saringDaftarPaket(paket, status, cari = '') {
+    const kata = cari.trim().toLowerCase()
+
+    return paket.filter((satu) => (status === 'semua' || statusPaket(satu) === status)
+        && (kata === '' || [satu.nama, satu.mapel, satu.kelas].some((isi) => isi?.toLowerCase().includes(kata))))
 }
 
 export function perStatus(paket) {

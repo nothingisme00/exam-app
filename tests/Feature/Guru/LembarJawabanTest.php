@@ -4,6 +4,7 @@ namespace Tests\Feature\Guru;
 
 use App\Enums\Peran;
 use App\Models\Jawaban;
+use App\Models\Pengguna;
 use App\Models\Soal;
 use App\Support\PenilaiOtomatis;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -178,5 +179,47 @@ class LembarJawabanTest extends TestCase
         $this->actingAs($this->guru)->get($this->alamat())
             ->assertRedirect('/guru/hasil/'.$this->paket->id.'/rekap')
             ->assertSessionHas('pesan');
+    }
+
+    // Guru pindah ke siswa sebelum dan sesudahnya tanpa kembali ke rekap,
+    // 19 November 2026. Urutannya sama dengan rekap: urut nama tanpa peduli
+    // huruf besar, dan siswa yang belum masuk tidak punya lembar.
+    public function test_lembar_menyebut_siswa_sebelum_dan_sesudahnya(): void
+    {
+        $andi = $this->pesertaLain('andi Saputra', 'dikumpulkan');
+        $zaki = $this->pesertaLain('Zaki Ramadhan', 'mengerjakan');
+        $this->pesertaLain('Budi Santoso', 'belum_masuk');
+
+        $this->actingAs($this->guru)->get($this->alamat())->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('urutan.ke', 2)
+                ->where('urutan.jumlah', 3)
+                ->where('urutan.sebelum', $andi)
+                ->where('urutan.sesudah', $zaki)
+        );
+
+        $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/peserta/'.$zaki)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('urutan.ke', 3)
+                ->where('urutan.sesudah', null)
+        );
+    }
+
+    private function pesertaLain(string $nama, string $status): int
+    {
+        $siswa = Pengguna::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'peran' => Peran::Siswa,
+            'nama' => $nama,
+            'identitas' => 'siswa'.random_int(1000, 9999),
+            'kata_sandi' => 'rahasia123',
+        ]);
+
+        return $this->sesi->peserta()->create([
+            'siswa_id' => $siswa->id,
+            'paket_id' => $this->paket->id,
+            'status' => $status,
+            'hadir' => true,
+        ])->id;
     }
 }

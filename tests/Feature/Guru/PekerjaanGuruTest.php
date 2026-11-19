@@ -2,10 +2,14 @@
 
 namespace Tests\Feature\Guru;
 
+use App\Enums\Peran;
+use App\Models\BukuNilai;
 use App\Models\Jawaban;
 use App\Models\PeriodeSetoran;
 use App\Models\Soal;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\MembuatSesiUjian;
 use Tests\TestCase;
@@ -257,5 +261,163 @@ class PekerjaanGuruTest extends TestCase
         $this->actingAs($this->guru)->get('/guru')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman->component('Guru/Beranda')->has('pekerjaan', 0)
         );
+    }
+
+    // Baris esai yang dikosongkan siswa baru dibuat saat daftar Hasil dibuka.
+    // Dulu beranda tidak menghitungnya, 19 November 2026.
+    public function test_esai_yang_dikosongkan_siswa_ikut_menunggu_koreksi(): void
+    {
+        $this->tambahEsai();
+        $this->kumpulkanDanTutup();
+
+        $this->assertSame(1, $this->pekerjaan()->firstWhere('jenis', 'koreksi')['jumlah']);
+        $this->assertNull($this->pekerjaan()->firstWhere('jenis', 'rilis'));
+    }
+
+    public function test_nilai_siap_dirilis_sesudah_ujian_selesai_dan_hilang_sesudah_dirilis(): void
+    {
+        $this->peserta->forceFill(['status' => 'dikumpulkan', 'dikumpulkan_pada' => now()])->save();
+
+        // Ruangnya masih berjalan.
+        $this->assertNull($this->pekerjaan()->firstWhere('jenis', 'rilis'));
+
+        $this->sesi->forceFill(['status' => 'ditutup'])->save();
+        $rilis = $this->pekerjaan()->firstWhere('jenis', 'rilis');
+
+        $this->assertSame('Nilai UAS Ganjil Matematika siap dirilis', $rilis['judul']);
+        $this->assertSame(1, $rilis['jumlah']);
+        $this->assertSame('/guru/hasil', $rilis['alamat']);
+
+        $this->peserta->forceFill(['dirilis' => true])->save();
+
+        $this->assertNull($this->pekerjaan()->firstWhere('jenis', 'rilis'));
+    }
+
+    // Tagihan buku nilai baru muncul sesudah operator mengisi tanggal rapor,
+    // pilihan pemilik produk 19 November 2026.
+    public function test_buku_nilai_ditagih_sejak_tanggal_rapor_diisi(): void
+    {
+        $buku = $this->buatBuku();
+
+        $this->assertNull($this->pekerjaan()->firstWhere('jenis', 'buku_nilai'));
+
+        $this->tahun->forceFill(['tanggal_rapor_tengah' => now()->addDays(10)->toDateString()])->save();
+        $tagihan = $this->pekerjaan()->firstWhere('jenis', 'buku_nilai');
+
+        $this->assertSame('Kirim buku nilai Matematika XII DKV 1', $tagihan['judul']);
+        $this->assertSame('tengah semester', $tagihan['rapor']);
+        $this->assertSame(10, $tagihan['sisa_hari']);
+        $this->assertSame('/guru/nilai/'.$buku->id, $tagihan['alamat']);
+
+        $buku->forceFill(['dikirim_tengah_pada' => now()])->save();
+        $this->assertNull($this->pekerjaan()->firstWhere('jenis', 'buku_nilai'));
+
+        // Tanggal tengah sudah lewat, sekarang menagih rapor akhir.
+        $this->tahun->forceFill([
+            'tanggal_rapor_tengah' => now()->subDays(30)->toDateString(),
+            'tanggal_rapor_akhir' => now()->addDays(20)->toDateString(),
+        ])->save();
+        $tagihan = $this->pekerjaan()->firstWhere('jenis', 'buku_nilai');
+
+        $this->assertSame('akhir semester', $tagihan['rapor']);
+        $this->assertSame(20, $tagihan['sisa_hari']);
+    }
+
+    public function test_rapor_wali_kelas_menyebut_mapel_dan_siswa_yang_belum(): void
+    {
+        $this->kelas->forceFill(['wali_kelas_id' => $this->guru->id])->save();
+        $buku = $this->buatBuku();
+
+        $this->assertNull($this->pekerjaan()->firstWhere('jenis', 'rapor'));
+
+        $this->tahun->forceFill(['tanggal_rapor_akhir' => now()->addDays(5)->toDateString()])->save();
+        $rapor = $this->pekerjaan()->firstWhere('jenis', 'rapor');
+
+        $this->assertSame('Rapor akhir semester XII DKV 1', $rapor['judul']);
+        $this->assertSame(1, $rapor['mapel_belum']);
+        $this->assertSame(1, $rapor['siswa_belum']);
+        $this->assertSame('/guru/rapor/'.$this->kelas->id, $rapor['alamat']);
+
+        $buku->forceFill(['dikirim_akhir_pada' => now()])->save();
+        DB::table('rapor_siswa')->insert([
+            'kelas_id' => $this->kelas->id,
+            'siswa_id' => $this->siswa->id,
+            'jenis' => 'akhir',
+        ]);
+
+        $this->assertNull($this->pekerjaan()->firstWhere('jenis', 'rapor'));
+    }
+
+    // Kartu paket di atas daftar pekerjaan: paket milik guru yang belum
+    // selesai, draf paling dulu, paling banyak enam.
+    public function test_kartu_paket_hanya_milik_guru_dan_belum_selesai(): void
+    {
+        $draf = $this->buatPaketDraf(['nama' => 'UTS Matematika', 'jenis_ujian' => 'UTS', 'jumlah_soal_ditulis' => 30]);
+        $this->buatPaketDraf(['nama' => 'Lama', 'status' => 'selesai']);
+        $this->buatPaketDraf(['nama' => 'Milik guru lain', 'dibuat_oleh' => $this->buatAkun(Peran::Guru, 'rina')->id]);
+
+        foreach (range(1, 6) as $nomor) {
+            $this->buatPaketDraf(['nama' => 'Ulangan '.$nomor, 'jenis_ujian' => 'UH', 'status' => 'terkunci']);
+        }
+
+        $this->actingAs($this->guru)->get('/guru')->assertInertia(
+            function (AssertableInertia $halaman) use ($draf) {
+                $paket = $halaman->toArray()['props']['paket'];
+
+                // Enam ulangan, satu draf, dan paket UAS dari siapkanSesi.
+                $this->assertSame(8, $paket['jumlah']);
+                $this->assertCount(6, $paket['daftar']);
+                $this->assertSame($draf->id, $paket['daftar'][0]['id']);
+                $this->assertSame(30, $paket['daftar'][0]['target']);
+                $this->assertNotContains('Lama', array_column($paket['daftar'], 'nama'));
+                $this->assertNotContains('Milik guru lain', array_column($paket['daftar'], 'nama'));
+                // Ulangan harian terjadwal rumahnya halaman Jadwal.
+                $this->assertStringEndsWith('/jadwal', $paket['daftar'][1]['alamat']);
+            }
+        );
+    }
+
+    private function pekerjaan(): Collection
+    {
+        $hasil = null;
+
+        $this->actingAs($this->guru)->get('/guru')->assertInertia(
+            function (AssertableInertia $halaman) use (&$hasil) {
+                $hasil = collect($halaman->toArray()['props']['pekerjaan']);
+            }
+        );
+
+        return $hasil;
+    }
+
+    private function tambahEsai(): void
+    {
+        $esai = Soal::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'mapel_id' => $this->mapel->id,
+            'jenis' => 'esai',
+            'teks' => 'Jelaskan cara mencari luas segitiga.',
+            'bobot' => 10,
+            'status' => 'aktif',
+            'pembuat_id' => $this->guru->id,
+        ]);
+
+        $this->paket->soal()->attach($esai->id, ['urutan' => 9, 'bobot' => 10]);
+    }
+
+    private function kumpulkanDanTutup(): void
+    {
+        $this->peserta->forceFill(['status' => 'dikumpulkan', 'dikumpulkan_pada' => now()])->save();
+        $this->sesi->forceFill(['status' => 'ditutup'])->save();
+    }
+
+    private function buatBuku(): BukuNilai
+    {
+        return BukuNilai::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'kelas_id' => $this->kelas->id,
+            'mapel_id' => $this->mapel->id,
+            'guru_id' => $this->guru->id,
+        ]);
     }
 }

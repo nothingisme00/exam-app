@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { busur, perJenis, perJenjang, persenBulat, perStatus, potonganDonat, saringPaket } from '../../resources/js/beranda.js'
+import { busur, lencanaPaket, perJenis, perJenjang, persenBulat, perStatus, potonganDonat, saringDaftarPaket, saringPaket } from '../../resources/js/beranda.js'
 
 // Grafik ringkasan beranda operator, 19 November 2026. Tiap grafik menyaring
 // tabel Semua paket, jadi penyaring dan hitungannya wajib sama.
@@ -83,5 +83,32 @@ describe('potongan donat', () => {
 
         expect(potongan).toHaveLength(1)
         expect(potongan[0].penuh).toBe(true)
+    })
+})
+
+// Beranda dan daftar paket guru, 19 November 2026.
+describe('daftar paket guru', () => {
+    const DAFTAR = [
+        { id: 1, nama: 'UAS - Matematika - Kelas X', mapel: 'Matematika', kelas: 'X DKV 1', status: 'draf', dikembalikan: false },
+        { id: 2, nama: 'UTS - Fisika - Kelas XI', mapel: 'Fisika', kelas: 'XI TKJ 1', status: 'draf', dikembalikan: true },
+        { id: 3, nama: 'UAS - Fisika - Kelas X', mapel: 'Fisika', kelas: 'X DKV 1, X DKV 2', status: 'terkunci', dikembalikan: false },
+    ]
+
+    it('lencana dikembalikan merah walaupun statusnya draf', () => {
+        expect(lencanaPaket(DAFTAR[0])).toEqual({ nama: 'Draf', warna: 'netral' })
+        expect(lencanaPaket(DAFTAR[1])).toEqual({ nama: 'Dikembalikan', warna: 'merah' })
+        expect(lencanaPaket(DAFTAR[2])).toEqual({ nama: 'Terkunci', warna: 'biru' })
+    })
+
+    it('saring status memisahkan draf dari dikembalikan', () => {
+        expect(saringDaftarPaket(DAFTAR, 'semua').map((satu) => satu.id)).toEqual([1, 2, 3])
+        expect(saringDaftarPaket(DAFTAR, 'draf').map((satu) => satu.id)).toEqual([1])
+        expect(saringDaftarPaket(DAFTAR, 'dikembalikan').map((satu) => satu.id)).toEqual([2])
+    })
+
+    it('cari membaca nama, mapel, dan kelas tanpa peduli huruf besar', () => {
+        expect(saringDaftarPaket(DAFTAR, 'semua', ' fisika ').map((satu) => satu.id)).toEqual([2, 3])
+        expect(saringDaftarPaket(DAFTAR, 'semua', 'dkv 2').map((satu) => satu.id)).toEqual([3])
+        expect(saringDaftarPaket(DAFTAR, 'terkunci', 'matematika')).toEqual([])
     })
 })
