@@ -148,6 +148,11 @@ const BENTUK = {
 
     ulang: ['M4 12a8 8 0 102.4-5.7L4 8.5', 'M4 4v4.5h4.5'],
 
+    // Bilah alat kotak soal di layar tulis soal.
+    gambar: ['M3.5 5h17v14h-17z', 'M3.5 16l5-5 4 4 2.5-2.5 5 5', 'M15.5 9h.01'],
+
+    rumus: ['M3.5 13l2-1 3 6.5L12 5h8.5', 'M14 12l5 6', 'M19 12l-5 6'],
+
     peringatan: ['M12 3.5L2.5 20h19z', 'M12 10v4.5', 'M12 17.5h.01'],
 
     kosong: ['M3.5 13.5h5l1.5 2.5h4l1.5-2.5h5', 'M5.5 5h13l2 8.5V19h-17v-5.5z'],

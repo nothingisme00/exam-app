@@ -227,6 +227,23 @@ body {
         @apply border-red-500 focus:border-red-600 focus:ring-red-100;
     }
 
+    /* Bingkai yang membungkus bilah alat, kotak tulis, dan gambar, seperti
+       kotak soal di layar tulis soal sejak 19 November 2026. Tanda fokusnya
+       sama dengan .isian. Kotak tulis di dalamnya tanpa bingkai sendiri. */
+    .bingkai-isian {
+        @apply overflow-hidden rounded-xl border border-slate-300 bg-white transition-[border-color,box-shadow] duration-150 focus-within:border-merek-600 focus-within:ring-4 focus-within:ring-merek-100 motion-reduce:transition-none;
+    }
+
+    .bingkai-isian-salah {
+        @apply border-red-500 focus-within:border-red-600 focus-within:ring-red-100;
+    }
+
+    /* Tombol di bilah alat bingkai, tanpa garis supaya bilahnya tidak
+       ramai. Yang sedang terbuka berlatar putih. */
+    .tombol-alat {
+        @apply inline-flex min-h-11 items-center gap-1.5 rounded-tombol px-3 text-sm font-medium text-slate-700 transition-colors duration-150 hover:bg-white hover:text-merek-700 aria-expanded:bg-white aria-expanded:text-merek-700 motion-reduce:transition-none;
+    }
+
     /* Kotak pilihan, sejak 9 Oktober 2026 atas permintaan pemilik produk yang
        ingin dropdown lebih bagus dan halus. Panahnya digambar sendiri supaya
        sama di semua browser, dan satu gambarnya dipakai lagi oleh

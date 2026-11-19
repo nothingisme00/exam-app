@@ -5,9 +5,10 @@ import { kecilkanGambar } from '../gambar.js'
 import { bacaDraf, dariDataUrl, keDataUrl, simpanDraf } from '../soal/draf.js'
 import { gantiJenis, hapusPilihan, kunciTerpilih, lembarDariSoal, lembarKosong, PALING_SEDIKIT, tahanPosisi, tandaiKunci, yangKurang } from '../soal/lembar.js'
 import { datar } from '../soal/rumus.js'
-import { bisaDitulis, tempelTeks } from '../soal/tempel.js'
+import { bisaDitulis, pecahSoal, sisipkan, teksTempelan, tempelTeks } from '../soal/tempel.js'
 import { layarSm } from '../layar.js'
 import { tanya } from '../tanya.js'
+import Ikon from './Ikon.vue'
 import PapanRumus from './PapanRumus.vue'
 import PratinjauSiswa from './PratinjauSiswa.vue'
 
@@ -15,6 +16,7 @@ const props = defineProps({
     paketId: { type: Number, required: true },
     nomorBerikut: { type: Number, required: true },
     acakPilihan: { type: Boolean, default: false },
+    durasi: { type: Number, default: null },
     cerita: { type: Array, default: () => [] },
     target: { type: Number, default: null },
     // Soal tersimpan yang dipilih dari papan nomor atau daftar soal, lengkap
@@ -92,6 +94,7 @@ const pratinjau = computed(() => ({
     teks: isian.teks,
     pilihan: kategori.value ? PILIHAN_KATEGORI : isian.pilihan,
     gambar: gambarBaru.value,
+    durasi: props.durasi,
     nomor: props.sunting?.nomor ?? props.nomorBerikut,
     stimulus: ceritaAktif.value,
 }))
@@ -160,7 +163,117 @@ function tempel(peristiwa) {
         return
     }
 
+    if (tempelBerpilihan(peristiwa)) {
+        return
+    }
+
     peringatanTempel.value = tempelTeks(peristiwa)?.peringatan ?? null
+}
+
+// Soal beserta pilihannya yang ditempel di kotak soal, misalnya satu nomor
+// dari naskah Word, dipecah ke kotak masing masing lewat pecahSoal. Hanya
+// selama kotak pilihan masih kosong, supaya pilihan yang sudah diketik guru
+// tidak tertimpa. Terjemahan rumus Word tetap jalan lewat teksTempelan.
+function tempelBerpilihan(peristiwa) {
+    if (peristiwa.target !== kotakTeks.value || ! berpilihan.value || isian.pilihan.some((teks) => teks.trim())) {
+        return false
+    }
+
+    const data = peristiwa.clipboardData
+    const terjemahan = teksTempelan(data.getData('text/html'), data.getData('text/plain'))
+    const pecah = pecahSoal(terjemahan?.teks ?? data.getData('text/plain'))
+
+    if (! pecah) {
+        return false
+    }
+
+    peristiwa.preventDefault()
+
+    if (pecah.teks) {
+        sisipkan(kotakTeks.value, pecah.teks)
+    }
+
+    isian.pilihan = pecah.pilihan
+    isian.tetap = []
+    isian.kunci = ganda.value ? pecah.kunci : (pecah.kunci.length === 1 ? pecah.kunci[0] : null)
+    peringatanTempel.value = terjemahan?.peringatan ?? null
+
+    return true
+}
+
+// Kotak soal dan kotak pilihan memanjang mengikuti tulisannya. Lewat
+// scrollHeight, bukan field-sizing: content, yang belum dikenal Chrome lama.
+function tinggikan(kotak) {
+    kotak.style.height = 'auto'
+    kotak.style.height = kotak.scrollHeight + kotak.offsetHeight - kotak.clientHeight + 'px'
+}
+
+// Dihitung ulang tiap lebar kotaknya berubah, misalnya HP diputar atau bilah
+// samping dibuka. Lewat ResizeObserver, bukan peristiwa resize jendela,
+// karena isi halaman ikut menyempit pelan pelan selama bilah samping
+// bergerak, dan diukur di tengahnya kotak pilihan pernah terbaca hampir 2000
+// piksel. Hanya kalau lebarnya berubah, supaya tinggi yang baru disetel tidak
+// memicu pengukuran lagi tanpa henti.
+const pengamat = typeof ResizeObserver === 'undefined'
+    ? null
+    : new ResizeObserver((isi) => isi.forEach(({ target }) => {
+        if (target.lebarTerakhir !== target.clientWidth) {
+            target.lebarTerakhir = target.clientWidth
+            tinggikan(target)
+        }
+    }))
+
+const vTumbuh = {
+    mounted(kotak) {
+        tinggikan(kotak)
+        pengamat?.observe(kotak)
+    },
+    updated: tinggikan,
+    unmounted: (kotak) => pengamat?.unobserve(kotak),
+}
+
+onBeforeUnmount(() => pengamat?.disconnect())
+
+// Pilihan tetap satu baris di server dan di template Excel, jadi baris baru
+// yang ikut tertempel diganti spasi.
+function ubahPilihan(nomor, peristiwa) {
+    isian.pilihan[nomor] = peristiwa.target.value.replace(/\s*\n\s*/g, ' ')
+}
+
+// Enter di kotak pilihan pindah ke pilihan berikutnya, dan di pilihan
+// terakhir menyimpan, supaya menulis puluhan soal tidak perlu tetikus.
+function enterPilihan(peristiwa, nomor) {
+    if (peristiwa.isComposing) {
+        return
+    }
+
+    peristiwa.preventDefault()
+
+    const berikut = formulir.value?.querySelectorAll('[data-pilihan]')[nomor + 1]
+
+    if (berikut) {
+        berikut.focus()
+    } else {
+        simpan()
+    }
+}
+
+// Alt+A sampai Alt+E menjadikan pilihan itu kunci, Alt+B dan Alt+S untuk
+// PG kategori. Dibaca dari code, karena Option di Mac mengganti hurufnya.
+function kunciLewatPapanKetik(peristiwa) {
+    if (! peristiwa.altKey || peristiwa.ctrlKey || peristiwa.metaKey || ! peristiwa.code?.startsWith('Key')) {
+        return
+    }
+
+    const huruf = peristiwa.code.slice(3)
+    const nomor = kategori.value ? ({ B: 0, S: 1 }[huruf] ?? -1) : HURUF.indexOf(huruf)
+
+    if (nomor < 0 || (! kategori.value && (! berpilihan.value || nomor >= isian.pilihan.length))) {
+        return
+    }
+
+    peristiwa.preventDefault()
+    tandaiKunci(isian, nomor)
 }
 
 function tambahPilihan() {
@@ -380,6 +493,7 @@ function simpan() {
             @submit.prevent="simpan"
             @keydown.ctrl.enter.prevent="simpan"
             @keydown.meta.enter.prevent="simpan"
+            @keydown="kunciLewatPapanKetik"
             @paste="tempel"
             @focusin="catatKotak"
         >
@@ -413,40 +527,79 @@ function simpan() {
                 <p class="mt-1 line-clamp-2 whitespace-pre-line text-base text-slate-700">{{ datar(ceritaAktif.teks) }}</p>
             </div>
 
+            <!-- Satu bingkai berisi bilah alat, kotak soal, dan gambar soal,
+                 pilihan pemilik produk 19 November 2026. Gambarnya di bawah
+                 kalimat soal, sama dengan letaknya di HP siswa. -->
             <div>
-                <div class="flex items-center justify-between gap-3">
-                    <label for="teks" class="label-kecil block">
-                        {{ sunting ? 'Ubah soal nomor ' + sunting.nomor : 'Soal nomor ' + nomorBerikut }}
-                    </label>
-                    <button
-                        type="button"
-                        class="tombol tombol-sekunder tombol-kecil"
-                        aria-controls="papan-rumus"
-                        :aria-expanded="papanRumus"
-                        @click="aturPapan(! papanRumus)"
-                    >
-                        {{ papanRumus ? 'Tutup rumus' : 'Rumus' }}
-                    </button>
+                <label for="teks" class="label-kecil block">
+                    {{ sunting ? 'Ubah soal nomor ' + sunting.nomor : 'Soal nomor ' + nomorBerikut }}
+                </label>
+
+                <div class="bingkai-isian mt-2" :class="{ 'bingkai-isian-salah': isian.errors.teks }">
+                    <div class="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-slate-50 px-1.5 py-1">
+                        <!-- Input berkas disembunyikan di balik tombol. Matriks dan
+                             rumus bertumpuk lain tetap lewat gambar, yang juga bisa
+                             langsung ditempel dengan Ctrl+V. -->
+                        <label v-if="! gambarBaru" class="tombol-alat cursor-pointer">
+                            <Ikon nama="gambar" kelas="h-5 w-5" />
+                            {{ menyiapkanGambar ? 'Menyiapkan gambar' : 'Gambar' }}
+                            <input
+                                ref="kotakGambar"
+                                type="file"
+                                accept="image/*"
+                                class="sr-only"
+                                @change="pilihGambar"
+                            >
+                        </label>
+                        <button
+                            type="button"
+                            class="tombol-alat"
+                            aria-controls="papan-rumus"
+                            :aria-expanded="papanRumus"
+                            @click="aturPapan(! papanRumus)"
+                        >
+                            <Ikon nama="rumus" kelas="h-5 w-5" />
+                            {{ papanRumus ? 'Tutup rumus' : 'Rumus' }}
+                        </button>
+                    </div>
+
+                    <PapanRumus
+                        v-if="papanRumus"
+                        id="papan-rumus"
+                        v-model:arah="arahKetik"
+                        class="border-b border-slate-200 p-2"
+                        :kotak="kotakTujuan"
+                    />
+
+                    <textarea
+                        id="teks"
+                        ref="kotakTeks"
+                        v-model="isian.teks"
+                        v-tumbuh
+                        rows="3"
+                        class="block w-full resize-none bg-transparent px-4 py-3 text-base leading-relaxed focus-visible:outline-none"
+                        :placeholder="kategori ? 'Satu pernyataan' : 'Tulis soal, atau tempel soal beserta pilihannya'"
+                    />
+
+                    <div v-if="gambarBaru" class="flex flex-wrap items-end gap-3 px-4 pb-4">
+                        <img :src="gambarBaru" alt="Gambar soal" class="max-h-64 rounded-lg border border-slate-200">
+                        <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="buangGambar">
+                            Buang gambar
+                        </button>
+                    </div>
                 </div>
-                <PapanRumus v-if="papanRumus" id="papan-rumus" v-model:arah="arahKetik" class="mt-2" :kotak="kotakTujuan" />
-                <textarea
-                    id="teks"
-                    ref="kotakTeks"
-                    v-model="isian.teks"
-                    rows="3"
-                    class="isian mt-2"
-                    :class="{ 'isian-salah': isian.errors.teks }"
-                    :placeholder="kategori ? 'Satu pernyataan' : null"
-                />
+
                 <p v-if="isian.errors.teks" class="mt-1 text-base text-red-700">
                     {{ isian.errors.teks }}
                 </p>
+                <p v-if="isian.errors.gambar" class="mt-1 text-base text-red-700">{{ isian.errors.gambar }}</p>
             </div>
 
             <!-- Bagian jawaban. Isinya berganti mengikuti jenis soal. -->
             <div v-if="berpilihan">
-                <p class="text-base font-medium">
-                    Klik huruf {{ ganda ? 'semua jawaban' : 'jawaban' }} yang benar
+                <p class="flex flex-wrap items-baseline justify-between gap-x-4">
+                    <span class="text-base font-medium">Ketuk huruf {{ ganda ? 'semua jawaban' : 'jawaban' }} yang benar</span>
+                    <span class="hidden text-sm text-slate-500 lg:inline">Enter ke pilihan berikutnya · Alt+huruf jadi kunci</span>
                 </p>
 
                 <p v-if="isian.errors.pilihan" class="mt-1 text-base text-red-700">
@@ -457,29 +610,45 @@ function simpan() {
                 </p>
 
                 <div class="mt-3 space-y-2">
-                    <div v-for="(kosong, nomor) in isian.pilihan" :key="nomor" class="flex items-center gap-2">
-                        <label
-                            class="flex min-h-12 w-14 shrink-0 cursor-pointer items-center gap-2 rounded-lg pl-1"
-                            :class="kunciTerpilih(isian, nomor) ? 'text-merek-800' : ''"
+                    <div v-for="(kosong, nomor) in isian.pilihan" :key="nomor" class="flex items-start gap-2">
+                        <!-- Bulatan huruf menggantikan radio bawaan, pilihan
+                             pemilik produk 19 November 2026. Bulat untuk PG dan
+                             persegi untuk PG kompleks, sama dengan layar siswa. -->
+                        <button
+                            type="button"
+                            class="mt-0.5 flex size-11 shrink-0 items-center justify-center border-2 text-base font-semibold transition-colors duration-150 motion-reduce:transition-none"
+                            :class="[
+                                ganda ? 'rounded-md' : 'rounded-full',
+                                kunciTerpilih(isian, nomor)
+                                    ? 'border-merek-700 bg-merek-700 text-white'
+                                    : 'border-slate-300 bg-white text-slate-700 hover:border-merek-600 hover:text-merek-700',
+                            ]"
+                            :aria-pressed="kunciTerpilih(isian, nomor)"
+                            :aria-label="'Jadikan ' + HURUF[nomor] + ' jawaban benar'"
+                            @click="tandaiKunci(isian, nomor)"
                         >
-                            <input
-                                :type="ganda ? 'checkbox' : 'radio'"
-                                name="kunci"
-                                class="h-5 w-5 accent-merek-700"
-                                :checked="kunciTerpilih(isian, nomor)"
-                                :aria-label="'Tandai ' + HURUF[nomor] + ' sebagai jawaban benar'"
-                                @change="tandaiKunci(isian, nomor)"
-                            >
-                            <span class="text-base font-semibold">{{ HURUF[nomor] }}</span>
-                        </label>
+                            {{ HURUF[nomor] }}
+                        </button>
 
-                        <input
-                            v-model="isian.pilihan[nomor]"
-                            type="text"
-                            class="isian"
-                            :class="kunciTerpilih(isian, nomor) ? 'border-merek-700 bg-merek-50' : ''"
-                            :aria-label="'Pilihan ' + HURUF[nomor]"
-                        >
+                        <div class="relative min-w-0 grow">
+                            <textarea
+                                v-tumbuh
+                                data-pilihan
+                                rows="1"
+                                class="isian block resize-none"
+                                :class="kunciTerpilih(isian, nomor) ? 'border-merek-700 bg-merek-50 pr-20' : ''"
+                                :value="isian.pilihan[nomor]"
+                                :enterkeyhint="nomor < isian.pilihan.length - 1 ? 'next' : 'done'"
+                                :aria-label="'Pilihan ' + HURUF[nomor]"
+                                @input="ubahPilihan(nomor, $event)"
+                                @keydown.enter.exact="enterPilihan($event, nomor)"
+                            />
+                            <span
+                                v-if="kunciTerpilih(isian, nomor)"
+                                class="pointer-events-none absolute top-3.5 right-4 text-sm font-semibold text-merek-700"
+                                aria-hidden="true"
+                            >Kunci</span>
+                        </div>
 
                         <!-- Pilihan selalu diacak di layar siswa. Gembok menahan
                              satu pilihan di posisinya, misalnya "Semua benar" di E.
@@ -571,11 +740,6 @@ function simpan() {
             <!-- Esai tidak punya bagian jawaban. Skornya diberi guru sesudah
                  ujian, keputusan pemilik produk 12 Oktober 2026. -->
 
-            <div v-if="gambarBaru">
-                <img :src="gambarBaru" alt="" class="max-h-48 rounded-lg border border-slate-200">
-            </div>
-            <p v-if="isian.errors.gambar" class="text-base text-red-700">{{ isian.errors.gambar }}</p>
-
             <p
                 v-if="peringatanTempel"
                 role="status"
@@ -584,30 +748,12 @@ function simpan() {
                 {{ peringatanTempel }}
             </p>
 
-            <!-- Di HP tombol gambar dan pratinjau berdampingan dalam satu
-                 baris dengan huruf 14 piksel, supaya tidak makan dua baris
-                 penuh di atas tombol simpan. -->
-            <div class="grid grid-cols-2 gap-2 border-t border-slate-200 pt-4 sm:flex sm:flex-wrap sm:items-center sm:pt-5">
-                <!-- Input berkas disembunyikan di balik tombol. Matriks dan
-                     rumus bertumpuk lain tetap lewat gambar, yang juga bisa
-                     langsung ditempel dengan Ctrl+V. -->
-                <label v-if="! gambarBaru" class="tombol tombol-sekunder tombol-kecil cursor-pointer px-2 text-center text-sm leading-tight sm:px-4 sm:text-base">
-                    {{ menyiapkanGambar ? 'Menyiapkan gambar' : 'Tambah gambar' }}
-                    <input
-                        ref="kotakGambar"
-                        type="file"
-                        accept="image/*"
-                        class="sr-only"
-                        @change="pilihGambar"
-                    >
-                </label>
-                <button v-else type="button" class="tombol tombol-sekunder tombol-kecil px-2 text-center text-sm leading-tight sm:px-4 sm:text-base" @click="buangGambar">
-                    Buang gambar
-                </button>
-
+            <!-- Tombol gambar pindah ke bilah alat kotak soal sejak 19
+                 November 2026, jadi di sini tinggal pratinjau dan simpan. -->
+            <div class="flex flex-col gap-2 border-t border-slate-200 pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:pt-5">
                 <button
                     type="button"
-                    class="tombol tombol-sekunder tombol-kecil px-2 text-center text-sm leading-tight sm:px-4 sm:text-base xl:hidden"
+                    class="tombol tombol-sekunder tombol-kecil xl:hidden"
                     :aria-expanded="pratinjauTerbuka"
                     @click="pratinjauTerbuka = ! pratinjauTerbuka"
                 >
@@ -619,7 +765,7 @@ function simpan() {
                      lembarnya memang langsung kosong untuk soal berikutnya.
                      Saat mengubah soal lama jadi Simpan perubahan. Hal pertama yang masih kurang tampil di dekatnya, di atas
                      tombol di HP dan di kirinya di layar lebar. -->
-                <div class="col-span-2 flex flex-col gap-1.5 sm:ml-auto sm:flex-row sm:items-center sm:gap-3">
+                <div class="flex flex-col gap-1.5 sm:ml-auto sm:flex-row sm:items-center sm:gap-3">
                     <p v-if="kurang" id="yang-kurang" class="text-center text-sm text-slate-600 sm:text-right">{{ kurang }}</p>
                     <!-- Perubahan soal lama tidak disimpan di perangkat. -->
                     <p v-else-if="terputus" role="status" class="text-center text-sm text-amber-800 sm:text-right">

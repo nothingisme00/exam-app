@@ -310,6 +310,70 @@ export function sisipkan(kotak, teks) {
     kotak.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
+// Satu soal yang disalin dari naskah Word beserta pilihannya, misalnya
+// "1. Hasil 12 × 5 adalah ... A. 50 B. 60 C. 70 Kunci: B", dipecah jadi
+// kalimat soal, pilihan, dan kunci, permintaan pemilik produk 19 November
+// 2026. Penanda pilihan wajib berurutan mulai A dan paling sedikit sampai B,
+// supaya kalimat biasa seperti "vitamin A. Banyak" tidak ikut terpecah.
+// Mengembalikan null kalau bukan soal berpilihan.
+const HURUF_PILIHAN = ['A', 'B', 'C', 'D', 'E']
+const PENANDA = /(^|\s)([A-Ea-e])[.)][ \t]+/g
+const BARIS_KUNCI = /(?:^|\n)[ \t]*(?:kunci(?:[ \t]+jawaban)?|jawaban(?:[ \t]+benar)?)[ \t]*[:=][ \t]*([A-Ea-e](?:[ \t]*(?:[,;/&]|dan)?[ \t]*[A-Ea-e])*)[ \t]*\.?[ \t]*(?=\n|$)/i
+const rapat = (teks) => teks.replace(/\s+/g, ' ').trim()
+
+export function pecahSoal(asli) {
+    let teks = (asli ?? '').replace(/\r\n?/g, '\n')
+    let hurufKunci = ''
+    const kunci = teks.match(BARIS_KUNCI)
+
+    if (kunci) {
+        hurufKunci = kunci[1].replace(/dan/gi, '')
+        teks = teks.slice(0, kunci.index) + teks.slice(kunci.index + kunci[0].length)
+    }
+
+    // Diambil awal A yang terakhir, karena pilihan selalu di ujung soal dan
+    // huruf A bisa saja muncul di kalimat soalnya.
+    const tanda = [...teks.matchAll(PENANDA)]
+    let urutan = []
+
+    tanda.forEach((satu, mulai) => {
+        if (satu[2].toUpperCase() !== 'A') {
+            return
+        }
+
+        const calon = [satu]
+
+        for (const berikut of tanda.slice(mulai + 1)) {
+            if (calon.length < HURUF_PILIHAN.length && berikut[2].toUpperCase() === HURUF_PILIHAN[calon.length]) {
+                calon.push(berikut)
+            }
+        }
+
+        if (calon.length >= 2) {
+            urutan = calon
+        }
+    })
+
+    if (! urutan.length) {
+        return null
+    }
+
+    const awal = (satu) => satu.index + satu[1].length
+    const pilihan = urutan.map((satu, ke) => rapat(teks.slice(satu.index + satu[0].length, urutan[ke + 1] ? awal(urutan[ke + 1]) : undefined)))
+
+    if (pilihan.some((isi) => ! isi)) {
+        return null
+    }
+
+    return {
+        teks: teks.slice(0, awal(urutan[0])).replace(/^\s*\d{1,3}[.)]\s+/, '').trim(),
+        pilihan,
+        kunci: [...new Set([...hurufKunci.toUpperCase()].map((huruf) => HURUF_PILIHAN.indexOf(huruf)))]
+            .filter((nomor) => nomor >= 0 && nomor < pilihan.length)
+            .sort((a, b) => a - b),
+    }
+}
+
 // Dipasang di @paste formulir. Mengembalikan hasil terjemahan beserta
 // peringatannya, atau null kalau tempelnya dibiarkan berjalan biasa.
 export function tempelTeks(peristiwa) {

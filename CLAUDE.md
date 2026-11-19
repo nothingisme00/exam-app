@@ -6736,3 +6736,76 @@ beranda dengan kartu paket, koreksi, siap dirilis, dan setoran, daftar Paket
 ujian dengan tombol status, dan lembar jawaban paket 21 dengan tombol, panah
 kanan, dan kartu Buang. Tanpa geser ke samping di HP. Tesnya di `PekerjaanGuruTest`, `LembarJawabanTest`, `PaketBaruTest`, dan
 `tests/js/beranda.test.js`.
+
+## Perubahan 19 November 2026: layar tulis soal lebih modern
+
+Pemilik produk minta layar tulis soal lebih modern dan lebih enak dipakai.
+Dipilih dari pratinjau: tampilan **bulatan huruf** (Google Form dan pilihan
+berkartu tidak dipilih), keempat fungsi yang ditawarkan, bilah Kirim
+disembunyikan di HP selama mengetik, dan pratinjau HP siswa yang lengkap seperti
+aslinya dengan huruf yang tidak terlihat diperbesar (bisa dicoba dan ringkas
+tanpa bingkai tidak dipilih). PRD 7.2 sudah diperbarui. Server tidak berubah,
+tidak ada migrasi.
+
+Isinya di `Komponen/TulisSoal.vue`:
+
+1. **Kotak soal satu bingkai** lewat `.bingkai-isian` di `app.css`: bilah alat
+   Gambar dan Rumus (`.tombol-alat`), papan rumus, kotak tulis tanpa bingkai
+   sendiri, lalu gambar soal dengan Buang gambar. Tombol gambar sudah tidak ada
+   di baris bawah. Ikon `gambar` dan `rumus` di `Ikon.vue`.
+2. **Bulatan huruf** menggantikan radio bawaan. Bulat untuk PG, persegi
+   `rounded-md` untuk PG kompleks, sama dengan layar siswa. Terpilih berwarna
+   `merek-700` dengan tulisan Kunci di ujung kanan kotak pilihannya.
+3. **Kotak memanjang** lewat arahan `vTumbuh`.
+4. **Enter di kotak pilihan** pindah ke pilihan berikutnya, di pilihan terakhir
+   menyimpan. **Alt+A sampai Alt+E** menjadikan kunci, Alt+B dan Alt+S untuk PG
+   kategori.
+5. **Tempel soal beserta pilihannya** lewat `pecahSoal` di `soal/tempel.js`,
+   diuji `tests/js/tempel.test.js`.
+
+Hal yang gampang rusak:
+
+1. **Tinggi kotak lewat `ResizeObserver`, bukan peristiwa resize jendela.**
+   Isi halaman ikut menyempit pelan pelan selama bilah samping bergerak, dan
+   kotak pilihan yang diukur di tengahnya pernah terbaca 1994 piksel di HP 360.
+   Pengamatnya hanya mengukur ulang kalau lebarnya berubah, supaya tinggi yang
+   baru disetel tidak memicunya lagi. `field-sizing: content` tidak dipakai
+   karena Chrome lama belum mengenalnya.
+2. **Kotak pilihan berupa `textarea rows="1"` yang ditulis lewat `:value` dan
+   `ubahPilihan`, bukan `v-model`,** supaya baris baru yang ikut tertempel jadi
+   spasi. Pilihan tetap satu baris di server dan di template Excel. Tiap kotak
+   bertanda `data-pilihan`, dipakai Enter untuk mencari kotak berikutnya.
+3. **`pecahSoal` hanya jalan di kotak soal, untuk PG dan PG kompleks, selama
+   semua kotak pilihan kosong.** Penanda wajib berurutan mulai A dan paling
+   sedikit sampai B, dan yang dipakai awal A yang terakhir, karena huruf A bisa
+   muncul di kalimat soal. Kata "dan" di baris Kunci dibuang sebelum hurufnya
+   dibaca, kalau tidak huruf a dan d di dalamnya ikut terbaca kunci. Teksnya
+   dibaca dari `teksTempelan` lebih dulu, jadi rumus Word tetap diterjemahkan.
+4. **Alt+huruf dibaca dari `event.code`,** karena Option di Mac mengganti
+   hurufnya.
+5. **Celah `kaki` di `Utama.vue` punya prop `kakiSaatMengetik`.** Hanya
+   `Guru/PerakitanPaket.vue` yang mengirim false, jadi bilah Kirim hilang selama
+   `papanKetikTerbuka`. Halaman lain tetap seperti dulu.
+
+**Pratinjau HP siswa digambar ulang** di `Komponen/PratinjauSiswa.vue`. Layarnya
+360 kali 640 piksel dengan kelas yang disalin dari `Siswa/Ujian.vue` (bilah
+atas empat hal, soal `text-lg`, pilihan `min-h-14` berbulatan `h-8`, bilah bawah
+dua baris), lalu dikecilkan utuh lewat `zoom: 0.72`. Dulu bingkainya 256 piksel
+dengan huruf 16 piksel, dan pemilik produk menilainya seperti layar yang di-zoom.
+Hal yang gampang rusak:
+
+1. **`zoom`, bukan `transform: scale`,** karena `transform` tidak mengecilkan
+   ruang yang dipakai dan kartunya berongga.
+2. **Kalau `Siswa/Ujian.vue` berubah, kelas di tiruan ini ikut disesuaikan.**
+3. **Bukan `inert`,** supaya soal yang panjang tetap bisa digulir di dalam
+   layarnya. Tombol tiruannya `span`, jadi Tab tidak masuk, dan bilahnya
+   `aria-hidden`.
+4. Sisa waktu dari prop `durasi` (`paket.durasi_menit`) lewat `bentukWaktu` di
+   `ujian/pesan.js`, `--:--` kalau belum ada.
+
+Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 sebagai Budi di paket
+20: tempel soal berpilihan dengan baris Kunci, Alt+D, Enter ke pilihan B, kotak
+pilihan panjang sesudah layar dikecilkan, ubah soal nomor 1 lalu Batal, PG
+kompleks berhuruf persegi, dan pratinjau HP di kedua lebar. Tanpa geser ke
+samping di HP. Tidak ada soal yang tersimpan selama pemeriksaan. Tempel dari Word
+sungguhan dan papan ketik HP sungguhan belum dicoba, hanya peristiwa buatan.

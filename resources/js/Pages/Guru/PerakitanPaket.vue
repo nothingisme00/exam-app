@@ -247,6 +247,7 @@ async function kirim() {
         :judul="paket.nama"
         :keterangan="[paket.mapel, paket.jenjang, sebutUjian(paket.jenis_ujian)].filter(Boolean).join(' · ')"
         :lebar="bisaDiubah ? 'max-w-6xl' : 'max-w-4xl'"
+        :kaki-saat-mengetik="false"
     >
         <!-- Satu pita saja dan tanpa langkah. Kembali ke daftar paket lewat
              menu di bilah samping, kemajuan terhadap target ada di papan
@@ -341,6 +342,7 @@ async function kirim() {
                 :cerita="cerita"
                 :target="target"
                 :sunting="soalDisunting"
+                :durasi="paket.durasi_menit"
                 acak-pilihan
                 @selesai="disunting = null"
                 @batal="pilih(null)"

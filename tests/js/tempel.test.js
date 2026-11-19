@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { naik, turun } from '../../resources/js/soal/rumus.js'
-import { sisipkan, teksTempelan, tempelTeks } from '../../resources/js/soal/tempel.js'
+import { pecahSoal, sisipkan, teksTempelan, tempelTeks } from '../../resources/js/soal/tempel.js'
 
 // Isi papan klip di folder contoh-tempel diambil sungguhan dari Word dan
 // Excel 16 lewat otomasi, 5 Oktober 2026, lalu bagian <head> dibuang kecuali
@@ -193,5 +193,46 @@ describe('menyisipkan ke kotak', () => {
         expect(soal.value).toBe('Rumus x² dan H₂O')
         expect(ditolak).toBe(true)
         expect(hasil.peringatan).toBeNull()
+    })
+})
+
+// Satu soal dari naskah Word beserta pilihannya ditempel sekaligus, 19
+// November 2026. Pilihannya terisi ke kotak masing masing.
+describe('tempel soal beserta pilihannya', () => {
+    it('memecah pilihan per baris dan membuang nomor soal', () => {
+        expect(pecahSoal('1. Hasil dari 12 × 5 adalah ...\nA. 50\nB. 60\nC. 70\nD. 17\nE. 65')).toEqual({
+            teks: 'Hasil dari 12 × 5 adalah ...',
+            pilihan: ['50', '60', '70', '17', '65'],
+            kunci: [],
+        })
+    })
+
+    it('memecah pilihan sebaris yang dipisah tab dan huruf kecil berkurung', () => {
+        expect(pecahSoal('Ibu kota Indonesia adalah\ta) Jakarta\tb) Bandung\tc) Surabaya')).toEqual({
+            teks: 'Ibu kota Indonesia adalah',
+            pilihan: ['Jakarta', 'Bandung', 'Surabaya'],
+            kunci: [],
+        })
+    })
+
+    it('membaca baris kunci untuk PG dan PG kompleks', () => {
+        expect(pecahSoal('Soal\nA. satu\nB. dua\nC. tiga\nKunci: B').kunci).toEqual([1])
+        expect(pecahSoal('Soal\nA. satu\nB. dua\nC. tiga\nJawaban: A, C').kunci).toEqual([0, 2])
+        expect(pecahSoal('Soal\nA. satu\nB. dua\nC. tiga\nKunci jawaban: A dan C').kunci).toEqual([0, 2])
+        // Huruf yang tidak ada pilihannya dibuang.
+        expect(pecahSoal('Soal\nA. satu\nB. dua\nKunci: E').kunci).toEqual([])
+    })
+
+    it('huruf A di kalimat soal tidak dianggap pilihan', () => {
+        expect(pecahSoal('Kekurangan vitamin A. Banyak terjadi pada anak.')).toBeNull()
+        expect(pecahSoal('Golongan darah A. O. AB.')).toBeNull()
+        expect(pecahSoal('Sebutkan contoh vitamin A. Lalu jelaskan.\nA. wortel\nB. bayam').teks)
+            .toBe('Sebutkan contoh vitamin A. Lalu jelaskan.')
+    })
+
+    it('berhenti di E dan menolak pilihan kosong', () => {
+        expect(pecahSoal('Soal\nA. 1\nB. 2\nC. 3\nD. 4\nE. 5 F. 6').pilihan).toEqual(['1', '2', '3', '4', '5 F. 6'])
+        expect(pecahSoal('Soal\nA. \nB. dua')).toBeNull()
+        expect(pecahSoal('Tulis pendapatmu tentang banjir.')).toBeNull()
     })
 })

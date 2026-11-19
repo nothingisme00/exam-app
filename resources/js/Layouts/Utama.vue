@@ -30,6 +30,9 @@ const props = defineProps({
     judul: { type: String, required: true },
     keterangan: { type: String, default: '' },
     lebar: { type: String, default: 'max-w-3xl' },
+    // False di halaman tulis soal, supaya bilah Kirim tidak memakan layar HP
+    // selama papan ketik terbuka, pilihan pemilik produk 19 November 2026.
+    kakiSaatMengetik: { type: Boolean, default: true },
 })
 
 const slot = useSlots()
@@ -608,6 +611,7 @@ watch(() => halaman.props, (props) => {
                  sembunyi karena papan ketik terbuka. -->
             <div
                 v-if="$slots.kaki"
+                v-show="kakiSaatMengetik || ! papanKetikTerbuka"
                 class="sticky z-20 border-t border-slate-200 bg-white shadow-[0_-8px_24px_-16px_rgb(15_23_42/0.3)]"
                 :class="navTampil ? 'bottom-16' : 'bottom-0'"
             >
