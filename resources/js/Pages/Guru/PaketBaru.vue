@@ -27,12 +27,14 @@ const props = defineProps({
     // Ketentuan tiap jenis ujian dari operator. Jenis yang belum ditetapkan
     // tidak ada di sini.
     ketentuan: { type: Array, required: true },
+    // Dari kartu Buat paket di beranda guru.
+    jenisAwal: { type: String, default: null },
 })
 
 const isian = useForm({
     nama: '',
     mapel_id: props.mapel.length === 1 ? props.mapel[0].id : null,
-    jenis_ujian: props.jenisUjian.at(-1),
+    jenis_ujian: props.jenisAwal ?? props.jenisUjian.at(-1),
     kelas_ids: [],
 })
 

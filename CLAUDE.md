@@ -6533,3 +6533,31 @@ lalu x², tiap tombol berisian, dan pratinjau HP siswa tanpa geser ke samping.
 Draf perangkatnya sudah dibuang. Layar ujian siswa sungguhan dan HP Android
 sungguhan belum dicoba. Tesnya di `tests/js/rumus.test.js` dan
 `tests/js/tempel.test.js`.
+
+## Perubahan 19 November 2026: kartu Buat paket di beranda guru
+
+Guru yang belum membuat paket dulu melihat "Tidak ada yang perlu dikerjakan"
+bercentang hijau, padahal operator sudah menagih soal, karena tagihan setoran
+hanya dibaca dari paket yang sudah ada. Pemilik produk memilih: kartu muncul
+untuk tiap jenis ujian yang target soalnya sudah diisi operator, dan hilang
+begitu guru punya satu paket jenis itu. Tetap sampai semua mapel ada, dibaca
+dari buku nilai, ditawarkan dan tidak dipilih. PRD 11.5 sudah diperbarui.
+Tidak ada migrasi.
+
+Satu pintunya `PekerjaanGuru::belumAdaPaket`, butir berjenis `paket_baru`
+dengan lencana kuning Belum ada paket. Hal yang gampang rusak:
+
+1. **Hanya jenis ujian yang `jumlah_soal_ditulis`-nya terisi.** Tanpa target
+   guru belum bisa membuat paket, jadi tidak ditagih, dan keadaan kosong
+   tetap tampil.
+2. **Satu paket apapun mapel dan statusnya menghapus kartu,** termasuk paket
+   terkunci. Aplikasi tidak tahu guru mengajar mapel apa sejak pengampu
+   dihapus 3 Oktober 2026.
+3. **Tombolnya ke `/guru/paket/baru?jenis=UAS`,** dan
+   `Guru\PaketUjianController::baru` mengirim `jenisAwal` hanya untuk UTS dan
+   UAS. Ulangan harian tidak punya `periode_setoran`, jadi tidak pernah
+   ditagih.
+4. Sisa hari dan tenggat lewat `PekerjaanGuru::tenggat`, dipakai juga
+   tagihan setoran.
+
+Tesnya di `PekerjaanGuruTest` dan `PaketBaruTest`.

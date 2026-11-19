@@ -179,6 +179,79 @@ class PekerjaanGuruTest extends TestCase
         );
     }
 
+    // Guru tanpa paket dulu melihat "Tidak ada yang perlu dikerjakan" padahal
+    // operator sudah menagih soal. Guru di sini sudah punya paket UAS dari
+    // siapkanSesi, jadi tes menagih UTS.
+    public function test_jenis_ujian_bertarget_tanpa_paket_menagih_buat_paket(): void
+    {
+        $this->periode('UTS', 30, 8);
+
+        $this->actingAs($this->guru)->get('/guru')->assertInertia(
+            function (AssertableInertia $halaman) {
+                $baru = collect($halaman->toArray()['props']['pekerjaan'])->firstWhere('jenis', 'paket_baru');
+
+                $this->assertNotNull($baru);
+                $this->assertSame('Buat paket UTS', $baru['judul']);
+                $this->assertSame(30, $baru['diminta']);
+                $this->assertSame(8, $baru['sisa_hari']);
+                $this->assertSame('/guru/paket/baru?jenis=UTS', $baru['alamat']);
+            }
+        );
+    }
+
+    // Tanpa target guru belum bisa membuat paket, jadi tidak ditagih.
+    public function test_jenis_ujian_tanpa_target_tidak_menagih_buat_paket(): void
+    {
+        $this->periode('UTS', null, 8);
+
+        $this->actingAs($this->guru)->get('/guru')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->has('pekerjaan', 0)
+        );
+    }
+
+    // Satu paket jenis itu sudah cukup, apapun mapel dan statusnya. Paket UAS
+    // dari siapkanSesi sudah terkunci.
+    public function test_tagihan_buat_paket_hilang_begitu_ada_satu_paket_jenis_itu(): void
+    {
+        $this->periode('UTS', 20, 3);
+        $this->periode('UAS', 30, 8);
+
+        $this->actingAs($this->guru)->get('/guru')->assertInertia(
+            function (AssertableInertia $halaman) {
+                $baru = collect($halaman->toArray()['props']['pekerjaan'])->where('jenis', 'paket_baru')->values();
+
+                $this->assertCount(1, $baru);
+                $this->assertSame('/guru/paket/baru?jenis=UTS', $baru[0]['alamat']);
+            }
+        );
+
+        $this->buatPaketDraf(['jenis_ujian' => 'UTS', 'jumlah_soal_ditulis' => null]);
+
+        $this->actingAs($this->guru)->get('/guru')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->has('pekerjaan', 0)
+        );
+    }
+
+    public function test_tagihan_buat_paket_memakai_sebutan_sekolah(): void
+    {
+        $this->guru->sekolah->forceFill(['tampilan' => ['sebutan_uts' => 'PTS']])->save();
+        $this->periode('UTS', 30, 8);
+
+        $this->actingAs($this->guru)->get('/guru')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('pekerjaan.0.judul', 'Buat paket PTS')
+        );
+    }
+
+    private function periode(string $jenis, ?int $target, int $hari): void
+    {
+        PeriodeSetoran::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'jenis_ujian' => $jenis,
+            'tenggat' => now()->addDays($hari)->toDateString(),
+            'jumlah_soal_ditulis' => $target,
+        ]);
+    }
+
     public function test_tanpa_pekerjaan_daftarnya_kosong(): void
     {
         $this->actingAs($this->guru)->get('/guru')->assertInertia(

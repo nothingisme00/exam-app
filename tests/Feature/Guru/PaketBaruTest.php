@@ -53,6 +53,16 @@ class PaketBaruTest extends TestCase
         );
     }
 
+    // Kartu Buat paket di beranda guru membawa jenis ujian yang ditagih.
+    public function test_jenis_ujian_dari_alamat_jadi_pilihan_awal(): void
+    {
+        foreach (['UTS' => 'UTS', 'UH' => null, 'TKA' => null] as $jenis => $harapan) {
+            $this->actingAs($this->guru)->get('/guru/paket/baru?jenis='.$jenis)->assertInertia(
+                fn (AssertableInertia $halaman) => $halaman->where('jenisAwal', $harapan)
+            );
+        }
+    }
+
     public function test_guru_membuat_paket_untuk_beberapa_kelas_satu_jenjang(): void
     {
         $this->tetapkanKetentuan('UAS', 40, 35, 90);

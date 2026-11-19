@@ -79,6 +79,9 @@ class PaketUjianController extends Controller
             'mapel' => Mapel::where('sekolah_id', $sekolahId)->orderBy('nama')->get(['id', 'nama', 'jurusan', 'agama']),
             // Ulangan harian di depan, supaya bawaan layar tetap jenis terakhir.
             'jenisUjian' => [PaketUjian::ULANGAN, ...PaketUjian::JENIS_UJIAN],
+            // Dari kartu Buat paket di beranda, supaya jenis yang ditagih
+            // langsung terpilih.
+            'jenisAwal' => in_array($request->query('jenis'), PaketUjian::JENIS_UJIAN, true) ? $request->query('jenis') : null,
             // Ketentuan tiap jenis ujian tahun ini, hanya untuk diberitahukan
             // ke guru. Jenis yang belum ditetapkan operator tidak ada di sini.
             'ketentuan' => $tahun ? PeriodeSetoran::where('tahun_ajaran_id', $tahun->id)

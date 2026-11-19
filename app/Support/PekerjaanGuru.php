@@ -24,7 +24,44 @@ class PekerjaanGuru
         return [
             ...self::paketDikembalikan($guru, $tahun),
             ...self::esaiMenunggu($guru, $tahun),
+            ...self::belumAdaPaket($guru, $tahun),
             ...self::setoranSoal($guru, $tahun),
+        ];
+    }
+
+    // Satu tagihan per jenis ujian yang targetnya sudah ditetapkan operator
+    // tetapi belum punya satu paket pun dari guru ini. Satu paket sudah cukup,
+    // karena aplikasi tidak tahu guru mengajar mapel apa saja. Tanpa target
+    // guru belum bisa membuat paket, jadi tidak ditagih.
+    private static function belumAdaPaket(Pengguna $guru, TahunAjaran $tahun): array
+    {
+        $sudahAda = PaketUjian::where('tahun_ajaran_id', $tahun->id)
+            ->where('dibuat_oleh', $guru->id)
+            ->distinct()
+            ->pluck('jenis_ujian');
+        $sebutan = TampilanSekolah::sebutan($guru->sekolah);
+
+        return PeriodeSetoran::where('tahun_ajaran_id', $tahun->id)
+            ->whereNotNull('jumlah_soal_ditulis')
+            ->whereNotIn('jenis_ujian', $sudahAda)
+            ->orderBy('tenggat')
+            ->get()
+            ->map(fn (PeriodeSetoran $periode) => [
+                'jenis' => 'paket_baru',
+                'judul' => 'Buat paket '.($sebutan[$periode->jenis_ujian] ?? $periode->jenis_ujian),
+                'diminta' => $periode->jumlah_soal_ditulis,
+                ...self::tenggat($periode->tenggat),
+                'alamat' => '/guru/paket/baru?jenis='.$periode->jenis_ujian,
+                'tombol' => 'Buat paket',
+            ])
+            ->all();
+    }
+
+    private static function tenggat($tenggat): array
+    {
+        return [
+            'sisa_hari' => $tenggat ? (int) now()->startOfDay()->diffInDays($tenggat, false) : null,
+            'tenggat' => $tenggat?->translatedFormat('j F Y'),
         ];
     }
 
@@ -100,8 +137,7 @@ class PekerjaanGuru
                     'mapel' => $paket->mapel->nama,
                     'terkumpul' => $paket->soal_count,
                     'diminta' => $paket->jumlah_soal_ditulis,
-                    'sisa_hari' => $tenggat ? (int) now()->startOfDay()->diffInDays($tenggat, false) : null,
-                    'tenggat' => $tenggat?->translatedFormat('j F Y'),
+                    ...self::tenggat($tenggat),
                     'alamat' => '/guru/paket/'.$paket->id,
                     'tombol' => 'Tulis soal',
                 ];

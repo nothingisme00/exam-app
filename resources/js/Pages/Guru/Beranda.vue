@@ -23,6 +23,7 @@ const SEBUTAN = {
     dikembalikan: { kata: 'Perlu diperbaiki', warna: 'merah' },
     koreksi: { kata: 'Menunggu koreksi', warna: 'biru' },
     setoran: { kata: 'Batas pengumpulan', warna: 'kuning' },
+    paket_baru: { kata: 'Belum ada paket', warna: 'kuning' },
 }
 
 const nama = computed(() => usePage().props.pengguna.nama)
@@ -72,8 +73,9 @@ const jumlah = computed(() => props.pekerjaan.length)
                             <Lencana :warna="SEBUTAN[satu.jenis].warna">{{ SEBUTAN[satu.jenis].kata }}</Lencana>
                         </div>
 
-                        <p v-if="satu.jenis === 'setoran'" class="mt-1 text-base text-slate-600">
-                            Baru {{ satu.terkumpul }} dari {{ satu.diminta }} soal
+                        <p v-if="satu.jenis === 'setoran' || satu.jenis === 'paket_baru'" class="mt-1 text-base text-slate-600">
+                            <template v-if="satu.jenis === 'setoran'">Baru {{ satu.terkumpul }} dari {{ satu.diminta }} soal</template>
+                            <template v-else>Target {{ satu.diminta }} soal</template>
                             <template v-if="satu.tenggat">
                                 · batas {{ satu.tenggat }}
                                 <template v-if="satu.sisa_hari >= 0"> · sisa {{ satu.sisa_hari }} hari</template>
