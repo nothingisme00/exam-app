@@ -6239,7 +6239,9 @@ Hal yang gampang rusak:
    kata sandi 13,5, kop 10 sampai 12, pesan dan tanda tangan 9,5, dibesarkan
    sedikit di hari yang sama atas permintaan pemilik produk dengan tepi kertas
    dan jarak kartu yang dikecilkan. Sisanya tinggal 1,4 mm, jadi kalau huruf
-   atau baris ditambah, takar ulang.
+   atau baris ditambah, takar ulang. **Sejak 20 November 2026 tepinya 4 mm,
+   jaraknya 1,5 mm, dan kartu dipatok paling pendek 70 mm,** lihat bagian QR
+   di kartu ujian di akhir berkas.
 
 **Judul kartu menyebut ujiannya,** "KARTU PESERTA" lalu nama lengkap ujian di
 baris kedua, permintaan pemilik produk di hari yang sama. Dipilih dari
@@ -7246,11 +7248,22 @@ Hal yang gampang rusak:
    isian, dari sekitar 68 jadi 48 mm. Ditakar lewat PDF Chrome tanpa layar:
    jumlah halaman 16 kartu sama persis dengan dan tanpa QR, termasuk nama
    siswa dua baris dan kartu tanpa NISN.
-4. **Kombinasi terberat sudah tiga halaman sebelum QR ada:** nama siswa,
-   nama sekolah, dan nama kepala sekolah bergelar sama sama dua baris, NISN,
-   dua logo, tanda tangan, dan pesan 150 huruf. Angka 68,3 mm di komentar
-   `@page` tidak bisa diulang dengan data itu. Belum diubah, perlu keputusan
-   pemilik produk kalau sekolahnya memang begitu.
+4. **Kartu sedikit lebih besar dan tanpa garis putus putus** di hari yang
+   sama, atas permintaan pemilik produk. Dipilih tetap delapan per lembar
+   dengan huruf tetap (enam per lembar berhuruf besar tidak dipilih). Garis
+   putus di atas `.kaki` dibuang, `@page` 6 jadi 4 mm, jarak kartu cetak 2
+   jadi 1,5 mm, dan `.kartu` cetak `min-height: 70mm` supaya kartu berdata
+   pendek ikut memenuhi barisnya. Ruang per baris 71,1 mm. Ditakar: 16 kartu
+   tetap dua halaman sampai `min-height` 71 mm, dan 70 dipilih sebagai
+   cadangan pembulatan printer.
+5. **Kombinasi terberat pas di ruangnya:** nama siswa, nama sekolah, dan nama
+   kepala sekolah bergelar sama sama dua baris, NISN, dua logo, tanda tangan,
+   dan pesan 150 huruf, isinya sekitar 71,1 mm. Dulu tiga halaman, sekarang
+   dua karena kartu lebih lebar. Satu baris tambahan apapun di kartu
+   menumpahkannya lagi.
+6. **Tepi 4 mm mendekati batas cetak sebagian printer** (3 sampai 5 mm).
+   Kalau bingkai luar terpotong di printer sekolah, naikkan ke 5 mm lalu
+   takar ulang.
 
 Belum dipindai dengan kamera HP sungguhan. Tesnya di `SiswaKartuTest` dan
 `SimulasiTest`.

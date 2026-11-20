@@ -104,7 +104,6 @@
             gap: 3mm;
             align-items: end;
             margin-top: auto;
-            border-top: 1px dashed #64748b;
             padding-top: 1mm;
             font-size: 9.5px;
             line-height: 1.2;
@@ -133,15 +132,20 @@
         @media print {
             body { background: #fff; padding: 0; }
             .atas { display: none; }
-            .lembar { max-width: none; gap: 2mm; }
+            .lembar { max-width: none; gap: 1.5mm; }
+            /* Kartu memenuhi ruang barisnya, supaya kartu yang datanya
+               pendek ikut besar dan tidak menyisakan kosong di bawah lembar. */
+            .kartu { min-height: 70mm; }
         }
 
-        /* Ditakar lewat PDF Chrome: kartu terpanjang (judul PENILAIAN AKHIR
-           SEMESTER, nama siswa, nama sekolah, dan nama kepala sekolah sama
-           sama dua baris, dua logo, tanda tangan) 68,3 mm dari ruang 69,7 mm
-           per baris. Kalau huruf atau baris ditambah, takar ulang supaya
-           tetap delapan kartu per lembar. */
-        @page { size: A4 portrait; margin: 6mm; }
+        /* Ditakar lewat PDF Chrome 20 November 2026: ruang per baris 71,1 mm,
+           kartu dipatok paling pendek 70 mm. Kartu terpanjang (judul PENILAIAN
+           AKHIR SEMESTER, nama siswa, nama sekolah, dan nama kepala sekolah
+           sama sama dua baris, NISN, dua logo, tanda tangan, QR, pesan 150
+           huruf) pas 71,1 mm. Kalau huruf atau baris ditambah, takar ulang
+           supaya tetap delapan kartu per lembar. Tepi 4 mm mendekati batas
+           cetak sebagian printer, naikkan ke 5 mm kalau bingkai terpotong. */
+        @page { size: A4 portrait; margin: 4mm; }
     </style>
     @vite('resources/js/kartu.js')
 </head>

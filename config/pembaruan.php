@@ -31,6 +31,7 @@ return [
                 'isi' => [
                     'Siswa memindai QR untuk membuka layar masuk',
                     'Username dan kata sandi tetap diketik siswa',
+                    'Kartu sedikit lebih besar, tanpa garis putus',
                 ],
             ],
         ],
