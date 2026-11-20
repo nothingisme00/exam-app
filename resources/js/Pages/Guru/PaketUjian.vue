@@ -81,6 +81,7 @@ const tampil = computed(() => saringDaftarPaket(props.daftar, status.value, kata
                         <div class="flex flex-wrap items-center gap-2">
                             <p class="text-base font-semibold">{{ paket.nama }}</p>
                             <Lencana v-if="paket.dikembalikan" warna="merah">Dikembalikan</Lencana>
+                            <Lencana v-if="paket.terlambat" warna="merah">Terlambat</Lencana>
                         </div>
                         <p class="meta mt-1">
                             <span v-for="isi in [paket.mapel, paket.kelas, paket.durasi_menit ? paket.durasi_menit + ' menit' : null].filter(Boolean)" :key="isi">

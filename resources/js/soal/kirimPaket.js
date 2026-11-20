@@ -22,14 +22,25 @@ export function alasanBelumKirim(soal, paket, adaIsian = false) {
         return 'Baru ' + jumlah + ' soal, siswa mengerjakan ' + dikerjakan
     }
 
-    // Esai, soal cerita, dan soal yang tidak diacak selalu ikut semua siswa,
-    // sama dengan PengundiSoal::selaluIkut. Guru tidak bisa mengubah jumlah
-    // dikerjakan, jadi kalimatnya menyebut yang bisa dia kurangi.
-    const selaluIkut = soal.filter((satu) => satu.jenis === 'esai' || satu.stimulus_id || satu.tetap).length
+    // Guru tidak bisa mengubah jumlah dikerjakan, jadi kalimatnya menyebut
+    // penyebabnya dan berapa yang harus dia kurangi.
+    const ikut = hitungSelaluIkut(soal)
 
-    if (selaluIkut > dikerjakan) {
-        return 'Soal cerita, esai, dan soal yang tidak diacak ada ' + selaluIkut + ', siswa hanya mengerjakan ' + dikerjakan
-            + '. Kurangi soal yang tidak diacak atau keluarkan soal dari cerita'
+    if (ikut.jumlah > dikerjakan) {
+        const lebih = ikut.jumlah - dikerjakan
+        const bagian = [
+            ikut.esai && ikut.esai + ' esai',
+            ikut.cerita && ikut.cerita + ' soal cerita',
+            ikut.tidakDiacak && ikut.tidakDiacak + ' soal tidak diacak',
+        ].filter(Boolean)
+
+        if (bagian.length === 1 && ikut.tidakDiacak) {
+            return bagian[0] + ', siswa hanya mengerjakan ' + dikerjakan
+                + '. Kosongkan nomor ' + lebih + ' soal di Pilih soal yang tidak diacak'
+        }
+
+        return bagian.join(', ').replace(/, ([^,]*)$/, ' dan $1') + ' selalu dikerjakan, siswa hanya mengerjakan '
+            + dikerjakan + '. Kurangi ' + lebih
     }
 
     const esai = soal.filter((satu) => satu.jenis === 'esai')
@@ -47,4 +58,14 @@ export function alasanBelumKirim(soal, paket, adaIsian = false) {
     }
 
     return null
+}
+
+// Soal yang selalu dikerjakan semua siswa, sama dengan PengundiSoal::selaluIkut.
+// Satu soal dihitung sekali: esai dulu, lalu soal cerita, lalu tidak diacak.
+export function hitungSelaluIkut(soal) {
+    const esai = soal.filter((satu) => satu.jenis === 'esai').length
+    const cerita = soal.filter((satu) => satu.jenis !== 'esai' && satu.stimulus_id).length
+    const tidakDiacak = soal.filter((satu) => satu.jenis !== 'esai' && ! satu.stimulus_id && satu.tetap).length
+
+    return { esai, cerita, tidakDiacak, jumlah: esai + cerita + tidakDiacak }
 }

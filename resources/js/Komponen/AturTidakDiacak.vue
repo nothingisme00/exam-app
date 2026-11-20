@@ -9,6 +9,7 @@
 // susun seperti tombol naik dan turun.
 import { computed, reactive } from 'vue'
 import KartuPopup from './KartuPopup.vue'
+import { hitungSelaluIkut } from '../soal/kirimPaket.js'
 import { datar } from '../soal/rumus.js'
 import { ditahan, susunBlok, susunTetap } from '../soal/urutan.js'
 
@@ -57,6 +58,16 @@ const bergeser = (satu) => terisi(satu) && jadi(satu) !== tujuan.value[kunci(sat
 
 const namaCerita = (id) => props.cerita.find((satu) => satu.id === id)?.nama ?? 'Cerita'
 const adaPengacak = props.dikerjakan !== null && props.dikerjakan < props.soal.length
+
+// Soal yang tidak diacak selalu dikerjakan semua siswa. Kalau melebihi jumlah
+// dikerjakan, pengacak tidak bisa jalan dan Kirim ditolak, jadi Simpan ikut
+// mati. Pernah terjadi 20 November 2026: guru menahan 30 soal supaya urutan
+// jenisnya tetap, padahal siswa mengerjakan 25.
+const ikut = computed(() => hitungSelaluIkut(hasil.value))
+// Kalau esai dan soal cerita saja sudah melebihi, mengosongkan nomor tidak
+// menolong, jadi yang ditahan hanya sebanyak soal tidak diacak yang ada.
+const lebih = computed(() => (adaPengacak ? Math.min(ikut.value.jumlah - props.dikerjakan, ikut.value.tidakDiacak) : 0))
+const batas = computed(() => Math.max(0, props.dikerjakan - ikut.value.esai - ikut.value.cerita))
 </script>
 
 <template>
@@ -119,7 +130,12 @@ const adaPengacak = props.dikerjakan !== null && props.dikerjakan < props.soal.l
 
         <template #tombol>
             <button type="button" class="tombol tombol-sekunder" @click="emit('tutup')">Batal</button>
-            <button type="button" class="tombol tombol-utama" @click="emit('simpan', hasil)">Simpan</button>
+            <button type="button" class="tombol tombol-utama" :disabled="lebih > 0" @click="emit('simpan', hasil)">Simpan</button>
+            <!-- Terakhir di sini supaya di HP tampil paling atas, karena
+                 tombolnya bertumpuk terbalik. Di layar lebar pindah ke kiri. -->
+            <p v-if="lebih > 0" role="status" class="text-sm text-amber-800 sm:order-first sm:mr-auto sm:self-center">
+                Paling banyak {{ batas }} soal tidak diacak. Kosongkan {{ lebih }} lagi.
+            </p>
         </template>
     </KartuPopup>
 </template>

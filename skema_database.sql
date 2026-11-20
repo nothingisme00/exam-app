@@ -296,6 +296,10 @@ CREATE TABLE paket_ujian (
     disetujui_oleh  bigint REFERENCES pengguna (id) ON DELETE SET NULL,
     catatan_panitia text,                      -- alasan paket dikembalikan ke guru
     dikunci_pada    timestamptz,
+    -- Kiriman pertama guru ke operator. Dibandingkan dengan tenggat
+    -- periode_setoran untuk tanda Terlambat. Kiriman ulang sesudah
+    -- dikembalikan tidak menimpanya.
+    diajukan_pada   timestamptz,
     -- Jawaban mentah siswa dibuang sebulan sesudah ujian terakhir paket ini
     -- selesai. Penandanya di sini supaya layar Hasil bisa membedakan tidak ada
     -- yang menjawab dari jawabannya sudah dibuang. Nilai dan skor tidak ikut

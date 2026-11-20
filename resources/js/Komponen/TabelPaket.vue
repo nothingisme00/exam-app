@@ -22,7 +22,10 @@ const status = lencanaPaket
             <li v-for="satu in paket" :key="satu.id" class="p-4">
                 <div class="flex items-start justify-between gap-3">
                     <p class="min-w-0 text-base font-semibold">{{ satu.nama }}</p>
-                    <Lencana class="shrink-0" :warna="status(satu).warna">{{ status(satu).nama }}</Lencana>
+                    <div class="flex shrink-0 flex-col items-end gap-1">
+                        <Lencana :warna="status(satu).warna">{{ status(satu).nama }}</Lencana>
+                        <Lencana v-if="satu.terlambat" warna="merah">Terlambat</Lencana>
+                    </div>
                 </div>
                 <p class="meta mt-1">
                     <span
@@ -81,7 +84,12 @@ const status = lencanaPaket
                         </td>
                         <td>{{ satu.guru ?? '-' }}</td>
                         <td>{{ sebutUjian(satu.jenis_ujian) }}</td>
-                        <td><Lencana :warna="status(satu).warna">{{ status(satu).nama }}</Lencana></td>
+                        <td>
+                            <div class="flex flex-col items-start gap-1">
+                                <Lencana :warna="status(satu).warna">{{ status(satu).nama }}</Lencana>
+                                <Lencana v-if="satu.terlambat" warna="merah">Terlambat</Lencana>
+                            </div>
+                        </td>
                         <td class="tabular-nums">
                             <template v-if="satu.target">
                                 <div class="flex items-center gap-2">

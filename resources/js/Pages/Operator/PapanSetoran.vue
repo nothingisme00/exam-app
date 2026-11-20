@@ -444,7 +444,10 @@ async function hapus() {
                             <li v-for="satu in baris" :key="satu.id" class="p-4">
                                 <div class="flex items-start justify-between gap-3">
                                     <p class="min-w-0 text-base font-semibold">{{ satu.paket }}</p>
-                                    <Lencana class="shrink-0" :warna="LENCANA[satu.status].warna">{{ LENCANA[satu.status].kata }}</Lencana>
+                                    <div class="flex shrink-0 flex-col items-end gap-1">
+                                        <Lencana :warna="LENCANA[satu.status].warna">{{ LENCANA[satu.status].kata }}</Lencana>
+                                        <Lencana v-if="satu.terlambat" warna="merah">Terlambat</Lencana>
+                                    </div>
                                 </div>
                                 <p class="meta mt-1">
                                     <span v-for="isi in [satu.guru, satu.mapel, satu.tingkat, sebutUjian(satu.jenis_ujian)].filter(Boolean)" :key="isi">
@@ -507,7 +510,10 @@ async function hapus() {
                                             </div>
                                         </td>
                                         <td class="whitespace-nowrap">
-                                            <Lencana :warna="LENCANA[satu.status].warna">{{ LENCANA[satu.status].kata }}</Lencana>
+                                            <div class="flex flex-col items-start gap-1">
+                                                <Lencana :warna="LENCANA[satu.status].warna">{{ LENCANA[satu.status].kata }}</Lencana>
+                                                <Lencana v-if="satu.terlambat" warna="merah">Terlambat</Lencana>
+                                            </div>
                                         </td>
                                         <td class="text-right">
                                             <Link :href="'/operator/paket/' + satu.id" class="tombol tombol-sekunder tombol-kecil">Lihat</Link>

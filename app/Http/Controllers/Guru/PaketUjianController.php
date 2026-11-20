@@ -16,6 +16,7 @@ use App\Support\GambarSoal;
 use App\Support\HapusPaket;
 use App\Support\SasaranMapel;
 use App\Support\SegelPaket;
+use App\Support\SetoranSoal;
 use App\Support\SoalDalamPaket;
 use App\Support\SoalYatim;
 use App\Support\TampilanSekolah;
@@ -39,6 +40,8 @@ class PaketUjianController extends Controller
     {
         $tahun = TahunAjaran::aktif($request->user()->sekolah_id);
 
+        $tenggat = $tahun ? SetoranSoal::tenggat($tahun->id) : [];
+
         $daftar = $tahun
             ? PaketUjian::where('tahun_ajaran_id', $tahun->id)
                 ->where('dibuat_oleh', $request->user()->id)
@@ -55,6 +58,7 @@ class PaketUjianController extends Controller
                     'durasi_menit' => $paket->durasi_menit,
                     'status' => $paket->status,
                     'dikembalikan' => $paket->status === 'draf' && $paket->catatan_panitia !== null,
+                    'terlambat' => SetoranSoal::terlambat($paket, $tenggat),
                     'jumlah_soal' => $paket->soal_count,
                     'target' => $paket->jumlah_soal_ditulis,
                 ])
@@ -671,8 +675,13 @@ class PaketUjianController extends Controller
         }
 
         // Catatan panitia dibersihkan supaya guru tidak melihat keluhan lama
-        // yang sudah dia perbaiki.
-        $paket->update(['status' => 'diajukan', 'catatan_panitia' => null]);
+        // yang sudah dia perbaiki. Hanya kiriman pertama yang dicatat, supaya
+        // paket yang dikembalikan lalu dikirim ulang tidak jadi terlambat.
+        $paket->update([
+            'status' => 'diajukan',
+            'catatan_panitia' => null,
+            'diajukan_pada' => $paket->diajukan_pada ?? now(),
+        ]);
 
         return redirect('/guru/paket')->with('berhasil', 'Paket diajukan.');
     }

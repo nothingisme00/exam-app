@@ -21,6 +21,30 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-20-3',
+        'versi' => '1.5',
+        'guru' => [
+            [
+                'ikon' => 'paket',
+                'judul' => 'Kirim sesudah tenggat',
+                'isi' => [
+                    'Paket tetap bisa dikirim walau tenggat lewat',
+                    'Paket itu bertanda Terlambat',
+                ],
+            ],
+        ],
+        'operator' => [
+            [
+                'ikon' => 'paket',
+                'judul' => 'Tanda paket terlambat',
+                'isi' => [
+                    'Lencana Terlambat untuk paket yang dikirim sesudah tenggat',
+                    'Tampil di Setoran soal, Paket ujian, dan Beranda',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-11-20-2',
         'versi' => '1.4',
         'guru' => [

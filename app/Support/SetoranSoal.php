@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\PaketUjian;
+use App\Models\PeriodeSetoran;
 use App\Models\TahunAjaran;
 
 // Tagihan setoran soal, satu baris per paket. Targetnya ditulis operator saat
@@ -24,6 +25,7 @@ class SetoranSoal
             ->withCount('soal')
             ->get();
         $siswa = SasaranMapel::jumlahSiswaPaket($semua);
+        $tenggat = self::tenggat($tahun->id);
 
         return $semua
             ->map(fn (PaketUjian $paket) => [
@@ -43,6 +45,7 @@ class SetoranSoal
                 'status' => self::status($paket->soal_count, $paket->jumlah_soal_ditulis),
                 // Untuk perkiraan kertas yang dihemat, lihat lembarKertas di setoran.js.
                 'siswa' => $siswa[$paket->id],
+                'terlambat' => self::terlambat($paket, $tenggat),
             ])
             // Pembanding sortBy menerima dua baris sekaligus. Yang hanya
             // membaca satu baris mengacak urutannya, lihat KeadaanPeserta.
@@ -52,6 +55,27 @@ class SetoranSoal
             ])
             ->values()
             ->all();
+    }
+
+    // Tenggat tiap jenis ujian di satu tahun ajaran, untuk terlambat.
+    public static function tenggat(int $tahunAjaranId): array
+    {
+        return PeriodeSetoran::where('tahun_ajaran_id', $tahunAjaranId)
+            ->get(['jenis_ujian', 'tenggat'])
+            ->mapWithKeys(fn (PeriodeSetoran $satu) => [$satu->jenis_ujian => $satu->tenggat])
+            ->all();
+    }
+
+    // Guru tetap boleh mengirim sesudah tenggat, keputusan pemilik produk 20
+    // November 2026, hanya ditandai. Yang dibandingkan hari kiriman pertama,
+    // jadi hari tenggat sendiri masih tepat waktu. Ulangan harian tidak punya
+    // tenggat, jadi tidak pernah terlambat.
+    public static function terlambat(PaketUjian $paket, array $tenggat): bool
+    {
+        $batas = $tenggat[$paket->jenis_ujian] ?? null;
+
+        return $paket->diajukan_pada !== null && $batas !== null
+            && $paket->diajukan_pada->toDateString() > $batas->toDateString();
     }
 
     public static function status(int $jumlah, int $minimal): string

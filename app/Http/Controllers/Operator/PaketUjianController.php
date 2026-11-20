@@ -12,6 +12,7 @@ use App\Support\GambarSoal;
 use App\Support\HapusPaket;
 use App\Support\KunciPaket;
 use App\Support\SegelPaket;
+use App\Support\SetoranSoal;
 use App\Support\UrutanSoal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,11 +39,13 @@ class PaketUjianController extends Controller
                 ->orderByDesc('id')
                 ->get()
             : collect();
+        $tenggat = $tahun ? SetoranSoal::tenggat($tahun->id) : [];
+        $ringkas = fn (PaketUjian $satu) => $this->ringkas($satu, $tenggat);
 
         return Inertia::render('Operator/PaketUjian', [
             'tahunAjaran' => $tahun ? ['nama' => $tahun->nama, 'semester' => $tahun->semester] : null,
-            'menunggu' => $paket->where('status', 'diajukan')->map($this->ringkas(...))->values(),
-            'lainnya' => $paket->where('status', '!=', 'diajukan')->map($this->ringkas(...))->values(),
+            'menunggu' => $paket->where('status', 'diajukan')->map($ringkas)->values(),
+            'lainnya' => $paket->where('status', '!=', 'diajukan')->map($ringkas)->values(),
         ]);
     }
 
@@ -76,7 +79,10 @@ class PaketUjianController extends Controller
 
         return Inertia::render('Operator/PeriksaPaket', [
             'paket' => [
-                ...$this->ringkas($paket->loadCount(['soal', 'peserta'])->load(['mapel:id,nama', 'pembuat:id,nama', 'kelas:id,nama'])),
+                ...$this->ringkas(
+                    $paket->loadCount(['soal', 'peserta'])->load(['mapel:id,nama', 'pembuat:id,nama', 'kelas:id,nama']),
+                    SetoranSoal::tenggat($paket->tahun_ajaran_id),
+                ),
                 'durasi_menit' => $paket->durasi_menit,
                 'jumlah_kelas' => $paket->kelas->count(),
                 'acak_soal' => $paket->acak_soal,
@@ -264,7 +270,7 @@ class PaketUjianController extends Controller
         ];
     }
 
-    private function ringkas(PaketUjian $paket): array
+    private function ringkas(PaketUjian $paket, array $tenggat): array
     {
         return [
             'id' => $paket->id,
@@ -280,6 +286,7 @@ class PaketUjianController extends Controller
             'jumlah_peserta' => $paket->peserta_count,
             'catatan_panitia' => $paket->catatan_panitia,
             'dikembalikan' => $paket->status === 'draf' && $paket->catatan_panitia !== null,
+            'terlambat' => SetoranSoal::terlambat($paket, $tenggat),
         ];
     }
 }

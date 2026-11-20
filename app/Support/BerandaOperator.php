@@ -181,6 +181,7 @@ class BerandaOperator
             ->withCount(['soal', 'peserta'])
             ->get();
         $siswa = SasaranMapel::jumlahSiswaPaket($semua);
+        $tenggat = SetoranSoal::tenggat($tahun->id);
 
         return $semua
             ->map(fn (PaketUjian $paket) => [
@@ -197,6 +198,7 @@ class BerandaOperator
                 'target' => $paket->jumlah_soal_ditulis,
                 'jumlah_peserta' => $paket->peserta_count,
                 'dikembalikan' => $paket->status === 'draf' && $paket->catatan_panitia !== null,
+                'terlambat' => SetoranSoal::terlambat($paket, $tenggat),
             ]);
     }
 

@@ -7166,11 +7166,19 @@ migrasi.
    Tombolnya hidup lalu ditolak dengan kartu kuning yang tidak menyebut apa
    yang harus dilakukan. Yang paling mungkin kena guru yang menahan semua soal
    lewat Pilih soal yang tidak diacak supaya urutannya tetap, atau ujian yang
-   hampir semua soalnya soal cerita. Kalimat layarnya menyuruh mengurangi soal
-   yang tidak diacak atau mengeluarkan soal dari cerita, karena guru tidak
-   bisa mengubah jumlah dikerjakan. Kalau aturan di salah satu tempat diubah,
-   ubah yang lain. Diuji `tests/js/kirimPaket.test.js` dan
-   `test_soal_tidak_diacak_melebihi_yang_dikerjakan_tidak_bisa_diajukan`.
+   hampir semua soalnya soal cerita. Siang harinya pemilik produk mengirim foto
+   kejadian pertama: 30 soal (PG, PG kompleks, PG kategori) semuanya ditahan,
+   siswa mengerjakan 25. Kalimatnya menyebut penyebab dan jumlah yang harus
+   dikurangi lewat `hitungSelaluIkut`, misalnya "30 soal tidak diacak, siswa
+   hanya mengerjakan 25. Kosongkan nomor 5 soal di Pilih soal yang tidak
+   diacak", karena guru tidak bisa mengubah jumlah dikerjakan. Kalau aturan di
+   salah satu tempat diubah, ubah yang lain. Diuji `tests/js/kirimPaket.test.js`
+   dan `test_soal_tidak_diacak_melebihi_yang_dikerjakan_tidak_bisa_diajukan`.
+   **Kartu `AturTidakDiacak.vue` mematikan Simpan** selama soal tidak diacak
+   membuat jumlah yang selalu dikerjakan melebihi dikerjakan siswa, dengan
+   tulisan "Paling banyak 25 soal tidak diacak. Kosongkan 5 lagi." Hanya untuk
+   paket berpengacak, dan hanya sebanyak soal tidak diacak yang ada, jadi
+   kartu tidak terkunci kalau penyebabnya soal cerita saja.
 2. **Kirim yang putus di jalan memberi kabar** "Belum terkirim, jaringan
    terputus. Tekan Kirim lagi." lewat `onNetworkError` di `kirim` pada
    `Guru/PerakitanPaket.vue`, pola `TulisSoal.vue`. Dulu Inertia diam saja
@@ -7181,3 +7189,31 @@ ketentuan atau `ujian:hapus-soal-kembar`. Itu disengaja dan sudah bertanda
 pita merah beserta catatannya.
 
 Belum dilihat lewat browser maupun HP sungguhan.
+
+## Perubahan 20 November 2026: kirim sesudah tenggat bertanda Terlambat
+
+Pemilik produk bertanya apakah guru masih bisa mengirim paket sesudah tenggat
+setoran lewat. Ternyata sudah bisa sejak awal: `ajukan` dan `kirimPaket.js`
+tidak membaca tenggat. Yang ditambah atas pilihannya hanya tanda **Terlambat**.
+PRD 7.9 sudah diperbarui. Migrasinya
+`2026_11_20_000100_tambah_diajukan_pada_ke_paket_ujian`.
+
+Hal yang gampang rusak:
+
+1. **`paket_ujian.diajukan_pada` hanya diisi kiriman pertama** lewat
+   `$paket->diajukan_pada ?? now()` di `Guru\PaketUjianController::ajukan`.
+   Paket yang dikirim tepat waktu lalu dikembalikan operator, Terapkan
+   ketentuan, atau `ujian:hapus-soal-kembar` tidak jadi terlambat saat dikirim
+   ulang. Jangan dikosongkan saat paket kembali ke draf.
+2. **Satu pintu `SetoranSoal::tenggat` dan `SetoranSoal::terlambat`,** dipakai
+   `SetoranSoal::tagihan`, `BerandaOperator::paket`,
+   `Operator\PaketUjianController::ringkas` (daftar dan Periksa paket), dan
+   daftar paket guru. Kuncinya `terlambat`. Jangan menghitung ulang di layar.
+3. **Hari tenggat sendiri masih tepat waktu,** dibandingkan lewat
+   `toDateString`, sama dengan `sisaHari < 0` di `BerandaOperator`. Ulangan
+   harian dan paket lama tanpa `diajukan_pada` tidak pernah terlambat.
+4. **Lencana merah Terlambat duduk di bawah lencana status,** di
+   `TabelPaket.vue`, `Operator/PapanSetoran.vue`, dan di samping Dikembalikan
+   di `Guru/PaketUjian.vue`. Tidak ada yang ditolak karenanya.
+
+Tesnya di `tests/Feature/Guru/KirimTerlambatTest.php`.

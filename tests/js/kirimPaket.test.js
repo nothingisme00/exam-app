@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { alasanBelumKirim } from '../../resources/js/soal/kirimPaket.js'
+import { alasanBelumKirim, hitungSelaluIkut } from '../../resources/js/soal/kirimPaket.js'
 
 // Tombol Kirim paket guru. Yang dijaga: tombol tidak pernah hidup untuk paket
 // yang pasti ditolak BobotOtomatis::periksa di server.
@@ -24,17 +24,25 @@ describe('alasanBelumKirim', () => {
             .toBe('Baru 20 soal, siswa mengerjakan 25')
     })
 
+    // Kasus foto pemilik produk 20 November 2026: guru menahan semua soal
+    // supaya urutan jenisnya tetap, padahal paketnya punya 5 pengacak.
     it('soal yang tidak diacak melebihi yang dikerjakan', () => {
-        const alasan = alasanBelumKirim(banyak(30, { tetap: true }), { jumlah_soal_ditulis: 30, jumlah_soal_dikerjakan: 25 })
-
-        expect(alasan).toContain('ada 30, siswa hanya mengerjakan 25')
+        expect(alasanBelumKirim(banyak(30, { tetap: true }), { jumlah_soal_ditulis: 30, jumlah_soal_dikerjakan: 25 }))
+            .toBe('30 soal tidak diacak, siswa hanya mengerjakan 25. Kosongkan nomor 5 soal di Pilih soal yang tidak diacak')
     })
 
     it('soal cerita dan esai ikut dihitung selalu ikut', () => {
         const soal = [...banyak(20, { stimulus_id: 4 }), ...banyak(3, { jenis: 'esai', bobot: 10 }), ...banyak(7)]
 
-        expect(alasanBelumKirim(soal, { jumlah_soal_ditulis: 30, jumlah_soal_dikerjakan: 22 })).toContain('ada 23')
+        expect(alasanBelumKirim(soal, { jumlah_soal_ditulis: 30, jumlah_soal_dikerjakan: 22 }))
+            .toBe('3 esai dan 20 soal cerita selalu dikerjakan, siswa hanya mengerjakan 22. Kurangi 1')
         expect(alasanBelumKirim(soal, { jumlah_soal_ditulis: 30, jumlah_soal_dikerjakan: 23 })).toBeNull()
+    })
+
+    it('soal cerita yang juga ditahan dihitung sekali', () => {
+        const soal = [...banyak(4, { stimulus_id: 1, tetap: true }), pg({ tetap: true }), ...banyak(5)]
+
+        expect(hitungSelaluIkut(soal)).toEqual({ esai: 0, cerita: 4, tidakDiacak: 1, jumlah: 5 })
     })
 
     it('tanpa pengacak semua soal ikut, jadi soal cerita tidak pernah melebihi', () => {
