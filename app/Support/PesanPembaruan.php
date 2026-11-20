@@ -39,7 +39,18 @@ class PesanPembaruan
         $catatan = self::catatan($peran);
         $versi = self::versi() ?? $catatan['id'] ?? null;
 
-        return $versi === null ? null : ['versi' => $versi, 'catatan' => $catatan];
+        if ($versi === null) {
+            return null;
+        }
+
+        // Tanggal pasang untuk kartu kalimat umum, yang muncul saat catatan
+        // terbaru sudah dibaca tetapi versi hasil bangunnya baru.
+        $manifest = public_path('build/manifest.json');
+        $dipasang = file_exists($manifest)
+            ? now()->setTimestamp(filemtime($manifest))->translatedFormat('j F Y')
+            : $catatan['tanggal'] ?? null;
+
+        return ['versi' => $versi, 'dipasang' => $dipasang, 'catatan' => $catatan];
     }
 
     // Tanpa hasil bangun, misalnya selama Vite dev, versi ikut catatan terbaru.
@@ -53,13 +64,18 @@ class PesanPembaruan
     private static function catatan(string $peran): ?array
     {
         foreach ((array) config('pembaruan', []) as $butir) {
-            // Satu halaman kartu per hal baru, bentuknya ikon, judul, isi.
-            // Ikon nama di Komponen/Ikon.vue, bawaannya lonceng.
+            // Satu halaman kartu per hal baru, bentuknya ikon, judul, dan isi
+            // berupa poin. Ikon nama di Komponen/Ikon.vue, bawaannya lonceng.
+            // Isi berupa satu kalimat dari catatan lama jadi satu poin.
             $halaman = [];
 
             foreach ((array) ($butir[$peran] ?? []) as $satu) {
                 if (! empty($satu['judul'])) {
-                    $halaman[] = ['ikon' => $satu['ikon'] ?? 'lonceng', 'judul' => $satu['judul'], 'isi' => $satu['isi'] ?? ''];
+                    $halaman[] = [
+                        'ikon' => $satu['ikon'] ?? 'lonceng',
+                        'judul' => $satu['judul'],
+                        'isi' => array_values(array_filter(array_map('trim', (array) ($satu['isi'] ?? [])), 'strlen')),
+                    ];
                 }
             }
 
@@ -74,7 +90,12 @@ class PesanPembaruan
                 return null;
             }
 
-            return ['id' => (string) $butir['id'], 'tanggal' => $tanggal->translatedFormat('j F Y'), 'halaman' => $halaman];
+            return [
+                'id' => (string) $butir['id'],
+                'versi' => (string) ($butir['versi'] ?? ''),
+                'tanggal' => $tanggal->translatedFormat('j F Y'),
+                'halaman' => $halaman,
+            ];
         }
 
         return null;

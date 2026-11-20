@@ -6950,7 +6950,7 @@ terbaca, tetapi kartunya tidak lagi bergantung padanya.
 
 **Setiap perubahan yang terlihat di layar guru atau operator wajib menambah
 satu butir di paling atas `config/pembaruan.php`,** ditulis bersama fiturnya:
-`id` tanggal pemasangan, lalu daftar halaman di `guru` dan `operator`. Tanpa
+`id` tanggal pemasangan, `versi`, lalu daftar halaman di `guru` dan `operator`. Tanpa
 itu kartunya tidak muncul. Peran yang daftarnya kosong tidak dikabari.
 
 **Malam harinya kartu dibaca per halaman,** meniru gambar contoh pemilik
@@ -6966,6 +6966,19 @@ Halaman tanpa judul dibuang `PesanPembaruan`. Fokus awal di tombol
 Berikutnya lewat `autofocus`, karena tombol X yang terfokus tergambar
 bercincin. `Utama.vue` memberi kartunya `:key` dari versi, supaya kartu wajib
 yang datang menggantikan kartu lain mulai dari halaman pertama.
+
+**Sejak 20 November 2026 tiap catatan bernomor versi dan isinya berupa poin,**
+atas permintaan pemilik produk supaya ringkas dan profesional. Versinya nomor
+urut `versi` di tiap butir (1.0, 1.1, 1.2), naik angka belakang tiap butir
+baru, dan angka depan hanya naik untuk perubahan besar atas keputusan pemilik
+produk. Versi dari tanggal otomatis ditawarkan dan tidak dipilih. Kartu
+menulis "Versi 1.3 · 20 November 2026", dan "1 dari 2" duduk di samping titik
+halaman. `isi` tiap halaman berupa larik 1 sampai 3 poin, tiap poin frasa
+pendek tanpa titik di akhir. `PesanPembaruanTest` menjaga versi yang naik,
+judul paling banyak 40 huruf, dan poin paling banyak 60 huruf. Kartu kalimat
+umum memakai versi catatan terbaru dan tanggal `dipasang`, yaitu tanggal
+hasil bangun dari `filemtime` manifest, supaya baris versi dan tanggal
+selalu ada.
 
 Hal yang gampang rusak:
 

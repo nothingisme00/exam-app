@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { HALAMAN_UMUM, JEDA_PERIKSA_DETIK, bacaDitutup, isiKartu, perluTampil, tandaiDitutup } from '../../resources/js/pembaruan.js'
 
-const catatan = { id: '2026-11-19', tanggal: '19 November 2026', halaman: [{ ikon: 'gambar', judul: 'Gambar di pilihan', isi: 'Pilihan jawaban bisa diberi gambar.' }] }
+const catatan = { id: '2026-11-19', versi: '1.0', tanggal: '19 November 2026', halaman: [{ ikon: 'gambar', judul: 'Gambar di pilihan', isi: ['Pilihan bisa bergambar'] }] }
 
 // Kartu Ada yang baru, 19 November 2026. Muncul tiap versi baru terpasang,
 // dan catatan yang sudah dibaca di perangkat ini tidak diulang.
@@ -22,7 +22,7 @@ describe('kartu pembaruan', () => {
         const pembaruan = { versi: 'a1', catatan }
 
         expect(perluTampil(pembaruan)).toBe(true)
-        expect(isiKartu(pembaruan)).toEqual({ tanggal: '19 November 2026', halaman: catatan.halaman })
+        expect(isiKartu(pembaruan)).toEqual({ versi: '1.0', tanggal: '19 November 2026', halaman: catatan.halaman })
 
         tandaiDitutup(pembaruan)
 
@@ -32,10 +32,10 @@ describe('kartu pembaruan', () => {
     // Ini yang dulu salah: perubahan tanpa catatan baru tidak pernah dikabarkan.
     it('versi baru tetap tampil walaupun catatannya sama, dengan kalimat umum', () => {
         tandaiDitutup({ versi: 'a1', catatan })
-        const baru = { versi: 'b2', catatan }
+        const baru = { versi: 'b2', dipasang: '21 November 2026', catatan }
 
         expect(perluTampil(baru)).toBe(true)
-        expect(isiKartu(baru)).toEqual({ tanggal: null, halaman: [HALAMAN_UMUM] })
+        expect(isiKartu(baru)).toEqual({ versi: '1.0', tanggal: '21 November 2026', halaman: [HALAMAN_UMUM] })
     })
 
     it('catatan baru tampil dengan halamannya', () => {

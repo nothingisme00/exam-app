@@ -5,87 +5,139 @@
 // yang menulisnya di layar. Setiap perubahan yang terlihat di layar guru atau
 // operator menambah satu butir di paling atas, ditulis bersama fiturnya.
 //
-// Tiap butir: id berupa tanggal pemasangan (akhiran -2 untuk yang kedua di
-// hari yang sama), lalu daftar halaman kartu untuk guru dan untuk operator.
-// Peran yang daftarnya kosong tidak dikabari. Satu halaman satu hal baru:
-// ikon (nama di Komponen/Ikon.vue, bawaannya lonceng), judul pendek, dan isi
-// satu atau dua kalimat bahasa sekolah, bukan istilah teknis.
+// Tiap butir:
+// - id: tanggal pemasangan, akhiran -2 untuk yang kedua di hari yang sama.
+// - versi: angka belakang naik satu tiap butir baru (1.3 lalu 1.4). Angka
+//   depan hanya naik untuk perubahan besar atas keputusan pemilik produk.
+// - guru dan operator: daftar halaman kartu. Peran yang daftarnya kosong
+//   tidak dikabari.
+//
+// Satu halaman satu hal baru: ikon (nama di Komponen/Ikon.vue, bawaannya
+// lonceng), judul paling banyak lima kata, lalu isi 1 sampai 3 poin. Tiap poin
+// satu frasa pendek tanpa titik di akhir, menyebut apa yang berubah dan di
+// mana, dalam bahasa sekolah. PesanPembaruanTest menjaga panjangnya.
 //
 // Di folder config supaya ikut tersimpan oleh php artisan optimize saat
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
         'id' => '2026-11-20',
+        'versi' => '1.3',
         'guru' => [
             [
                 'ikon' => 'pantau',
                 'judul' => 'Papan pantau lebih ringkas',
-                'isi' => 'Mapel, ruang, jam, dan token kini ada di satu kartu di atas, lengkap dengan langkah 1 sampai 3. Siswa bernomor dan bisa dicari namanya.',
+                'isi' => [
+                    'Info sesi, token, dan langkah kerja dalam satu kartu',
+                    'Daftar siswa bernomor dan bisa dicari',
+                ],
             ],
             [
                 'ikon' => 'centang',
                 'judul' => 'Daftar hadir lebih cepat',
-                'isi' => 'Tekan Belum dicentang untuk melihat siswa yang belum ada. Jumlah hadir dan tombol Buka sesi sekarang di bawah layar.',
+                'isi' => [
+                    'Saringan Belum dicentang untuk siswa yang belum ada',
+                    'Jumlah hadir dan tombol Buka sesi di bawah layar',
+                ],
             ],
         ],
         'operator' => [
             [
                 'ikon' => 'pantau',
                 'judul' => 'Papan pantau lebih ringkas',
-                'isi' => 'Mapel, ruang, jam, dan token kini ada di satu kartu di atas, lengkap dengan langkah 1 sampai 3. Siswa bernomor dan bisa dicari namanya.',
+                'isi' => [
+                    'Info sesi, token, dan langkah kerja dalam satu kartu',
+                    'Daftar siswa bernomor dan bisa dicari',
+                ],
             ],
         ],
     ],
     [
         'id' => '2026-11-19-3',
+        'versi' => '1.2',
         'guru' => [
             [
                 'ikon' => 'salin',
-                'judul' => 'Soal tidak tersimpan dua kali',
-                'isi' => 'Soal yang isinya sama persis dengan soal di paket ini tidak disimpan lagi, juga saat sinyal lemah atau berkas Excel terunggah dua kali.',
+                'judul' => 'Tidak ada lagi soal ganda',
+                'isi' => [
+                    'Soal yang sama persis tidak disimpan ulang',
+                    'Berlaku saat sinyal lemah, impor Excel, dan bank soal',
+                ],
             ],
             [
                 'ikon' => 'lonceng',
                 'judul' => 'Kabar pembaruan per halaman',
-                'isi' => 'Kabar seperti ini sekarang dibaca satu per satu. Tekan Berikutnya untuk lanjut.',
+                'isi' => [
+                    'Tiap pembaruan dirangkum per halaman',
+                    'Dilengkapi nomor versi dan tanggal',
+                ],
             ],
         ],
         'operator' => [
             [
                 'ikon' => 'lonceng',
                 'judul' => 'Kabar pembaruan per halaman',
-                'isi' => 'Kabar seperti ini sekarang dibaca satu per satu. Tekan Berikutnya untuk lanjut.',
+                'isi' => [
+                    'Tiap pembaruan dirangkum per halaman',
+                    'Dilengkapi nomor versi dan tanggal',
+                ],
             ],
         ],
     ],
     [
         'id' => '2026-11-19-2',
+        'versi' => '1.1',
         'guru' => [
             [
                 'ikon' => 'gambar',
-                'judul' => 'Gambar langsung di pilihan jawaban',
-                'isi' => 'Gambar kini tampil di dalam kotak pilihan, jadi soal lebih mudah dibaca. Ketuk gambarnya untuk mengganti.',
+                'judul' => 'Gambar di dalam pilihan',
+                'isi' => [
+                    'Gambar pilihan jawaban tampil di kotaknya',
+                    'Ketuk gambar untuk mengganti',
+                ],
             ],
         ],
         'operator' => [
             [
                 'ikon' => 'lonceng',
-                'judul' => 'Kabar setiap ada pembaruan',
-                'isi' => 'Kabar seperti ini muncul sendiri setiap aplikasi diperbarui.',
+                'judul' => 'Kabar pembaruan otomatis',
+                'isi' => ['Muncul setiap kali aplikasi diperbarui'],
             ],
         ],
     ],
     [
         'id' => '2026-11-19',
+        'versi' => '1.0',
         'guru' => [
-            ['ikon' => 'gambar', 'judul' => 'Gambar di pilihan jawaban', 'isi' => 'Pilihan jawaban bisa diberi gambar, juga lewat template Excel di baris A sampai E.'],
-            ['ikon' => 'geser', 'judul' => 'Seret untuk mengurutkan', 'isi' => 'Soal di daftar soal bisa diseret untuk mengubah urutan.'],
-            ['ikon' => 'salin', 'judul' => 'Salin soal', 'isi' => 'Soal bisa disalin lewat tombol Salin di daftar soal.'],
-            ['ikon' => 'ulang', 'judul' => 'Urungkan', 'isi' => 'Soal yang terlanjur dikeluarkan bisa dikembalikan lewat tombol Urungkan.'],
-            ['ikon' => 'centang', 'judul' => 'Pilihan kembar ditandai', 'isi' => 'Pilihan jawaban yang isinya sama ditandai sebelum disimpan.'],
+            [
+                'ikon' => 'gambar',
+                'judul' => 'Gambar di pilihan jawaban',
+                'isi' => [
+                    'Pilihan jawaban bisa diberi gambar',
+                    'Juga lewat template Excel di baris A sampai E',
+                ],
+            ],
+            [
+                'ikon' => 'geser',
+                'judul' => 'Daftar soal lebih praktis',
+                'isi' => [
+                    'Seret soal untuk mengubah urutan',
+                    'Salin soal lewat tombol Salin',
+                    'Urungkan soal yang terlanjur dikeluarkan',
+                ],
+            ],
+            [
+                'ikon' => 'centang',
+                'judul' => 'Pilihan kembar ditandai',
+                'isi' => ['Pilihan yang isinya sama ditandai sebelum disimpan'],
+            ],
         ],
         'operator' => [
-            ['ikon' => 'gambar', 'judul' => 'Gambar di Periksa paket', 'isi' => 'Periksa paket menampilkan gambar di pilihan jawaban.'],
+            [
+                'ikon' => 'gambar',
+                'judul' => 'Gambar di Periksa paket',
+                'isi' => ['Gambar pilihan jawaban tampil saat memeriksa paket'],
+            ],
         ],
     ],
 ];
