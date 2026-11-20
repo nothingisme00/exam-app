@@ -4,6 +4,7 @@ import Ikon from '../../Komponen/Ikon.vue'
 import TeksRumus from '../../Komponen/TeksRumus.vue'
 import * as layarPenuh from '../../ujian/layarPenuh.js'
 import { buatMesin } from '../../ujian/mesin.js'
+import { simpanGambarSoal } from '../../ujian/penyimpanan.js'
 import {
     bentukWaktu,
     LANGKAH_TERKUNCI,
@@ -225,6 +226,16 @@ function catatKeluar() {
     }
 
     keluarTerakhir = performance.now()
+
+    // Lapisan yang terbuka ikut ditutup, kalau tidak papan nomor atau kartu
+    // Kumpulkan masih menunggu begitu pengawas mengizinkan lanjut.
+    papan.value = false
+    gambarBesar.value = null
+
+    if (! sedangKumpul.value) {
+        konfirmasi.value = false
+    }
+
     mesin.catatKeluar().catch(() => {})
 }
 
@@ -325,6 +336,7 @@ onMounted(async () => {
     }
 
     siap.value = true
+    simpanGambarSoal(isi.value.soal)
     aturTarikSegarkan('contain')
     detik()
     detak = setInterval(detik, 1000)

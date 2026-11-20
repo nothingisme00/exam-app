@@ -35,9 +35,18 @@ class KunciKeluarTest extends TestCase
 
     public function test_kiriman_tanpa_keluar_baru_tidak_mengunci(): void
     {
-        $this->kirimKeluar(0)->assertOk();
+        $this->kirimKeluar(0)->assertOk()->assertJsonPath('terkunci', false);
 
         $this->assertFalse($this->peserta->fresh()->terkunci);
+    }
+
+    // Muat ulang lewat browser mengirim kabar keluar yang pasti sampai,
+    // padahal tulisan kunci di HP bisa hilang selagi halamannya dibongkar.
+    // Balasan membawa keadaan kunci supaya HP menyusul.
+    public function test_balasan_membawa_keadaan_terkunci(): void
+    {
+        $this->kirimKeluar(1)->assertOk()->assertJsonPath('terkunci', true);
+        $this->kirimKeluar(1)->assertOk()->assertJsonPath('terkunci', true);
     }
 
     // Sebelum pengawas mengizinkan, HP tidak bisa membuka dirinya sendiri

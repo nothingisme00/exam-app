@@ -7103,3 +7103,39 @@ migrasi, alamat API tetap tujuh.
 
 Tesnya `test_papan_pantau_hanya_terbuka_untuk_pengawasnya` di `BukaSesiTest`
 dan `tests/js/hadir.test.js`.
+
+## Perubahan 20 November 2026: pemeriksaan kedua sisi siswa
+
+Pemilik produk minta potensi bug siswa saat ujian dicari lagi. Kunci jawaban
+tetap aman. Empat temuan dibetulkan, dua yang pertama dimulai dari tes yang
+merah di kode lama. Tidak ada migrasi dan alamat API tetap tujuh.
+
+1. **Balasan sinkron membawa `terkunci`, dan HP menyusul.** Muat ulang lewat
+   browser terhitung keluar halaman: kabar `keepalive` pasti sampai dan server
+   mengunci, tetapi `perbaruiSesi({ terkunci: true })` bisa hilang selagi
+   halamannya dibongkar. Dulu HP yang dimuat ulang lanjut mengerjakan padahal
+   papan pantau menulis Terkunci, lalu Izinkan lanjut membuatnya meminta token.
+   `terapkanBalasan` di `mesin.js` mengunci HP kalau server menulis true, tanpa
+   menaikkan hitungan keluar. **Server yang menulis false tidak pernah membuka
+   kunci HP,** karena kabar keluarnya bisa belum sampai. **Hanya di balasan
+   sinkron, bukan `keadaan()`,** karena `MulaiUjianTest` menolak kata kunci di
+   balasan mulai, dan siswa yang baru masuk selalu terbuka.
+2. **Gambar soal diambil sejak layar soal siap** lewat `simpanGambarSoal` di
+   `ujian/penyimpanan.js`, sesuai PRD 9.1. Dulu gambar baru tersimpan saat
+   soalnya tampil. Satu per satu dan galatnya ditelan. Permintaannya dari
+   halaman `/siswa/ujian`, jadi `dariLayarUjian` di service worker menyimpannya.
+3. **Halaman ujian dilayani dari simpanan sesudah 5 detik** (`SABAR_HALAMAN_MS`
+   di `pekerja-ujian.js`) kalau jaringan belum menjawab dan salinannya ada.
+   Jaringannya tetap ditunggu lewat `waitUntil` supaya simpanannya diperbarui.
+   Dulu wifi yang tersendat membuat layar putih sampai browser menyerah.
+4. **`catatKeluar` di `Ujian.vue` menutup papan nomor, gambar diperbesar, dan
+   kartu Kumpulkan** kecuali sedang mengirim, supaya lapisan itu tidak masih
+   menunggu begitu pengawas mengizinkan lanjut.
+
+Dicatat dan belum diubah, perlu dicoba di HP sungguhan dulu: esai menulis
+IndexedDB dan menggambar ulang halaman di tiap ketukan huruf, dan
+`performance.now()` di Chrome Android mungkin tidak berjalan selama HP tidur,
+jadi hitung mundur di HP yang jaringannya mati bisa lebih longgar dari server.
+
+Belum dilihat lewat browser maupun HP sungguhan. Tesnya di `KunciKeluarTest`,
+`tests/js/mesin.test.js`, dan `tests/js/gambarSoal.test.js`.

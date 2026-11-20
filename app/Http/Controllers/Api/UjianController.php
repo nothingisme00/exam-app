@@ -117,7 +117,16 @@ class UjianController extends Controller
             defer(fn () => NotifikasiPengawas::kirimKeluar($peserta));
         }
 
-        return response()->json([...$this->keadaan($peserta), 'diterima' => $diterima]);
+        // Kunci ikut supaya HP menyusul kalau tulisan kuncinya di perangkat
+        // hilang, misalnya muat ulang lewat browser yang kabar keluarnya sampai
+        // tetapi halamannya dibongkar sebelum sempat menyimpan. Hanya di sini,
+        // karena siswa yang baru masuk lewat mulai selalu terbuka. 20 November
+        // 2026.
+        return response()->json([
+            ...$this->keadaan($peserta),
+            'terkunci' => (bool) $peserta->terkunci,
+            'diterima' => $diterima,
+        ]);
     }
 
     // Wajib idempoten. Perangkat yang konfirmasinya hilang di jalan akan

@@ -48,11 +48,34 @@ async function simpanKalauBerhasil(permintaan, balasan) {
     }
 }
 
-async function jaringanDuluBaruSimpanan(permintaan) {
-    try {
-        const balasan = await fetch(permintaan)
+// Wifi sekolah yang tersendat, bukan mati, membuat fetch menggantung entah
+// berapa lama. Sesudah selang ini salinan tersimpan yang disajikan, dan
+// jaringannya tetap ditunggu di belakang supaya simpanannya diperbarui.
+// 20 November 2026.
+const SABAR_HALAMAN_MS = 5000
 
-        await simpanKalauBerhasil(permintaan, balasan)
+async function dariJaringan(permintaan) {
+    const balasan = await fetch(permintaan)
+
+    await simpanKalauBerhasil(permintaan, balasan)
+
+    return balasan
+}
+
+async function jaringanDuluBaruSimpanan(peristiwa) {
+    const permintaan = peristiwa.request
+    const jaringan = dariJaringan(permintaan)
+
+    peristiwa.waitUntil(jaringan.catch(() => {}))
+
+    const kelamaan = new Promise((selesai) => setTimeout(() => selesai(null), SABAR_HALAMAN_MS))
+
+    try {
+        const balasan = await Promise.race([jaringan, kelamaan])
+
+        if (balasan === null) {
+            return (await caches.match(permintaan)) ?? await jaringan
+        }
 
         // Server yang sesak sama saja dengan jaringan mati bagi siswa.
         // Halaman ujian yang tersimpan lebih berguna daripada halaman galat.
@@ -100,7 +123,7 @@ self.addEventListener('fetch', (peristiwa) => {
     }
 
     if (alamat.pathname === HALAMAN) {
-        peristiwa.respondWith(jaringanDuluBaruSimpanan(permintaan))
+        peristiwa.respondWith(jaringanDuluBaruSimpanan(peristiwa))
 
         return
     }

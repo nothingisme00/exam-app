@@ -613,6 +613,32 @@ describe('mesin ujian', () => {
         expect(tersimpan.terkunci).toBe(true)
     })
 
+    // Muat ulang lewat browser: kabar keluar sampai di server, tetapi tulisan
+    // kunci di perangkat hilang selagi halamannya dibongkar. HP menyusul dari
+    // balasan server tanpa menaikkan hitungan keluar.
+    it('menyusul kunci dari server kalau tulisan di perangkat hilang', async () => {
+        const mesin = await mesinBerjalan()
+
+        jaringan.aturBalasan('/api/ujian/sinkron', balasanSinkron([], { terkunci: true }))
+        await mesin.sinkronSekarang()
+
+        expect(mesin.keadaan.sesi.terkunci).toBe(true)
+        expect(mesin.keadaan.sesi.jumlah_keluar ?? 0).toBe(0)
+        expect((await penyimpanan.bacaSesi()).terkunci).toBe(true)
+    })
+
+    it('server yang belum tahu tidak membuka kunci di perangkat', async () => {
+        const mesin = await mesinBerjalan()
+
+        jaringan.matikan()
+        await mesin.catatKeluar()
+        jaringan.hidupkan()
+        jaringan.aturBalasan('/api/ujian/sinkron', balasanSinkron([], { terkunci: false }))
+        await mesin.sinkronSekarang()
+
+        expect(mesin.keadaan.sesi.terkunci).toBe(true)
+    })
+
     it('memuat ulang halaman tetap terkunci', async () => {
         const mesin = await mesinBerjalan()
 

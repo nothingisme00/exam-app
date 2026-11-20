@@ -272,6 +272,20 @@ export function buatMesin({ acak = Math.random } = {}) {
             await perbaruiSesi({ status: isi.status })
         }
 
+        // Muat ulang lewat browser mengirim kabar keluar yang pasti sampai,
+        // tetapi tulisan kunci di perangkat bisa hilang selagi halamannya
+        // dibongkar. HP menyusul dari server, tanpa menaikkan hitungan keluar.
+        // Server yang menulis false tidak membuka kunci, karena bisa saja kabar
+        // keluarnya belum sampai.
+        if (isi.terkunci === true && ! terkunci()) {
+            keadaan.sesi.terkunci = true
+            await perbaruiSesi({ terkunci: true })
+
+            if (denyut !== null) {
+                jadwalkan()
+            }
+        }
+
         // Yang ditandai terkirim adalah versi yang benar benar dikirim, bukan
         // versi sekarang. Jawaban yang diganti selagi kiriman masih di jalan
         // sudah naik versinya dan harus menunggu giliran kirim berikutnya.

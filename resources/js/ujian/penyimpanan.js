@@ -200,6 +200,29 @@ async function buangGambarSoal() {
     }
 }
 
+// PRD 9.1: paket disimpan beserta gambarnya. Dulu gambar baru tersimpan saat
+// soalnya tampil, jadi siswa yang masih di soal 5 saat wifi mati melihat
+// gambar rusak di soal 15. Dipanggil dari layar ujian, jadi service worker
+// menyimpannya, dan yang sudah tersimpan tidak meminta ke server lagi. Satu
+// per satu, supaya ratusan HP yang mulai bersamaan tidak menyerbu server.
+// Gagal tidak menahan apapun, gambarnya diminta lagi saat soalnya tampil.
+// 20 November 2026.
+export async function simpanGambarSoal(soal) {
+    const alamat = new Set(soal.flatMap((satu) => [
+        satu.gambar,
+        satu.stimulus?.gambar,
+        ...(satu.pilihan ?? []).map((pilihan) => pilihan.gambar),
+    ]).filter(Boolean))
+
+    for (const satu of alamat) {
+        try {
+            await fetch(satu, { credentials: 'same-origin' })
+        } catch {
+            // Jaringan putus. Gambar berikutnya tetap dicoba.
+        }
+    }
+}
+
 // Sama dengan PesertaUjianAktif::KELONGGARAN_DETIK di server.
 const KELONGGARAN_MS = 60 * 1000
 
