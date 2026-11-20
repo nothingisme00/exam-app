@@ -15,6 +15,28 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-20',
+        'guru' => [
+            [
+                'ikon' => 'pantau',
+                'judul' => 'Papan pantau lebih ringkas',
+                'isi' => 'Mapel, ruang, jam, dan token kini ada di satu kartu di atas, lengkap dengan langkah 1 sampai 3. Siswa bernomor dan bisa dicari namanya.',
+            ],
+            [
+                'ikon' => 'centang',
+                'judul' => 'Daftar hadir lebih cepat',
+                'isi' => 'Tekan Belum dicentang untuk melihat siswa yang belum ada. Jumlah hadir dan tombol Buka sesi sekarang di bawah layar.',
+            ],
+        ],
+        'operator' => [
+            [
+                'ikon' => 'pantau',
+                'judul' => 'Papan pantau lebih ringkas',
+                'isi' => 'Mapel, ruang, jam, dan token kini ada di satu kartu di atas, lengkap dengan langkah 1 sampai 3. Siswa bernomor dan bisa dicari namanya.',
+            ],
+        ],
+    ],
+    [
         'id' => '2026-11-19-3',
         'guru' => [
             [

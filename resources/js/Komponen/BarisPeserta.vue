@@ -23,6 +23,8 @@ const props = defineProps({
     orang: { type: Object, required: true },
     alasan: { type: Array, required: true },
     ruang: { type: Boolean, default: false },
+    // Nomor urut dari daftar hadir, hanya di papan pantau satu ruang.
+    nomor: { type: Number, default: null },
 })
 
 const emit = defineEmits(['berubah'])
@@ -273,14 +275,17 @@ async function bukaKembali() {
         <component
             :is="seluruhnyaTombol ? 'button' : 'div'"
             :type="seluruhnyaTombol ? 'button' : undefined"
-            class="grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2.5 px-4 py-3.5 text-left @min-[52rem]:grid-cols-[minmax(0,1fr)_9rem_11rem_18rem] @min-[52rem]:items-center @min-[52rem]:gap-x-4"
+            class="grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-4 py-2.5 text-left @min-[52rem]:grid-cols-[minmax(0,1fr)_9rem_11rem_18rem] @min-[52rem]:items-center @min-[52rem]:gap-x-4"
             :class="{ 'transition-colors hover:bg-slate-900/3': seluruhnyaTombol }"
             @click="seluruhnyaTombol && bukaLembar()"
         >
-            <span class="block min-w-0">
-                <span class="block truncate text-base font-semibold @min-[52rem]:whitespace-normal">{{ orang.nama }}</span>
-                <span class="mt-0.5 block text-sm text-slate-600">{{ orang.identitas }}</span>
-                <span v-if="ruang" class="block text-sm text-slate-600">{{ orang.ruangan }}</span>
+            <span class="flex min-w-0 gap-2.5">
+                <span v-if="nomor" class="shrink-0 pt-0.5 text-sm text-slate-600 tabular-nums">{{ nomor }}</span>
+                <span class="block min-w-0">
+                    <span class="block truncate text-base font-semibold @min-[52rem]:whitespace-normal">{{ orang.nama }}</span>
+                    <span class="block text-sm text-slate-600">{{ orang.identitas }}</span>
+                    <span v-if="ruang" class="block text-sm text-slate-600">{{ orang.ruangan }}</span>
+                </span>
             </span>
 
             <span class="flex flex-col items-end gap-1 @min-[52rem]:items-start">

@@ -21,3 +21,17 @@ export function kelompokkanHadir(peserta) {
             peserta: isi.sort((a, b) => urut(a.kelas, b.kelas) || urut(a.nama, b.nama)),
         }))
 }
+
+// Nomor urut papan pantau, sama dengan urutan daftar hadir dan lembar
+// cetaknya (mapel, kelas, nama). Dihitung dari urutan itu, bukan urutan
+// tampil, karena server menaikkan siswa yang terputus ke atas dan nomornya
+// tidak boleh melompat tiap penyegaran.
+export function nomorUrut(peserta) {
+    return new Map(kelompokkanHadir(peserta).flatMap((satu) => satu.peserta).map((orang, i) => [orang.id, i + 1]))
+}
+
+export function cocokCari(orang, cari) {
+    const kata = cari.trim().toLowerCase()
+
+    return kata === '' || orang.nama.toLowerCase().includes(kata) || (orang.identitas ?? '').toLowerCase().startsWith(kata)
+}

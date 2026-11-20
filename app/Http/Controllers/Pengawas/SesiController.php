@@ -161,17 +161,25 @@ class SesiController extends Controller
 
         abort_unless(WewenangPengawas::bolehMemantau($orang, $sesi), 403);
 
+        // Kartu sesi di atas papan pantau menyebut ujiannya dengan nama
+        // lengkap, misalnya Ujian Tengah Semester, dari paket siswa pertama.
+        $jenis = $sesi->peserta()
+            ->join('paket_ujian', 'paket_ujian.id', '=', 'peserta_ujian.paket_id')
+            ->value('paket_ujian.jenis_ujian');
+
+        $ujian = $jenis
+            ? (TampilanSekolah::namaLengkap($orang->sekolah)[$jenis] ?? TampilanSekolah::sebutan($orang->sekolah)[$jenis] ?? $jenis)
+            : null;
+
         return Inertia::render('Pengawas/PapanPantau', [
             'sesi' => [
                 'id' => $sesi->id,
                 'nama' => $sesi->nama,
+                'ujian' => $ujian,
                 'ruangan' => $sesi->ruangan,
                 'status' => $sesi->status,
                 'token' => $sesi->token,
                 'mulai' => $sesi->jadwal_mulai->translatedFormat('j F Y, H:i'),
-                // Kartu token cukup menyebut jamnya. Tanggal lengkap patah di
-                // tengah frasa di kolom kiri yang sempit.
-                'jam_mulai' => $sesi->jadwal_mulai->format('H:i'),
                 'selesai' => $sesi->jadwal_selesai->translatedFormat('H:i'),
             ],
             // Tanpa status sesi, karena layar menyegarkan statusnya sendiri.

@@ -5,10 +5,9 @@ import AlarmWajib from '../../Komponen/AlarmWajib.vue'
 import BarisPeserta, { KEADAAN } from '../../Komponen/BarisPeserta.vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import KepalaDaftarPeserta from '../../Komponen/KepalaDaftarPeserta.vue'
-import Kosong from '../../Komponen/Kosong.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { bunyikan, hentikanBunyi, siapkanBunyi } from '../../bunyi.js'
-import { kelompokkanHadir } from '../../hadir.js'
+import { cocokCari, kelompokkanHadir, nomorUrut } from '../../hadir.js'
 import { catatanKeluar, JEDA_PANTAU_DETIK, keluarBaru, perluSegarPenuh } from '../../keluarHalaman.js'
 import { notifikasiDidukung, nyalakanNotifikasi } from '../../notifikasi.js'
 import { segarBerkala } from '../../segar.js'
@@ -59,9 +58,30 @@ const alamatCetak = computed(() => '/pengawas/sesi/' + props.sesi.id + '/daftar-
 // siswa yang terputus tanpa menyisir seluruh daftar. Ketuk lagi untuk
 // kembali ke semua.
 const saring = ref(null)
-const tampil = computed(() => (saring.value
-    ? peserta.value.filter((orang) => orang.keadaan === saring.value)
-    : peserta.value))
+const cariSiswa = ref('')
+const tampil = computed(() => peserta.value.filter((orang) => (! saring.value || orang.keadaan === saring.value)
+    && cocokCari(orang, cariSiswa.value)))
+
+// Nomor tetap sama dengan daftar hadir walaupun urutan tampil berubah.
+const nomor = computed(() => nomorUrut(peserta.value))
+
+// Kartu sesi di atas, keputusan pemilik produk 20 November 2026: mapel dari
+// paket siswanya, lalu tiga langkah kerja pengawas. Ruang yang sudah ditutup
+// berarti ketiganya selesai.
+const namaMapel = computed(() => {
+    const mapel = kelompokHadir.value.map((satu) => satu.mapel)
+
+    return mapel.length > 1 ? mapel.slice(0, -1).join(', ') + ' dan ' + mapel.at(-1) : (mapel[0] ?? '')
+})
+
+const LANGKAH = ['Daftar hadir', 'Ujian berjalan', 'Tutup sesi']
+const langkahKe = computed(() => {
+    if (perluDaftarHadir.value) {
+        return 1
+    }
+
+    return status.value === 'berjalan' ? 2 : 4
+})
 
 function kelasSaring(nama) {
     if (saring.value === nama) {
@@ -217,6 +237,20 @@ function alihSemua() {
 // dan Centang semua sendiri. Kelas di kartu hanya kalau kelasnya lebih dari
 // satu, supaya ruang satu kelas tetap seperti dulu.
 const kelompokHadir = computed(() => kelompokkanHadir(peserta.value))
+
+// Cari nama dan saring Belum dicentang, supaya ruang 40 siswa tidak perlu
+// digulir habis untuk menemukan yang belum ada.
+const cariHadir = ref('')
+const hanyaBelum = ref(false)
+const belum = computed(() => peserta.value.length - jumlahHadir.value)
+const kelompokTampil = computed(() => kelompokHadir.value
+    .map((satu) => ({
+        ...satu,
+        tampil: satu.peserta.filter((orang) => cocokCari(orang, cariHadir.value)
+            && (! hanyaBelum.value || ! hadir.value.includes(orang.id))),
+    }))
+    .filter((satu) => satu.tampil.length > 0))
+
 const sebutKelas = computed(() => new Set(peserta.value.map((orang) => orang.kelas)).size > 1)
 
 const hadirDi = (kelompok) => kelompok.peserta.filter((orang) => hadir.value.includes(orang.id)).length
@@ -309,8 +343,13 @@ onUnmounted(() => {
 <template>
     <!-- Pengawas dari link tanpa celah aksi. Ia tidak punya menu, jadi di HP
          celah itu tetap di bilah atas yang menempel dan dulu membuatnya
-         setinggi 140 piksel. Cetak daftar hadir pindah ke kartu token. -->
-    <Utama :judul="sesi.nama" :keterangan="sesi.ruangan + ' · ' + jadwal" lebar="max-w-7xl">
+         setinggi 140 piksel. Cetak daftar hadir ada di judul Daftar hadir dan
+         di bagian Akhiri ujian. -->
+    <!-- Judul cukup nama ruang, karena nama sesi yang panjang terpotong di HP
+         tepat di nama ruangnya. Mapel, ujian, dan jam ada di kartu sesi. Bilah
+         Buka sesi disembunyikan selama papan ketik terbuka, supaya tidak
+         menutupi kotak cari. -->
+    <Utama :judul="sesi.ruangan" :keterangan="jadwal" lebar="max-w-7xl" :kaki-saat-mengetik="false">
         <template v-if="! dariLink" #aksi>
             <Link href="/pengawas" class="tombol tombol-sekunder tombol-kecil">Kembali</Link>
         </template>
@@ -331,7 +370,62 @@ onUnmounted(() => {
             {{ catatanGagal }}
         </p>
 
-        <section v-if="perluDaftarHadir" class="mx-auto max-w-2xl" aria-labelledby="judul-hadir">
+        <!-- Kartu sesi selalu paling atas: ujian, mapel, ruang, jam, token
+             kalau sudah terbit, lalu tiga langkah kerja pengawas. Menggantikan
+             bagian Token terpisah, pilihan pemilik produk 20 November 2026. -->
+        <section class="kartu" :class="{ 'mx-auto max-w-2xl': perluDaftarHadir }" aria-label="Sesi ujian">
+            <div class="gap-6 sm:flex sm:items-start sm:justify-between">
+                <div class="min-w-0">
+                    <p v-if="sesi.ujian" class="text-sm text-slate-600">{{ sesi.ujian }}</p>
+                    <p class="text-xl font-bold text-merek-800">{{ namaMapel || sesi.ruangan }}</p>
+                    <p class="mt-1 text-sm text-slate-600">{{ sesi.ruangan }} · {{ jadwal }}</p>
+                </div>
+
+                <!-- Huruf Inter dengan angka sama lebar, bukan mono. Mono
+                     terlalu lebar dan angka terakhirnya terpotong di HP. -->
+                <div
+                    v-if="token"
+                    class="mt-4 flex flex-wrap items-end justify-between gap-x-3 gap-y-2 rounded-xl bg-merek-50 px-4 py-3 sm:mt-0 sm:shrink-0"
+                >
+                    <div>
+                        <p class="text-sm font-semibold text-merek-800">Token</p>
+                        <p class="text-4xl leading-tight font-bold tracking-[0.08em] tabular-nums">{{ token }}</p>
+                    </div>
+                    <button type="button" class="tombol tombol-sekunder tombol-kecil px-3.5" @click="layarToken.showModal()">
+                        <Ikon nama="perbesar" kelas="h-5 w-5" />
+                        Perbesar
+                    </button>
+                </div>
+
+                <div
+                    v-else-if="status === 'ditutup'"
+                    class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-100 px-4 py-3 sm:mt-0 sm:shrink-0"
+                >
+                    <p class="text-base font-semibold">Sesi sudah ditutup</p>
+                    <button v-if="bisaBukaLagi" type="button" class="tombol tombol-utama tombol-kecil" @click="bukaLagi">Buka lagi</button>
+                </div>
+            </div>
+
+            <ol class="mt-4 grid grid-cols-3 gap-2 border-t border-slate-200 pt-3 sm:max-w-md" aria-label="Langkah">
+                <li v-for="(kata, i) in LANGKAH" :key="kata" class="flex flex-col items-start gap-1.5" :aria-current="langkahKe === i + 1 ? 'step' : undefined">
+                    <span
+                        class="flex size-7 items-center justify-center rounded-full text-sm font-bold"
+                        :class="langkahKe > i + 1
+                            ? 'bg-emerald-600 text-white'
+                            : langkahKe === i + 1 ? 'bg-merek-700 text-white' : 'border-2 border-slate-300 text-slate-600'"
+                    >
+                        <Ikon v-if="langkahKe > i + 1" nama="centang" kelas="h-4 w-4" />
+                        <template v-else>{{ i + 1 }}</template>
+                    </span>
+                    <span class="text-sm leading-tight" :class="langkahKe === i + 1 ? 'font-semibold text-merek-800' : 'text-slate-600'">
+                        {{ kata }}
+                        <span v-if="langkahKe > i + 1" class="sr-only">, selesai</span>
+                    </span>
+                </li>
+            </ol>
+        </section>
+
+        <section v-if="perluDaftarHadir" class="mx-auto mt-6 max-w-2xl" aria-labelledby="judul-hadir">
             <div class="flex min-h-11 items-center justify-between gap-3">
                 <h2 id="judul-hadir" class="judul-kelompok">Daftar hadir</h2>
                 <!-- Tautan biasa, karena tujuannya halaman cetak di luar Inertia. -->
@@ -341,61 +435,77 @@ onUnmounted(() => {
                 </a>
             </div>
 
-            <!-- Ruang dan jam tidak diulang di sini, sudah di bilah atas. -->
-            <div class="kartu mt-3">
-                <p class="text-base">
-                    <span class="text-2xl font-bold text-merek-800 tabular-nums">{{ jumlahHadir }}</span>
-                    <span class="text-slate-600"> dari {{ peserta.length }} hadir</span>
-                </p>
-                <div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
-                    <div class="h-full rounded-full bg-merek-700 transition-[width]" :style="{ width: persenHadir + '%' }" />
-                </div>
-                <p class="mt-3 text-sm text-slate-600">Centang siswa yang ada di ruangan. Token terbit sesudah ini.</p>
+            <input
+                v-model="cariHadir"
+                type="search"
+                class="isian mt-3"
+                placeholder="Cari nama"
+                aria-label="Cari nama"
+            >
+
+            <!-- Lebar tombol mengikuti tulisannya, bukan dibagi dua sama rata,
+                 supaya Belum dicentang tetap sebaris sampai HP 320 piksel. -->
+            <div class="mt-2 flex gap-2" role="group" aria-label="Saring daftar hadir">
+                <button
+                    v-for="[kunci, kata, jumlah] in [[false, 'Semua', peserta.length], [true, 'Belum dicentang', belum]]"
+                    :key="kata"
+                    type="button"
+                    class="tombol tombol-kecil flex-auto justify-between gap-3 px-3 whitespace-nowrap"
+                    :class="hanyaBelum === kunci ? 'tombol-utama' : 'tombol-sekunder'"
+                    :aria-pressed="hanyaBelum === kunci"
+                    @click="hanyaBelum = kunci"
+                >
+                    {{ kata }}
+                    <span class="font-bold tabular-nums">{{ jumlah }}</span>
+                </button>
             </div>
 
             <p v-if="memuat" class="mt-4 text-base text-slate-600">Memuat daftar siswa.</p>
 
             <!-- Di ruang gabungan tiap mapel punya Centang semua sendiri, jadi
-                 baris seisi ruang disembunyikan supaya tombolnya tidak dobel. -->
-            <div v-else-if="peserta.length > 0 && kelompokHadir.length === 1" class="mt-4 flex min-h-11 items-center justify-between gap-3">
-                <p class="text-base font-semibold">
-                    Siswa <span class="font-medium text-slate-600 tabular-nums">{{ peserta.length }}</span>
-                </p>
+                 baris seisi ruang disembunyikan supaya tombolnya tidak dobel.
+                 Selama mencari Centang semua disembunyikan, supaya tidak ikut
+                 mencentang siswa yang tidak terlihat. -->
+            <div v-else-if="peserta.length > 0 && kelompokHadir.length === 1 && ! cariHadir.trim()" class="mt-3 flex min-h-11 items-center justify-end">
                 <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="alihSemua">
                     {{ semuaHadir ? 'Hapus semua centang' : 'Centang semua' }}
                 </button>
             </div>
 
             <template v-if="! memuat">
-                <div v-for="kelompok in kelompokHadir" :key="kelompok.mapel" class="mt-2">
+                <p v-if="peserta.length > 0 && kelompokTampil.length === 0" class="mt-4 text-base text-slate-600">
+                    {{ cariHadir.trim() ? 'Tidak ada siswa yang cocok.' : 'Semua siswa sudah dicentang.' }}
+                </p>
+
+                <div v-for="kelompok in kelompokTampil" :key="kelompok.mapel" class="mt-2">
                     <div v-if="kelompokHadir.length > 1" class="mt-6 flex min-h-11 items-center justify-between gap-3">
                         <h3 class="min-w-0 text-base font-semibold">
                             {{ kelompok.mapel }}
                             <span class="font-medium whitespace-nowrap text-slate-600 tabular-nums">{{ hadirDi(kelompok) }} dari {{ kelompok.peserta.length }}</span>
                         </h3>
-                        <button type="button" class="tombol tombol-sekunder tombol-kecil shrink-0" @click="alihKelompok(kelompok)">
+                        <button v-if="! cariHadir.trim()" type="button" class="tombol tombol-sekunder tombol-kecil shrink-0" @click="alihKelompok(kelompok)">
                             {{ hadirDi(kelompok) === kelompok.peserta.length ? 'Hapus centang' : 'Centang semua' }}
                         </button>
                     </div>
 
-                    <!-- Tiap siswa satu kartu terpisah, sama dengan daftar sesudah dibuka. -->
-                    <ul class="mt-2 space-y-2">
-                        <li v-for="orang in kelompok.peserta" :key="orang.id">
+                    <!-- Tiap siswa satu kartu terpisah, sama dengan daftar sesudah
+                         dibuka. Bernomor dan tanpa username, karena username tidak
+                         dipakai saat mencentang. Kelas hanya di ruang gabungan. -->
+                    <ul class="mt-2 space-y-1.5">
+                        <li v-for="orang in kelompok.tampil" :key="orang.id">
                             <label
-                                class="flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border-2 px-4 py-2"
+                                class="flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl border-2 py-1.5 pr-4 pl-2.5"
                                 :class="hadir.includes(orang.id) ? 'border-merek-200 bg-merek-50' : 'border-slate-200/80 bg-white'"
                             >
+                                <span class="w-6 shrink-0 text-right text-sm text-slate-600 tabular-nums">{{ nomor.get(orang.id) }}</span>
                                 <input
                                     type="checkbox"
                                     class="h-6 w-6 shrink-0 accent-merek-700"
                                     :checked="hadir.includes(orang.id)"
                                     @change="alih(orang.id)"
                                 >
-                                <span class="min-w-0 grow">
-                                    <span class="block truncate text-base font-medium">{{ orang.nama }}</span>
-                                    <span v-if="sebutKelas" class="block truncate text-sm text-slate-600">{{ orang.kelas }}</span>
-                                </span>
-                                <span class="shrink-0 text-sm text-slate-600">{{ orang.identitas }}</span>
+                                <span class="min-w-0 grow truncate text-base font-medium">{{ orang.nama }}</span>
+                                <span v-if="sebutKelas" class="shrink-0 text-sm text-slate-600">{{ orang.kelas }}</span>
                             </label>
                         </li>
                     </ul>
@@ -403,37 +513,12 @@ onUnmounted(() => {
             </template>
         </section>
 
-        <!-- Empat bagian berjudul, pilihan pemilik produk 9 Oktober 2026:
-             Token, Keadaan siswa, Daftar siswa, Akhiri ujian. Urutan DOM sama
-             dengan urutan di HP. Mulai 1280 piksel dua bagian pertama
-             menempel di kolom kiri, dan Tutup sesi tetap di bawah daftar,
-             jauh dari tombol penyaring. -->
-        <div v-else class="space-y-8 xl:grid xl:grid-cols-[18rem_minmax(0,1fr)] xl:items-start xl:gap-6 xl:space-y-0">
+        <!-- Sesudah kartu sesi tiga bagian berjudul: Keadaan siswa, Daftar
+             siswa, Akhiri ujian. Urutan DOM sama dengan urutan di HP. Mulai
+             1280 piksel Keadaan siswa menempel di kolom kiri, dan Tutup sesi
+             tetap di bawah daftar, jauh dari tombol penyaring. -->
+        <div v-else class="mt-8 space-y-8 xl:grid xl:grid-cols-[18rem_minmax(0,1fr)] xl:items-start xl:gap-6 xl:space-y-0">
             <div class="space-y-8 xl:sticky xl:top-24">
-                <section v-if="token" aria-labelledby="judul-token">
-                    <div class="flex min-h-11 items-center justify-between gap-3">
-                        <h2 id="judul-token" class="judul-kelompok">Token</h2>
-                        <button type="button" class="tombol tombol-sekunder tombol-kecil px-3.5" @click="layarToken.showModal()">
-                            <Ikon nama="perbesar" kelas="h-5 w-5" />
-                            Perbesar
-                        </button>
-                    </div>
-
-                    <div class="kartu mt-3">
-                        <!-- Huruf Inter dengan angka sama lebar, bukan mono. Mono
-                             selebar 330 piksel dan angka terakhirnya terpotong di HP. -->
-                        <p class="text-5xl font-bold tracking-[0.08em] tabular-nums">{{ token }}</p>
-                        <p class="mt-2 text-sm text-slate-600">{{ sesi.ruangan }}</p>
-                        <p class="text-sm text-slate-600">{{ sesi.jam_mulai }} sampai {{ sesi.selesai }}</p>
-                    </div>
-                </section>
-
-                <Kosong v-else judul="Sesi sudah ditutup" ikon="sesi">
-                    <template v-if="bisaBukaLagi" #aksi>
-                        <button type="button" class="tombol tombol-utama tombol-kecil" @click="bukaLagi">Buka lagi</button>
-                    </template>
-                </Kosong>
-
                 <section aria-labelledby="judul-keadaan">
                     <div class="flex min-h-11 items-center">
                         <h2 id="judul-keadaan" class="judul-kelompok">Keadaan siswa</h2>
@@ -472,6 +557,14 @@ onUnmounted(() => {
                         <button v-if="saring" type="button" class="tombol tombol-sekunder tombol-kecil" @click="saring = null">Tampilkan semua</button>
                     </div>
 
+                    <input
+                        v-model="cariSiswa"
+                        type="search"
+                        class="isian mt-3"
+                        placeholder="Cari nama atau username"
+                        aria-label="Cari nama atau username"
+                    >
+
                     <div
                         v-if="namaDitandai"
                         class="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3"
@@ -487,7 +580,9 @@ onUnmounted(() => {
                     <p v-if="memuat" class="mt-3 text-base text-slate-600">Memuat daftar siswa.</p>
 
                     <p v-else-if="tampil.length === 0" class="mt-3 text-base text-slate-600">
-                        {{ saring ? 'Tidak ada siswa ' + KEADAAN[saring].kata.toLowerCase() + '.' : 'Tidak ada siswa.' }}
+                        {{ cariSiswa.trim()
+                            ? 'Tidak ada siswa yang cocok.'
+                            : saring ? 'Tidak ada siswa ' + KEADAAN[saring].kata.toLowerCase() + '.' : 'Tidak ada siswa.' }}
                     </p>
 
                     <ul v-else class="mt-3 space-y-2 @container">
@@ -496,6 +591,7 @@ onUnmounted(() => {
                             v-for="orang in tampil"
                             :key="orang.id"
                             :orang="orang"
+                            :nomor="nomor.get(orang.id)"
                             :alasan="alasanBukaKembali"
                             @berubah="segarkan"
                         />
@@ -544,17 +640,31 @@ onUnmounted(() => {
             </div>
         </dialog>
 
-        <!-- Sejajar dengan daftar hadir yang max-w-2xl di tengah, bukan selebar
-             halaman, kalau tidak tombolnya terlempar jauh ke kiri di laptop. -->
+        <!-- Hitungan hadir, batangnya, dan Buka sesi jadi satu bilah, pilihan
+             pemilik produk 20 November 2026. Sejajar dengan daftar hadir yang
+             max-w-2xl di tengah, kalau tidak tombolnya terlempar jauh ke kiri
+             di laptop. -->
         <template v-if="perluDaftarHadir" #kaki>
-            <div class="mx-auto max-w-2xl">
+            <div class="mx-auto max-w-2xl gap-6 sm:flex sm:items-center">
+                <div class="sm:grow">
+                    <div class="flex items-baseline justify-between gap-3">
+                        <p class="text-base text-slate-600">
+                            <span class="text-2xl font-bold text-merek-800 tabular-nums">{{ jumlahHadir }}</span>
+                            dari {{ peserta.length }} hadir
+                        </p>
+                        <p v-if="belum > 0" class="text-sm text-slate-600 tabular-nums">{{ belum }} belum</p>
+                    </div>
+                    <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
+                        <div class="h-full rounded-full bg-merek-700 transition-[width]" :style="{ width: persenHadir + '%' }" />
+                    </div>
+                </div>
                 <button
                     type="button"
-                    class="tombol tombol-utama w-full sm:w-auto"
+                    class="tombol tombol-utama mt-3 w-full sm:mt-0 sm:w-auto sm:shrink-0"
                     :disabled="memuat || sedangMembuka || jumlahHadir === 0"
                     @click="bukaSesi"
                 >
-                    Buka sesi · {{ jumlahHadir }} dari {{ peserta.length }} hadir
+                    Buka sesi
                 </button>
             </div>
         </template>

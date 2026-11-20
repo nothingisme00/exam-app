@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { kelompokkanHadir } from '../../resources/js/hadir.js'
+import { cocokCari, kelompokkanHadir, nomorUrut } from '../../resources/js/hadir.js'
 
 const siswa = (nama, kelas, mapel) => ({ id: nama, nama, kelas, mapel })
 
@@ -32,5 +32,27 @@ describe('daftar hadir per mapel', () => {
         ])
 
         expect(hasil.map((satu) => [satu.mapel, satu.peserta.length])).toEqual([['Agama Islam', 2], ['Agama Kristen', 1]])
+    })
+})
+
+describe('nomor urut dan cari', () => {
+    it('nomor mengikuti mapel, kelas, lalu nama, bukan urutan kiriman', () => {
+        const nomor = nomorUrut([
+            siswa('Siti', 'X DKV 1', 'Matematika'),
+            siswa('Citra', 'XI TKJ 2', 'Bahasa Inggris'),
+            siswa('Andi', 'X DKV 1', 'Matematika'),
+        ])
+
+        expect([...nomor]).toEqual([['Citra', 1], ['Andi', 2], ['Siti', 3]])
+    })
+
+    it('cari membaca nama di mana saja dan awal username', () => {
+        const orang = { nama: 'Siti Rahma', identitas: 'hkrt48297' }
+
+        expect(cocokCari(orang, '')).toBe(true)
+        expect(cocokCari(orang, ' rahma ')).toBe(true)
+        expect(cocokCari(orang, 'HKRT')).toBe(true)
+        expect(cocokCari(orang, '48297')).toBe(false)
+        expect(cocokCari(orang, 'budi')).toBe(false)
     })
 })

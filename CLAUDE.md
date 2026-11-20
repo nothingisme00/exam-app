@@ -2480,7 +2480,9 @@ satu kartu supaya terbaca satu kelompok, 2×2 di HP, sejajar mulai `md`, satu
 kolom mulai `xl`), **Daftar siswa** beserta jumlahnya, lalu **Akhiri ujian**
 berisi Cetak daftar hadir dan Tutup sesi. Mulai 1280 piksel dua bagian
 pertama menempel di kolom kiri, dan dua bagian terakhir di kolom kanan, jadi
-Tutup sesi selalu di bawah daftar, jauh dari tombol penyaring.
+Tutup sesi selalu di bawah daftar, jauh dari tombol penyaring. **Sejak 20
+November 2026 bagian Token dilebur ke kartu sesi di paling atas,** lihat
+bagian rancang ulang papan pantau di akhir berkas.
 
 **Baris Terputus dan Tidak hadir langsung bertombol, baris lain lewat lembar
 Bantu.** Dulu tiap siswa yang mengerjakan membawa tiga tombol, jadi ruang 30
@@ -2547,8 +2549,8 @@ Hal yang gampang rusak di `Pages/Pengawas/PapanPantau.vue`:
 
 1. **Token memakai Inter `tabular-nums`, bukan `font-mono`.** Mono
    `text-6xl` selebar 330 piksel, dan angka terakhirnya terpotong di HP.
-2. **Urutan DOM sama dengan urutan di HP:** kolom kiri berisi Token dan
-   Keadaan siswa, kolom kanan berisi Daftar siswa dan Akhiri ujian. Di bawah
+2. **Urutan DOM sama dengan urutan di HP:** kartu sesi di atas, lalu kolom
+   kiri berisi Keadaan siswa, kolom kanan berisi Daftar siswa dan Akhiri ujian. Di bawah
    `xl` keduanya menumpuk. Trik `contents` dan `order` yang dulu menaruh
    Tutup sesi di bawah sudah tidak dipakai.
 3. **Kembali lewat celah `aksi` hanya untuk yang bukan pengawas,** karena
@@ -5625,10 +5627,10 @@ Hal yang gampang rusak di `Pages/Pengawas/PapanPantau.vue`:
    "3 siswa belum dicentang dan tidak bisa masuk. Buka sesi?" lewat `tanya`
    kalau sebagian. `mintaIzinNotifikasi` dipanggil sebelum `tanya`, selagi
    ketukannya masih dianggap browser.
-3. **Kartunya hanya hitungan "12 dari 30 hadir", batang kemajuan, dan satu
-   baris perintah.** Ruang dan jam tidak diulang karena sudah di bilah atas.
-   Cetak duduk di baris judul Daftar hadir. Dua kotak angka hadir dan tidak
-   hadir sudah dibuang.
+3. **Hitungan "12 dari 30 hadir" dan batangnya ada di bilah bawah bersama
+   Buka sesi** sejak 20 November 2026, bukan kartu di atas daftar. Cetak
+   duduk di baris judul Daftar hadir. Dua kotak angka hadir dan tidak hadir
+   sudah dibuang.
 4. **Siswa yang dicentang berlatar `merek-50` bingkai `merek-200`,** yang belum
    putih. Lencana Tidak hadir dibuang, karena yang belum dicentang belum tentu
    tidak datang. Tetap satu kartu per siswa sesuai aturan 9 Oktober 2026.
@@ -7053,3 +7055,51 @@ yang gampang rusak:
 
 Dijalankan `--lihat-saja` di database laptop dan beta, keduanya bersih. Belum
 dijalankan di server. Tesnya di `tests/Feature/Guru/SoalKembarTest.php`.
+
+## Perubahan 20 November 2026: rancang ulang papan pantau
+
+Pemilik produk menilai papan pantau di HP kurang rapi: judul bilah atas
+terpotong tepat di nama ruangnya ("Ujian Tengah Semester · Ru..."), kartu
+hitungan mengulang angka di tombol Buka sesi, dan kartu siswa setinggi 60
+piksel sehingga satu layar hanya muat 10 siswa. Dipilih dari lima
+rekomendasi dan dari pratinjau Design artifact, untuk seluruh papan pantau,
+sebelum dan sesudah sesi dibuka. PRD 11.4 sudah diperbarui. Tidak ada
+migrasi, alamat API tetap tujuh.
+
+1. **Judul bilah atas hanya `sesi.ruangan`.** Ujian, mapel, ruang, dan jam
+   pindah ke **kartu sesi** di paling atas. Ujiannya nama lengkap dari prop
+   `sesi.ujian` (`TampilanSekolah::namaLengkap`, jenis dari paket peserta
+   pertama di `Pengawas\SesiController::lihat`), mapelnya `namaMapel` dari
+   kelompok daftar hadir. Prop `sesi.jam_mulai` sudah dibuang.
+2. **Token dan Perbesar di dalam kartu sesi,** menggantikan bagian Token. Ruang
+   yang ditutup menulis Sesi sudah ditutup beserta Buka lagi di tempat yang
+   sama, menggantikan `Kosong`.
+3. **Tiga langkah di kartu sesi:** Daftar hadir, Ujian berjalan, Tutup sesi,
+   lewat `LANGKAH` dan `langkahKe`. Yang lewat bercentang hijau, yang sedang
+   dikerjakan `merek-700`. Ruang ditutup berarti ketiganya selesai.
+4. **Daftar hadir punya kotak cari nama dan dua tombol Semua dan Belum
+   dicentang,** lewat `kelompokTampil`. Bukan `SaringKeadaan.vue`, karena
+   tombol Semua di sana menjumlahkan tombol lain. Centang semua, seisi ruang
+   maupun per mapel, disembunyikan selama mencari supaya tidak ikut
+   mencentang siswa yang tidak terlihat.
+5. **Kartu siswa daftar hadir `min-h-12`, bernomor, tanpa username.** Kelas
+   tetap hanya di ruang gabungan (`sebutKelas`).
+6. **Hitungan hadir, batang, dan Buka sesi di celah `kaki`,** dengan
+   `kakiSaatMengetik` false supaya bilahnya tidak menutupi kotak cari saat
+   papan ketik HP terbuka. Tulisan tombolnya cukup Buka sesi.
+7. **Sesudah dibuka, kotak cari nama atau username** di bawah judul Daftar
+   siswa, dipakai bersama saringan keadaan di `tampil`.
+8. **Nomor urut satu sumber `nomorUrut` di `resources/js/hadir.js`,** dari
+   urutan `kelompokkanHadir` yang diratakan (mapel, kelas, nama), bukan urutan
+   tampil, karena server menaikkan siswa yang terputus ke atas. Di ruang satu
+   mapel nomornya sama dengan lembar cetak. Di ruang gabungan lembar cetak
+   mulai dari 1 per mapel sedangkan layar bernomor terus, dan itu diterima.
+   Cari lewat `cocokCari` di berkas yang sama. Tesnya di `tests/js/hadir.test.js`.
+9. **`BarisPeserta.vue` menerima prop `nomor`** dan kartunya dirapatkan
+   (`py-2.5`, `gap-y-2`). Hanya papan pantau satu ruang yang mengirim nomor,
+   jadi Cari peserta dan Semua siswa hari ini cukup ikut lebih rapat.
+   Username tetap tampil di sana, karena siswa yang lupa username bertanya ke
+   pengawas.
+
+Tesnya `test_papan_pantau_hanya_terbuka_untuk_pengawasnya` di `BukaSesiTest`
+dan `tests/js/hadir.test.js`.
