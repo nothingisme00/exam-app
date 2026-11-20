@@ -221,9 +221,11 @@ class SimulasiTest extends TestCase
 
     public function test_kartu_siswa_latihan_bisa_dicetak(): void
     {
-        $this->buat(2);
+        $latihan = $this->buat(2);
 
-        $this->get('/operator/simulasi/kartu')->assertOk()->assertSee('Siswa Latihan 02');
+        // QR kartu latihan membuka alamat masuk sekolah latihan, bukan sekolah asli.
+        $this->get('/operator/simulasi/kartu')->assertOk()->assertSee('Siswa Latihan 02')
+            ->assertSee('data-alamat-masuk="'.url($latihan->kode).'"', false);
     }
 
     public function test_mengarsipkan_sekolah_asli_mematikan_sekolah_latihannya(): void

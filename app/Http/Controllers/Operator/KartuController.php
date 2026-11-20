@@ -40,8 +40,14 @@ class KartuController extends Controller
         $tampilan = TampilanSekolah::isi($sekolah);
         $sebutan = TampilanSekolah::sebutan($sekolah);
         $ujian = self::ujian($kelas, $request->query('ujian'));
+        // QR di tiap kartu, sama untuk semua siswa, keputusan pemilik produk
+        // 20 November 2026. url() mengikuti alamat yang dibuka operator, jadi
+        // kartu yang dicetak lewat localhost tidak bisa dibuka HP siswa.
+        $alamatMasuk = TampilanSekolah::alamatMasuk($sekolah);
 
         return view('kartu', [
+            'alamatMasuk' => $alamatMasuk,
+            'alamatLokal' => in_array(parse_url($alamatMasuk, PHP_URL_HOST), ['localhost', '127.0.0.1'], true),
             'sekolah' => $sekolah->nama,
             'logo' => TampilanSekolah::alamatBerkas($tampilan['logo']),
             'logoKedua' => TampilanSekolah::alamatBerkas($tampilan['logo_kedua']),

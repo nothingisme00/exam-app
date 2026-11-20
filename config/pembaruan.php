@@ -21,6 +21,21 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-20-4',
+        'versi' => '1.6',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'kartu',
+                'judul' => 'QR di kartu ujian',
+                'isi' => [
+                    'Siswa memindai QR untuk membuka layar masuk',
+                    'Username dan kata sandi tetap diketik siswa',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-11-20-3',
         'versi' => '1.5',
         'guru' => [

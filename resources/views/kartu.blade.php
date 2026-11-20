@@ -83,7 +83,13 @@
         .kop .sekolah { font-size: 10.5px; line-height: 1.15; font-weight: 700; text-transform: uppercase; }
         .kop .tahun { font-size: 10px; }
 
-        .data { width: 100%; margin: .8mm 0; border-collapse: collapse; font-size: 12.5px; line-height: 1.1; }
+        /* QR alamat masuk di kanan tabel data, supaya tinggi kartu tidak
+           bertambah. Yang berkurang lebar kolom isian. */
+        .isi { display: flex; align-items: center; gap: 2mm; margin: .8mm 0; }
+        .qr { flex: none; width: 18mm; height: 18mm; }
+        .qr svg { display: block; width: 100%; height: 100%; }
+
+        .data { flex: 1; min-width: 0; border-collapse: collapse; font-size: 12.5px; line-height: 1.1; }
         .data td { padding: 0; vertical-align: baseline; }
         .data .label { width: 20mm; white-space: nowrap; }
         .data .titik { width: 3mm; }
@@ -137,12 +143,17 @@
            tetap delapan kartu per lembar. */
         @page { size: A4 portrait; margin: 6mm; }
     </style>
+    @vite('resources/js/kartu.js')
 </head>
-<body>
+<body data-alamat-masuk="{{ $alamatMasuk }}">
     <div class="atas">
         <h1>Kartu {{ $sebutanUjian }} {{ $kelas->nama }}</h1>
         <p>{{ $siswa->count() }} kartu. Gunting per kotak, lalu bagikan ke siswa.</p>
         <p>Token ruangan tidak tercetak di kartu. Pengawas menuliskannya di papan tulis saat sesi dimulai.</p>
+        <p>QR di kartu membuka {{ $alamatMasuk }}</p>
+        @if ($alamatLokal)
+            <p class="ingat">Alamat ini hanya terbuka di komputer ini. Buka halaman cetak lewat alamat yang dipakai siswa.</p>
+        @endif
         @unless ($kepala)
             <p class="ingat">Nama kepala sekolah belum diisi di Pengaturan, jadi tempat namanya dikosongkan.</p>
         @endunless
@@ -172,15 +183,18 @@
                     @endif
                 </div>
 
-                <table class="data">
-                    <tr><td class="label">Nama</td><td class="titik">:</td><td class="nama">{{ $satu['nama'] }}</td></tr>
-                    <tr><td class="label">Kelas</td><td class="titik">:</td><td>{{ $kelas->nama }}</td></tr>
-                    @if ($satu['nomor_induk'])
-                        <tr><td class="label">NISN</td><td class="titik">:</td><td>{{ $satu['nomor_induk'] }}</td></tr>
-                    @endif
-                    <tr><td class="label">Username</td><td class="titik">:</td><td class="rahasia">{{ $satu['identitas'] }}</td></tr>
-                    <tr><td class="label">Kata sandi</td><td class="titik">:</td><td class="rahasia">{{ $satu['kata_sandi'] ?? 'belum ada' }}</td></tr>
-                </table>
+                <div class="isi">
+                    <table class="data">
+                        <tr><td class="label">Nama</td><td class="titik">:</td><td class="nama">{{ $satu['nama'] }}</td></tr>
+                        <tr><td class="label">Kelas</td><td class="titik">:</td><td>{{ $kelas->nama }}</td></tr>
+                        @if ($satu['nomor_induk'])
+                            <tr><td class="label">NISN</td><td class="titik">:</td><td>{{ $satu['nomor_induk'] }}</td></tr>
+                        @endif
+                        <tr><td class="label">Username</td><td class="titik">:</td><td class="rahasia">{{ $satu['identitas'] }}</td></tr>
+                        <tr><td class="label">Kata sandi</td><td class="titik">:</td><td class="rahasia">{{ $satu['kata_sandi'] ?? 'belum ada' }}</td></tr>
+                    </table>
+                    <div class="qr" role="img" aria-label="QR alamat masuk"></div>
+                </div>
 
                 <div class="kaki">
                     <p class="catatan">{{ $catatan }}</p>

@@ -157,7 +157,7 @@ Sengaja tidak dipakai: Redis, Laravel Octane, arsitektur microservice, antrian p
 
 ### 7.1 Akun dan cara masuk
 
-**Siswa** masuk memakai kartu ujian tercetak berisi username dan kata sandi unik hasil acak sistem. Token ruangan tidak dicetak di kartu. Token dipegang pengawas dan ditulis di papan tulis saat sesi dimulai.
+**Siswa** masuk memakai kartu ujian tercetak berisi username dan kata sandi unik hasil acak sistem. Token ruangan tidak dicetak di kartu. Token dipegang pengawas dan ditulis di papan tulis saat sesi dimulai. Sejak 20 November 2026 kartu juga memuat QR yang membuka layar masuk sekolah. QR-nya sama untuk semua kartu dan tidak berisi username maupun kata sandi.
 
 Pemisahan ini disengaja. Kalau token ikut tercetak, siswa bisa memotret kartunya dan mengirim ke orang lain untuk dikerjakan dari rumah.
 

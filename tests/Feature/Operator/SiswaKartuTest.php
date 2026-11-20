@@ -164,9 +164,10 @@ class SiswaKartuTest extends TestCase
             ->assertSee('Bawa kartu ini setiap hari ujian.');
     }
 
-    // Kartu berkop sejak 13 Oktober 2026 atas permintaan pemilik produk, dan
-    // alamat masuk sengaja tidak dicetak lagi.
-    public function test_kartu_ujian_berkop_tanpa_alamat_masuk(): void
+    // Kartu berkop sejak 13 Oktober 2026. Alamat masuk tidak ditulis sebagai
+    // teks, tetapi sejak 20 November 2026 ikut sebagai QR yang sama untuk
+    // semua kartu, tanpa username dan kata sandi.
+    public function test_kartu_ujian_membawa_qr_alamat_masuk(): void
     {
         [$admin, $kelas] = $this->dataAwal();
         $admin->sekolah->update(['kode' => 'uji']);
@@ -180,7 +181,19 @@ class SiswaKartuTest extends TestCase
             ->assertSee('Kartu peserta')
             ->assertSee('Tahun Pelajaran 2026/2027')
             ->assertDontSee('Masuk lewat')
-            ->assertDontSee('/uji');
+            ->assertSee('data-alamat-masuk="'.url('uji').'"', false)
+            ->assertSee('class="qr"', false);
+    }
+
+    // Kartu yang dicetak dari laptop lewat localhost berisi QR yang tidak
+    // bisa dibuka HP siswa, jadi operator diingatkan di bilah atas.
+    public function test_kartu_dari_localhost_memperingatkan_operator(): void
+    {
+        [$admin, $kelas] = $this->dataAwal();
+
+        $this->actingAs($admin)->get("/operator/kartu/{$kelas->id}")
+            ->assertOk()
+            ->assertSee('Alamat ini hanya terbuka di komputer ini.');
     }
 
     // Bingkai ganda dengan tanda tangan kepala sekolah sejak 18 November

@@ -3821,9 +3821,10 @@ Hal yang gampang rusak:
    12,5 piksel, karena di 13 piksel ia terlipat tiga baris dan kartunya 70
    mm. Kalau menambah baris atau membesarkan huruf lagi, takar ulang. Lebih
    besar dari ini berarti enam kartu per lembar, dan itu perlu ditanyakan.
-3. **Alamat masuk tidak dicetak lagi.** `TampilanSekolah::alamatMasuk` tetap
-   ada karena dipakai tabel akun guru. Di pemasangan banyak sekolah, siswa
-   yang membuka `/masuk` tanpa kode sekolah tetap ditanya sekolahnya.
+3. **Alamat masuk tidak dicetak sebagai tulisan.** Sejak 20 November 2026
+   ikut sebagai QR, lihat bagian QR di kartu ujian di akhir berkas. Di
+   pemasangan banyak sekolah, siswa yang membuka `/masuk` tanpa kode sekolah
+   tetap ditanya sekolahnya.
 4. Di layar di bawah 600 piksel kartunya satu kolom. Kertas tetap dua kolom.
 
 Tesnya `test_kartu_ujian_berkop_tanpa_alamat_masuk` di
@@ -7217,3 +7218,39 @@ Hal yang gampang rusak:
    di `Guru/PaketUjian.vue`. Tidak ada yang ditolak karenanya.
 
 Tesnya di `tests/Feature/Guru/KirimTerlambatTest.php`.
+
+## Perubahan 20 November 2026: QR di kartu ujian
+
+Atas permintaan pemilik produk, tiap kartu ujian memuat QR yang membuka layar
+masuk sekolah. Dipilih dari pertanyaan: QR hanya berisi alamat masuk, sama
+untuk semua kartu (username terisi sendiri tidak dipilih), dan QR di kanan
+tabel data siswa supaya tetap delapan kartu per lembar (di kaki dan enam kartu
+per lembar tidak dipilih). Kata sandi tidak pernah ikut di QR. PRD 7.1 sudah
+diperbarui. Tidak ada migrasi.
+
+Hal yang gampang rusak:
+
+1. **Alamatnya `TampilanSekolah::alamatMasuk`,** dikirim `KartuController::tampilkan`
+   sebagai `data-alamat-masuk` di `<body>`. Kartu simulasi ikut membuka
+   `/latihan-{id}`. `url()` mengikuti alamat yang dibuka operator, jadi kartu
+   yang dicetak lewat localhost berisi QR yang tidak bisa dibuka HP siswa.
+   Bilah atas yang tidak tercetak menulis alamatnya dan memperingatkan lewat
+   `alamatLokal`.
+2. **QR digambar di browser lewat `resources/js/kartu.js`** dengan
+   `qrcode-generator`, sama dengan QR kode dari HP superadmin, karena Composer
+   tidak ada di laptop. Satu QR dibuat sekali lalu ditempel ke semua `.qr`.
+   Berkasnya masuk `input` di `vite.config.js` dan dimuat `@vite` di
+   `kartu.blade.php`, tanpa CSS aplikasi.
+3. **QR 18 mm di `.isi`, flex bersama tabel `.data`.** Tabel lima baris sudah
+   setinggi QR, jadi tinggi kartu tidak bertambah. Yang berkurang lebar kolom
+   isian, dari sekitar 68 jadi 48 mm. Ditakar lewat PDF Chrome tanpa layar:
+   jumlah halaman 16 kartu sama persis dengan dan tanpa QR, termasuk nama
+   siswa dua baris dan kartu tanpa NISN.
+4. **Kombinasi terberat sudah tiga halaman sebelum QR ada:** nama siswa,
+   nama sekolah, dan nama kepala sekolah bergelar sama sama dua baris, NISN,
+   dua logo, tanda tangan, dan pesan 150 huruf. Angka 68,3 mm di komentar
+   `@page` tidak bisa diulang dengan data itu. Belum diubah, perlu keputusan
+   pemilik produk kalau sekolahnya memang begitu.
+
+Belum dipindai dengan kamera HP sungguhan. Tesnya di `SiswaKartuTest` dan
+`SimulasiTest`.
