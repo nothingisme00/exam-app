@@ -21,6 +21,21 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-20-2',
+        'versi' => '1.4',
+        'guru' => [
+            [
+                'ikon' => 'centang',
+                'judul' => 'Tombol Kirim lebih jelas',
+                'isi' => [
+                    'Alasan Kirim belum bisa ditekan tertulis di bawah',
+                    'Kabar kalau jaringan putus saat mengirim paket',
+                ],
+            ],
+        ],
+        'operator' => [],
+    ],
+    [
         'id' => '2026-11-20',
         'versi' => '1.3',
         'guru' => [

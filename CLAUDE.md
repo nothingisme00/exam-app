@@ -7152,3 +7152,32 @@ jadi hitung mundur di HP yang jaringannya mati bisa lebih longgar dari server.
 
 Belum dilihat lewat browser maupun HP sungguhan. Tesnya di `KunciKeluarTest`,
 `tests/js/mesin.test.js`, dan `tests/js/gambarSoal.test.js`.
+
+## Perubahan 20 November 2026: tombol Kirim paket guru
+
+Ada guru yang menekan Kirim tetapi paketnya tidak sampai ke operator. Dua
+penyebab ditemukan dari kode dan dibetulkan. Server tidak berubah, tidak ada
+migrasi.
+
+1. **Aturan tombol Kirim di `resources/js/soal/kirimPaket.js`, kembar dengan
+   `BobotOtomatis::periksa`.** Dulu layar tidak meniru dua aturan server: soal
+   kurang dari dikerjakan siswa, dan esai, soal cerita, serta soal yang tidak
+   diacak (`PengundiSoal::selaluIkut`) lebih banyak dari dikerjakan siswa.
+   Tombolnya hidup lalu ditolak dengan kartu kuning yang tidak menyebut apa
+   yang harus dilakukan. Yang paling mungkin kena guru yang menahan semua soal
+   lewat Pilih soal yang tidak diacak supaya urutannya tetap, atau ujian yang
+   hampir semua soalnya soal cerita. Kalimat layarnya menyuruh mengurangi soal
+   yang tidak diacak atau mengeluarkan soal dari cerita, karena guru tidak
+   bisa mengubah jumlah dikerjakan. Kalau aturan di salah satu tempat diubah,
+   ubah yang lain. Diuji `tests/js/kirimPaket.test.js` dan
+   `test_soal_tidak_diacak_melebihi_yang_dikerjakan_tidak_bisa_diajukan`.
+2. **Kirim yang putus di jalan memberi kabar** "Belum terkirim, jaringan
+   terputus. Tekan Kirim lagi." lewat `onNetworkError` di `kirim` pada
+   `Guru/PerakitanPaket.vue`, pola `TulisSoal.vue`. Dulu Inertia diam saja
+   dan guru mengira paketnya sudah sampai. Tombolnya mati selama mengirim.
+
+Paket yang sudah terkirim juga bisa kembali ke draf sendiri lewat Terapkan
+ketentuan atau `ujian:hapus-soal-kembar`. Itu disengaja dan sudah bertanda
+pita merah beserta catatannya.
+
+Belum dilihat lewat browser maupun HP sungguhan.

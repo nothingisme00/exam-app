@@ -13,6 +13,7 @@ import UbahKelasTujuan from '../../Komponen/UbahKelasTujuan.vue'
 import UnduhSoal from '../../Komponen/UnduhSoal.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { sebutUjian } from '../../sebutan.js'
+import { alasanBelumKirim as alasanKirim } from '../../soal/kirimPaket.js'
 import { datar } from '../../soal/rumus.js'
 import { tanya } from '../../tanya.js'
 
@@ -123,7 +124,6 @@ function bukaSalin() {
 
 // Target dari operator, boleh kosong. Tanpa target cukup berisi satu soal.
 const target = computed(() => props.paket.jumlah_soal_ditulis ?? 1)
-const dikerjakan = computed(() => props.paket.jumlah_soal_dikerjakan ?? susunan.value.length)
 
 // Hitungan per jenis, misalnya "8 PG · 1 esai". Jenis yang nol tidak disebut.
 const perJenis = computed(() => Object.entries(SEBUTAN_JENIS)
@@ -175,36 +175,14 @@ function kunciBaca(satu) {
     }
 }
 
-// Alasan tombol Kirim masih mati, atau null kalau sudah boleh. Aturannya sama
-// dengan Guru\PaketUjianController::ajukan dan App\Support\BobotOtomatis,
-// yang tetap jadi penjaga terakhir. Soal yang setengah ditulis ikut menahan,
-// karena hilang begitu paketnya terkirim.
-const alasanBelumKirim = computed(() => {
-    const jumlah = susunan.value.length
+// Alasan tombol Kirim masih mati, atau null kalau sudah boleh. Aturannya
+// kembar dengan BobotOtomatis::periksa, lihat soal/kirimPaket.js.
+const alasanBelumKirim = computed(() => alasanKirim(susunan.value, props.paket, tulis.value?.adaIsian))
 
-    if (jumlah === 0) {
-        return 'Belum ada soal'
-    }
-
-    if (jumlah < target.value) {
-        return 'Baru ' + jumlah + ' dari ' + target.value + ' soal'
-    }
-
-    const esai = susunan.value.filter((satu) => satu.jenis === 'esai')
-    const skorEsai = esai.reduce((total, satu) => total + Number(satu.bobot), 0)
-
-    // Tiap esai bernilai 10 dan guru tidak bisa mengubahnya, jadi yang
-    // dikurangi jumlah esainya, bukan skornya.
-    if (dikerjakan.value > esai.length && skorEsai >= 100) {
-        return 'Esai terlalu banyak, kurangi supaya soal lain bernilai'
-    }
-
-    if (tulis.value?.adaIsian) {
-        return 'Simpan dulu soal yang sedang ditulis'
-    }
-
-    return null
-})
+// Kiriman yang putus di jalan tidak memberi kabar apa pun dari Inertia, jadi
+// guru mengira paketnya sudah sampai ke operator.
+const mengirim = ref(false)
+const gagalKirim = ref(false)
 
 // Urutan dan soal yang tidak diacak tersimpan sendiri begitu diubah. Bobot tidak lagi diatur
 // guru, operator yang menghitungnya saat mengunci paket.
@@ -257,7 +235,16 @@ async function kirim() {
     }
 
     if (await tanya('Kirim ' + susunan.value.length + ' soal ke operator? Isinya dikunci selama diperiksa.', { tombol: 'Kirim' })) {
-        router.post(alamat + '/ajukan')
+        gagalKirim.value = false
+        mengirim.value = true
+        router.post(alamat + '/ajukan', {}, {
+            onNetworkError: () => {
+                gagalKirim.value = true
+
+                return false
+            },
+            onFinish: () => (mengirim.value = false),
+        })
     }
 }
 </script>
@@ -289,12 +276,13 @@ async function kirim() {
                     </p>
                     <!-- Tanpa ini guru tidak tahu kenapa Kirim mati. -->
                     <p v-if="alasanBelumKirim" class="text-sm text-slate-600">{{ alasanBelumKirim }}</p>
+                    <p v-else-if="gagalKirim" role="status" class="text-sm text-amber-800">Belum terkirim, jaringan terputus. Tekan Kirim lagi.</p>
                 </div>
 
                 <button
                     type="button"
                     class="tombol tombol-utama shrink-0"
-                    :disabled="alasanBelumKirim !== null"
+                    :disabled="alasanBelumKirim !== null || mengirim"
                     @click="kirim"
                 >
                     {{ ulangan ? 'Jadwalkan' : 'Kirim' }}

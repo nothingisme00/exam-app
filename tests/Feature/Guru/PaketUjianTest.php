@@ -247,6 +247,27 @@ class PaketUjianTest extends TestCase
         $this->assertSame(['Soal satu', 'Soal tiga'], $sisa->pluck('teks')->all());
     }
 
+    // Layar menahan tombol Kirim lewat soal/kirimPaket.js dengan aturan yang
+    // sama. Guru yang menahan semua soal supaya urutannya tetap pernah lolos
+    // dari layar lalu ditolak di sini tanpa tahu harus berbuat apa.
+    public function test_soal_tidak_diacak_melebihi_yang_dikerjakan_tidak_bisa_diajukan(): void
+    {
+        $paket = $this->buatPaketDraf(['jumlah_soal_ditulis' => 3, 'jumlah_soal_dikerjakan' => 2]);
+
+        foreach (['Soal satu', 'Soal dua', 'Soal tiga'] as $teks) {
+            $this->tulisSoal($paket, ['teks' => $teks]);
+        }
+
+        foreach ($paket->soal()->pluck('soal.id') as $id) {
+            $paket->soal()->updateExistingPivot($id, ['tetap' => true]);
+        }
+
+        $this->actingAs($this->guru)->post('/guru/paket/'.$paket->id.'/ajukan')
+            ->assertSessionHas('pesan');
+
+        $this->assertSame('draf', $paket->fresh()->status);
+    }
+
     public function test_paket_kosong_tidak_bisa_diajukan(): void
     {
         $paket = $this->buatPaketDraf();
