@@ -101,8 +101,9 @@
         .data .nama { font-size: 14.5px; font-weight: 700; }
         .data .rahasia { font-family: ui-monospace, monospace; font-size: 15px; font-weight: 700; letter-spacing: .04em; }
 
-        /* Kolom tanda tangan selebar sisa kartu, supaya tanggal muat sebaris. */
-        .ttd { flex: 1; min-width: 0; text-align: center; font-size: 9.5px; line-height: 1.2; }
+        /* Blok tanda tangan selebar isinya dan menempel ke kanan bawah, seperti
+           tanda tangan surat. Batas 55 mm cukup untuk tanggal sebaris. */
+        .ttd { flex: none; max-width: 55mm; margin-left: auto; text-align: center; font-size: 9.5px; line-height: 1.2; }
         /* Tanda tangan digital duduk di tengah ruang dan menumpang sedikit ke
            nama di bawahnya seperti tanda tangan basah, tanpa menambah tinggi
            kartu. Latarnya sudah transparan dari TandaTangan::bersihkan. */
