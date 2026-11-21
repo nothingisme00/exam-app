@@ -553,8 +553,10 @@ di `Operator\SesiUjianController`. Hal yang gampang rusak:
    tercentang,** supaya kelas yang dibagi dua ruang tidak tergandakan.
    Daftarnya dibaca dari `peserta_ujian` dan dikirim sebagai
    `sudah_dijadwalkan`.
-5. **Tombol Jadwalkan duduk di celah `kaki`,** di luar `<form>`, jadi
-   formulirnya diberi id dan tombolnya memakai atribut `form`.
+5. **Tombol Jadwalkan di luar `<form>`,** di kartu Ringkasan celah `samping`
+   mulai 1280 piksel dan di celah `kaki` di bawahnya, jadi formulirnya diberi
+   id dan tombolnya memakai atribut `form`. Lihat bagian rancang ulang
+   Jadwalkan ujian di akhir berkas.
 6. **Membuat sesi kosong tetap ada** di halaman Jadwal ujian sebagai tombol
    kecil Jadwal susulan, untuk ujian susulan dan ruang campuran. Jangan
    dihapus.
@@ -7523,14 +7525,14 @@ produk bingung harus menulis apa. Ia meminta dropdown berisi centang, memilih
 bentuk ruang berisi kelas (dropdown biasa per kelas tidak dipilih), dan
 menjawab ruang kadang bukan ruang kelas, misalnya Lab Komputer.
 
-Langkah 2 berisi jam, Tambah sesi, lalu **Ruang ujian · 7 ruang**: satu
-kotak per ruang, mulanya satu ruang per kelas bernama kelasnya. Tiap kotak
-berisi nama ruang dan jumlah siswa, tombol kecil Ganti nama, lalu dropdown
-`<details>` berisi centang semua kelas yang ikut. Mencentang kelas di satu
-ruang memindahkannya ke sana, melepasnya mengembalikan kelas itu ke ruangnya
-sendiri. Kelas lain menulis "di XI TLM" di bawah namanya. Pembagian sesi per
-kelas di blok sendiri di bawah daftar ruang, hanya kalau sesinya lebih dari
-satu. Hal yang gampang rusak:
+**Sore hari yang sama bentuk ini dibatalkan pemilik produk:** ruang dipilih
+lewat dropdown di baris tiap kelas pada tabel Pembagian kelas, lihat bagian
+rancang ulang Jadwalkan ujian di bawah. Kotak ruang berisi centang kelas
+beserta butir 7 di bawah sudah tidak ada. Butir lainnya tetap berlaku.
+
+Langkah 2 dulu berisi jam, Tambah sesi, lalu **Ruang ujian · 7 ruang**: satu
+kotak per ruang dengan dropdown `<details>` berisi centang kelas. Hal yang
+gampang rusak:
 
 1. **Kiriman `simpanJadwal` berupa daftar `sesi`, tiap butir satu ruang pada
    satu jam** (`ruangan`, `jadwal_mulai`, `siswa_id`). `ruangan` di akar
@@ -7555,9 +7557,9 @@ satu. Hal yang gampang rusak:
    `jadwal.js`. Nama kosong kembali ke nama kelas pemiliknya, jadi tidak ada
    ruang tanpa nama. Ruang tetap ada walaupun kelas pemiliknya sendiri
    dipindah keluar, karena ruang kelas itu tetap tempat duduk tamunya.
-7. **Pemilik ruang tidak bisa dilepas dari ruangnya sendiri,** centangnya
-   mati, karena tidak ada tempat kembali lain. Memindahnya lewat centang di
-   ruang lain.
+7. ~~Pemilik ruang tidak bisa dilepas dari ruangnya sendiri.~~ Tidak berlaku
+   sejak dropdown per kelas, karena tiap kelas selalu bisa memilih ruangnya
+   sendiri lagi.
 8. **Susunan ruang diingat `diingat` di memori komponen** dan dipakai lagi
    di `pilihPaket` untuk mapel berikutnya. Kelas yang pemilik ruangnya tidak
    ikut paket berikutnya kembali ke ruangnya sendiri. Ini bergantung pada
@@ -7574,3 +7576,73 @@ ruang XII DKV 1, ganti nama jadi Lab Komputer, Jadwalkan, lalu susunannya
 teringat untuk mapel berikutnya. Data ujinya sudah dihapus dan paket 20
 kembali draf. Tesnya di `SesiUjianTest`, `UlanganHarianOperatorTest`, dan
 `tests/js/jadwal.test.js`.
+
+## Perubahan 21 November 2026: rancang ulang Jadwalkan ujian
+
+Sore hari yang sama pemilik produk minta halaman Jadwalkan ujian mengikuti
+gambar contoh `Rekomendasi 2 Lapang Berudara@2x.png`, boleh disesuaikan asal
+lebih rapi dan tidak menyulitkan. Ditanya dua hal dan memilih: **ruang dipilih
+lewat dropdown di baris tiap kelas** pada tabel Pembagian kelas (membatalkan
+kotak ruang berisi centang pagi itu), dan **tombol Jadwalkan di kartu Ringkasan
+kolom kanan mulai 1280 piksel**, di bilah bawah di bawahnya. Menu daftar ruang
+di Pengaturan seperti di gambar ditawarkan sebagai fitur baru dan tidak
+dipilih. PRD 7.4 sudah diperbarui. Server, kiriman, dan fungsi di
+`resources/js/jadwal.js` tidak berubah, tidak ada migrasi.
+
+Isinya di `Pages/Operator/JadwalkanUjian.vue`, tiga kartu bernomor yang
+bulatannya jadi centang `merek-700` begitu langkahnya lengkap (bukan hijau):
+
+1. **Ujian.** Daftar paket berlencana durasi, jumlah kelas, dan jumlah siswa,
+   dengan kotak cari kalau paketnya lebih dari 6. Sesudah memilih daftarnya
+   dilipat jadi satu kartu, dan tombol Ganti membukanya lagi.
+2. **Waktu dan ruang.** Kartu sesi berjajar dengan garis atas warna sesi,
+   Tambah sesi, lalu tabel Pembagian kelas (Kelas, Ruang, Siswa, Sesi) dan
+   tombol Ganti nama ruang yang membuka `KartuPopup` berisi satu isian per
+   ruang yang dipakai.
+3. **Peserta.** Kotak cari nama, Centang semua, Kosongkan, lalu daftar
+   dilipat per kelas dengan kotak centang kelas di kepalanya.
+
+Deretan pil langkah dan breadcrumb di gambar tidak dibuat, karena bulatan
+nomor sudah menyampaikan hal yang sama dan judul tetap di bilah atas.
+
+Hal yang gampang rusak:
+
+1. **Hanya satu dari celah `samping` dan `kaki` yang digambar,** lewat
+   `layarXl` di `resources/js/layar.js` (1280 piksel, sama dengan `xl:`).
+   Kalau keduanya ada, tombol Jadwalkan muncul dua kali. Kolom kanan ikut
+   turun saat digulir lewat prop `sampingMenempel` di `Utama.vue`
+   (`xl:sticky xl:top-24`), yang hanya dipakai halaman ini.
+2. **Pilihan dropdown Ruang adalah ruang milik tiap kelas paket** (`pilihanRuang`),
+   termasuk kelas yang siswanya dilepas, dan nilainya `rumah[kelas.id]`.
+   Model `rumah` dan `namaRuang` sama dengan pagi itu, jadi butir 6 dan 8
+   bagian ruang per kelas tetap berlaku.
+3. **Kelas grid tabel ditulis utuh di `kolomBaris`,** dengan dan tanpa kolom
+   Sesi, supaya Tailwind menemukannya. Di bawah 768 piksel nama dan jumlah
+   siswa di baris pertama, lalu Ruang dan Sesi masing masing selebar baris
+   dengan label di kiri. Berdampingan, keduanya terlalu sempit di HP 360 dan
+   tulisannya terlipat. Kolom laptop `12rem_3rem_12rem` ditakar supaya
+   "Lab Komputer" dan "Sesi 2 · 09:30" muat sebaris di 1366 dengan bilah
+   samping terbuka.
+4. **Kotak centang kelas tidak di dalam `<summary>`,** karena mengetuknya ikut
+   membuka dan menutup daftar. Pembukanya tombol `aria-expanded` di sisa
+   baris. Centangnya penuh kalau semua siswa yang bisa dipilih tercentang,
+   setengah (`indeterminate`) kalau sebagian, dan `centangKelas` menulis ulang
+   keadaannya sesudah diubah, karena kelas yang semua siswanya sudah
+   dijadwalkan tidak berubah apa apa saat dicentang.
+5. **Selama mencari siswa, Centang semua dan Kosongkan disembunyikan,** sama
+   dengan papan pantau dan bank soal, dan kelas yang ada siswanya cocok
+   terbuka semua. Cari lewat `cocokCari` dari `resources/js/hadir.js`.
+6. **Baris data di bawah judul kartu terlipat per potongan** lewat
+   `flex flex-wrap`. Dengan span `whitespace-nowrap` yang spasinya di dalam
+   span, halaman HP sempat bisa digeser 46 piksel ke samping.
+7. Warna sesi tetap, bukan warna sekolah, karena kelima palet sekolah biru dan
+   ungu: `merek-700`, `orange-500`, `cyan-600`, `slate-500`, selalu bersama
+   tulisan Sesi N.
+
+Diperiksa lewat browse di 360, 1366, dan 1920 piksel di porta 8020 sebagai
+operator SMK Contoh, dengan paket 20 yang dikunci sementara dan dua kelas
+tujuan tambahan: daftar paket dilipat, dua sesi, XII DKV 2 pindah ke ruang
+XII DKV 1 yang diganti namanya jadi Lab Komputer, centang setengah, Ringkasan
+ikut turun saat digulir, lalu Jadwalkan menyimpan empat jadwal yang benar dan
+formulir kembali dengan jam 11.30. Data ujinya sudah dihapus dan paket 20
+kembali draf. Tesnya tetap `SesiUjianTest` dan `tests/js/jadwal.test.js`.

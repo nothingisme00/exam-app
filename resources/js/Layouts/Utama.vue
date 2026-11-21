@@ -36,6 +36,9 @@ const props = defineProps({
     // False di halaman tulis soal, supaya bilah Kirim tidak memakan layar HP
     // selama papan ketik terbuka, pilihan pemilik produk 19 November 2026.
     kakiSaatMengetik: { type: Boolean, default: true },
+    // Kolom kanan ikut turun saat digulir mulai 1280 piksel. Dipakai Jadwalkan
+    // ujian, yang tombol Jadwalkan-nya duduk di kartu Ringkasan di sana.
+    sampingMenempel: { type: Boolean, default: false },
 })
 
 const slot = useSlots()
@@ -650,7 +653,10 @@ function tekanUrungkan() {
                         <slot />
                     </div>
 
-                    <aside class="mt-8 shrink-0 space-y-6 xl:mt-0 xl:w-72 2xl:w-80">
+                    <aside
+                        class="mt-8 shrink-0 space-y-6 xl:mt-0 xl:w-72 2xl:w-80"
+                        :class="{ 'xl:sticky xl:top-24': sampingMenempel }"
+                    >
                         <slot name="samping" />
                     </aside>
                 </div>

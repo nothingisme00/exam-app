@@ -26,6 +26,17 @@ mediaLg.addEventListener('change', (peristiwa) => {
     layarLg.value = peristiwa.matches
 })
 
+// Batas 1280 piksel, sama dengan xl:, tempat kolom kanan celah samping mulai
+// duduk di samping isi. Dipakai Jadwalkan ujian, yang tombolnya di kartu
+// Ringkasan kolom kanan mulai lebar ini dan di bilah bawah di bawahnya.
+const mediaXl = window.matchMedia('(min-width: 80rem)')
+
+export const layarXl = ref(mediaXl.matches)
+
+mediaXl.addEventListener('change', (peristiwa) => {
+    layarXl.value = peristiwa.matches
+})
+
 // Papan ketik HP sedang terbuka, dipakai nav bawah guru supaya sembunyi
 // selama mengetik. Di Chrome lama papan ketik mengecilkan jendela, lalu nav
 // dan bilah kaki ikut naik di atasnya sampai kotak soal tinggal sejengkal.
