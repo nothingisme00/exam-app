@@ -68,6 +68,8 @@ NOTIFIKASI_KUNCI_RAHASIA=
 TELEGRAM_TOKEN=
 TELEGRAM_CHAT_ID=
 TELEGRAM_RAHASIA=
+# false untuk server tanpa rclone, misalnya Domainesia sebulan.
+PANTAU_CADANGAN=true
 
 # Pembayaran langganan sekolah lewat Tripay. Kosong berarti tombol Bayar mati
 # dan langganan dicatat tangan oleh superadmin. Alamat wajib ikut diganti saat

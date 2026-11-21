@@ -471,6 +471,9 @@ jam, lalu dikabari Pulih. Tiap pukul 06.00 ada ringkasan pagi.
 5. Sebagai pengguna ujian: `php artisan config:cache && php artisan ujian:pasang-telegram`.
 6. Kirim `status` ke bot. Balasannya berisi disk, RAM, database, dan
    seterusnya.
+7. Server tanpa rclone, misalnya Domainesia sebulan, menambah
+   `PANTAU_CADANGAN=false` di `.env` lalu `php artisan config:cache`. Tanpa itu
+   pemantau melapor cadangan gagal terus. Pastikan snapshot penyedia menyala.
 
 **Server yang dipasang sebelum 21 November 2026** belum punya baris pemantau
 di cron. Sekali saja, sebagai pengelola:

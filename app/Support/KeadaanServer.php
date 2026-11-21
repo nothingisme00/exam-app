@@ -144,7 +144,8 @@ class KeadaanServer
                 ? 'Penjadwal belum pernah jalan.'
                 : "Penjadwal berhenti sejak {$a['penjadwal_menit']} menit lalu. Ruang yang lewat waktunya tidak tertutup sendiri.";
         }
-        if ($a['cadangan_jam'] === null || $a['cadangan_jam'] > self::CADANGAN_JAM) {
+        if (config('services.telegram.pantau_cadangan')
+            && ($a['cadangan_jam'] === null || $a['cadangan_jam'] > self::CADANGAN_JAM)) {
             $masalah['cadangan'] = $a['cadangan_jam'] === null
                 ? 'Belum ada cadangan yang tercatat berhasil.'
                 : "Cadangan terakhir berhasil {$a['cadangan_jam']} jam lalu.";
@@ -164,7 +165,11 @@ class KeadaanServer
             'CPU: '.($a['beban'] === null ? 'tidak terbaca' : "beban {$a['beban']} untuk {$a['inti']} inti"),
             'Database: '.($a['database'] ? 'hidup' : 'MATI'),
             'Penjadwal: '.($a['penjadwal_menit'] === null ? 'belum pernah jalan' : "{$a['penjadwal_menit']} menit lalu"),
-            'Cadangan: '.($a['cadangan_jam'] === null ? 'belum tercatat' : "{$a['cadangan_jam']} jam lalu"),
+            'Cadangan: '.match (true) {
+                ! config('services.telegram.pantau_cadangan') => 'tidak diperiksa',
+                $a['cadangan_jam'] === null => 'belum tercatat',
+                default => "{$a['cadangan_jam']} jam lalu",
+            },
             "Galat 5 menit: {$a['galat']}",
             'Ruang berjalan: '.($a['ruang_berjalan'] ?? '?'),
         ];

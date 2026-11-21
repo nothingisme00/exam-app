@@ -122,6 +122,19 @@ class PemantauServerTest extends TestCase
         $this->assertStringContainsString('Penjadwal berhenti', $this->pesanTerkirim()[0]);
     }
 
+    public function test_cadangan_tidak_diperiksa_kalau_dimatikan(): void
+    {
+        @unlink(KeadaanServer::berkasCadangan());
+        config(['services.telegram.pantau_cadangan' => false]);
+
+        $this->artisan('ujian:pantau-server');
+        $this->assertSame([], $this->pesanTerkirim());
+
+        config(['services.telegram.pantau_cadangan' => true]);
+        $this->artisan('ujian:pantau-server');
+        $this->assertStringContainsString('Belum ada cadangan', $this->pesanTerkirim()[0]);
+    }
+
     public function test_masalah_saat_ujian_berjalan_ditandai(): void
     {
         $this->siapkanSesi();

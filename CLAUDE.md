@@ -7975,7 +7975,11 @@ gampang rusak:
    pernah dianggap masalah.
 8. **`cadangan.sh` menulis `cadangan-terakhir` di baris akhir,** yang hanya
    tercapai kalau semua langkah berhasil karena `set -e`.
-9. Tes memalsukan `mesin` dan `galat` lewat `partialMock`, dan menyentuh
+9. **`PANTAU_CADANGAN=false` mematikan cek cadangan** untuk server tanpa
+   rclone, yaitu Domainesia sebulan yang memakai snapshot penyedia (lihat
+   `deploy/PANDUAN-VPS.txt` langkah 9). Dipasang di server itu 21 November
+   2026, sesudah pemantau langsung melapor cadangan tidak pernah jalan.
+10. Tes memalsukan `mesin` dan `galat` lewat `partialMock`, dan menyentuh
    berkas penjadwal dengan `now()->timestamp`, karena `touch()` tanpa waktu
    memakai jam komputer, bukan jam yang dimajukan `travel`.
 

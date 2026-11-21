@@ -50,6 +50,9 @@ return [
         'token' => env('TELEGRAM_TOKEN'),
         'chat_id' => env('TELEGRAM_CHAT_ID'),
         'rahasia' => env('TELEGRAM_RAHASIA'),
+        // False untuk server tanpa rclone, misalnya Domainesia sebulan yang
+        // memakai snapshot penyedia. Tanpa itu pemantau melapor gagal terus.
+        'pantau_cadangan' => env('PANTAU_CADANGAN', true),
     ],
 
     'notifikasi' => [
