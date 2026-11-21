@@ -90,12 +90,21 @@ class DariRumahTest extends TestCase
     }
 
     // Laporan pengawas adalah centang yang dihapus. Operator melihatnya dari
-    // pita di layar Pengawasan, lalu daftar yang langsung tersaring.
+    // pita di layar Pengawasan, lalu daftar yang langsung tersaring. Pita
+    // baru menghitungnya 15 menit sesudah jam mulai, keputusan pemilik produk
+    // 22 November 2026, tetapi lencana dan tombolnya sudah ada sejak awal.
     public function test_operator_melihat_siswa_yang_tidak_dicentang_pengawas(): void
     {
         $this->actingAs($this->guru)
             ->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')
-            ->assertJsonPath('peserta.0.tidak_hadir', true);
+            ->assertJsonPath('peserta.0.tidak_hadir', true)
+            ->assertJsonPath('peserta.0.perlu_keputusan', false);
+
+        $this->actingAs($this->operator)->get('/pengawas')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('tidakHadir', 0)
+        );
+
+        $this->travelTo($this->sesi->jadwal_mulai->copy()->addMinutes(15));
 
         $this->actingAs($this->operator)->get('/pengawas')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman->where('tidakHadir', 1)
@@ -105,6 +114,7 @@ class DariRumahTest extends TestCase
             fn (AssertableInertia $halaman) => $halaman
                 ->where('hanyaTidakHadir', true)
                 ->where('peserta.0.tidak_hadir', true)
+                ->where('peserta.0.perlu_keputusan', true)
         );
 
         $this->izinkanDariRumah($this->operator)->assertOk();
@@ -118,6 +128,7 @@ class DariRumahTest extends TestCase
     // dihitung di pita.
     public function test_siswa_tidak_hadir_di_ruang_yang_ditutup_tidak_dihitung(): void
     {
+        $this->travelTo($this->sesi->jadwal_mulai->copy()->addMinutes(15));
         $this->sesi->forceFill(['status' => 'ditutup', 'token' => null])->save();
 
         $this->actingAs($this->operator)->get('/pengawas')->assertInertia(
@@ -130,6 +141,7 @@ class DariRumahTest extends TestCase
     // juga tidak menghitungnya lagi.
     public function test_sesudah_jam_selesai_ruang_tidak_bisa_diizinkan_dan_tidak_dihitung(): void
     {
+        $this->travelTo($this->sesi->jadwal_mulai->copy()->addMinutes(15));
         $this->sesi->forceFill(['jadwal_selesai' => now()->subMinute()])->save();
 
         $this->izinkanDariRumah($this->operator)->assertStatus(422);

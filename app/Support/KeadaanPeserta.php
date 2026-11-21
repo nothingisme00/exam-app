@@ -17,6 +17,8 @@ class KeadaanPeserta
 {
     private const DIAM_DIANGGAP_TERPUTUS_MENIT = 2;
 
+    public const JEDA_LAPOR_TIDAK_HADIR_MENIT = 15;
+
     // Yang bermasalah naik ke atas sendiri, supaya pengawas tidak perlu
     // menyisir daftar tiga puluh nama untuk menemukan satu yang nyangkut.
     public const URUTAN = ['terputus' => 0, 'belum_masuk' => 1, 'mengerjakan' => 2, 'selesai' => 3];
@@ -34,7 +36,7 @@ class KeadaanPeserta
                 'siswa.kelas:id,nama,tahun_ajaran_id',
                 'paket' => fn ($isi) => $isi->select('id', 'nama', 'mapel_id', 'durasi_menit')->withCount('soal'),
                 'paket.mapel:id,nama',
-                'sesi:id,tahun_ajaran_id,ruangan,status,jadwal_selesai',
+                'sesi:id,tahun_ajaran_id,ruangan,status,jadwal_mulai,jadwal_selesai',
                 'dikumpulkanOleh:id,nama',
             ])
             ->withCount('jawaban')
@@ -63,7 +65,16 @@ class KeadaanPeserta
                 // Sesudah jam selesai ruang, siswa yang belum mulai tidak bisa
                 // mulai lagi dan ikut jadwal susulan. Tandai hadir dan Izinkan
                 // dari rumah tidak ditawarkan untuknya. 21 November 2026.
-                'masih_bisa_mulai' => PesertaUjianAktif::masihBisaMulai($satu->sesi),
+                'masih_bisa_mulai' => $bisaMulai = PesertaUjianAktif::masihBisaMulai($satu->sesi),
+                // Pita kuning siswa tidak hadir di layar Pengawasan operator
+                // baru menghitungnya 15 menit sesudah jam mulai, keputusan
+                // pemilik produk 22 November 2026, supaya siswa yang hanya
+                // terlambat sebentar tidak ikut tersebut. Lencana Tidak hadir
+                // dan Izinkan dari rumah tetap langsung ada.
+                'perlu_keputusan' => self::tidakHadir($satu)
+                    && $satu->sesi->status !== 'ditutup'
+                    && $bisaMulai
+                    && now()->gte($satu->sesi->jadwal_mulai->copy()->addMinutes(self::JEDA_LAPOR_TIDAK_HADIR_MENIT)),
                 'sesi_dibuka' => $satu->sesi->status !== 'terjadwal',
                 'sesi_ditutup' => $satu->sesi->status === 'ditutup',
                 'terjawab' => $satu->jawaban_count,

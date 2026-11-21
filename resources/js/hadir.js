@@ -26,8 +26,13 @@ export function kelompokkanHadir(peserta) {
 // cetaknya (mapel, kelas, nama). Dihitung dari urutan itu, bukan urutan
 // tampil, karena server menaikkan siswa yang terputus ke atas dan nomornya
 // tidak boleh melompat tiap penyegaran.
+//
+// Mulai dari 1 lagi di tiap mapel, sama dengan lembar cetak per mapel, karena
+// sejak 22 November 2026 kertasnya dicetak operator lebih dulu dan pengawas
+// mencentang sambil melihat nomor di kertas. Dulu ruang gabungan bernomor
+// terus di layar.
 export function nomorUrut(peserta) {
-    return new Map(kelompokkanHadir(peserta).flatMap((satu) => satu.peserta).map((orang, i) => [orang.id, i + 1]))
+    return new Map(kelompokkanHadir(peserta).flatMap((satu) => satu.peserta.map((orang, i) => [orang.id, i + 1])))
 }
 
 export function cocokCari(orang, cari) {

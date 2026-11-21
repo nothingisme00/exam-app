@@ -23,11 +23,11 @@ const props = defineProps({
 const pilihan = ref(null)
 const kata = ref('')
 
-// Laporan pengawas: siswa yang tidak dicentang di ruang yang belum ditutup.
-// Operator memutuskan dari sini boleh tidaknya mengerjakan dari rumah.
-// Sesudah jam selesai ruang siswanya ikut jadwal susulan, sama dengan pita
-// di beranda Pengawasan.
-const perluKeputusan = (orang) => orang.tidak_hadir && ! orang.sesi_ditutup && orang.masih_bisa_mulai
+// Laporan pengawas: siswa yang tidak dicentang di ruang yang belum ditutup,
+// 15 menit sesudah jam mulai. Operator memutuskan dari sini boleh tidaknya
+// mengerjakan dari rumah. Aturannya satu tempat di KeadaanPeserta, sama
+// dengan pita di beranda Pengawasan.
+const perluKeputusan = (orang) => orang.perlu_keputusan
 const tidakHadirSaja = ref(props.hanyaTidakHadir)
 const jumlahTidakHadir = computed(() => props.peserta.filter(perluKeputusan).length)
 

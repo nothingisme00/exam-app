@@ -36,14 +36,26 @@ describe('daftar hadir per mapel', () => {
 })
 
 describe('nomor urut dan cari', () => {
-    it('nomor mengikuti mapel, kelas, lalu nama, bukan urutan kiriman', () => {
+    it('nomor mengikuti kelas lalu nama, bukan urutan kiriman', () => {
         const nomor = nomorUrut([
             siswa('Siti', 'X DKV 1', 'Matematika'),
-            siswa('Citra', 'XI TKJ 2', 'Bahasa Inggris'),
+            siswa('Budi', 'X DKV 2', 'Matematika'),
             siswa('Andi', 'X DKV 1', 'Matematika'),
         ])
 
-        expect([...nomor]).toEqual([['Citra', 1], ['Andi', 2], ['Siti', 3]])
+        expect([...nomor]).toEqual([['Andi', 1], ['Siti', 2], ['Budi', 3]])
+    })
+
+    // Sama dengan lembar cetak, yang mulai dari 1 di tiap mapel.
+    it('ruang gabungan mulai dari 1 lagi di tiap mapel', () => {
+        const nomor = nomorUrut([
+            siswa('Siti', 'X DKV 1', 'Matematika'),
+            siswa('Citra', 'XI TKJ 2', 'Bahasa Inggris'),
+            siswa('Dewi', 'XI TKJ 2', 'Bahasa Inggris'),
+            siswa('Andi', 'X DKV 1', 'Matematika'),
+        ])
+
+        expect([...nomor]).toEqual([['Citra', 1], ['Dewi', 2], ['Andi', 1], ['Siti', 2]])
     })
 
     // Kembar dengan test_urutan_nama_tidak_membedakan_huruf_besar di

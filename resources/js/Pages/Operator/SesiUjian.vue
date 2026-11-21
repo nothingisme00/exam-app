@@ -22,7 +22,7 @@ const perHari = computed(() => props.daftar.reduce((kelompok, jadwal) => {
     if (akhir?.hari === jadwal.hari) {
         akhir.jadwal.push(jadwal)
     } else {
-        kelompok.push({ hari: jadwal.hari, jadwal: [jadwal] })
+        kelompok.push({ hari: jadwal.hari, tanggal: jadwal.tanggal, jadwal: [jadwal] })
     }
 
     return kelompok
@@ -106,7 +106,23 @@ function simpan() {
             </Kosong>
 
             <section v-for="kelompok in perHari" :key="kelompok.hari">
-                <h2 class="judul-kelompok">{{ kelompok.hari }}</h2>
+                <!-- Semua ruang hari itu dicetak sekaligus sebelum ujian, supaya
+                     kertasnya sudah beredar selagi pengawas mencentang.
+                     Keputusan pemilik produk 22 November 2026. -->
+                <div class="flex min-h-11 items-center justify-between gap-3">
+                    <h2 class="judul-kelompok">{{ kelompok.hari }}</h2>
+                    <!-- Di HP cukup Cetak, kalau tidak judul harinya terlipat tiga
+                         baris di 360 piksel. -->
+                    <a
+                        :href="'/pengawas/daftar-hadir/' + kelompok.tanggal"
+                        target="_blank"
+                        class="tombol tombol-sekunder tombol-kecil shrink-0"
+                        :aria-label="'Cetak daftar hadir ' + kelompok.hari"
+                    >
+                        <Ikon nama="cetak" kelas="h-5 w-5" />
+                        <span>Cetak<span class="hidden sm:inline"> daftar hadir</span></span>
+                    </a>
+                </div>
 
                 <ul class="daftar mt-3">
                     <li v-for="jadwal in kelompok.jadwal" :key="jadwal.id" class="p-4 sm:flex sm:items-center sm:gap-4">

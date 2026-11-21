@@ -7,8 +7,13 @@ use App\Models\Kelas;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\PesertaUjian;
+use App\Models\Sekolah;
 use App\Models\SesiUjian;
+use App\Models\TahunAjaran;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Testing\TestResponse;
 use Tests\Concerns\MembuatSesiUjian;
 use Tests\TestCase;
 
@@ -54,21 +59,13 @@ class DaftarHadirTest extends TestCase
         $pagi = today()->setTime(7, 30);
         $this->sesi->forceFill(['jadwal_mulai' => $pagi, 'jadwal_selesai' => $pagi->copy()->addMinutes(90)])->save();
 
-        $buat = fn (string $ruang, $mulai) => SesiUjian::create([
-            'tahun_ajaran_id' => $this->tahun->id,
-            'nama' => 'UAS · '.$ruang,
-            'ruangan' => $ruang,
-            'jadwal_mulai' => $mulai,
-            'jadwal_selesai' => $mulai->copy()->addMinutes(90),
-        ]);
-
-        $sebelah = $buat('Ruang 4', $pagi->copy());
-        $siang = $buat('Ruang 5', today()->setTime(10, 0));
+        $sebelah = $this->ruangLain('Ruang 4', $pagi->copy());
+        $siang = $this->ruangLain('Ruang 5', today()->setTime(10, 0));
 
         foreach ([[$this->sesi, 1], [$sebelah, 1], [$siang, 2]] as [$sesi, $nomor]) {
             $this->actingAs($this->operator)->get('/pengawas/sesi/'.$sesi->id.'/daftar-hadir')
                 ->assertOk()
-                ->assertViewHas('nomorSesi', $nomor);
+                ->assertViewHas('ruang', fn ($ruang) => $ruang[0]['nomorSesi'] === $nomor);
         }
     }
 
@@ -86,10 +83,13 @@ class DaftarHadirTest extends TestCase
         $this->sesi->forceFill(['status' => 'terjadwal', 'token' => null])->save();
         $this->peserta->forceFill(['hadir' => false])->save();
 
-        $this->actingAs($this->operator)->get($this->alamat())
+        $balasan = $this->actingAs($this->operator)->get($this->alamat())
             ->assertOk()
-            ->assertDontSee('Tidak hadir</td>', false)
-            ->assertViewHas('lembar', fn ($lembar) => $lembar[0]['hadir'] === null && $lembar[0]['tidakHadir'] === null);
+            ->assertDontSee('Tidak hadir</td>', false);
+
+        $lembar = $this->lembar($balasan);
+        $this->assertNull($lembar[0]['hadir']);
+        $this->assertNull($lembar[0]['tidakHadir']);
     }
 
     public function test_sesudah_dibuka_yang_tidak_dicentang_sudah_tertulis(): void
@@ -97,17 +97,17 @@ class DaftarHadirTest extends TestCase
         $andi = $this->tempatkan('Andi Saputra');
         $andi->forceFill(['hadir' => false])->save();
 
-        $this->actingAs($this->operator)->get($this->alamat())
+        $balasan = $this->actingAs($this->operator)->get($this->alamat())
             ->assertOk()
             ->assertSeeInOrder(['Andi Saputra', 'Tidak hadir'])
             ->assertSeeTextInOrder([
                 'Jumlah peserta yang seharusnya hadir', '2 orang',
                 'Jumlah peserta yang tidak hadir', '1 orang',
                 'Jumlah peserta hadir', '1 orang',
-            ])
-            ->assertViewHas('jumlah', 2)
-            ->assertViewHas('lembar', fn ($lembar) => $lembar[0]['jumlah'] === 2
-                && $lembar[0]['hadir'] === 1 && $lembar[0]['tidakHadir'] === 1);
+            ]);
+
+        $lembar = $this->lembar($balasan);
+        $this->assertSame([2, 1, 1], [$lembar[0]['jumlah'], $lembar[0]['hadir'], $lembar[0]['tidakHadir']]);
     }
 
     public function test_nama_pengawas_tercetak(): void
@@ -124,14 +124,7 @@ class DaftarHadirTest extends TestCase
 
     public function test_pengawas_lewat_link_di_luar_jam_tugas_ditolak(): void
     {
-        $pengawas = Pengguna::create([
-            'sekolah_id' => $this->guru->sekolah_id,
-            'peran' => Peran::Pengawas,
-            'nama' => 'Pak Andi',
-            'identitas' => 'pengawas-uji',
-            'kata_sandi' => 'acak-sekali',
-        ]);
-        $this->sesi->forceFill(['pengawas_id' => $pengawas->id])->save();
+        $pengawas = $this->pengawasDariLink();
 
         $this->actingAs($pengawas)->get($this->alamat())->assertOk();
 
@@ -151,9 +144,11 @@ class DaftarHadirTest extends TestCase
 
         $balasan = $this->actingAs($this->operator)->get($this->alamat())->assertOk();
 
-        $balasan->assertViewHas('lembar', fn ($lembar) => $lembar->count() === 2
-            && $lembar[0]['mapel'] === 'Bahasa Indonesia' && $lembar[0]['jumlah'] === 2
-            && $lembar[1]['mapel'] === 'Matematika' && $lembar[1]['jumlah'] === 1);
+        $lembar = $this->lembar($balasan);
+        $this->assertSame(
+            [['Bahasa Indonesia', 2], ['Matematika', 1]],
+            $lembar->map(fn ($satu) => [$satu['mapel'], $satu['jumlah']])->all(),
+        );
         $balasan->assertSeeTextInOrder([
             'Bahasa Indonesia', 'Andi Saputra', 'Budi Santoso', 'Pengawas',
             'Matematika', 'Siti Rahma', 'Pengawas',
@@ -174,10 +169,11 @@ class DaftarHadirTest extends TestCase
         $this->kelas->siswa()->detach($andi->siswa_id);
         $kelasLain->siswa()->attach($andi->siswa_id, ['nomor_absen' => 1]);
 
-        $this->actingAs($this->operator)->get($this->alamat())
+        $balasan = $this->actingAs($this->operator)->get($this->alamat())
             ->assertOk()
-            ->assertViewHas('lembar', fn ($lembar) => $lembar->count() === 1)
             ->assertSeeInOrder(['Siti Rahma', 'XII DKV 1', 'Andi Saputra', 'XII DKV 2']);
+
+        $this->assertCount(1, $this->lembar($balasan));
     }
 
     // Nomor di papan pantau dihitung lewat localeCompare yang tidak membedakan
@@ -197,7 +193,138 @@ class DaftarHadirTest extends TestCase
         $this->assertSame(['Ahmad Fauzi', 'ANDI SAPUTRA', 'Siti Rahma'], array_column($papan->json('peserta'), 'nama'));
     }
 
-    private function tempatkan(string $nama, ?PaketUjian $paket = null): PesertaUjian
+    // Operator mencetak semua ruang satu hari sebelum ujian, supaya kertasnya
+    // sudah beredar selagi pengawas mencentang. Keputusan pemilik produk 22
+    // November 2026. Urut jam lalu ruang, tanpa ruang ulangan harian, ruang
+    // kosong, hari lain, dan sekolah lain.
+    public function test_operator_mencetak_semua_ruang_satu_hari(): void
+    {
+        $pagi = today()->setTime(7, 30);
+        $this->sesi->forceFill(['jadwal_mulai' => $pagi, 'jadwal_selesai' => $pagi->copy()->addMinutes(90)])->save();
+
+        $sebelah = $this->ruangLain('Ruang 2', $pagi->copy());
+        $siang = $this->ruangLain('Ruang 1', today()->setTime(10, 0));
+        $this->ruangLain('Ruang 6', today()->addDay()->setTime(7, 30));
+        $this->ruangLain('Ruang 7', $pagi->copy(), $this->buatPaketDraf(['jenis_ujian' => PaketUjian::ULANGAN, 'status' => 'terkunci']));
+        SesiUjian::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'nama' => 'Ruang 8 · 07:30',
+            'ruangan' => 'Ruang 8',
+            'jadwal_mulai' => $pagi,
+            'jadwal_selesai' => $pagi->copy()->addMinutes(90),
+        ]);
+        $this->ruangSekolahLain($pagi->copy());
+
+        $balasan = $this->actingAs($this->operator)->get('/pengawas/daftar-hadir/'.today()->toDateString())
+            ->assertOk()
+            ->assertViewHas('judul', 'Daftar hadir '.today()->translatedFormat('l, j F Y'))
+            ->assertSee('3 peserta, 3 lembar');
+
+        $this->assertSame(
+            [$sebelah->id, $this->sesi->id, $siang->id],
+            $balasan->viewData('ruang')->map(fn ($satu) => $satu['sesi']->id)->all(),
+        );
+        $this->assertSame(3, substr_count($balasan->getContent(), 'class="lembar"'));
+    }
+
+    // Satu ruang untuk setiap hari ujiannya, mulai tanggal jadwal yang dibuka,
+    // supaya lembar UTS bulan lalu di ruang yang sama tidak ikut tercetak.
+    public function test_operator_mencetak_satu_ruang_untuk_semua_hari(): void
+    {
+        $besok = $this->ruangLain('Ruang 3', $this->sesi->jadwal_mulai->copy()->addDay());
+        $lusa = $this->ruangLain('Ruang 3', $this->sesi->jadwal_mulai->copy()->addDays(2));
+        $this->ruangLain('Ruang 3', $this->sesi->jadwal_mulai->copy()->subDays(30));
+        $this->ruangLain('Ruang 4', $this->sesi->jadwal_mulai->copy()->addDay());
+
+        $ruangDari = fn (SesiUjian $sesi) => $this->actingAs($this->operator)
+            ->get('/pengawas/sesi/'.$sesi->id.'/daftar-hadir/semua-hari')
+            ->assertOk()
+            ->assertViewHas('judul', 'Daftar hadir Ruang 3')
+            ->viewData('ruang')
+            ->map(fn ($satu) => $satu['sesi']->id)
+            ->all();
+
+        $this->assertSame([$this->sesi->id, $besok->id, $lusa->id], $ruangDari($this->sesi));
+        $this->assertSame([$besok->id, $lusa->id], $ruangDari($besok));
+    }
+
+    // Pengawas cukup mencetak ruangnya sendiri.
+    public function test_cetak_sekaligus_hanya_untuk_operator(): void
+    {
+        $semuaHari = '/pengawas/sesi/'.$this->sesi->id.'/daftar-hadir/semua-hari';
+        $sehari = '/pengawas/daftar-hadir/'.today()->toDateString();
+
+        foreach ([$this->guru, $this->pengawasDariLink()] as $orang) {
+            $this->actingAs($orang)->get($sehari)->assertForbidden();
+            $this->actingAs($orang)->get($semuaHari)->assertForbidden();
+        }
+    }
+
+    public function test_tanggal_yang_tidak_ada_ditolak(): void
+    {
+        $this->actingAs($this->operator)->get('/pengawas/daftar-hadir/2026-02-31')->assertNotFound();
+    }
+
+    public function test_hari_tanpa_siswa_menulis_belum_ada(): void
+    {
+        $this->actingAs($this->operator)->get('/pengawas/daftar-hadir/'.today()->addDays(5)->toDateString())
+            ->assertOk()
+            ->assertSee('Belum ada siswa di jadwal ini.')
+            ->assertDontSee('class="lembar"', false);
+    }
+
+    /** Lembar per mapel di ruang pertama yang tercetak. */
+    private function lembar(TestResponse $balasan): Collection
+    {
+        return $balasan->viewData('ruang')[0]['lembar'];
+    }
+
+    private function ruangLain(string $ruangan, Carbon $mulai, ?PaketUjian $paket = null): SesiUjian
+    {
+        $sesi = SesiUjian::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'nama' => $ruangan.' · '.$mulai->format('H:i'),
+            'ruangan' => $ruangan,
+            'jadwal_mulai' => $mulai,
+            'jadwal_selesai' => $mulai->copy()->addMinutes(90),
+        ]);
+
+        $this->tempatkan('Siswa '.$ruangan, $paket, $sesi);
+
+        return $sesi;
+    }
+
+    private function ruangSekolahLain(Carbon $mulai): void
+    {
+        $tetangga = Sekolah::create(['nama' => 'SMK Tetangga', 'aktif' => true]);
+        $tahun = TahunAjaran::create(['sekolah_id' => $tetangga->id, 'nama' => '2026/2027', 'semester' => 1, 'aktif' => true]);
+
+        $sesi = SesiUjian::create([
+            'tahun_ajaran_id' => $tahun->id,
+            'nama' => 'Ruang Tetangga',
+            'ruangan' => 'Ruang Tetangga',
+            'jadwal_mulai' => $mulai,
+            'jadwal_selesai' => $mulai->copy()->addMinutes(90),
+        ]);
+
+        $sesi->peserta()->create(['siswa_id' => $this->siswa->id, 'paket_id' => $this->paket->id, 'status' => 'belum_masuk']);
+    }
+
+    private function pengawasDariLink(): Pengguna
+    {
+        $pengawas = Pengguna::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'peran' => Peran::Pengawas,
+            'nama' => 'Pak Andi',
+            'identitas' => 'pengawas-uji',
+            'kata_sandi' => 'acak-sekali',
+        ]);
+        $this->sesi->forceFill(['pengawas_id' => $pengawas->id])->save();
+
+        return $pengawas;
+    }
+
+    private function tempatkan(string $nama, ?PaketUjian $paket = null, ?SesiUjian $sesi = null): PesertaUjian
     {
         $siswa = Pengguna::create([
             'sekolah_id' => $this->guru->sekolah_id,
@@ -209,7 +336,7 @@ class DaftarHadirTest extends TestCase
 
         $this->kelas->siswa()->attach($siswa->id, ['nomor_absen' => 2]);
 
-        return $this->sesi->peserta()->create([
+        return ($sesi ?? $this->sesi)->peserta()->create([
             'siswa_id' => $siswa->id,
             'paket_id' => ($paket ?? $this->paket)->id,
             'status' => 'belum_masuk',

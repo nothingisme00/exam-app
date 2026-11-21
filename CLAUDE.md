@@ -2571,7 +2571,9 @@ Terputus membuat angka tombol lain jadi nol. Pilihan ruang di halaman itu
 jadi kotak pilihan di samping kotak cari, karena dua kelompok pil bertumpuk
 terbaca satu kelompok.
 
-**Cetak daftar hadir** atas permintaan pemilik produk di hari yang sama:
+**Cetak daftar hadir** atas permintaan pemilik produk di hari yang sama.
+Sejak 22 November 2026 operator mencetaknya sebelum ujian, sekaligus per hari
+atau per ruang, lihat bagian di akhir berkas:
 
 1. **Mapel, hari, pukul, ruang, dan nomor sesi ditulis sekali di atas tabel,**
    bukan kolom, pilihan pemilik produk dari tiga pratinjau. Ruang gabungan
@@ -5626,7 +5628,9 @@ dulu menyebut semua nama sudah tercentang. Sudah ditanyakan dan dipilih: mulai
 kosong, tombol Centang semua tetap ada, Buka sesi menanyakan dulu kalau masih
 ada yang belum dicentang, dan tampilan ringkas satu kartu. Menghapus Centang
 semua ditawarkan dan tidak dipilih. PRD 7.4 dan 11.4 sudah diperbarui. Server
-tidak berubah, tidak ada migrasi.
+tidak berubah, tidak ada migrasi. Ditanyakan lagi 22 November 2026 dan pemilik
+produk tetap memilih mulai kosong, lihat bagian daftar hadir dicetak operator
+di akhir berkas.
 
 Hal yang gampang rusak di `Pages/Pengawas/PapanPantau.vue`:
 
@@ -7124,9 +7128,10 @@ migrasi, alamat API tetap tujuh.
    siswa, dipakai bersama saringan keadaan di `tampil`.
 8. **Nomor urut satu sumber `nomorUrut` di `resources/js/hadir.js`,** dari
    urutan `kelompokkanHadir` yang diratakan (mapel, kelas, nama), bukan urutan
-   tampil, karena server menaikkan siswa yang terputus ke atas. Di ruang satu
-   mapel nomornya sama dengan lembar cetak. Di ruang gabungan lembar cetak
-   mulai dari 1 per mapel sedangkan layar bernomor terus, dan itu diterima.
+   tampil, karena server menaikkan siswa yang terputus ke atas. Sejak 22
+   November 2026 mulai dari 1 lagi di tiap mapel, sama dengan lembar cetak,
+   lihat bagian daftar hadir dicetak operator di akhir berkas. Dulu ruang
+   gabungan bernomor terus di layar.
    Cari lewat `cocokCari` di berkas yang sama. Tesnya di `tests/js/hadir.test.js`.
 9. **`BarisPeserta.vue` menerima prop `nomor`** dan kartunya dirapatkan
    (`py-2.5`, `gap-y-2`). Hanya papan pantau satu ruang yang mengirim nomor,
@@ -8027,3 +8032,73 @@ server ditambahi `&& curl ... https://hc-ping.com/...`, dan alamat pingnya
 hanya ada di cron server, tidak di repo. Langkahnya di PANDUAN.md. Server yang
 dipasang ulang lewat `siapkan-server.sh` wajib menambahkannya lagi dengan
 tangan. UptimeRobot ke `/up` tetap lewat surel atau aplikasinya.
+
+## Perubahan 22 November 2026: daftar hadir dicetak operator sebelum ujian
+
+Pemilik produk menilai pengawas kerja dua kali: mencentang nama di HP, lalu
+lembar daftar hadir yang dicetak sesudahnya masih harus diedarkan supaya siswa
+tanda tangan. Keputusannya, **operator mencetak daftar hadir sebelum ujian**,
+jadi kertasnya sudah beredar di ruang untuk ditandatangani selagi pengawas
+mencentang. PRD 7.4 dan 11.4 sudah diperbarui. Tidak ada migrasi, alamat API
+tetap tujuh, dan papan pantau serta Buka sesi tidak berubah.
+
+Yang ditawarkan dan tidak dipilih:
+
+1. **Menghapus centang pengawas.** Pemilik produk sempat memintanya, lalu
+   membatalkannya sesudah ditunjukkan bahwa teman di rumah yang menerima foto
+   token bisa ikut masuk. Centang tetap jadi penjaga, jadi siswa terlambat
+   tetap lewat Tandai hadir dengan pilihan menit.
+2. **Daftar di HP yang sudah tercentang semua,** pengawas tinggal melepas
+   nomor yang kotak tanda tangannya kosong. Daftar tetap mulai kosong seperti
+   keputusan 16 November 2026.
+3. **Tanda tangan digores di HP siswa** sesudah mengetik token.
+
+Isinya:
+
+1. **Cetak semua ruang satu hari** lewat tombol Cetak daftar hadir di judul
+   tiap hari pada `Operator/SesiUjian.vue`, alamatnya
+   `GET /pengawas/daftar-hadir/{tanggal}` (`Pengawas\SesiController::daftarHadirHari`).
+2. **Cetak satu ruang untuk setiap hari ujiannya** lewat tombol Semua hari di
+   ruang ini di `Operator/SesiRinci.vue`, alamatnya
+   `GET /pengawas/sesi/{sesi}/daftar-hadir/semua-hari` (`daftarHadirRuang`).
+3. **Nomor di HP pengawas sama dengan nomor di kertas,** mulai dari 1 di tiap
+   mapel, lewat `nomorUrut` di `resources/js/hadir.js`.
+4. **Pita kuning siswa tidak hadir baru menghitung 15 menit sesudah jam
+   mulai,** supaya siswa yang hanya terlambat sebentar tidak ikut tersebut.
+
+Hal yang gampang rusak:
+
+1. **Ketiga cara cetak lewat satu `cetakDaftarHadir`,** yang membaca peserta
+   semua ruang dalam satu query lalu memanggil `lembarRuang` per ruang dan
+   `NomorSesi::untuk` sekali. Jangan memanggil query peserta per ruang, nanti
+   cetak 20 ruang sehari jadi puluhan query. Kelas siswa disaring lewat
+   `tahun_ajaran_id` sesinya di `lembarRuang`, bukan `first()`, karena satu
+   cetak bisa berisi sesi dari dua tahun ajaran. Ruang tanpa siswa dilewati.
+2. **Cetak sekaligus hanya untuk operator.** Pengawas dari link cukup ruangnya
+   sendiri lewat cetak per ruang yang wewenangnya tetap `bolehMemantau`.
+   Alamatnya di kelompok `/pengawas`, bukan `/operator`, supaya tetap bisa
+   dicetak saat langganan habis.
+3. **Cetak per ruang mulai dari tanggal jadwal yang dibuka ke depan,** bukan
+   semua jadwal ruang itu, supaya lembar UTS bulan lalu di ruang yang sama
+   tidak ikut tercetak saat mencetak UAS. Ruangnya dicocokkan lewat nama yang
+   sama persis, jadi nama yang beda huruf besar terbaca dua ruang.
+4. **Ruang ulangan harian tidak ikut cetak sekaligus,** lewat `bukanUlangan`.
+5. **Semua `.lembar` wajib bersaudara langsung di `body`** di
+   `daftar-hadir.blade.php`, walaupun dicetak dalam dua lingkar (ruang lalu
+   mapel). Tanpa itu `.lembar + .lembar` tidak mengganti halaman dan skrip
+   `zoom` di HP tidak menemukannya.
+6. **Aturan pita satu tempat, kunci `perlu_keputusan` di `KeadaanPeserta`,**
+   yaitu tidak hadir, ruang belum ditutup, `masih_bisa_mulai`, dan sudah lewat
+   `jadwal_mulai` ditambah `JEDA_LAPOR_TIDAK_HADIR_MENIT`. Dibaca pita beranda
+   Pengawasan dan `perluKeputusan` di `HariIni.vue`. Lencana Tidak hadir dan
+   tombol Izinkan dari rumah sengaja tidak menunggu 15 menit, supaya orang tua
+   yang mengabari lebih awal tetap bisa dilayani.
+7. **Kalau siswa ruang berubah sesudah dicetak, nomornya bergeser** dan
+   operator mencetak ulang. Tidak ada penanda di kertas maupun di layar.
+8. **Di ruang gabungan nomor 3 bisa muncul dua kali sesudah sesi dibuka,**
+   satu per mapel, karena daftar siswa sesudah dibuka tidak dikelompokkan per
+   mapel. Diterima, kartunya sudah menyebut kelas.
+
+Tesnya di `tests/Feature/Pengawas/DaftarHadirTest.php`,
+`tests/Feature/Api/DariRumahTest.php`, `IsolasiSekolahTest`, dan
+`tests/js/hadir.test.js`.

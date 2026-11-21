@@ -17,9 +17,12 @@ use App\Support\TutupSesi;
 use App\Support\WewenangPengawas;
 use Closure;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -103,9 +106,10 @@ class SesiController extends Controller
             'bisaCari' => $operator,
             'hariIni' => today()->translatedFormat('l, j F Y'),
             // Laporan pengawas untuk operator, yang memutuskan boleh tidaknya
-            // mengerjakan dari rumah. Ruang yang ditutup dan ruang yang jamnya
-            // sudah selesai tidak bisa ditolong lagi, siswanya jadwal susulan.
-            'tidakHadir' => $semua->where('tidak_hadir', true)->where('sesi_ditutup', false)->where('masih_bisa_mulai', true)->count(),
+            // mengerjakan dari rumah. Aturannya di KeadaanPeserta: baru 15
+            // menit sesudah jam mulai, dan tanpa ruang yang ditutup atau yang
+            // jamnya sudah selesai, karena siswanya ikut jadwal susulan.
+            'tidakHadir' => $semua->where('perlu_keputusan', true)->count(),
         ]);
     }
 
@@ -361,62 +365,127 @@ class SesiController extends Controller
     {
         abort_unless(WewenangPengawas::bolehMemantau($request->user(), $sesi), 403);
 
-        $dibuka = $sesi->status !== 'terjadwal';
+        return $this->cetakDaftarHadir($request, 'Daftar hadir '.$sesi->ruangan, new EloquentCollection([$sesi]));
+    }
 
-        $semua = $sesi->peserta()
+    // Operator mencetak sebelum ujian, supaya kertasnya sudah beredar di ruang
+    // untuk ditandatangani siswa selagi pengawas mencentang di HP. Keputusan
+    // pemilik produk 22 November 2026. Dua cara: semua ruang satu hari, dan
+    // satu ruang untuk setiap hari ujiannya. Pengawas cukup ruangnya sendiri.
+    public function daftarHadirHari(Request $request, string $tanggal): View
+    {
+        $orang = $request->user();
+
+        abort_unless($orang->peran === Peran::Operator, 403);
+
+        [$tahun, $bulan, $hari] = array_map('intval', explode('-', $tanggal));
+
+        abort_unless(checkdate($bulan, $hari, $tahun), 404);
+
+        $sesi = SesiUjian::whereHas('tahunAjaran', fn ($isi) => $isi->where('sekolah_id', $orang->sekolah_id))
+            ->bukanUlangan()
+            ->whereDate('jadwal_mulai', $tanggal)
+            ->orderBy('jadwal_mulai')
+            ->orderBy('ruangan')
+            ->get();
+
+        return $this->cetakDaftarHadir($request, 'Daftar hadir '.Carbon::parse($tanggal)->translatedFormat('l, j F Y'), $sesi);
+    }
+
+    // Mulai tanggal jadwal ini ke depan, bukan semua jadwal ruang itu, supaya
+    // lembar UTS bulan lalu di ruang yang sama tidak ikut tercetak saat
+    // mencetak UAS. Ruangnya dicocokkan lewat nama yang sama persis.
+    public function daftarHadirRuang(Request $request, SesiUjian $sesi): View
+    {
+        $orang = $request->user();
+
+        abort_unless($orang->peran === Peran::Operator && WewenangPengawas::bolehMemantau($orang, $sesi), 403);
+
+        $semua = SesiUjian::where('tahun_ajaran_id', $sesi->tahun_ajaran_id)
+            ->bukanUlangan()
+            ->where('ruangan', $sesi->ruangan)
+            ->whereDate('jadwal_mulai', '>=', $sesi->jadwal_mulai->toDateString())
+            ->orderBy('jadwal_mulai')
+            ->get();
+
+        return $this->cetakDaftarHadir($request, 'Daftar hadir '.$sesi->ruangan, $semua);
+    }
+
+    // Peserta semua ruang dibaca satu query, supaya cetak 20 ruang sehari
+    // tidak jadi puluhan query. Ruang tanpa siswa dilewati.
+    private function cetakDaftarHadir(Request $request, string $judul, EloquentCollection $sesi): View
+    {
+        $sekolah = $request->user()->sekolah;
+
+        $sesi->load('pengawas:id,nama');
+
+        $peserta = PesertaUjian::whereIn('sesi_id', $sesi->pluck('id'))
             ->with([
                 'siswa:id,nama,identitas',
-                'siswa.kelas' => fn ($kelas) => $kelas->where('tahun_ajaran_id', $sesi->tahun_ajaran_id),
+                'siswa.kelas' => fn ($kelas) => $kelas->whereIn('tahun_ajaran_id', $sesi->pluck('tahun_ajaran_id')->unique()),
                 'paket:id,mapel_id',
                 'paket.mapel:id,nama',
             ])
-            ->get();
+            ->get()
+            ->groupBy('sesi_id');
 
-        // Satu mapel satu lembar, keputusan pemilik produk 18 November 2026,
-        // karena daftar hadir sekolah diarsipkan per mapel yang diujikan.
-        // Ruang satu mapel tetap selembar walaupun kelasnya lebih dari satu.
-        //
-        // Urutannya kembar dengan kelompokkanHadir di resources/js/hadir.js,
-        // yang memberi nomor di papan pantau, jadi tanpa membedakan huruf
-        // besar dan angka dibaca sebagai angka. Dulu pembanding bawaan PHP
-        // menaruh ANDI SAPUTRA sebelum Ahmad Fauzi dan nomornya tertukar.
-        $lembar = $semua
+        $nomorSesi = NomorSesi::untuk($sesi);
+
+        return view('daftar-hadir', [
+            'judul' => $judul,
+            'sekolah' => $sekolah->nama,
+            'logo' => TampilanSekolah::merek($sekolah)['logo'],
+            'ruang' => $sesi
+                ->filter(fn (SesiUjian $satu) => $peserta->has($satu->id))
+                ->map(fn (SesiUjian $satu) => [
+                    'sesi' => $satu,
+                    'nomorSesi' => $nomorSesi[$satu->id],
+                    'lembar' => self::lembarRuang($satu, $peserta[$satu->id]),
+                    'pengawas' => $satu->pengawas?->nama,
+                ])
+                ->values(),
+        ]);
+    }
+
+    // Satu mapel satu lembar, keputusan pemilik produk 18 November 2026,
+    // karena daftar hadir sekolah diarsipkan per mapel yang diujikan. Ruang
+    // satu mapel tetap selembar walaupun kelasnya lebih dari satu.
+    //
+    // Urutannya kembar dengan kelompokkanHadir di resources/js/hadir.js, yang
+    // memberi nomor di papan pantau, jadi tanpa membedakan huruf besar dan
+    // angka dibaca sebagai angka. Dulu pembanding bawaan PHP menaruh ANDI
+    // SAPUTRA sebelum Ahmad Fauzi dan nomornya tertukar.
+    private static function lembarRuang(SesiUjian $sesi, Collection $peserta): Collection
+    {
+        $dibuka = $sesi->status !== 'terjadwal';
+
+        return $peserta
             ->map(fn (PesertaUjian $satu) => [
                 'identitas' => $satu->siswa->identitas,
                 'nama' => $satu->siswa->nama,
-                'kelas' => $satu->siswa->kelas->first()?->nama ?? '',
+                'kelas' => $satu->siswa->kelas->firstWhere('tahun_ajaran_id', $sesi->tahun_ajaran_id)?->nama ?? '',
                 'mapel' => $satu->paket->mapel->nama,
                 'tidak_hadir' => $dibuka && ! $satu->hadir,
                 'dari_rumah' => $satu->dari_rumah,
             ])
             ->sortBy([['mapel', 'asc'], ['kelas', 'asc'], ['nama', 'asc']], SORT_NATURAL | SORT_FLAG_CASE)
             ->groupBy('mapel')
-            ->map(function ($peserta, $mapel) use ($dibuka) {
-                $hadir = $dibuka ? $peserta->where('tidak_hadir', false)->count() : null;
+            ->map(function ($isi, $mapel) use ($dibuka) {
+                $hadir = $dibuka ? $isi->where('tidak_hadir', false)->count() : null;
 
                 return [
                     'mapel' => $mapel,
-                    'peserta' => $peserta->values(),
-                    'jumlah' => $peserta->count(),
+                    'peserta' => $isi->values(),
+                    'jumlah' => $isi->count(),
                     'hadir' => $hadir,
-                    'tidakHadir' => $dibuka ? $peserta->count() - $hadir : null,
+                    'tidakHadir' => $dibuka ? $isi->count() - $hadir : null,
                     // Baris dibagi rata supaya satu lembar muat selembar A4. Di
                     // bawah 5 mm tanda tangan tidak muat lagi, jadi mapel yang
                     // lebih besar lanjut ke kertas kedua.
-                    'tinggiBaris' => max(5, min(9, floor(self::RUANG_BARIS_MM / max(1, $peserta->count()) * 10) / 10)),
+                    'tinggiBaris' => max(5, min(9, floor(self::RUANG_BARIS_MM / max(1, $isi->count()) * 10) / 10)),
                 ];
             })
             ->values();
-
-        return view('daftar-hadir', [
-            'sekolah' => $request->user()->sekolah->nama,
-            'logo' => TampilanSekolah::merek($request->user()->sekolah)['logo'],
-            'sesi' => $sesi,
-            'nomorSesi' => NomorSesi::untuk(collect([$sesi]))[$sesi->id],
-            'lembar' => $lembar,
-            'jumlah' => $semua->count(),
-            'pengawas' => $sesi->pengawas?->nama,
-        ]);
     }
 
     public function tutup(Request $request, SesiUjian $sesi): RedirectResponse

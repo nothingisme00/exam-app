@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Daftar hadir {{ $sesi->ruangan }}</title>
+    <title>{{ $judul }}</title>
     {{-- Halaman cetak berdiri sendiri tanpa Tailwind, sama seperti kartu
          ujian, supaya hasil di kertas tidak berubah kalau kelas tampilan
          aplikasi berubah. Ukuran lembar ditulis dalam milimeter karena
@@ -123,12 +123,21 @@
     </style>
 </head>
 <body>
+    @php($jumlahLembar = $ruang->sum(fn ($satu) => $satu['lembar']->count()))
     <div class="atas">
-        <h1>Daftar hadir {{ $sesi->ruangan }}</h1>
-        <p>{{ $jumlah }} peserta{{ $lembar->count() > 1 ? ', '.$lembar->count().' lembar' : '' }}. Cetak lalu edarkan untuk ditandatangani siswa.</p>
-        <button type="button" class="tombol" onclick="window.print()">Cetak</button>
+        <h1>{{ $judul }}</h1>
+        @if ($ruang->isEmpty())
+            <p>Belum ada siswa di jadwal ini.</p>
+        @else
+            <p>{{ $ruang->sum(fn ($satu) => $satu['lembar']->sum('jumlah')) }} peserta{{ $jumlahLembar > 1 ? ', '.$jumlahLembar.' lembar' : '' }}. Cetak lalu edarkan untuk ditandatangani siswa.</p>
+            <button type="button" class="tombol" onclick="window.print()">Cetak</button>
+        @endif
     </div>
 
+    {{-- Semua .lembar wajib bersaudara langsung di body, supaya ganti halaman
+         lewat .lembar + .lembar dan skrip zoom di bawah tetap jalan saat
+         banyak ruang dicetak sekaligus. --}}
+    @foreach ($ruang as ['sesi' => $sesi, 'nomorSesi' => $nomorSesi, 'lembar' => $lembar, 'pengawas' => $pengawas])
     @foreach ($lembar as $satuLembar)
     <div class="lembar">
         <div class="kop">
@@ -214,6 +223,7 @@
             </div>
         </div>
     </div>
+    @endforeach
     @endforeach
     <script>
         // Lembar selebar kertas diperkecil utuh supaya muat di layar HP,

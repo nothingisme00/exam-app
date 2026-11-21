@@ -21,6 +21,29 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-22',
+        'versi' => '1.17',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'cetak',
+                'judul' => 'Cetak daftar hadir sekaligus',
+                'isi' => [
+                    'Semua ruang satu hari dari Jadwal ujian',
+                    'Satu ruang semua hari dari rinci jadwal',
+                    'Cetak sebelum ujian supaya siswa tanda tangan',
+                ],
+            ],
+            [
+                'ikon' => 'lonceng',
+                'judul' => 'Pita siswa tidak hadir',
+                'isi' => [
+                    'Muncul 15 menit sesudah ujian mulai',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-11-21-10',
         'versi' => '1.16',
         'guru' => [

@@ -195,6 +195,16 @@ async function hapusJadwal() {
             >
                 Cetak daftar hadir
             </a>
+            <!-- Ruang ini untuk setiap hari ujiannya mulai tanggal jadwal ini,
+                 dicetak operator sebelum ujian. Keputusan pemilik produk 22
+                 November 2026. -->
+            <a
+                :href="'/pengawas/sesi/' + sesi.id + '/daftar-hadir/semua-hari'"
+                target="_blank"
+                class="tombol tombol-sekunder tombol-kecil"
+            >
+                Semua hari di ruang ini
+            </a>
             <Link href="/operator/sesi" class="tombol tombol-sekunder tombol-kecil">Kembali ke daftar</Link>
         </template>
 
