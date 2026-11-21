@@ -5276,8 +5276,9 @@ yang gampang rusak:
 5. **`pilihanKelas` di halaman paket adalah `Inertia::optional`,** dimuat
    `router.reload({ only: ['pilihanKelas'] })` saat Ubah diketuk, supaya halaman
    paket tidak menghitung siswa semua kelas tiap dibuka. `untuk` selalu ikut.
-6. **Mapel dan jenis ujian tidak bisa diubah,** karena ketentuan dan sasaran
-   siswanya diwarisi saat paket lahir. Penjaganya `tolakKalauBukanDraf`.
+6. **Jenis ujian tidak bisa diubah,** karena ketentuannya diwarisi saat paket
+   lahir. Penjaganya `tolakKalauBukanDraf`. Mapel bisa diubah sejak 21
+   November 2026, lihat bagian mapel paket draf di akhir berkas.
 7. **Nama ikut berganti jenjang hanya kalau masih nama buatan sistem** saat
    kartu Ubah dibuka, aturan yang sama dengan Paket baru.
 8. **Semua jenjang selalu tampil,** karena dipilih sebelum mapel. Yang
@@ -7458,3 +7459,44 @@ Tesnya `test_paket_terbaru_dibuat_paling_atas_apapun_statusnya` di
 `PapanSetoranTest`, `test_semua_paket_terbaru_dibuat_paling_atas` di
 `BerandaOperatorTest`, dan `test_daftar_paket_terbaru_dibuat_paling_atas` di
 `PersetujuanPaketTest`.
+
+## Perubahan 21 November 2026: mapel paket draf bisa diubah
+
+Pemilik produk bertanya bagaimana guru membetulkan paket yang mapelnya salah
+dipilih. Dulu tidak bisa, jalannya Unduh Excel, buat paket baru, Unggah Excel,
+lalu hapus paket lama, dan gembok pilihan serta soal yang tidak diacak hilang.
+Pemilik produk memilih **mapel ikut diubah di kartu Ubah yang sama**, selama
+paket draf. Ini membatalkan sebagian butir 6 bagian 13 November. Jenis ujian
+tetap tidak bisa diubah. PRD 7.3 sudah diperbarui. Tidak ada migrasi.
+
+Kartunya `Komponen/UbahKelasTujuan.vue` berjudul Ubah mapel dan kelas, isinya
+lewat `Guru\PaketUjianController::ubah`. Hal yang gampang rusak:
+
+1. **Soal paket ikut pindah mapel** lewat `Soal::whereIn(...)->update` di
+   transaksi yang sama, karena `soal.mapel_id` RESTRICT menahan operator
+   menghapus mapel yang salah dipilih. Bank soal, Setoran soal, dan
+   KemajuanRapor membaca `paket_ujian.mapel_id`, jadi ikut sendiri.
+2. **`mapel_id` memakai `sometimes`,** supaya halaman paket yang masih terbuka
+   dari sebelum pemasangan tetap bisa menyimpan kelasnya dengan mapel lama.
+3. **Kelas diperiksa terhadap mapel baru** lewat `periksaKelas` yang sama
+   dengan Paket baru, jadi mapel agama dengan kelas tanpa siswa agama itu
+   ditolak.
+4. **Soal yang dipakai paket lain menolak ganti mapel** lewat
+   `SoalDalamPaket::adaYangDipakaiPaketLain`, karena satu baris soal tidak bisa
+   bermapel dua. Hanya ada di data dari sebelum 29 September 2026.
+5. **Paket draf tidak pernah punya peserta,** karena operator hanya
+   mengembalikan paket tanpa peserta dan ulangan harian hanya kembali draf
+   tanpa peserta. Karena itu nilai, buku nilai, dan rapor tidak diperiksa di
+   sini. Kalau kelak ada jalan lain paket berpeserta kembali draf, `ubah` wajib
+   menolak ganti mapel untuk paket itu.
+6. **Kotak mapel satu komponen `Komponen/PilihMapel.vue`,** dipakai Paket baru
+   dan kartu Ubah. Daftarnya dari `daftarMapel` di controller, lewat prop
+   `pilihanMapel` yang `Inertia::optional` dan dimuat bersama `pilihanKelas`
+   saat Ubah diketuk.
+7. **Nama buatan sistem ikut berganti mapel dan jenjang** lewat `usulan`,
+   dibandingkan dengan usulan mapel dan jenjang saat kartu dibuka. `untuk.mapel`
+   sekarang membawa `id` dan `nama` selain jurusan dan agama.
+8. Kartu Untuk siapa di halaman paket menulis "Matematika · 64 siswa", supaya
+   guru tahu mapel juga diubah lewat tombol Ubah.
+
+Tesnya di `tests/Feature/Guru/PaketBaruTest.php`.

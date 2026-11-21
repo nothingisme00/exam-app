@@ -21,6 +21,7 @@ use App\Support\SoalDalamPaket;
 use App\Support\SoalYatim;
 use App\Support\TampilanSekolah;
 use App\Support\UrutanSoal;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -81,7 +82,7 @@ class PaketUjianController extends Controller
 
         return Inertia::render('Guru/PaketBaru', [
             'adaTahunAjaran' => $tahun !== null,
-            'mapel' => Mapel::where('sekolah_id', $sekolahId)->orderBy('nama')->get(['id', 'nama', 'jurusan', 'agama']),
+            'mapel' => $this->daftarMapel($sekolahId),
             // Ulangan harian di depan, supaya bawaan layar tetap jenis terakhir.
             'jenisUjian' => [PaketUjian::ULANGAN, ...PaketUjian::JENIS_UJIAN],
             // Dari kartu Buat paket di beranda, supaya jenis yang ditagih
@@ -93,6 +94,13 @@ class PaketUjianController extends Controller
                 ->get(['jenis_ujian', 'jumlah_soal_ditulis', 'jumlah_soal_dikerjakan', 'durasi_menit', 'durasi_per_tingkat']) : [],
             'jenjang' => $tahun ? $this->pilihanJenjang($tahun->id) : [],
         ]);
+    }
+
+    // Untuk kotak Mata pelajaran di Paket baru dan kartu Ubah. Jurusan dan
+    // agama ikut, supaya layar bisa memilah kotaknya dan menyaring kelas.
+    private function daftarMapel(int $sekolahId): Collection
+    {
+        return Mapel::where('sekolah_id', $sekolahId)->orderBy('nama')->get(['id', 'nama', 'jurusan', 'agama']);
     }
 
     // Kelas satu tahun ajaran dipilah per jenjang, untuk Paket baru dan kartu
@@ -331,6 +339,8 @@ class PaketUjianController extends Controller
             // diketuk lewat router.reload, supaya halaman paket yang dibuka
             // berkali kali sehari tidak ikut menghitung siswa semua kelas.
             'pilihanKelas' => Inertia::optional(fn () => $bisaDiubah ? $this->pilihanJenjang($paket->tahun_ajaran_id) : []),
+            // Daftar mapel untuk kartu yang sama, bentuknya sama dengan Paket baru.
+            'pilihanMapel' => Inertia::optional(fn () => $bisaDiubah ? $this->daftarMapel($paket->sekolah_id) : []),
             // Kelas tahun ajaran aktif di jenjang lain, untuk kartu Salin ke
             // jenjang lain. Diambil saat tombolnya diketuk, sama dengan di atas.
             'pilihanSalin' => Inertia::optional(function () use ($request, $paket, $tersegel) {
@@ -400,29 +410,56 @@ class PaketUjianController extends Controller
             'tingkat' => $paket->tingkat,
             'siswa' => collect(SasaranMapel::ringkasKelas($kelas->pluck('id')))
                 ->sum(fn ($satu) => SasaranMapel::jumlahCocok($satu, $mapel)),
-            'mapel' => ['jurusan' => $mapel->jurusan, 'agama' => $mapel->agama],
+            'mapel' => ['id' => $mapel->id, 'nama' => $mapel->nama, 'jurusan' => $mapel->jurusan, 'agama' => $mapel->agama],
         ];
     }
 
     // Kelas tujuan dan nama paket bisa diubah selama paket masih draf,
-    // keputusan pemilik produk 13 November 2026. Dulu salah pilih kelas hanya
-    // bisa dibetulkan dengan menghapus paket. Mapel dan jenis ujian tidak,
-    // karena ketentuan dan sasaran siswanya diwarisi saat paket lahir.
+    // keputusan pemilik produk 13 November 2026, dan mapelnya sejak 21
+    // November 2026. Dulu salah pilih hanya bisa dibetulkan dengan menghapus
+    // paket. Jenis ujian tidak, karena target soal dan durasinya diwarisi dari
+    // ketentuan jenis ujian saat paket lahir. Paket draf tidak pernah punya
+    // peserta, jadi buku nilai dan rapor tidak tersentuh.
     public function ubah(Request $request, PaketUjian $paket): RedirectResponse
     {
         if ($tolak = $this->tolakKalauBukanDraf($request, $paket)) {
             return $tolak;
         }
 
-        $isian = $request->validate($this->aturanKelas($paket->tahun_ajaran_id), self::PESAN_KELAS);
-        $tingkat = $this->periksaKelas($isian['kelas_ids'], $paket->mapel);
+        // mapel_id boleh tidak dikirim, untuk halaman paket yang masih
+        // terbuka dari sebelum mapel bisa diubah.
+        $isian = $request->validate([
+            ...$this->aturanKelas($paket->tahun_ajaran_id),
+            'mapel_id' => ['sometimes', 'required', 'integer', Rule::exists('mapel', 'id')->where('sekolah_id', $paket->sekolah_id)],
+        ], [
+            ...self::PESAN_KELAS,
+            'mapel_id.required' => 'Pilih mata pelajarannya.',
+        ]);
 
-        DB::transaction(function () use ($paket, $isian, $tingkat) {
-            $paket->update(['nama' => $isian['nama'], 'tingkat' => $tingkat]);
+        $mapel = isset($isian['mapel_id']) ? Mapel::find($isian['mapel_id']) : $paket->mapel;
+        $gantiMapel = $mapel->id !== $paket->mapel_id;
+        $tingkat = $this->periksaKelas($isian['kelas_ids'], $mapel);
+        $idSoal = $paket->soal()->pluck('soal.id')->all();
+
+        // Satu baris soal di dua paket hanya ada di data dari sebelum 29
+        // September 2026, dan baris itu tidak bisa bermapel dua.
+        if ($gantiMapel && SoalDalamPaket::adaYangDipakaiPaketLain($idSoal)) {
+            throw ValidationException::withMessages([
+                'mapel_id' => 'Ada soal di paket ini yang juga dipakai paket lain, jadi mapelnya tidak bisa diganti.',
+            ]);
+        }
+
+        DB::transaction(function () use ($paket, $isian, $tingkat, $mapel, $idSoal) {
+            $paket->update(['nama' => $isian['nama'], 'tingkat' => $tingkat, 'mapel_id' => $mapel->id]);
             $paket->kelas()->sync(array_unique($isian['kelas_ids']));
+
+            // Soalnya ikut pindah, karena soal.mapel_id menahan operator
+            // menghapus mapel yang salah dipilih dan dihitung di layar Mata
+            // pelajaran. Bank soal membaca mapel paketnya.
+            Soal::whereIn('id', $idSoal)->update(['mapel_id' => $mapel->id]);
         });
 
-        return back()->with('berhasil', 'Kelas tujuan tersimpan.');
+        return back()->with('berhasil', $gantiMapel ? 'Mapel dan kelas tujuan tersimpan.' : 'Kelas tujuan tersimpan.');
     }
 
     // Menulis soal dan memasukkannya ke paket adalah satu langkah. Kalau

@@ -21,6 +21,21 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-21-5',
+        'versi' => '1.11',
+        'guru' => [
+            [
+                'ikon' => 'paket',
+                'judul' => 'Mapel paket bisa diubah',
+                'isi' => [
+                    'Tombol Ubah di atas halaman paket',
+                    'Hanya selama paket belum dikirim',
+                ],
+            ],
+        ],
+        'operator' => [],
+    ],
+    [
         'id' => '2026-11-21-4',
         'versi' => '1.10',
         'guru' => [],

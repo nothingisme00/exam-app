@@ -7,7 +7,9 @@ use App\Models\Kelas;
 use App\Models\Mapel;
 use App\Models\PaketUjian;
 use App\Models\PeriodeSetoran;
+use App\Models\Sekolah;
 use App\Models\TahunAjaran;
+use App\Support\SoalDalamPaket;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\MembuatBankSoal;
@@ -398,11 +400,105 @@ class PaketBaruTest extends TestCase
         $lain = $this->buatAkun(Peran::Guru, 'sari');
         $this->actingAs($lain)->put('/guru/paket/'.$paket->id, ['nama' => 'Baru', 'kelas_ids' => [$this->kelas->id]])
             ->assertNotFound();
+
+        $bin = $this->mapelLain();
+        $this->actingAs($this->guru)
+            ->put('/guru/paket/'.$paket->id, ['nama' => 'Baru', 'mapel_id' => $bin->id, 'kelas_ids' => [$this->kelas->id]])
+            ->assertSessionHas('pesan');
+        $this->assertSame($this->mapel->id, $paket->refresh()->mapel_id);
+    }
+
+    // Mapel paket draf bisa diganti, keputusan pemilik produk 21 November
+    // 2026. Soalnya ikut pindah mapel, supaya mapel yang salah dipilih bisa
+    // dihapus operator dan bank soal mapel baru membacanya.
+    public function test_guru_mengubah_mapel_paket_draf(): void
+    {
+        $paket = $this->buatPaketDraf();
+        $paket->kelas()->attach($this->kelas->id);
+        $soal = SoalDalamPaket::tulis($paket, $this->guru, $this->isianPilihanGanda());
+        $bin = $this->mapelLain();
+
+        $this->actingAs($this->guru)
+            ->put('/guru/paket/'.$paket->id, ['nama' => 'UAS - Bahasa Indonesia - Kelas XII', 'mapel_id' => $bin->id, 'kelas_ids' => [$this->kelas->id]])
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('berhasil', 'Mapel dan kelas tujuan tersimpan.');
+
+        $paket->refresh();
+        $this->assertSame($bin->id, $paket->mapel_id);
+        $this->assertSame('UAS - Bahasa Indonesia - Kelas XII', $paket->nama);
+        $this->assertSame($bin->id, $soal->fresh()->mapel_id);
+        $this->assertFalse($this->mapel->soal()->exists());
+    }
+
+    public function test_mapel_baru_memeriksa_kelas_tujuan(): void
+    {
+        $paket = $this->buatPaketDraf();
+        $paket->kelas()->attach($this->kelas->id);
+        $kristen = Mapel::create(['sekolah_id' => $this->guru->sekolah_id, 'kode' => 'PAK', 'nama' => 'Agama Kristen', 'agama' => 'Kristen']);
+
+        $this->actingAs($this->guru)
+            ->put('/guru/paket/'.$paket->id, ['nama' => 'A', 'mapel_id' => $kristen->id, 'kelas_ids' => [$this->kelas->id]])
+            ->assertSessionHasErrors(['kelas_ids' => 'XII DKV 1 tidak punya siswa Kristen.']);
+
+        $this->assertSame($this->mapel->id, $paket->refresh()->mapel_id);
+    }
+
+    public function test_mapel_sekolah_lain_ditolak_saat_mengubah_paket(): void
+    {
+        $paket = $this->buatPaketDraf();
+        $paket->kelas()->attach($this->kelas->id);
+        $lain = Sekolah::create(['nama' => 'SMK Tetangga', 'aktif' => true]);
+        $mapelLain = Mapel::create(['sekolah_id' => $lain->id, 'kode' => 'MTK', 'nama' => 'Matematika']);
+
+        $this->actingAs($this->guru)
+            ->put('/guru/paket/'.$paket->id, ['nama' => 'A', 'mapel_id' => $mapelLain->id, 'kelas_ids' => [$this->kelas->id]])
+            ->assertSessionHasErrors('mapel_id');
+
+        $this->assertSame($this->mapel->id, $paket->refresh()->mapel_id);
+    }
+
+    // Satu baris soal di dua paket hanya ada di data dari sebelum 29 September
+    // 2026. Baris itu tidak bisa bermapel dua, jadi mapelnya tidak diganti.
+    public function test_mapel_paket_dengan_soal_bersama_tidak_bisa_diganti(): void
+    {
+        $paket = $this->buatPaketDraf();
+        $paket->kelas()->attach($this->kelas->id);
+        $soal = SoalDalamPaket::tulis($paket, $this->guru, $this->isianPilihanGanda());
+        $this->buatPaketDraf()->soal()->attach($soal->id, ['urutan' => 1, 'bobot' => 1]);
+
+        $this->actingAs($this->guru)
+            ->put('/guru/paket/'.$paket->id, ['nama' => 'A', 'mapel_id' => $this->mapelLain()->id, 'kelas_ids' => [$this->kelas->id]])
+            ->assertSessionHasErrors('mapel_id');
+
+        $this->assertSame($this->mapel->id, $paket->refresh()->mapel_id);
+        $this->assertSame($this->mapel->id, $soal->fresh()->mapel_id);
+    }
+
+    public function test_daftar_mapel_untuk_kartu_ubah_diambil_saat_diketuk(): void
+    {
+        $paket = $this->buatPaketDraf();
+        $paket->kelas()->attach($this->kelas->id);
+        $this->mapelLain();
+
+        $this->actingAs($this->guru)->get('/guru/paket/'.$paket->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->missing('pilihanMapel')
+                ->where('untuk.mapel.id', $this->mapel->id)
+                ->where('untuk.mapel.nama', 'Matematika')
+        );
+
+        $mapel = $this->propSebagian($paket, 'pilihanMapel');
+        $this->assertSame(['Bahasa Indonesia', 'Matematika'], array_column($mapel, 'nama'));
     }
 
     // ReloadRequest bawaan Inertia tidak mengirim tajuk X-Inertia, jadi
     // tajuknya ditulis sendiri, sama dengan DaftarGuruTest.
     private function pilihanKelas(PaketUjian $paket): array
+    {
+        return $this->propSebagian($paket, 'pilihanKelas');
+    }
+
+    private function propSebagian(PaketUjian $paket, string $nama): array
     {
         $alamat = '/guru/paket/'.$paket->id;
         $versi = $this->actingAs($this->guru)->get($alamat)->viewData('page')['version'];
@@ -411,13 +507,13 @@ class PaketBaruTest extends TestCase
             'X-Inertia' => 'true',
             'X-Inertia-Version' => $versi,
             'X-Inertia-Partial-Component' => 'Guru/PerakitanPaket',
-            'X-Inertia-Partial-Data' => 'pilihanKelas',
+            'X-Inertia-Partial-Data' => $nama,
         ])->assertOk()->json('props');
 
         // Kalau tidak dijaga, prop yang belum ada pun terbaca null.
-        $this->assertArrayHasKey('pilihanKelas', $props);
+        $this->assertArrayHasKey($nama, $props);
 
-        return $props['pilihanKelas'];
+        return $props[$nama];
     }
 
     private function tetapkanKetentuan(string $jenisUjian, ?int $ditulis, ?int $dikerjakan, ?int $durasi): void

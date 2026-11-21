@@ -27,8 +27,10 @@ const props = defineProps({
     // Kelas tujuan dan jumlah siswa yang ikut, lihat
     // Guru\PaketUjianController::untuk.
     untuk: { type: Object, required: true },
-    // Baru terisi sesudah tombol Ubah kelas tujuan diketuk.
+    // Baru terisi sesudah tombol Ubah kelas tujuan diketuk, bersama
+    // daftar mapelnya.
     pilihanKelas: { type: Array, default: null },
+    pilihanMapel: { type: Array, default: null },
     // Baru terisi sesudah tombol Salin ke jenjang lain diketuk.
     pilihanSalin: { type: Array, default: null },
     // Jenis soal yang bisa diunduh ke Excel, kosong selama disegel.
@@ -95,7 +97,7 @@ const memuatKelas = ref(false)
 function bukaUbahUntuk() {
     memuatKelas.value = true
     router.reload({
-        only: ['pilihanKelas'],
+        only: ['pilihanKelas', 'pilihanMapel'],
         preserveState: true,
         preserveScroll: true,
         showProgress: false,
@@ -298,8 +300,10 @@ async function kirim() {
             </span>
             <div class="min-w-0 grow">
                 <p class="truncate text-base font-semibold">{{ untuk.kelas || 'Belum ada kelas' }}</p>
+                <!-- Mapel ikut disebut, supaya guru tahu mapel juga diubah
+                     lewat tombol di sebelahnya. -->
                 <p class="text-sm text-slate-600 tabular-nums">
-                    {{ jumlahUntuk }}
+                    {{ untuk.mapel.nama }} · {{ jumlahUntuk }}
                 </p>
             </div>
             <button type="button" class="tombol tombol-sekunder tombol-kecil shrink-0" :disabled="memuatKelas" @click="bukaUbahUntuk">
@@ -308,11 +312,12 @@ async function kirim() {
         </div>
 
         <UbahKelasTujuan
-            v-if="ubahUntuk && pilihanKelas"
+            v-if="ubahUntuk && pilihanKelas && pilihanMapel"
             :alamat="alamat"
             :paket="paket"
             :untuk="untuk"
             :jenjang="pilihanKelas"
+            :mapel="pilihanMapel"
             @tutup="ubahUntuk = false"
         />
 

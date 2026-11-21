@@ -3,9 +3,9 @@ import { Link, useForm } from '@inertiajs/vue3'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import Isian from '../../Komponen/Isian.vue'
 import Kosong from '../../Komponen/Kosong.vue'
+import PilihMapel from '../../Komponen/PilihMapel.vue'
 import PilihSasaran from '../../Komponen/PilihSasaran.vue'
 import Utama from '../../Layouts/Utama.vue'
-import { kelompokkanMapel } from '../../mapel.js'
 import { sebutUjian } from '../../sebutan.js'
 import { durasiUntuk } from '../../setoran.js'
 
@@ -37,8 +37,6 @@ const isian = useForm({
     jenis_ujian: props.jenisAwal ?? props.jenisUjian.at(-1),
     kelas_ids: [],
 })
-
-const kelompokMapel = computed(() => kelompokkanMapel(props.mapel))
 
 const mapelTerpilih = computed(() => props.mapel.find((satu) => satu.id === isian.mapel_id) ?? null)
 
@@ -142,19 +140,7 @@ const bisaDibuat = computed(() => props.adaTahunAjaran && props.jenjang.length >
                     :kesalahan="isian.errors.kelas_ids"
                     :ringkasan="false"
                 >
-                    <Isian v-slot="{ id, salah }" v-model="isian.mapel_id" label="Mata pelajaran" :kesalahan="isian.errors.mapel_id">
-                        <select :id="id" v-model="isian.mapel_id" class="isian mt-2" :class="{ 'isian-salah': salah }">
-                            <option :value="null" disabled>Pilih mapel</option>
-                            <template v-if="kelompokMapel">
-                                <optgroup v-for="kelompok in kelompokMapel" :key="kelompok.judul" :label="kelompok.judul">
-                                    <option v-for="satu in kelompok.mapel" :key="satu.id" :value="satu.id">{{ satu.nama }}</option>
-                                </optgroup>
-                            </template>
-                            <template v-else>
-                                <option v-for="satu in mapel" :key="satu.id" :value="satu.id">{{ satu.nama }}</option>
-                            </template>
-                        </select>
-                    </Isian>
+                    <PilihMapel v-model="isian.mapel_id" :mapel="mapel" :kesalahan="isian.errors.mapel_id" />
                 </PilihSasaran>
             </section>
 
