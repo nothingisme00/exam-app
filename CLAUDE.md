@@ -8020,3 +8020,10 @@ gampang rusak:
 
 Tesnya di `tests/Feature/CadanganTelegramTest.php`. Belum dicoba di server
 dengan pg_dump dan Telegram sungguhan.
+
+**Kabar server mati total lewat Healthchecks.io** sejak hari yang sama, karena
+kabar Telegram di UptimeRobot berbayar. Baris cron `ujian:pantau-server` di
+server ditambahi `&& curl ... https://hc-ping.com/...`, dan alamat pingnya
+hanya ada di cron server, tidak di repo. Langkahnya di PANDUAN.md. Server yang
+dipasang ulang lewat `siapkan-server.sh` wajib menambahkannya lagi dengan
+tangan. UptimeRobot ke `/up` tetap lewat surel atau aplikasinya.

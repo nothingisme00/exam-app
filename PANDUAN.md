@@ -478,6 +478,23 @@ jam, lalu dikabari Pulih. Tiap pukul 06.00 ada ringkasan pagi.
    `PANTAU_CADANGAN=false` di `.env` lalu menjalankan perintah langkah 5. Tanpa itu
    pemantau melapor cadangan gagal terus. Pastikan snapshot penyedia menyala.
 
+**Kabar server mati total lewat Healthchecks.io.** Bot di atas tidak bisa
+mengabari kalau servernya sendiri mati, dan kabar Telegram di UptimeRobot
+berbayar. Healthchecks gratis dan bekerja terbalik: server melapor hidup tiap
+5 menit, dan kalau laporannya berhenti, Healthchecks mengabari Telegram.
+
+1. Di healthchecks.io buat pemeriksaan bernama `Server ujian`, Period 5
+   menit, Grace 10 menit. Salin alamat pingnya, jangan disebar.
+2. Integrations, Telegram, ikuti petunjuknya, lalu centang Telegram di
+   pemeriksaan tadi.
+3. `sudo nano /etc/cron.d/ujian`, lalu di ujung baris `ujian:pantau-server`
+   (baris yang sama) tambahkan
+   ` && curl -fsS -m 10 --retry 3 https://hc-ping.com/ALAMAT-ANDA > /dev/null`
+4. Dalam 5 menit pemeriksaannya hijau.
+
+UptimeRobot ke `/up` tetap dipakai lewat surel atau aplikasinya di HP, untuk
+keadaan server hidup tapi website tidak bisa dibuka.
+
 ### Cadangan ke Telegram
 
 Untuk server tanpa rclone, misalnya Domainesia yang tidak punya snapshot. Tiap
