@@ -19,6 +19,9 @@ const props = defineProps({
     durasi: { type: Number, default: null },
     cerita: { type: Array, default: () => [] },
     target: { type: Number, default: null },
+    // Target soal tercapai. Formulir soal baru diganti kartu, soal lama tetap
+    // bisa diubah.
+    penuh: { type: Boolean, default: false },
     // Soal tersimpan yang dipilih dari papan nomor atau daftar soal, lengkap
     // dengan nomornya. Selama terisi, formulir berisi soal itu untuk diubah.
     sunting: { type: Object, default: null },
@@ -86,6 +89,10 @@ const terputus = ref(false)
 // dihubungkan ke cerita sesudah tersimpan, dari kartu Buat soal cerita di
 // daftar soal. Cerita hanya tampil di sini untuk soal lama yang diubah.
 const ceritaAktif = computed(() => props.cerita.find((satu) => satu.id === props.sunting?.stimulus_id) ?? null)
+
+// Isian dan draf soal baru tidak disentuh selama kartu tampil, supaya
+// kembali utuh begitu satu soal dikeluarkan.
+const tanpaFormulir = computed(() => props.penuh && ! props.sunting)
 
 const kategori = computed(() => isian.jenis === 'kategori')
 const berpilihan = computed(() => isian.jenis !== 'esai' && ! kategori.value)
@@ -376,8 +383,23 @@ const adaIsian = computed(() => Boolean(isian.teks.trim()
 // hilang kalau halamannya tertutup hanya perubahan soal lama yang belum
 // disimpan. Soal aslinya tetap utuh di server.
 let sisihan = null
-let awalSunting = ''
+const sisihanBerisi = ref(false)
 const formulir = useTemplateRef('formulir')
+
+// Mengetuk nomor soal belum tentu ingin mengubahnya, keputusan pemilik produk
+// 21 November 2026. Simpan perubahan baru hidup kalau isiannya berbeda dari
+// saat soal dibuka. File gambar terbaca {} lewat JSON, jadi gambar baru dan
+// Buang gambar tetap terhitung berubah.
+const awalSunting = ref('')
+const berubah = computed(() => Boolean(props.sunting) && JSON.stringify(isian.data()) !== awalSunting.value)
+
+// Dibaca tombol Kirim di halaman paket. Soal lama yang hanya dibuka tidak
+// menahan Kirim. Yang menahan perubahan yang belum disimpan dan soal baru yang
+// setengah ditulis, kecuali selama target tercapai karena formulirnya
+// tersembunyi dan drafnya kembali begitu satu soal dikeluarkan.
+const belumDisimpan = computed(() => (props.sunting
+    ? berubah.value || (sisihanBerisi.value && ! props.penuh)
+    : adaIsian.value && ! props.penuh))
 
 function isiLembar(data, gambar, pratinjau = data.pilihan.map(() => null)) {
     isian.clearErrors()
@@ -394,6 +416,7 @@ watch(() => props.sunting?.id, async (id) => {
         if (sisihan) {
             isiLembar(sisihan.data, sisihan.gambarBaru, sisihan.pratinjauPilihan)
             sisihan = null
+            sisihanBerisi.value = false
         }
 
         return
@@ -402,6 +425,7 @@ watch(() => props.sunting?.id, async (id) => {
     if (! sisihan) {
         tulisDraf()
         sisihan = { data: isian.data(), gambarBaru: gambarBaru.value, pratinjauPilihan: [...pratinjauPilihan.value] }
+        sisihanBerisi.value = adaIsian.value
     }
 
     const lembar = lembarDariSoal(props.sunting)
@@ -411,7 +435,7 @@ watch(() => props.sunting?.id, async (id) => {
         props.sunting.gambar,
         lembar.gambar_pilihan_lama.map((nama, nomor) => (nama ? props.sunting.pilihan[nomor].gambar : null)),
     )
-    awalSunting = JSON.stringify(isian.data())
+    awalSunting.value = JSON.stringify(isian.data())
 
     // Daftar soal ada di bawah formulir, jadi formulirnya digulir masuk
     // layar. Kursor hanya dipasang di layar lebar, karena di HP papan ketik
@@ -424,17 +448,36 @@ watch(() => props.sunting?.id, async (id) => {
     }
 })
 
-// Dipanggil halaman paket sebelum pindah ke soal lain atau kembali ke soal
-// baru, supaya perubahan yang belum disimpan tidak hilang karena salah ketuk.
+// Dipanggil halaman paket sebelum pindah ke soal lain, kembali ke soal baru,
+// atau menyalin soal. Perubahan yang belum disimpan ditawarkan untuk disimpan
+// dulu, pilihan pemilik produk 21 November 2026. Kembali atau menutup kartu
+// berarti tetap di soal ini. Kalau soalnya belum lengkap, simpan berhenti dan
+// tulisan yang kurang tetap tampil di samping tombol.
 async function bolehPindah() {
-    if (! props.sunting || JSON.stringify(isian.data()) === awalSunting) {
+    if (! berubah.value) {
         return true
     }
 
-    return tanya('Buang perubahan soal ' + props.sunting.nomor + '?', { tombol: 'Buang', bahaya: true })
+    if (! await tanya('Perubahan soal ' + props.sunting.nomor + ' belum disimpan.', { tombol: 'Simpan', batal: 'Kembali' })) {
+        return false
+    }
+
+    return simpan()
 }
 
-defineExpose({ adaIsian, bolehPindah })
+// Batal memang berarti membuang, jadi tidak ikut tawaran simpan.
+async function batal() {
+    if (berubah.value && ! await tanya('Buang perubahan soal ' + props.sunting.nomor + '?', { tombol: 'Buang', bahaya: true })) {
+        return
+    }
+
+    emit('batal')
+}
+
+// Tombol simpan mati selama ini terisi, dan alasannya tampil di sampingnya.
+const alasanMati = computed(() => (props.sunting && ! berubah.value ? 'Belum ada yang diubah' : kurang.value))
+
+defineExpose({ belumDisimpan, bolehPindah })
 
 // Draf ditulis setengah detik sesudah guru berhenti mengetik, supaya HP murah
 // tidak menulis gambar ratusan KB tiap ketukan. Yang masih menunggu jeda
@@ -516,9 +559,11 @@ function lembarBerikutnya() {
     kotakTeks.value?.focus()
 }
 
+// Mengembalikan janji true kalau tersimpan, supaya pindah nomor lewat kartu
+// Simpan baru jalan sesudah soalnya benar benar sampai.
 function simpan() {
-    if (kurang.value || isian.processing || menyiapkanGambar.value) {
-        return
+    if (alasanMati.value || isian.processing || menyiapkanGambar.value) {
+        return Promise.resolve(false)
     }
 
     const diubah = props.sunting
@@ -537,7 +582,7 @@ function simpan() {
         gambar_pilihan_lama: bernomor(data.gambar_pilihan_lama),
     }))
 
-    isian.post('/guru/paket/' + props.paketId + '/soal' + (diubah ? '/' + diubah.id : ''), {
+    return new Promise((selesai) => isian.post('/guru/paket/' + props.paketId + '/soal' + (diubah ? '/' + diubah.id : ''), {
         forceFormData: true,
         preserveScroll: true,
         // False supaya Inertia tidak meneruskannya sebagai galat. Isiannya
@@ -547,7 +592,12 @@ function simpan() {
 
             return false
         },
+        // Jalan sesudah onSuccess, jadi hanya menjawab false untuk kiriman
+        // yang ditolak, putus, atau galat.
+        onFinish: () => selesai(false),
         onSuccess: () => {
+            selesai(true)
+
             // Draf soal baru yang disisihkan jangan ikut dihapus.
             if (diubah) {
                 emit('selesai')
@@ -562,13 +612,26 @@ function simpan() {
             dikembalikan.value = false
             lembarBerikutnya()
         },
-    })
+    }))
 }
 </script>
 
 <template>
     <div class="gap-6 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
+        <!-- Soal berhenti di target, keputusan pemilik produk 21 November
+             2026. Hijau karena semua soalnya sudah tersimpan. -->
+        <div v-if="tanpaFormulir" class="kartu flex items-center gap-3 xl:col-start-1 xl:row-start-1">
+            <span class="flex size-10 shrink-0 items-center justify-center rounded-tombol bg-emerald-100 text-emerald-700">
+                <Ikon nama="centang" kelas="h-5 w-5" />
+            </span>
+            <div class="min-w-0">
+                <p class="text-base font-semibold">Target {{ target }} soal tercapai</p>
+                <p class="text-sm text-slate-600">Ketuk nomor soal untuk mengubahnya.</p>
+            </div>
+        </div>
+
         <form
+            v-else
             ref="formulir"
             class="kartu scroll-mt-24 space-y-6 xl:col-start-1 xl:row-start-1"
             @submit.prevent="simpan"
@@ -613,7 +676,7 @@ function simpan() {
                  kalimat soal, sama dengan letaknya di HP siswa. -->
             <div>
                 <label for="teks" class="label-kecil block">
-                    {{ sunting ? 'Ubah soal nomor ' + sunting.nomor : 'Soal nomor ' + nomorBerikut }}
+                    Soal nomor {{ sunting?.nomor ?? nomorBerikut }}
                 </label>
 
                 <div class="bingkai-isian mt-2" :class="{ 'bingkai-isian-salah': isian.errors.teks }">
@@ -906,7 +969,7 @@ function simpan() {
                      Saat mengubah soal lama jadi Simpan perubahan. Hal pertama yang masih kurang tampil di dekatnya, di atas
                      tombol di HP dan di kirinya di layar lebar. -->
                 <div class="flex flex-col gap-1.5 sm:ml-auto sm:flex-row sm:items-center sm:gap-3">
-                    <p v-if="kurang" id="yang-kurang" class="text-center text-sm text-slate-600 sm:text-right">{{ kurang }}</p>
+                    <p v-if="alasanMati" id="yang-kurang" class="text-center text-sm text-slate-600 sm:text-right">{{ alasanMati }}</p>
                     <!-- Perubahan soal lama tidak disimpan di perangkat. -->
                     <p v-else-if="terputus" role="status" class="text-center text-sm text-amber-800 sm:text-right">
                         Belum terkirim, jaringan terputus.{{ sunting ? '' : ' Soal ini aman di perangkat ini.' }}
@@ -914,16 +977,16 @@ function simpan() {
                     <span v-else class="hidden text-sm text-slate-500 2xl:inline">Ctrl+Enter untuk simpan</span>
 
                     <div class="flex gap-2">
-                        <button v-if="sunting" type="button" class="tombol tombol-sekunder grow sm:grow-0" @click="emit('batal')">
+                        <button v-if="sunting" type="button" class="tombol tombol-sekunder grow sm:grow-0" @click="batal">
                             Batal
                         </button>
                         <button
                             type="submit"
                             class="tombol grow sm:shrink-0 sm:grow-0"
                             title="Ctrl+Enter"
-                            :class="kurang ? 'tombol-sekunder text-slate-600' : 'tombol-utama'"
-                            :aria-describedby="kurang ? 'yang-kurang' : undefined"
-                            :disabled="Boolean(kurang) || isian.processing || menyiapkanGambar"
+                            :class="alasanMati ? 'tombol-sekunder text-slate-600' : 'tombol-utama'"
+                            :aria-describedby="alasanMati ? 'yang-kurang' : undefined"
+                            :disabled="Boolean(alasanMati) || isian.processing || menyiapkanGambar"
                         >
                             {{ sunting ? 'Simpan perubahan' : 'Soal selanjutnya' }}
                         </button>
@@ -938,7 +1001,7 @@ function simpan() {
         <aside class="mt-3 space-y-3 sm:mt-4 sm:space-y-4 xl:sticky xl:top-6 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:mt-0">
             <slot name="nomor" />
 
-            <section class="xl:block" :class="{ hidden: ! pratinjauTerbuka }" aria-label="Pratinjau di HP siswa">
+            <section v-if="! tanpaFormulir" class="xl:block" :class="{ hidden: ! pratinjauTerbuka }" aria-label="Pratinjau di HP siswa">
                 <PratinjauSiswa v-bind="pratinjau" :jumlah="target" :acak-pilihan="acakPilihan" />
             </section>
         </aside>

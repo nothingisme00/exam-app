@@ -38,6 +38,28 @@ class SoalDalamPaket
         'gambar_pilihan_baru.*.uploaded' => 'Gambar pilihannya terlalu besar untuk dikirim. Potong atau kecilkan dulu gambarnya.',
     ];
 
+    // Soal berhenti di target operator, keputusan pemilik produk 21 November
+    // 2026. Ditolak kalau paket bertarget, soalnya bertambah, dan jumlahnya
+    // jadi melebihi target. Paket yang sudah lebih karena targetnya
+    // diturunkan tetap utuh dan boleh dikirim, hanya tidak bisa bertambah.
+    //
+    // Yang bisa membawa soal kembar menghitung sesudah menulis, di dalam
+    // transaksinya, supaya soal yang dilewati tidak ikut terhitung dan kiriman
+    // ulang soal terakhir tetap dibalas sudah tersimpan. Kembarannya
+    // pesanTarget di resources/js/soal/nomor.js, tanpa titik di akhir.
+    public static function pesanTarget(PaketUjian $paket, int $sebelum, int $sesudah): ?string
+    {
+        $target = $paket->jumlah_soal_ditulis;
+
+        if ($target === null || $sesudah <= $sebelum || $sesudah <= $target) {
+            return null;
+        }
+
+        return $sebelum >= $target
+            ? 'Target '.$target.' soal sudah tercapai.'
+            : 'Paket tinggal '.($target - $sebelum).' soal lagi, kurangi '.($sesudah - $target).'.';
+    }
+
     public static function periksa(Request $request): array
     {
         $pemeriksa = validator($request->all(), [
@@ -255,7 +277,13 @@ class SoalDalamPaket
         // Mengembalikan jumlah yang benar benar masuk. Soal yang sudah ada di
         // paket tujuan dilewati, misalnya guru mengambil soal yang sama dua kali.
         return DB::transaction(function () use ($tujuan, $guru, $sumber) {
+            $sebelum = $tujuan->soal()->count();
             $baru = self::salinSoal($tujuan, $guru, $sumber, lewatiKembar: true);
+
+            if ($pesan = self::pesanTarget($tujuan, $sebelum, $tujuan->soal()->count())) {
+                throw ValidationException::withMessages(['soal' => $pesan]);
+            }
+
             UrutanSoal::rapikan($tujuan);
 
             return count(array_filter($baru, fn (Soal $soal) => $soal->wasRecentlyCreated));

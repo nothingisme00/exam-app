@@ -89,7 +89,7 @@ const ringkasan = computed(() => (props.target ? props.jumlah + ' dari ' + props
                         :aria-pressed="tampil(satu)"
                         :aria-label="satu.keadaan === 'sedang'
                             ? 'Kembali ke soal ' + satu.nomor + ' yang sedang ditulis'
-                            : 'Ubah soal ' + satu.nomor"
+                            : 'Buka soal ' + satu.nomor"
                         @click="emit('pilih', satu.keadaan === 'sedang' ? null : satu.nomor - 1)"
                     >
                         {{ satu.nomor }}

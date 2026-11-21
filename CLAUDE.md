@@ -4232,7 +4232,9 @@ gampang rusak:
    memanggil `simpanDraf(null)`, nanti draf soal baru ikut terhapus.
 7. **Pindah soal atau Batal lewat `bolehPindah`,** yang membandingkan isian
    dengan saat soal dibuka lewat `JSON.stringify` dan menanyakan "Buang
-   perubahan soal 2?" kalau berbeda.
+   perubahan soal 2?" kalau berbeda. Sejak 21 November 2026 pindah nomor
+   menawarkan Simpan dan hanya Batal yang menanyakan Buang, lihat bagian
+   mengetuk nomor bukan berarti mengubah di akhir berkas.
 8. **Kursor hanya dipasang mulai 640 piksel,** supaya papan ketik HP tidak
    langsung menutupi soal yang mau diperiksa.
 9. **`lembarDariSoal` di `soal/lembar.js`** membaca kunci dan gembok dari
@@ -7720,3 +7722,109 @@ Dicatat dan tidak diubah:
 4. Nama ruang beda huruf besar terbaca dua ruang.
 
 Tesnya di `tests/Feature/Operator/SesiUjianTest.php`.
+
+## Perubahan 21 November 2026: soal berhenti di target
+
+Pemilik produk mengirim tangkapan papan nomor "30 dari 30" dengan kotak 31
+sedang ditulis, dan minta guru tidak bisa menambah soal lagi begitu target
+operator tercapai. Dulu papan sengaja memanjang satu kotak sesudah target dan
+tidak ada jalur server yang membaca target saat menambah soal. Dipilih dari
+pertanyaan: formulir diganti **kartu Target tercapai** (formulir tetap dengan
+tombol mati tidak dipilih), bank dan Excel yang melebihi sisa **ditolak utuh
+sampai muat** (diambil sebanyak sisa tidak dipilih), dan paket yang sudah lebih
+karena targetnya diturunkan **tetap boleh dikirim**, hanya tidak bisa bertambah
+(wajib dikurangi dulu tidak dipilih). PRD 7.2 sudah diperbarui. Tidak ada
+migrasi.
+
+Aturannya satu: ditolak kalau paket bertarget, soalnya bertambah, dan jumlah
+sesudahnya melebihi target. Kalimatnya kembar di `SoalDalamPaket::pesanTarget`
+(bertitik, untuk kartu `pesan` dan galat isian) dan `pesanTarget` di
+`resources/js/soal/nomor.js` (tanpa titik): "Target 30 soal sudah tercapai" atau
+"Paket tinggal 3 soal lagi, kurangi 2". Kalau satu diubah, ubah yang lain. Hal
+yang gampang rusak:
+
+1. **Tulis soal, bank, dan impor menghitung sesudah menulis, di dalam
+   transaksinya.** Soal kembar dilewati di ketiga jalur itu, jadi kiriman ulang
+   soal ke-30 sesudah balasannya hilang di jaringan lemah harus tetap dibalas
+   "Soal ini sudah tersimpan di nomor 30", bukan pesan target. Pengecualian
+   dilempar di dalam transaksi supaya baris soal dan cerita ikut batal. Gambar
+   yang sempat disimpan tertinggal dan disapu `ujian:bersihkan-gambar`.
+2. **Cara menolaknya beda menurut layarnya.** Tulis soal `ValidationException`
+   kunci `teks`, supaya formulir tidak dikosongkan `onSuccess` dan pesannya
+   tampil di bawah kotak soal. Bank kunci `soal`, yang sudah ditampilkan
+   `AmbilDariBank.vue` dan pilihannya tetap. Impor `HttpResponseException` ke
+   halaman paket dengan `pesan`, karena halaman periksa lahir dari kiriman berkas
+   dan tidak bisa dibuka lagi. Salin soal dan Urungkan memeriksa sebelum
+   menulis, karena tidak ada kembar di sana.
+3. **Salin ke jenjang lain (`SoalDalamPaket::salinPaket`) sengaja tidak
+   dibatasi,** karena paket asalnya bisa terkunci dan tidak bisa dikurangi.
+   Paling buruk hasilnya paket yang sudah lebih, yang memang boleh dikirim.
+4. **`daftarNomor` tanpa kotak `sedang` begitu penuh,** dan paket 40 dari 30
+   menampilkan 40 nomor yang semuanya bisa diketuk. Target 0 berarti tanpa
+   target.
+5. **Kartu di `TulisSoal.vue` lewat prop `penuh` dan computed
+   `tanpaFormulir`,** yang juga menyembunyikan pratinjau HP siswa. Isian dan
+   draf soal baru tidak disentuh, jadi draf yang sempat diketik kembali utuh
+   begitu satu soal dikeluarkan.
+6. **Draf itu tidak boleh menahan Kirim selama penuh.** Aturannya di
+   `belumDisimpan` milik `TulisSoal.vue`, lihat bagian berikutnya. Tanpa itu
+   Kirim mati dengan "Simpan dulu soal yang sedang ditulis" padahal
+   formulirnya tidak terlihat.
+7. **Selama penuh, Ambil dari bank, Unggah Excel, dan ikon Salin hilang**
+   (`bisaSalin` di `DaftarSoal.vue`). Unduh Excel dan Salin ke jenjang lain
+   tetap.
+8. **Layar periksa impor menghitung sebelum kembar dilewati,** lewat
+   `jumlah_soal` dan `target` yang ditambahkan ke
+   `ImporSoalController::keterangan`. Untuk berkas yang diunggah ulang
+   hitungannya lebih ketat dari server, dan itu diterima karena tiap soal punya
+   tombol Buang.
+
+Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 sebagai Budi di
+paket 10 dengan target disetel sementara 2 lalu dikembalikan ke 4: papan
+berhenti di 2, kartu Target tercapai, Ubah soal 1 lalu Batal kembali ke kartu,
+dan target 3 memunculkan lagi formulir Soal nomor 3. Bank Budi di sekolah 1
+kosong, jadi Ambil yang mati hanya lewat tes. Tesnya di
+`tests/Feature/Guru/BatasTargetTest.php` dan `tests/js/nomor.test.js`.
+
+## Perubahan 21 November 2026: mengetuk nomor bukan berarti mengubah
+
+Pemilik produk: guru yang mengetuk nomor soal tersimpan belum tentu ingin
+mengubahnya. Simpan perubahan baru hidup kalau ada yang diubah, dan perubahan
+yang belum disimpan diingatkan saat guru mengetuk nomor lain. Dipilih dari
+pertanyaan: kartu **bisa langsung simpan** "Perubahan soal 2 belum disimpan."
+bertombol Kembali dan Simpan (pengingat bertombol Mengerti saja tidak dipilih),
+dan judul **Soal nomor 2** tanpa kata Ubah (tetap Ubah soal nomor 2 tidak
+dipilih). PRD 7.2 sudah diperbarui. Server tidak berubah.
+
+Semuanya di `Komponen/TulisSoal.vue`. Hal yang gampang rusak:
+
+1. **`berubah` membandingkan `JSON.stringify(isian.data())` dengan
+   `awalSunting`, yang sekarang `ref`.** Dulu variabel biasa, jadi tidak bisa
+   dipakai tombol. File gambar terbaca `{}`, jadi gambar baru dan Buang gambar
+   tetap terhitung berubah.
+2. **Satu computed `alasanMati`** untuk tombol mati dan tulisannya: "Belum ada
+   yang diubah" selama soal lama tidak berubah, selain itu `kurang`.
+   `simpan()` juga berhenti karenanya, jadi Ctrl+Enter tidak mengirim soal
+   yang tidak berubah.
+3. **`simpan()` mengembalikan janji,** true hanya dari `onSuccess`. `onFinish`
+   menjawab false, dan Inertia memanggilnya sesudah `onSuccess` selesai
+   ditunggu, juga untuk kiriman yang ditolak, putus, atau dibatalkan. Tanpa
+   `onFinish` janji untuk galat 500 menggantung.
+4. **Pindah dan Batal dipisah.** `bolehPindah` (ketuk nomor, baris daftar soal,
+   nomor yang sedang ditulis, Salin soal) menawarkan Simpan lalu pindah hanya
+   kalau tersimpan. `batal` di tombol Batal tetap menanyakan "Buang perubahan
+   soal 2?", karena Batal memang berarti membuang. `PerakitanPaket.vue`
+   menerima `@batal` langsung sebagai `disunting = null`.
+5. **`belumDisimpan` menggantikan `adaIsian` untuk Kirim.** Saat soal lama
+   terbuka: `berubah` atau soal baru yang disisihkan berisi (`sisihanBerisi`,
+   dicatat saat disisihkan) selama belum penuh. Saat soal baru: `adaIsian`
+   selama belum penuh. Dulu soal lama yang hanya dibuka menahan Kirim.
+6. Label pembaca layar dan judul tombol baris ikut jadi "Buka soal 2" di
+   `NomorSoal.vue` dan "Buka soal ini" di `DaftarSoal.vue`.
+
+Diperiksa lewat browse di 1366 piksel di porta 8020 sebagai Budi di paket 10:
+buka soal 1 dengan tombol mati, ubah teks, ketuk nomor 2 lalu Kembali tetap di
+soal 1, ketuk lagi lalu Simpan tersimpan di database dan soal 2 terbuka, ubah
+soal 2 lalu Batal memunculkan kartu Buang, tanpa galat konsol. Teks soalnya
+sudah dikembalikan. Layar HP belum dilihat untuk bagian ini, karena tulisan
+di samping tombol memakai tempat yang sama dengan `kurang`.

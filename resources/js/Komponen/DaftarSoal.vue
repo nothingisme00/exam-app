@@ -27,6 +27,8 @@ const props = defineProps({
     disunting: { type: Number, default: null },
     // Jumlah soal yang dikerjakan siswa, kosong berarti semua soal.
     dikerjakan: { type: Number, default: null },
+    // Mati begitu target soal tercapai.
+    bisaSalin: { type: Boolean, default: true },
 })
 
 const emit = defineEmits(['pilih', 'ubah', 'keluarkan', 'salin', 'aturCerita', 'hapusCerita'])
@@ -373,7 +375,7 @@ function selesaiSeret() {
                             type="button"
                             class="flex min-w-0 flex-1 items-start gap-3 rounded-xl px-2 py-2.5 text-left"
                             :aria-pressed="idDisunting === satu.id"
-                            title="Ubah soal ini"
+                            title="Buka soal ini"
                             @click="emit('pilih', disunting === urut ? null : urut)"
                         >
                             <span
@@ -433,6 +435,7 @@ function selesaiSeret() {
                                 </svg>
                             </button>
                             <button
+                                v-if="bisaSalin"
                                 type="button"
                                 :class="TOMBOL_IKON"
                                 :aria-label="'Salin soal ' + (urut + 1)"

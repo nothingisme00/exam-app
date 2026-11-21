@@ -21,6 +21,31 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-21-9',
+        'versi' => '1.15',
+        'guru' => [
+            [
+                'ikon' => 'paket',
+                'judul' => 'Soal berhenti di target',
+                'isi' => [
+                    'Nomor soal berhenti di target dari operator',
+                    'Soal yang sudah ada tetap bisa diubah',
+                    'Bank dan Excel ditolak kalau melebihi target',
+                ],
+            ],
+            [
+                'ikon' => 'centang',
+                'judul' => 'Membuka soal lebih aman',
+                'isi' => [
+                    'Membuka nomor soal tidak langsung mengubahnya',
+                    'Simpan perubahan hidup kalau ada yang diubah',
+                    'Pindah nomor mengingatkan untuk menyimpan',
+                ],
+            ],
+        ],
+        'operator' => [],
+    ],
+    [
         'id' => '2026-11-21-8',
         'versi' => '1.14',
         'guru' => [],

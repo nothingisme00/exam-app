@@ -6,6 +6,7 @@ import Ikon from '../../Komponen/Ikon.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { pesanTarget } from '../../soal/nomor.js'
 import { datar } from '../../soal/rumus.js'
 
 const props = defineProps({
@@ -75,13 +76,17 @@ function pilihSemua(asal) {
 
 const tanda = (soal) => [JENIS[soal.jenis], soal.cerita && 'Cerita', soal.gambar && 'Gambar'].filter(Boolean)
 
+// Pilihan yang melebihi target operator menahan Ambil, dan guru sendiri yang
+// mengurangi, keputusan pemilik produk 21 November 2026.
+const lewat = computed(() => pesanTarget(props.paket.jumlah_soal, props.paket.jumlah_soal + isian.soal.length, props.paket.target))
+
 // Arah untuk guru: berapa soal paket ini sesudah diambil, dibanding target
 // dari operator.
 const jadi = computed(() => {
     const jumlah = props.paket.jumlah_soal + isian.soal.length
     const dari = props.paket.target ? ' dari ' + props.paket.target : ''
 
-    return (isian.soal.length ? 'Paket jadi ' : 'Paket ini ') + jumlah + dari + ' soal'
+    return lewat.value ?? (isian.soal.length ? 'Paket jadi ' : 'Paket ini ') + jumlah + dari + ' soal'
 })
 
 // Kartu detail terbuka langsung dalam keadaan memuat, lalu terisi begitu
@@ -114,7 +119,7 @@ function pilihDariDetail() {
 }
 
 function ambil() {
-    if (isian.soal.length && ! isian.processing) {
+    if (isian.soal.length && ! lewat.value && ! isian.processing) {
         isian.post('/guru/paket/' + props.paket.id + '/bank')
     }
 }
@@ -282,12 +287,12 @@ function ambil() {
             <div class="flex items-center justify-between gap-4">
                 <div class="min-w-0">
                     <p class="text-base font-semibold">{{ isian.soal.length }} soal dipilih</p>
-                    <p class="text-sm text-slate-600">{{ jadi }}</p>
+                    <p class="text-sm" :class="lewat ? 'text-amber-800' : 'text-slate-600'">{{ jadi }}</p>
                 </div>
                 <button
                     type="button"
                     class="tombol tombol-utama shrink-0"
-                    :disabled="! isian.soal.length || isian.processing"
+                    :disabled="! isian.soal.length || Boolean(lewat) || isian.processing"
                     @click="ambil"
                 >
                     Ambil {{ isian.soal.length || '' }} soal

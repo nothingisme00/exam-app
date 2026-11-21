@@ -472,17 +472,23 @@ class PaketUjianController extends Controller
         }
 
         $isian = SoalDalamPaket::periksa($request);
+        $isian['gambar_pilihan'] = SoalDalamPaket::gambarPilihan($request);
+        $gambar = $request->hasFile('gambar') ? GambarSoal::simpan($request->file('gambar')) : null;
+        $sebelum = $paket->soal()->count();
 
         // Soal yang sama persis sudah ada biasanya kiriman ulang sesudah
         // balasan pertama hilang di jaringan lemah. Dibalas hijau karena
         // soalnya memang tersimpan, dan layar tetap mengosongkan formulirnya.
-        $soal = SoalDalamPaket::tulis(
-            $paket,
-            $request->user(),
-            [...$isian, 'gambar_pilihan' => SoalDalamPaket::gambarPilihan($request)],
-            $request->hasFile('gambar') ? GambarSoal::simpan($request->file('gambar')) : null,
-            lewatiKembar: true,
-        );
+        // Karena itu target dihitung sesudah ditulis, bukan sebelum.
+        $soal = DB::transaction(function () use ($paket, $request, $isian, $gambar, $sebelum) {
+            $soal = SoalDalamPaket::tulis($paket, $request->user(), $isian, $gambar, lewatiKembar: true);
+
+            if ($pesan = SoalDalamPaket::pesanTarget($paket, $sebelum, $paket->soal()->count())) {
+                throw ValidationException::withMessages(['teks' => $pesan]);
+            }
+
+            return $soal;
+        });
 
         return back()->with('berhasil', $soal->wasRecentlyCreated
             ? 'Soal tersimpan.'
@@ -629,6 +635,13 @@ class PaketUjianController extends Controller
             return back()->with('pesan', 'Soal itu sudah tidak bisa dikembalikan.');
         }
 
+        // Tempatnya bisa sudah diisi soal baru sebelum Urungkan ditekan.
+        $jumlah = $paket->soal()->count();
+
+        if ($pesan = SoalDalamPaket::pesanTarget($paket, $jumlah, $jumlah + 1)) {
+            return back()->with('pesan', $pesan);
+        }
+
         DB::transaction(function () use ($paket, $soal, $catatan) {
             if ($soal->stimulus_id && ! $paket->stimulus()->whereKey($soal->stimulus_id)->exists()) {
                 $soal->update(['stimulus_id' => null]);
@@ -652,6 +665,12 @@ class PaketUjianController extends Controller
         }
 
         abort_unless($paket->soal()->whereKey($soal->id)->exists(), 404);
+
+        $jumlah = $paket->soal()->count();
+
+        if ($pesan = SoalDalamPaket::pesanTarget($paket, $jumlah, $jumlah + 1)) {
+            return back()->with('pesan', $pesan);
+        }
 
         SoalDalamPaket::gandakan($paket, $soal, $request->user());
 

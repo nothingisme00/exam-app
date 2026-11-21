@@ -14,6 +14,7 @@ import UnduhSoal from '../../Komponen/UnduhSoal.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { sebutUjian } from '../../sebutan.js'
 import { alasanBelumKirim as alasanKirim } from '../../soal/kirimPaket.js'
+import { pesanTarget } from '../../soal/nomor.js'
 import { datar } from '../../soal/rumus.js'
 import { tanya } from '../../tanya.js'
 
@@ -127,6 +128,11 @@ function bukaSalin() {
 // Target dari operator, boleh kosong. Tanpa target cukup berisi satu soal.
 const target = computed(() => props.paket.jumlah_soal_ditulis ?? 1)
 
+// Soal berhenti di target sejak 21 November 2026. Formulir soal baru, Salin
+// soal, Ambil dari bank, dan Unggah Excel hilang, soal yang ada tetap bisa
+// diubah. Server tetap penjaga terakhir lewat SoalDalamPaket::pesanTarget.
+const penuh = computed(() => pesanTarget(susunan.value.length, susunan.value.length + 1, props.paket.jumlah_soal_ditulis) !== null)
+
 // Hitungan per jenis, misalnya "8 PG · 1 esai". Jenis yang nol tidak disebut.
 const perJenis = computed(() => Object.entries(SEBUTAN_JENIS)
     .map(([kunci, nama]) => ({ nama, jumlah: susunan.value.filter((satu) => satu.jenis === kunci).length }))
@@ -179,7 +185,9 @@ function kunciBaca(satu) {
 
 // Alasan tombol Kirim masih mati, atau null kalau sudah boleh. Aturannya
 // kembar dengan BobotOtomatis::periksa, lihat soal/kirimPaket.js.
-const alasanBelumKirim = computed(() => alasanKirim(susunan.value, props.paket, tulis.value?.adaIsian))
+// Soal lama yang hanya dibuka tidak menahan Kirim, lihat belumDisimpan di
+// TulisSoal.
+const alasanBelumKirim = computed(() => alasanKirim(susunan.value, props.paket, tulis.value?.belumDisimpan))
 
 // Kiriman yang putus di jalan tidak memberi kabar apa pun dari Inertia, jadi
 // guru mengira paketnya sudah sampai ke operator.
@@ -334,8 +342,10 @@ async function kirim() {
             <!-- Jalur cepat mengisi paket. Tetap terlihat, bukan di dalam menu,
                  karena menurut PRD unggah template jalur yang paling banyak dipakai. -->
             <div class="mb-4 flex flex-wrap gap-2">
-                <Link :href="alamat + '/bank'" class="tombol tombol-sekunder tombol-kecil grow sm:grow-0">Ambil dari bank</Link>
-                <Link :href="alamat + '/unggah'" class="tombol tombol-sekunder tombol-kecil grow sm:grow-0">Unggah Excel</Link>
+                <template v-if="! penuh">
+                    <Link :href="alamat + '/bank'" class="tombol tombol-sekunder tombol-kecil grow sm:grow-0">Ambil dari bank</Link>
+                    <Link :href="alamat + '/unggah'" class="tombol tombol-sekunder tombol-kecil grow sm:grow-0">Unggah Excel</Link>
+                </template>
                 <UnduhSoal :alamat="alamat" :unduhan="unduhan" kelas="grow sm:grow-0" />
                 <button
                     v-if="bisaDisalin"
@@ -354,11 +364,12 @@ async function kirim() {
                 :nomor-berikut="susunan.length + 1"
                 :cerita="cerita"
                 :target="target"
+                :penuh="penuh"
                 :sunting="soalDisunting"
                 :durasi="paket.durasi_menit"
                 acak-pilihan
                 @selesai="disunting = null"
-                @batal="pilih(null)"
+                @batal="disunting = null"
             >
                 <template #nomor>
                     <NomorSoal
@@ -381,6 +392,7 @@ async function kirim() {
                         :cerita="cerita"
                         :dikerjakan="paket.jumlah_soal_dikerjakan"
                         :disunting="urutDisunting"
+                        :bisa-salin="! penuh"
                         @pilih="pilih"
                         @ubah="ubahSusunan"
                         @keluarkan="keluarkan"

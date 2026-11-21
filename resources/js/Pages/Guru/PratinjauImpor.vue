@@ -5,6 +5,7 @@ import Kosong from '../../Komponen/Kosong.vue'
 import TeksRumus from '../../Komponen/TeksRumus.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { pilihanKembar } from '../../soal/lembar.js'
+import { pesanTarget } from '../../soal/nomor.js'
 import { datar } from '../../soal/rumus.js'
 import { tempelTeks } from '../../soal/tempel.js'
 
@@ -126,7 +127,13 @@ function periksa(satu) {
 const kesalahanSekarang = computed(() =>
     daftar.value.flatMap((satu) => periksa(satu).map((pesan) => ({ ke: satu.ke, baris: satu.baris, berkas: satu.berkas, pesan }))))
 
-const siap = computed(() => daftar.value.length > 0 && kesalahanSekarang.value.length === 0)
+// Soal yang melebihi target operator menahan Simpan sampai guru membuang
+// sisanya, keputusan pemilik produk 21 November 2026. Dihitung sebelum soal
+// kembar dilewati server, jadi bisa lebih ketat untuk berkas yang diunggah
+// ulang. Tombol Buang ada di tiap soal.
+const lewat = computed(() => pesanTarget(props.paket.jumlah_soal, props.paket.jumlah_soal + daftar.value.length, props.paket.target))
+
+const siap = computed(() => daftar.value.length > 0 && kesalahanSekarang.value.length === 0 && ! lewat.value)
 
 function bermasalah(satu) {
     return periksa(satu).length > 0
@@ -343,9 +350,9 @@ function simpan() {
 
         <template #kaki>
             <div class="flex flex-wrap items-center gap-3">
-                <p class="grow text-base text-slate-600">
-                    {{ siap ? daftar.length + ' soal siap' : kesalahanSekarang.length + ' hal perlu diperbaiki' }}
-                </p>
+                <p v-if="kesalahanSekarang.length" class="grow text-base text-slate-600">{{ kesalahanSekarang.length }} hal perlu diperbaiki</p>
+                <p v-else-if="lewat" class="grow text-base text-amber-800">{{ lewat }}</p>
+                <p v-else class="grow text-base text-slate-600">{{ daftar.length }} soal siap</p>
 
                 <button
                     type="button"

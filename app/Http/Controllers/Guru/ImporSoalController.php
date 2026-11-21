@@ -11,6 +11,7 @@ use App\Support\SoalDalamPaket;
 use App\Support\TemplateSoal;
 use App\Support\UrutanSoal;
 use App\Support\ValidasiSoalImpor;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -163,7 +164,12 @@ class ImporSoalController extends Controller
         //
         // Soal yang sudah ada di paket dilewati, misalnya berkas yang sama
         // diunggah dua kali, dan cerita yang sama dipakai ulang.
+        //
+        // Yang melebihi target operator dibatalkan utuh lalu kembali ke paket,
+        // karena halaman periksa lahir dari kiriman berkas dan tidak bisa
+        // dibuka lagi. Layar periksa sudah menahan Simpan lebih dulu.
         $baru = DB::transaction(function () use ($request, $paket) {
+            $sebelum = $paket->soal()->count();
             $cerita = [];
             $baru = 0;
 
@@ -190,6 +196,12 @@ class ImporSoalController extends Controller
                 $baru += (int) $soal->wasRecentlyCreated;
             }
 
+            if ($pesan = SoalDalamPaket::pesanTarget($paket, $sebelum, $paket->soal()->count())) {
+                throw new HttpResponseException(
+                    redirect('/guru/paket/'.$paket->id)->with('pesan', $pesan.' Tidak ada soal yang masuk.'),
+                );
+            }
+
             UrutanSoal::rapikan($paket);
 
             return $baru;
@@ -204,8 +216,15 @@ class ImporSoalController extends Controller
         });
     }
 
+    // Jumlah soal dan target untuk menahan Simpan di layar periksa.
     private function keterangan(PaketUjian $paket): array
     {
-        return ['id' => $paket->id, 'nama' => $paket->nama, 'mapel' => $paket->mapel->nama];
+        return [
+            'id' => $paket->id,
+            'nama' => $paket->nama,
+            'mapel' => $paket->mapel->nama,
+            'jumlah_soal' => $paket->soal()->count(),
+            'target' => $paket->jumlah_soal_ditulis,
+        ];
     }
 }
