@@ -89,9 +89,12 @@
            supaya QR mendapat tempatnya. */
         .badan { flex: 1; display: flex; flex-direction: column; margin-top: .8mm; }
         .bawah { display: flex; align-items: flex-end; gap: 3mm; margin-top: auto; }
-        /* Setinggi blok tanda tangan (sekitar 19 mm), jadi tidak menambah tinggi
-           kartu. */
-        .qr { flex: none; width: 19mm; height: 19mm; }
+        /* Setinggi blok tanda tangan di sebelahnya, dari baris tanggal sampai
+           baris terakhir: ruang 9 mm ditambah tiap baris tulisan 9,5 px kali
+           1,2. Jumlah barisnya ditulis di --baris-ttd pada .lembar. Tidak bisa
+           lewat aspect-ratio yang meregang, karena Chrome lalu menghitung
+           tinggi baris dari lebar QR dan kartunya membengkak. */
+        .qr { flex: none; width: calc(9mm + var(--baris-ttd) * 11.4px); height: calc(9mm + var(--baris-ttd) * 11.4px); }
         .qr svg { display: block; width: 100%; height: 100%; }
 
         .data { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.12; }
@@ -136,7 +139,7 @@
            kartu dipatok paling pendek 70 mm. Kartu terpanjang (judul PENILAIAN
            AKHIR SEMESTER, nama siswa 60 huruf dua baris, nama sekolah dua
            baris, NISN, dua logo, kepala sekolah bergelar, tanda tangan di
-           ruang 9 mm, QR 19 mm) 70,3 mm. Kalau huruf, baris, atau QR ditambah,
+           ruang 9 mm, QR setinggi tanda tangan 21 mm) 70,3 mm. Kalau huruf, baris, atau QR ditambah,
            takar ulang supaya tetap delapan kartu per lembar. Tepi 4 mm mendekati batas
            cetak sebagian printer, naikkan ke 5 mm kalau bingkai terpotong. */
         @page { size: A4 portrait; margin: 4mm; }
@@ -164,7 +167,8 @@
         <button type="button" class="tombol" onclick="window.print()">Cetak</button>
     </div>
 
-    <div class="lembar">
+    {{-- Tanggal, Kepala Sekolah, nama, lalu NIP kalau ada. --}}
+    <div class="lembar" style="--baris-ttd: {{ $nipKepala ? 4 : 3 }}">
         @foreach ($siswa as $satu)
             <div class="kartu">
                 <div class="kop">

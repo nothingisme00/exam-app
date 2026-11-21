@@ -7267,11 +7267,18 @@ Hal yang gampang rusak:
    samping pesan membuat pesan terlipat tujuh baris dan nama panjang tumpah
    ke lembar ketiga, lalu pemilik produk memilih **pesan dihapus**. Sekarang
    `.badan` flex kolom: tabel data selebar kartu di atas, lalu `.bawah`
-   (`margin-top: auto`) berisi QR 19 mm di kiri dan `.ttd` selebar isinya
+   (`margin-top: auto`) berisi QR di kiri dan `.ttd` selebar isinya
    (paling lebar 55 mm) yang menempel ke kanan lewat `margin-left: auto`,
-   atas permintaan pemilik produk. Tanggal muat sebaris dan blok tanda tangan setinggi
-   sekitar 19 mm. **QR tidak boleh lebih tinggi dari blok tanda tangan,**
-   karena QR yang lebih tinggi langsung menambah tinggi kartu. Huruf data 14
+   atas permintaan pemilik produk. Tanggal muat sebaris. **QR setinggi blok
+   tanda tangan,** dari baris tanggal sampai baris terakhir, atas permintaan
+   pemilik produk di hari yang sama: `9mm + --baris-ttd × 11.4px`, dengan
+   `--baris-ttd` di `.lembar` bernilai 4 kalau ada NIP dan 3 kalau tidak,
+   jadi 21 atau 18 mm. Isi blok itu sama di semua kartu satu sekolah.
+   `aspect-ratio` dengan `align-items: stretch` sudah dicoba dan gagal:
+   Chrome menghitung tinggi baris dari lebar QR dan kartunya jadi 128 mm.
+   Kalau baris tanda tangan atau ukuran hurufnya diubah, ubah juga rumus
+   itu. **QR tidak boleh lebih tinggi dari blok tanda tangan,** karena QR
+   yang lebih tinggi langsung menambah tinggi kartu. Huruf data 14
    piksel, nama 14,5, username dan kata sandi 15, lebar label mengikuti
    tulisannya. Ruang tanda tangan 9 mm sejak permintaan pemilik produk di
    hari yang sama, gambar tanda tangan digital `max-height` 10,2 mm (ruang
