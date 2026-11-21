@@ -7899,3 +7899,31 @@ Tesnya `dibuka lagi sesudah ditutup paksa langsung menyusul kunci dari server`
 di `tests/js/mesin.test.js`, sudah dibuktikan merah di kode lama. Empat tes jeda
 lama sekarang menghitung kiriman mulai sesudah kabar pertama. Belum dicoba di
 HP Android sungguhan.
+
+## Perubahan 21 November 2026: huruf di HP siswa pada lembar jawaban
+
+Pemilik produk bertanya bagaimana guru melihat kunci terhadap jawaban siswa
+kalau pilihan diacak. Jawaban disimpan sebagai nomor baris pilihan, jadi
+penilaian tidak pernah salah, dan lembar jawaban guru menampilkan pilihan
+menurut urutan tulisan guru dengan lencana Jawaban siswa dan Kunci. Yang
+kurang hanya saat sengketa: Siti bilang "saya pilih C" padahal di lembar guru
+pilihannya tertulis B. Pemilik produk memilih menambah huruf yang dilihat
+siswa. Tidak ada migrasi.
+
+Lencana biru di `Guru/LembarJawaban.vue` jadi "Jawaban siswa · C di HP",
+dari kunci `huruf_siswa` tiap pilihan di `HasilController::lembar`. Hal yang
+gampang rusak:
+
+1. **Hurufnya disusun ulang lewat `PaketSoalUntukPerangkat::susun`,** pintu
+   yang sama dengan perangkat, dari `peserta_ujian.seed_acak`. Jangan menyalin
+   logika acak ke controller.
+2. **Huruf ujian lama hanya benar selama urutan pemakaian angka acak di
+   `susun` tidak berubah,** yaitu pilihan per soal menurut `pivot_urutan` lalu
+   kelompok soal. Itu aturan yang sudah ada, dan mengubahnya menggeser huruf
+   di lembar ini untuk semua ujian lama.
+3. **Seed kosong dan PG kategori bernilai null,** karena siswa yang belum
+   mulai tidak punya urutan dan Benar Salah tidak pernah diacak.
+4. Nomor soal di HP siswa juga berbeda kalau `acak_soal` menyala, dan belum
+   ditampilkan. Bisa ditambah dengan cara yang sama kalau diminta.
+
+Belum dilihat lewat browser. Tesnya di `LembarJawabanTest`.

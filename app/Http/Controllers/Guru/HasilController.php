@@ -12,6 +12,7 @@ use App\Support\AnalisisButir;
 use App\Support\CatatanAudit;
 use App\Support\GambarSoal;
 use App\Support\KoreksiEsai;
+use App\Support\PaketSoalUntukPerangkat;
 use App\Support\PenilaiOtomatis;
 use App\Support\RekapNilaiExcel;
 use App\Support\SegelPaket;
@@ -129,6 +130,19 @@ class HasilController extends Controller
         $soal = UrutanSoal::urutkan($peserta->soalDikerjakan()->with('pilihan')->orderBy('pivot_urutan')->get());
         $jawaban = $peserta->jawaban()->get()->keyBy('soal_id');
 
+        // Pilihan diacak per siswa, jadi huruf yang diingat siswa berbeda
+        // dengan urutan guru. Disusun ulang dari seed miliknya lewat pintu
+        // yang sama dengan perangkat, supaya hurufnya pasti sama.
+        $hurufSiswa = [];
+
+        if ($peserta->seed_acak !== null) {
+            foreach (PaketSoalUntukPerangkat::susun($peserta) as $satu) {
+                foreach ($satu['pilihan'] as $urut => $pilih) {
+                    $hurufSiswa[$pilih['id']] = chr(65 + $urut);
+                }
+            }
+        }
+
         return Inertia::render('Guru/LembarJawaban', [
             'paket' => ['id' => $paket->id, 'nama' => $paket->nama],
             'peserta' => [
@@ -142,7 +156,7 @@ class HasilController extends Controller
             // Lembarnya tetap bisa dibaca selama ujian berjalan, tapi isian
             // skor esai baru muncul sesudah ujiannya selesai.
             'belumBisaDinilai' => KoreksiEsai::alasanBelumBisa($paket),
-            'soal' => $soal->map(function (Soal $satu) use ($jawaban) {
+            'soal' => $soal->map(function (Soal $satu) use ($jawaban, $hurufSiswa) {
                 $milik = $jawaban->get($satu->id);
                 $dipilih = array_map('intval', $milik?->pilihan_ids ?? []);
 
@@ -163,6 +177,8 @@ class HasilController extends Controller
                             'gambar' => GambarSoal::alamat($pilih->gambar),
                             'benar' => $pilih->benar,
                             'dipilih' => in_array($pilih->id, $dipilih, true),
+                            // Benar dan Salah tidak pernah diacak.
+                            'huruf_siswa' => $satu->jenis === 'kategori' ? null : $hurufSiswa[$pilih->id] ?? null,
                         ])->all(),
                 ];
             })->values()->all(),

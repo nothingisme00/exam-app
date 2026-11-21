@@ -21,6 +21,21 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-21-10',
+        'versi' => '1.16',
+        'guru' => [
+            [
+                'ikon' => 'ponsel',
+                'judul' => 'Huruf di HP siswa',
+                'isi' => [
+                    'Lembar jawaban menyebut huruf di HP siswa',
+                    'Membantu saat siswa protes nilai',
+                ],
+            ],
+        ],
+        'operator' => [],
+    ],
+    [
         'id' => '2026-11-21-9',
         'versi' => '1.15',
         'guru' => [

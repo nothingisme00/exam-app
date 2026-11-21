@@ -6,6 +6,7 @@ use App\Enums\Peran;
 use App\Models\Jawaban;
 use App\Models\Pengguna;
 use App\Models\Soal;
+use App\Support\PaketSoalUntukPerangkat;
 use App\Support\PenilaiOtomatis;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
@@ -92,6 +93,49 @@ class LembarJawabanTest extends TestCase
                 ->where('soal.3.skor', null)
                 ->where('soal.3.bobot', 5)
                 ->where('belumBisaDinilai', null)
+        );
+    }
+
+    // Siti protes "saya pilih C", padahal pilihannya diacak. Lembar guru
+    // menyebut huruf yang tampil di HP Siti, disusun ulang dari seed miliknya
+    // lewat pintu yang sama dengan perangkat.
+    public function test_lembar_menyebut_huruf_pilihan_di_layar_siswa(): void
+    {
+        $this->peserta->forceFill(['seed_acak' => 424242])->save();
+        $harapan = [];
+
+        foreach (PaketSoalUntukPerangkat::susun($this->peserta->fresh()) as $satu) {
+            foreach ($satu['pilihan'] as $urut => $pilih) {
+                $harapan[$satu['id']][$pilih['id']] = ['A', 'B', 'C', 'D', 'E'][$urut];
+            }
+        }
+
+        $this->actingAs($this->guru)->get($this->alamat())->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('soal', function ($soal) use ($harapan) {
+                $diperiksa = 0;
+
+                foreach ($soal as $satu) {
+                    if ($satu['jenis'] === 'esai') {
+                        continue;
+                    }
+
+                    $urutGuru = Soal::find($satu['id'])->pilihan()->orderBy('urutan')->pluck('id');
+
+                    foreach ($satu['pilihan'] as $urut => $pilih) {
+                        $this->assertSame($harapan[$satu['id']][$urutGuru[$urut]], $pilih['huruf_siswa']);
+                        $diperiksa++;
+                    }
+                }
+
+                return $diperiksa > 0;
+            })
+        );
+    }
+
+    public function test_peserta_tanpa_seed_tidak_punya_huruf_siswa(): void
+    {
+        $this->actingAs($this->guru)->get($this->alamat())->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('soal.0.pilihan.0.huruf_siswa', null)
         );
     }
 

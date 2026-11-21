@@ -144,7 +144,11 @@ onUnmounted(() => window.removeEventListener('keydown', tanganiTombol))
                                 <img v-if="pilih.gambar" :src="pilih.gambar" :alt="'Gambar pilihan ' + HURUF[nomor]" loading="lazy" class="max-h-40 rounded-lg border border-slate-200" :class="{ 'mt-2': pilih.teks }">
                             </div>
                             <p v-if="pilih.dipilih || pilih.benar" class="mt-1 flex flex-wrap gap-1 sm:mt-0 sm:shrink-0">
-                                <Lencana v-if="pilih.dipilih" warna="biru">Jawaban siswa</Lencana>
+                                <!-- Pilihan diacak per siswa, jadi huruf di HP siswa
+                                     bisa berbeda dengan huruf di kiri baris ini. -->
+                                <Lencana v-if="pilih.dipilih" warna="biru">
+                                    Jawaban siswa<template v-if="pilih.huruf_siswa"> · {{ pilih.huruf_siswa }} di HP</template>
+                                </Lencana>
                                 <Lencana v-if="pilih.benar" warna="hijau">Kunci</Lencana>
                             </p>
                         </div>
