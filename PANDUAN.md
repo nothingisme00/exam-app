@@ -441,9 +441,55 @@ bisa dipakai masuk sebagai root (`ssh-copy-id root@ALAMAT_IP`).
    dipulihkan sama dengan tidak punya cadangan.
 
 7. Pasang pemantau gratis seperti UptimeRobot ke `https://DOMAIN/up`, dengan
-   pemberitahuan ke HP.
+   pemberitahuan ke Telegram. Hanya pemantau dari luar yang bisa mengabari
+   kalau server mati total.
 
-8. Jalankan uji beban di bagian bawah sebelum data sungguhan masuk.
+8. Nyalakan laporan Telegram, caranya di bagian Laporan server ke Telegram.
+
+9. Jalankan uji beban di bagian bawah sebelum data sungguhan masuk.
+
+### Laporan server ke Telegram
+
+Server mengabari Telegram Anda kalau disk atau RAM hampir habis, CPU sangat
+sibuk, database mati, penjadwal berhenti, cadangan malam gagal, atau galat
+aplikasi menumpuk. Satu masalah dikabari sekali, diingatkan lagi tiap enam
+jam, lalu dikabari Pulih. Tiap pukul 06.00 ada ringkasan pagi.
+
+1. Di Telegram, buka **@BotFather**, kirim `/newbot`, beri nama, lalu salin
+   tokennya.
+2. Buka **@userinfobot**, kirim pesan apa saja, lalu salin angka Id Anda.
+3. Kirim satu pesan apa saja ke bot baru Anda, supaya bot boleh membalas.
+4. Di server, isi tiga baris di `.env`:
+
+   ```bash
+   TELEGRAM_TOKEN=token-dari-botfather
+   TELEGRAM_CHAT_ID=angka-id-anda
+   TELEGRAM_RAHASIA=hasil-openssl-rand-hex-24
+   ```
+
+   Rahasianya dibuat dengan `openssl rand -hex 24`.
+5. Sebagai pengguna ujian: `php artisan config:cache && php artisan ujian:pasang-telegram`.
+6. Kirim `status` ke bot. Balasannya berisi disk, RAM, database, dan
+   seterusnya.
+
+**Server yang dipasang sebelum 21 November 2026** belum punya baris pemantau
+di cron. Sekali saja, sebagai pengelola:
+
+```bash
+echo '*/5 * * * * ujian cd /var/www/ujian && php artisan ujian:pantau-server >> /dev/null 2>&1' | sudo tee -a /etc/cron.d/ujian
+```
+
+Perintah yang bisa dikirim ke bot, hanya dari nomor Anda:
+
+| Ketik | Yang terjadi |
+| --- | --- |
+| `status` | Laporan saat itu juga |
+| `bersihkan cache` | Membuang baris cache yang kedaluwarsa |
+| `sapu gambar` | Menyebut gambar tanpa pemilik, lalu menghapusnya kalau dibalas `YA` |
+| `muat ulang php` | Memuat ulang PHP dalam 5 menit kalau dibalas `YA`. Ditolak selama ada ruang ujian berjalan |
+
+`YA` hanya berlaku 2 menit. Perintah lain dibalas daftar ini. Tidak ada
+perintah bebas, jadi HP yang hilang tidak sama dengan memegang server.
 
 ### Memasang kode baru
 

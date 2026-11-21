@@ -45,4 +45,8 @@ rclone copy /var/www/ujian/storage/app/private/ttd "$TUJUAN/ttd"
 rclone delete --min-age "${SIMPAN_HARI}d" "$TUJUAN/dump"
 rclone rmdirs --leave-root "$TUJUAN/dump"
 
+# Penanda berhasil untuk ujian:pantau-server. Sampai di baris ini hanya kalau
+# semua langkah di atas berhasil, karena set -e.
+date +%s > /var/www/ujian/storage/app/cadangan-terakhir
+
 echo "$(date '+%F %T') cadangan $TANGGAL terkirim."

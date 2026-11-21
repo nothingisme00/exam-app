@@ -7927,3 +7927,57 @@ gampang rusak:
    ditampilkan. Bisa ditambah dengan cara yang sama kalau diminta.
 
 Belum dilihat lewat browser. Tesnya di `LembarJawabanTest`.
+
+## Perubahan 21 November 2026: laporan server ke Telegram
+
+Pemilik produk ingin memasang Hermes Agent dan 9router di VPS ujian untuk
+memantau server, membantu ngoding, dan menjawab guru. Ditolak sesudah
+dijelaskan risikonya: agen dengan akses shell membaca soal tersegel, kunci,
+nilai, dan `.env`, lalu mengirimnya ke penyedia model di luar negeri, dan
+berebut RAM dengan siswa. VPS terpisah ditolak karena biaya. Yang dipilih:
+laporan server ke Telegram (WhatsApp ditunda), daftar perintah tetap, dan
+laporan saat masalah, saat pulih, serta ringkasan pagi. PRD 5.5 sudah
+ditambah. Tidak ada migrasi. Perumpamaan yang berhasil: satpam di pos luar
+gerbang yang menerima telepon dari dalam, bukan orang yang tinggal di ruang
+brankas.
+
+Isinya `App\Support\KeadaanServer` (angka dan aturan masalah),
+`App\Support\Telegram` (satu-satunya yang mengenal Telegram),
+`TelegramController` di `POST /telegram/kabar`, dan perintah
+`ujian:pantau-server`, `ujian:ringkasan-server`, `ujian:pasang-telegram`.
+Langkah menyalakannya di PANDUAN.md bagian Laporan server ke Telegram. Hal yang
+gampang rusak:
+
+1. **Catatan pemantau di berkas, bukan cache,** yaitu
+   `storage/app/pantau-server.json`, `penjadwal-terakhir`, dan
+   `cadangan-terakhir`. Cache aplikasi ini memakai database, dan pemantau
+   paling dibutuhkan saat database mati. Berkas catatan ditulis lewat
+   `KeadaanServer::ubahCatatan` yang mengunci berkasnya, karena alamat
+   Telegram dan pemantau sama sama menulisnya.
+2. **`/telegram/kabar` tanpa kelompok web dan tanpa pembatas laju,** karena
+   sesi dan pembatas memakai database, dan `status` wajib terjawab saat
+   database mati. Pengamannya rahasia tajuk `X-Telegram-Bot-Api-Secret-Token`
+   lalu nomor chat. Yang gagal dibalas 200 kosong tanpa pesan.
+3. **`ujian:pantau-server` baris cron sendiri tiap 5 menit,** bukan lewat
+   `schedule:run`, supaya penjadwal yang macet tetap ketahuan. Penjadwal hanya
+   menyentuh `penjadwal-terakhir` tiap menit. Server yang dipasang sebelum hari
+   ini perlu menambah baris cron itu sendiri.
+4. **Muat ulang PHP dijalankan pemantau di CLI, bukan alamat Telegram,**
+   karena alamat itu sendiri berjalan di PHP-FPM. Ruang berjalan diperiksa
+   dua kali, saat YA dan saat pemantau menjalankannya, dan database yang tidak
+   terbaca dianggap ada ujian. Perintahnya `sudo -n /usr/bin/systemctl reload
+   php8.4-fpm`, yang sudah diizinkan di `siapkan-server.sh`.
+5. **Daftar perintah tetap,** dicocokkan persis. Jangan menambah perintah yang
+   menerima isian bebas, migrasi, hapus data, atau pasang ulang.
+6. **Galat dihitung dari stempel waktu di ekor log** (1 MB terakhir), jadi
+   tidak menyimpan letak terakhir. Log produksi harian, `laravel-TANGGAL.log`.
+7. **RAM dan CPU hanya terbaca di Linux.** Di laptop nilainya null dan tidak
+   pernah dianggap masalah.
+8. **`cadangan.sh` menulis `cadangan-terakhir` di baris akhir,** yang hanya
+   tercapai kalau semua langkah berhasil karena `set -e`.
+9. Tes memalsukan `mesin` dan `galat` lewat `partialMock`, dan menyentuh
+   berkas penjadwal dengan `now()->timestamp`, karena `touch()` tanpa waktu
+   memakai jam komputer, bukan jam yang dimajukan `travel`.
+
+Belum dicoba dengan bot Telegram sungguhan maupun di server. Tesnya di
+`tests/Feature/PemantauServerTest.php`.

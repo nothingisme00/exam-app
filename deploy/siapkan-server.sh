@@ -170,9 +170,12 @@ rm -f /etc/nginx/sites-enabled/default
 nginx -t
 systemctl reload nginx
 
-echo "== Jadwal: tugas Laravel tiap menit dan cadangan tiap pukul 01.00"
+echo "== Jadwal: tugas Laravel tiap menit, pemantau tiap 5 menit, cadangan tiap pukul 01.00"
+# Pemantau sengaja baris sendiri, bukan lewat schedule:run, supaya penjadwal
+# yang macet tetap ketahuan. Tanpa TELEGRAM_* di .env ia hanya diam.
 cat > /etc/cron.d/ujian <<CRON
 * * * * * ujian cd $APLIKASI && php artisan schedule:run >> /dev/null 2>&1
+*/5 * * * * ujian cd $APLIKASI && php artisan ujian:pantau-server >> /dev/null 2>&1
 0 1 * * * ujian bash $APLIKASI/deploy/cadangan.sh >> /home/ujian/cadangan.log 2>&1
 CRON
 

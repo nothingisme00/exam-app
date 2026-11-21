@@ -135,6 +135,14 @@ Dua penjaga yang tidak boleh dilepas. Pertama, jawaban tidak pernah dibuang sela
 
 **Sekolah yang berhenti berlangganan dihapus manual oleh superadmin,** tanpa tenggang otomatis. Mengarsipkan tetap tidak menghapus apapun dan tetap bisa dibatalkan. Operator sekolah itu sudah bisa mengunduh seluruh datanya sendiri lewat `/operator/unduh-data` sebelum itu, tetapi berkas Excel itu tidak memuat isi `jawaban`, jadi bukan pengganti data yang terhapus.
 
+### 5.5 Pemantau server
+
+Keputusan pemilik produk 21 November 2026. Server ujian mengabari Telegram pemilik aplikasi kalau disk atau RAM hampir habis, CPU sangat sibuk, database mati, penjadwal berhenti, cadangan malam gagal, atau galat aplikasi menumpuk, lalu mengabari lagi saat pulih. Tiap pukul 06.00 ada ringkasan pagi berisi angka yang sama dan jumlah ruang ujian hari itu per sekolah. Isinya hanya angka, tidak pernah nama siswa, soal, atau nilai.
+
+Dari Telegram pemilik aplikasi bisa mengirim empat perintah tetap: status, bersihkan cache, sapu gambar, dan muat ulang PHP. Yang dua terakhir minta balasan YA, dan muat ulang PHP ditolak selama ada ruang ujian berjalan. Tidak ada perintah bebas.
+
+Agen AI di server (Hermes Agent dan 9router) ditanyakan dan ditolak, karena agen dengan akses perintah server bisa membaca soal yang disegel, kunci jawaban, dan nilai, mengirimnya ke penyedia model di luar negeri, dan berebut tenaga dengan siswa di pagi hari ujian. WhatsApp ditunda, Telegram dipakai lebih dulu karena gratis dan bot resminya mudah. Tidak ada proses yang menyala terus: pemeriksaan lewat cron, perintah masuk lewat satu alamat PHP. Pemantau dari luar ke `/up` tetap wajib, karena server yang mati total tidak bisa mengabari dirinya sendiri.
+
 ---
 
 ## 6. Teknologi

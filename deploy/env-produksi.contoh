@@ -62,6 +62,13 @@ INERTIA_DEVTOOLS_ENABLED=false
 NOTIFIKASI_KUNCI_PUBLIK=
 NOTIFIKASI_KUNCI_RAHASIA=
 
+# Laporan server ke Telegram pemilik aplikasi. Kosong berarti mati.
+# Token dari @BotFather, chat id dari @userinfobot, rahasia teks acak
+# (openssl rand -hex 24). Sesudah diisi: php artisan ujian:pasang-telegram
+TELEGRAM_TOKEN=
+TELEGRAM_CHAT_ID=
+TELEGRAM_RAHASIA=
+
 # Pembayaran langganan sekolah lewat Tripay. Kosong berarti tombol Bayar mati
 # dan langganan dicatat tangan oleh superadmin. Alamat wajib ikut diganti saat
 # kuncinya diisi, karena bawaan aplikasi adalah mode uji (api-sandbox).

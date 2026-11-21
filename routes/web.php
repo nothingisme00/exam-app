@@ -45,6 +45,7 @@ use App\Http\Controllers\Superadmin\PaketController;
 use App\Http\Controllers\Superadmin\PengaturanController;
 use App\Http\Controllers\Superadmin\SekolahController;
 use App\Http\Controllers\TandaTanganController;
+use App\Http\Controllers\TelegramController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [DashboardController::class, 'index'])->name('mula');
@@ -376,6 +377,13 @@ Route::middleware('auth')->prefix('api')->group(function () {
 // supaya ketukan pemantau tiap menit tidak membuat baris sesi. Wajib di atas
 // alamat masuk sekolah, yang kalau tidak menelan /up.
 Route::get('up', fn () => response('OK', 200, ['Content-Type' => 'text/plain']))
+    ->withoutMiddleware('web');
+
+// Perintah dari Telegram pemilik aplikasi. Tanpa kelompok web dan tanpa
+// pembatas laju, karena keduanya memakai database, dan perintah status justru
+// paling dibutuhkan saat database mati. Pengamannya rahasia tajuk dan nomor
+// chat di TelegramController.
+Route::post('telegram/kabar', [TelegramController::class, 'kabar'])
     ->withoutMiddleware('web');
 
 // Alamat masuk tiap sekolah, misalnya namadomain.id/gim. Wajib tetap paling

@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\KeadaanServer;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -26,3 +27,10 @@ Schedule::command('ujian:bersihkan-cache')->dailyAt('01:30');
 // beta ruang yang selesai 15.15 masih berjalan pukul 22.12 karena laptopnya
 // sempat mati. Murah, karena perintahnya menyaring di database lebih dulu.
 Schedule::command('ujian:tutup-sesi-lewat')->everyMinute()->withoutOverlapping();
+
+// Tanda penjadwal masih hidup, dibaca ujian:pantau-server yang jalan lewat
+// baris cron sendiri. Berkas, bukan cache, supaya tetap terbaca saat database mati.
+Schedule::call(fn () => touch(KeadaanServer::berkasPenjadwal()))->everyMinute()->name('tanda-penjadwal');
+
+// Ringkasan pagi ke Telegram pemilik aplikasi, sebelum ruang ujian pertama dibuka.
+Schedule::command('ujian:ringkasan-server')->dailyAt('06:00');

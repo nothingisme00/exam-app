@@ -43,6 +43,15 @@ return [
     // php artisan ujian:buat-kunci-notifikasi. Kosong berarti mati.
     // openssl_conf hanya untuk laptop Windows, yang PHP-nya tidak bisa membuat
     // kunci tanpa letak openssl.cnf.
+    // Laporan server dan perintah perawatan untuk pemilik aplikasi, lihat
+    // App\Support\Telegram. Kosong berarti mati. Rahasia adalah teks acak yang
+    // dikirim Telegram di tajuk setiap pesan masuk.
+    'telegram' => [
+        'token' => env('TELEGRAM_TOKEN'),
+        'chat_id' => env('TELEGRAM_CHAT_ID'),
+        'rahasia' => env('TELEGRAM_RAHASIA'),
+    ],
+
     'notifikasi' => [
         'publik' => env('NOTIFIKASI_KUNCI_PUBLIK'),
         'rahasia' => env('NOTIFIKASI_KUNCI_RAHASIA'),
