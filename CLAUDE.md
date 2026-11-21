@@ -535,8 +535,9 @@ karena ujian susulan dan kelas gabungan itu sah.
 **Jalur utama menjadwalkan ujian adalah Jadwalkan ujian** sejak 4 Oktober
 2026, atas permintaan pemilik produk yang menilai alur lama terbalik dari cara
 sekolah berpikir. Menunya ikut berganti nama jadi Jadwal ujian. Operator
-memilih satu paket terkunci, menulis tanggal, jam, dan ruangan, lalu siswa
-kelas tujuan paket itu sudah tercentang. Layarnya
+memilih satu paket terkunci, menulis tanggal dan jam, lalu siswa kelas tujuan
+paket itu sudah tercentang dengan ruang tiap kelas terisi nama kelasnya sejak
+21 November 2026, lihat bagian ruang per kelas di akhir berkas. Layarnya
 `Pages/Operator/JadwalkanUjian.vue`, servernya `jadwalkan` dan `simpanJadwal`
 di `Operator\SesiUjianController`. Hal yang gampang rusak:
 
@@ -5531,12 +5532,14 @@ tanpa wali, bukan butir menu. Hal yang gampang rusak:
    menghitung kelas yang walinya benar benar berubah.
 
 **Mapel berikutnya di ruang yang sama.** `simpanJadwal` selalu kembali ke
-`/operator/sesi/jadwalkan?ruangan=...&mulai=...`, dengan jam sesudah sesi
-terakhir selesai ditambah 30 menit, kembar dengan jeda `jamBerikutnya`. Dulu
-satu sesi ke rinciannya dan beberapa sesi ke daftar. Hal yang gampang rusak:
+`/operator/sesi/jadwalkan?mulai=...`, dengan jam sesudah sesi terakhir
+selesai ditambah 30 menit, kembar dengan jeda `jamBerikutnya`. Dulu satu sesi
+ke rinciannya dan beberapa sesi ke daftar. Sejak 21 November 2026 alamatnya
+tidak membawa `ruangan` lagi, karena ruang per kelas diingat layarnya, lihat
+bagian ruang per kelas di akhir berkas. Hal yang gampang rusak:
 
-1. **`jadwalkan` membaca `ruangan` dan `mulai` sebagai `isianAwal`,** dan
-   `mulai` yang bukan bentuk `2026-12-01T09:30` diabaikan.
+1. **`jadwalkan` membaca `mulai` sebagai `isianAwal`,** dan `mulai` yang
+   bukan bentuk `2026-12-01T09:30` diabaikan.
 2. **`useForm` mempertahankan isian lama** karena halaman tujuannya sama, jadi
    `onSuccess` di `simpan` mengisi ulang formulir dari `isianAwal` yang baru.
    Ketahuan lewat browse: tanpa itu paket dan jam lama tetap terisi.
@@ -7500,3 +7503,51 @@ lewat `Guru\PaketUjianController::ubah`. Hal yang gampang rusak:
    guru tahu mapel juga diubah lewat tombol Ubah.
 
 Tesnya di `tests/Feature/Guru/PaketBaruTest.php`.
+
+## Perubahan 21 November 2026: ruang per kelas di Jadwalkan ujian
+
+Pemilik produk bertanya arti "Kapan dan di ruang mana", karena paket UAS
+untuk tujuh kelas XI tercentang semua ke satu isian Ruangan, jadi 200 lebih
+siswa terbaca satu ruang dengan satu token. Dulu tujuh ruang berarti tujuh
+kali Jadwalkan sambil melepas centang kelas lain, dan tiap kali jamnya harus
+diketik ulang karena formulir menawarkan mapel berikutnya di ruang yang sama.
+Pemilik produk menjawab siswa **kebanyakan ujian di kelasnya sendiri, kadang
+dua kelas kecil digabung**, dan memilih **ruang per kelas dalam satu
+formulir**. Tetap satu ruang sekali tetapi formulir kembali ke paket yang sama
+tidak dipilih. PRD 7.4 sudah diperbarui. Tidak ada migrasi, alamat API tetap
+tujuh.
+
+Langkah 2 berisi jam, Tambah sesi, lalu **Ruang tiap kelas**: satu baris per
+kelas yang siswanya tercentang, dengan isian ruang terisi nama kelasnya dan
+pilihan Sesi kalau sesinya lebih dari satu. Pilihan sesi per kelas pindah dari
+langkah 3 ke baris ini. Kelas yang ruang dan sesinya sama dengan kelas lain
+menulis "Satu ruang dengan XI LAYKES A". Hal yang gampang rusak:
+
+1. **Kiriman `simpanJadwal` berupa daftar `sesi`, tiap butir satu ruang pada
+   satu jam** (`ruangan`, `jadwal_mulai`, `siswa_id`). `ruangan` di akar
+   kiriman sudah tidak dibaca. Butirnya disusun `susunJadwal` di
+   `resources/js/jadwal.js`, diuji `tests/js/jadwal.test.js`, yang
+   menggabung kelas beruang dan bersesi sama dan merapikan spasi nama ruang.
+2. **Server ikut menggabung butir beruang dan berjam sama** sebelum
+   memeriksa apapun, karena indeks unik `(tahun_ajaran_id, ruangan,
+   jadwal_mulai)` di `sesi_ujian` menolak baris kedua di dalam transaksi.
+3. **Jam bertumpuk hanya dibandingkan di dalam ruang yang sama,** lewat
+   `groupBy('ruangan')` lalu urut jam mulai. Dulu dibandingkan lintas semua
+   butir, yang akan menolak dua ruang berbeda di jam yang sama.
+4. **Semua galat ruang dan jam berkunci `sesi`** dan menyebut nama ruangnya,
+   termasuk ruang yang sudah dibuka dan ruang ulangan harian. Layar
+   menampilkan semua kunci berawalan `sesi` di bawah daftar ruang lewat
+   computed `galat`.
+5. **Batas kiriman `JADWAL_PALING_BANYAK` 60** (ruang dikali sesi). Batas
+   empat sesi hanya di tombol Tambah sesi.
+6. **Ruang yang diganti operator diingat `ruangDiingat` di memori
+   komponen,** dan dipakai lagi di `pilihPaket` untuk mapel berikutnya. Ini
+   bergantung pada komponen yang tidak dipasang ulang sesudah `post` ke
+   halaman yang sama. Muat ulang halaman kembali ke nama kelas, dan itu
+   diterima. Jangan memindahkannya ke alamat.
+7. **Siswa yang sudah dijadwalkan tetap tidak ikut tercentang,** jadi kelas
+   yang dibagi dua ruang dengan melepas sebagian siswanya masih bisa
+   dijadwalkan dua kali.
+
+Tesnya di `SesiUjianTest`, `UlanganHarianOperatorTest`, dan
+`tests/js/jadwal.test.js`.

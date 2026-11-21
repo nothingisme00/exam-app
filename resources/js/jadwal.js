@@ -1,5 +1,6 @@
-// Siswa satu paket dibagi ke beberapa sesi di ruang yang sama, keputusan
-// pemilik produk 16 November 2026. Logikanya di sini supaya bisa diuji.
+// Logika layar Jadwalkan ujian, di sini supaya bisa diuji. Siswa satu paket
+// boleh dibagi ke beberapa sesi (16 November 2026), dan tiap kelas punya
+// ruangnya sendiri (21 November 2026), keduanya keputusan pemilik produk.
 
 const JEDA_MENIT = 30
 
@@ -35,4 +36,34 @@ export function bagiKelas(kelas, jumlahSesi) {
     }
 
     return hasil
+}
+
+// Satu butir per ruang pada satu jam, yang jadi satu jadwal dengan satu token.
+// Kelas yang ruang dan sesinya sama digabung, karena server menolak dua jadwal
+// di ruang dan jam yang sama. Ruang kosong tetap ikut, supaya layar tahu
+// masih ada yang belum ditulis.
+export function susunJadwal({ kelas, siswaId, ruang, sesiKelas, jam }) {
+    const butir = new Map()
+
+    jam.forEach((jadwalMulai, urut) => {
+        for (const satu of kelas) {
+            const siswa = satu.siswa.filter((orang) => siswaId.includes(orang.id)).map((orang) => orang.id)
+
+            if (siswa.length === 0 || (sesiKelas[satu.id] ?? 0) !== urut) {
+                continue
+            }
+
+            const ruangan = (ruang[satu.id] ?? '').trim().replace(/\s+/g, ' ')
+            const kunci = urut + '|' + ruangan
+
+            if (! butir.has(kunci)) {
+                butir.set(kunci, { ruangan, jadwal_mulai: jadwalMulai, siswa_id: [], kelas: [] })
+            }
+
+            butir.get(kunci).siswa_id.push(...siswa)
+            butir.get(kunci).kelas.push(satu.nama)
+        }
+    })
+
+    return [...butir.values()]
 }

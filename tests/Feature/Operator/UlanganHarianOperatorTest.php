@@ -114,9 +114,8 @@ class UlanganHarianOperatorTest extends TestCase
 
         $this->actingAs($this->operator)->post('/operator/sesi/jadwalkan', [
             'paket_id' => $uts->id,
-            'ruangan' => 'XII DKV 1',
-            'sesi' => [['jadwal_mulai' => today()->setTime(7, 30)->format('Y-m-d\TH:i'), 'siswa_id' => [$budi->id]]],
-        ])->assertSessionHasErrors('ruangan');
+            'sesi' => [['ruangan' => 'XII DKV 1', 'jadwal_mulai' => today()->setTime(7, 30)->format('Y-m-d\TH:i'), 'siswa_id' => [$budi->id]]],
+        ])->assertSessionHasErrors('sesi');
 
         $this->assertSame(1, $this->ruang->peserta()->count());
     }
@@ -125,8 +124,7 @@ class UlanganHarianOperatorTest extends TestCase
     {
         $this->actingAs($this->operator)->post('/operator/sesi/jadwalkan', [
             'paket_id' => $this->ulangan->id,
-            'ruangan' => 'Ruang 9',
-            'sesi' => [['jadwal_mulai' => today()->setTime(10, 0)->format('Y-m-d\TH:i'), 'siswa_id' => [$this->ruang->peserta()->value('siswa_id')]]],
+            'sesi' => [['ruangan' => 'Ruang 9', 'jadwal_mulai' => today()->setTime(10, 0)->format('Y-m-d\TH:i'), 'siswa_id' => [$this->ruang->peserta()->value('siswa_id')]]],
         ])->assertSessionHasErrors('paket_id');
     }
 
