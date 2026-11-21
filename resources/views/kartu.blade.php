@@ -83,33 +83,27 @@
         .kop .sekolah { font-size: 10.5px; line-height: 1.15; font-weight: 700; text-transform: uppercase; }
         .kop .tahun { font-size: 10px; }
 
-        /* QR alamat masuk di kanan tabel data, supaya tinggi kartu tidak
-           bertambah. Yang berkurang lebar kolom isian. */
-        .isi { display: flex; align-items: center; gap: 2mm; margin: .8mm 0; }
-        .qr { flex: none; width: 18mm; height: 18mm; }
+        /* Badan kartu dua kolom memenuhi sisa tinggi kartu: kiri tabel data
+           lalu pesan sekolah di dasar, kanan QR alamat masuk lalu tanda
+           tangan kepala sekolah di dasar. Sisa tinggi jatuh di tengah tiap
+           kolom, bukan di satu pojok. */
+        .badan { flex: 1; display: grid; grid-template-columns: 1fr 36mm; column-gap: 2.5mm; margin-top: .8mm; }
+        .kiri, .kanan { display: flex; flex-direction: column; min-width: 0; }
+        .kanan { align-items: center; }
+        .qr { flex: none; width: 22mm; height: 22mm; }
         .qr svg { display: block; width: 100%; height: 100%; }
 
-        .data { flex: 1; min-width: 0; border-collapse: collapse; font-size: 12.5px; line-height: 1.1; }
+        .data { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.12; }
         .data td { padding: 0; vertical-align: baseline; }
-        .data .label { width: 20mm; white-space: nowrap; }
-        .data .titik { width: 3mm; }
-        .data .nama { font-size: 13px; font-weight: 700; }
-        .data .rahasia { font-family: ui-monospace, monospace; font-size: 13.5px; font-weight: 700; letter-spacing: .06em; }
+        .data .label { width: 1%; white-space: nowrap; }
+        .data .titik { width: 3mm; text-align: center; }
+        .data .nama { font-size: 14.5px; font-weight: 700; }
+        .data .rahasia { font-family: ui-monospace, monospace; font-size: 15px; font-weight: 700; letter-spacing: .04em; }
 
-        /* Pesan sekolah di kiri ditebalkan supaya terbaca, tanda tangan
-           kepala sekolah di kanan. */
-        .kaki {
-            display: grid;
-            grid-template-columns: 1fr 36mm;
-            gap: 3mm;
-            align-items: end;
-            margin-top: auto;
-            padding-top: 1mm;
-            font-size: 9.5px;
-            line-height: 1.2;
-        }
-        .kaki .catatan { font-weight: 700; }
-        .ttd { text-align: center; }
+        /* Pesan sekolah ditebalkan supaya terbaca. */
+        .catatan, .ttd { margin-top: auto; padding-top: 1mm; font-size: 9.5px; line-height: 1.2; }
+        .catatan { font-weight: 700; }
+        .ttd { width: 100%; text-align: center; }
         /* Tanda tangan digital duduk di tengah ruang dan menumpang sedikit ke
            nama di bawahnya seperti tanda tangan basah, tanpa menambah tinggi
            kartu. Latarnya sudah transparan dari TandaTangan::bersihkan. */
@@ -138,11 +132,12 @@
             .kartu { min-height: 70mm; }
         }
 
-        /* Ditakar lewat PDF Chrome 20 November 2026: ruang per baris 71,1 mm,
+        /* Ditakar lewat PDF Chrome 21 November 2026: ruang per baris 71,1 mm,
            kartu dipatok paling pendek 70 mm. Kartu terpanjang (judul PENILAIAN
-           AKHIR SEMESTER, nama siswa, nama sekolah, dan nama kepala sekolah
-           sama sama dua baris, NISN, dua logo, tanda tangan, QR, pesan 150
-           huruf) pas 71,1 mm. Kalau huruf atau baris ditambah, takar ulang
+           AKHIR SEMESTER, nama siswa tiga baris, nama sekolah dan nama kepala
+           sekolah dua baris, NISN, dua logo, tanda tangan, QR 22 mm, pesan 150
+           huruf) 69,6 mm, ditentukan kolom kanan (QR dan tanda tangan). Kalau
+           huruf atau baris ditambah, takar ulang
            supaya tetap delapan kartu per lembar. Tepi 4 mm mendekati batas
            cetak sebagian printer, naikkan ke 5 mm kalau bingkai terpotong. */
         @page { size: A4 portrait; margin: 4mm; }
@@ -187,31 +182,32 @@
                     @endif
                 </div>
 
-                <div class="isi">
-                    <table class="data">
-                        <tr><td class="label">Nama</td><td class="titik">:</td><td class="nama">{{ $satu['nama'] }}</td></tr>
-                        <tr><td class="label">Kelas</td><td class="titik">:</td><td>{{ $kelas->nama }}</td></tr>
-                        @if ($satu['nomor_induk'])
-                            <tr><td class="label">NISN</td><td class="titik">:</td><td>{{ $satu['nomor_induk'] }}</td></tr>
-                        @endif
-                        <tr><td class="label">Username</td><td class="titik">:</td><td class="rahasia">{{ $satu['identitas'] }}</td></tr>
-                        <tr><td class="label">Kata sandi</td><td class="titik">:</td><td class="rahasia">{{ $satu['kata_sandi'] ?? 'belum ada' }}</td></tr>
-                    </table>
-                    <div class="qr" role="img" aria-label="QR alamat masuk"></div>
-                </div>
-
-                <div class="kaki">
-                    <p class="catatan">{{ $catatan }}</p>
-                    <div class="ttd">
-                        <p>{{ $tempatTanggal }}</p>
-                        <p>Kepala Sekolah,</p>
-                        <div class="ruang">@if ($ttdKepala)<img src="{{ $ttdKepala }}" alt="">@endif</div>
-                        @if ($kepala)
-                            <p class="nama-kepala">{{ $kepala }}</p>
-                        @else
-                            <p>(.................................)</p>
-                        @endif
-                        @if ($nipKepala)<p>{{ $sebutanNomorKepala }} {{ $nipKepala }}</p>@endif
+                <div class="badan">
+                    <div class="kiri">
+                        <table class="data">
+                            <tr><td class="label">Nama</td><td class="titik">:</td><td class="nama">{{ $satu['nama'] }}</td></tr>
+                            <tr><td class="label">Kelas</td><td class="titik">:</td><td>{{ $kelas->nama }}</td></tr>
+                            @if ($satu['nomor_induk'])
+                                <tr><td class="label">NISN</td><td class="titik">:</td><td>{{ $satu['nomor_induk'] }}</td></tr>
+                            @endif
+                            <tr><td class="label">Username</td><td class="titik">:</td><td class="rahasia">{{ $satu['identitas'] }}</td></tr>
+                            <tr><td class="label">Kata sandi</td><td class="titik">:</td><td class="rahasia">{{ $satu['kata_sandi'] ?? 'belum ada' }}</td></tr>
+                        </table>
+                        <p class="catatan">{{ $catatan }}</p>
+                    </div>
+                    <div class="kanan">
+                        <div class="qr" role="img" aria-label="QR alamat masuk"></div>
+                        <div class="ttd">
+                            <p>{{ $tempatTanggal }}</p>
+                            <p>Kepala Sekolah,</p>
+                            <div class="ruang">@if ($ttdKepala)<img src="{{ $ttdKepala }}" alt="">@endif</div>
+                            @if ($kepala)
+                                <p class="nama-kepala">{{ $kepala }}</p>
+                            @else
+                                <p>(.................................)</p>
+                            @endif
+                            @if ($nipKepala)<p>{{ $sebutanNomorKepala }} {{ $nipKepala }}</p>@endif
+                        </div>
                     </div>
                 </div>
             </div>

@@ -7250,11 +7250,17 @@ Hal yang gampang rusak:
    tidak ada di laptop. Satu QR dibuat sekali lalu ditempel ke semua `.qr`.
    Berkasnya masuk `input` di `vite.config.js` dan dimuat `@vite` di
    `kartu.blade.php`, tanpa CSS aplikasi.
-3. **QR 18 mm di `.isi`, flex bersama tabel `.data`.** Tabel lima baris sudah
-   setinggi QR, jadi tinggi kartu tidak bertambah. Yang berkurang lebar kolom
-   isian, dari sekitar 68 jadi 48 mm. Ditakar lewat PDF Chrome tanpa layar:
-   jumlah halaman 16 kartu sama persis dengan dan tanpa QR, termasuk nama
-   siswa dua baris dan kartu tanpa NISN.
+3. **Badan kartu dua kolom sejak 21 November 2026,** atas permintaan pemilik
+   produk yang melihat ruang kosong di kiri bawah sesudah `min-height` di
+   butir 4. `.badan` (`flex: 1`, grid `1fr 36mm`): `.kiri` berisi tabel data
+   lalu pesan sekolah di dasar, `.kanan` berisi QR 22 mm lalu tanda tangan di
+   dasar, keduanya lewat `margin-top: auto`. Huruf data 14 piksel, nama 14,5,
+   username dan kata sandi 15, dan lebar label mengikuti tulisannya. Kolom
+   isian jadi sekitar 26 mm, jadi nama 37 huruf terlipat tiga baris, dan itu
+   masih muat. Tinggi kartu terberat ditentukan kolom kanan, 69,6 dari 71,1
+   mm, jadi QR atau tanda tangan yang dibesarkan lagi wajib ditakar ulang.
+   `SiswaKartuTest` menolak kata Ruang dan Sesi di seluruh halaman, termasuk
+   komentar CSS.
 4. **Kartu sedikit lebih besar dan tanpa garis putus putus** di hari yang
    sama, atas permintaan pemilik produk. Dipilih tetap delapan per lembar
    dengan huruf tetap (enam per lembar berhuruf besar tidak dipilih). Garis
@@ -7263,11 +7269,10 @@ Hal yang gampang rusak:
    pendek ikut memenuhi barisnya. Ruang per baris 71,1 mm. Ditakar: 16 kartu
    tetap dua halaman sampai `min-height` 71 mm, dan 70 dipilih sebagai
    cadangan pembulatan printer.
-5. **Kombinasi terberat pas di ruangnya:** nama siswa, nama sekolah, dan nama
-   kepala sekolah bergelar sama sama dua baris, NISN, dua logo, tanda tangan,
-   dan pesan 150 huruf, isinya sekitar 71,1 mm. Dulu tiga halaman, sekarang
-   dua karena kartu lebih lebar. Satu baris tambahan apapun di kartu
-   menumpahkannya lagi.
+5. **Kombinasi terberat muat:** nama siswa, nama sekolah, dan nama kepala
+   sekolah bergelar sama sama terlipat, NISN, dua logo, tanda tangan, dan
+   pesan 150 huruf. Dua halaman untuk 16 kartu, dengan nama satu, dua, dan
+   tiga baris, maupun kartu tanpa NISN dan logo.
 6. **Tepi 4 mm mendekati batas cetak sebagian printer** (3 sampai 5 mm).
    Kalau bingkai luar terpotong di printer sekolah, naikkan ke 5 mm lalu
    takar ulang.
