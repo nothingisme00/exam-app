@@ -93,6 +93,26 @@ class KunciKeluarTest extends TestCase
         $this->assertFalse($this->peserta->fresh()->terkunci);
     }
 
+    // HP siswa dari rumah yang terkunci lalu diam dua menit tertulis Terputus.
+    // Dulu Buka kembali milik pengawas lolos dan mengosongkan kuncinya, padahal
+    // yang membuka siswa dari rumah hanya operator.
+    public function test_pengawas_tidak_bisa_membuka_kembali_siswa_dari_rumah_yang_terkunci(): void
+    {
+        $this->peserta->forceFill(['dari_rumah' => true])->save();
+        $this->kirimKeluar(1);
+        $this->peserta->forceFill(['terakhir_sinkron' => now()->subMinutes(5)])->save();
+
+        $this->actingAs($this->guru)
+            ->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')
+            ->assertJsonPath('peserta.0.pengawas_boleh_buka_kembali', false);
+
+        $this->bukaKembali($this->guru)->assertForbidden();
+        $this->assertTrue($this->peserta->fresh()->terkunci);
+
+        $this->bukaKembali($this->buatAkun(Peran::Operator, 'operator'))->assertOk();
+        $this->assertFalse($this->peserta->fresh()->terkunci);
+    }
+
     // Keluar halaman saat jaringan mati baru dilaporkan sesudah HP masuk lagi.
     // Dulu laporan itu mengunci siswa di server padahal HP-nya sudah terbuka,
     // dan Izinkan lanjut sesudahnya membuat HP itu macet tanpa kabar.
@@ -145,5 +165,11 @@ class KunciKeluarTest extends TestCase
     {
         return $this->actingAs($oleh)
             ->postJson('/api/pengawas/peserta/'.$this->peserta->id.'/izinkan-masuk-ulang');
+    }
+
+    private function bukaKembali(Pengguna $oleh): TestResponse
+    {
+        return $this->actingAs($oleh)
+            ->postJson('/api/pengawas/peserta/'.$this->peserta->id.'/buka-kembali', ['alasan' => 'perangkat_rusak']);
     }
 }

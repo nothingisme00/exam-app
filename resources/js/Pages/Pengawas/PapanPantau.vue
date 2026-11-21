@@ -10,6 +10,7 @@ import { bunyikan, hentikanBunyi, siapkanBunyi } from '../../bunyi.js'
 import { cocokCari, kelompokkanHadir, nomorUrut } from '../../hadir.js'
 import { catatanKeluar, JEDA_PANTAU_DETIK, keluarBaru, perluSegarPenuh } from '../../keluarHalaman.js'
 import { notifikasiDidukung, nyalakanNotifikasi } from '../../notifikasi.js'
+import { pesanGagal } from '../../pertolongan.js'
 import { segarBerkala } from '../../segar.js'
 import { tanya } from '../../tanya.js'
 import { ambil } from '../../ujian/kirim.js'
@@ -19,8 +20,13 @@ const props = defineProps({
     // Operator boleh membuka lagi ruang yang sudah ditutup.
     bisaBukaLagi: { type: Boolean, default: false },
     alasanBukaKembali: { type: Array, required: true },
-    // Kosong kalau kunci notifikasi belum diisi di .env server.
+    // Kosong kalau kunci notifikasi belum diisi di .env server, dan untuk
+    // operator, karena kotak alarm hanya untuk pengawas ruang.
     kunciNotifikasi: { type: String, default: null },
+    // Halaman link pengawas dari link, kosong untuk guru dan operator.
+    alamatLink: { type: String, default: null },
+    // Buka sesi paling cepat 10 menit sebelum jam mulai, lihat BukaRuang.
+    bukaMulai: { type: Object, required: true },
 })
 
 const peserta = ref([])
@@ -47,6 +53,16 @@ const hadir = ref([])
 const sedangMembuka = ref(false)
 
 const perluDaftarHadir = computed(() => ! token.value && status.value === 'terjadwal')
+
+// Buka sesi mati sampai 10 menit sebelum jam mulai, keputusan pemilik produk
+// 21 November 2026. Jam HP dikoreksi selisihnya dengan jam server dari tanya
+// lengkap, supaya HP yang jamnya salah tidak menyalakan tombol terlalu awal.
+// Server tetap menolaknya kalau begitu.
+const sekarang = ref(Date.now())
+const selisihJam = ref(0)
+const belumWaktunya = computed(() => perluDaftarHadir.value
+    && sekarang.value + selisihJam.value < Date.parse(props.bukaMulai.pada))
+let detak = null
 // Dihitung dari peserta, supaya siswa yang dikeluarkan operator tidak ikut.
 const jumlahHadir = computed(() => peserta.value.filter((satu) => hadir.value.includes(satu.id)).length)
 const persenHadir = computed(() => (peserta.value.length ? Math.round(jumlahHadir.value / peserta.value.length * 100) : 0))
@@ -186,10 +202,15 @@ function catatKeluarBaru(daftar) {
 let penandaLama = null
 let putaranKe = 0
 
+// Tanya yang menggantung di wifi tersendat dihentikan, karena segarBerkala
+// baru menjadwalkan putaran berikutnya sesudah yang sebelumnya selesai. Dulu
+// satu tanya yang menggantung menghentikan papan dan sirenenya tanpa kabar.
+const BATAS_TANYA_MS = 15000
+
 async function denyutPantau() {
     putaranKe += 1
 
-    const ringkas = await ambil('/api/pengawas/sesi/' + props.sesi.id + '/pantau?ringkas=1')
+    const ringkas = await ambil('/api/pengawas/sesi/' + props.sesi.id + '/pantau?ringkas=1', { batasMs: BATAS_TANYA_MS })
 
     if (perluSegarPenuh(putaranKe, ringkas.berhasil ? ringkas.isi.penanda : null, penandaLama)) {
         await segarkan()
@@ -197,21 +218,31 @@ async function denyutPantau() {
 }
 
 async function segarkan() {
-    const hasil = await ambil('/api/pengawas/sesi/' + props.sesi.id + '/pantau')
+    const hasil = await ambil('/api/pengawas/sesi/' + props.sesi.id + '/pantau', { batasMs: BATAS_TANYA_MS })
 
     memuat.value = false
 
-    // Pengawas dari link ditolak begitu linknya diganti operator atau jam
-    // tugasnya lewat. Itu bukan soal jaringan, jadi kalimatnya dibedakan.
     if (! hasil.berhasil) {
-        catatanGagal.value = hasil.status === 403
-            ? 'Link Anda sudah tidak berlaku. Minta link baru ke operator.'
+        // Pengawas dari link yang ruangnya ditutup, jam tugasnya habis, atau
+        // linknya diganti operator diantar ke halaman linknya, yang menulis
+        // sebabnya. Sesi masuk yang habis juga, karena link itu memasukkan
+        // lagi HP yang sama. Dulu papan menulis link tidak berlaku walaupun
+        // ujiannya memang sudah selesai. Audit 21 November 2026.
+        if (props.alamatLink && [401, 403, 419].includes(hasil.status)) {
+            window.location.href = props.alamatLink
+
+            return
+        }
+
+        catatanGagal.value = [401, 403, 419].includes(hasil.status)
+            ? pesanGagal(hasil)
             : 'Belum tersambung. Periksa jaringan.'
 
         return
     }
 
     catatanGagal.value = ''
+    selisihJam.value = Date.parse(hasil.isi.waktu_server) - Date.now()
     penandaLama = hasil.isi.penanda
     catatKeluarBaru(hasil.isi.peserta)
     peserta.value = hasil.isi.peserta
@@ -264,16 +295,18 @@ function alihKelompok(kelompok) {
 
 // Token baru terbit sesudah daftar hadir disimpan. Token bisa dipotret lalu
 // dikirim ke teman di rumah, jadi yang tidak dicentang ditolak walaupun
-// tahu tokennya. Server tetap menerima yang tidak hadir.
+// tahu tokennya.
+//
+// Yang dikirim yang dicentang, bukan yang tidak. Siswa yang ditambah operator
+// sesudah penyegaran terakhir, atau selagi kotak tanya terbuka, belum pernah
+// dilihat pengawas, jadi ikut tidak hadir. Dulu siswa itu tercatat hadir.
 async function bukaSesi() {
-    const tidakHadir = peserta.value.filter((orang) => ! hadir.value.includes(orang.id)).map((orang) => orang.id)
-
-    if (tidakHadir.length > 0
-        && ! await tanya(tidakHadir.length + ' siswa belum dicentang dan tidak bisa masuk. Buka sesi?', { tombol: 'Buka sesi' })) {
+    if (belum.value > 0
+        && ! await tanya(belum.value + ' siswa belum dicentang dan tidak bisa masuk. Buka sesi?', { tombol: 'Buka sesi' })) {
         return
     }
 
-    router.post('/pengawas/sesi/' + props.sesi.id + '/buka', { tidak_hadir: tidakHadir }, {
+    router.post('/pengawas/sesi/' + props.sesi.id + '/buka', { hadir: hadir.value }, {
         preserveScroll: true,
         onStart: () => (sedangMembuka.value = true),
         onFinish: () => (sedangMembuka.value = false),
@@ -317,6 +350,7 @@ async function tahanLayar() {
 onMounted(() => {
     segarkan()
     hentikan = segarBerkala(denyutPantau, JEDA_PANTAU_DETIK)
+    detak = setInterval(() => (sekarang.value = Date.now()), 15000)
 
     document.addEventListener('visibilitychange', tahanLayar)
     document.addEventListener('visibilitychange', periksaIzin)
@@ -332,6 +366,7 @@ onMounted(() => {
 
 onUnmounted(() => {
     hentikan?.()
+    clearInterval(detak)
     hentikanBunyi()
     document.removeEventListener('visibilitychange', tahanLayar)
     document.removeEventListener('visibilitychange', periksaIzin)
@@ -658,14 +693,17 @@ onUnmounted(() => {
                         <div class="h-full rounded-full bg-merek-700 transition-[width]" :style="{ width: persenHadir + '%' }" />
                     </div>
                 </div>
-                <button
-                    type="button"
-                    class="tombol tombol-utama mt-3 w-full sm:mt-0 sm:w-auto sm:shrink-0"
-                    :disabled="memuat || sedangMembuka || jumlahHadir === 0"
-                    @click="bukaSesi"
-                >
-                    Buka sesi
-                </button>
+                <div class="mt-3 sm:mt-0 sm:shrink-0">
+                    <button
+                        type="button"
+                        class="tombol tombol-utama w-full sm:w-auto"
+                        :disabled="memuat || sedangMembuka || jumlahHadir === 0 || belumWaktunya"
+                        @click="bukaSesi"
+                    >
+                        Buka sesi
+                    </button>
+                    <p v-if="belumWaktunya" class="mt-1 text-center text-sm text-slate-600">Bisa dibuka mulai {{ bukaMulai.jam }}</p>
+                </div>
             </div>
         </template>
     </Utama>

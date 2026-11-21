@@ -149,6 +149,24 @@ class NotifikasiKeluarTest extends TestCase
         );
     }
 
+    // Kotak alarm wajib hanya untuk pengawas ruang, keputusan pemilik produk 21
+    // November 2026. Dulu laptop operator yang membuka papan pantau ikut
+    // didaftarkan, lalu dikabari tiap siswa keluar halaman di semua ruang yang
+    // pernah dibukanya. Langganan operator yang terlanjur tersimpan dilewati.
+    public function test_operator_tidak_diminta_alarm_dan_tidak_dikabari(): void
+    {
+        $operator = $this->buatAkun(Peran::Operator, 'operator');
+
+        $this->actingAs($operator)->get('/pengawas/sesi/'.$this->sesi->id)->assertInertia(
+            fn ($halaman) => $halaman->where('kunciNotifikasi', null)
+        );
+
+        $this->langganan([], $operator);
+        $this->kirimKeluar(1);
+
+        Http::assertNothingSent();
+    }
+
     private function langganan(array $ganti = [], $orang = null): TestResponse
     {
         return $this->actingAs($orang ?? $this->guru)->postJson('/pengawas/sesi/'.$this->sesi->id.'/notifikasi', [

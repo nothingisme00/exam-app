@@ -46,6 +46,15 @@ class JagaController extends Controller
         $saya = $this->akunPerangkat($request, $sekolah);
         $nomor = NomorSesi::untuk($ruang);
 
+        // HP yang dikenali lewat kukinya dimasukkan lagi, sama dengan link per
+        // ruang. Pengawas yang memilih ruang siang sejak pagi sesi masuknya
+        // sudah habis, dan dulu Buka ruang ini berujung layar masuk padahal
+        // akun pengawas tidak punya kata sandi. Audit 21 November 2026.
+        if ($saya !== null && ! $request->user()?->is($saya)) {
+            Auth::login($saya);
+            $request->session()->regenerate();
+        }
+
         // Memuat peserta.paket.mapel akan membaca seluruh baris peserta.
         $mapel = PesertaUjian::whereIn('sesi_id', $ruang->pluck('id'))
             ->join('paket_ujian', 'paket_ujian.id', '=', 'peserta_ujian.paket_id')
@@ -240,11 +249,14 @@ class JagaController extends Controller
             return null;
         }
 
-        return $this->ruang($sekolah)
+        // Dibaca utuh, bukan lewat pengawas:id,nama milik daftar ruang, karena
+        // akun ini dipakai untuk masuk.
+        $sesi = $this->ruang($sekolah)
             ->where('perangkat_pengawas', LinkController::sidik($kuki))
             ->whereNotNull('pengawas_id')
-            ->first()
-            ?->pengawas;
+            ->first();
+
+        return $sesi === null ? null : Pengguna::find($sesi->pengawas_id);
     }
 
     private function halaman(string $keadaan, string $kunci, ?string $nama = null, array $ruang = []): Response

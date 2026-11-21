@@ -25,7 +25,9 @@ const kata = ref('')
 
 // Laporan pengawas: siswa yang tidak dicentang di ruang yang belum ditutup.
 // Operator memutuskan dari sini boleh tidaknya mengerjakan dari rumah.
-const perluKeputusan = (orang) => orang.tidak_hadir && ! orang.sesi_ditutup
+// Sesudah jam selesai ruang siswanya ikut jadwal susulan, sama dengan pita
+// di beranda Pengawasan.
+const perluKeputusan = (orang) => orang.tidak_hadir && ! orang.sesi_ditutup && orang.masih_bisa_mulai
 const tidakHadirSaja = ref(props.hanyaTidakHadir)
 const jumlahTidakHadir = computed(() => props.peserta.filter(perluKeputusan).length)
 

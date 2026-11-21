@@ -71,6 +71,15 @@ class PesertaUjianAktif
         return response()->json(['kode' => $kode], 422);
     }
 
+    // Jam selesai ruang menahan siswa yang belum mulai, PRD 7.4. Untuk dia
+    // jadwal susulan. Dipakai juga papan pantau, supaya Tandai hadir dan
+    // Izinkan dari rumah tidak ditawarkan untuk siswa yang sudah tidak bisa
+    // mulai. Keputusan pemilik produk 21 November 2026.
+    public static function masihBisaMulai(SesiUjian $sesi): bool
+    {
+        return now()->lte($sesi->jadwal_selesai);
+    }
+
     private function lewatTokenRuangan(Request $request, Pengguna $siswa): PesertaUjian|string
     {
         $token = (string) $request->input('token');
@@ -184,7 +193,7 @@ class PesertaUjianAktif
         // terakhirnya tertahan di HP. Siswa yang waktunya berakhir tepat di
         // jam sesi juga kehilangan kelonggaran satu menitnya.
         if ($peserta->waktu_selesai === null) {
-            return now()->gt($sesi->jadwal_selesai) ? 'di_luar_jadwal' : null;
+            return self::masihBisaMulai($sesi) ? null : 'di_luar_jadwal';
         }
 
         $batas = $peserta->waktu_selesai->copy()->addSeconds(self::KELONGGARAN_DETIK);

@@ -125,6 +125,21 @@ class DariRumahTest extends TestCase
         );
     }
 
+    // Siswa yang belum mulai ditahan jam ruang, jadi izin sesudah jam selesai
+    // ruang tidak berguna. Untuk dia jadwal susulan, PRD 7.4. Pita operator
+    // juga tidak menghitungnya lagi.
+    public function test_sesudah_jam_selesai_ruang_tidak_bisa_diizinkan_dan_tidak_dihitung(): void
+    {
+        $this->sesi->forceFill(['jadwal_selesai' => now()->subMinute()])->save();
+
+        $this->izinkanDariRumah($this->operator)->assertStatus(422);
+        $this->assertFalse($this->peserta->fresh()->dari_rumah);
+
+        $this->actingAs($this->operator)->get('/pengawas')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('tidakHadir', 0)
+        );
+    }
+
     public function test_siswa_dari_rumah_mulai_tanpa_token(): void
     {
         $this->izinkanDariRumah($this->operator);

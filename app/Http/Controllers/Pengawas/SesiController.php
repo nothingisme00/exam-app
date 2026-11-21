@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Pengawas;
 
 use App\Enums\Peran;
 use App\Http\Controllers\Controller;
+use App\Models\Pengguna;
 use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
 use App\Support\BukaRuang;
@@ -53,7 +54,13 @@ class SesiController extends Controller
             ->withCount('peserta')
             ->with('pengawas:id,nama')
             ->orderBy('jadwal_mulai')
-            ->get();
+            ->get()
+            // Ruang yang jam tugasnya lewat sudah tertutup untuk pengawas dari
+            // link, sama dengan ruang yang ditutup. Dulu berandanya menulis
+            // bisa dibuka mulai jam yang sudah lewat. Audit 21 November 2026.
+            ->when($orang->peran === Peran::Pengawas, fn ($semua) => $semua
+                ->filter(fn (SesiUjian $satu) => now()->lte(WewenangPengawas::akhirTugas($satu)))
+                ->values());
 
         $kunciBersama = $operator ? $orang->sekolah->kunci_pengawas : null;
 
@@ -78,6 +85,9 @@ class SesiController extends Controller
                 'mulai' => $satu->jadwal_mulai->translatedFormat($operator ? 'H:i' : 'j F Y, H:i'),
                 'selesai' => $satu->jadwal_selesai->translatedFormat('H:i'),
                 'jumlah_peserta' => $satu->peserta_count,
+                // Buka sesi paling cepat 10 menit sebelum jam mulai.
+                'belum_bisa_dibuka' => BukaRuang::belumWaktunya($satu),
+                'bisa_dibuka_pada' => BukaRuang::bisaDibukaMulai($satu)->format('H:i'),
                 'ringkasan' => $ringkasan->get($satu->id, []),
                 // Operator melihat siapa yang memegang tiap ruang, supaya
                 // nama asing dari link bersama yang bocor langsung ketahuan.
@@ -93,8 +103,9 @@ class SesiController extends Controller
             'bisaCari' => $operator,
             'hariIni' => today()->translatedFormat('l, j F Y'),
             // Laporan pengawas untuk operator, yang memutuskan boleh tidaknya
-            // mengerjakan dari rumah. Ruang yang ditutup tidak bisa ditolong.
-            'tidakHadir' => $semua->where('tidak_hadir', true)->where('sesi_ditutup', false)->count(),
+            // mengerjakan dari rumah. Ruang yang ditutup dan ruang yang jamnya
+            // sudah selesai tidak bisa ditolong lagi, siswanya jadwal susulan.
+            'tidakHadir' => $semua->where('tidak_hadir', true)->where('sesi_ditutup', false)->where('masih_bisa_mulai', true)->count(),
         ]);
     }
 
@@ -185,10 +196,42 @@ class SesiController extends Controller
             // Tanpa status sesi, karena layar menyegarkan statusnya sendiri.
             'bisaBukaLagi' => WewenangPengawas::bolehBukaLagi($orang, $sesi),
             'alasanBukaKembali' => WewenangPengawas::ALASAN,
-            // Kosong kalau kunci notifikasi belum diisi di .env. Tanpa kunci
-            // ini kotak Nyalakan alarm tidak pernah muncul.
-            'kunciNotifikasi' => NotifikasiPengawas::aktif() ? config('services.notifikasi.publik') : null,
+            'alamatLink' => self::alamatLink($orang, $sesi),
+            // Tombol Buka sesi hidup sendiri di jam ini, lihat BukaRuang.
+            'bukaMulai' => [
+                'pada' => BukaRuang::bisaDibukaMulai($sesi)->toIso8601String(),
+                'jam' => BukaRuang::bisaDibukaMulai($sesi)->format('H:i'),
+            ],
+            // Kosong kalau kunci notifikasi belum diisi di .env, dan untuk
+            // operator. Tanpa kunci ini kotak Nyalakan alarm tidak pernah
+            // muncul. Kotak itu hanya untuk pengawas ruang, keputusan pemilik
+            // produk 21 November 2026, karena dulu laptop operator ikut
+            // didaftarkan dan dikabari tiap siswa keluar halaman di semua
+            // ruang yang pernah dibukanya.
+            'kunciNotifikasi' => NotifikasiPengawas::aktif() && $orang->peran !== Peran::Operator
+                ? config('services.notifikasi.publik')
+                : null,
         ]);
+    }
+
+    // Halaman link milik pengawas dari link. Ia diantar ke sana begitu papan
+    // pantau menolaknya, yaitu ruangnya ditutup, jam tugasnya habis, atau
+    // linknya diganti operator, dan halaman itu yang menulis sebabnya. Ruang
+    // yang dipilih lewat link bersama tidak punya link sendiri, jadi
+    // pengawasnya kembali ke lembar jaga. Guru dan operator tidak punya link.
+    private static function alamatLink(Pengguna $orang, SesiUjian $sesi): ?string
+    {
+        if ($orang->peran !== Peran::Pengawas) {
+            return null;
+        }
+
+        $bersama = $orang->sekolah->kunci_pengawas;
+
+        return match (true) {
+            $sesi->kunci_pengawas !== null => LinkPengawas::ruang($sesi->kunci_pengawas),
+            $bersama !== null => LinkPengawas::bersama($bersama),
+            default => '/pengawas',
+        };
     }
 
     // HP pengawas minta dikabari saat siswa ruang ini keluar halaman, lihat
@@ -230,12 +273,32 @@ class SesiController extends Controller
 
         abort_if($bukaLagi && ! WewenangPengawas::bolehBukaLagi($orang, $sesi), 403);
 
-        $tidakHadir = array_map('intval', (array) $request->input('tidak_hadir', []));
+        // Tombolnya sudah mati sebelum jamnya, tapi halaman yang lama terbuka
+        // bisa basi. Token tidak terbit.
+        if (BukaRuang::belumWaktunya($sesi)) {
+            return back()->with('pesan', 'Sesi baru bisa dibuka mulai pukul '.BukaRuang::bisaDibukaMulai($sesi)->format('H:i').'.');
+        }
+
+        // Papan pantau mengirim yang dicentang. Siswa yang ditambah operator
+        // sesudah daftar di HP pengawas terakhir disegarkan belum pernah
+        // dilihatnya, jadi ikut tidak hadir. Dulu yang dikirim yang tidak
+        // dicentang, dan siswa itu tercatat hadir. Audit 21 November 2026.
+        // Daftar tidak hadir tetap diterima dari papan lama yang masih terbuka
+        // selama pemasangan. Tanpa keduanya, yaitu operator membuka langsung
+        // dari beranda, semua hadir.
+        $hadir = match (true) {
+            $request->has('hadir') => array_map('intval', (array) $request->input('hadir')),
+            $request->has('tidak_hadir') => $sesi->peserta()
+                ->whereNotIn('id', array_map('intval', (array) $request->input('tidak_hadir')))
+                ->pluck('id')
+                ->all(),
+            default => null,
+        };
 
         // Token ditulis di papan tulis, jadi sekali terbit tidak boleh berubah.
         // Pengawas yang masih mencentang saat operator membuka dari kantor
         // wajib tahu centangnya tidak dipakai.
-        if (! BukaRuang::buka($sesi, $tidakHadir)) {
+        if (! BukaRuang::buka($sesi, $hadir)) {
             return back()->with('pesan', 'Ruang ini sudah dibuka lebih dulu. Centang daftar hadir Anda tidak dipakai.');
         }
 
@@ -312,6 +375,11 @@ class SesiController extends Controller
         // Satu mapel satu lembar, keputusan pemilik produk 18 November 2026,
         // karena daftar hadir sekolah diarsipkan per mapel yang diujikan.
         // Ruang satu mapel tetap selembar walaupun kelasnya lebih dari satu.
+        //
+        // Urutannya kembar dengan kelompokkanHadir di resources/js/hadir.js,
+        // yang memberi nomor di papan pantau, jadi tanpa membedakan huruf
+        // besar dan angka dibaca sebagai angka. Dulu pembanding bawaan PHP
+        // menaruh ANDI SAPUTRA sebelum Ahmad Fauzi dan nomornya tertukar.
         $lembar = $semua
             ->map(fn (PesertaUjian $satu) => [
                 'identitas' => $satu->siswa->identitas,
@@ -321,7 +389,7 @@ class SesiController extends Controller
                 'tidak_hadir' => $dibuka && ! $satu->hadir,
                 'dari_rumah' => $satu->dari_rumah,
             ])
-            ->sortBy([['mapel', 'asc'], ['kelas', 'asc'], ['nama', 'asc']])
+            ->sortBy([['mapel', 'asc'], ['kelas', 'asc'], ['nama', 'asc']], SORT_NATURAL | SORT_FLAG_CASE)
             ->groupBy('mapel')
             ->map(function ($peserta, $mapel) use ($dibuka) {
                 $hadir = $dibuka ? $peserta->where('tidak_hadir', false)->count() : null;
@@ -370,16 +438,8 @@ class SesiController extends Controller
         // jadi diantar ke halaman linknya yang menulis sesi sudah selesai.
         // Kalau operator membuka lagi ruangnya, link yang sama membawanya
         // kembali.
-        // Ruang yang dipilih lewat link bersama tidak punya link sendiri, jadi
-        // pengawasnya kembali ke lembar jaga.
         if ($orang->peran === Peran::Pengawas) {
-            $bersama = $orang->sekolah->kunci_pengawas;
-
-            return redirect(match (true) {
-                $sesi->kunci_pengawas !== null => LinkPengawas::ruang($sesi->kunci_pengawas),
-                $bersama !== null => LinkPengawas::bersama($bersama),
-                default => '/pengawas',
-            });
+            return redirect(self::alamatLink($orang, $sesi));
         }
 
         return back()->with('berhasil', $tertahan->isEmpty()

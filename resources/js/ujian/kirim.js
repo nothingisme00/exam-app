@@ -62,8 +62,11 @@ async function jalankan(alamat, { batasMs, signal, ...pengaturan }) {
     return { berhasil: false, kode, status: balasan.status, isi }
 }
 
-export function ambil(alamat) {
-    return jalankan(alamat, { method: 'GET' })
+// `lain` untuk batasMs dan signal, dipakai papan pantau pengawas yang bertanya
+// tiap 5 detik. Tanpa batas, satu tanya yang menggantung menghentikan papan
+// dan sirenenya.
+export function ambil(alamat, lain = {}) {
+    return jalankan(alamat, { ...lain, method: 'GET' })
 }
 
 // `lain` untuk pilihan fetch tambahan, yaitu keepalive bagi kabar keluar

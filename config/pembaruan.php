@@ -21,6 +21,47 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-21-2',
+        'versi' => '1.8',
+        'guru' => [
+            [
+                'ikon' => 'pantau',
+                'judul' => 'Buka sesi 10 menit sebelum',
+                'isi' => [
+                    'Buka sesi baru bisa ditekan 10 menit sebelum mulai',
+                    'Daftar hadir tetap bisa dicentang lebih awal',
+                ],
+            ],
+        ],
+        'operator' => [
+            [
+                'ikon' => 'pantau',
+                'judul' => 'Buka sesi 10 menit sebelum',
+                'isi' => [
+                    'Buka sesi baru bisa ditekan 10 menit sebelum mulai',
+                    'Berlaku di beranda Pengawasan dan papan pantau',
+                    'Siswa tetap mulai tepat di jam ujian',
+                ],
+            ],
+        ],
+    ],
+    [
+        'id' => '2026-11-21',
+        'versi' => '1.7',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'pantau',
+                'judul' => 'Papan pantau lebih andal',
+                'isi' => [
+                    'Papan tetap menyegar walau wifi tersendat',
+                    'Kotak alarm hanya untuk pengawas ruang',
+                    'Tandai hadir hilang sesudah jam ujian ruang selesai',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-11-20-4',
         'versi' => '1.6',
         'guru' => [],

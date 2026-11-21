@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Http\Middleware\PesertaUjianAktif;
 use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
 use Illuminate\Database\Eloquent\Builder;
@@ -59,6 +60,10 @@ class KeadaanPeserta
                     : null,
                 'hadir' => $satu->hadir,
                 'tidak_hadir' => self::tidakHadir($satu),
+                // Sesudah jam selesai ruang, siswa yang belum mulai tidak bisa
+                // mulai lagi dan ikut jadwal susulan. Tandai hadir dan Izinkan
+                // dari rumah tidak ditawarkan untuknya. 21 November 2026.
+                'masih_bisa_mulai' => PesertaUjianAktif::masihBisaMulai($satu->sesi),
                 'sesi_dibuka' => $satu->sesi->status !== 'terjadwal',
                 'sesi_ditutup' => $satu->sesi->status === 'ditutup',
                 'terjawab' => $satu->jawaban_count,
@@ -84,9 +89,10 @@ class KeadaanPeserta
             ])
             // Pembanding sortBy dipanggil dengan dua baris sekaligus. Dulu
             // hanya membaca baris pertama, jadi yang terputus tidak naik.
+            // Nama tanpa membedakan huruf besar, sama dengan daftar hadir.
             ->sortBy([
                 fn ($a, $b) => self::URUTAN[$a['keadaan']] <=> self::URUTAN[$b['keadaan']],
-                fn ($a, $b) => strcmp($a['nama'], $b['nama']),
+                fn ($a, $b) => strnatcasecmp($a['nama'], $b['nama']),
             ])
             ->values();
     }

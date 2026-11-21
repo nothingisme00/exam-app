@@ -193,9 +193,20 @@ onUnmounted(() => hentikan?.())
                     <!-- Pengawas membuka lewat daftar hadir di papan pantau.
                          Operator juga boleh membuka langsung dari sini. -->
                     <div class="mt-3 flex flex-wrap gap-2 sm:mt-0 sm:shrink-0">
+                        <!-- Buka sesi paling cepat 10 menit sebelum jam mulai,
+                             keputusan pemilik produk 21 November 2026. Beranda
+                             menyegar tiap 30 detik, jadi tombolnya hidup sendiri. -->
                         <template v-if="bisaCari && satu.status === 'terjadwal'">
-                            <button type="button" class="tombol tombol-utama tombol-kecil" @click="bukaLangsung(satu)">Buka sesi</button>
+                            <button
+                                type="button"
+                                class="tombol tombol-utama tombol-kecil"
+                                :disabled="satu.belum_bisa_dibuka"
+                                @click="bukaLangsung(satu)"
+                            >
+                                Buka sesi
+                            </button>
                             <Link :href="'/pengawas/sesi/' + satu.id" class="tombol tombol-sekunder tombol-kecil">Daftar hadir</Link>
+                            <p v-if="satu.belum_bisa_dibuka" class="w-full text-sm text-slate-600">Bisa dibuka mulai {{ satu.bisa_dibuka_pada }}</p>
                         </template>
                         <p v-else-if="satu.bisa_dibuka_mulai" class="text-base text-slate-600">
                             Bisa dibuka mulai {{ satu.bisa_dibuka_mulai }}

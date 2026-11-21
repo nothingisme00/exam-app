@@ -180,6 +180,32 @@ class JagaTest extends TestCase
         $this->assertAuthenticatedAs($pengawas);
     }
 
+    // Ruang siang yang dipilih sejak pagi dibuka sesudah sesi masuknya habis.
+    // Dulu HP-nya dikenali tetapi tidak dimasukkan, jadi Buka ruang ini
+    // berujung layar masuk, padahal akun pengawas tidak punya kata sandi.
+    public function test_hp_yang_dikenali_masuk_lagi_lewat_lembar_jaga(): void
+    {
+        $perangkat = $this->perangkat($this->pilih($this->sesi, 'Bu Rina'));
+        $pengawas = Auth::user();
+        Auth::logout();
+
+        $this->withCookie('perangkat_pengawas', $perangkat)->get($this->alamat())->assertOk();
+
+        $this->assertAuthenticatedAs($pengawas);
+        $this->get('/pengawas/sesi/'.$this->sesi->id)->assertOk();
+    }
+
+    // Papan pantau yang menolak pengawasnya, misalnya jam tugasnya habis,
+    // mengantarnya ke lembar jaga. Ruang ini tidak punya link sendiri.
+    public function test_papan_pantau_menyebut_lembar_jaga_sebagai_alamat_link(): void
+    {
+        $this->pilih($this->sesi, 'Bu Rina');
+
+        $this->get('/pengawas/sesi/'.$this->sesi->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('alamatLink', $this->alamat())
+        );
+    }
+
     public function test_dua_ruang_di_jam_yang_sama_ditolak(): void
     {
         $sebelah = $this->ruang('Ruang 4');

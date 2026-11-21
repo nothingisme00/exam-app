@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\Peran;
 use App\Models\LanggananNotifikasi as Langganan;
 use App\Models\Pengguna;
 use App\Models\PesertaUjian;
@@ -86,8 +87,13 @@ class NotifikasiPengawas
             'sesi' => $sesi->id,
         ]);
 
+        // Operator tidak dikabari, karena kotak alarm hanya untuk pengawas
+        // ruang, keputusan pemilik produk 21 November 2026. Langganan laptop
+        // operator yang tersimpan sebelum tanggal itu dilewati di sini.
         Langganan::with('pengguna')->where('sesi_id', $sesi->id)->get()
-            ->filter(fn (Langganan $satu) => $satu->pengguna && WewenangPengawas::bolehMemantau($satu->pengguna, $sesi))
+            ->filter(fn (Langganan $satu) => $satu->pengguna
+                && $satu->pengguna->peran !== Peran::Operator
+                && WewenangPengawas::bolehMemantau($satu->pengguna, $sesi))
             ->each(fn (Langganan $satu) => self::kirim($satu, $isi));
     }
 

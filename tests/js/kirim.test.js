@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { kirim } from '../../resources/js/ujian/kirim.js'
+import { ambil, kirim } from '../../resources/js/ujian/kirim.js'
 
 // Kiriman yang tidak pernah dibalas, misalnya wifi sekolah yang tersendat di
 // tengah jalan. Hanya selesai kalau dibatalkan.
@@ -21,6 +21,19 @@ describe('kirim', () => {
         const hasil = kirim('/api/ujian/sinkron', {}, {}, { batasMs: 20000 })
 
         await vi.advanceTimersByTimeAsync(20000)
+
+        await expect(hasil).resolves.toEqual({ berhasil: false, kode: null, status: 0, isi: {} })
+    })
+
+    // Papan pantau pengawas bertanya tiap 5 detik. Tanya yang menggantung dulu
+    // menghentikan papan dan sirenenya tanpa kabar apapun.
+    it('tanya yang menggantung dianggap jaringan putus sesudah batasnya', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+        globalThis.fetch = fetchMenggantung()
+
+        const hasil = ambil('/api/pengawas/sesi/1/pantau', { batasMs: 15000 })
+
+        await vi.advanceTimersByTimeAsync(15000)
 
         await expect(hasil).resolves.toEqual({ berhasil: false, kode: null, status: 0, isi: {} })
     })

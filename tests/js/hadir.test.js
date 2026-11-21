@@ -46,6 +46,18 @@ describe('nomor urut dan cari', () => {
         expect([...nomor]).toEqual([['Citra', 1], ['Andi', 2], ['Siti', 3]])
     })
 
+    // Kembar dengan test_urutan_nama_tidak_membedakan_huruf_besar di
+    // DaftarHadirTest, supaya nomor papan sama dengan nomor lembar cetak.
+    it('huruf besar tidak mengubah urutan nama', () => {
+        const nomor = nomorUrut([
+            siswa('Siti Rahma', 'XII DKV 1', 'Matematika'),
+            siswa('ANDI SAPUTRA', 'XII DKV 1', 'Matematika'),
+            siswa('Ahmad Fauzi', 'XII DKV 1', 'Matematika'),
+        ])
+
+        expect([...nomor]).toEqual([['Ahmad Fauzi', 1], ['ANDI SAPUTRA', 2], ['Siti Rahma', 3]])
+    })
+
     it('cari membaca nama di mana saja dan awal username', () => {
         const orang = { nama: 'Siti Rahma', identitas: 'hkrt48297' }
 

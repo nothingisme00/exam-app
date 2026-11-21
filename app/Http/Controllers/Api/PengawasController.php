@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\PesertaUjianAktif;
 use App\Models\Jawaban;
 use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
@@ -74,6 +75,10 @@ class PengawasController extends Controller
             return response()->json(['message' => 'Ruang ini sudah ditutup. Minta operator membukanya lagi.'], 422);
         }
 
+        if ($tolak = $this->sesudahJamRuang($peserta)) {
+            return $tolak;
+        }
+
         // Siswa dari rumah yang terkunci karena keluar halaman tidak terlihat
         // pengawas ruang, jadi yang membukanya operator, sama dengan yang
         // memberi izinnya.
@@ -116,9 +121,26 @@ class PengawasController extends Controller
             return response()->json(['message' => 'Ujian di ruang ini sudah ditutup.'], 422);
         }
 
+        if ($tolak = $this->sesudahJamRuang($peserta)) {
+            return $tolak;
+        }
+
         $peserta->forceFill(['dari_rumah' => true, 'hadir' => true, 'sampai_jam_sesi' => false])->save();
 
         return response()->json(['status' => $peserta->status]);
+    }
+
+    // Siswa yang belum mulai ditahan jam ruang, jadi hadir sesudah jam itu
+    // tidak berguna dan membuat daftar hadir menulis Hadir padahal siswanya
+    // tidak mengerjakan. Untuk dia jadwal susulan, PRD 7.4, keputusan pemilik
+    // produk 21 November 2026.
+    private function sesudahJamRuang(PesertaUjian $peserta): ?JsonResponse
+    {
+        if ($peserta->status !== 'belum_masuk' || PesertaUjianAktif::masihBisaMulai($peserta->sesi)) {
+            return null;
+        }
+
+        return response()->json(['message' => 'Jam ujian ruang ini sudah selesai. Siswa ini ikut jadwal susulan.'], 422);
     }
 
     // Siswa yang sudah selesai menjawab tapi terlempar dari halaman ujian
@@ -157,19 +179,27 @@ class PengawasController extends Controller
             return response()->json(['message' => 'Jawaban ujian ini sudah dibuang, jadi tidak bisa dibuka kembali.'], 422);
         }
 
-        $menit = KeadaanPeserta::menitBukaKembali($peserta);
+        // Dibaca ulang dengan kunci baris lalu diperiksa lagi di dalamnya. Dua
+        // ketukan yang bertabrakan di wifi lambat dulu sama sama lolos, membuat
+        // dua catatan, dan jumlah buka kembali hanya naik satu, jadi batas dua
+        // kali bisa terlewati. Audit 21 November 2026.
+        return DB::transaction(function () use ($request, $peserta, $isian) {
+            $peserta = PesertaUjian::whereKey($peserta->id)->lockForUpdate()->firstOrFail();
 
-        if ($menit === null) {
-            return response()->json(['message' => 'Siswa ini masih mengerjakan.'], 422);
-        }
+            abort_unless(WewenangPengawas::bolehBukaKembali($request->user(), $peserta), 403);
 
-        // Ruang yang sudah ditutup ikut dibuka lagi, keputusan pemilik produk 9
-        // Oktober 2026. Tanpa itu siswanya tidak bisa masuk, dan tertahan tanpa
-        // nilai kalau operator lupa menekan Buka lagi. Hanya operator yang
-        // sampai ke sini untuk ruang yang ditutup, lewat WewenangPengawas.
-        $bukaRuang = $peserta->sesi->status === 'ditutup';
+            $menit = KeadaanPeserta::menitBukaKembali($peserta);
 
-        DB::transaction(function () use ($request, $peserta, $isian, $menit, $bukaRuang) {
+            if ($menit === null) {
+                return response()->json(['message' => 'Siswa ini masih mengerjakan.'], 422);
+            }
+
+            // Ruang yang sudah ditutup ikut dibuka lagi, keputusan pemilik
+            // produk 9 Oktober 2026. Tanpa itu siswanya tidak bisa masuk, dan
+            // tertahan tanpa nilai kalau operator lupa menekan Buka lagi. Hanya
+            // operator yang sampai ke sini untuk ruang yang ditutup, lewat
+            // WewenangPengawas.
+            $bukaRuang = $peserta->sesi->status === 'ditutup';
             $lama = $peserta->waktu_selesai;
 
             $peserta->bukaKembali()->create([
@@ -242,16 +272,16 @@ class PengawasController extends Controller
             if ($bukaRuang) {
                 BukaRuang::buka($peserta->sesi);
             }
-        });
 
-        return response()->json([
-            'status' => $peserta->status,
-            'waktu_selesai' => $peserta->waktu_selesai->toIso8601String(),
-            'jumlah_buka_kembali' => $peserta->jumlah_buka_kembali,
-            // Disebutkan operator ke siswanya, karena layar Cari peserta tidak
-            // menampilkan token ruang.
-            'token' => $bukaRuang ? $peserta->sesi->refresh()->token : null,
-        ]);
+            return response()->json([
+                'status' => $peserta->status,
+                'waktu_selesai' => $peserta->waktu_selesai->toIso8601String(),
+                'jumlah_buka_kembali' => $peserta->jumlah_buka_kembali,
+                // Disebutkan operator ke siswanya, karena layar Cari peserta
+                // tidak menampilkan token ruang.
+                'token' => $bukaRuang ? $peserta->sesi->refresh()->token : null,
+            ]);
+        });
     }
 
     private function bekukan(PesertaUjian $peserta): array

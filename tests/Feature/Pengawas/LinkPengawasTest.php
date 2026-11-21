@@ -336,6 +336,37 @@ class LinkPengawasTest extends TestCase
         );
     }
 
+    // Ruang yang jam tugasnya lewat tetapi belum ditutup sendiri sudah tertutup
+    // untuk pengawas dari link. Dulu berandanya menulis bisa dibuka mulai jam
+    // yang sudah lewat.
+    public function test_beranda_pengawas_dari_link_tidak_menampilkan_ruang_yang_jam_tugasnya_lewat(): void
+    {
+        $this->klaim($this->pasangLink(), 'Pak Andi');
+        $this->sesi->forceFill(['jadwal_selesai' => now()->subMinute()])->save();
+
+        $this->get('/pengawas')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->has('sesi', 0)
+        );
+    }
+
+    // Papan pantau yang menolak pengawas dari link, misalnya jam tugasnya habis
+    // atau linknya diganti, mengantarnya ke halaman linknya. Halaman itu yang
+    // menulis sebabnya. Dulu papan menulis link tidak berlaku walaupun ujiannya
+    // memang sudah selesai. Guru dan operator tidak punya link.
+    public function test_papan_pantau_menyebut_alamat_link_pengawasnya(): void
+    {
+        $kunci = $this->pasangLink();
+        $this->klaim($kunci, 'Pak Andi');
+
+        $this->get('/pengawas/sesi/'.$this->sesi->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('alamatLink', $this->alamat($kunci))
+        );
+
+        $this->actingAs($this->operator)->get('/pengawas/sesi/'.$this->sesi->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('alamatLink', null)
+        );
+    }
+
     public function test_beranda_pengawas_lewat_link_menuju_pengawasan(): void
     {
         $this->klaim($this->pasangLink(), 'Pak Andi');

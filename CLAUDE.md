@@ -5622,8 +5622,8 @@ Hal yang gampang rusak di `Pages/Pengawas/PapanPantau.vue`:
 1. **Yang disimpan `hadir`, bukan `tidakHadir`.** Siswa yang ditambah operator
    di tengah penyegaran ikut belum dicentang, dan itu disengaja. `jumlahHadir`
    dihitung dari `peserta`, supaya siswa yang dikeluarkan operator tidak ikut.
-   Server tetap menerima `tidak_hadir`, yang disusun `bukaSesi` dari peserta
-   yang tidak dicentang.
+   Sejak 21 November 2026 `bukaSesi` mengirim `hadir` itu sendiri, bukan
+   `tidak_hadir`, lihat bagian pemeriksaan sisi pengawas di akhir berkas.
 2. **Buka sesi mati kalau belum ada satu pun yang dicentang,** dan menanyakan
    "3 siswa belum dicentang dan tidak bisa masuk. Buka sesi?" lewat `tanya`
    kalau sebagian. `mintaIzinNotifikasi` dipanggil sebelum `tanya`, selagi
@@ -5676,10 +5676,12 @@ Dicatat dan tidak diubah:
 1. Siswa yang masih punya waktu di ruang yang sudah ditutup lalu keluar
    halaman tetap terkunci sampai waktunya habis, karena masuk lagi butuh ruang
    berjalan. Jalannya operator menekan Buka lagi, baru Izinkan lanjut.
-2. Tandai hadir sesudah jam selesai ruang tetap bisa ditekan, padahal siswa
-   yang belum mulai ditolak `di_luar_jadwal`.
-3. Dua ketukan Buka kembali yang bertabrakan membuat dua catatan tetapi
-   `jumlah_buka_kembali` hanya naik satu.
+2. ~~Tandai hadir sesudah jam selesai ruang tetap bisa ditekan, padahal siswa
+   yang belum mulai ditolak `di_luar_jadwal`.~~ Ditutup 21 November 2026.
+3. ~~Dua ketukan Buka kembali yang bertabrakan membuat dua catatan tetapi
+   `jumlah_buka_kembali` hanya naik satu.~~ Ditutup 21 November 2026.
+
+Butir 2 dan 3 ditutup di bagian pemeriksaan sisi pengawas di akhir berkas.
 
 Belum dilihat lewat browser maupun HP sungguhan. Tesnya di
 `tests/js/mesin.test.js` bagian token perangkat dicabut dan
@@ -6100,7 +6102,9 @@ yang gampang rusak:
    yaitu https dengan kunci `NOTIFIKASI_KUNCI_*` di `.env` server. Lewat http
    di jaringan sekolah tidak ada kotak, karena notifikasi memang tidak bisa
    jalan di sana. Server yang kuncinya kosong juga tanpa kotak, jadi pastikan
-   kunci itu terisi di server.
+   kunci itu terisi di server. Sejak 21 November 2026 operator juga tanpa
+   kotak dan tidak pernah dikabari, lihat bagian pemeriksaan sisi pengawas di
+   akhir berkas.
 5. **Suara disiapkan satu pendengar `click` dan `keydown` di `app.js`** untuk
    alamat berawalan `/p/`, `/j/`, dan `/pengawas`, bukan di papan pantau. Konteks
    suara `bunyi.js` hidup terus selama pindah halaman Inertia, jadi ketukan Masuk
@@ -7267,3 +7271,141 @@ Hal yang gampang rusak:
 
 Belum dipindai dengan kamera HP sungguhan. Tesnya di `SiswaKartuTest` dan
 `SimulasiTest`.
+
+## Perubahan 21 November 2026: pemeriksaan sisi pengawas
+
+Pemilik produk minta potensi bug di sisi pengawas dicari. Yang dibaca seluruh
+controller, wewenang, dan layar pengawas beserta link per ruang, link bersama,
+dan notifikasi. Kunci jawaban dan wewenang antarsekolah tetap aman. Tiap
+perbaikan dimulai dari tes yang merah di kode lama. Pemilik produk memutuskan
+dua hal: kotak alarm wajib hanya untuk pengawas ruang (operator juga tidak
+dipilih), dan siswa yang datang sesudah jam ruang selesai tetap ikut jadwal
+susulan (tetap mengerjakan dengan tanda Terlambat tidak dipilih). PRD 3, 7.4,
+dan 11.4 sudah diperbarui. Tidak ada migrasi dan alamat API tetap tujuh.
+
+Satu dugaan dibuang sesudah dibaca dari `node_modules`: `router.post` di
+`@inertiajs/core` yang terpasang memakai `preserveState: true` kalau tidak
+disebut, jadi papan pantau tidak dipasang ulang sesudah Buka sesi.
+
+Hal yang gampang rusak:
+
+1. **Lembar jaga memasukkan lagi HP yang dikenali kukinya** di
+   `JagaController::buka`, sama dengan `LinkController::buka`. Sesi masuk
+   habis sesudah 120 menit, jadi pengawas yang memilih ruang siang sejak pagi
+   dulu diantar Buka ruang ini ke layar masuk tanpa kata sandi.
+   `akunPerangkat` membaca akun utuh lewat `Pengguna::find`, bukan
+   `pengawas:id,nama` milik daftar ruang, karena akun itu dipakai untuk masuk.
+2. **Tanya papan pantau dibatasi 15 detik** (`BATAS_TANYA_MS`) lewat
+   `ambil(alamat, { batasMs })` di `ujian/kirim.js`. `segarBerkala` baru
+   menjadwalkan putaran berikutnya sesudah yang sebelumnya selesai, jadi satu
+   tanya yang menggantung dulu menghentikan papan dan sirene tanpa kabar.
+3. **Pengawas dari link yang ditolak papan pantau diantar ke halaman
+   linknya,** lewat prop `alamatLink` dari `Pengawas\SesiController::alamatLink`
+   yang juga dipakai `tutup`. Berlaku untuk 401, 403, dan 419. Halaman link
+   yang menulis sebabnya, Sesi ini sudah selesai atau Link ini sudah tidak
+   berlaku. Dulu tiap akhir jam tugas papan menulis link tidak berlaku. Guru
+   dan operator tetap di papan dengan kalimat dari `pesanGagal`.
+4. **Pesan tombol pertolongan lewat `pesanGagal` di `resources/js/pertolongan.js`.**
+   Hanya 422 yang memakai kalimat server, karena hanya itu milik aplikasi.
+   Dulu 404 menulis "No query results for model [App\Models\PesertaUjian] 42".
+   403 dan 404 ikut menyegarkan daftar lewat `berubah`.
+5. **Siswa dari rumah yang terkunci hanya dibuka operator, juga lewat Buka
+   kembali.** `WewenangPengawas::pengawasBolehBukaKembali` menolaknya, dan
+   `hanyaOperator` di `BarisPeserta.vue` menyembunyikan Izinkan masuk ulang
+   untuk bukan operator. Dulu HP yang diam dua menit membuka jalan itu.
+6. **Buka sesi mengirim `hadir`, yaitu yang dicentang.**
+   `BukaRuang::buka($sesi, ?array $hadir)`: null berarti semua hadir, untuk
+   operator yang membuka dari beranda. Siswa yang ditambah operator sesudah
+   penyegaran terakhir atau selagi kotak tanya terbuka jadi tidak hadir.
+   `tidak_hadir` tetap diterima `Pengawas\SesiController::buka` untuk papan
+   lama yang masih terbuka selama pemasangan, dan diubah jadi daftar hadir.
+   Tes lama memakai `tidak_hadir`, jadi jangan dibuang tanpa memeriksanya.
+7. **Urutan nama tanpa membedakan huruf besar** di `daftarHadir`
+   (`SORT_NATURAL | SORT_FLAG_CASE`) dan `KeadaanPeserta::daftar`
+   (`strnatcasecmp`), kembar dengan `localeCompare` di `resources/js/hadir.js`.
+   Dulu ANDI SAPUTRA mendahului Ahmad Fauzi di kertas, dan nomornya tidak sama
+   dengan papan.
+8. **Beranda pengawas dari link tidak menampilkan ruang yang jam tugasnya
+   lewat,** sama dengan `belumLewat` di lembar jaga. Dulu tertulis bisa dibuka
+   mulai jam yang sudah lewat.
+9. **Buka kembali membaca ulang siswa dengan `lockForUpdate`** di dalam
+   transaksi, lalu `bolehBukaKembali` dan `menitBukaKembali` diperiksa lagi di
+   sana. Pemeriksaan wewenang pertama tetap sebelum isian supaya
+   `IsolasiSekolahTest` tetap 403. Tombolnya mati selama mengirim lewat
+   `sedangMembuka`. Tes berurutan tidak bisa membuktikan balapan.
+10. **Siswa yang belum mulai ditahan jam ruang, satu aturan
+    `PesertaUjianAktif::masihBisaMulai`,** dipakai `periksaKeadaan`, kunci
+    `masih_bisa_mulai` di `KeadaanPeserta::daftar`, dan `sesudahJamRuang` di
+    `Api\PengawasController` yang membalas 422 untuk Tandai hadir dan Izinkan
+    dari rumah. Pita tidak hadir di beranda Pengawasan dan `perluKeputusan` di
+    `HariIni.vue` hanya menghitung yang masih bisa mulai. Namanya sengaja
+    bukan `bisa_mulai`, karena kunci itu sudah dipakai beranda siswa dengan
+    arti ruang sedang dibuka.
+11. **Operator tanpa kotak alarm dan tanpa notifikasi.** `lihat` mengirim
+    `kunciNotifikasi` null untuk operator, dan `NotifikasiPengawas::kirimKeluar`
+    melewati langganan operator yang terlanjur tersimpan. Sirene di layar
+    papan pantau operator tetap jalan.
+
+Dicatat dan tidak diubah:
+
+1. Siswa yang terkunci di ruang yang sudah ditutup (catatan 17 November butir
+   1). Perlu keputusan bentuk, karena masuk lagi butuh ruang berjalan.
+2. Token baru sesudah Buka kembali di Semua siswa hari ini hilang kalau
+   barisnya tersaring keluar, misalnya penyaring Selesai. Tokennya tetap
+   tertulis di kartu ruang beranda Pengawasan.
+3. Pilihan ruang di Semua siswa hari ini tidak ikut disegarkan.
+4. Beranda Pengawasan dan Semua siswa hari ini menyegar lewat `router.reload`
+   tanpa batas waktu. Tanpa sirene, jadi dibiarkan.
+5. HP tanpa layanan Google bisa mengizinkan notifikasi tetapi langganannya
+   gagal diam diam. Sirene di layar tetap jalan.
+
+Diperiksa lewat browse di 360 piksel di porta 8020 dengan dua ruang uji
+sementara di sekolah 3, yang sudah dihapus lagi beserta akun pengawasnya.
+Sesudah baris sesi masuknya dihapus dari tabel `sessions`, `/pengawas` jatuh
+ke `/masuk`, lalu link bersama memasukkan lagi HP yang sama dan Buka ruang ini
+membuka papan pantau. Link ruang yang diganti dan jam tugas yang habis selagi
+papan terbuka mengantar papan ke Link ini sudah tidak berlaku dan Sesi ini
+sudah selesai dalam sekitar 9 detik. Siswa yang ditambah selagi kotak tanya
+Buka sesi terbuka tercatat tidak hadir. Tandai hadir untuk siswa yang sudah
+dihapus menghilangkan barisnya tanpa pesan berbahasa Inggris. Server ujinya
+dinyalakan dengan kunci notifikasi kosong supaya kotak alarm tidak menutupi
+papan, jadi kotak alarm operator hanya diuji lewat tes. Tombol yang hilang
+sesudah jam ruang selesai dan untuk siswa dari rumah yang terkunci juga belum
+dilihat lewat browser.
+
+Tesnya di `JagaTest`, `LinkPengawasTest`, `KunciKeluarTest`, `BukaSesiTest`,
+`DaftarHadirTest`, `SiswaTerlambatTest`, `DariRumahTest`,
+`NotifikasiKeluarTest`, `tests/js/kirim.test.js`,
+`tests/js/pertolongan.test.js`, dan `tests/js/hadir.test.js`.
+
+## Perubahan 21 November 2026: Buka sesi paling cepat 10 menit sebelum mulai
+
+Pemilik produk bertanya apakah Buka sesi bisa ditekan 5 menit sebelum mulai,
+lalu memutuskan **Buka sesi baru bisa ditekan 10 menit sebelum jam mulai.**
+Dulu pengawas dari link bisa menerbitkan token 30 menit lebih awal, dan
+operator serta guru ulangan harian kapan saja. Berlaku untuk semua peran,
+termasuk Buka sesi langsung dari beranda Pengawasan. PRD 7.4 sudah
+diperbarui. Tidak ada migrasi.
+
+Hal yang gampang rusak:
+
+1. **Satu aturan di `BukaRuang`:** `MENIT_SEBELUM_MULAI`, `bisaDibukaMulai`,
+   dan `belumWaktunya`. Hanya ruang `terjadwal`, jadi Buka lagi dan Buka
+   kembali yang terjadi sesudah jam mulai tidak kena.
+2. **Penjaga server di `Pengawas\SesiController::buka`,** dibalas `pesan`
+   "Sesi baru bisa dibuka mulai pukul 07:20." tanpa token. Halaman yang lama
+   terbuka bisa basi.
+3. **Jam tugas pengawas dari link tetap 30 menit sebelumnya**
+   (`JEDA_SEBELUM_MULAI_MENIT`), supaya daftar hadir bisa dicentang lebih
+   awal. Jangan menyatukan kedua angka itu.
+4. **Papan pantau menghitung jam lewat prop `bukaMulai`,** jam HP dikoreksi
+   `waktu_server` dari tanya lengkap dan diperbarui tiap 15 detik. Beranda
+   memakai `belum_bisa_dibuka` dari server, karena sudah menyegar tiap 30
+   detik.
+5. **Siswa tetap baru bisa mulai tepat di jam mulai** lewat `di_luar_jadwal`.
+
+Diperiksa lewat browse di 360 piksel di porta 8020 dengan ruang uji sementara
+yang sudah dihapus lagi: 12 menit sebelum mulai Buka sesi di papan pengawas
+dari link mati dengan "Bisa dibuka mulai 08:05", lalu sesudah jam mulainya
+digeser jadi 5 menit lagi tombolnya hidup dan token terbit. Tombol di beranda
+Pengawasan operator baru lewat tes. Tesnya di `BukaSesiTest`.

@@ -54,6 +54,45 @@ class BukaSesiTest extends TestCase
         $this->assertNotNull($this->sesi->token_dibuka_pada);
     }
 
+    // Buka sesi paling cepat 10 menit sebelum jam mulai, keputusan pemilik
+    // produk 21 November 2026, untuk pengawas maupun operator. Dulu token bisa
+    // terbit setengah jam lebih awal, atau kapan saja oleh operator.
+    public function test_sesi_belum_bisa_dibuka_lebih_dari_sepuluh_menit_sebelum_mulai(): void
+    {
+        $mulai = now()->addMinutes(30)->startOfMinute();
+        $this->sesi->forceFill(['jadwal_mulai' => $mulai, 'jadwal_selesai' => $mulai->copy()->addHours(2)])->save();
+        $pesan = 'Sesi baru bisa dibuka mulai pukul '.$mulai->copy()->subMinutes(10)->format('H:i').'.';
+
+        foreach ([$this->guru, $this->buatAkun(Peran::Operator, 'operator')] as $orang) {
+            $this->actingAs($orang)->post('/pengawas/sesi/'.$this->sesi->id.'/buka')->assertSessionHas('pesan', $pesan);
+        }
+
+        $this->assertSame('terjadwal', $this->sesi->fresh()->status);
+        $this->assertNull($this->sesi->fresh()->token);
+
+        $this->travelTo($mulai->copy()->subMinutes(9));
+
+        $this->actingAs($this->guru)->post('/pengawas/sesi/'.$this->sesi->id.'/buka')->assertSessionHas('berhasil');
+        $this->assertSame('berjalan', $this->sesi->fresh()->status);
+    }
+
+    public function test_papan_pantau_dan_beranda_menyebut_jam_buka_sesi(): void
+    {
+        $mulai = now()->addMinutes(30)->startOfMinute();
+        $this->sesi->forceFill(['jadwal_mulai' => $mulai, 'jadwal_selesai' => $mulai->copy()->addHours(2)])->save();
+        $jam = $mulai->copy()->subMinutes(10)->format('H:i');
+
+        $this->actingAs($this->guru)->get('/pengawas/sesi/'.$this->sesi->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('bukaMulai.jam', $jam)
+        );
+
+        $this->actingAs($this->guru)->get('/pengawas')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('sesi.0.belum_bisa_dibuka', true)
+                ->where('sesi.0.bisa_dibuka_pada', $jam)
+        );
+    }
+
     public function test_membuka_sesi_dua_kali_tidak_mengganti_token(): void
     {
         $this->actingAs($this->guru)->post('/pengawas/sesi/'.$this->sesi->id.'/buka');
@@ -140,6 +179,26 @@ class BukaSesiTest extends TestCase
 
         $this->assertSame('berjalan', $this->sesi->fresh()->status);
         $this->assertTrue($this->peserta->fresh()->hadir);
+    }
+
+    // Papan pantau mengirim yang dicentang. Siswa yang ditambah operator sesudah
+    // daftar di HP pengawas terakhir disegarkan belum pernah dilihat pengawas,
+    // jadi tidak hadir. Dulu yang dikirim daftar tidak hadir, dan siswa itu
+    // tercatat hadir tanpa pernah dicentang.
+    public function test_yang_tidak_ada_di_daftar_centang_tidak_hadir(): void
+    {
+        $belumTerlihat = $this->sesi->peserta()->create([
+            'siswa_id' => $this->buatAkun(Peran::Siswa, 'andi')->id,
+            'paket_id' => $this->paket->id,
+            'status' => 'belum_masuk',
+        ]);
+
+        $this->actingAs($this->guru)
+            ->post('/pengawas/sesi/'.$this->sesi->id.'/buka', ['hadir' => [$this->peserta->id]])
+            ->assertSessionHas('berhasil');
+
+        $this->assertTrue($this->peserta->fresh()->hadir);
+        $this->assertFalse($belumTerlihat->fresh()->hadir);
     }
 
     // Pengawas yang sedang mencentang tidak tahu operator sudah membuka dari

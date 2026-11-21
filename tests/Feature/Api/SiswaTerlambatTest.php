@@ -110,6 +110,22 @@ class SiswaTerlambatTest extends TestCase
             ->assertJson(['kode' => 'di_luar_jadwal']);
     }
 
+    // Siswa yang belum mulai ditahan jam ruang dan ikut jadwal susulan, PRD
+    // 7.4, keputusan pemilik produk 21 November 2026. Dulu Tandai hadir tetap
+    // diterima, dan siswanya tercatat Hadir padahal tidak bisa mengerjakan.
+    public function test_tandai_hadir_sesudah_jam_sesi_ditolak(): void
+    {
+        $this->sesi->forceFill(['jadwal_selesai' => now()->subMinute()])->save();
+
+        $this->actingAs($this->guru)
+            ->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')
+            ->assertJsonPath('peserta.0.masih_bisa_mulai', false);
+
+        $this->tandaiHadir(sampaiJamSesi: false)->assertStatus(422);
+
+        $this->assertFalse($this->peserta->fresh()->hadir);
+    }
+
     // Dulu buka kembali sesudah jam sesi tidak berguna, karena siswanya
     // ditolak di_luar_jadwal begitu mencoba masuk lagi.
     public function test_dibuka_kembali_sesudah_jam_sesi_bisa_masuk_lagi_dan_mengirim(): void

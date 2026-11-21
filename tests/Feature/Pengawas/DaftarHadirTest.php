@@ -180,6 +180,23 @@ class DaftarHadirTest extends TestCase
             ->assertSeeInOrder(['Siti Rahma', 'XII DKV 1', 'Andi Saputra', 'XII DKV 2']);
     }
 
+    // Nomor di papan pantau dihitung lewat localeCompare yang tidak membedakan
+    // huruf besar. Lembar cetak dan urutan papan dulu memakai pembanding bawaan
+    // PHP, jadi ANDI SAPUTRA mendahului Ahmad Fauzi dan nomornya tertukar.
+    public function test_urutan_nama_tidak_membedakan_huruf_besar(): void
+    {
+        $this->tempatkan('ANDI SAPUTRA');
+        $this->tempatkan('Ahmad Fauzi');
+
+        $this->actingAs($this->operator)->get($this->alamat())
+            ->assertOk()
+            ->assertSeeInOrder(['Ahmad Fauzi', 'ANDI SAPUTRA', 'Siti Rahma']);
+
+        $papan = $this->actingAs($this->operator)->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau');
+
+        $this->assertSame(['Ahmad Fauzi', 'ANDI SAPUTRA', 'Siti Rahma'], array_column($papan->json('peserta'), 'nama'));
+    }
+
     private function tempatkan(string $nama, ?PaketUjian $paket = null): PesertaUjian
     {
         $siswa = Pengguna::create([

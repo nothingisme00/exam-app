@@ -10,6 +10,7 @@ export const KEADAAN = {
 <script setup>
 import { Link, usePage } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
+import { pesanGagal } from '../pertolongan.js'
 import { tanya } from '../tanya.js'
 import { kirim } from '../ujian/kirim.js'
 import Ikon from './Ikon.vue'
@@ -43,6 +44,10 @@ const isian = ref({ alasan: 'perangkat_rusak', catatan: '' })
 const salahIsi = ref('')
 const catatan = ref('')
 
+// Tombol Buka kembali mati selama mengirim. Dulu dua ketukan di wifi lambat
+// membuat dua catatan buka kembali.
+const sedangMembuka = ref(false)
+
 // Buka kembali di ruang yang sudah ditutup ikut membuka lagi ruangnya. Token
 // barunya ditulis di baris ini, karena Cari peserta dan Semua siswa hari ini
 // tidak menampilkan token ruang.
@@ -58,28 +63,33 @@ const berjalan = computed(() => ['mengerjakan', 'terputus'].includes(props.orang
 // KeadaanPeserta::tidakHadir.
 const tidakHadir = computed(() => props.orang.tidak_hadir)
 
+// Tombol yang ditolak server atau tidak ada gunanya tidak digambar. Siswa
+// tidak bisa masuk ke sesi yang sudah ditutup, dan siswa yang belum mulai
+// tidak bisa mulai sesudah jam selesai ruang (masih_bisa_mulai), dia ikut jadwal
+// susulan. Buka kembali milik pengawas mengikuti
+// WewenangPengawas::pengawasBolehBukaKembali. Menitnya dari
+// KeadaanPeserta::menitBukaKembali, kosong untuk siswa yang HP-nya masih
+// mengirim karena cukup diizinkan masuk ulang.
+const bisaTandaiHadir = computed(() => tidakHadir.value && ! props.orang.sesi_ditutup && props.orang.masih_bisa_mulai)
+
 // Siswa sakit atau berhalangan, keputusan pemilik produk 5 Oktober 2026.
 // Pengawas melapor dengan menghapus centangnya, lalu operator yang
 // memutuskan, karena pengawas tidak tahu siswa itu sakit atau membolos.
-const bolehDariRumah = computed(() => operator.value && tidakHadir.value && ! props.orang.sesi_ditutup)
-
-// Tombol yang ditolak server atau tidak ada gunanya tidak digambar. Siswa
-// tidak bisa masuk ke sesi yang sudah ditutup, dan Buka kembali milik
-// pengawas mengikuti WewenangPengawas::pengawasBolehBukaKembali. Menitnya
-// dari KeadaanPeserta::menitBukaKembali, kosong untuk siswa yang HP-nya
-// masih mengirim karena cukup diizinkan masuk ulang.
-const bisaTandaiHadir = computed(() => tidakHadir.value && ! props.orang.sesi_ditutup)
-const bisaMasukUlang = computed(() => berjalan.value && ! props.orang.sesi_ditutup)
-const bisaKumpulkan = computed(() => berjalan.value && (operator.value || ! props.orang.sesi_ditutup))
-const bisaBukaKembali = computed(() => props.orang.menit_buka_kembali !== null
-    && (operator.value || props.orang.pengawas_boleh_buka_kembali))
+const bolehDariRumah = computed(() => operator.value && bisaTandaiHadir.value)
 
 // Keluar halaman mengunci layar soal siswa sampai pengawas menekan Izinkan
 // lanjut, keputusan pemilik produk 12 November 2026. Siswa dari rumah tidak
-// terlihat pengawas ruang, jadi hanya operator yang membukanya.
+// terlihat pengawas ruang, jadi hanya operator yang membukanya, termasuk
+// lewat Izinkan masuk ulang saat HP-nya terputus. Dulu tombol itu tetap
+// tampil untuk pengawas lalu ditolak server.
 const terkunci = computed(() => props.orang.terkunci)
-const bisaLanjut = computed(() => terkunci.value && bisaMasukUlang.value
-    && (! props.orang.dari_rumah || operator.value))
+const hanyaOperator = computed(() => terkunci.value && props.orang.dari_rumah && ! operator.value)
+
+const bisaMasukUlang = computed(() => berjalan.value && ! props.orang.sesi_ditutup && ! hanyaOperator.value)
+const bisaKumpulkan = computed(() => berjalan.value && (operator.value || ! props.orang.sesi_ditutup))
+const bisaBukaKembali = computed(() => props.orang.menit_buka_kembali !== null
+    && (operator.value || props.orang.pengawas_boleh_buka_kembali))
+const bisaLanjut = computed(() => terkunci.value && bisaMasukUlang.value)
 
 // Siswa terkunci, terputus, dan tidak hadir hampir pasti butuh pertolongan,
 // jadi tombolnya langsung tampil. Siswa lain lewat lembar Bantu, supaya ruang
@@ -134,18 +144,6 @@ const sisaMenit = computed(() => (berjalan.value && props.orang.sisa_detik !== n
     ? Math.floor(props.orang.sisa_detik / 60)
     : null))
 
-function pesanDari(hasil) {
-    if (hasil.status === 403) {
-        return 'Hanya operator yang bisa.'
-    }
-
-    if (hasil.status === 0) {
-        return 'Belum tersambung. Coba lagi.'
-    }
-
-    return Object.values(hasil.isi.errors ?? {}).flat().join(' ') || hasil.isi.message || 'Isian belum lengkap.'
-}
-
 function bukaLembar() {
     lembar.value = true
     langkah.value = 'pilih'
@@ -153,12 +151,15 @@ function bukaLembar() {
     salahIsi.value = ''
 }
 
+// Ruang yang sudah tidak dipegang dan siswa yang sudah dikeluarkan dari ruang
+// ikut menyegarkan daftar, supaya barisnya hilang dan pengawas dari link
+// diantar ke halaman linknya oleh papan pantau.
 async function jalankan(alamat, isi = {}) {
     catatan.value = ''
 
     const hasil = await kirim('/api/pengawas/peserta/' + props.orang.id + '/' + alamat, isi)
 
-    if (hasil.berhasil) {
+    if (hasil.berhasil || [403, 404].includes(hasil.status)) {
         emit('berubah')
     }
 
@@ -178,7 +179,7 @@ async function izinkan(pertanyaan, tombol, isi = {}) {
     const hasil = await jalankan('izinkan-masuk-ulang', isi)
 
     if (! hasil.berhasil) {
-        catatan.value = pesanDari(hasil)
+        catatan.value = pesanGagal(hasil)
     }
 }
 
@@ -233,15 +234,19 @@ async function kumpulkan() {
     const hasil = await jalankan('kumpulkan')
 
     if (! hasil.berhasil) {
-        catatan.value = pesanDari(hasil)
+        catatan.value = pesanGagal(hasil)
     }
 }
 
 async function bukaKembali() {
+    sedangMembuka.value = true
+
     const hasil = await jalankan('buka-kembali', isian.value)
 
+    sedangMembuka.value = false
+
     if (! hasil.berhasil) {
-        salahIsi.value = pesanDari(hasil)
+        salahIsi.value = pesanGagal(hasil)
 
         return
     }
@@ -485,7 +490,7 @@ async function bukaKembali() {
 
             <template v-if="langkah === 'buka'" #tombol>
                 <button type="button" class="tombol tombol-sekunder" @click="langkah = 'pilih'">Batal</button>
-                <button type="button" class="tombol tombol-utama" @click="bukaKembali">Buka kembali</button>
+                <button type="button" class="tombol tombol-utama" :disabled="sedangMembuka" @click="bukaKembali">Buka kembali</button>
             </template>
         </KartuPopup>
     </li>

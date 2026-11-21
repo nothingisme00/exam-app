@@ -108,11 +108,17 @@ class WewenangPengawas
     // Sisanya pengawas ruangan. Lebih dari dua kali, sesi yang sudah ditutup
     // resmi, dan jawaban yang sudah dikumpulkan bukan urusannya. Dipakai juga
     // papan pantau supaya tombol yang pasti ditolak tidak digambar.
+    //
+    // Siswa dari rumah yang terkunci juga bukan urusannya, karena yang
+    // membukanya hanya operator, sama dengan Izinkan lanjut. Dulu Buka kembali
+    // di sini membuka kuncinya begitu HP siswa itu diam dua menit. Audit 21
+    // November 2026.
     public static function pengawasBolehBukaKembali(PesertaUjian $peserta): bool
     {
         return $peserta->jumlah_buka_kembali < self::BATAS_BUKA_KEMBALI
             && $peserta->sesi->status !== 'ditutup'
-            && $peserta->status !== 'dikumpulkan';
+            && $peserta->status !== 'dikumpulkan'
+            && ! ($peserta->dari_rumah && $peserta->terkunci);
     }
 
     // Membuka lagi ruang yang sudah ditutup, misalnya untuk siswa yang HP-nya
