@@ -22,7 +22,6 @@ const props = defineProps({
     ringkasan: { type: Object, required: true },
     perluTindakan: { type: Array, required: true },
     paket: { type: Array, required: true },
-    belumAdaPaket: { type: Array, default: () => [] },
     langganan: { type: Object, required: true },
 })
 
@@ -56,7 +55,7 @@ const namaPilihan = computed(() => {
         return sebutUjian(satu.kunci)
     }
 
-    return [...props.paket, ...props.belumAdaPaket].find((p) => p.tingkat_angka === satu.kunci)?.jenjang ?? 'Tanpa jenjang'
+    return props.paket.find((p) => p.tingkat_angka === satu.kunci)?.jenjang ?? 'Tanpa jenjang'
 })
 
 function lihatPaket() {
@@ -97,7 +96,6 @@ const keteranganTenggat = computed(() => {
                 <RingkasanBeranda
                     class="mt-3"
                     :paket="paket"
-                    :belum-ada-paket="belumAdaPaket"
                     :ringkasan="ringkasan"
                     :pilihan="pilihan"
                     @pilih="pilihan = $event"

@@ -37,9 +37,6 @@ class BerandaOperator
 
         $paket = $tahun ? self::paket($tahun) : collect();
         $bertarget = $paket->whereNotNull('target');
-        // Aturan yang sama dengan Setoran soal, berbentuk baris beranda.
-        $belumAdaPaket = collect($tahun ? SetoranSoal::belumAdaPaket($tahun) : [])
-            ->map(fn (array $satu) => [...$satu, 'target' => $satu['minimal'], 'jenjang' => $satu['tingkat']]);
 
         $kurang = self::kurangDataInduk($sekolahId, $tahun);
         $kalimatKurang = $kurang === [] ? null : 'Belum ada '.self::rangkai(array_keys($kurang)).'.';
@@ -56,13 +53,12 @@ class BerandaOperator
             ] : null,
             'ringkasan' => [
                 'terkumpul' => $bertarget->sum(fn (array $satu) => min($satu['jumlah_soal'], $satu['target'])),
-                'target' => $bertarget->sum('target') + $belumAdaPaket->sum('target'),
+                'target' => $bertarget->sum('target'),
                 'jumlah_paket' => $paket->count(),
                 'siswa' => $tahun ? self::siswaBertarget($tahun) : 0,
             ],
             'perluTindakan' => self::perluTindakan($paket, $sisaHari),
             'paket' => $paket->all(),
-            'belumAdaPaket' => $belumAdaPaket->values()->all(),
         ];
     }
 

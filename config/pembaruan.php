@@ -21,31 +21,6 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
-        'id' => '2026-11-22-2',
-        'versi' => '1.18',
-        'guru' => [],
-        'operator' => [
-            [
-                'ikon' => 'setoran',
-                'judul' => 'Persen setoran lebih jujur',
-                'isi' => [
-                    'Mapel yang belum ada paketnya ikut dihitung',
-                    'Baris Belum ada paket di Setoran soal',
-                    'Tombol Tidak diujikan untuk jenjang yang salah',
-                ],
-            ],
-            [
-                'ikon' => 'mapel',
-                'judul' => 'Jenjang tiap mata pelajaran',
-                'isi' => [
-                    'Centang jenjang di Ubah mata pelajaran',
-                    'Kolom JENJANG di template mapel',
-                    'Kosong berarti semua jenjang',
-                ],
-            ],
-        ],
-    ],
-    [
         'id' => '2026-11-22',
         'versi' => '1.17',
         'guru' => [],

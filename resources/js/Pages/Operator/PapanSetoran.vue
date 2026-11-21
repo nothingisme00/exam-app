@@ -5,7 +5,6 @@ import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Isian from '../../Komponen/Isian.vue'
 import Utama from '../../Layouts/Utama.vue'
-import { persenBulat } from '../../beranda.js'
 import { hitungKertas, namaJenjang, ringkas, saring, tulisDurasi, urutkan } from '../../setoran.js'
 import { sebutUjian } from '../../sebutan.js'
 import { tanya } from '../../tanya.js'
@@ -95,12 +94,7 @@ const jenisAda = computed(() => props.jenisUjian.filter((satu) => props.tagihan.
 const sejenis = computed(() => saring(props.tagihan, { jenis: jenis.value }))
 const angka = computed(() => ringkas(sejenis.value))
 const lembar = computed(() => hitungKertas(sejenis.value).total)
-// Dibulatkan ke bawah seperti beranda operator, supaya 100% hanya kalau benar
-// benar lengkap.
-const persenSoal = computed(() => persenBulat(angka.value.terkumpul, angka.value.target) ?? 0)
-// Sejak 22 November 2026 mapel yang belum ada paketnya ikut jadi baris,
-// lihat SetoranSoal::belumAdaPaket.
-const jumlahTanpaPaket = computed(() => sejenis.value.filter((satu) => satu.tanpa_paket).length)
+const persenSoal = computed(() => (angka.value.target > 0 ? Math.round((angka.value.terkumpul / angka.value.target) * 100) : 0))
 
 // Jenjang menyaring tabel saja, seperti kotak cari, jadi angka di pilihan
 // status dan batang kemajuan tidak ikut berubah. Paket lama tanpa jenjang
@@ -140,18 +134,6 @@ function arahKolom(kunci) {
 // beranda operator dan di sini.
 const persen = (satu) => Math.min(100, Math.round((satu.jumlah_soal / satu.minimal) * 100))
 const WARNA_BATANG = { belum: 'bg-red-500', sebagian: 'bg-amber-500', sudah: 'bg-merek-700' }
-
-function lencana(satu) {
-    return satu.tanpa_paket ? { warna: 'merah', kata: 'Belum ada paket' } : LENCANA[satu.status]
-}
-
-// Mapel lama berjenjang kosong, artinya semua jenjang, jadi mapel yang
-// sebenarnya tidak ada di satu jenjang dibuang dari barisnya sendiri.
-async function tidakDiujikan(satu) {
-    if (await tanya(`${satu.mapel} tidak diujikan di ${satu.tingkat}? Bisa diubah lagi di Mata pelajaran.`, { tombol: 'Tidak diujikan' })) {
-        router.put(`/operator/mapel/${satu.mapel_id}/tidak-diujikan`, { tingkat: satu.tingkat_angka }, { preserveScroll: true })
-    }
-}
 
 function kataTenggat(isi) {
     if (isi.sisa_hari > 0) {
@@ -422,9 +404,6 @@ async function hapus() {
                             </div>
                         </div>
                         <!-- Perkiraan kertas kalau dicetak, lihat hitungKertas. -->
-                        <p v-if="jumlahTanpaPaket > 0" class="mt-2 text-sm text-red-700">
-                            {{ jumlahTanpaPaket }} mapel belum ada paketnya
-                        </p>
                         <p v-if="lembar > 0" class="mt-2 text-sm text-slate-500">
                             Setara {{ lembar.toLocaleString('id-ID') }} lembar kertas kalau dicetak
                         </p>
@@ -466,14 +445,14 @@ async function hapus() {
                         <ul class="daftar mt-3 md:hidden">
                             <li v-for="satu in baris" :key="satu.id" class="p-4">
                                 <div class="flex items-start justify-between gap-3">
-                                    <p class="min-w-0 text-base font-semibold">{{ satu.paket ?? satu.mapel }}</p>
+                                    <p class="min-w-0 text-base font-semibold">{{ satu.paket }}</p>
                                     <div class="flex shrink-0 flex-col items-end gap-1">
-                                        <Lencana :warna="lencana(satu).warna">{{ lencana(satu).kata }}</Lencana>
+                                        <Lencana :warna="LENCANA[satu.status].warna">{{ LENCANA[satu.status].kata }}</Lencana>
                                         <Lencana v-if="satu.terlambat" warna="merah">Terlambat</Lencana>
                                     </div>
                                 </div>
                                 <p class="meta mt-1">
-                                    <span v-for="isi in [satu.guru, satu.paket && satu.mapel, satu.tingkat, sebutUjian(satu.jenis_ujian)].filter(Boolean)" :key="isi">
+                                    <span v-for="isi in [satu.guru, satu.mapel, satu.tingkat, sebutUjian(satu.jenis_ujian)].filter(Boolean)" :key="isi">
                                         {{ isi }}
                                     </span>
                                 </p>
@@ -483,10 +462,7 @@ async function hapus() {
                                     </div>
                                     <span class="shrink-0 text-slate-600">{{ satu.jumlah_soal }}/{{ satu.minimal }} soal</span>
                                 </div>
-                                <button v-if="satu.tanpa_paket" type="button" class="tombol tombol-sekunder tombol-kecil mt-3 w-full" @click="tidakDiujikan(satu)">
-                                    Tidak diujikan
-                                </button>
-                                <Link v-else :href="'/operator/paket/' + satu.id" class="tombol tombol-sekunder tombol-kecil mt-3 w-full">Lihat</Link>
+                                <Link :href="'/operator/paket/' + satu.id" class="tombol tombol-sekunder tombol-kecil mt-3 w-full">Lihat</Link>
                             </li>
                         </ul>
 
@@ -518,11 +494,11 @@ async function hapus() {
                                         class="transition-colors hover:bg-slate-50 [&>td]:px-3 [&>td]:py-3 [&>td]:align-middle [&>td:first-child]:pl-5 [&>td:last-child]:pr-4"
                                     >
                                         <td class="whitespace-nowrap">{{ satu.tingkat ?? '-' }}</td>
-                                        <td>{{ satu.guru ?? '-' }}</td>
+                                        <td>{{ satu.guru }}</td>
                                         <td>
-                                            <p class="font-semibold">{{ satu.paket ?? satu.mapel }}</p>
+                                            <p class="font-semibold">{{ satu.paket }}</p>
                                             <p class="meta">
-                                                <span v-for="isi in [satu.paket && satu.mapel, sebutUjian(satu.jenis_ujian)].filter(Boolean)" :key="isi">
+                                                <span v-for="isi in [satu.mapel, sebutUjian(satu.jenis_ujian)].filter(Boolean)" :key="isi">
                                                     {{ isi }}
                                                 </span>
                                             </p>
@@ -537,15 +513,12 @@ async function hapus() {
                                         </td>
                                         <td class="whitespace-nowrap">
                                             <div class="flex flex-col items-start gap-1">
-                                                <Lencana :warna="lencana(satu).warna">{{ lencana(satu).kata }}</Lencana>
+                                                <Lencana :warna="LENCANA[satu.status].warna">{{ LENCANA[satu.status].kata }}</Lencana>
                                                 <Lencana v-if="satu.terlambat" warna="merah">Terlambat</Lencana>
                                             </div>
                                         </td>
                                         <td class="text-right">
-                                            <button v-if="satu.tanpa_paket" type="button" class="tombol tombol-sekunder tombol-kecil whitespace-nowrap" @click="tidakDiujikan(satu)">
-                                                Tidak diujikan
-                                            </button>
-                                            <Link v-else :href="'/operator/paket/' + satu.id" class="tombol tombol-sekunder tombol-kecil">Lihat</Link>
+                                            <Link :href="'/operator/paket/' + satu.id" class="tombol tombol-sekunder tombol-kecil">Lihat</Link>
                                         </td>
                                     </tr>
                                 </tbody>

@@ -3,14 +3,12 @@
 namespace Tests\Feature\Operator;
 
 use App\Enums\Peran;
-use App\Models\Kelas;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\PeriodeSetoran;
 use App\Models\Sekolah;
 use App\Models\SesiUjian;
 use App\Models\TahunAjaran;
-use App\Support\BerandaOperator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\MembuatBankSoal;
@@ -459,147 +457,6 @@ class PapanSetoranTest extends TestCase
 
         $this->assertSame(90, $sepuluh->fresh()->durasi_menit);
         $this->assertSame(30, $sebelas->fresh()->durasi_menit);
-    }
-
-    // Persen setoran mengacu ke mapel tiap jenjang, keputusan pemilik produk
-    // 22 November 2026, supaya guru yang belum membuat paket ikut terhitung.
-    public function test_mapel_umum_tanpa_paket_jadi_baris_di_tiap_jenjang_yang_punya_siswa(): void
-    {
-        $this->ketentuanUas(30);
-        $this->siswaDi($this->kelas, 'siti1');
-        $this->siswaDi($this->kelasX(), 'andi1');
-        // Jenjang tanpa siswa tidak ditagih.
-        Kelas::create(['sekolah_id' => $this->guru->sekolah_id, 'tahun_ajaran_id' => $this->tahun->id, 'nama' => 'XI DKV 1', 'tingkat' => 11]);
-
-        $kosong = $this->barisKosong();
-
-        $this->assertSame([10, 12], $kosong->pluck('tingkat_angka')->all());
-        $this->assertSame(['Matematika'], $kosong->pluck('mapel')->unique()->values()->all());
-        $this->assertSame(30, $kosong->first()['minimal']);
-        $this->assertSame(30, $kosong->first()['kurang']);
-        $this->assertSame('belum', $kosong->first()['status']);
-        $this->assertSame(1, $kosong->first()['siswa']);
-    }
-
-    public function test_paket_apapun_mengisi_tempatnya_walaupun_tanpa_target(): void
-    {
-        $this->ketentuanUas(30);
-        $this->siswaDi($this->kelas, 'siti1');
-        $this->siswaDi($this->kelasX(), 'andi1');
-        $this->buatPaketDraf(['status' => 'terkunci']);
-
-        $this->assertSame([10], $this->barisKosong()->pluck('tingkat_angka')->all());
-    }
-
-    public function test_jenjang_mapel_membatasi_baris_kosong(): void
-    {
-        $this->ketentuanUas(30);
-        $this->siswaDi($this->kelas, 'siti1');
-        $this->siswaDi($this->kelasX(), 'andi1');
-        $this->mapel->update(['tingkat' => [10]]);
-
-        $this->assertSame([10], $this->barisKosong()->pluck('tingkat_angka')->all());
-    }
-
-    public function test_mapel_agama_hanya_di_jenjang_yang_punya_siswa_agama_itu(): void
-    {
-        $this->ketentuanUas(30);
-        $this->mapel->update(['agama' => 'Kristen']);
-        $this->siswaDi($this->kelas, 'siti1', ['agama' => 'Kristen']);
-        $this->siswaDi($this->kelasX(), 'andi1', ['agama' => 'Islam']);
-
-        $kosong = $this->barisKosong();
-
-        $this->assertSame([12], $kosong->pluck('tingkat_angka')->all());
-        $this->assertSame(1, $kosong->first()['siswa']);
-    }
-
-    public function test_jenis_ujian_tanpa_target_tidak_ditagih(): void
-    {
-        $this->ketentuanUas(null);
-        $this->siswaDi($this->kelas, 'siti1');
-
-        $this->assertCount(0, $this->barisKosong());
-    }
-
-    public function test_beranda_operator_ikut_menghitung_mapel_tanpa_paket(): void
-    {
-        $this->ketentuanUas(30);
-        $this->siswaDi($this->kelas, 'siti1');
-        $this->siswaDi($this->kelasX(), 'andi1');
-        $paket = $this->paketDenganTarget('UAS Matematika', 30);
-        $this->isiPaket($paket, 6);
-
-        $beranda = BerandaOperator::untuk($this->guru->sekolah_id);
-
-        $this->assertSame(6, $beranda['ringkasan']['terkumpul']);
-        $this->assertSame(60, $beranda['ringkasan']['target'], 'Paket Kelas XII ditambah Kelas X yang belum ada paketnya.');
-        $this->assertCount(1, $beranda['belumAdaPaket']);
-        $this->assertSame(30, $beranda['belumAdaPaket'][0]['target']);
-        $this->assertSame('Kelas X', $beranda['belumAdaPaket'][0]['jenjang']);
-    }
-
-    public function test_tidak_diujikan_membuang_satu_jenjang_dari_semua_jenjang(): void
-    {
-        $this->kelasX();
-
-        $this->actingAs($this->panitia)
-            ->put("/operator/mapel/{$this->mapel->id}/tidak-diujikan", ['tingkat' => 12])
-            ->assertSessionHas('berhasil');
-
-        $this->assertSame([10], $this->mapel->fresh()->tingkat);
-    }
-
-    // Larik kosong terbaca semua jenjang, kebalikan dari maksudnya.
-    public function test_tidak_diujikan_menolak_membuang_jenjang_terakhir(): void
-    {
-        $this->mapel->update(['tingkat' => [12]]);
-
-        $this->actingAs($this->panitia)
-            ->put("/operator/mapel/{$this->mapel->id}/tidak-diujikan", ['tingkat' => 12])
-            ->assertSessionHas('pesan');
-
-        $this->assertSame([12], $this->mapel->fresh()->tingkat);
-    }
-
-    private function ketentuanUas(?int $target): void
-    {
-        PeriodeSetoran::create([
-            'tahun_ajaran_id' => $this->tahun->id,
-            'jenis_ujian' => 'UAS',
-            'tenggat' => '2026-12-01',
-            'jumlah_soal_ditulis' => $target,
-        ]);
-    }
-
-    private function kelasX(): Kelas
-    {
-        return Kelas::create([
-            'sekolah_id' => $this->guru->sekolah_id,
-            'tahun_ajaran_id' => $this->tahun->id,
-            'nama' => 'X TKJ 1',
-            'tingkat' => 10,
-        ]);
-    }
-
-    private function siswaDi(Kelas $kelas, string $username, array $isi = []): void
-    {
-        $siswa = $this->buatAkun(Peran::Siswa, $username);
-        $siswa->update($isi);
-        $kelas->siswa()->attach($siswa->id);
-    }
-
-    private function barisKosong()
-    {
-        $tagihan = null;
-
-        $this->actingAs($this->panitia)->get('/operator/setoran')->assertInertia(
-            function (AssertableInertia $halaman) use (&$tagihan) {
-                $tagihan = $halaman->toArray()['props']['tagihan'];
-            }
-        );
-
-        return collect($tagihan)->where('tanpa_paket', true)->values();
     }
 
     private function simpanKetentuan(array $isian)

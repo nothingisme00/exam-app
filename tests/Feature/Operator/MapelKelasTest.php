@@ -29,32 +29,6 @@ class MapelKelasTest extends TestCase
         $this->assertDatabaseHas('mapel', ['kode' => 'MTK', 'nama' => 'Matematika']);
     }
 
-    // Jenjang mapel sejak 22 November 2026, dibaca Setoran soal. Kosong
-    // berarti semua jenjang.
-    public function test_jenjang_mapel_tersimpan_urut_dan_kosong_berarti_semua(): void
-    {
-        $admin = $this->buatAkun(Peran::Operator, 'admin');
-
-        $this->actingAs($admin)
-            ->post('/operator/mapel', ['kode' => 'SEJ', 'nama' => 'Sejarah', 'tingkat' => [12, 10, 10]])
-            ->assertSessionHas('berhasil');
-        $this->actingAs($admin)
-            ->post('/operator/mapel', ['kode' => 'MTK', 'nama' => 'Matematika', 'tingkat' => []])
-            ->assertSessionHas('berhasil');
-        $this->actingAs($admin)
-            ->post('/operator/mapel', ['kode' => 'FIS', 'nama' => 'Fisika', 'tingkat' => [6]])
-            ->assertSessionHasErrors('tingkat.0');
-
-        $this->assertSame([10, 12], Mapel::where('kode', 'SEJ')->sole()->tingkat);
-        $this->assertNull(Mapel::where('kode', 'MTK')->sole()->tingkat);
-
-        $this->actingAs($admin)->get('/operator/mapel')->assertInertia(
-            fn ($halaman) => $halaman
-                ->where('daftar.1.kode', 'SEJ')
-                ->where('daftar.1.jenjang', 'Kelas X, XII')
-        );
-    }
-
     public function test_kode_mata_pelajaran_tidak_boleh_kembar(): void
     {
         $admin = $this->buatAkun(Peran::Operator, 'admin');

@@ -456,8 +456,6 @@ Kebutuhan operator yang menggantikan tagihan lewat WhatsApp. Tabel guru dikali m
 
 Satu baris per paket. Targetnya adalah jumlah soal ditulis guru, diwarisi dari ketentuan jenis ujian atau ditulis operator per paket (sejak 27 September 2026, menggantikan satu angka minimal untuk semua guru). Ketentuan itu ditulis operator di halaman ini, satu baris per jenis ujian di tabel `periode_setoran`, berisi tenggat, target soal ditulis, soal dikerjakan siswa, dan durasi. Semuanya berlaku untuk seluruh guru, dan semua tenggat yang terisi tampil, bukan yang pertama saja. Operator boleh mengubah atau menghapus ketentuan satu jenis ujian kapan saja. Menghapus tidak mengubah paket yang sudah ada.
 
-**Persen setoran mengacu ke mapel tiap jenjang** (keputusan pemilik produk 22 November 2026), supaya guru yang belum membuat paket ikut terhitung. Yang diharapkan satu paket untuk tiap jenis ujian yang target soalnya sudah diisi, tiap jenjang yang punya siswa di tahun ajaran aktif, dan tiap mapel yang diujikan di jenjang itu. Mapel jurusan dan mapel agama hanya di jenjang yang punya siswa yang cocok. Tempat yang belum ada paketnya tampil sebagai baris Belum ada paket dengan soal 0 dari target, dan ikut menurunkan persen di Setoran soal dan beranda operator. Paket apapun statusnya mengisi tempatnya. Tiap mapel punya isian jenjang di formulir dan template mapel, dan kosong berarti semua jenjang, jadi mapel yang sudah ada tidak perlu diisi ulang. Mapel yang sebenarnya tidak ada di satu jenjang dibuang lewat tombol Tidak diujikan di barisnya. Isian jenjang tidak membatasi guru membuat paket.
-
 **Tenggat tidak menutup Kirim** (keputusan pemilik produk 20 November 2026). Guru tetap bisa mengirim paket sesudah tenggat lewat, dan paket itu bertanda Terlambat di layar Setoran soal, Paket ujian, dan beranda operator, juga di daftar paket guru. Yang dihitung kiriman pertama, jadi paket yang dikirim tepat waktu lalu dikembalikan operator tidak jadi terlambat saat dikirim ulang. Hari tenggat sendiri masih tepat waktu.
 
 **Durasi boleh berbeda per jenjang** (keputusan pemilik produk 17 November 2026), misalnya UAS Kelas X 45 menit dan Kelas XI 30 menit. Durasi tetap satu isian, dan tombol Beda per jenjang membuka satu isian per jenjang yang punya kelas di tahun ajaran aktif. Jenjang yang dikosongkan ikut durasi umum, begitu juga paket lama yang tidak punya jenjang. Paket baru lahir dengan durasi jenjangnya. Target soal dan soal dikerjakan siswa tetap satu angka untuk semua jenjang. Paket yang sudah ada tidak berubah sampai operator memilih Terapkan, dan Terapkan memberi tiap paket durasi jenjangnya sendiri.
@@ -1049,9 +1047,7 @@ Akibatnya satu satunya tanda pengenal guru tinggal namanya. Nama yang sudah terd
 
 **Template mata pelajaran**
 
-`NAMA` · `KODE` · `JURUSAN` · `JENJANG`
-
-JENJANG ditambah 22 November 2026, misalnya `X` atau `X, XI`, dan kosong berarti semua jenjang. Dibaca Setoran soal, lihat bagian 7.9. Jenjang yang tidak dikenal ditolak di barisnya.
+`NAMA` · `KODE` · `JURUSAN`
 
 Keputusan pemilik produk 12 November 2026. Polos seperti template siswa dan guru. JURUSAN berupa daftar pilihan dari jurusan di data siswa dan kelas, dan kosong berarti mapel umum. Mapel agama tidak lewat template ini, cukup lewat formulir karena paling banyak enam. Kolom dikenali lewat judulnya, jadi letaknya boleh tertukar. Kode yang sudah terdaftar atau diulang di unggahan yang sama dilewati, sama dengan NISN dan nama guru, jadi berkas yang sama aman diunggah ulang. Formulir Tambah mata pelajaran tetap ada.
 

@@ -232,7 +232,6 @@ Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix(
     Route::get('mapel/impor/template', [ImporMapelController::class, 'template']);
     Route::delete('mapel/impor', [HapusDataImporController::class, 'mapel']);
     Route::put('mapel/{mapel}', [MapelController::class, 'update']);
-    Route::put('mapel/{mapel}/tidak-diujikan', [MapelController::class, 'tidakDiujikan']);
     Route::delete('mapel/{mapel}', [MapelController::class, 'destroy']);
 
     // Kelas tidak punya layarnya sendiri sejak 4 Oktober 2026, jadi di sini
