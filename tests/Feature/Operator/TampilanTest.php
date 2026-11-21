@@ -238,7 +238,7 @@ class TampilanTest extends TestCase
     {
         $operator = $this->buatAkun(Peran::Operator, 'operator');
 
-        foreach (['tata_tertib', 'pesan_selesai', 'pesan_masuk', 'catatan_kartu'] as $kunci) {
+        foreach (['tata_tertib', 'pesan_selesai', 'pesan_masuk'] as $kunci) {
             $this->actingAs($operator)->put('/operator/tampilan', [
                 'warna' => 'biru',
                 $kunci => 'Kalau masuk Gagal atau muncul error, panggil pengawas.',

@@ -150,10 +150,12 @@ class SiswaKartuTest extends TestCase
             ->assertDontSee('Token ruangan:');
     }
 
-    public function test_kartu_ujian_memakai_catatan_sekolah(): void
+    // Pesan sekolah dibuang dari kartu 21 November 2026, supaya QR mendapat
+    // tempatnya. Pesan yang terlanjur tersimpan tidak ikut tercetak.
+    public function test_kartu_ujian_tanpa_pesan_sekolah(): void
     {
         [$admin, $kelas] = $this->dataAwal();
-        $admin->sekolah->update(['tampilan' => ['catatan_kartu' => 'Bawa kartu ini setiap hari ujian.']]);
+        $admin->sekolah->update(['tampilan' => ['catatan_kartu' => 'Pesan lama dari sekolah.']]);
 
         $this->actingAs($admin)->post('/operator/siswa', [
             'nama' => 'Siti Rahma', 'nomor_induk' => '0051234567', 'kelas_id' => $kelas->id,
@@ -161,7 +163,8 @@ class SiswaKartuTest extends TestCase
 
         $this->actingAs($admin)->get("/operator/kartu/{$kelas->id}")
             ->assertOk()
-            ->assertSee('Bawa kartu ini setiap hari ujian.');
+            ->assertDontSee('Pesan lama dari sekolah.')
+            ->assertDontSee('Bawa kartu ini setiap hari ujian.');
     }
 
     // Kartu berkop sejak 13 Oktober 2026. Alamat masuk tidak ditulis sebagai

@@ -36,8 +36,6 @@ class TampilanController extends Controller
             'pesan_masuk' => ['nullable', 'string', 'max:300', self::TANPA_KATA_PANIK],
             'tata_tertib' => ['nullable', 'string', 'max:400', self::TANPA_KATA_PANIK],
             'pesan_selesai' => ['nullable', 'string', 'max:300', self::TANPA_KATA_PANIK],
-            // Ruang di kartu ujian sempit, dua kartu sebaris di kertas A4.
-            'catatan_kartu' => ['nullable', 'string', 'max:150', self::TANPA_KATA_PANIK],
             'pesan_guru' => ['nullable', 'string', 'max:500'],
             'kepala_sekolah' => ['nullable', 'string', 'max:150'],
             'nip_kepala_sekolah' => ['nullable', 'string', 'max:30'],

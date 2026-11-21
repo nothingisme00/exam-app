@@ -21,6 +21,21 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-21-4',
+        'versi' => '1.10',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'kartu',
+                'judul' => 'Kartu ujian lebih lega',
+                'isi' => [
+                    'QR di kiri bawah, sejajar tanda tangan',
+                    'Pesan sekolah tidak lagi dicetak di kartu',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-11-21-3',
         'versi' => '1.9',
         'guru' => [],

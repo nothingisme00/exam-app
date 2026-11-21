@@ -7250,24 +7250,27 @@ Hal yang gampang rusak:
    tidak ada di laptop. Satu QR dibuat sekali lalu ditempel ke semua `.qr`.
    Berkasnya masuk `input` di `vite.config.js` dan dimuat `@vite` di
    `kartu.blade.php`, tanpa CSS aplikasi.
-3. **Badan kartu dua kolom sejak 21 November 2026,** atas permintaan pemilik
-   produk yang melihat ruang kosong di kiri bawah sesudah `min-height` di
-   butir 4. `.badan` (`flex: 1`, grid `1fr 36mm`): `.kiri` berisi tabel data
-   lalu pesan sekolah di dasar, `.kanan` berisi QR lalu tanda tangan di
-   dasar, keduanya lewat `margin-top: auto`. Huruf data 14 piksel, nama 14,5,
-   username dan kata sandi 15, dan lebar label mengikuti tulisannya. Kolom
-   isian jadi sekitar 26 mm, jadi nama 37 huruf terlipat tiga baris, dan itu
-   masih muat. **QR 19 mm berjarak 1,5 mm dari kop dan ruang tanda tangan 7
-   mm** di hari yang sama, atas permintaan pemilik produk dari cetakan: QR
-   menempel ke garis kop, dan tanggal terlalu rapat dengan nama kepala
-   sekolah. Ruangnya diambil dari QR yang sempat 22 mm, karena 20 mm sudah
-   menumpahkan kartu terberat ke halaman ketiga. Melebarkan kolom kanan ke 40
-   mm dicoba dan hanya menghemat 0,7 mm. Gambar tanda tangan digital
-   `max-height` 8,2 mm, yaitu tinggi ruang ditambah 1,2 mm. Tinggi kartu
-   terberat ditentukan kolom kanan, 70,1 dari 71,1 mm, jadi QR, jarak, atau
-   tanda tangan yang dibesarkan lagi wajib ditakar ulang.
-   `SiswaKartuTest` menolak kata Ruang dan Sesi di seluruh halaman, termasuk
-   komentar CSS.
+3. **QR di kiri bawah sejajar tanda tangan, dan pesan sekolah dibuang dari
+   kartu, sejak 21 November 2026.** Hari itu susunannya sempat dua kolom (QR
+   di atas tanda tangan, lalu QR berjarak dari kop dan ruang tanda tangan
+   dilebarkan), sampai pemilik produk minta QR pindah ke bagian pesan. QR di
+   samping pesan membuat pesan terlipat tujuh baris dan nama panjang tumpah
+   ke lembar ketiga, lalu pemilik produk memilih **pesan dihapus**. Sekarang
+   `.badan` flex kolom: tabel data selebar kartu di atas, lalu `.bawah`
+   (`margin-top: auto`) berisi QR 19 mm di kiri dan `.ttd` selebar sisa
+   kartu di kanan, jadi tanggal muat sebaris dan blok tanda tangan setinggi
+   sekitar 19 mm. **QR tidak boleh lebih tinggi dari blok tanda tangan,**
+   karena QR yang lebih tinggi langsung menambah tinggi kartu. Huruf data 14
+   piksel, nama 14,5, username dan kata sandi 15, lebar label mengikuti
+   tulisannya. Ruang tanda tangan 7 mm, gambar tanda tangan digital
+   `max-height` 8,2 mm (ruang ditambah 1,2 mm). Ditakar: kartu terberat
+   dengan nama siswa 60 huruf 69,8 dari 71,1 mm. `SiswaKartuTest` menolak kata
+   Ruang dan Sesi di seluruh halaman, termasuk komentar CSS.
+   **Isian Di kartu ujian di Pengaturan ikut dibuang,** beserta kunci
+   `catatan_kartu` di `TampilanSekolah::BAWAAN` dan aturannya di
+   `TampilanController`, supaya operator tidak mengisi pesan yang tidak
+   pernah tercetak. Pesan yang terlanjur tersimpan di `sekolah.tampilan`
+   tidak dibaca lagi dan hilang sendiri begitu tampilan disimpan ulang.
 4. **Kartu sedikit lebih besar dan tanpa garis putus putus** di hari yang
    sama, atas permintaan pemilik produk. Dipilih tetap delapan per lembar
    dengan huruf tetap (enam per lembar berhuruf besar tidak dipilih). Garis
@@ -7276,10 +7279,10 @@ Hal yang gampang rusak:
    pendek ikut memenuhi barisnya. Ruang per baris 71,1 mm. Ditakar: 16 kartu
    tetap dua halaman sampai `min-height` 71 mm, dan 70 dipilih sebagai
    cadangan pembulatan printer.
-5. **Kombinasi terberat muat:** nama siswa, nama sekolah, dan nama kepala
-   sekolah bergelar sama sama terlipat, NISN, dua logo, tanda tangan, dan
-   pesan 150 huruf. Dua halaman untuk 16 kartu, dengan nama satu, dua, dan
-   tiga baris, maupun kartu tanpa NISN dan logo.
+5. **Kombinasi terberat muat:** nama siswa dan nama sekolah terlipat, nama
+   kepala sekolah bergelar, NISN, dua logo, dan tanda tangan. Dua halaman
+   untuk 16 kartu, dengan nama pendek maupun 60 huruf, dan kartu tanpa NISN
+   dan logo.
 6. **Tepi 4 mm mendekati batas cetak sebagian printer** (3 sampai 5 mm).
    Kalau bingkai luar terpotong di printer sekolah, naikkan ke 5 mm lalu
    takar ulang.

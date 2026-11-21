@@ -54,7 +54,6 @@ class KartuController extends Controller
             'kelas' => $kelas,
             'tahunAjaran' => $kelas->tahunAjaran->nama,
             'siswa' => $siswa,
-            'catatan' => $tampilan['catatan_kartu'],
             'ujian' => $ujian,
             'sebutanUjian' => $sebutan[$ujian],
             'judulUjian' => TampilanSekolah::namaLengkap($sekolah)[$ujian],

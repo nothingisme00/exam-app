@@ -46,7 +46,6 @@ const isian = useForm({
     pesan_masuk: milikSekolah('pesan_masuk'),
     tata_tertib: milikSekolah('tata_tertib'),
     pesan_selesai: milikSekolah('pesan_selesai'),
-    catatan_kartu: milikSekolah('catatan_kartu'),
     pesan_guru: milikSekolah('pesan_guru'),
     kepala_sekolah: props.nilai.kepala_sekolah ?? '',
     nip_kepala_sekolah: props.nilai.nip_kepala_sekolah ?? '',
@@ -348,17 +347,6 @@ async function hapusTandaTangan() {
                         class="isian mt-2"
                         :placeholder="bawaan.pesan_selesai"
                     />
-                </Isian>
-
-                <Isian v-slot="{ id }" label="Di kartu ujian" :kesalahan="isian.errors.catatan_kartu">
-                    <input
-                        :id="id"
-                        v-model="isian.catatan_kartu"
-                        type="text"
-                        maxlength="150"
-                        class="isian mt-2"
-                        :placeholder="bawaan.catatan_kartu"
-                    >
                 </Isian>
             </section>
 
