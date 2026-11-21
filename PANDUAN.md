@@ -414,7 +414,7 @@ bisa dipakai masuk sebagai root (`ssh-copy-id root@ALAMAT_IP`).
    Sesudah itu masuk lagi dan pindai QR baru.
 
    Buat juga kunci notifikasi HP pengawas, lalu tempel dua baris yang
-   dicetaknya ke `.env` dan jalankan `php artisan config:cache`. Tanpa kunci
+   dicetaknya ke `.env` dan jalankan `php artisan config:cache && sudo /usr/bin/systemctl reload php8.4-fpm`. Tanpa kunci
    ini alarm keluar halaman hanya berbunyi selama papan pantau terbuka.
    Jangan diganti sesudah sekolah memakainya, karena semua HP pengawas
    berhenti menerima notifikasi sampai papan pantaunya dibuka lagi.
@@ -468,11 +468,14 @@ jam, lalu dikabari Pulih. Tiap pukul 06.00 ada ringkasan pagi.
    ```
 
    Rahasianya dibuat dengan `openssl rand -hex 24`.
-5. Sebagai pengguna ujian: `php artisan config:cache && php artisan ujian:pasang-telegram`.
+5. Sebagai pengguna ujian: `php artisan config:cache && sudo /usr/bin/systemctl reload php8.4-fpm && php artisan ujian:pasang-telegram`.
+   Memuat ulang PHP wajib. PHP di server tidak membaca ulang setelan yang
+   berubah (`opcache.validate_timestamps = 0`), jadi tanpa itu bot diam karena
+   rahasianya tidak cocok. Berlaku untuk setiap perubahan `.env`.
 6. Kirim `status` ke bot. Balasannya berisi disk, RAM, database, dan
    seterusnya.
 7. Server tanpa rclone, misalnya Domainesia sebulan, menambah
-   `PANTAU_CADANGAN=false` di `.env` lalu `php artisan config:cache`. Tanpa itu
+   `PANTAU_CADANGAN=false` di `.env` lalu menjalankan perintah langkah 5. Tanpa itu
    pemantau melapor cadangan gagal terus. Pastikan snapshot penyedia menyala.
 
 **Server yang dipasang sebelum 21 November 2026** belum punya baris pemantau

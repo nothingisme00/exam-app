@@ -7979,7 +7979,14 @@ gampang rusak:
    rclone, yaitu Domainesia sebulan yang memakai snapshot penyedia (lihat
    `deploy/PANDUAN-VPS.txt` langkah 9). Dipasang di server itu 21 November
    2026, sesudah pemantau langsung melapor cadangan tidak pernah jalan.
-10. Tes memalsukan `mesin` dan `galat` lewat `partialMock`, dan menyentuh
+10. **Mengubah `.env` di server wajib diikuti `config:cache` lalu
+    `sudo /usr/bin/systemctl reload php8.4-fpm`,** karena
+    `opcache.validate_timestamps = 0` membuat PHP-FPM tetap memakai
+    `bootstrap/cache/config.php` lama. Perintah artisan di CLI membaca yang
+    baru, jadi keduanya berbeda pendapat diam diam. Ketahuan di hari yang sama:
+    sesudah `TELEGRAM_RAHASIA` diganti, `ujian:pasang-telegram` mendaftarkan
+    rahasia baru sedangkan alamat bot masih membandingkan dengan yang lama.
+11. Tes memalsukan `mesin` dan `galat` lewat `partialMock`, dan menyentuh
    berkas penjadwal dengan `now()->timestamp`, karena `touch()` tanpa waktu
    memakai jam komputer, bukan jam yang dimajukan `travel`.
 
