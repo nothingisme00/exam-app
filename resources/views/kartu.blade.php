@@ -90,7 +90,8 @@
         .badan { flex: 1; display: grid; grid-template-columns: 1fr 36mm; column-gap: 2.5mm; margin-top: .8mm; }
         .kiri, .kanan { display: flex; flex-direction: column; min-width: 0; }
         .kanan { align-items: center; }
-        .qr { flex: none; width: 22mm; height: 22mm; }
+        /* Berjarak dari garis kop supaya tidak menempel. */
+        .qr { flex: none; width: 19mm; height: 19mm; margin-top: 1.5mm; }
         .qr svg { display: block; width: 100%; height: 100%; }
 
         .data { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.12; }
@@ -107,14 +108,14 @@
         /* Tanda tangan digital duduk di tengah ruang dan menumpang sedikit ke
            nama di bawahnya seperti tanda tangan basah, tanpa menambah tinggi
            kartu. Latarnya sudah transparan dari TandaTangan::bersihkan. */
-        .ttd .ruang { position: relative; height: 5mm; }
+        .ttd .ruang { position: relative; height: 7mm; }
         .ttd .ruang img {
             position: absolute;
             left: 50%;
             bottom: -1.2mm;
             transform: translateX(-50%);
             max-width: 30mm;
-            max-height: 6.2mm;
+            max-height: 8.2mm;
             object-fit: contain;
         }
         .ttd .nama-kepala { font-weight: 700; text-decoration: underline; }
@@ -135,10 +136,10 @@
         /* Ditakar lewat PDF Chrome 21 November 2026: ruang per baris 71,1 mm,
            kartu dipatok paling pendek 70 mm. Kartu terpanjang (judul PENILAIAN
            AKHIR SEMESTER, nama siswa tiga baris, nama sekolah dan nama kepala
-           sekolah dua baris, NISN, dua logo, tanda tangan, QR 22 mm, pesan 150
-           huruf) 69,6 mm, ditentukan kolom kanan (QR dan tanda tangan). Kalau
-           huruf atau baris ditambah, takar ulang
-           supaya tetap delapan kartu per lembar. Tepi 4 mm mendekati batas
+           sekolah dua baris, NISN, dua logo, tanda tangan di ruang 7 mm, QR
+           19 mm berjarak 1,5 mm, pesan 150 huruf) 70,1 mm, ditentukan kolom
+           kanan (QR dan tanda tangan). Kalau huruf atau baris ditambah, takar
+           ulang supaya tetap delapan kartu per lembar. Tepi 4 mm mendekati batas
            cetak sebagian printer, naikkan ke 5 mm kalau bingkai terpotong. */
         @page { size: A4 portrait; margin: 4mm; }
     </style>

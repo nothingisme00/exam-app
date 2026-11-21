@@ -7253,12 +7253,19 @@ Hal yang gampang rusak:
 3. **Badan kartu dua kolom sejak 21 November 2026,** atas permintaan pemilik
    produk yang melihat ruang kosong di kiri bawah sesudah `min-height` di
    butir 4. `.badan` (`flex: 1`, grid `1fr 36mm`): `.kiri` berisi tabel data
-   lalu pesan sekolah di dasar, `.kanan` berisi QR 22 mm lalu tanda tangan di
+   lalu pesan sekolah di dasar, `.kanan` berisi QR lalu tanda tangan di
    dasar, keduanya lewat `margin-top: auto`. Huruf data 14 piksel, nama 14,5,
    username dan kata sandi 15, dan lebar label mengikuti tulisannya. Kolom
    isian jadi sekitar 26 mm, jadi nama 37 huruf terlipat tiga baris, dan itu
-   masih muat. Tinggi kartu terberat ditentukan kolom kanan, 69,6 dari 71,1
-   mm, jadi QR atau tanda tangan yang dibesarkan lagi wajib ditakar ulang.
+   masih muat. **QR 19 mm berjarak 1,5 mm dari kop dan ruang tanda tangan 7
+   mm** di hari yang sama, atas permintaan pemilik produk dari cetakan: QR
+   menempel ke garis kop, dan tanggal terlalu rapat dengan nama kepala
+   sekolah. Ruangnya diambil dari QR yang sempat 22 mm, karena 20 mm sudah
+   menumpahkan kartu terberat ke halaman ketiga. Melebarkan kolom kanan ke 40
+   mm dicoba dan hanya menghemat 0,7 mm. Gambar tanda tangan digital
+   `max-height` 8,2 mm, yaitu tinggi ruang ditambah 1,2 mm. Tinggi kartu
+   terberat ditentukan kolom kanan, 70,1 dari 71,1 mm, jadi QR, jarak, atau
+   tanda tangan yang dibesarkan lagi wajib ditakar ulang.
    `SiswaKartuTest` menolak kata Ruang dan Sesi di seluruh halaman, termasuk
    komentar CSS.
 4. **Kartu sedikit lebih besar dan tanpa garis putus putus** di hari yang
