@@ -53,6 +53,12 @@ return [
         // False untuk server tanpa rclone, misalnya Domainesia sebulan yang
         // memakai snapshot penyedia. Tanpa itu pemantau melapor gagal terus.
         'pantau_cadangan' => env('PANTAU_CADANGAN', true),
+        // Kata sandi pengunci cadangan malam ke Telegram, lihat
+        // ujian:cadangan-telegram. Kosong berarti cadangan ke Telegram mati.
+        // Wajib juga disimpan di luar server, tanpa itu cadangan tidak terbuka.
+        'cadangan_sandi' => env('CADANGAN_SANDI'),
+        // Bot hanya boleh mengirim berkas sampai 50 MB.
+        'cadangan_bagian_byte' => 45 * 1024 * 1024,
     ],
 
     'notifikasi' => [

@@ -7992,3 +7992,31 @@ gampang rusak:
 
 Belum dicoba dengan bot Telegram sungguhan maupun di server. Tesnya di
 `tests/Feature/PemantauServerTest.php`.
+
+**Cadangan malam ke Telegram** sejak hari yang sama, karena paket VPS
+Domainesia ternyata tidak punya snapshot. Google Drive lewat rclone dan unduh
+manual ditawarkan dan tidak dipilih. Perintahnya `ujian:cadangan-telegram`,
+pukul 01.15 lewat penjadwal hanya kalau `CADANGAN_SANDI` terisi. Cara
+menyalakan dan membukanya di PANDUAN.md bagian Cadangan ke Telegram. Hal yang
+gampang rusak:
+
+1. **Semua dikunci `openssl enc -aes-256-cbc -pbkdf2 -iter 200000`** sebelum
+   dikirim. Membukanya memakai angka yang sama, jadi kalau satu diubah,
+   panduan membuka di PANDUAN.md ikut diubah. Sudah dicoba pulang pergi
+   dengan openssl 3.5 termasuk dipotong lalu disambung `cat`.
+2. **Gambar hanya yang baru** sejak `gambar_sampai` di
+   `storage/app/cadangan-telegram.json`, dicatat dari jam mulai kiriman yang
+   berhasil. Ini bergantung pada nama gambar yang berupa sidik isi, jadi
+   berkas lama tidak pernah berubah. Memulihkan berarti membuka semua kiriman
+   gambar dari yang pertama, jadi chat bot tidak boleh dihapus.
+3. **Dipotong 45 MB** (`cadangan_bagian_byte`), karena bot hanya boleh
+   mengirim berkas sampai 50 MB. Dipotong lewat `stream_copy_to_stream`,
+   bukan dibaca utuh ke memori.
+4. **Penanda `cadangan-terakhir` dan `gambar_sampai` hanya ditulis kalau semua
+   bagian terkirim,** jadi malam yang gagal dikabari pemantau dan gambarnya
+   dikirim lagi besok.
+5. `Telegram::kirimBerkas` tidak menelan kegagalan seperti `kirim`, karena
+   hasilnya menentukan berhasil tidaknya cadangan.
+
+Tesnya di `tests/Feature/CadanganTelegramTest.php`. Belum dicoba di server
+dengan pg_dump dan Telegram sungguhan.

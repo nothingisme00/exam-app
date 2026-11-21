@@ -478,6 +478,48 @@ jam, lalu dikabari Pulih. Tiap pukul 06.00 ada ringkasan pagi.
    `PANTAU_CADANGAN=false` di `.env` lalu menjalankan perintah langkah 5. Tanpa itu
    pemantau melapor cadangan gagal terus. Pastikan snapshot penyedia menyala.
 
+### Cadangan ke Telegram
+
+Untuk server tanpa rclone, misalnya Domainesia yang tidak punya snapshot. Tiap
+pukul 01.15 server mengirim ke chat bot Anda: database utuh beserta tanda
+tangan kepala sekolah, lalu gambar yang baru sejak kiriman sebelumnya. Malam
+pertama mengirim semua gambar. Semuanya dikunci kata sandi sebelum keluar
+server, dan berkas di atas 45 MB dipotong jadi beberapa bagian.
+
+**Menyalakan**, sebagai pengguna ujian:
+
+1. Buat kata sandi: `openssl rand -hex 24`. **Simpan di pengelola kata sandi
+   bersama `APP_KEY`.** Tanpa kata sandi ini cadangannya tidak bisa dibuka
+   siapa pun, termasuk Anda.
+2. Di `.env` tambahkan `CADANGAN_SANDI=kata-sandi-tadi`, dan ubah
+   `PANTAU_CADANGAN=true`.
+3. `php artisan config:cache && sudo /usr/bin/systemctl reload php8.4-fpm`
+4. Kirim yang pertama sekarang: `php artisan ujian:cadangan-telegram`. Berkasnya
+   muncul di chat bot.
+
+**Jangan menghapus chat bot,** karena gambar hanya dikirim sekali.
+
+**Membuka cadangan.** Unduh dari Telegram berkas database terbaru beserta
+semua berkas gambar dari yang paling lama, salin ke server, lalu:
+
+```bash
+# Bagian yang terpotong disambung dulu, urut nomornya
+cat database.tar.enc.001 database.tar.enc.002 > database.tar.enc
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in database.tar.enc -out database.tar
+tar -xf database.tar          # isinya ujian.dump dan private/ttd
+
+# Uji pulih ke database terpisah, sama dengan bagian Memulihkan cadangan
+sudo -u postgres createdb -O ujian ujian_pulih
+pg_restore --no-owner -d ujian_pulih ujian.dump
+
+# Gambar: buka semua kiriman gambar, dari yang paling lama
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in gambar.tar.enc -out gambar.tar
+tar -xf gambar.tar -C /var/www/ujian/storage/app/public
+```
+
+`openssl` menanyakan kata sandi cadangan. Berkas yang tidak terpotong tidak
+perlu disambung.
+
 **Server yang dipasang sebelum 21 November 2026** belum punya baris pemantau
 di cron. Sekali saja, sebagai pengelola:
 

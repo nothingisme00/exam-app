@@ -143,6 +143,8 @@ Dari Telegram pemilik aplikasi bisa mengirim empat perintah tetap: status, bersi
 
 Agen AI di server (Hermes Agent dan 9router) ditanyakan dan ditolak, karena agen dengan akses perintah server bisa membaca soal yang disegel, kunci jawaban, dan nilai, mengirimnya ke penyedia model di luar negeri, dan berebut tenaga dengan siswa di pagi hari ujian. WhatsApp ditunda, Telegram dipakai lebih dulu karena gratis dan bot resminya mudah. Tidak ada proses yang menyala terus: pemeriksaan lewat cron, perintah masuk lewat satu alamat PHP. Pemantau dari luar ke `/up` tetap wajib, karena server yang mati total tidak bisa mengabari dirinya sendiri.
 
+Paket VPS Domainesia ternyata tidak punya snapshot, jadi cadangan rclone ke penyedia lain diganti **cadangan malam ke chat Telegram yang sama**, pilihan pemilik produk karena paling mudah (Google Drive lewat rclone dan unduh manual tidak dipilih). Database utuh tiap malam, gambar hanya yang baru, semuanya dikunci kata sandi sebelum keluar server dan dipotong di bawah batas 50 MB Telegram. Data yang terkunci itu tersimpan di server Telegram di luar negeri, dan itu diterima sadar karena tanpa kata sandinya isinya tidak terbaca.
+
 ---
 
 ## 6. Teknologi

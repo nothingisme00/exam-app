@@ -50,6 +50,7 @@
         <env name="TELEGRAM_TOKEN" value=""/>
         <env name="TELEGRAM_CHAT_ID" value=""/>
         <env name="TELEGRAM_RAHASIA" value=""/>
+        <env name="CADANGAN_SANDI" value=""/>
         <env name="NOTIFIKASI_KUNCI_PUBLIK" value=""/>
         <env name="NOTIFIKASI_KUNCI_RAHASIA" value=""/>
         <!-- Kode dari HP superadmin dimatikan untuk tes lama yang masuk lewat

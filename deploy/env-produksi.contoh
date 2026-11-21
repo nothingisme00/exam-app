@@ -70,6 +70,9 @@ TELEGRAM_CHAT_ID=
 TELEGRAM_RAHASIA=
 # false untuk server tanpa rclone, misalnya Domainesia sebulan.
 PANTAU_CADANGAN=true
+# Kata sandi cadangan malam ke Telegram, untuk server tanpa rclone. Kosong
+# berarti mati. Simpan juga di luar server bersama APP_KEY.
+CADANGAN_SANDI=
 
 # Pembayaran langganan sekolah lewat Tripay. Kosong berarti tombol Bayar mati
 # dan langganan dicatat tangan oleh superadmin. Alamat wajib ikut diganti saat

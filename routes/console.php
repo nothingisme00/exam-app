@@ -32,5 +32,10 @@ Schedule::command('ujian:tutup-sesi-lewat')->everyMinute()->withoutOverlapping()
 // baris cron sendiri. Berkas, bukan cache, supaya tetap terbaca saat database mati.
 Schedule::call(fn () => touch(KeadaanServer::berkasPenjadwal()))->everyMinute()->name('tanda-penjadwal');
 
+// Cadangan malam ke Telegram, hanya kalau CADANGAN_SANDI diisi. Untuk server
+// tanpa rclone. Sesudah cadangan.sh pukul 01.00, jauh dari jam ujian.
+Schedule::command('ujian:cadangan-telegram')->dailyAt('01:15')->withoutOverlapping()
+    ->when(fn () => filled(config('services.telegram.cadangan_sandi')));
+
 // Ringkasan pagi ke Telegram pemilik aplikasi, sebelum ruang ujian pertama dibuka.
 Schedule::command('ujian:ringkasan-server')->dailyAt('06:00');
