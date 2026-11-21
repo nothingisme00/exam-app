@@ -88,7 +88,7 @@
            sekolah di kanan bawah. Pesan sekolah dibuang 21 November 2026
            supaya QR mendapat tempatnya. */
         .badan { flex: 1; display: flex; flex-direction: column; margin-top: .8mm; }
-        .bawah { display: flex; align-items: flex-end; gap: 3mm; margin-top: auto; padding-top: 1.5mm; }
+        .bawah { display: flex; align-items: flex-end; gap: 3mm; margin-top: auto; }
         /* Setinggi blok tanda tangan (sekitar 19 mm), jadi tidak menambah tinggi
            kartu. */
         .qr { flex: none; width: 19mm; height: 19mm; }
@@ -107,14 +107,14 @@
         /* Tanda tangan digital duduk di tengah ruang dan menumpang sedikit ke
            nama di bawahnya seperti tanda tangan basah, tanpa menambah tinggi
            kartu. Latarnya sudah transparan dari TandaTangan::bersihkan. */
-        .ttd .ruang { position: relative; height: 7mm; }
+        .ttd .ruang { position: relative; height: 9mm; }
         .ttd .ruang img {
             position: absolute;
             left: 50%;
             bottom: -1.2mm;
             transform: translateX(-50%);
             max-width: 30mm;
-            max-height: 8.2mm;
+            max-height: 10.2mm;
             object-fit: contain;
         }
         .ttd .nama-kepala { font-weight: 700; text-decoration: underline; }
@@ -136,7 +136,7 @@
            kartu dipatok paling pendek 70 mm. Kartu terpanjang (judul PENILAIAN
            AKHIR SEMESTER, nama siswa 60 huruf dua baris, nama sekolah dua
            baris, NISN, dua logo, kepala sekolah bergelar, tanda tangan di
-           ruang 7 mm, QR 19 mm) 69,8 mm. Kalau huruf, baris, atau QR ditambah,
+           ruang 9 mm, QR 19 mm) 70,3 mm. Kalau huruf, baris, atau QR ditambah,
            takar ulang supaya tetap delapan kartu per lembar. Tepi 4 mm mendekati batas
            cetak sebagian printer, naikkan ke 5 mm kalau bingkai terpotong. */
         @page { size: A4 portrait; margin: 4mm; }

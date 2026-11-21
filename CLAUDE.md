@@ -7263,9 +7263,12 @@ Hal yang gampang rusak:
    sekitar 19 mm. **QR tidak boleh lebih tinggi dari blok tanda tangan,**
    karena QR yang lebih tinggi langsung menambah tinggi kartu. Huruf data 14
    piksel, nama 14,5, username dan kata sandi 15, lebar label mengikuti
-   tulisannya. Ruang tanda tangan 7 mm, gambar tanda tangan digital
-   `max-height` 8,2 mm (ruang ditambah 1,2 mm). Ditakar: kartu terberat
-   dengan nama siswa 60 huruf 69,8 dari 71,1 mm. `SiswaKartuTest` menolak kata
+   tulisannya. Ruang tanda tangan 9 mm sejak permintaan pemilik produk di
+   hari yang sama, gambar tanda tangan digital `max-height` 10,2 mm (ruang
+   ditambah 1,2 mm). Dua milimeter tambahannya diambil dari celah di atas
+   `.bawah`, yang sekarang nol, karena ruang 8,5 mm sudah menumpahkan kartu
+   terberat. Ditakar: kartu terberat dengan nama siswa 60 huruf 70,3 dari
+   71,1 mm. `SiswaKartuTest` menolak kata
    Ruang dan Sesi di seluruh halaman, termasuk komentar CSS.
    **Isian Di kartu ujian di Pengaturan ikut dibuang,** beserta kunci
    `catatan_kartu` di `TampilanSekolah::BAWAAN` dan aturannya di
