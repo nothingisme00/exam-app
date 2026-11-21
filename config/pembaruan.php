@@ -27,11 +27,11 @@ return [
         'operator' => [
             [
                 'ikon' => 'kelas',
-                'judul' => 'Ruang tiap kelas',
+                'judul' => 'Ruang ujian per kelas',
                 'isi' => [
                     'Jadwalkan ujian sekali untuk semua kelas',
-                    'Ruang terisi nama kelas, bisa diganti',
-                    'Ruang sama berarti kelasnya digabung',
+                    'Gabung kelas lewat centang di dropdown ruang',
+                    'Nama ruang bisa diganti, misalnya Lab Komputer',
                 ],
             ],
         ],

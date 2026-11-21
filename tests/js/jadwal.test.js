@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bagiKelas, jamBerikutnya, susunJadwal } from '../../resources/js/jadwal.js'
+import { bagiKelas, jamBerikutnya, susunJadwal, susunRuang } from '../../resources/js/jadwal.js'
 
 // Siswa satu paket dibagi ke beberapa sesi di ruang yang sama, keputusan
 // pemilik produk 16 November 2026.
@@ -118,5 +118,50 @@ describe('susun jadwal per ruang', () => {
         })
 
         expect(hasil[0].ruangan).toBe('')
+    })
+})
+
+// Ruang berisi kelas, pilihan pemilik produk 21 November 2026. Tiap kelas
+// duduk di ruang milik satu kelas, bawaannya ruang kelasnya sendiri, dan nama
+// ruangnya bisa diganti.
+describe('susun ruang dari kelas', () => {
+    const kelas = [
+        { id: 1, nama: 'XI DKV', jumlah: 2 },
+        { id: 2, nama: 'XI FARMASI A', jumlah: 18 },
+        { id: 3, nama: 'XI SPA', jumlah: 4 },
+    ]
+
+    it('bawaannya satu ruang per kelas bernama kelasnya', () => {
+        expect(susunRuang({ kelas, rumah: {}, nama: {} })).toEqual([
+            { id: 1, nama: 'XI DKV', kelas: [1], jumlah: 2 },
+            { id: 2, nama: 'XI FARMASI A', kelas: [2], jumlah: 18 },
+            { id: 3, nama: 'XI SPA', kelas: [3], jumlah: 4 },
+        ])
+    })
+
+    it('kelas yang dipindah ikut ruang kelas lain dan ruangnya sendiri hilang', () => {
+        expect(susunRuang({ kelas, rumah: { 3: 1 }, nama: {} })).toEqual([
+            { id: 1, nama: 'XI DKV', kelas: [1, 3], jumlah: 6 },
+            { id: 2, nama: 'XI FARMASI A', kelas: [2], jumlah: 18 },
+        ])
+    })
+
+    it('urutan ruang mengikuti letak kelas pemiliknya', () => {
+        expect(susunRuang({ kelas, rumah: { 1: 3 }, nama: {} }).map((ruang) => ruang.id)).toEqual([2, 3])
+    })
+
+    it('nama ruang yang diganti dipakai, yang kosong kembali ke nama kelas', () => {
+        const ruang = susunRuang({ kelas, rumah: {}, nama: { 1: '  Lab Komputer ', 2: '   ' } })
+
+        expect(ruang.map((satu) => satu.nama)).toEqual(['Lab Komputer', 'XI FARMASI A', 'XI SPA'])
+    })
+
+    it('kelas tanpa siswa tercentang tidak membuat ruang', () => {
+        const sebagian = [{ ...kelas[0], jumlah: 0 }, kelas[1], kelas[2]]
+
+        expect(susunRuang({ kelas: sebagian, rumah: { 3: 1 }, nama: {} })).toEqual([
+            { id: 1, nama: 'XI DKV', kelas: [3], jumlah: 4 },
+            { id: 2, nama: 'XI FARMASI A', kelas: [2], jumlah: 18 },
+        ])
     })
 })

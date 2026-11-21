@@ -5,18 +5,19 @@ import Centang from '../../Komponen/Centang.vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Utama from '../../Layouts/Utama.vue'
-import { bagiKelas, jamBerikutnya, susunJadwal } from '../../jadwal.js'
+import { bagiKelas, jamBerikutnya, susunJadwal, susunRuang } from '../../jadwal.js'
 import { sebutUjian } from '../../sebutan.js'
 
 // Jalur pendek menjadwalkan ujian: pilih paket, tulis kapan, lalu siswanya
 // sudah tercentang dari kelas tujuan pilihan gurunya. Jam selesai dihitung
 // dari durasi paket, jadi tidak ditanyakan.
 //
-// Tiap kelas punya ruangnya sendiri yang terisi nama kelasnya, sejak 21
-// November 2026, karena siswa kebanyakan ujian di kelasnya sendiri. Dua kelas
-// dengan ruang sama berarti satu ruang dengan satu token. Siswanya juga boleh
-// dibagi ke beberapa sesi per kelas utuh sejak 16 November 2026. Keduanya
-// keputusan pemilik produk.
+// Ruang ujian berisi kelas sejak 21 November 2026, karena siswa kebanyakan
+// ujian di kelasnya sendiri. Mulanya satu ruang per kelas, dan menggabung
+// kelas cukup mencentangnya di dropdown ruang lain, tanpa mengetik. Nama ruang
+// bisa diganti, misalnya Lab Komputer. Siswanya juga boleh dibagi ke beberapa
+// sesi per kelas utuh sejak 16 November 2026. Keduanya keputusan pemilik
+// produk.
 const props = defineProps({
     tahunAjaran: { type: Object, default: null },
     // Terisi sesudah Jadwalkan, untuk mapel berikutnya.
@@ -38,11 +39,14 @@ const isian = useForm({
 // jumlah sesinya berganti, dan bisa diubah operator per kelas.
 const sesiKelas = ref({})
 
-// Ruang tiap kelas. Yang diganti operator diingat untuk mapel berikutnya
-// selama halaman ini terbuka, karena komponennya tidak dipasang ulang sesudah
-// Jadwalkan. Muat ulang halaman kembali ke nama kelas.
-const ruangKelas = ref({})
-const ruangDiingat = {}
+// Kelas duduk di ruang milik kelas mana (rumah), dan nama ruang yang diganti.
+// Keduanya diingat untuk mapel berikutnya selama halaman ini terbuka, karena
+// komponennya tidak dipasang ulang sesudah Jadwalkan. Muat ulang halaman
+// kembali ke satu ruang per kelas.
+const rumah = ref({})
+const namaRuang = ref({})
+const gantiNama = ref(null)
+const diingat = { rumah: {}, nama: {} }
 
 const dipilih = computed(() => props.paket.find((satu) => satu.id === isian.paket_id) ?? null)
 
@@ -60,7 +64,16 @@ function pilihPaket(id) {
     isian.clearErrors()
     isian.siswa_id = siswaPaket.value.filter((satu) => ! satu.sudah).map((satu) => satu.id)
     isian.jam = [isian.jam[0]]
-    ruangKelas.value = Object.fromEntries(kelasPaket.value.map((kelas) => [kelas.id, ruangDiingat[kelas.id] ?? kelas.nama]))
+
+    // Kelas yang dulu menumpang ruang kelas yang tidak ikut paket ini kembali
+    // ke ruangnya sendiri.
+    const ada = new Set(kelasPaket.value.map((kelas) => kelas.id))
+    rumah.value = Object.fromEntries(kelasPaket.value.map((kelas) => [
+        kelas.id,
+        ada.has(diingat.rumah[kelas.id]) ? diingat.rumah[kelas.id] : kelas.id,
+    ]))
+    namaRuang.value = { ...diingat.nama }
+    gantiNama.value = null
     bagiUlang()
 }
 
@@ -130,6 +143,32 @@ function alihKelas(kelas, nyala) {
     isian.siswa_id = nyala ? [...lain, ...id.filter((satu) => ! sudah.has(satu))] : lain
 }
 
+const kelasDiRuang = computed(() => kelasPaket.value.filter(kelasNyala))
+
+const ruang = computed(() => susunRuang({
+    kelas: kelasPaket.value.map((kelas) => ({ id: kelas.id, nama: kelas.nama, jumlah: jumlahDipilih(kelas) })),
+    rumah: rumah.value,
+    nama: namaRuang.value,
+}))
+
+const ruangKelas = computed(() => Object.fromEntries(ruang.value.flatMap((satu) => satu.kelas.map((id) => [id, satu.nama]))))
+
+function namaKelas(id) {
+    return kelasPaket.value.find((kelas) => kelas.id === id)?.nama ?? ''
+}
+
+// Mencentang kelas di satu ruang memindahkannya ke sana. Melepasnya
+// mengembalikan kelas itu ke ruangnya sendiri. Pemilik ruang tidak bisa
+// dilepas dari ruangnya sendiri, karena tidak ada tempat kembali yang lain.
+function pindah(kelas, tujuan, nyala) {
+    rumah.value[kelas.id] = nyala ? tujuan.id : kelas.id
+}
+
+function ubahNama(tujuan) {
+    namaRuang.value[tujuan.id] ??= tujuan.nama
+    gantiNama.value = gantiNama.value === tujuan.id ? null : tujuan.id
+}
+
 // Satu butir satu ruang pada satu jam, persis yang dikirim ke server.
 const jadwal = computed(() => susunJadwal({
     kelas: kelasPaket.value,
@@ -138,14 +177,6 @@ const jadwal = computed(() => susunJadwal({
     sesiKelas: sesiKelas.value,
     jam: isian.jam,
 }))
-
-const kelasDiRuang = computed(() => kelasPaket.value.filter(kelasNyala))
-
-function temanRuang(kelas) {
-    return jadwal.value.find((satu) => satu.kelas.includes(kelas.nama))?.kelas.filter((nama) => nama !== kelas.nama) ?? []
-}
-
-const kelasTanpaRuang = computed(() => jadwal.value.filter((satu) => ! satu.ruangan).flatMap((satu) => satu.kelas))
 
 const banyakRuang = computed(() => new Set(jadwal.value.map((satu) => satu.ruangan)).size)
 
@@ -179,7 +210,7 @@ function waktuDari(isi) {
 const sesiKosong = computed(() => kelompok.value.findIndex((satu) => satu.siswa.length === 0))
 
 const siap = computed(() => dipilih.value && kelompok.value.every((satu) => satu.waktu)
-    && isian.siswa_id.length > 0 && sesiKosong.value === -1 && kelasTanpaRuang.value.length === 0)
+    && isian.siswa_id.length > 0 && sesiKosong.value === -1)
 
 function simpan() {
     isian
@@ -190,23 +221,18 @@ function simpan() {
         .post('/operator/sesi/jadwalkan', {
             // Server kembali ke halaman yang sama untuk mapel berikutnya, dan
             // useForm mempertahankan isian lama. Jadi formulirnya diisi ulang
-            // dari isianAwal yang baru, dan ruang yang diganti diingat.
+            // dari isianAwal yang baru, dan susunan ruangnya diingat.
             onSuccess: () => {
-                for (const kelas of kelasPaket.value) {
-                    const ruang = (ruangKelas.value[kelas.id] ?? '').trim()
-
-                    if (ruang && ruang !== kelas.nama) {
-                        ruangDiingat[kelas.id] = ruang
-                    } else {
-                        delete ruangDiingat[kelas.id]
-                    }
-                }
+                Object.assign(diingat.rumah, rumah.value)
+                Object.assign(diingat.nama, namaRuang.value)
 
                 isian.paket_id = null
                 isian.siswa_id = []
                 isian.jam = [props.isianAwal.mulai]
                 sesiKelas.value = {}
-                ruangKelas.value = {}
+                rumah.value = {}
+                namaRuang.value = {}
+                gantiNama.value = null
                 window.scrollTo(0, 0)
             },
         })
@@ -323,43 +349,101 @@ function simpan() {
                 </div>
 
                 <!-- Kelas utuh, tidak pernah dipotong di antara dua ruang
-                     maupun dua sesi. -->
-                <div v-if="kelasDiRuang.length" class="border-t border-slate-200 pt-4">
-                    <p class="label-kecil">Ruang tiap kelas</p>
+                     maupun dua sesi. Daftar kelas tiap ruang dibuka lewat
+                     <details>, supaya tetap jalan di Chrome lama tanpa skrip
+                     penutup. -->
+                <div v-if="ruang.length" class="border-t border-slate-200 pt-4">
+                    <p class="label-kecil">Ruang ujian · {{ ruang.length }} ruang</p>
                     <ul class="mt-1.5 space-y-3">
-                        <li v-for="kelas in kelasDiRuang" :key="kelas.id">
-                            <label :for="'ruang-' + kelas.id" class="block text-base font-medium">
-                                {{ kelas.nama }}
-                                <span class="font-normal text-slate-600">· {{ jumlahDipilih(kelas) }} siswa</span>
-                            </label>
-                            <div class="mt-1.5 flex flex-wrap items-center gap-2">
-                                <input
-                                    :id="'ruang-' + kelas.id"
-                                    v-model="ruangKelas[kelas.id]"
-                                    type="text"
-                                    maxlength="50"
-                                    list="daftar-ruangan"
-                                    class="isian sm:max-w-xs"
+                        <li v-for="satu in ruang" :key="satu.id" class="rounded-xl border border-slate-200 p-3">
+                            <div class="flex items-center justify-between gap-3">
+                                <p class="min-w-0 text-base">
+                                    <span class="font-semibold">{{ satu.nama }}</span>
+                                    <span class="whitespace-nowrap text-slate-600"> · {{ satu.jumlah }} siswa</span>
+                                </p>
+                                <button
+                                    type="button"
+                                    class="tombol tombol-sekunder tombol-kecil shrink-0"
+                                    :aria-expanded="gantiNama === satu.id"
+                                    @click="ubahNama(satu)"
                                 >
-                                <select
-                                    v-if="banyakSesi"
-                                    v-model="sesiKelas[kelas.id]"
-                                    class="isian w-auto min-w-40"
-                                    :aria-label="'Sesi ' + kelas.nama"
-                                >
-                                    <option v-for="(satu, urut) in kelompok" :key="urut" :value="urut">
-                                        Sesi {{ urut + 1 }}<template v-if="satu.waktu"> · {{ satu.waktu.mulai }}</template>
-                                    </option>
-                                </select>
+                                    {{ gantiNama === satu.id ? 'Selesai' : 'Ganti nama' }}
+                                </button>
                             </div>
-                            <p v-if="temanRuang(kelas).length" class="mt-1 text-base text-slate-600">
-                                Satu ruang dengan {{ temanRuang(kelas).join(', ') }}
-                            </p>
+
+                            <input
+                                v-if="gantiNama === satu.id"
+                                v-model="namaRuang[satu.id]"
+                                type="text"
+                                maxlength="50"
+                                list="daftar-ruangan"
+                                class="isian mt-2"
+                                :placeholder="namaKelas(satu.id)"
+                                :aria-label="'Nama ruang ' + namaKelas(satu.id)"
+                                @keydown.enter.prevent="gantiNama = null"
+                            >
+
+                            <details class="group mt-2">
+                                <summary
+                                    class="isian flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden"
+                                    :aria-label="'Kelas di ruang ' + satu.nama"
+                                >
+                                    <span class="min-w-0 truncate">{{ satu.kelas.map(namaKelas).join(', ') }}</span>
+                                    <Ikon
+                                        nama="panah"
+                                        kelas="h-5 w-5 shrink-0 rotate-90 text-slate-500 transition-transform group-open:-rotate-90 motion-reduce:transition-none"
+                                    />
+                                </summary>
+                                <ul class="mt-1 divide-y divide-slate-100 rounded-xl border border-slate-200">
+                                    <li v-for="kelas in kelasDiRuang" :key="kelas.id">
+                                        <label
+                                            class="flex min-h-11 items-center gap-3 px-3 py-2 text-base"
+                                            :class="kelas.id === satu.id && rumah[kelas.id] === satu.id ? 'cursor-default' : 'cursor-pointer'"
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                class="h-5 w-5 shrink-0 accent-merek-700"
+                                                :checked="rumah[kelas.id] === satu.id"
+                                                :disabled="kelas.id === satu.id && rumah[kelas.id] === satu.id"
+                                                @change="pindah(kelas, satu, $event.target.checked)"
+                                            >
+                                            <span class="min-w-0 grow">
+                                                {{ kelas.nama }}
+                                                <span class="whitespace-nowrap text-slate-600">· {{ jumlahDipilih(kelas) }} siswa</span>
+                                                <span v-if="rumah[kelas.id] !== satu.id" class="block text-sm text-slate-600">
+                                                    di {{ ruangKelas[kelas.id] }}
+                                                </span>
+                                            </span>
+                                        </label>
+                                    </li>
+                                </ul>
+                            </details>
                         </li>
                     </ul>
                     <datalist id="daftar-ruangan">
                         <option v-for="nama in ruangan" :key="nama" :value="nama" />
                     </datalist>
+
+                    <div v-if="banyakSesi" class="mt-4">
+                        <p class="label-kecil">Pembagian sesi</p>
+                        <ul class="mt-1.5 space-y-2">
+                            <li v-for="kelas in kelasDiRuang" :key="kelas.id" class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                                <label :for="'sesi-kelas-' + kelas.id" class="text-base">
+                                    {{ kelas.nama }}
+                                    <span class="text-slate-600">· {{ jumlahDipilih(kelas) }} siswa</span>
+                                </label>
+                                <select
+                                    :id="'sesi-kelas-' + kelas.id"
+                                    v-model="sesiKelas[kelas.id]"
+                                    class="isian w-auto min-w-40"
+                                >
+                                    <option v-for="(satu, urut) in kelompok" :key="urut" :value="urut">
+                                        Sesi {{ urut + 1 }}<template v-if="satu.waktu"> · {{ satu.waktu.mulai }}</template>
+                                    </option>
+                                </select>
+                            </li>
+                        </ul>
+                    </div>
 
                     <p v-if="banyakSesi" class="mt-3 text-base text-slate-600">
                         <template v-for="(satu, urut) in kelompok" :key="urut">
@@ -433,7 +517,6 @@ function simpan() {
                         <template v-else>{{ kelompok[0].waktu.mulai }} sampai {{ kelompok[0].waktu.selesai }}</template>
                     </template>
                     <template v-else-if="dipilih && isian.siswa_id.length && sesiKosong !== -1">Sesi {{ sesiKosong + 1 }} belum ada siswanya.</template>
-                    <template v-else-if="kelasTanpaRuang.length">Tulis ruang untuk {{ kelasTanpaRuang.join(', ') }}.</template>
                     <template v-else>Lengkapi paket, waktu, dan siswanya.</template>
                 </p>
 

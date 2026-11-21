@@ -536,8 +536,8 @@ karena ujian susulan dan kelas gabungan itu sah.
 2026, atas permintaan pemilik produk yang menilai alur lama terbalik dari cara
 sekolah berpikir. Menunya ikut berganti nama jadi Jadwal ujian. Operator
 memilih satu paket terkunci, menulis tanggal dan jam, lalu siswa kelas tujuan
-paket itu sudah tercentang dengan ruang tiap kelas terisi nama kelasnya sejak
-21 November 2026, lihat bagian ruang per kelas di akhir berkas. Layarnya
+paket itu sudah tercentang, mulanya satu ruang per kelas sejak 21 November
+2026, lihat bagian ruang per kelas di akhir berkas. Layarnya
 `Pages/Operator/JadwalkanUjian.vue`, servernya `jadwalkan` dan `simpanJadwal`
 di `Operator\SesiUjianController`. Hal yang gampang rusak:
 
@@ -5535,7 +5535,7 @@ tanpa wali, bukan butir menu. Hal yang gampang rusak:
 `/operator/sesi/jadwalkan?mulai=...`, dengan jam sesudah sesi terakhir
 selesai ditambah 30 menit, kembar dengan jeda `jamBerikutnya`. Dulu satu sesi
 ke rinciannya dan beberapa sesi ke daftar. Sejak 21 November 2026 alamatnya
-tidak membawa `ruangan` lagi, karena ruang per kelas diingat layarnya, lihat
+tidak membawa `ruangan` lagi, karena susunan ruang diingat layarnya, lihat
 bagian ruang per kelas di akhir berkas. Hal yang gampang rusak:
 
 1. **`jadwalkan` membaca `mulai` sebagai `isianAwal`,** dan `mulai` yang
@@ -7517,11 +7517,20 @@ formulir**. Tetap satu ruang sekali tetapi formulir kembali ke paket yang sama
 tidak dipilih. PRD 7.4 sudah diperbarui. Tidak ada migrasi, alamat API tetap
 tujuh.
 
-Langkah 2 berisi jam, Tambah sesi, lalu **Ruang tiap kelas**: satu baris per
-kelas yang siswanya tercentang, dengan isian ruang terisi nama kelasnya dan
-pilihan Sesi kalau sesinya lebih dari satu. Pilihan sesi per kelas pindah dari
-langkah 3 ke baris ini. Kelas yang ruang dan sesinya sama dengan kelas lain
-menulis "Satu ruang dengan XI LAYKES A". Hal yang gampang rusak:
+**Ruang berisi kelas, bukan isian teks.** Versi pertama di hari yang sama
+memberi tiap kelas isian teks ruang yang terisi nama kelasnya, dan pemilik
+produk bingung harus menulis apa. Ia meminta dropdown berisi centang, memilih
+bentuk ruang berisi kelas (dropdown biasa per kelas tidak dipilih), dan
+menjawab ruang kadang bukan ruang kelas, misalnya Lab Komputer.
+
+Langkah 2 berisi jam, Tambah sesi, lalu **Ruang ujian · 7 ruang**: satu
+kotak per ruang, mulanya satu ruang per kelas bernama kelasnya. Tiap kotak
+berisi nama ruang dan jumlah siswa, tombol kecil Ganti nama, lalu dropdown
+`<details>` berisi centang semua kelas yang ikut. Mencentang kelas di satu
+ruang memindahkannya ke sana, melepasnya mengembalikan kelas itu ke ruangnya
+sendiri. Kelas lain menulis "di XI TLM" di bawah namanya. Pembagian sesi per
+kelas di blok sendiri di bawah daftar ruang, hanya kalau sesinya lebih dari
+satu. Hal yang gampang rusak:
 
 1. **Kiriman `simpanJadwal` berupa daftar `sesi`, tiap butir satu ruang pada
    satu jam** (`ruangan`, `jadwal_mulai`, `siswa_id`). `ruangan` di akar
@@ -7540,14 +7549,28 @@ menulis "Satu ruang dengan XI LAYKES A". Hal yang gampang rusak:
    computed `galat`.
 5. **Batas kiriman `JADWAL_PALING_BANYAK` 60** (ruang dikali sesi). Batas
    empat sesi hanya di tombol Tambah sesi.
-6. **Ruang yang diganti operator diingat `ruangDiingat` di memori
-   komponen,** dan dipakai lagi di `pilihPaket` untuk mapel berikutnya. Ini
-   bergantung pada komponen yang tidak dipasang ulang sesudah `post` ke
-   halaman yang sama. Muat ulang halaman kembali ke nama kelas, dan itu
-   diterima. Jangan memindahkannya ke alamat.
-7. **Siswa yang sudah dijadwalkan tetap tidak ikut tercentang,** jadi kelas
+6. **Ruang dikenali lewat kelas pemiliknya, bukan namanya.** Peta `rumah`
+   (kelas ke kelas pemilik ruang) dan `namaRuang` (nama yang diganti) di
+   `JadwalkanUjian.vue`, disusun jadi daftar ruang oleh `susunRuang` di
+   `jadwal.js`. Nama kosong kembali ke nama kelas pemiliknya, jadi tidak ada
+   ruang tanpa nama. Ruang tetap ada walaupun kelas pemiliknya sendiri
+   dipindah keluar, karena ruang kelas itu tetap tempat duduk tamunya.
+7. **Pemilik ruang tidak bisa dilepas dari ruangnya sendiri,** centangnya
+   mati, karena tidak ada tempat kembali lain. Memindahnya lewat centang di
+   ruang lain.
+8. **Susunan ruang diingat `diingat` di memori komponen** dan dipakai lagi
+   di `pilihPaket` untuk mapel berikutnya. Kelas yang pemilik ruangnya tidak
+   ikut paket berikutnya kembali ke ruangnya sendiri. Ini bergantung pada
+   komponen yang tidak dipasang ulang sesudah `post` ke halaman yang sama.
+   Muat ulang halaman kembali ke satu ruang per kelas, dan itu diterima.
+   Jangan memindahkannya ke alamat.
+9. **Siswa yang sudah dijadwalkan tetap tidak ikut tercentang,** jadi kelas
    yang dibagi dua ruang dengan melepas sebagian siswanya masih bisa
    dijadwalkan dua kali.
 
-Tesnya di `SesiUjianTest`, `UlanganHarianOperatorTest`, dan
+Diperiksa lewat browse di 360 dan 1366 piksel di porta 8020 dengan paket 20
+database dev yang dikunci sementara: dua ruang bawaan, XII DKV 2 dicentang di
+ruang XII DKV 1, ganti nama jadi Lab Komputer, Jadwalkan, lalu susunannya
+teringat untuk mapel berikutnya. Data ujinya sudah dihapus dan paket 20
+kembali draf. Tesnya di `SesiUjianTest`, `UlanganHarianOperatorTest`, dan
 `tests/js/jadwal.test.js`.
