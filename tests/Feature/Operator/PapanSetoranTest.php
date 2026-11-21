@@ -243,32 +243,25 @@ class PapanSetoranTest extends TestCase
         );
     }
 
-    public function test_yang_belum_setor_berada_di_atas(): void
+    // Paket terbaru dibuat paling atas, permintaan pemilik produk 21 November
+    // 2026. Menambah soal tidak menaikkan paketnya. Dulu belum setor di atas.
+    public function test_paket_terbaru_dibuat_paling_atas_apapun_statusnya(): void
     {
-        $this->isiPaket($this->paketDenganTarget('UTS Matematika', 5), 5);
-        $this->paketDenganTarget('UAS Matematika', 5);
+        $dibuat = [];
 
-        $this->actingAs($this->panitia)->get('/operator/setoran')->assertInertia(
-            fn (AssertableInertia $halaman) => $halaman
-                ->where('tagihan.0.status', 'belum')
-                ->where('tagihan.1.status', 'sudah')
-        );
-    }
-
-    // Dengan dua baris urutannya kebetulan benar. Pembanding yang hanya
-    // membaca satu baris baru ketahuan mengacak urutan di daftar yang lebih
-    // panjang, dan papan sungguhan berisi puluhan paket.
-    public function test_urutan_status_tetap_benar_di_daftar_panjang(): void
-    {
         foreach ([2, 0, 1, 2, 0, 1] as $nomor => $jumlah) {
-            $this->isiPaket($this->paketDenganTarget('Paket '.$nomor, 2), $jumlah);
+            $paket = $this->paketDenganTarget('Paket '.$nomor, 2);
+            $this->isiPaket($paket, $jumlah);
+            $dibuat[] = $paket->id;
         }
+
+        // Soal baru di paket yang paling lama tidak membuatnya naik.
+        $this->isiPaket(PaketUjian::find($dibuat[1]), 1);
 
         $this->actingAs($this->panitia)->get('/operator/setoran')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman->where(
                 'tagihan',
-                fn ($tagihan) => collect($tagihan)->pluck('status')->all()
-                    === ['belum', 'belum', 'sebagian', 'sebagian', 'sudah', 'sudah'],
+                fn ($tagihan) => collect($tagihan)->pluck('id')->all() === array_reverse($dibuat),
             )
         );
     }

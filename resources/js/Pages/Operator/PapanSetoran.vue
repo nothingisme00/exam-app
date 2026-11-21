@@ -65,7 +65,9 @@ const jenis = ref('semua')
 const jenjang = ref('semua')
 const cari = ref('')
 
-const kolom = ref('status')
+// Kosong berarti urutan server, paket terbaru dibuat paling atas. Di HP tidak
+// ada judul kolom, jadi urutan inilah yang terlihat.
+const kolom = ref(null)
 const naik = ref(true)
 
 const LENCANA = {
@@ -109,11 +111,11 @@ const jenjangAda = computed(() => {
     return [...ada].sort(([a], [b]) => a - b)
 })
 
-const baris = computed(() => urutkan(
-    saring(sejenis.value, { status: status.value, jenjang: jenjang.value, cari: cari.value }),
-    kolom.value,
-    naik.value,
-))
+const baris = computed(() => {
+    const tampil = saring(sejenis.value, { status: status.value, jenjang: jenjang.value, cari: cari.value })
+
+    return kolom.value ? urutkan(tampil, kolom.value, naik.value) : tampil
+})
 
 function urutLewat(satu) {
     naik.value = kolom.value === satu.kunci ? ! naik.value : ! satu.turunDulu

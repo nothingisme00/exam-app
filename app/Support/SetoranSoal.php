@@ -15,14 +15,15 @@ use App\Models\TahunAjaran;
 // menghitung sendiri sendiri pasti berbeda suatu hari.
 class SetoranSoal
 {
-    private const URUTAN_STATUS = ['belum' => 0, 'sebagian' => 1, 'sudah' => 2];
-
     public static function tagihan(TahunAjaran $tahun): array
     {
         $semua = PaketUjian::where('tahun_ajaran_id', $tahun->id)
             ->whereNotNull('jumlah_soal_ditulis')
             ->with(['pembuat:id,nama', 'mapel:id,nama,jurusan,agama', 'kelas:kelas.id'])
             ->withCount('soal')
+            // Paket terbaru dibuat paling atas, permintaan pemilik produk 21
+            // November 2026. Menambah soal tidak menaikkan paketnya.
+            ->orderByDesc('id')
             ->get();
         $siswa = SasaranMapel::jumlahSiswaPaket($semua);
         $tenggat = self::tenggat($tahun->id);
@@ -47,13 +48,6 @@ class SetoranSoal
                 'siswa' => $siswa[$paket->id],
                 'terlambat' => self::terlambat($paket, $tenggat),
             ])
-            // Pembanding sortBy menerima dua baris sekaligus. Yang hanya
-            // membaca satu baris mengacak urutannya, lihat KeadaanPeserta.
-            ->sortBy([
-                fn ($a, $b) => self::URUTAN_STATUS[$a['status']] <=> self::URUTAN_STATUS[$b['status']],
-                fn ($a, $b) => strcmp($a['guru'], $b['guru']),
-            ])
-            ->values()
             ->all();
     }
 

@@ -519,7 +519,8 @@ dari atas:
    yang kelebihan tidak menutupi paket lain yang masih kosong.
 4. Perlu tindakan: paket kurang soal yang tenggatnya lewat, paket yang
    diajukan, dan paket tanpa target. Masing masing dengan satu tombol.
-5. Semua paket dengan batang soal per target dan jalur status.
+5. Semua paket dengan batang soal per target dan jalur status, terbaru
+   dibuat paling atas sejak 21 November 2026.
 
 Pemilik produk minta halaman ini tidak kosongan dan tidak terlihat seperti
 hasil generator. Jangan menambah deretan kartu angka besar. Tiap angka di
@@ -605,8 +606,10 @@ Hal yang gampang rusak:
    lewat, atau yang terakhir lewat kalau semuanya sudah lewat. Tesnya di
    `BerandaOperatorTest` dan `PekerjaanGuruTest`.
 3. **Urutan, penyaring, dan angka ada di `resources/js/setoran.js`,** bukan
-   di dalam komponennya, dan diuji `tests/js/setoran.test.js`. Keadaan
-   diurutkan menurut artinya yaitu belum, sebagian, sudah, bukan abjad.
+   di dalam komponennya, dan diuji `tests/js/setoran.test.js`. Sejak 21
+   November 2026 bawaannya paket terbaru dibuat paling atas, lihat bagian di
+   akhir berkas. Judul Status yang ditekan mengurutkan keadaan menurut
+   artinya yaitu belum, sebagian, sudah, bukan abjad.
    Angkanya dihitung `ringkas` di layar, bukan di server, supaya ikut
    pilihan jenis ujian. Soal yang melebihi target tidak dihitung, sama
    dengan `BerandaOperator`. Kolom Soal diurutkan menurut kekurangannya dan
@@ -7409,3 +7412,30 @@ yang sudah dihapus lagi: 12 menit sebelum mulai Buka sesi di papan pengawas
 dari link mati dengan "Bisa dibuka mulai 08:05", lalu sesudah jam mulainya
 digeser jadi 5 menit lagi tombolnya hidup dan token terbit. Tombol di beranda
 Pengawasan operator baru lewat tes. Tesnya di `BukaSesiTest`.
+
+## Perubahan 21 November 2026: paket terbaru dibuat paling atas
+
+Atas permintaan pemilik produk, Setoran soal, Paket ujian operator, dan tabel
+Semua paket di beranda operator urut dari paket yang paling baru dibuat.
+Menambah soal tidak menaikkan paket ke atas, pilihan pemilik produk (terakhir
+ada kegiatan tidak dipilih). Paket ujian guru tidak disentuh. Tidak ada
+migrasi.
+
+Hal yang gampang rusak:
+
+1. **Waktu dibuat dibaca dari `id`,** lewat `orderByDesc('id')` di query
+   `SetoranSoal::tagihan`, `BerandaOperator::paket`, dan
+   `Operator\PaketUjianController::index`, yang sudah begitu sejak dulu. Tidak
+   ada pengurutan lagi sesudah query. Urutan status lama di `SetoranSoal` dan
+   urutan kegentingan `golongan` di `BerandaOperator` sudah dibuang.
+2. **`kolom` di `Operator/PapanSetoran.vue` mulai `null`,** artinya urutan
+   server apa adanya. Judul kolom yang ditekan tetap mengurutkan lewat
+   `urutkan` di `setoran.js`. Di HP tidak ada judul kolom, jadi urutan
+   bawaan inilah yang terlihat.
+3. **Paket kurang soal yang lewat tenggat tidak lagi naik di Semua paket,**
+   karena sudah tertangkap di Perlu tindakan.
+
+Tesnya `test_paket_terbaru_dibuat_paling_atas_apapun_statusnya` di
+`PapanSetoranTest`, `test_semua_paket_terbaru_dibuat_paling_atas` di
+`BerandaOperatorTest`, dan `test_daftar_paket_terbaru_dibuat_paling_atas` di
+`PersetujuanPaketTest`.

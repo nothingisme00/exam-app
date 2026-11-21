@@ -21,6 +21,22 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-21-3',
+        'versi' => '1.9',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'paket',
+                'judul' => 'Paket terbaru di atas',
+                'isi' => [
+                    'Setoran soal, Paket ujian, dan beranda',
+                    'Urut dari paket yang paling baru dibuat',
+                    'Judul kolom tetap bisa diketuk untuk mengurutkan',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-11-21-2',
         'versi' => '1.8',
         'guru' => [

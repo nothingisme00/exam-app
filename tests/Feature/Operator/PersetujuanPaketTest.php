@@ -39,6 +39,22 @@ class PersetujuanPaketTest extends TestCase
         );
     }
 
+    // Paket terbaru dibuat paling atas di kedua tabel, permintaan pemilik
+    // produk 21 November 2026.
+    public function test_daftar_paket_terbaru_dibuat_paling_atas(): void
+    {
+        $pertama = $this->buatPaketDraf(['nama' => 'Pertama']);
+        $diajukanLama = $this->buatPaketDraf(['nama' => 'Diajukan lama', 'status' => 'diajukan']);
+        $kedua = $this->buatPaketDraf(['nama' => 'Kedua', 'status' => 'terkunci']);
+        $diajukanBaru = $this->buatPaketDraf(['nama' => 'Diajukan baru', 'status' => 'diajukan']);
+
+        $this->actingAs($this->panitia)->get('/operator/paket')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('menunggu', fn ($isi) => collect($isi)->pluck('id')->all() === [$diajukanBaru->id, $diajukanLama->id])
+                ->where('lainnya', fn ($isi) => collect($isi)->pluck('id')->all() === [$kedua->id, $pertama->id])
+        );
+    }
+
     public function test_panitia_mengunci_paket_yang_diajukan(): void
     {
         $soal = $this->isiBankSoal(2, 'Aljabar');

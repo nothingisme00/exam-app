@@ -212,6 +212,23 @@ class BerandaOperatorTest extends TestCase
         );
     }
 
+    // Paket terbaru dibuat paling atas, permintaan pemilik produk 21 November
+    // 2026. Paket kurang soal yang lewat tenggat tetap tertangkap di Perlu
+    // tindakan, jadi di tabel ini ia tidak perlu naik.
+    public function test_semua_paket_terbaru_dibuat_paling_atas(): void
+    {
+        $lama = $this->paket('UAS Matematika', ['jumlah_soal_ditulis' => 5], 2);
+        PeriodeSetoran::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'jenis_ujian' => 'UAS',
+            'tenggat' => now()->subDays(2)->toDateString(),
+        ]);
+        $tengah = $this->paket('Bahasa', ['status' => 'terkunci'], 1);
+        $baru = $this->paket('Agama', ['status' => 'diajukan'], 1);
+
+        $this->assertSame([$baru->id, $tengah->id, $lama->id], array_column($this->beranda()['paket'], 'id'));
+    }
+
     private function paket(string $nama, array $ganti, int $jumlahSoal): PaketUjian
     {
         $paket = $this->buatPaketDraf(['nama' => $nama, ...$ganti]);

@@ -22,8 +22,6 @@ use Illuminate\Support\Collection;
 // ada kartu statistik yang hanya enak dilihat.
 class BerandaOperator
 {
-    private const URUTAN_PAKET = ['kurang' => 0, 'diajukan' => 1, 'draf' => 2, 'terkunci' => 3, 'selesai' => 4];
-
     public static function untuk(int $sekolahId): array
     {
         $tahun = TahunAjaran::aktif($sekolahId);
@@ -58,15 +56,7 @@ class BerandaOperator
                 'jumlah_paket' => $paket->count(),
             ],
             'perluTindakan' => self::perluTindakan($paket, $sisaHari),
-            'paket' => $paket
-                // Pembanding sortBy menerima dua baris sekaligus. Yang hanya
-                // membaca satu baris mengacak urutannya, lihat KeadaanPeserta.
-                ->sortBy([
-                    fn (array $a, array $b) => self::URUTAN_PAKET[self::golongan($a)] <=> self::URUTAN_PAKET[self::golongan($b)],
-                    fn (array $a, array $b) => strcmp($a['nama'], $b['nama']),
-                ])
-                ->values()
-                ->all(),
+            'paket' => $paket->all(),
         ];
     }
 
@@ -179,6 +169,9 @@ class BerandaOperator
             ->bukanUlangan()
             ->with(['mapel:id,nama,jurusan,agama', 'pembuat:id,nama', 'kelas:kelas.id'])
             ->withCount(['soal', 'peserta'])
+            // Paket terbaru dibuat paling atas, permintaan pemilik produk 21
+            // November 2026. Paket yang genting sudah naik di Perlu tindakan.
+            ->orderByDesc('id')
             ->get();
         $siswa = SasaranMapel::jumlahSiswaPaket($semua);
         $tenggat = SetoranSoal::tenggat($tahun->id);
@@ -228,15 +221,6 @@ class BerandaOperator
             ->unique('id')
             ->values()
             ->all();
-    }
-
-    private static function golongan(array $paket): string
-    {
-        if ($paket['status'] === 'draf' && $paket['target'] !== null && $paket['jumlah_soal'] < $paket['target']) {
-            return 'kurang';
-        }
-
-        return $paket['status'];
     }
 
     private static function rangkai(array $kata): string
