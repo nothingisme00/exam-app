@@ -7646,3 +7646,77 @@ XII DKV 1 yang diganti namanya jadi Lab Komputer, centang setengah, Ringkasan
 ikut turun saat digulir, lalu Jadwalkan menyimpan empat jadwal yang benar dan
 formulir kembali dengan jam 11.30. Data ujinya sudah dihapus dan paket 20
 kembali draf. Tesnya tetap `SesiUjianTest` dan `tests/js/jadwal.test.js`.
+
+## Perubahan 21 November 2026: pemeriksaan penjadwalan ruang
+
+Pemilik produk minta potensi bug dan celah keamanan dicari di hubungan
+pengawas dan siswa serta penjadwalan ruang oleh operator. Sisi pengawas dan
+siswa tidak punya celah baru sesudah audit 17 sampai 21 November. Masalahnya di
+penjadwalan: server menerima siswa dan ruang apa saja yang dikirim layar. Tiap
+perbaikan dimulai dari tes yang merah di kode lama. PRD 7.4 sudah diperbarui.
+Tidak ada migrasi.
+
+Perumpamaan yang dipakai: daftar nama di pintu ruang ujian. Server menempel
+nama siapa saja yang dikirim operator tanpa melihat pintu ruang lain.
+
+1. **Siswa bisa mengerjakan ulang ujian yang sudah dikumpulkan.** Centang
+   semua di Jadwalkan ujian ikut mencentang siswa berlencana Sudah
+   dijadwalkan, dan Pilih semua di rinci jadwal tidak tahu ruang lain.
+   Kepesertaan kedua untuk paket yang sama berarti siswanya bisa mengerjakan
+   lagi, dan `NilaiRapor::nilaiUjian` memakai pengumpulan terakhir.
+2. **Jam bertumpuk hanya diperiksa di dalam satu kiriman.** Satu ruang bisa
+   punya dua jadwal bertumpuk dengan dua token, siswa bisa dijadwalkan dua
+   mapel di jam bertumpuk, dan mapel kedua untuk kelas yang sama di ruang dan
+   jam yang sama menumpang jadwal pertama lalu siswanya dilewati diam diam
+   dengan tulisan "0 siswa sudah dijadwalkan".
+3. **Tombol operator membaca lalu menulis tanpa kunci baris.** Hapus jadwal,
+   ubah jadwal, dan keluarkan peserta bisa bertabrakan dengan siswa yang
+   menekan Mulai atau pengawas yang menekan Buka sesi.
+
+Satu pintunya `App\Support\JadwalSiswa`. Hal yang gampang rusak:
+
+1. **`sudahIkut` dipindah utuh dari `JadwalUlanganController::sudah`** dan
+   dipakai jadwal ulangan harian, `simpanJadwal`, dan `tambahPeserta`. Siswa
+   yang sudah mulai atau mengumpulkan, atau masih punya ruang berjalan atau
+   terjadwal yang belum lewat, dilewati dengan `pesan` kuning yang menyebut
+   jumlahnya. Siswa yang tidak datang di ruang yang sudah ditutup tetap bisa
+   ikut susulan. Kalau semuanya dilewati, `simpanJadwal` menolak di `sesi`
+   tanpa membuat jadwal kosong. Akibatnya Jadwalkan yang dikirim dua kali
+   karena balasannya hilang sekarang ditolak "sudah dijadwalkan semua", bukan
+   diam diam menulis 0 siswa.
+2. **`ruangTerpakai` tidak menghitung jam mulai yang persis sama,** karena di
+   Jadwalkan ujian itu berarti menumpang satu token. `periksa` (Jadwal
+   susulan dan rinci jadwal) tetap menolak jam mulai yang sama lebih dulu
+   dengan kalimat lamanya, lalu memanggil `ruangTerpakai` untuk yang
+   bertumpuk.
+3. **`sibuk` tidak menghitung siswa `belum_masuk` di ruang yang sudah
+   ditutup,** karena kursinya memang kosong. Ruang tempat siswa itu sudah
+   duduk dikecualikan lewat `kecualiSesi` di `tambahPeserta` dan `update`,
+   tetapi tidak di `simpanJadwal`, supaya mapel kedua di ruang dan jam yang
+   sama tertolak. Kalimatnya menyebut satu nama urut abjad lalu "dan 29 siswa
+   lain".
+4. **Ubah jadwal dan hapus jadwal membaca ulang baris sesi dengan
+   `lockForUpdate`** di dalam transaksi lalu memeriksa alasannya lagi.
+   `BukaRuang::buka` mengunci baris yang sama, dan siswa baru bisa mulai
+   sesudah ruangnya dibuka, jadi keduanya antre. Keluarkan peserta memakai
+   hapus bersyarat `status = belum_masuk`. Tes berurutan tidak bisa
+   membuktikan balapannya.
+5. **Centang semua di `JadwalkanUjian.vue` melewati `sudah`,** sama dengan
+   centang kelas. Kotak siswa berlencana Sudah dijadwalkan tetap bisa
+   dicentang sendiri untuk susulan, servernya yang menjaga. Rinci jadwal tidak
+   diubah.
+
+Dicatat dan tidak diubah:
+
+1. **Perlu keputusan pemilik produk:** aturannya per paket. Siswa yang sudah
+   mengumpulkan paket UTS Matematika A masih bisa dijadwalkan paket UTS
+   Matematika B, dan nilai B menimpa A di rapor.
+2. Ulangan harian guru masih hanya menolak jam mulai yang persis sama untuk
+   ruang dan tidak memeriksa siswa yang jamnya bertumpuk. `JadwalSiswa` siap
+   dipakai di sana kalau diminta.
+3. Kuki perangkat pengawas tetap ada sesudah Keluar, jadi perangkat yang
+   pernah dipakai pengawas masuk lagi sendiri kalau linknya dibuka lagi. Hanya
+   berbahaya kalau pengawas memakai PC lab bersama dan linknya bocor.
+4. Nama ruang beda huruf besar terbaca dua ruang.
+
+Tesnya di `tests/Feature/Operator/SesiUjianTest.php`.

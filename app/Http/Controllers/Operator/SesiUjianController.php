@@ -10,6 +10,7 @@ use App\Models\Pengguna;
 use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
 use App\Models\TahunAjaran;
+use App\Support\JadwalSiswa;
 use App\Support\LinkPengawas;
 use App\Support\NomorSesi;
 use App\Support\SasaranMapel;
@@ -220,6 +221,29 @@ class SesiUjianController extends Controller
             $susunan[$kunci]['siswa_id'] = [...$susunan[$kunci]['siswa_id'], ...$satu['siswa_id']];
         }
 
+        // Siswa yang sudah mengerjakan atau masih punya jadwal untuk paket ini
+        // dilewati. Dulu Centang semua di layar ikut mencentang mereka dan
+        // server menerimanya, jadi siswa yang sudah mengumpulkan bisa
+        // mengerjakan lagi dan nilai terakhirnya menimpa nilai pertama di
+        // rapor. Audit 21 November 2026.
+        $sudah = JadwalSiswa::sudahIkut($paket);
+        $dilewati = 0;
+
+        foreach ($susunan as $kunci => $satu) {
+            $sisa = array_values(array_diff($satu['siswa_id'], $sudah));
+            $dilewati += count($satu['siswa_id']) - count($sisa);
+
+            if ($sisa === []) {
+                unset($susunan[$kunci]);
+            } else {
+                $susunan[$kunci]['siswa_id'] = $sisa;
+            }
+        }
+
+        if ($susunan === []) {
+            throw ValidationException::withMessages(['sesi' => 'Siswa yang dicentang sudah dijadwalkan semua untuk paket ini.']);
+        }
+
         // Siswa sesi berikutnya duduk di kursi yang sama, jadi di satu ruang
         // sesinya tidak boleh mulai sebelum sesi sebelumnya selesai. Ruang
         // lain pada jam yang sama tidak dibandingkan.
@@ -259,6 +283,17 @@ class SesiUjianController extends Controller
                 throw ValidationException::withMessages([
                     'sesi' => $sebut.' dipakai ulangan harian. Pilih ruang atau jam lain.',
                 ]);
+            }
+
+            // Dulu yang dibandingkan hanya jam mulai yang persis sama, jadi
+            // satu ruang bisa punya dua jadwal bertumpuk dengan dua token, dan
+            // mapel kedua untuk kelas yang sama di ruang dan jam yang sama
+            // menumpang lalu siswanya dilewati diam diam.
+            $alasan = JadwalSiswa::ruangTerpakai($tahun->id, $satu['ruangan'], $satu['mulai'], $satu['selesai'])
+                ?? JadwalSiswa::sibuk($satu['siswa_id'], $satu['mulai'], $satu['selesai']);
+
+            if ($alasan !== null) {
+                throw ValidationException::withMessages(['sesi' => $alasan]);
             }
 
             $susunan[$kunci]['ada'] = $ada;
@@ -312,11 +347,15 @@ class SesiUjianController extends Controller
         $ruang = array_unique(array_column($susunan, 'ruangan'));
         $jam = count(array_unique(array_map(fn (array $satu) => $satu['mulai']->format('Y-m-d H:i'), $susunan)));
 
-        return redirect('/operator/sesi/jadwalkan?'.http_build_query([
+        $balik = redirect('/operator/sesi/jadwalkan?'.http_build_query([
             'mulai' => $lanjut->format('Y-m-d\TH:i'),
         ]))->with('berhasil', $jumlah.' siswa sudah dijadwalkan di '
             .(count($ruang) > 1 ? count($ruang).' ruang' : reset($ruang))
             .($jam > 1 ? ' dalam '.$jam.' sesi' : '').'.');
+
+        return $dilewati === 0
+            ? $balik
+            : $balik->with('pesan', $dilewati.' siswa dilewati karena sudah dijadwalkan untuk paket ini.');
     }
 
     // Nama jadwal tidak ditanyakan sejak 13 Oktober 2026, karena isinya sudah
@@ -423,7 +462,26 @@ class SesiUjianController extends Controller
 
         $isian = $this->periksa($request, $sesi->tahunAjaran, $sesi);
 
-        DB::transaction(function () use ($request, $sesi, $isian) {
+        $sibuk = JadwalSiswa::sibuk(
+            $sesi->peserta()->pluck('siswa_id')->all(),
+            Carbon::parse($isian['jadwal_mulai']),
+            Carbon::parse($isian['jadwal_selesai']),
+            $sesi->id,
+        );
+
+        if ($sibuk !== null) {
+            throw ValidationException::withMessages(['jadwal_mulai' => $sibuk]);
+        }
+
+        // Dibaca ulang dengan kunci baris yang sama dengan Buka sesi, supaya
+        // jadwal yang dibuka pengawas di detik yang sama tidak ikut diubah.
+        $alasan = DB::transaction(function () use ($request, $sesi, $isian) {
+            $sesi = SesiUjian::whereKey($sesi->id)->lockForUpdate()->firstOrFail();
+
+            if ($alasan = $this->alasanJadwalTerkunci($sesi)) {
+                return $alasan;
+            }
+
             if ($sesi->status === 'ditutup') {
                 // Pengawas membukanya lagi seperti jadwal baru, jadi daftar
                 // hadir diisi ulang dan token baru terbit saat itu.
@@ -438,9 +496,13 @@ class SesiUjianController extends Controller
             $sesi->fill($isian);
             $sesi->nama = $this->namaSesi($request, $sesi);
             $sesi->save();
+
+            return null;
         });
 
-        return back()->with('berhasil', 'Jadwal sudah diperbarui.');
+        return $alasan === null
+            ? back()->with('berhasil', 'Jadwal sudah diperbarui.')
+            : back()->with('pesan', $alasan);
     }
 
     // Jadwal boleh dihapus operator, keputusan pemilik produk 5 Oktober 2026.
@@ -451,11 +513,23 @@ class SesiUjianController extends Controller
     {
         $this->pastikanBoleh($request, $sesi);
 
-        if ($alasan = $this->alasanTidakBisaDihapus($sesi)) {
+        // Dikunci seperti Buka sesi. Tanpa itu siswa yang mulai di detik yang
+        // sama ikut terhapus beserta jawabannya lewat CASCADE.
+        $alasan = DB::transaction(function () use ($sesi) {
+            $sesi = SesiUjian::whereKey($sesi->id)->lockForUpdate()->firstOrFail();
+
+            if ($alasan = $this->alasanTidakBisaDihapus($sesi)) {
+                return $alasan;
+            }
+
+            $sesi->delete();
+
+            return null;
+        });
+
+        if ($alasan !== null) {
             return back()->with('pesan', $alasan);
         }
-
-        $sesi->delete();
 
         return redirect('/operator/sesi')->with('berhasil', 'Jadwal sudah dihapus.');
     }
@@ -489,8 +563,18 @@ class SesiUjianController extends Controller
             'siswa_id' => 'siswa',
         ]);
 
-        $sudahAda = $sesi->peserta()->pluck('siswa_id')->all();
-        $baru = array_values(array_diff($isian['siswa_id'], $sudahAda));
+        // Siswa yang sudah ada di ruang ini, atau sudah mengerjakan dan masih
+        // punya jadwal untuk paket ini di ruang lain, dilewati. Pilih semua di
+        // layar tidak tahu ruang lain. Audit 21 November 2026.
+        $baru = array_values(array_diff(
+            $isian['siswa_id'],
+            $sesi->peserta()->pluck('siswa_id')->all(),
+            JadwalSiswa::sudahIkut(PaketUjian::findOrFail($isian['paket_id'])),
+        ));
+
+        if ($sibuk = JadwalSiswa::sibuk($baru, $sesi->jadwal_mulai, $sesi->jadwal_selesai, $sesi->id)) {
+            return back()->with('pesan', $sibuk);
+        }
 
         foreach ($baru as $siswaId) {
             $sesi->peserta()->create([
@@ -508,7 +592,7 @@ class SesiUjianController extends Controller
 
         return $terlewat === 0
             ? $balik
-            : $balik->with('pesan', $terlewat.' siswa sudah terdaftar di sesi ini, jadi tidak ditambahkan lagi.');
+            : $balik->with('pesan', $terlewat.' siswa sudah dijadwalkan, jadi tidak ditambahkan lagi.');
     }
 
     public function hapusPeserta(Request $request, SesiUjian $sesi, PesertaUjian $peserta): RedirectResponse
@@ -517,11 +601,11 @@ class SesiUjianController extends Controller
 
         abort_unless($peserta->sesi_id === $sesi->id, 404);
 
-        if ($peserta->status !== 'belum_masuk') {
+        // Dihapus bersyarat, bukan dibaca lalu dihapus, supaya siswa yang
+        // menekan Mulai di detik yang sama tidak kehilangan jawabannya.
+        if (PesertaUjian::whereKey($peserta->id)->where('status', 'belum_masuk')->delete() === 0) {
             return back()->with('pesan', 'Siswa ini sudah mulai mengerjakan, jadi tidak bisa dikeluarkan.');
         }
-
-        $peserta->delete();
 
         return back()->with('berhasil', 'Peserta sudah dikeluarkan dari sesi.');
     }
@@ -575,6 +659,18 @@ class SesiUjianController extends Controller
             throw ValidationException::withMessages([
                 'ruangan' => 'Ruangan itu sudah dipakai sesi lain pada jam yang sama.',
             ]);
+        }
+
+        $terpakai = JadwalSiswa::ruangTerpakai(
+            $tahun->id,
+            $isian['ruangan'],
+            Carbon::parse($isian['jadwal_mulai']),
+            Carbon::parse($isian['jadwal_selesai']),
+            $kecuali?->id,
+        );
+
+        if ($terpakai !== null) {
+            throw ValidationException::withMessages(['ruangan' => $terpakai]);
         }
 
         return $isian;

@@ -7,6 +7,7 @@ use App\Models\Kelas;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\SesiUjian;
+use App\Support\JadwalSiswa;
 use App\Support\KunciPaket;
 use App\Support\SasaranMapel;
 use App\Support\SegelPaket;
@@ -70,7 +71,7 @@ class JadwalUlanganController extends Controller
                         'nomor_absen' => $siswa->pivot->nomor_absen,
                     ])->values(),
             ]),
-            'sudah' => self::sudah($paket),
+            'sudah' => JadwalSiswa::sudahIkut($paket),
             'jadwal' => $jadwal->map(fn (SesiUjian $sesi) => [
                 'id' => $sesi->id,
                 'kelas' => $sesi->ruangan,
@@ -128,7 +129,7 @@ class JadwalUlanganController extends Controller
 
                 $siswa = SasaranMapel::saring($kelas->siswa(), $paket->mapel)
                     ->whereIn('pengguna.id', $isian['siswa_id'])->pluck('pengguna.id')
-                    ->diff(self::sudah($paket));
+                    ->diff(JadwalSiswa::sudahIkut($paket));
 
                 if ($siswa->isEmpty()) {
                     throw ValidationException::withMessages(['siswa_id' => 'Siswa yang dicentang sudah dijadwalkan semua.']);
@@ -218,20 +219,5 @@ class JadwalUlanganController extends Controller
         $paket->update($request->validate(['tampilkan_nilai' => ['required', 'boolean']]));
 
         return back()->with('berhasil', 'Tersimpan.');
-    }
-
-    // Siswa yang tidak bisa dijadwalkan lagi: sudah mulai atau mengumpulkan,
-    // atau masih punya jadwal yang belum lewat. Siswa yang tidak datang di
-    // ruang yang sudah ditutup bisa dijadwalkan lagi untuk susulan.
-    private static function sudah(PaketUjian $paket): array
-    {
-        return $paket->peserta()
-            ->join('sesi_ujian as s', 's.id', '=', 'peserta_ujian.sesi_id')
-            ->where(fn ($q) => $q->whereIn('peserta_ujian.status', ['mengerjakan', 'dikumpulkan'])
-                ->orWhere('s.status', 'berjalan')
-                ->orWhere(fn ($q) => $q->where('s.status', 'terjadwal')->where('s.jadwal_selesai', '>', now())))
-            ->distinct()
-            ->pluck('peserta_ujian.siswa_id')
-            ->all();
     }
 }

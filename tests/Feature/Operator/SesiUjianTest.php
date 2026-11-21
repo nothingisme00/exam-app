@@ -477,6 +477,151 @@ class SesiUjianTest extends TestCase
         $this->assertSame(1, SesiUjian::count());
     }
 
+    // Audit 21 November 2026. Dulu Centang semua di Jadwalkan ujian ikut
+    // mencentang siswa yang sudah dijadwalkan, dan server menerimanya, jadi
+    // siswa yang sudah mengumpulkan bisa mengerjakan lagi dan nilai terakhirnya
+    // menimpa nilai pertama di rapor.
+    public function test_siswa_yang_sudah_mengumpulkan_paket_ini_dilewati(): void
+    {
+        $paket = $this->paketTerkunci('UAS Matematika');
+        [$ahmad, $siti] = $this->isiKelas($this->kelas, ['Ahmad Fauzi', 'Siti Rahma']);
+        $this->sesiDitutup()->peserta()->create(['siswa_id' => $ahmad->id, 'paket_id' => $paket->id, 'status' => 'dikumpulkan']);
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/jadwalkan', [
+            'paket_id' => $paket->id,
+            'sesi' => [['ruangan' => 'Lab 1', 'jadwal_mulai' => '2026-12-01 07:30', 'siswa_id' => [$ahmad->id, $siti->id]]],
+        ])->assertSessionHasNoErrors()
+            ->assertSessionHas('berhasil', '1 siswa sudah dijadwalkan di Lab 1.')
+            ->assertSessionHas('pesan', '1 siswa dilewati karena sudah dijadwalkan untuk paket ini.');
+
+        $this->assertSame(1, PesertaUjian::where('siswa_id', $ahmad->id)->count());
+        $this->assertSame(1, PesertaUjian::where('siswa_id', $siti->id)->count());
+    }
+
+    // Susulan tetap jalan: siswa yang tidak datang di ruang yang sudah ditutup
+    // boleh dijadwalkan lagi untuk paket yang sama.
+    public function test_siswa_yang_tidak_datang_di_ruang_tertutup_bisa_dijadwalkan_lagi(): void
+    {
+        $paket = $this->paketTerkunci('UAS Matematika');
+        [$ahmad] = $this->isiKelas($this->kelas, ['Ahmad Fauzi']);
+        $this->sesiDitutup()->peserta()->create(['siswa_id' => $ahmad->id, 'paket_id' => $paket->id, 'status' => 'belum_masuk']);
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/jadwalkan', [
+            'paket_id' => $paket->id,
+            'sesi' => [['ruangan' => 'Ruang Susulan', 'jadwal_mulai' => '2026-12-01 07:30', 'siswa_id' => [$ahmad->id]]],
+        ])->assertSessionHasNoErrors()
+            ->assertSessionMissing('pesan');
+
+        $this->assertSame(2, PesertaUjian::where('siswa_id', $ahmad->id)->count());
+    }
+
+    public function test_siswa_yang_sudah_dijadwalkan_semua_ditolak(): void
+    {
+        $paket = $this->paketTerkunci('UAS Matematika');
+        [$ahmad] = $this->isiKelas($this->kelas, ['Ahmad Fauzi']);
+        $kirim = fn (string $ruangan, string $mulai) => $this->actingAs($this->panitia)->post('/operator/sesi/jadwalkan', [
+            'paket_id' => $paket->id,
+            'sesi' => [['ruangan' => $ruangan, 'jadwal_mulai' => $mulai, 'siswa_id' => [$ahmad->id]]],
+        ]);
+
+        $kirim('Lab 1', '2026-12-01 07:30')->assertSessionHasNoErrors();
+        $kirim('Lab 2', '2026-12-02 07:30')
+            ->assertSessionHasErrors(['sesi' => 'Siswa yang dicentang sudah dijadwalkan semua untuk paket ini.']);
+
+        $this->assertSame(1, SesiUjian::count());
+    }
+
+    public function test_tambah_peserta_melewati_siswa_yang_sudah_mengerjakan_paket_itu(): void
+    {
+        $sesi = $this->sesiPada('Ruang Susulan', '2026-12-01 07:30', '2026-12-01 09:00');
+        $paket = $this->paketTerkunci('UAS Matematika');
+        [$ahmad, $siti] = $this->isiKelas($this->kelas, ['Ahmad Fauzi', 'Siti Rahma']);
+        $this->sesiDitutup()->peserta()->create(['siswa_id' => $ahmad->id, 'paket_id' => $paket->id, 'status' => 'dikumpulkan']);
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/'.$sesi->id.'/peserta', [
+            'paket_id' => $paket->id,
+            'siswa_id' => [$ahmad->id, $siti->id],
+        ])->assertSessionHas('berhasil', '1 peserta sudah ditempatkan.')
+            ->assertSessionHas('pesan', '1 siswa sudah dijadwalkan, jadi tidak ditambahkan lagi.');
+
+        $this->assertSame([$siti->id], $sesi->peserta()->pluck('siswa_id')->all());
+    }
+
+    // Dulu hanya jam mulai yang persis sama yang ditolak, jadi satu ruang bisa
+    // punya dua jadwal bertumpuk dengan dua token.
+    public function test_ruang_yang_jamnya_bertumpuk_dengan_jadwal_tersimpan_ditolak(): void
+    {
+        $paket = $this->paketTerkunci('UAS Matematika');
+        [$ahmad] = $this->isiKelas($this->kelas, ['Ahmad Fauzi']);
+        $this->sesiPada('Lab 1', '2026-12-01 07:30', '2026-12-01 09:00');
+        $pesan = 'Lab 1 sudah dipakai jam 07:30 sampai 09:00. Pilih ruang atau jam lain.';
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/jadwalkan', [
+            'paket_id' => $paket->id,
+            'sesi' => [['ruangan' => 'Lab 1', 'jadwal_mulai' => '2026-12-01 08:00', 'siswa_id' => [$ahmad->id]]],
+        ])->assertSessionHasErrors(['sesi' => $pesan]);
+
+        $this->actingAs($this->panitia)->post('/operator/sesi', [
+            'ruangan' => 'Lab 1',
+            'jadwal_mulai' => '2026-12-01 08:30',
+            'jadwal_selesai' => '2026-12-01 10:00',
+        ])->assertSessionHasErrors(['ruangan' => $pesan]);
+
+        $this->assertSame(1, SesiUjian::count());
+    }
+
+    // Dulu mapel kedua untuk kelas yang sama di ruang dan jam yang sama
+    // menumpang jadwal pertama, lalu siswanya dilewati diam diam dan layar
+    // menulis 0 siswa sudah dijadwalkan.
+    public function test_siswa_yang_jamnya_bertumpuk_dengan_ujian_lain_ditolak(): void
+    {
+        $matematika = $this->paketTerkunci('UAS Matematika');
+        $bahasa = $this->paketTerkunci('UAS Bahasa');
+        [$ahmad, $siti] = $this->isiKelas($this->kelas, ['Ahmad Fauzi', 'Siti Rahma']);
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/jadwalkan', [
+            'paket_id' => $matematika->id,
+            'sesi' => [['ruangan' => 'XII DKV 1', 'jadwal_mulai' => '2026-12-01 07:30', 'siswa_id' => [$ahmad->id, $siti->id]]],
+        ])->assertSessionHasNoErrors();
+
+        foreach ([['XII DKV 1', '2026-12-01 07:30'], ['Lab 2', '2026-12-01 08:00']] as [$ruangan, $mulai]) {
+            $this->actingAs($this->panitia)->post('/operator/sesi/jadwalkan', [
+                'paket_id' => $bahasa->id,
+                'sesi' => [['ruangan' => $ruangan, 'jadwal_mulai' => $mulai, 'siswa_id' => [$siti->id, $ahmad->id]]],
+            ])->assertSessionHasErrors(['sesi' => 'Ahmad Fauzi dan 1 siswa lain sudah ada ujian lain di jam itu.']);
+        }
+
+        $this->assertSame(0, PesertaUjian::where('paket_id', $bahasa->id)->count());
+    }
+
+    public function test_tambah_peserta_dan_ubah_jadwal_menolak_siswa_yang_jamnya_bertumpuk(): void
+    {
+        $matematika = $this->paketTerkunci('UAS Matematika');
+        [$ahmad] = $this->isiKelas($this->kelas, ['Ahmad Fauzi']);
+        $this->sesiPada('Lab 1', '2026-12-01 07:30', '2026-12-01 09:00')
+            ->peserta()->create(['siswa_id' => $ahmad->id, 'paket_id' => $matematika->id, 'status' => 'belum_masuk']);
+
+        $bertumpuk = $this->sesiPada('Lab 2', '2026-12-01 08:00', '2026-12-01 09:30');
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/'.$bertumpuk->id.'/peserta', [
+            'paket_id' => $this->paketTerkunci('UAS Bahasa')->id,
+            'siswa_id' => [$ahmad->id],
+        ])->assertSessionHas('pesan', 'Ahmad Fauzi sudah ada ujian lain di jam itu.');
+
+        $this->assertSame(0, $bertumpuk->peserta()->count());
+
+        $siang = $this->sesiPada('Lab 2', '2026-12-01 10:00', '2026-12-01 11:30');
+        $siang->peserta()->create(['siswa_id' => $ahmad->id, 'paket_id' => $this->paketTerkunci('UAS Fisika')->id, 'status' => 'belum_masuk']);
+
+        $this->actingAs($this->panitia)->put('/operator/sesi/'.$siang->id, [
+            'ruangan' => 'Lab 3',
+            'jadwal_mulai' => '2026-12-01 08:30',
+            'jadwal_selesai' => '2026-12-01 10:00',
+        ])->assertSessionHasErrors(['jadwal_mulai' => 'Ahmad Fauzi sudah ada ujian lain di jam itu.']);
+
+        $this->assertSame('10:00', $siang->fresh()->jadwal_mulai->format('H:i'));
+    }
+
     // Mapel agama di kelas campuran, keputusan pemilik produk 13 November 2026:
     // semua tetap di ruang dan jam yang sama, tetapi paket Agama Kristen hanya
     // menawarkan siswa Kristen. Rinci jadwal membawa sasaran paket dan agama
@@ -746,6 +891,17 @@ class SesiUjianTest extends TestCase
             'ruangan' => 'Ruang 3',
             'jadwal_mulai' => now()->addDay(),
             'jadwal_selesai' => now()->addDay()->addHours(2),
+        ]);
+    }
+
+    private function sesiPada(string $ruangan, string $mulai, string $selesai): SesiUjian
+    {
+        return SesiUjian::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'nama' => $ruangan,
+            'ruangan' => $ruangan,
+            'jadwal_mulai' => $mulai,
+            'jadwal_selesai' => $selesai,
         ]);
     }
 

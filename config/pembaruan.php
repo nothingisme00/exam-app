@@ -21,6 +21,21 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-21-8',
+        'versi' => '1.14',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'sesi',
+                'judul' => 'Jadwal ujian lebih teliti',
+                'isi' => [
+                    'Siswa yang sudah ujian tidak terjadwal dua kali',
+                    'Ruang atau siswa yang jamnya bertumpuk ditolak',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-11-21-7',
         'versi' => '1.13',
         'guru' => [],

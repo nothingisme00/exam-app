@@ -164,8 +164,11 @@ function alih(id) {
         : [...isian.siswa_id, id]
 }
 
+// Melewati yang sudah dijadwalkan, sama dengan centang kelas. Dulu ikut
+// mencentang mereka, dan siswa yang sudah mengumpulkan bisa mengerjakan lagi.
+// Mencentangnya satu per satu tetap bisa untuk susulan, servernya yang menjaga.
 function pilihSemua(nyala) {
-    isian.siswa_id = nyala ? siswaPaket.value.map((satu) => satu.id) : []
+    isian.siswa_id = nyala ? siswaPaket.value.filter((satu) => ! sudah.value.has(satu.id)).map((satu) => satu.id) : []
 }
 
 // Siswanya sudah tersaring server menurut jurusan atau agama mapelnya.
