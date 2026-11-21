@@ -561,9 +561,13 @@ export function buatMesin({ acak = Math.random } = {}) {
             keadaan.selisihJam = sesi.selisih_jam ?? 0
             setelPatokan(null)
 
-            // Memuat ulang halaman tidak menghubungi server, PRD 9.5. Kabar
-            // pertama baru dikirim semenit kemudian kalau HP tetap diam.
-            kontakTerakhir = jamMonoton()
+            // Halaman yang baru dibuka dianggap belum berkabar, jadi denyut
+            // pertama langsung bertanya ke server tanpa ditunggu. Chrome yang
+            // ditutup paksa sesudah siswa pindah aplikasi bisa kehilangan
+            // tulisan kunci di perangkat, padahal kabar keluarnya sudah sampai.
+            // Dulu kabar pertama baru 10 detik kemudian, dan selama itu soal
+            // tampil dan bisa dijawab. Laporan 21 November 2026.
+            kontakTerakhir = null
             hitungTertunda()
             kabarkan()
 

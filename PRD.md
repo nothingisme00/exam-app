@@ -626,11 +626,11 @@ Begitu server mencatat status `dikumpulkan`, semua perubahan setelah itu ditolak
 
 | Keadaan | Penanganan |
 | --- | --- |
-| Halaman dimuat ulang di perangkat sama | Data ditemukan di IndexedDB dan langsung lanjut. Server tidak dihubungi. Sejak 19 November 2026 yang dimaksud adalah tombol Muat ulang di bilah atas layar soal, yang menggambar ulang soal dan langsung mengirim jawaban tanpa meninggalkan halaman. Muat ulang lewat menu browser terhitung keluar halaman, karena HP tidak bisa membedakannya dari menutup browser lalu membuka aplikasi lain. Menarik layar ke bawah tidak memuat ulang halaman ujian |
+| Halaman dimuat ulang di perangkat sama | Data ditemukan di IndexedDB dan langsung lanjut tanpa menunggu server. Sejak 21 November 2026 HP mengirim satu kabar ke server begitu halaman terbuka, tanpa ditunggu, supaya kunci keluar halaman yang tercatat di server tetapi hilang dari HP langsung terbaca. Sejak 19 November 2026 yang dimaksud adalah tombol Muat ulang di bilah atas layar soal, yang menggambar ulang soal dan langsung mengirim jawaban tanpa meninggalkan halaman. Muat ulang lewat menu browser terhitung keluar halaman, karena HP tidak bisa membedakannya dari menutup browser lalu membuka aplikasi lain. Menarik layar ke bawah tidak memuat ulang halaman ujian |
 | Akun dikeluarkan di tengah ujian, misalnya kata sandinya diganti operator | Layar meminta siswa masuk lagi. Soal dan jawaban tetap di perangkat, dan sesudah masuk lagi beranda menawarkan Lanjutkan ujian |
 | Pindah perangkat karena HP rusak | Jawaban terakhir diambil dari server. Yang hilang paling banyak beberapa detik terakhir |
 | Data browser terhapus | Sama seperti pindah perangkat |
-| Keluar dari halaman ujian | Layar soal terkunci sampai pengawas menekan Izinkan lanjut, lalu HP masuk lagi sendiri lewat token ruang yang diingatnya, dalam beberapa detik tanpa memuat ulang. Memuat ulang halaman tetap terkunci |
+| Keluar dari halaman ujian | Layar soal terkunci sampai pengawas menekan Izinkan lanjut, lalu HP masuk lagi sendiri lewat token ruang yang diingatnya, dalam beberapa detik tanpa memuat ulang. Memuat ulang halaman tetap terkunci, termasuk Chrome yang ditutup paksa lalu dibuka lagi |
 
 Untuk dua keadaan terakhir, siswa tidak boleh masuk sendiri. Pengawas harus menekan tombol izinkan masuk ulang.
 

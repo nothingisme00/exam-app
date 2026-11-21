@@ -7873,3 +7873,29 @@ dikali siswa yang sudah mengumpulkan. Hal yang gampang rusak:
    soal dan Lembar jawaban, "Setara 33,6 rim · 312 siswa", per jenis ujian kalau
    lebih dari satu, batang persen terhemat, lalu satu baris dasar hitungan.
    Kolomnya di layar 1280 ke atas selebar kolom batang (`1fr`), dulu `0.75fr`.
+
+## Perubahan 21 November 2026: dibuka lagi sesudah Chrome ditutup paksa
+
+Pemilik produk bertanya apa yang terjadi kalau siswa menutup paksa Chrome di
+tengah ujian lalu membuka link ujiannya lagi. Kabar keluarnya sampai lewat
+`keepalive` dan server mengunci, tetapi Chrome Android membekukan halaman
+begitu siswa pindah aplikasi, jadi tulisan `terkunci` ke IndexedDB bisa ikut
+hilang saat Chrome digeser sampai tertutup. Dulu halaman yang dibuka lagi baru
+berkabar 10 detik kemudian, dan selama itu soal tampil dan bisa dijawab. PRD
+9.5 sudah diperbarui. Server tidak berubah, tidak ada migrasi.
+
+Hal yang gampang rusak:
+
+1. **`muatDariPerangkat` menyetel `kontakTerakhir` ke `null`,** jadi
+   `perluKabar()` benar dan `sinkron()` pertama di `nyalakan()` langsung
+   berangkat. Balasannya membawa `terkunci` yang sudah ada sejak 20 November
+   2026. Jangan dikembalikan ke `jamMonoton()`.
+2. **Kirimannya tidak ditunggu,** jadi halaman tetap terbuka saat jaringan
+   mati. Bebannya satu kiriman tambahan tiap halaman ujian dibuka.
+3. Sisa celahnya selama satu balasan, kurang dari satu detik kalau jaringan
+   menyala, dan di kartu layar penuh soalnya belum tampil.
+
+Tesnya `dibuka lagi sesudah ditutup paksa langsung menyusul kunci dari server`
+di `tests/js/mesin.test.js`, sudah dibuktikan merah di kode lama. Empat tes jeda
+lama sekarang menghitung kiriman mulai sesudah kabar pertama. Belum dicoba di
+HP Android sungguhan.

@@ -319,18 +319,10 @@ describe('mesin ujian', () => {
             mesin.nyalakan()
             await tuntaskan()
 
-            await vi.advanceTimersByTimeAsync(5000)
-            await tuntaskan()
-
-            expect(kiriman()).toHaveLength(0)
-
-            await vi.advanceTimersByTimeAsync(5000)
-            await tuntaskan()
-
+            // Halaman yang baru dibuka langsung berkabar sekali.
             expect(kiriman()).toHaveLength(1)
             expect(kiriman()[0].isi.perubahan).toEqual([])
 
-            // Kabar berikutnya baru 10 detik sesudah kabar terakhir.
             await vi.advanceTimersByTimeAsync(5000)
             await tuntaskan()
 
@@ -340,6 +332,18 @@ describe('mesin ujian', () => {
             await tuntaskan()
 
             expect(kiriman()).toHaveLength(2)
+            expect(kiriman()[1].isi.perubahan).toEqual([])
+
+            // Kabar berikutnya baru 10 detik sesudah kabar terakhir.
+            await vi.advanceTimersByTimeAsync(5000)
+            await tuntaskan()
+
+            expect(kiriman()).toHaveLength(2)
+
+            await vi.advanceTimersByTimeAsync(5000)
+            await tuntaskan()
+
+            expect(kiriman()).toHaveLength(3)
         } finally {
             mesin.matikan()
             vi.useRealTimers()
@@ -358,13 +362,14 @@ describe('mesin ujian', () => {
             jaringan.aturBalasan('/api/ujian/sinkron', balasanSinkron([101]))
             mesin.nyalakan()
             await tuntaskan()
+            const awal = kiriman().length
             await mesin.jawab(101, { pilihan_ids: [9011] })
 
             await vi.advanceTimersByTimeAsync(5000)
             await tuntaskan()
 
-            expect(kiriman()).toHaveLength(1)
-            expect(kiriman()[0].isi.perubahan.map((satu) => satu.soal_id)).toEqual([101])
+            expect(kiriman()).toHaveLength(awal + 1)
+            expect(kiriman().at(-1).isi.perubahan.map((satu) => satu.soal_id)).toEqual([101])
         } finally {
             mesin.matikan()
             vi.useRealTimers()
@@ -383,6 +388,7 @@ describe('mesin ujian', () => {
             jaringan.aturBalasan('/api/ujian/sinkron', balasanSinkron([101]))
             mesin.nyalakan()
             await tuntaskan()
+            const awal = kiriman().length
 
             for (let detik = 0; detik < 20; detik++) {
                 await mesin.jawab(101, { pilihan_ids: [detik % 2 ? 9011 : 9012] })
@@ -390,7 +396,7 @@ describe('mesin ujian', () => {
                 await tuntaskan()
             }
 
-            expect(kiriman().length).toBeLessThanOrEqual(4)
+            expect(kiriman().length - awal).toBeLessThanOrEqual(4)
         } finally {
             mesin.matikan()
             vi.useRealTimers()
@@ -404,12 +410,15 @@ describe('mesin ujian', () => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
 
         const mesin = await mesinBerjalan({ acak: () => 1 })
-        const percobaan = () => globalThis.fetch.mock.calls
+        const semua = () => globalThis.fetch.mock.calls
             .filter(([alamat]) => alamat === '/api/ujian/sinkron').length
+        let awal = 0
+        const percobaan = () => semua() - awal
 
         try {
             mesin.nyalakan()
             await tuntaskan()
+            awal = semua()
 
             jaringan.matikan()
             await mesin.jawab(101, { pilihan_ids: [9011] })
@@ -649,6 +658,35 @@ describe('mesin ujian', () => {
         await lagi.muatDariPerangkat(PAKET.siswa_id)
 
         expect(lagi.keadaan.sesi.terkunci).toBe(true)
+    })
+
+    // Siswa pindah aplikasi lalu menutup paksa Chrome. Kabar keluarnya sampai
+    // dan server mengunci, tetapi tulisan kunci di perangkat ikut hilang.
+    // Begitu link ujian dibuka lagi, HP langsung bertanya ke server tanpa
+    // menunggu jeda, jadi soal tidak sempat dikerjakan. Dulu baru 10 detik
+    // kemudian. Laporan 21 November 2026.
+    it('dibuka lagi sesudah ditutup paksa langsung menyusul kunci dari server', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+
+        await mesinBerjalan({ acak: () => 0 })
+
+        const lagi = buatMesin({ acak: () => 0 })
+
+        try {
+            await lagi.muatDariPerangkat(PAKET.siswa_id)
+
+            expect(lagi.keadaan.sesi.terkunci).not.toBe(true)
+
+            jaringan.aturBalasan('/api/ujian/sinkron', balasanSinkron([], { terkunci: true }))
+            lagi.nyalakan()
+            await tuntaskan()
+
+            expect(lagi.keadaan.sesi.terkunci).toBe(true)
+            expect(lagi.keadaan.sesi.jumlah_keluar ?? 0).toBe(0)
+        } finally {
+            lagi.matikan()
+            vi.useRealTimers()
+        }
     })
 
     // Pengawas dikabari saat itu juga, bukan menunggu denyut 20 detik.
