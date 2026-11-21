@@ -1,24 +1,45 @@
 <script setup>
 import { Link, router, useForm } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
+import Centang from '../../Komponen/Centang.vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Isian from '../../Komponen/Isian.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { tanya } from '../../tanya.js'
 
-defineProps({
+const props = defineProps({
     daftar: { type: Array, required: true },
     // Jurusan yang sudah tertulis di data siswa dan kelas, misalnya DKV dan TKJ.
     pilihanJurusan: { type: Array, required: true },
     pilihanAgama: { type: Array, required: true },
+    // Jenjang yang punya kelas tahun ini, [{ tingkat: 10, nama: 'Kelas X' }].
+    pilihanJenjang: { type: Array, default: () => [] },
 })
 
 const sunting = ref(null)
 const terbuka = ref(false)
 
 // Mapel umum menyimpan jurusan dan agama kosong. Paling banyak satu terisi.
-const isian = useForm({ kode: '', nama: '', jurusan: null, agama: null })
+// Jenjang kosong berarti semua jenjang, dibaca Setoran soal sejak 22
+// November 2026 untuk menghitung mapel yang belum ada paketnya.
+const isian = useForm({ kode: '', nama: '', jurusan: null, agama: null, tingkat: [] })
+
+const ROMAWI = { 7: 'VII', 8: 'VIII', 9: 'IX', 10: 'X', 11: 'XI', 12: 'XII', 13: 'XIII' }
+
+// Jenjang yang sudah tertulis tetap tampil walaupun kelasnya sudah tidak ada,
+// supaya menyimpan tidak membuangnya diam diam.
+const jenjangIsian = computed(() => {
+    const ada = new Set(props.pilihanJenjang.map((satu) => satu.tingkat))
+    const tertulis = (sunting.value?.tingkat ?? []).filter((satu) => ! ada.has(satu))
+
+    return [...props.pilihanJenjang, ...tertulis.map((satu) => ({ tingkat: satu, nama: 'Kelas ' + (ROMAWI[satu] ?? satu) }))]
+        .sort((a, b) => a.tingkat - b.tingkat)
+})
+
+function pilihJenjang(tingkat, nyala) {
+    isian.tingkat = nyala ? [...isian.tingkat, tingkat] : isian.tingkat.filter((satu) => satu !== tingkat)
+}
 
 // Satu kotak Kategori untuk dua kolom, nilainya ditulis "jurusan:DKV" atau
 // "agama:Islam" supaya satu pilihan tidak pernah mengisi keduanya.
@@ -52,6 +73,7 @@ function ubah(mapel) {
     isian.nama = mapel.nama
     isian.jurusan = mapel.jurusan
     isian.agama = mapel.agama
+    isian.tingkat = [...(mapel.tingkat ?? [])]
     terbuka.value = true
 }
 
@@ -123,6 +145,26 @@ async function hapus(mapel) {
                 </select>
             </Isian>
 
+            <!-- Kotak centang, bukan tombol berjajar, dengan alasan yang sama
+                 dengan Kategori. Tidak ada yang dicentang berarti semua. -->
+            <fieldset v-if="jenjangIsian.length">
+                <legend class="flex w-full items-baseline justify-between gap-3 text-base font-medium">
+                    Jenjang
+                    <span v-if="! isian.tingkat.length" class="text-sm font-normal text-slate-500">Semua jenjang</span>
+                </legend>
+                <div class="mt-2 flex flex-wrap gap-2">
+                    <Centang
+                        v-for="satu in jenjangIsian"
+                        :key="satu.tingkat"
+                        :model-value="isian.tingkat.includes(satu.tingkat)"
+                        @update:model-value="pilihJenjang(satu.tingkat, $event)"
+                    >
+                        {{ satu.nama }}
+                    </Centang>
+                </div>
+                <p v-if="isian.errors.tingkat" class="mt-1 text-base text-red-700">{{ isian.errors.tingkat }}</p>
+            </fieldset>
+
             <div class="flex flex-col gap-2 sm:flex-row">
                 <button type="submit" class="tombol tombol-utama" :disabled="isian.processing">
                     Simpan
@@ -148,6 +190,7 @@ async function hapus(mapel) {
                     <p class="meta mt-1">
                         <span>Kode {{ mapel.kode }}</span>
                         <span>{{ sebutKategori(mapel) }}</span>
+                        <span v-if="mapel.jenjang">{{ mapel.jenjang }}</span>
                         <span>{{ mapel.jumlah_soal }} soal</span>
                         <span>{{ mapel.jumlah_paket }} paket tahun ini</span>
                     </p>

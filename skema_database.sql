@@ -220,6 +220,10 @@ CREATE TABLE mapel (
     -- pengguna.agama-nya sama persis.
     jurusan     varchar(50),
     agama       varchar(20),
+    -- Jenjang tempat mapel ini diujikan, misalnya [10] (22 November 2026).
+    -- Kosong berarti semua jenjang. Dibaca Setoran soal untuk menghitung
+    -- mapel yang belum ada paketnya, tidak membatasi guru membuat paket.
+    tingkat     jsonb,
     created_at  timestamptz NOT NULL DEFAULT now(),
     updated_at  timestamptz NOT NULL DEFAULT now(),
     UNIQUE (sekolah_id, kode)

@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Operator;
 
 use App\Http\Controllers\Controller;
 use App\Models\BukuNilai;
+use App\Models\Kelas;
 use App\Models\Mapel;
+use App\Models\PaketUjian;
 use App\Models\TahunAjaran;
 use App\Support\SasaranMapel;
 use Illuminate\Http\RedirectResponse;
@@ -30,6 +32,8 @@ class MapelController extends Controller
                 'nama' => $mapel->nama,
                 'jurusan' => $mapel->jurusan,
                 'agama' => $mapel->agama,
+                'tingkat' => $mapel->tingkat,
+                'jenjang' => Mapel::tulisTingkat($mapel->tingkat),
                 'jumlah_soal' => $mapel->soal_count,
                 'jumlah_paket' => $mapel->paket_ujian_count,
             ]);
@@ -41,7 +45,43 @@ class MapelController extends Controller
             // Desain Komunikasi Visual.
             'pilihanJurusan' => SasaranMapel::jurusanSekolah($sekolahId),
             'pilihanAgama' => SasaranMapel::AGAMA,
+            'pilihanJenjang' => collect(self::jenjangKelas($tahun))
+                ->map(fn (int $tingkat) => ['tingkat' => $tingkat, 'nama' => PaketUjian::namaTingkat($tingkat)])
+                ->all(),
         ]);
+    }
+
+    // Tombol Tidak diujikan di baris Belum ada paket pada Setoran soal,
+    // keputusan pemilik produk 22 November 2026. Mapel lama berjenjang kosong
+    // (semua jenjang), jadi tombol ini cara cepat membuang jenjang yang salah
+    // tanpa membuka formulir mapel satu per satu.
+    public function tidakDiujikan(Request $request, Mapel $mapel): RedirectResponse
+    {
+        $this->pastikanMilikSekolah($request, $mapel);
+
+        $tingkat = (int) $request->validate(['tingkat' => ['required', 'integer', 'between:7,13']])['tingkat'];
+        $tahun = TahunAjaran::aktif($request->user()->sekolah_id);
+
+        abort_if($tahun === null, 409, 'Belum ada tahun ajaran yang dipakai.');
+
+        $sisa = array_values(array_diff($mapel->tingkat ?? self::jenjangKelas($tahun), [$tingkat]));
+        $nama = PaketUjian::namaTingkat($tingkat);
+
+        // Larik kosong akan terbaca semua jenjang, kebalikan dari maksudnya.
+        if ($sisa === []) {
+            return back()->with('pesan', "{$mapel->nama} hanya untuk {$nama}. Hapus mata pelajarannya kalau tidak dipakai.");
+        }
+
+        $mapel->update(['tingkat' => $sisa]);
+
+        return back()->with('berhasil', "{$mapel->nama} tidak lagi dihitung di {$nama}.");
+    }
+
+    private static function jenjangKelas(?TahunAjaran $tahun): array
+    {
+        return $tahun
+            ? Kelas::where('tahun_ajaran_id', $tahun->id)->distinct()->orderBy('tingkat')->pluck('tingkat')->all()
+            : [];
     }
 
     public function store(Request $request): RedirectResponse
@@ -87,7 +127,7 @@ class MapelController extends Controller
 
     private function periksa(Request $request, ?Mapel $kecuali = null): array
     {
-        return $request->validate([
+        $isian = $request->validate([
             'kode' => [
                 'required', 'string', 'max:20',
                 Rule::unique('mapel')
@@ -101,6 +141,9 @@ class MapelController extends Controller
                 Rule::in(SasaranMapel::jurusanSekolah($request->user()->sekolah_id)->all()),
             ],
             'agama' => ['nullable', 'string', Rule::in(SasaranMapel::AGAMA), 'prohibits:jurusan'],
+            // Kosong berarti semua jenjang.
+            'tingkat' => ['nullable', 'array'],
+            'tingkat.*' => ['integer', 'between:7,13'],
         ], [
             'kode.unique' => 'Kode itu sudah dipakai mata pelajaran lain. Pakai kode yang berbeda.',
             'kode.required' => 'Tulis kode singkatnya, contohnya MTK.',
@@ -112,5 +155,10 @@ class MapelController extends Controller
             'kode' => 'kode',
             'nama' => 'nama mata pelajaran',
         ]);
+
+        $tingkat = array_values(array_unique(array_map('intval', $isian['tingkat'] ?? [])));
+        sort($tingkat);
+
+        return [...$isian, 'tingkat' => $tingkat ?: null];
     }
 }

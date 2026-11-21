@@ -636,9 +636,10 @@ Hal yang gampang rusak:
    garis dalam formulir lewat `tanya`, alamatnya
    `DELETE /operator/setoran/{jenis}`, dan tidak mengubah paket yang sudah
    mewarisi angkanya.
-7. **Kemajuan, tombol, dan tabel hanya tampil kalau ada paket bertarget.**
-   Tanpa itu angkanya nol semua dan tidak ada yang bisa ditindaklanjuti,
-   jadi yang tampil hanya keadaan kosong.
+7. **Kemajuan, tombol, dan tabel hanya tampil kalau ada paket bertarget**
+   atau baris Belum ada paket (sejak 22 November 2026, lihat bagian persen
+   setoran di akhir berkas). Tanpa itu angkanya nol semua dan tidak ada yang
+   bisa ditindaklanjuti, jadi yang tampil hanya keadaan kosong.
 
 Guru dan superadmin memakai daftar pekerjaan dengan gaya kartu. Guru
 mengampu beberapa mata pelajaran yang keadaannya berbeda beda, dan
@@ -8102,3 +8103,69 @@ Hal yang gampang rusak:
 Tesnya di `tests/Feature/Pengawas/DaftarHadirTest.php`,
 `tests/Feature/Api/DariRumahTest.php`, `IsolasiSekolahTest`, dan
 `tests/js/hadir.test.js`.
+
+## Perubahan 22 November 2026: persen setoran dari mapel tiap jenjang
+
+Pemilik produk minta persen Setoran soal mengacu ke jumlah mapel tiap jenjang,
+supaya guru yang belum membuat paket tetap terhitung. Dulu persen hanya
+menjumlah paket yang sudah ada, jadi bisa 100% padahal separuh mapel belum ada
+paketnya. Dipilih dari pertanyaan: hitungan per soal (per mapel lengkap tidak
+dipilih), isian jenjang di mapel (semua mapel di semua jenjang tidak dipilih),
+dan baris Belum ada paket di tabel (cukup persennya tidak dipilih). PRD 7.9 dan
+lampiran template mapel sudah diperbarui. Migrasinya
+`2026_11_22_000100_tambah_tingkat_ke_mapel`, kolom jsonb `mapel.tingkat`.
+
+Pemilik produk khawatir karena setoran sedang berjalan. Yang dijelaskan dengan
+perumpamaan absen kelas: dulu wali kelas hanya menghitung yang sudah
+mengumpulkan, sekarang memegang daftar nama seisi kelas, dan nama yang bukan
+siswa kelas itu tinggal dicoret. Tidak ada paket yang berubah. Mapel lama
+berjenjang kosong, artinya semua jenjang, dan persen langsung turun di hari
+pertama karena baris Belum ada paket ikut terhitung.
+
+Satu pintunya `SetoranSoal::belumAdaPaket`. Hal yang gampang rusak:
+
+1. **Satu aturan untuk Setoran soal dan beranda operator.**
+   `PapanSetoranController::index` menggabungnya ke prop `tagihan`, dan
+   `BerandaOperator::untuk` mengirimnya sebagai `belumAdaPaket` sambil
+   menambahkan targetnya ke `ringkasan.target`. Jangan menghitung ulang di
+   salah satunya.
+2. **Yang diharapkan: tiap jenis ujian yang `jumlah_soal_ditulis`-nya terisi,
+   tiap jenjang kelas tahun aktif yang punya siswa, tiap mapel yang
+   `Mapel::diujikanDi` jenjang itu dan `SasaranMapel::jumlahCocok`-nya lebih
+   dari nol.** Ringkasan siswa per jenjang dari satu `ringkasKelas`.
+3. **Paket apapun statusnya, bertarget atau tidak, mengisi tempatnya,**
+   dicocokkan lewat jenis, `paket_ujian.tingkat`, dan mapel. Paket lama tanpa
+   jenjang tidak mengisi apapun. Dua paket di tempat yang sama tetap dua baris.
+4. **Bentuk barisnya sama dengan tagihan** ditambah `tanpa_paket`, jadi
+   `ringkas`, `saring`, `urutkan`, dan `hitungKertas` di `setoran.js` tidak
+   diubah. `id`-nya teks `kosong-UAS-10-5`, `guru` dan `paket` null, `status`
+   `belum`, jadi ikut pilihan Belum setor. Di beranda barisnya diberi `target`
+   dan `jenjang` lewat `map`.
+5. **`mapel.tingkat` null berarti semua jenjang.** `MapelController::periksa`
+   menyimpan larik kosong sebagai null, urut, dan tanpa kembar. Isian jenjang
+   tidak membatasi guru membuat paket.
+6. **Tombol Tidak diujikan** lewat `PUT /operator/mapel/{mapel}/tidak-diujikan`
+   (`MapelController::tidakDiujikan`). Null diganti dulu dengan semua jenjang
+   kelas tahun aktif, lalu jenjang itu dibuang. **Membuang jenjang terakhir
+   ditolak lewat `pesan`,** karena larik kosong terbaca semua jenjang.
+   Alamatnya sudah masuk `IsolasiSekolahTest`.
+7. **Kolom JENJANG di template mapel** dibaca `ImporMapel::bacaJenjang`:
+   romawi VII sampai XIII atau angka 7 sampai 13, dipisah koma, spasi, atau
+   kata dan, dengan kata Kelas boleh ikut. Yang tidak dikenal jadi kesalahan
+   di barisnya. Tulisan aslinya (`jenjang`) dikirim balik layar saat menyimpan
+   dan dibaca ulang. Mapel yang sudah terdaftar tidak diisi jenjangnya.
+8. **Persen Setoran soal dibulatkan ke bawah lewat `persenBulat`,** sama dengan
+   beranda. Dulu `Math.round`.
+9. Donat status di beranda tidak ikut baris Belum ada paket, karena belum
+   punya status. Batang per jenjang, per jenis ujian, dan kertas ikut.
+
+Yang sengaja belum dibuat: langkah Periksa paket di Alur kerja beranda belum
+melihat mapel yang belum ada paketnya.
+
+Diperiksa lewat browse di 360 dan 1366 piksel di porta 8020 sebagai operator
+SMK Contoh: sembilan baris Belum ada paket, Tidak diujikan Bahasa Indonesia
+Kelas XI menghapus dua barisnya dan persen naik dari 17% ke 21%, beranda
+menulis angka yang sama, dan formulir mapel menampilkan centang Kelas X dan
+XII. Jenjang mapel itu sudah dikembalikan ke kosong. Database beta belum
+dimigrasi. Tesnya di `PapanSetoranTest`, `MapelKelasTest`, `ImporMapelTest`,
+`IsolasiSekolahTest`, dan `tests/js/setoran.test.js`.

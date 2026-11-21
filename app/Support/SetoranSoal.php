@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Models\Kelas;
+use App\Models\Mapel;
 use App\Models\PaketUjian;
 use App\Models\PeriodeSetoran;
 use App\Models\TahunAjaran;
@@ -51,6 +53,92 @@ class SetoranSoal
                 'terlambat' => self::terlambat($paket, $tenggat),
             ])
             ->all();
+    }
+
+    // Mapel yang belum ada paketnya, permintaan pemilik produk 22 November
+    // 2026, supaya persen setoran ikut menghitung guru yang belum membuat
+    // paket. Yang diharapkan satu paket untuk tiap jenis ujian bertarget, tiap
+    // jenjang yang punya kelas, dan tiap mapel yang diujikan di jenjang itu
+    // (Mapel::diujikanDi) serta punya siswa yang cocok (SasaranMapel). Paket
+    // apapun statusnya, bertarget atau tidak, mengisi tempatnya.
+    //
+    // Bentuk barisnya sama dengan tagihan supaya ringkas, saring, urutkan, dan
+    // hitungKertas di setoran.js langsung menghitungnya. Dipakai Setoran soal
+    // dan beranda operator, dan keduanya wajib satu aturan.
+    public static function belumAdaPaket(TahunAjaran $tahun): array
+    {
+        $periode = PeriodeSetoran::where('tahun_ajaran_id', $tahun->id)
+            ->whereIn('jenis_ujian', PaketUjian::JENIS_UJIAN)
+            ->whereNotNull('jumlah_soal_ditulis')
+            ->orderBy('jenis_ujian')
+            ->get();
+
+        if ($periode->isEmpty()) {
+            return [];
+        }
+
+        $kelas = Kelas::where('tahun_ajaran_id', $tahun->id)->get(['id', 'tingkat']);
+        $perKelas = SasaranMapel::ringkasKelas($kelas->pluck('id'));
+        $perTingkat = [];
+
+        foreach ($kelas as $satu) {
+            $isi = $perKelas[$satu->id];
+            $jumlah = $perTingkat[$satu->tingkat] ?? ['jumlah' => 0, 'jurusan' => [], 'agama' => []];
+            $jumlah['jumlah'] += $isi['jumlah'];
+
+            foreach (['jurusan', 'agama'] as $kolom) {
+                foreach ($isi[$kolom] as $nama => $banyak) {
+                    $jumlah[$kolom][$nama] = ($jumlah[$kolom][$nama] ?? 0) + $banyak;
+                }
+            }
+
+            $perTingkat[$satu->tingkat] = $jumlah;
+        }
+
+        ksort($perTingkat);
+
+        $mapel = Mapel::where('sekolah_id', $tahun->sekolah_id)->orderBy('nama')->get(['id', 'nama', 'jurusan', 'agama', 'tingkat']);
+        $terisi = PaketUjian::where('tahun_ajaran_id', $tahun->id)
+            ->whereNotNull('tingkat')
+            ->get(['jenis_ujian', 'tingkat', 'mapel_id'])
+            ->mapWithKeys(fn (PaketUjian $paket) => [$paket->jenis_ujian.'|'.$paket->tingkat.'|'.$paket->mapel_id => true]);
+
+        $hasil = [];
+
+        foreach ($periode as $satu) {
+            foreach ($perTingkat as $tingkat => $ringkas) {
+                foreach ($mapel as $isi) {
+                    $siswa = SasaranMapel::jumlahCocok($ringkas, $isi);
+
+                    if (! $isi->diujikanDi($tingkat) || $siswa === 0 || isset($terisi[$satu->jenis_ujian.'|'.$tingkat.'|'.$isi->id])) {
+                        continue;
+                    }
+
+                    $hasil[] = [
+                        'id' => 'kosong-'.$satu->jenis_ujian.'-'.$tingkat.'-'.$isi->id,
+                        'tanpa_paket' => true,
+                        'guru_id' => null,
+                        'guru' => null,
+                        'mapel_id' => $isi->id,
+                        'mapel' => $isi->nama,
+                        'paket' => null,
+                        'jenis_ujian' => $satu->jenis_ujian,
+                        'tingkat' => PaketUjian::namaTingkat($tingkat),
+                        'tingkat_angka' => $tingkat,
+                        'jumlah_soal' => 0,
+                        'minimal' => $satu->jumlah_soal_ditulis,
+                        'kurang' => $satu->jumlah_soal_ditulis,
+                        'status' => 'belum',
+                        'siswa' => $siswa,
+                        'dikerjakan' => $satu->jumlah_soal_dikerjakan,
+                        'esai' => 0,
+                        'terlambat' => false,
+                    ];
+                }
+            }
+        }
+
+        return $hasil;
     }
 
     // Tenggat tiap jenis ujian di satu tahun ajaran, untuk terlambat.

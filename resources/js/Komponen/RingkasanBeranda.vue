@@ -13,6 +13,9 @@ import { ESAI_PER_LEMBAR, hitungKertas, LEMBAR_PER_RIM, SOAL_PER_LEMBAR } from '
 // SVG ditulis langsung tanpa pustaka grafik, supaya halaman tetap ringan.
 const props = defineProps({
     paket: { type: Array, required: true },
+    // Mapel yang belum ada paketnya, lihat SetoranSoal::belumAdaPaket. Ikut
+    // batang dan kertas, tidak ikut donat status karena belum punya status.
+    belumAdaPaket: { type: Array, default: () => [] },
     ringkasan: { type: Object, required: true },
     pilihan: { type: Object, default: null },
 })
@@ -24,11 +27,12 @@ const TEBAL = 18
 const TEBAL_SOROT = 22
 
 const status = computed(() => perStatus(props.paket))
-const jenjang = computed(() => perJenjang(props.paket))
-const jenis = computed(() => perJenis(props.paket, sebutUjian))
+const semua = computed(() => [...props.paket, ...props.belumAdaPaket])
+const jenjang = computed(() => perJenjang(semua.value))
+const jenis = computed(() => perJenis(semua.value, sebutUjian))
 // Kartu kertas, lebih rinci sejak 21 November 2026 atas permintaan pemilik
 // produk. Rumusnya hitungKertas di setoran.js.
-const kertas = computed(() => hitungKertas(props.paket))
+const kertas = computed(() => hitungKertas(semua.value))
 const angka = (nilai) => nilai.toLocaleString('id-ID')
 const rim = computed(() => (kertas.value.total / LEMBAR_PER_RIM).toLocaleString('id-ID', { maximumFractionDigits: 1 }))
 const persenHemat = computed(() => persenBulat(kertas.value.terhemat, kertas.value.total))
@@ -169,6 +173,9 @@ const susunan = computed(() => {
                         </p>
                         <p v-if="persen !== null" class="text-sm text-slate-600 tabular-nums">
                             {{ ringkasan.terkumpul }} dari {{ ringkasan.target }} soal · {{ ringkasan.jumlah_paket }} paket
+                        </p>
+                        <p v-if="belumAdaPaket.length" class="mt-1 text-sm text-red-700 tabular-nums">
+                            {{ belumAdaPaket.length }} mapel belum ada paketnya
                         </p>
                     </div>
 

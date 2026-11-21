@@ -80,6 +80,7 @@ class IsolasiSekolahTest extends TestCase
             ['delete', "/operator/kelas/{$this->kelas->id}"],
             ['put', "/operator/mapel/{$this->mapel->id}"],
             ['delete', "/operator/mapel/{$this->mapel->id}"],
+            ['put', "/operator/mapel/{$this->mapel->id}/tidak-diujikan"],
             ['get', "/operator/paket/{$this->draf->id}"],
             ['put', "/operator/paket/{$this->draf->id}"],
             ['delete', "/operator/paket/{$this->draf->id}"],

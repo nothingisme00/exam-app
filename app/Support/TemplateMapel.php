@@ -22,7 +22,7 @@ class TemplateMapel
         $kertas = $lembar->getActiveSheet();
         $kertas->setTitle('Mapel');
 
-        TemplatePolos::kepala($kertas, ['NAMA' => 36, 'KODE' => 12, 'JURUSAN' => 30]);
+        TemplatePolos::kepala($kertas, ['NAMA' => 36, 'KODE' => 12, 'JURUSAN' => 30, 'JENJANG' => 16]);
 
         // Kode berupa angka tidak berubah jadi bilangan.
         $kertas->getStyle('B2:B'.self::BATAS_BARIS)->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
@@ -36,6 +36,7 @@ class TemplateMapel
             'Satu baris satu mata pelajaran, mulai baris 2.',
             'NAMA dan KODE wajib. Kode tidak boleh sama, misalnya MTK.',
             'JURUSAN kosong berarti mapel umum. Untuk mapel jurusan, pilih dari daftar.',
+            'JENJANG kosong berarti semua jenjang. Isi X atau X, XI kalau hanya untuk jenjang itu.',
         ]);
 
         return $lembar;

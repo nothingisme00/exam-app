@@ -78,6 +78,19 @@ describe('meringkas papan setoran', () => {
         expect(ringkas([lebih, TAGIHAN[1]])).toMatchObject({ terkumpul: 30, target: 55 })
     })
 
+    // Sejak 22 November 2026 mapel tiap jenjang yang belum ada paketnya ikut
+    // jadi baris, dari SetoranSoal::belumAdaPaket. Persennya ikut turun.
+    it('mapel yang belum ada paketnya menambah target dan Belum setor', () => {
+        const kosong = { guru: null, mapel: 'Sejarah', paket: null, tanpa_paket: true, jenis_ujian: 'UAS', tingkat: 'Kelas X', tingkat_angka: 10, jumlah_soal: 0, minimal: 25, kurang: 25, status: 'belum' }
+
+        expect(ringkas([...TAGIHAN, kosong])).toEqual({
+            terkumpul: 42,
+            target: 100,
+            jumlah: { semua: 4, belum: 2, sebagian: 1, sudah: 1 },
+        })
+        expect(saring([...TAGIHAN, kosong], { cari: 'sejarah' })).toEqual([kosong])
+    })
+
     it('daftar kosong tidak membuat angka aneh', () => {
         expect(ringkas([])).toEqual({ terkumpul: 0, target: 0, jumlah: { semua: 0, belum: 0, sebagian: 0, sudah: 0 } })
     })

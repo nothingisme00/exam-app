@@ -34,7 +34,7 @@ function kirim() {
 
 function simpan() {
     router.post('/operator/mapel/impor/simpan', {
-        mapel: props.hasil.mapel.map(({ baris, nama, kode, jurusan }) => ({ baris, nama, kode, jurusan: jurusan ?? '' })),
+        mapel: props.hasil.mapel.map(({ baris, nama, kode, jurusan, jenjang }) => ({ baris, nama, kode, jurusan: jurusan ?? '', jenjang: jenjang ?? '' })),
     }, {
         onStart: () => (menyimpan.value = true),
         onFinish: () => (menyimpan.value = false),
@@ -117,6 +117,7 @@ function simpan() {
                                 <th>Nama</th>
                                 <th>Kode</th>
                                 <th>Kategori</th>
+                                <th>Jenjang</th>
                                 <th class="w-px"><span class="sr-only">Keterangan</span></th>
                             </tr>
                         </thead>
@@ -134,6 +135,7 @@ function simpan() {
                                 <td class="max-sm:order-first max-sm:font-semibold">{{ satu.nama || '-' }}</td>
                                 <td data-label="Kode">{{ satu.kode || '-' }}</td>
                                 <td data-label="Kategori">{{ satu.jurusan ? 'Jurusan ' + satu.jurusan : 'Umum' }}</td>
+                                <td data-label="Jenjang">{{ satu.jenjang_terbaca }}</td>
                                 <td class="whitespace-nowrap text-right">
                                     <Lencana v-if="satu.salah" warna="merah">Perbaiki</Lencana>
                                     <span v-else-if="satu.terdaftar" class="text-sm">Kode sudah dipakai {{ satu.terdaftar }}, dilewati</span>

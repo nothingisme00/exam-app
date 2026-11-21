@@ -12,7 +12,28 @@ class Mapel extends Model
 
     // Mapel umum kalau jurusan dan agama sama sama kosong. Paling banyak satu
     // yang terisi, dan siswa yang ikut dicocokkan lewat SasaranMapel.
-    protected $fillable = ['sekolah_id', 'kode', 'nama', 'jurusan', 'agama'];
+    // tingkat kosong berarti semua jenjang, lihat SetoranSoal::belumAdaPaket.
+    protected $fillable = ['sekolah_id', 'kode', 'nama', 'jurusan', 'agama', 'tingkat'];
+
+    protected function casts(): array
+    {
+        return ['tingkat' => 'array'];
+    }
+
+    public function diujikanDi(int $tingkat): bool
+    {
+        return $this->tingkat === null || in_array($tingkat, $this->tingkat, true);
+    }
+
+    // "Kelas X, XI", untuk daftar mapel dan layar impor.
+    public static function tulisTingkat(?array $tingkat): ?string
+    {
+        if (! $tingkat) {
+            return null;
+        }
+
+        return 'Kelas '.implode(', ', array_map(fn (int $satu) => substr(PaketUjian::namaTingkat($satu), 6), $tingkat));
+    }
 
     public function sekolah(): BelongsTo
     {

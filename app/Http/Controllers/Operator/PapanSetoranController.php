@@ -30,7 +30,9 @@ class PapanSetoranController extends Controller
     public function index(Request $request): Response
     {
         $tahun = TahunAjaran::aktif($request->user()->sekolah_id);
-        $tagihan = $tahun ? SetoranSoal::tagihan($tahun) : [];
+        // Mapel yang belum ada paketnya ikut jadi baris Belum ada paket,
+        // supaya persen setoran ikut menghitung guru yang belum membuat paket.
+        $tagihan = $tahun ? [...SetoranSoal::tagihan($tahun), ...SetoranSoal::belumAdaPaket($tahun)] : [];
 
         // Semua ketentuan, bukan yang pertama saja. Tabelnya menyimpan satu
         // baris per jenis ujian, dan sekolah yang mengisi UTS dan UAS dulu

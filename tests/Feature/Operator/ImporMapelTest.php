@@ -48,8 +48,8 @@ class ImporMapelTest extends TestCase
         $buku = IOFactory::load($jalur);
         $kertas = $buku->getSheet(0);
 
-        $this->assertSame(['NAMA', 'KODE', 'JURUSAN'], $kertas->rangeToArray('A1:C1')[0]);
-        $this->assertNull($kertas->getCell('D1')->getValue());
+        $this->assertSame(['NAMA', 'KODE', 'JURUSAN', 'JENJANG'], $kertas->rangeToArray('A1:D1')[0]);
+        $this->assertNull($kertas->getCell('E1')->getValue());
         $this->assertNull($kertas->getCell('A2')->getValue());
 
         $this->assertSame(['DKV', 'TKJ'], array_column($buku->getSheetByName('Daftar jurusan')->toArray(), 0));
@@ -82,6 +82,31 @@ class ImporMapelTest extends TestCase
 
         $this->assertNull(Mapel::where('kode', 'MTK')->sole()->jurusan);
         $this->assertSame('DKV', Mapel::where('kode', 'DG')->sole()->jurusan);
+    }
+
+    // Kolom JENJANG sejak 22 November 2026, kosong berarti semua jenjang.
+    public function test_jenjang_terbaca_dan_yang_salah_ditunjuk_barisnya(): void
+    {
+        $this->baca([
+            ['Sejarah', 'SEJ', '', 'X'],
+            ['Fisika', 'FIS', '', 'Kelas XI, 12'],
+            ['Kimia', 'KIM', '', 'Q'],
+        ])->assertInertia(fn (AssertableInertia $halaman) => $halaman
+            ->where('hasil.mapel.0.tingkat', [10])
+            ->where('hasil.mapel.0.jenjang_terbaca', 'Kelas X')
+            ->where('hasil.mapel.1.tingkat', [11, 12])
+            ->where('hasil.kesalahan', [
+                ['baris' => 4, 'pesan' => 'jenjang Q tidak dikenal, tulis seperti X atau X, XI', 'berkas' => null],
+            ])
+        );
+
+        $this->bacaLaluSimpan([
+            ['Sejarah', 'SEJ', '', 'X dan XI'],
+            ['Matematika', 'MTK', ''],
+        ])->assertSessionHas('berhasil');
+
+        $this->assertSame([10, 11], Mapel::where('kode', 'SEJ')->sole()->tingkat);
+        $this->assertNull(Mapel::where('kode', 'MTK')->sole()->tingkat);
     }
 
     // Kode yang sudah ada dilewati, bukan ditolak, supaya berkas yang sama
@@ -154,7 +179,7 @@ class ImporMapelTest extends TestCase
 
         return $this->actingAs($this->operator)->post('/operator/mapel/impor/simpan', [
             'mapel' => array_map(fn ($satu) => [
-                'baris' => $satu['baris'], 'nama' => $satu['nama'], 'kode' => $satu['kode'], 'jurusan' => $satu['jurusan'] ?? '',
+                'baris' => $satu['baris'], 'nama' => $satu['nama'], 'kode' => $satu['kode'], 'jurusan' => $satu['jurusan'] ?? '', 'jenjang' => $satu['jenjang'],
             ], $mapel),
         ]);
     }
