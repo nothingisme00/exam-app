@@ -6646,6 +6646,8 @@ Hal yang gampang rusak:
    ditambah satu lembar jawaban (`SOAL_PER_LEMBAR`). Soal terkumpul tidak
    melebihi target, dan paket tanpa soal atau tanpa target tidak dihitung.
    Menerima baris bertarget `minimal` (Setoran soal) dan `target` (beranda).
+   **Sejak 21 November 2026 `hitungKertas` menggantikannya,** lihat bagian
+   perkiraan kertas lebih akurat di akhir berkas.
 2. **Siswa sasaran per paket lewat `SasaranMapel::jumlahSiswaPaket`,** satu
    query untuk semua paket, dipakai `SetoranSoal::tagihan` dan
    `BerandaOperator::paket` sebagai kunci `siswa`. Paketnya wajib memuat
@@ -7828,3 +7830,39 @@ soal 1, ketuk lagi lalu Simpan tersimpan di database dan soal 2 terbuka, ubah
 soal 2 lalu Batal memunculkan kartu Buang, tanpa galat konsol. Teks soalnya
 sudah dikembalikan. Layar HP belum dilihat untuk bagian ini, karena tulisan
 di samping tombol memakai tempat yang sama dengan `kurang`.
+
+## Perubahan 21 November 2026: perkiraan kertas lebih akurat
+
+Pemilik produk mengirim tangkapan kartu "16.784 lembar kertas tidak perlu
+dicetak" di Ringkasan beranda operator dan minta perkiraannya lebih akurat,
+dengan rincian lembar soal, lembar jawaban, persen penghematan, dan info lain.
+Dipilih dari pertanyaan: lembar soal dari **soal yang dikerjakan siswa** (soal
+terkumpul seperti dulu tidak dipilih), persen berarti **yang sudah benar
+terhemat** (rupiah tidak dipilih), dan info tambahan **rim, per jenis ujian,
+lembar jawaban esai, dan jumlah siswa**. Tidak ada migrasi.
+
+Satu rumus `hitungKertas` di `resources/js/setoran.js`, diuji
+`tests/js/setoran.test.js`. Per paket bertarget, tiap siswa sasaran mendapat
+`ceil(min(dikerjakan ?? target, target) / 10)` lembar soal dan
+`1 + ceil(esai / 5)` lembar jawaban. Terhemat memakai hitungan yang sama
+dikali siswa yang sudah mengumpulkan. Hal yang gampang rusak:
+
+1. **Dasarnya target, bukan setoran.** Soal pengacak tidak dicetak, jadi yang
+   dihitung soal dikerjakan. Paket yang belum disetor sudah ikut terhitung.
+   Hanya bagian esai yang naik seiring guru menyetor, karena `esai` dibaca dari
+   soal yang sudah ada.
+2. **Terhemat dibatasi siswa sasaran per paket,** supaya peserta dari kelas lain
+   yang ditempatkan operator tidak membuat persennya lewat 100. Persennya lewat
+   `persenBulat` di `beranda.js`, dibulatkan ke bawah.
+3. **Data per paket dari server:** `dikerjakan`, `esai` (`withCount` soal
+   esai), dan `selesai` (`withCount` peserta `dikumpulkan`) di
+   `BerandaOperator::paket`. `SetoranSoal::tagihan` hanya membawa `dikerjakan`
+   dan `esai`, karena Setoran soal cukup menulis totalnya.
+4. **`ringkasan.siswa` adalah siswa berbeda** di kelas tujuan paket bertarget,
+   satu query `count(distinct)` di `BerandaOperator::siswaBertarget`. Kelas yang
+   hanya dituju paket agama atau jurusan terhitung seluruh anggotanya, jadi
+   angkanya bisa sedikit lebih besar. Diterima.
+5. **Kartu kertas `RingkasanBeranda.vue`** dari atas: total, dua kotak Lembar
+   soal dan Lembar jawaban, "Setara 33,6 rim · 312 siswa", per jenis ujian kalau
+   lebih dari satu, batang persen terhemat, lalu satu baris dasar hitungan.
+   Kolomnya di layar 1280 ke atas selebar kolom batang (`1fr`), dulu `0.75fr`.

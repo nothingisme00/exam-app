@@ -212,6 +212,24 @@ class BerandaOperatorTest extends TestCase
         );
     }
 
+    // Perkiraan kertas lebih akurat sejak 21 November 2026: soal dikerjakan,
+    // jumlah esai, siswa yang sudah mengumpulkan, dan siswa berbeda.
+    public function test_beranda_membawa_dasar_perkiraan_kertas(): void
+    {
+        $paket = $this->paket('UTS Matematika', ['jumlah_soal_ditulis' => 3, 'jumlah_soal_dikerjakan' => 2], 2);
+        $paket->kelas()->attach($this->kelas->id);
+        $paket->soal()->first()->update(['jenis' => 'esai']);
+        $this->paket('UAS Matematika', ['jumlah_soal_ditulis' => 3], 0)->kelas()->attach($this->kelas->id);
+
+        $beranda = $this->beranda();
+        $uts = collect($beranda['paket'])->firstWhere('id', $paket->id);
+
+        $this->assertSame(2, $uts['dikerjakan']);
+        $this->assertSame(1, $uts['esai']);
+        $this->assertSame(0, $uts['selesai']);
+        $this->assertSame(1, $beranda['ringkasan']['siswa'], 'Satu siswa di dua paket dihitung sekali.');
+    }
+
     // Paket terbaru dibuat paling atas, permintaan pemilik produk 21 November
     // 2026. Paket kurang soal yang lewat tenggat tetap tertangkap di Perlu
     // tindakan, jadi di tabel ini ia tidak perlu naik.

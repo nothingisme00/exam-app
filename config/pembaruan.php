@@ -43,7 +43,17 @@ return [
                 ],
             ],
         ],
-        'operator' => [],
+        'operator' => [
+            [
+                'ikon' => 'cetak',
+                'judul' => 'Hitungan kertas lebih rinci',
+                'isi' => [
+                    'Lembar soal dan lembar jawaban dipisah',
+                    'Persen kertas yang sudah terhemat',
+                    'Setara rim dan jumlah siswa di beranda',
+                ],
+            ],
+        ],
     ],
     [
         'id' => '2026-11-21-8',

@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import Ikon from './Ikon.vue'
 import { busur, perJenis, perJenjang, persenBulat, perStatus, potonganDonat, saringPaket } from '../beranda.js'
 import { sebutUjian } from '../sebutan.js'
-import { lembarKertas } from '../setoran.js'
+import { ESAI_PER_LEMBAR, hitungKertas, LEMBAR_PER_RIM, SOAL_PER_LEMBAR } from '../setoran.js'
 
 // Sorotan utama beranda operator, permintaan pemilik produk 19 November 2026.
 // Tiap potongan, baris legenda, dan batang bisa diklik untuk menyaring tabel
@@ -26,7 +26,13 @@ const TEBAL_SOROT = 22
 const status = computed(() => perStatus(props.paket))
 const jenjang = computed(() => perJenjang(props.paket))
 const jenis = computed(() => perJenis(props.paket, sebutUjian))
-const lembar = computed(() => lembarKertas(props.paket))
+// Kartu kertas, lebih rinci sejak 21 November 2026 atas permintaan pemilik
+// produk. Rumusnya hitungKertas di setoran.js.
+const kertas = computed(() => hitungKertas(props.paket))
+const angka = (nilai) => nilai.toLocaleString('id-ID')
+const rim = computed(() => (kertas.value.total / LEMBAR_PER_RIM).toLocaleString('id-ID', { maximumFractionDigits: 1 }))
+const persenHemat = computed(() => persenBulat(kertas.value.terhemat, kertas.value.total))
+const kertasPerJenis = computed(() => Object.entries(kertas.value.perJenis).map(([kunci, total]) => sebutUjian(kunci) + ' ' + angka(total)))
 const persen = computed(() => persenBulat(props.ringkasan.terkumpul, props.ringkasan.target))
 
 // Batang hanya kalau lebih dari satu, kalau tidak angkanya sama dengan angka utama.
@@ -136,13 +142,14 @@ function lebarBatang(satu) {
 
 const susunan = computed(() => {
     const batang = kelompokBatang.value.length > 0
-    const kertas = lembar.value > 0
+    const adaKertas = kertas.value.total > 0
 
-    if (batang && kertas) {
-        return 'md:grid-cols-2 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,0.75fr)]'
+    // Kolom kertas selebar kolom batang sejak berisi rincian.
+    if (batang && adaKertas) {
+        return 'md:grid-cols-2 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)]'
     }
 
-    return batang || kertas ? 'lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]' : ''
+    return batang || adaKertas ? 'lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]' : ''
 })
 </script>
 
@@ -266,9 +273,9 @@ const susunan = computed(() => {
                 </div>
             </div>
 
-            <!-- Perkiraan kertas kalau dicetak, rumusnya lembarKertas di setoran.js. -->
+            <!-- Perkiraan kertas kalau dicetak, rumusnya hitungKertas di setoran.js. -->
             <div
-                v-if="lembar > 0"
+                v-if="kertas.total > 0"
                 class="flex flex-col justify-center rounded-xl bg-merek-50 p-5 transition duration-[600ms] ease-laci motion-reduce:transition-none"
                 :class="[kelompokBatang.length ? 'md:col-span-2 xl:col-span-1' : '', muncul ? 'opacity-100' : 'opacity-0']"
             >
@@ -276,10 +283,45 @@ const susunan = computed(() => {
                     <Ikon nama="cetak" kelas="h-5 w-5" />
                 </span>
                 <p class="mt-3 text-3xl leading-none font-semibold tracking-tight text-merek-800 tabular-nums">
-                    {{ lembar.toLocaleString('id-ID') }}
+                    {{ angka(kertas.total) }}
                 </p>
                 <p class="mt-1.5 text-base font-semibold text-slate-900">lembar kertas tidak perlu dicetak</p>
-                <p class="mt-1 text-sm text-slate-600">10 soal per lembar ditambah lembar jawaban tiap siswa</p>
+
+                <!-- Kalau labelnya terlipat dua baris, angkanya didorong ke
+                     bawah supaya tetap sejajar. -->
+                <dl class="mt-3 grid grid-cols-2 gap-2">
+                    <div class="flex flex-col justify-between rounded-lg bg-white px-3 py-2">
+                        <dt class="text-sm text-slate-600">Lembar soal</dt>
+                        <dd class="text-base font-semibold tabular-nums">{{ angka(kertas.soal) }}</dd>
+                    </div>
+                    <div class="flex flex-col justify-between rounded-lg bg-white px-3 py-2">
+                        <dt class="text-sm text-slate-600">Lembar jawaban</dt>
+                        <dd class="text-base font-semibold tabular-nums">{{ angka(kertas.jawaban) }}</dd>
+                    </div>
+                </dl>
+
+                <p class="mt-3 flex flex-wrap gap-x-1 text-sm text-slate-700 tabular-nums">
+                    <span class="whitespace-nowrap">Setara {{ rim }} rim</span>
+                    <span v-if="ringkasan.siswa" class="whitespace-nowrap">· {{ angka(ringkasan.siswa) }} siswa</span>
+                </p>
+                <p v-if="kertasPerJenis.length > 1" class="mt-0.5 flex flex-wrap gap-x-1 text-sm text-slate-700 tabular-nums">
+                    <span v-for="(satu, urut) in kertasPerJenis" :key="satu" class="whitespace-nowrap">{{ urut ? '· ' : '' }}{{ satu }}</span>
+                </p>
+
+                <!-- Yang sudah benar terhemat, dari siswa yang sudah mengumpulkan. -->
+                <div class="mt-3">
+                    <div class="flex items-baseline justify-between gap-2 text-sm">
+                        <span class="font-semibold text-slate-900 tabular-nums">{{ persenHemat }}% sudah terhemat</span>
+                        <span class="text-slate-600 tabular-nums">{{ angka(kertas.terhemat) }} lembar</span>
+                    </div>
+                    <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-white" role="presentation">
+                        <div class="h-full rounded-full bg-merek-700 transition-[width] duration-500" :style="{ width: persenHemat + '%' }" />
+                    </div>
+                </div>
+
+                <p class="mt-3 text-sm text-slate-600">
+                    {{ SOAL_PER_LEMBAR }} soal per lembar, 1 lembar jawaban, tambah 1 tiap {{ ESAI_PER_LEMBAR }} esai
+                </p>
             </div>
         </div>
 

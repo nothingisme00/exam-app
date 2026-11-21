@@ -32,20 +32,45 @@ export function saring(tagihan, { status = 'semua', jenis = 'semua', jenjang = '
     })
 }
 
-// Perkiraan kertas kalau ujiannya dicetak, permintaan pemilik produk 19
-// November 2026: tiap siswa sasaran mendapat lembar soal 10 soal per lembar
-// ditambah satu lembar jawaban. Dihitung dari soal yang sudah terkumpul, jadi
-// angkanya naik seiring guru menyetor. Dipakai Setoran soal (baris bertarget
-// `minimal`) dan beranda operator (baris bertarget `target`).
+// Perkiraan kertas kalau ujiannya dicetak. Sejak 21 November 2026 lebih akurat
+// atas permintaan pemilik produk: lembar soal dari soal yang dikerjakan siswa,
+// bukan soal terkumpul, karena soal pengacak hanya ada di aplikasi. Kosong
+// berarti semua soal target. Jadi angkanya utuh sejak operator mengisi target.
+// Tiap siswa mendapat satu lembar jawaban, ditambah satu lembar tiap 5 esai.
+// Esai dibaca dari soal yang sudah ada, jadi bagian itu naik seiring guru
+// menyetor. Terhemat dihitung dari siswa yang sudah mengumpulkan.
+//
+// Dipakai Setoran soal (baris bertarget `minimal`, hanya totalnya) dan beranda
+// operator (baris bertarget `target`). Paket tanpa target dilewati.
 export const SOAL_PER_LEMBAR = 10
+export const ESAI_PER_LEMBAR = 5
+export const LEMBAR_PER_RIM = 500
 
-export function lembarKertas(daftar) {
-    return daftar.reduce((total, satu) => {
+export function hitungKertas(daftar) {
+    const hasil = { soal: 0, jawaban: 0, total: 0, terhemat: 0, perJenis: {} }
+
+    for (const satu of daftar) {
         const target = satu.minimal ?? satu.target
-        const terkumpul = target ? Math.min(satu.jumlah_soal, target) : 0
 
-        return terkumpul > 0 ? total + (satu.siswa ?? 0) * (Math.ceil(terkumpul / SOAL_PER_LEMBAR) + 1) : total
-    }, 0)
+        if (! target) {
+            continue
+        }
+
+        const soal = Math.ceil(Math.min(satu.dikerjakan ?? target, target) / SOAL_PER_LEMBAR)
+        const jawaban = 1 + Math.ceil((satu.esai ?? 0) / ESAI_PER_LEMBAR)
+        const siswa = satu.siswa ?? 0
+
+        hasil.soal += soal * siswa
+        hasil.jawaban += jawaban * siswa
+        // Dibatasi siswa sasaran, supaya peserta dari kelas lain yang
+        // ditempatkan operator tidak membuat persennya lewat 100.
+        hasil.terhemat += (soal + jawaban) * Math.min(satu.selesai ?? 0, siswa)
+        hasil.perJenis[satu.jenis_ujian] = (hasil.perJenis[satu.jenis_ujian] ?? 0) + (soal + jawaban) * siswa
+    }
+
+    hasil.total = hasil.soal + hasil.jawaban
+
+    return hasil
 }
 
 // Angka di atas tabel, dihitung dari baris yang sudah disaring jenis ujiannya.

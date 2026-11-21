@@ -20,7 +20,7 @@ class SetoranSoal
         $semua = PaketUjian::where('tahun_ajaran_id', $tahun->id)
             ->whereNotNull('jumlah_soal_ditulis')
             ->with(['pembuat:id,nama', 'mapel:id,nama,jurusan,agama', 'kelas:kelas.id'])
-            ->withCount('soal')
+            ->withCount(['soal', 'soal as esai_count' => fn ($soal) => $soal->where('jenis', 'esai')])
             // Paket terbaru dibuat paling atas, permintaan pemilik produk 21
             // November 2026. Menambah soal tidak menaikkan paketnya.
             ->orderByDesc('id')
@@ -44,8 +44,10 @@ class SetoranSoal
                 'minimal' => $paket->jumlah_soal_ditulis,
                 'kurang' => max(0, $paket->jumlah_soal_ditulis - $paket->soal_count),
                 'status' => self::status($paket->soal_count, $paket->jumlah_soal_ditulis),
-                // Untuk perkiraan kertas yang dihemat, lihat lembarKertas di setoran.js.
+                // Untuk perkiraan kertas yang dihemat, lihat hitungKertas di setoran.js.
                 'siswa' => $siswa[$paket->id],
+                'dikerjakan' => $paket->jumlah_soal_dikerjakan,
+                'esai' => $paket->esai_count,
                 'terlambat' => self::terlambat($paket, $tenggat),
             ])
             ->all();

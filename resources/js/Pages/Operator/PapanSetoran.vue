@@ -5,7 +5,7 @@ import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Isian from '../../Komponen/Isian.vue'
 import Utama from '../../Layouts/Utama.vue'
-import { lembarKertas, namaJenjang, ringkas, saring, tulisDurasi, urutkan } from '../../setoran.js'
+import { hitungKertas, namaJenjang, ringkas, saring, tulisDurasi, urutkan } from '../../setoran.js'
 import { sebutUjian } from '../../sebutan.js'
 import { tanya } from '../../tanya.js'
 
@@ -93,7 +93,7 @@ const KOLOM = [
 const jenisAda = computed(() => props.jenisUjian.filter((satu) => props.tagihan.some((baris) => baris.jenis_ujian === satu)))
 const sejenis = computed(() => saring(props.tagihan, { jenis: jenis.value }))
 const angka = computed(() => ringkas(sejenis.value))
-const lembar = computed(() => lembarKertas(sejenis.value))
+const lembar = computed(() => hitungKertas(sejenis.value).total)
 const persenSoal = computed(() => (angka.value.target > 0 ? Math.round((angka.value.terkumpul / angka.value.target) * 100) : 0))
 
 // Jenjang menyaring tabel saja, seperti kotak cari, jadi angka di pilihan
@@ -403,7 +403,7 @@ async function hapus() {
                                 <span class="w-12 shrink-0 text-right text-base tabular-nums text-slate-600">{{ persenSoal }}%</span>
                             </div>
                         </div>
-                        <!-- Perkiraan kertas kalau dicetak, lihat lembarKertas. -->
+                        <!-- Perkiraan kertas kalau dicetak, lihat hitungKertas. -->
                         <p v-if="lembar > 0" class="mt-2 text-sm text-slate-500">
                             Setara {{ lembar.toLocaleString('id-ID') }} lembar kertas kalau dicetak
                         </p>

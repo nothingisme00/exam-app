@@ -11,6 +11,7 @@ use App\Models\PeriodeSetoran;
 use App\Models\SesiUjian;
 use App\Models\TahunAjaran;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 // Beranda operator berupa papan paket, keputusan pemilik produk 27 September
 // 2026. Isinya hanya urusan soal: apa yang menunggu tindakan, lalu semua
@@ -54,6 +55,7 @@ class BerandaOperator
                 'terkumpul' => $bertarget->sum(fn (array $satu) => min($satu['jumlah_soal'], $satu['target'])),
                 'target' => $bertarget->sum('target'),
                 'jumlah_paket' => $paket->count(),
+                'siswa' => $tahun ? self::siswaBertarget($tahun) : 0,
             ],
             'perluTindakan' => self::perluTindakan($paket, $sisaHari),
             'paket' => $paket->all(),
@@ -163,12 +165,34 @@ class BerandaOperator
         return $kurang;
     }
 
+    // Siswa berbeda di kelas tujuan paket bertarget, untuk dasar hitungan di
+    // kartu kertas. Kelas yang hanya dituju paket agama atau jurusan terhitung
+    // seluruh anggotanya, jadi angkanya bisa sedikit lebih besar. Ulangan
+    // harian tidak pernah bertarget, jadi tidak ikut.
+    private static function siswaBertarget(TahunAjaran $tahun): int
+    {
+        return DB::table('paket_kelas as pk')
+            ->join('paket_ujian as p', 'p.id', '=', 'pk.paket_id')
+            ->join('anggota_kelas as ak', 'ak.kelas_id', '=', 'pk.kelas_id')
+            ->where('p.tahun_ajaran_id', $tahun->id)
+            ->whereNotNull('p.jumlah_soal_ditulis')
+            ->distinct()
+            ->count('ak.siswa_id');
+    }
+
     private static function paket(TahunAjaran $tahun): Collection
     {
         $semua = PaketUjian::where('tahun_ajaran_id', $tahun->id)
             ->bukanUlangan()
             ->with(['mapel:id,nama,jurusan,agama', 'pembuat:id,nama', 'kelas:kelas.id'])
-            ->withCount(['soal', 'peserta'])
+            // Esai dan siswa yang sudah mengumpulkan untuk perkiraan kertas,
+            // lihat hitungKertas di resources/js/setoran.js.
+            ->withCount([
+                'soal',
+                'peserta',
+                'soal as esai_count' => fn ($soal) => $soal->where('jenis', 'esai'),
+                'peserta as selesai_count' => fn ($peserta) => $peserta->where('status', 'dikumpulkan'),
+            ])
             // Paket terbaru dibuat paling atas, permintaan pemilik produk 21
             // November 2026. Paket yang genting sudah naik di Perlu tindakan.
             ->orderByDesc('id')
@@ -189,6 +213,9 @@ class BerandaOperator
                 'status' => $paket->status,
                 'jumlah_soal' => $paket->soal_count,
                 'target' => $paket->jumlah_soal_ditulis,
+                'dikerjakan' => $paket->jumlah_soal_dikerjakan,
+                'esai' => $paket->esai_count,
+                'selesai' => $paket->selesai_count,
                 'jumlah_peserta' => $paket->peserta_count,
                 'dikembalikan' => $paket->status === 'draf' && $paket->catatan_panitia !== null,
                 'terlambat' => SetoranSoal::terlambat($paket, $tenggat),

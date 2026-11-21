@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { durasiUntuk, lembarKertas, ringkas, saring, tulisDurasi, urutkan } from '../../resources/js/setoran.js'
+import { durasiUntuk, hitungKertas, ringkas, saring, tulisDurasi, urutkan } from '../../resources/js/setoran.js'
 
 // Papan setoran soal. Operator memakainya untuk mencari guru yang harus
 // ditagih, jadi yang dijaga di sini adalah urutan dan penyaringnya.
@@ -83,26 +83,37 @@ describe('meringkas papan setoran', () => {
     })
 })
 
-// Perkiraan kertas yang dihemat, 19 November 2026: 10 soal per lembar
-// ditambah satu lembar jawaban tiap siswa.
+// Perkiraan kertas yang dihemat, lebih akurat sejak 21 November 2026: soal
+// yang dikerjakan siswa 10 per lembar, satu lembar jawaban, tambah satu tiap
+// 5 esai.
 describe('kertas kalau dicetak', () => {
-    it('40 soal untuk 100 siswa jadi 500 lembar', () => {
-        expect(lembarKertas([{ jumlah_soal: 40, minimal: 40, siswa: 100 }])).toBe(500)
+    it('40 soal untuk 100 siswa jadi 400 lembar soal dan 100 lembar jawaban', () => {
+        expect(hitungKertas([{ jumlah_soal: 40, minimal: 40, siswa: 100 }])).toMatchObject({ soal: 400, jawaban: 100, total: 500 })
     })
 
-    it('11 soal butuh dua lembar soal ditambah lembar jawaban', () => {
-        expect(lembarKertas([{ jumlah_soal: 11, target: 30, siswa: 2 }])).toBe(6)
+    it('soal pengacak tidak dicetak', () => {
+        expect(hitungKertas([{ jumlah_soal: 30, target: 30, dikerjakan: 25, siswa: 2 }]).soal).toBe(6)
     })
 
-    it('paket kosong tidak menghabiskan lembar jawaban', () => {
-        expect(lembarKertas([{ jumlah_soal: 0, minimal: 30, siswa: 100 }])).toBe(0)
+    it('dasarnya target, jadi paket yang belum disetor sudah terhitung', () => {
+        expect(hitungKertas([{ jumlah_soal: 0, minimal: 30, siswa: 10 }]).total).toBe(40)
     })
 
-    it('soal di atas target dan paket tanpa target tidak dihitung', () => {
-        expect(lembarKertas([
-            { jumlah_soal: 25, minimal: 20, siswa: 10 },
-            { jumlah_soal: 30, target: null, siswa: 10 },
-        ])).toBe(30)
+    it('esai menambah lembar jawaban tiap 5 soal', () => {
+        expect(hitungKertas([{ target: 20, esai: 6, siswa: 10 }]).jawaban).toBe(30)
+    })
+
+    it('terhemat dari siswa yang sudah mengumpulkan, paling banyak siswa sasaran', () => {
+        expect(hitungKertas([{ target: 20, siswa: 10, selesai: 4 }]).terhemat).toBe(12)
+        expect(hitungKertas([{ target: 20, siswa: 10, selesai: 15 }]).terhemat).toBe(30)
+    })
+
+    it('dipisah per jenis ujian dan paket tanpa target dilewati', () => {
+        expect(hitungKertas([
+            { jenis_ujian: 'UTS', target: 20, siswa: 10 },
+            { jenis_ujian: 'UAS', target: 40, siswa: 10 },
+            { jenis_ujian: 'UAS', target: null, siswa: 10 },
+        ]).perJenis).toEqual({ UTS: 30, UAS: 50 })
     })
 })
 
