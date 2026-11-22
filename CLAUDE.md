@@ -8234,3 +8234,61 @@ lalu kedua tab saling rebut akun lewat masuk lagi otomatis. Halaman link
 simulasi yang dibuka tanpa akun juga berlogo sekolah asli.
 
 Tesnya di `LinkPengawasTest`, `JagaTest`, dan `MasukTest`.
+
+## Perubahan 22 November 2026: kartu Mulai mengerjakan di semua HP dan keluar akun
+
+Dua permintaan pemilik produk. Siti masuk memakai kartu Budi, mengetik token,
+lalu tidak bisa ganti akun karena layar Mulai mengerjakan tanpa tombol Keluar.
+Dan layar penuh harus berlaku sama di Android dan iPhone tanpa membuat siswa
+repot. PRD 11.2 sudah diperbarui. Server tidak berubah, tidak ada migrasi.
+
+Safari iPhone tidak punya layar penuh untuk halaman web sampai iOS 26 (WebKit
+bug 206854 masih terbuka), jadi dipaksa tidak mungkin. Ikon di layar utama dan
+Safe Exam Browser ditawarkan dan tidak dipilih karena menambah langkah siswa.
+Yang dipilih layar penuh semu.
+
+Isinya di `Pages/Siswa/Ujian.vue`:
+
+1. **Kartu Mulai mengerjakan tampil di semua HP** sampai tombolnya ditekan,
+   lewat `dimulai` dan `tampilKartuMulai`. Dulu hanya kalau layar penuh
+   didukung, jadi iPhone langsung ke soal. Di Android tombolnya tetap meminta
+   layar penuh. Kartu menyebut nama dan kelas akun.
+2. **Layar penuh semu di HP tanpa layar penuh:** halaman diberi kelas
+   `layar-semu` (`app.css`, sedikit lebih tinggi dari layar) lalu digulir satu
+   piksel, karena Safari baru melipat bilah alamat saat halaman itu sendiri
+   tergulir. `keSoal` ikut menggulir ke piksel 1, bukan 0.
+3. **Tombol Bukan akun saya, keluar** selama belum ada satu pun jawaban
+   (`bolehKeluarAkun`), di semua HP. Memanggil `mesin.matikan()` lalu
+   `router.post('/keluar')`. Waktu akun itu tetap berjalan sejak token, dan
+   pemiliknya masuk lewat Izinkan masuk ulang. Mengulang dengan waktu penuh
+   ditolak karena soal sudah terunduh ke HP yang mengetik token.
+
+Hal yang gampang rusak:
+
+1. **`layar-semu` dan `min-h-screen` tidak boleh terpasang bersamaan.**
+   `min-h-screen` di lapisan utilitas mengalahkan kelas komponen, dan
+   halamannya jadi setinggi layar sehingga tidak bisa digulir. Ini ketahuan
+   lewat browse.
+2. **`catatKeluar` berhenti selama `keluarAkun`,** sama dengan `perluMasuk`.
+   Tanpa itu keluar akun yang berubah jadi muat penuh, misalnya versi aset
+   berganti, mengunci ujian akun itu dan membunyikan alarm pengawas.
+3. **Patokan tombol keluar adalah jawaban, bukan `pernahPenuh`,** karena
+   `pernahPenuh` kosong lagi saat halaman dimuat ulang dan iPhone tidak
+   pernah penuh.
+4. **Soal wajib digulir halaman, bukan kotak di dalamnya,** supaya menggulir
+   soal ikut menjaga bilah alamat terlipat.
+5. **Isi perangkat tidak dibuang saat keluar akun.** Siswa berikutnya yang
+   masuk membuat beranda membuangnya, dan pemilik yang salah tekan cukup
+   Lanjutkan ujian di HP yang sama.
+6. `minimal-ui` di meta viewport sengaja tidak dipakai. Apple membuangnya
+   sejak iOS 8, dan Chrome menulis peringatan di konsol tiap halaman.
+
+Diperiksa lewat browse di 360 piksel: Android (keluar akun, ujian tetap
+`mengerjakan` tanpa terkunci, Lanjutkan ujian, siswa berikutnya bersih) dan
+iPhone tiruan dengan `requestFullscreen` dibuang lalu halaman ujian dibuka
+lewat kunjungan Inertia (kartu muncul, halaman tergulir satu piksel, tombol
+keluar hilang sesudah menjawab, pindah tab mengunci). **Belum dicoba di iPhone
+sungguhan:** terlipatnya bilah alamat dan pindah tab yang mengunci wajib
+dicoba sebelum ujian. Tesnya
+`test_keluar_akun_sesudah_token_tidak_mengunci_dan_waktu_tetap_berjalan` di
+`KunciKeluarTest`.

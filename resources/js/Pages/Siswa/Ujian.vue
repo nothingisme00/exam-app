@@ -1,5 +1,6 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { router } from '@inertiajs/vue3'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import TeksRumus from '../../Komponen/TeksRumus.vue'
 import * as layarPenuh from '../../ujian/layarPenuh.js'
@@ -135,7 +136,9 @@ function keSoal(tujuan) {
     nomor.value = tujuan
     papan.value = false
     history.pushState({ nomor: tujuan }, '')
-    window.scrollTo(0, 0)
+    // Satu piksel di HP tanpa layar penuh, karena Safari memunculkan lagi
+    // bilah alamatnya begitu halaman kembali ke paling atas.
+    window.scrollTo(0, layarPenuhAda ? 0 : 1)
 }
 
 // Tombol kembali browser memindahkan ke soal sebelumnya, bukan keluar ujian.
@@ -221,7 +224,7 @@ async function tahanLayar() {
 // meninggalkan halaman ini, dan hitungan yang terbawa akan mengunci siswa
 // begitu ia masuk lagi.
 function catatKeluar() {
-    if (isi.value.selesai || isi.value.perluMasuk || waktuHabis.value || performance.now() - keluarTerakhir < 2000) {
+    if (isi.value.selesai || isi.value.perluMasuk || keluarAkun.value || waktuHabis.value || performance.now() - keluarTerakhir < 2000) {
         return
     }
 
@@ -255,6 +258,41 @@ const sedangPenuh = ref(layarPenuh.sedangPenuh())
 const pernahPenuh = ref(false)
 const layarPenuhDitolak = ref(false)
 const perluLayarPenuh = computed(() => layarPenuhAda && ! sedangPenuh.value && ! layarPenuhDitolak.value)
+
+// Kartu Mulai mengerjakan tampil di semua HP sampai tombolnya ditekan,
+// keputusan pemilik produk 22 November 2026, supaya Android dan iPhone sama.
+// Dulu hanya di HP yang bisa layar penuh, jadi iPhone langsung ke soal.
+const dimulai = ref(false)
+const tampilKartuMulai = computed(() => ! dimulai.value || perluLayarPenuh.value)
+
+// Safari iPhone tidak punya layar penuh untuk halaman web, jadi bilah
+// alamatnya dilipat sebisanya dengan menggulir halaman sedikit. Ini hanya
+// tampilan. Penjaganya tetap kunci keluar halaman.
+function mulaiMengerjakan() {
+    dimulai.value = true
+
+    if (layarPenuhAda) {
+        mintaLayarPenuh()
+
+        return
+    }
+
+    nextTick(() => window.scrollTo(0, 1))
+}
+
+// Siswa yang masuk dengan akun temannya bisa keluar sebelum menjawab apapun,
+// permintaan pemilik produk 22 November 2026. Waktu akun itu tetap berjalan
+// sejak token diketik, dan pemiliknya masuk lewat Izinkan masuk ulang dari
+// pengawas. Isi perangkat tidak dibuang: siswa berikutnya yang masuk membuat
+// beranda membuangnya, dan pemilik yang salah tekan cukup Lanjutkan ujian.
+const bolehKeluarAkun = computed(() => jumlah.value > 0 && belumTerjawab.value === jumlah.value)
+const keluarAkun = ref(false)
+
+function keluarDariAkun() {
+    keluarAkun.value = true
+    mesin.matikan()
+    router.post('/keluar')
+}
 
 let lepasLayarPenuh = null
 
@@ -361,7 +399,9 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <div class="min-h-screen bg-white">
+    <!-- Salah satu saja. min-h-screen ada di lapisan utilitas dan mengalahkan
+         layar-semu kalau keduanya terpasang. -->
+    <div class="bg-white" :class="siap && ! layarPenuhAda ? 'layar-semu' : 'min-h-screen'">
         <div v-if="kosong" class="mx-auto max-w-lg px-4 py-16 text-center">
             <h1 class="text-2xl font-semibold">Belum ada ujian di perangkat ini</h1>
             <p class="mt-2 text-base text-slate-600">
@@ -484,8 +524,10 @@ onUnmounted(() => {
             </p>
         </div>
 
-        <!-- Soal dan tanda air tidak digambar selama kartu ini tampil. -->
-        <div v-else-if="siap && perluLayarPenuh" class="mx-auto max-w-lg px-4 py-16 text-center">
+        <!-- Soal dan tanda air tidak digambar selama kartu ini tampil. Nama
+             dan kelas tertulis supaya siswa yang memakai kartu temannya sadar
+             sebelum menjawab. -->
+        <div v-else-if="siap && tampilKartuMulai" class="mx-auto max-w-lg px-4 py-16 text-center">
             <p
                 class="inline-block rounded-md px-2 py-0.5 font-mono text-lg font-semibold tabular-nums"
                 :class="waktuMenipis ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-900'"
@@ -496,8 +538,23 @@ onUnmounted(() => {
                 {{ pernahPenuh ? 'Layar penuh terlepas' : 'Ujian dikerjakan di layar penuh' }}
             </h1>
             <p class="mt-2 text-base text-slate-600">Jawaban Anda tetap tersimpan.</p>
-            <button type="button" class="tombol tombol-utama mt-6 w-full" @click="mintaLayarPenuh">
+
+            <div class="mt-6 rounded-xl bg-merek-700 px-4 py-3 text-white">
+                <p class="text-lg font-semibold">{{ nama }}</p>
+                <p v-if="kelas" class="text-base text-merek-100">{{ kelas }}</p>
+            </div>
+
+            <button type="button" class="tombol tombol-utama mt-6 w-full" @click="mulaiMengerjakan">
                 {{ pernahPenuh ? 'Kembali ke layar penuh' : 'Mulai mengerjakan' }}
+            </button>
+            <button
+                v-if="bolehKeluarAkun"
+                type="button"
+                class="tombol tombol-sekunder mt-3 w-full"
+                :disabled="keluarAkun"
+                @click="keluarDariAkun"
+            >
+                Bukan akun saya, keluar
             </button>
         </div>
 

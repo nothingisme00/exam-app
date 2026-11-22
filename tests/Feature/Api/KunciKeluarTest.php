@@ -33,6 +33,25 @@ class KunciKeluarTest extends TestCase
         $this->assertTrue($this->peserta->fresh()->terkunci);
     }
 
+    // Siswa yang masuk dengan akun temannya keluar di layar Mulai mengerjakan,
+    // keputusan pemilik produk 22 November 2026. Keluar akun tidak terhitung
+    // keluar halaman, dan waktu akun itu tetap berjalan. Pemiliknya masuk lagi
+    // lewat Izinkan masuk ulang dari pengawas.
+    public function test_keluar_akun_sesudah_token_tidak_mengunci_dan_waktu_tetap_berjalan(): void
+    {
+        $sebelum = $this->peserta->fresh();
+
+        $this->actingAs($this->siswa)->post('/keluar')->assertRedirect();
+        $this->assertGuest();
+
+        $sesudah = $this->peserta->fresh();
+        $this->assertSame('mengerjakan', $sesudah->status);
+        $this->assertSame($sebelum->token_sesi, $sesudah->token_sesi);
+        $this->assertEquals($sebelum->waktu_selesai, $sesudah->waktu_selesai);
+        $this->assertSame(0, (int) $sesudah->jumlah_keluar);
+        $this->assertFalse($sesudah->terkunci);
+    }
+
     public function test_kiriman_tanpa_keluar_baru_tidak_mengunci(): void
     {
         $this->kirimKeluar(0)->assertOk()->assertJsonPath('terkunci', false);
