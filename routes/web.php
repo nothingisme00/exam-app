@@ -212,6 +212,7 @@ Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix(
     Route::put('akun/kata-sandi', [OperatorAkunController::class, 'kataSandi']);
     // Simulasi gladi bersih, dari bagian Simulasi di Pengaturan. Sekolah
     // latihannya selalu dibaca dari sekolah operator, tidak pernah dari kiriman.
+    Route::get('simulasi', [SimulasiController::class, 'index']);
     Route::post('simulasi', [SimulasiController::class, 'store']);
     Route::post('simulasi/ulangi', [SimulasiController::class, 'ulangi']);
     Route::delete('simulasi', [SimulasiController::class, 'destroy']);

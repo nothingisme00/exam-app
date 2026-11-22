@@ -148,6 +148,9 @@ const BENTUK = {
 
     ulang: ['M4 12a8 8 0 102.4-5.7L4 8.5', 'M4 4v4.5h4.5'],
 
+    // Menu Simulasi: tombol putar di dalam layar, gladi bersih ujian.
+    simulasi: ['M3.5 5h17v14h-17z', 'M10 9.2v5.6l4.6-2.8z'],
+
     // Bilah alat kotak soal di layar tulis soal.
     gambar: ['M3.5 5h17v14h-17z', 'M3.5 16l5-5 4 4 2.5-2.5 5 5', 'M15.5 9h.01'],
 

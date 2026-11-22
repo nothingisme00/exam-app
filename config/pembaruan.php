@@ -26,12 +26,12 @@ return [
         'guru' => [],
         'operator' => [
             [
-                'ikon' => 'sesi',
-                'judul' => 'Simulasi seperti hari ujian',
+                'ikon' => 'simulasi',
+                'judul' => 'Simulasi punya menu sendiri',
                 'isi' => [
+                    'Menu Simulasi di Data induk',
                     'Sesi 1 dan Sesi 2 sudah terjadwal',
-                    'Sakelar Dua ruang dan durasi bisa dipilih',
-                    'Akun operator latihan di Pengaturan',
+                    'Dua ruang, durasi, dan akun operator latihan',
                 ],
             ],
         ],

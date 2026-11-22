@@ -11,6 +11,8 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Inertia\Inertia;
+use Inertia\Response;
 
 // Bagian Simulasi di Pengaturan. Sekolah latihan selalu dibaca dari sekolah
 // operator yang masuk, tidak pernah dari kiriman, jadi tidak ada jalan ke
@@ -20,6 +22,18 @@ use Illuminate\Support\Carbon;
 // dalam latihan.
 class SimulasiController extends Controller
 {
+    // Menu sendiri di Data induk sejak 22 November 2026, dulu bagian
+    // Pengaturan.
+    public function index(Request $request): Response
+    {
+        $latihan = $this->induk($request)->latihan()->first();
+
+        return Inertia::render('Operator/Simulasi', [
+            'latihan' => $latihan ? SimulasiSekolah::ringkasan($latihan) : null,
+            'paling' => SimulasiSekolah::SISWA_PALING_BANYAK,
+        ]);
+    }
+
     public function store(Request $request): RedirectResponse
     {
         $induk = $this->induk($request);

@@ -1,7 +1,6 @@
 <script setup>
 import AturAkunSaya from '../../Komponen/AturAkunSaya.vue'
 import AturLangganan from '../../Komponen/AturLangganan.vue'
-import AturSimulasi from '../../Komponen/AturSimulasi.vue'
 import AturTahunAjaran from '../../Komponen/AturTahunAjaran.vue'
 import AturTampilanSekolah from '../../Komponen/AturTampilanSekolah.vue'
 import Utama from '../../Layouts/Utama.vue'
@@ -10,7 +9,7 @@ import Utama from '../../Layouts/Utama.vue'
 // permintaan pemilik produk 4 Oktober 2026. Isinya di komponen sendiri
 // supaya tiap bagian tetap bisa dibaca sendiri. Langganan menyusul 13 Oktober
 // 2026, lalu Akun saya 12 November 2026, keduanya di bawah karena paling
-// jarang dibuka.
+// jarang dibuka. Simulasi pindah ke menu sendiri 22 November 2026.
 defineProps({
     tahunAjaran: { type: Array, required: true },
     nilai: { type: Object, required: true },
@@ -25,8 +24,6 @@ defineProps({
     surelOperator: { type: String, default: '' },
     akun: { type: Object, required: true },
     adalahLatihan: { type: Boolean, default: false },
-    latihan: { type: Object, default: null },
-    siswaLatihanPalingBanyak: { type: Number, required: true },
 })
 </script>
 
@@ -46,12 +43,8 @@ defineProps({
                 :hari-ini="hariIni"
             />
 
-            <!-- Operator latihan simulasi tidak membuat simulasi dan tidak membayar. -->
-            <template v-if="! adalahLatihan">
-                <AturSimulasi id="simulasi" class="scroll-mt-24" :latihan="latihan" :paling="siswaLatihanPalingBanyak" />
-
-                <AturLangganan id="langganan" class="scroll-mt-24" :langganan="langganan" :surel="surelOperator ?? ''" />
-            </template>
+            <!-- Operator latihan simulasi tidak membayar. -->
+            <AturLangganan v-if="! adalahLatihan" id="langganan" class="scroll-mt-24" :langganan="langganan" :surel="surelOperator ?? ''" />
 
             <AturAkunSaya id="akun" class="scroll-mt-24" :akun="akun" />
         </div>

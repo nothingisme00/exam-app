@@ -92,10 +92,12 @@ class BerandaTest extends TestCase
         $this->actingAs($operator)->get('/operator')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman
                 ->where('tautan.2.judul', 'Data induk')
-                ->has('tautan.2.butir', 4)
-                ->where('tautan.2.butir.3.nama', 'Pengaturan')
-                ->where('tautan.2.butir.3.alamat', '/operator/pengaturan')
-                ->where('tautan.2.butir.3.ikon', 'pengaturan')
+                ->has('tautan.2.butir', 5)
+                ->where('tautan.2.butir.3.nama', 'Simulasi')
+                ->where('tautan.2.butir.3.ikon', 'simulasi')
+                ->where('tautan.2.butir.4.nama', 'Pengaturan')
+                ->where('tautan.2.butir.4.alamat', '/operator/pengaturan')
+                ->where('tautan.2.butir.4.ikon', 'pengaturan')
         );
     }
 

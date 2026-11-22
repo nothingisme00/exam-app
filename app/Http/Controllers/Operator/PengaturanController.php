@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\TahunAjaran;
 use App\Support\Pengaturan;
 use App\Support\PerpanjangLangganan;
-use App\Support\SimulasiSekolah;
 use App\Support\TampilanSekolah;
 use App\Support\TandaTangan;
 use Illuminate\Http\Request;
@@ -17,6 +16,7 @@ use Inertia\Response;
 // ajaran dan tampilan sekolah, atas permintaan pemilik produk 4 Oktober 2026.
 // Yang menyimpan tetap TahunAjaranController dan TampilanController, jadi di
 // sini hanya ada pembacaannya. Langganan dan Akun saya menyusul di bawahnya.
+// Simulasi pindah ke menu sendiri 22 November 2026.
 class PengaturanController extends Controller
 {
     public function index(Request $request): Response
@@ -53,10 +53,8 @@ class PengaturanController extends Controller
                 'nama' => $request->user()->nama,
                 'username' => $request->user()->identitas,
             ],
-            // Operator latihan tidak melihat Simulasi dan Langganan.
+            // Operator latihan simulasi tidak melihat Langganan.
             'adalahLatihan' => $sekolah->latihan_untuk_id !== null,
-            'latihan' => ($latihan = $sekolah->latihan()->first()) ? SimulasiSekolah::ringkasan($latihan) : null,
-            'siswaLatihanPalingBanyak' => SimulasiSekolah::SISWA_PALING_BANYAK,
         ]);
     }
 }

@@ -482,8 +482,11 @@ tepi atas layar. Delapan piksel tambahannya diambil dari jarak atas menu
 (`pt-1`) dan jarak antar kelompok (`mt-2`). Di 1366x720 menu operator dulu
 pas 580 dari 580 piksel tanpa sisa sama sekali. Sejak butir Kelas dihapus
 dan Tahun ajaran dilebur ke Pengaturan pada 4 Oktober 2026, ada sisa dua
-butir yaitu 80 piksel. Kalau menambah butir menu operator atau jarak
-apapun, ukur ulang dulu.
+butir yaitu 80 piksel. Rapor (28 Oktober) dan Simulasi (22 November 2026)
+memakai keduanya, jadi menu operator 11 butir kembali pas 580 dari 580
+piksel tanpa sisa. Diukur lewat browse: butir Pengaturan berakhir di 620
+piksel, tombol Keluar mulai di 664. **Butir menu operator berikutnya tidak
+muat** tanpa merapatkan jarak atau melebur butir lain, jadi tanyakan dulu.
 
 **Beranda operator berupa papan paket** sejak 27 September 2026, disusun
 `App\Support\BerandaOperator`. Menggantikan tahapan berurutan atas
@@ -8118,10 +8121,28 @@ Isinya di `SimulasiSekolah`: kelas X Latihan, atau X Latihan 1 dan 2 kalau dua
 ruang dengan sisa pembagian di kelas pertama, satu ruang per kelas bernama
 kelasnya, dua paket UTS Pengetahuan Umum (`SOAL_SESI_1` dan `SOAL_SESI_2`),
 dan dua jam per ruang. Ruang terbuka selama durasi ditambah `LONGGAR_MENIT`,
-lalu Sesi 2 mulai `JEDA_SESI_MENIT` sesudahnya. Kartu Simulasi di Pengaturan
-menampilkan akun operator dan guru latihan, link pengawas bersama, satu link
-per ruang per sesi, dan Cetak kartu per kelas lewat `?kelas=`. Hal yang
-gampang rusak:
+lalu Sesi 2 mulai `JEDA_SESI_MENIT` sesudahnya.
+
+**Simulasi menu sendiri di Data induk, sebelum Pengaturan,** permintaan
+pemilik produk di hari yang sama, karena kartunya di tengah Pengaturan
+panjang dan sulit dicari. Kelompok Ujian ditawarkan dan tidak dipilih.
+Alamatnya `GET /operator/simulasi` (`SimulasiController::index`), halamannya
+`Pages/Operator/Simulasi.vue`, dan `Komponen/AturSimulasi.vue` sudah dihapus.
+Ikonnya `simulasi` di `Ikon.vue`. Satu halaman empat bagian bergulir, pilihan
+pemilik produk (dua kolom di laptop tidak dipilih): **Ringkasan** empat kotak
+Siswa, Ruang, Durasi, dan tanggal dengan nama hari sebagai labelnya; **Akun
+latihan** berisi alamat masuk, operator, guru, dan Cetak kartu per kelas
+lewat `?kelas=`; **Link pengawas** berisi link bersama lalu satu link per
+ruang per sesi dengan `Lencana` keadaan berwarna sama dengan beranda
+Pengawasan; **Atur ulang** berisi Ulangi, lalu Hapus simulasi di bawah
+kartunya. Judul halaman membawa pil keadaan. Sebelum dibuat, halaman hanya
+berisi kartu Buat simulasi.
+
+Kotak Ringkasan memakai `p-4` dan kotak tanggal selebar dua kolom
+(`sm:grid-cols-[1fr_1fr_1fr_2fr]`), satu baris penuh di HP. Tanpa itu "15
+menit" dan tanggalnya terlipat di 1366 dan keempat kotak tidak sama tinggi.
+Butir menu Simulasi dibuang di `HandleInertiaRequests::menu` untuk operator
+latihan, karena alamatnya 404 untuknya. Hal yang gampang rusak:
 
 1. **Operator latihan ditolak 404 di semua alamat Simulasi dan di
    `operator/langganan/bayar`,** lewat `SimulasiController::induk` dan

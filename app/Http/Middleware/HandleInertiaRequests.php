@@ -64,6 +64,9 @@ class HandleInertiaRequests extends Middleware
             // Kelas ikut di sini sejak 4 Oktober 2026. Butir Kelas tersendiri
             // dihapus karena kelas ikut dibuat saat berkas siswa diimpor.
             ['Siswa', '/operator/siswa', 'operator/siswa*', 'siswa'],
+            // Menu sendiri sejak 22 November 2026, dulu bagian Pengaturan.
+            // Ini memakai sisa terakhir tinggi menu di laptop 1366x720.
+            ['Simulasi', '/operator/simulasi', 'operator/simulasi*', 'simulasi'],
             // Tahun ajaran dan tampilan sekolah berbagi satu layar di sini
             // sejak 4 Oktober 2026. Paling bawah karena paling jarang dibuka.
             // Kalau menunya terpotong di layar laptop, butir ini yang tertutup.
@@ -168,6 +171,14 @@ class HandleInertiaRequests extends Middleware
         // jadi satu dari lima di nav bawah, dan nama panjang tidak muat.
         if ($pengguna?->peran === Peran::Guru && self::mengawasHariIni($pengguna)) {
             $menu[0][1][] = ['Pengawasan', '/pengawas', 'pengawas*', 'pantau'];
+        }
+
+        // Operator latihan simulasi tidak membuat simulasi, alamatnya 404.
+        if ($pengguna?->peran === Peran::Operator && $pengguna->sekolah?->latihan_untuk_id !== null) {
+            $menu = array_map(fn (array $kelompok) => [
+                $kelompok[0],
+                array_values(array_filter($kelompok[1], fn (array $satu) => $satu[1] !== '/operator/simulasi')),
+            ], $menu);
         }
 
         return array_map(fn (array $kelompok) => [

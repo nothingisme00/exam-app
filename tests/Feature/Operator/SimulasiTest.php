@@ -93,8 +93,15 @@ class SimulasiTest extends TestCase
         // Sekolah asli tidak bertambah satu siswa pun.
         $this->assertSame(0, $this->sekolah->pengguna()->where('peran', Peran::Siswa)->count());
 
+        // Menu sendiri sejak 22 November 2026, bukan bagian Pengaturan lagi.
         $this->get('/operator/pengaturan')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->missing('latihan')->where('adalahLatihan', false)
+        );
+
+        $this->get('/operator/simulasi')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman
+                ->component('Operator/Simulasi')
+                ->where('paling', SimulasiSekolah::SISWA_PALING_BANYAK)
                 ->where('latihan.jumlah_siswa', 3)
                 ->where('latihan.durasi', 15)
                 ->where('latihan.sesi.0.nomor', 1)
@@ -103,7 +110,18 @@ class SimulasiTest extends TestCase
                 ->has('latihan.guru.kata_sandi')
                 ->has('latihan.operator.kata_sandi')
                 ->has('latihan.link_bersama')
-                ->where('adalahLatihan', false)
+        );
+    }
+
+    public function test_halaman_simulasi_kosong_sebelum_dibuat_dan_ada_di_menu_data_induk(): void
+    {
+        $this->actingAs($this->operator)->get('/operator/simulasi')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->component('Operator/Simulasi')
+                ->where('latihan', null)
+                ->where('tautan.2.judul', 'Data induk')
+                ->where('tautan.2.butir.3.nama', 'Simulasi')
+                ->where('tautan.2.butir.3.sedang', true)
         );
     }
 
@@ -178,9 +196,14 @@ class SimulasiTest extends TestCase
                 ->where('sesi.1.nomor_sesi', 2)
         );
 
+        // Alamatnya 404 untuk operator latihan, jadi butirnya tidak ada.
         $this->get('/operator/pengaturan')->assertInertia(
-            fn (AssertableInertia $halaman) => $halaman->where('adalahLatihan', true)->where('latihan', null)
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('adalahLatihan', true)
+                ->where('tautan.2.butir', fn ($butir) => ! collect($butir)->contains('nama', 'Simulasi'))
         );
+
+        $this->get('/operator/simulasi')->assertNotFound();
     }
 
     // Tanpa penjaga ini Operator Latihan membuat latihan di dalam latihan,
