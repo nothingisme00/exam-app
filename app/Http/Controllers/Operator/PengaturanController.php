@@ -53,6 +53,8 @@ class PengaturanController extends Controller
                 'nama' => $request->user()->nama,
                 'username' => $request->user()->identitas,
             ],
+            // Operator latihan tidak melihat Simulasi dan Langganan.
+            'adalahLatihan' => $sekolah->latihan_untuk_id !== null,
             'latihan' => ($latihan = $sekolah->latihan()->first()) ? SimulasiSekolah::ringkasan($latihan) : null,
             'siswaLatihanPalingBanyak' => SimulasiSekolah::SISWA_PALING_BANYAK,
         ]);

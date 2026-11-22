@@ -24,6 +24,7 @@ defineProps({
     langganan: { type: Object, required: true },
     surelOperator: { type: String, default: '' },
     akun: { type: Object, required: true },
+    adalahLatihan: { type: Boolean, default: false },
     latihan: { type: Object, default: null },
     siswaLatihanPalingBanyak: { type: Number, required: true },
 })
@@ -45,9 +46,12 @@ defineProps({
                 :hari-ini="hariIni"
             />
 
-            <AturSimulasi id="simulasi" class="scroll-mt-24" :latihan="latihan" :paling="siswaLatihanPalingBanyak" />
+            <!-- Operator latihan simulasi tidak membuat simulasi dan tidak membayar. -->
+            <template v-if="! adalahLatihan">
+                <AturSimulasi id="simulasi" class="scroll-mt-24" :latihan="latihan" :paling="siswaLatihanPalingBanyak" />
 
-            <AturLangganan id="langganan" class="scroll-mt-24" :langganan="langganan" :surel="surelOperator ?? ''" />
+                <AturLangganan id="langganan" class="scroll-mt-24" :langganan="langganan" :surel="surelOperator ?? ''" />
+            </template>
 
             <AturAkunSaya id="akun" class="scroll-mt-24" :akun="akun" />
         </div>

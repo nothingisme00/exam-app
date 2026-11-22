@@ -28,6 +28,10 @@ class LanggananController extends Controller
     // justru yang paling perlu membayar.
     public function bayar(Request $request): Response|RedirectResponse
     {
+        // Sekolah latihan tidak pernah ditagih. Operator latihan bisa membuka
+        // Pengaturan, dan tagihan untuk sekolah tiruan akan sampai ke Tripay.
+        abort_if($request->user()->sekolah->latihan_untuk_id !== null, 404);
+
         $isian = $request->validate([
             'metode' => ['required', Rule::in(array_keys(PembayaranGateway::METODE))],
             'surel' => ['required', 'email', 'max:150'],

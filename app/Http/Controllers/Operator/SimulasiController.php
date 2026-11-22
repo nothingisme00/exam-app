@@ -15,31 +15,49 @@ use Illuminate\Support\Carbon;
 // Bagian Simulasi di Pengaturan. Sekolah latihan selalu dibaca dari sekolah
 // operator yang masuk, tidak pernah dari kiriman, jadi tidak ada jalan ke
 // latihan sekolah lain.
+//
+// Operator latihan ditolak di semua aksi, kalau tidak ia membuat latihan di
+// dalam latihan.
 class SimulasiController extends Controller
 {
     public function store(Request $request): RedirectResponse
     {
-        $induk = $request->user()->sekolah;
+        $induk = $this->induk($request);
 
         if ($induk->latihan()->exists()) {
             return back()->with('pesan', 'Simulasi sudah ada. Pakai Ulangi ujian untuk memulai lagi.');
         }
 
         $isian = $request->validate([
-            'jumlah_siswa' => ['required', 'integer', 'between:1,'.SimulasiSekolah::SISWA_PALING_BANYAK],
-            ...$this->aturanMulai(),
-        ], $this->pesan(), ['jumlah_siswa' => 'jumlah siswa']);
+            'jumlah_siswa' => [
+                'required', 'integer', 'between:'.($request->boolean('dua_ruang') ? 2 : 1).','.SimulasiSekolah::SISWA_PALING_BANYAK,
+            ],
+            'dua_ruang' => ['boolean'],
+            ...$this->aturanUjian(),
+        ], [
+            ...$this->pesan(),
+            'jumlah_siswa.between' => $request->boolean('dua_ruang')
+                ? 'Dua ruang butuh 2 sampai '.SimulasiSekolah::SISWA_PALING_BANYAK.' siswa.'
+                : 'Jumlah siswa 1 sampai '.SimulasiSekolah::SISWA_PALING_BANYAK.'.',
+        ], ['jumlah_siswa' => 'jumlah siswa']);
 
-        SimulasiSekolah::siapkan($induk, (int) $isian['jumlah_siswa'], Carbon::parse($isian['jadwal_mulai']));
+        SimulasiSekolah::siapkan(
+            $induk,
+            (int) $isian['jumlah_siswa'],
+            $request->boolean('dua_ruang'),
+            (int) $isian['durasi_menit'],
+            Carbon::parse($isian['jadwal_mulai']),
+        );
 
         return back()->with('berhasil', 'Simulasi siap.');
     }
 
     public function ulangi(Request $request): RedirectResponse
     {
-        $isian = $request->validate($this->aturanMulai(), $this->pesan());
+        $latihan = $this->latihan($request);
+        $isian = $request->validate($this->aturanUjian(), $this->pesan());
 
-        SimulasiSekolah::ulangi($this->latihan($request), Carbon::parse($isian['jadwal_mulai']));
+        SimulasiSekolah::ulangi($latihan, (int) $isian['durasi_menit'], Carbon::parse($isian['jadwal_mulai']));
 
         return back()->with('berhasil', 'Ujian latihan dimulai dari awal.');
     }
@@ -51,25 +69,49 @@ class SimulasiController extends Controller
         return back()->with('berhasil', 'Simulasi sudah dihapus.');
     }
 
+    // Satu kelas sekali cetak, sama dengan kartu sungguhan. Bawaannya kelas
+    // pertama.
     public function kartu(Request $request): View
     {
         $latihan = $this->latihan($request);
 
-        return KartuController::tampilkan($request, Kelas::where('sekolah_id', $latihan->id)->firstOrFail(), $latihan);
+        $kelas = Kelas::where('sekolah_id', $latihan->id)
+            ->when($request->query('kelas'), fn ($isi, $id) => $isi->whereKey($id))
+            ->orderBy('nama')
+            ->firstOrFail();
+
+        return KartuController::tampilkan($request, $kelas, $latihan);
+    }
+
+    private function induk(Request $request): Sekolah
+    {
+        $sekolah = $request->user()->sekolah;
+
+        abort_if($sekolah->latihan_untuk_id !== null, 404);
+
+        return $sekolah;
     }
 
     private function latihan(Request $request): Sekolah
     {
-        return $request->user()->sekolah->latihan()->first() ?? abort(404);
+        return $this->induk($request)->latihan()->first() ?? abort(404);
     }
 
-    private function aturanMulai(): array
+    private function aturanUjian(): array
     {
-        return ['jadwal_mulai' => ['required', 'date', 'after_or_equal:today']];
+        return [
+            'durasi_menit' => ['required', 'integer', 'between:'.SimulasiSekolah::DURASI_PALING_SEDIKIT.','.SimulasiSekolah::DURASI_PALING_LAMA],
+            'jadwal_mulai' => ['required', 'date', 'after_or_equal:today'],
+        ];
     }
 
     private function pesan(): array
     {
-        return ['jadwal_mulai.after_or_equal' => 'Jam mulai paling cepat hari ini.'];
+        return [
+            'jadwal_mulai.after_or_equal' => 'Jam mulai paling cepat hari ini.',
+            'durasi_menit.required' => 'Tulis durasinya.',
+            'durasi_menit.integer' => 'Durasi '.SimulasiSekolah::DURASI_PALING_SEDIKIT.' sampai '.SimulasiSekolah::DURASI_PALING_LAMA.' menit.',
+            'durasi_menit.between' => 'Durasi '.SimulasiSekolah::DURASI_PALING_SEDIKIT.' sampai '.SimulasiSekolah::DURASI_PALING_LAMA.' menit.',
+        ];
     }
 }

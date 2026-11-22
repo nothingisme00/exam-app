@@ -8102,3 +8102,51 @@ Hal yang gampang rusak:
 Tesnya di `tests/Feature/Pengawas/DaftarHadirTest.php`,
 `tests/Feature/Api/DariRumahTest.php`, `IsolasiSekolahTest`, dan
 `tests/js/hadir.test.js`.
+
+## Perubahan 22 November 2026: simulasi seperti hari ujian
+
+Pemilik produk minta Simulasi lebih mirip hari ujian sungguhan. Dipilih dari
+pertanyaan: operator ikut berlatih lewat akun operator latihan, beberapa ruang
+dan sesi, Sesi 2 sudah terjadwal, soal tetap sembilan soal pendek tetapi
+Pengetahuan Umum, bukan Matematika, dan durasi dipilih operator dengan bawaan
+15 menit. Jumlah ruang berupa sakelar Dua ruang, bukan pilihan 1 sampai 4.
+Siswa bayangan yang bergerak sendiri, lembar tugas latihan, soal ikut
+ketentuan sekolah asli, dan operator latihan yang menjadwalkan Sesi 2 sendiri
+ditawarkan dan tidak dipilih. PRD 7.13 sudah diperbarui. Tidak ada migrasi.
+
+Isinya di `SimulasiSekolah`: kelas X Latihan, atau X Latihan 1 dan 2 kalau dua
+ruang dengan sisa pembagian di kelas pertama, satu ruang per kelas bernama
+kelasnya, dua paket UTS Pengetahuan Umum (`SOAL_SESI_1` dan `SOAL_SESI_2`),
+dan dua jam per ruang. Ruang terbuka selama durasi ditambah `LONGGAR_MENIT`,
+lalu Sesi 2 mulai `JEDA_SESI_MENIT` sesudahnya. Kartu Simulasi di Pengaturan
+menampilkan akun operator dan guru latihan, link pengawas bersama, satu link
+per ruang per sesi, dan Cetak kartu per kelas lewat `?kelas=`. Hal yang
+gampang rusak:
+
+1. **Operator latihan ditolak 404 di semua alamat Simulasi dan di
+   `operator/langganan/bayar`,** lewat `SimulasiController::induk` dan
+   `abort_if` di `LanggananController::bayar`. Tanpa itu ia membuat latihan di
+   dalam latihan, atau tagihan Tripay untuk sekolah tiruan. Halaman Pengaturan
+   menyembunyikan kedua bagian itu lewat prop `adalahLatihan`. Alamat operator
+   baru yang menyentuh uang atau sekolah lain wajib ikut menolak sekolah
+   latihan.
+2. **Kata sandi operator latihan disimpan di `kata_sandi_kartu`,** satu
+   satunya akun operator yang begitu, supaya tampil di Pengaturan operator
+   sekolah asli. `Operator\AkunController::kataSandi` mengosongkannya, jadi
+   begitu diganti kartu menulis sudah diganti sendiri. Akunnya hanya bisa
+   membuka sekolah latihan.
+3. **`ulangi` membaca ruang dari kelas tahun ajaran aktif yang punya siswa,**
+   urut nama, jadi siswa yang dipindah operator latihan ikut ke ruangnya.
+   Tanpa kelas bersiswa ia menolak di `jadwal_mulai` dengan kalimat yang
+   menyuruh hapus lalu buat lagi. Sakelar Dua ruang hanya di formulir Buat.
+4. **`ulangi` juga melengkapi simulasi lama:** mapel PU lewat `firstOrCreate`,
+   operator latihan, dan `sekolah.kunci_pengawas` untuk link bersama kalau
+   belum ada. Mapel Matematika simulasi lama dibiarkan tanpa paket. Ketentuan
+   `periode_setoran` latihan ikut durasinya lewat `updateOrCreate`.
+5. **Paket UAS kosong dibuat sebelum kedua paket UTS,** karena judul kartu
+   ujian membaca jenis paket terbaru untuk kelas itu.
+6. **Durasi 5 sampai 120 menit** lewat `DURASI_PALING_SEDIKIT` dan
+   `DURASI_PALING_LAMA`, di Buat dan Ulangi. Isian Durasi Ulangi diisi dari
+   `ringkasan.durasi`, yaitu paket terkunci pertama.
+
+Tesnya di `tests/Feature/Operator/SimulasiTest.php`.

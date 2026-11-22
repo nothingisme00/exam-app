@@ -10,8 +10,9 @@ use Illuminate\Support\Facades\Auth;
 
 // Operator mengganti kata sandinya sendiri dari kartu Akun saya di
 // Pengaturan. Akun operator lain hanya diurus superadmin, PRD bagian 3.
-// Kembar dengan Guru\AkunController::kataSandi, minus kata_sandi_kartu karena
-// kata sandi operator tidak pernah disimpan apa adanya.
+// Kembar dengan Guru\AkunController::kataSandi. Kata sandi operator sungguhan
+// tidak pernah disimpan apa adanya, jadi kata_sandi_kartu hanya terisi untuk
+// operator latihan simulasi, dan begitu diganti tidak tampil lagi.
 class AkunController extends Controller
 {
     public function kataSandi(Request $request): RedirectResponse
@@ -26,7 +27,7 @@ class AkunController extends Controller
             ...BatasAkun::pesan(null, 'kata_sandi'),
         ]);
 
-        $request->user()->update(['kata_sandi' => $request->input('kata_sandi')]);
+        $request->user()->update(['kata_sandi' => $request->input('kata_sandi'), 'kata_sandi_kartu' => null]);
 
         // Perangkat lain langsung keluar lewat AuthenticateSession. Perangkat
         // ini masuk ulang supaya sidik kata sandinya ikut baru.
