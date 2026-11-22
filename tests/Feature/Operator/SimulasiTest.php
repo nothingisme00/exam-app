@@ -491,6 +491,13 @@ class SimulasiTest extends TestCase
             ->assertSee('data-alamat-masuk="'.url($latihan->kode).'"', false);
         $this->get('/operator/simulasi/kartu?kelas='.$kedua->id)->assertOk()->assertSee('Dewi Lestari');
 
+        // Cetak semua kartu, tiap kelas satu lembar.
+        $semua = $this->get('/operator/simulasi/kartu?kelas=semua')->assertOk()
+            ->assertSee('Siti Rahma')
+            ->assertSee('Dewi Lestari')
+            ->assertSee('class="tanda-air"', false);
+        $this->assertSame(2, substr_count($semua->getContent(), 'class="lembar"'));
+
         // Kartu sekolah asli tanpa keduanya.
         $this->get('/operator/kartu/'.$this->kelasSatu->id)->assertOk()
             ->assertDontSee('Kartu peserta simulasi')

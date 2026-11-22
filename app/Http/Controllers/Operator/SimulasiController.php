@@ -117,18 +117,22 @@ class SimulasiController extends Controller
         return back()->with('berhasil', 'Simulasi sudah dihapus.');
     }
 
-    // Satu kelas sekali cetak, sama dengan kartu sungguhan. Bawaannya kelas
-    // pertama.
+    // Satu kelas sekali cetak, atau semua kelas lewat ?kelas=semua, sama
+    // dengan kartu sungguhan. Bawaannya kelas pertama.
     public function kartu(Request $request): View
     {
         $latihan = $this->latihan($request);
+
+        if ($request->query('kelas') === 'semua') {
+            return KartuController::tampilkan($request, KartuController::kelasBersiswa($latihan), $latihan);
+        }
 
         $kelas = Kelas::where('sekolah_id', $latihan->id)
             ->when($request->query('kelas'), fn ($isi, $id) => $isi->whereKey($id))
             ->orderBy('nama')
             ->firstOrFail();
 
-        return KartuController::tampilkan($request, $kelas, $latihan);
+        return KartuController::tampilkan($request, collect([$kelas]), $latihan);
     }
 
     private function induk(Request $request): Sekolah

@@ -95,17 +95,74 @@ async function hapus() {
     }
 }
 
-// Browser menolak clipboard di alamat http biasa. Linknya tetap tertulis di
-// layar, jadi operator tinggal memilihnya sendiri.
+// Link per ruang tidak ditulis di layar sejak 22 November 2026, jadi salin
+// wajib jalan juga di alamat http biasa, tempat browser menolak clipboard.
+// Cadangannya cara lama lewat textarea sementara.
 async function salin(kunci, isi) {
     try {
         await navigator.clipboard.writeText(isi)
-        tersalin.value = kunci
-        setTimeout(() => (tersalin.value = ''), 2000)
     } catch {
-        // Dibiarkan.
+        const tempat = document.createElement('textarea')
+        tempat.value = isi
+        tempat.setAttribute('readonly', '')
+        tempat.style.position = 'fixed'
+        tempat.style.opacity = '0'
+        document.body.appendChild(tempat)
+        tempat.select()
+        const berhasil = document.execCommand('copy')
+        tempat.remove()
+
+        if (! berhasil) {
+            return
+        }
     }
+
+    tersalin.value = kunci
+    setTimeout(() => (tersalin.value = ''), 2000)
 }
+
+// Satu baris per ruang, satu tombol Salin per sesi, keputusan pemilik
+// produk 22 November 2026. Disusun dari latihan.sesi, digabung lewat nama
+// ruang. Ruang yang tidak dipakai di satu sesi tetap punya tempat kosong.
+const barisRuang = computed(() => {
+    const peta = new Map()
+
+    for (const [urut, sesi] of (props.latihan?.sesi ?? []).entries()) {
+        for (const ruang of sesi.ruang) {
+            if (! peta.has(ruang.nama)) {
+                peta.set(ruang.nama, { nama: ruang.nama, sesi: [] })
+            }
+            peta.get(ruang.nama).sesi[urut] = ruang
+        }
+    }
+
+    return [...peta.values()]
+})
+
+// Daftar rapi untuk ditempel ke grup WA pengawas.
+const semuaLink = computed(() => {
+    const baris = ['Link pengawas simulasi']
+
+    if (props.latihan?.link_bersama) {
+        baris.push('Bersama (pilih ruang sendiri): ' + props.latihan.link_bersama)
+    }
+
+    for (const sesi of props.latihan?.sesi ?? []) {
+        baris.push('', 'Sesi ' + sesi.nomor + ' · ' + sesi.jam)
+        for (const ruang of sesi.ruang.filter((satu) => satu.link)) {
+            baris.push(ruang.nama + ': ' + ruang.link)
+        }
+    }
+
+    return baris.join('\n')
+})
+
+const kelasKartu = ref(props.latihan?.kelas[0]?.id ?? null)
+watch(() => props.latihan?.kelas, (kelas) => {
+    if (kelas?.length && ! kelas.some((satu) => satu.id === kelasKartu.value)) {
+        kelasKartu.value = kelas[0].id
+    }
+})
 </script>
 
 <template>
@@ -210,10 +267,11 @@ async function salin(kunci, isi) {
                         <dd class="mt-1 text-xl font-semibold">{{ latihan.durasi }} menit</dd>
                     </div>
                     <!-- Nama hari di label supaya tanggalnya muat sebaris
-                         dan keempat kotak sama tinggi. -->
-                    <div class="kartu col-span-2 p-4 sm:col-span-1">
+                         dan keempat kotak sama tinggi. Di HP dua kali dua,
+                         dengan tanggal lebih kecil. -->
+                    <div class="kartu p-4">
                         <dt class="text-sm text-slate-600">{{ hariTanggal[0] }}</dt>
-                        <dd class="mt-1 text-xl font-semibold">{{ hariTanggal[1] }}</dd>
+                        <dd class="mt-1 text-base font-semibold sm:text-xl">{{ hariTanggal[1] }}</dd>
                     </div>
                 </dl>
             </section>
@@ -240,18 +298,33 @@ async function salin(kunci, isi) {
                         </div>
                     </li>
 
+                    <!-- Satu kotak pilihan kelas dan Cetak semua kartu, bukan
+                         satu tombol per kelas, keputusan pemilik produk 22
+                         November 2026. 19 kelas dulu jadi 19 tombol. -->
                     <li class="px-4 py-3">
                         <p class="text-sm text-slate-600">Siswa</p>
-                        <p class="mt-1 text-base">{{ latihan.jumlah_siswa }} orang</p>
-                        <div class="mt-2 flex flex-wrap gap-2">
+                        <p class="mt-1 text-base">{{ latihan.jumlah_siswa }} orang di {{ latihan.kelas.length }} kelas</p>
+                        <div class="mt-2 flex flex-wrap items-center gap-2">
+                            <template v-if="latihan.kelas.length > 1">
+                                <label for="kelas-kartu" class="sr-only">Kelas</label>
+                                <select id="kelas-kartu" v-model="kelasKartu" class="isian w-auto min-w-44">
+                                    <option v-for="kelas in latihan.kelas" :key="kelas.id" :value="kelas.id">{{ kelas.nama }}</option>
+                                </select>
+                            </template>
                             <a
-                                v-for="kelas in latihan.kelas"
-                                :key="kelas.id"
-                                :href="'/operator/simulasi/kartu?kelas=' + kelas.id"
+                                :href="'/operator/simulasi/kartu?kelas=' + kelasKartu"
                                 target="_blank"
                                 class="tombol tombol-sekunder tombol-kecil"
                             >
-                                {{ latihan.kelas.length > 1 ? 'Cetak kartu ' + kelas.nama : 'Cetak kartu siswa' }}
+                                {{ latihan.kelas.length > 1 ? 'Cetak' : 'Cetak kartu siswa' }}
+                            </a>
+                            <a
+                                v-if="latihan.kelas.length > 1"
+                                href="/operator/simulasi/kartu?kelas=semua"
+                                target="_blank"
+                                class="tombol tombol-sekunder tombol-kecil"
+                            >
+                                Cetak semua kartu
                             </a>
                         </div>
                     </li>
@@ -261,8 +334,10 @@ async function salin(kunci, isi) {
             <section>
                 <h2 class="judul-kelompok">Link pengawas</h2>
 
-                <ul v-if="latihan.link_bersama" class="daftar mt-3">
-                    <li class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+                <!-- Yang biasanya dibagikan ke semua pengawas. Salin semua
+                     link menyalin daftar rapi untuk grup WA. -->
+                <div class="kartu mt-3 space-y-3 p-4">
+                    <div v-if="latihan.link_bersama" class="flex flex-wrap items-center gap-x-4 gap-y-2">
                         <div class="min-w-0 grow">
                             <p class="text-base font-medium">Bersama</p>
                             <p class="font-mono text-sm break-all text-slate-600 select-all">{{ latihan.link_bersama }}</p>
@@ -270,34 +345,51 @@ async function salin(kunci, isi) {
                         <button type="button" class="tombol tombol-utama tombol-kecil shrink-0" @click="salin('bersama', latihan.link_bersama)">
                             {{ tersalin === 'bersama' ? 'Tersalin' : 'Salin link' }}
                         </button>
+                    </div>
+                    <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="salin('semua', semuaLink)">
+                        {{ tersalin === 'semua' ? 'Tersalin' : 'Salin semua link' }}
+                    </button>
+                </div>
+
+                <!-- Satu baris per ruang dengan satu tombol per sesi, alamat
+                     tidak ditulis, keputusan pemilik produk 22 November 2026.
+                     Dulu 19 ruang dua sesi jadi 38 baris beralamat lengkap. -->
+                <ul class="daftar mt-4" :style="{ '--kolom': latihan.sesi.length }">
+                    <li
+                        class="hidden px-4 py-2 text-sm text-slate-600 sm:grid sm:grid-cols-[minmax(0,1fr)_repeat(var(--kolom),8.5rem)] sm:items-center sm:gap-3"
+                        aria-hidden="true"
+                    >
+                        <span>Ruang</span>
+                        <span v-for="sesi in latihan.sesi" :key="sesi.nomor + sesi.jam">Sesi {{ sesi.nomor }} · {{ sesi.jam.split(' ')[0] }}</span>
+                    </li>
+                    <li
+                        v-for="baris in barisRuang"
+                        :key="baris.nama"
+                        class="grid grid-cols-2 items-center gap-x-3 gap-y-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_repeat(var(--kolom),8.5rem)]"
+                    >
+                        <div class="col-span-2 flex min-w-0 flex-wrap items-center gap-2 sm:col-span-1">
+                            <p class="text-base font-medium">{{ baris.nama }}</p>
+                            <template v-for="(ruang, urut) in baris.sesi" :key="urut">
+                                <Lencana v-if="ruang && WARNA[ruang.keadaan]" :warna="WARNA[ruang.keadaan]">
+                                    Sesi {{ latihan.sesi[urut].nomor }} {{ ruang.keadaan.toLowerCase() }}
+                                </Lencana>
+                            </template>
+                        </div>
+                        <template v-for="(sesi, urut) in latihan.sesi" :key="sesi.nomor + sesi.jam">
+                            <button
+                                v-if="baris.sesi[urut]?.link"
+                                type="button"
+                                class="tombol tombol-sekunder tombol-kecil"
+                                :aria-label="'Salin link ' + baris.nama + ' sesi ' + sesi.nomor"
+                                @click="salin('ruang-' + baris.sesi[urut].id, baris.sesi[urut].link)"
+                            >
+                                <template v-if="tersalin === 'ruang-' + baris.sesi[urut].id">Tersalin</template>
+                                <template v-else><span class="sm:hidden">Sesi {{ sesi.nomor }}</span><span class="max-sm:hidden">Salin</span></template>
+                            </button>
+                            <span v-else class="text-center text-sm text-slate-500">-</span>
+                        </template>
                     </li>
                 </ul>
-
-                <div v-for="sesi in latihan.sesi" :key="sesi.nomor + sesi.jam" class="mt-5">
-                    <h3 class="text-base font-semibold">
-                        Sesi {{ sesi.nomor }}
-                        <span class="font-normal text-slate-600">· {{ sesi.jam }}</span>
-                    </h3>
-                    <ul class="daftar mt-2">
-                        <li v-for="ruang in sesi.ruang" :key="ruang.id" class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-                            <div class="min-w-0 grow">
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <p class="text-base font-medium">{{ ruang.nama }}</p>
-                                    <Lencana :warna="WARNA[ruang.keadaan] ?? 'netral'">{{ ruang.keadaan }}</Lencana>
-                                </div>
-                                <p v-if="ruang.link" class="mt-1 font-mono text-sm break-all text-slate-600 select-all">{{ ruang.link }}</p>
-                            </div>
-                            <button
-                                v-if="ruang.link"
-                                type="button"
-                                class="tombol tombol-sekunder tombol-kecil shrink-0"
-                                @click="salin('ruang-' + ruang.id, ruang.link)"
-                            >
-                                {{ tersalin === 'ruang-' + ruang.id ? 'Tersalin' : 'Salin link' }}
-                            </button>
-                        </li>
-                    </ul>
-                </div>
             </section>
 
             <section>

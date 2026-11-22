@@ -7,6 +7,7 @@ use App\Models\Kelas;
 use App\Models\Mapel;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
+use App\Models\Sekolah;
 use App\Models\TahunAjaran;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -388,6 +389,50 @@ class SiswaKartuTest extends TestCase
                 ->where('pilihanJurusan', ['DKV', 'TLM'])
                 ->has('pilihanAgama', 6)
         );
+    }
+
+    // Cetak semua kartu sekaligus, keputusan pemilik produk 22 November 2026.
+    // Satu lembar per kelas, hanya kelas tahun ajaran aktif sekolah sendiri.
+    public function test_cetak_semua_kartu_berisi_semua_kelas_aktif_sekolah_sendiri(): void
+    {
+        [$admin, $kelas] = $this->dataAwal();
+        $kedua = Kelas::create([
+            'sekolah_id' => $admin->sekolah_id, 'tahun_ajaran_id' => $kelas->tahun_ajaran_id, 'nama' => 'XII DKV 2', 'tingkat' => 12,
+        ]);
+        Kelas::create([
+            'sekolah_id' => $admin->sekolah_id, 'tahun_ajaran_id' => $kelas->tahun_ajaran_id, 'nama' => 'XII Kosong', 'tingkat' => 12,
+        ]);
+        $tahunLalu = TahunAjaran::create([
+            'sekolah_id' => $admin->sekolah_id, 'nama' => '2025/2026', 'semester' => 2, 'aktif' => false,
+        ]);
+        $lalu = Kelas::create([
+            'sekolah_id' => $admin->sekolah_id, 'tahun_ajaran_id' => $tahunLalu->id, 'nama' => 'XI DKV 1', 'tingkat' => 11,
+        ]);
+
+        foreach ([[$kelas, 'Siti Rahma', '0051234567'], [$kedua, 'Dewi Lestari', '0051234568'], [$lalu, 'Lulus Lama', '0051234569']] as [$tujuan, $nama, $nisn]) {
+            $this->actingAs($admin)->post('/operator/siswa', ['nama' => $nama, 'nomor_induk' => $nisn, 'kelas_id' => $kelas->id]);
+            $siswa = Pengguna::where('nomor_induk', $nisn)->sole();
+            $siswa->kelas()->sync([$tujuan->id]);
+        }
+
+        $lain = Pengguna::create([
+            'sekolah_id' => Sekolah::create(['nama' => 'SMK Lain', 'aktif' => true])->id,
+            'peran' => Peran::Operator,
+            'nama' => 'Operator Lain',
+            'identitas' => 'adminlain',
+            'kata_sandi' => 'rahasia123',
+        ]);
+
+        $halaman = $this->actingAs($admin)->get('/operator/kartu/semua')->assertOk()
+            ->assertSee('Siti Rahma')
+            ->assertSee('Dewi Lestari')
+            ->assertDontSee('Lulus Lama')
+            ->assertSee('2 kelas, 2 kartu');
+
+        $this->assertSame(2, substr_count($halaman->getContent(), 'class="lembar"'));
+
+        // Operator sekolah lain yang belum punya siswa tidak melihat apa pun.
+        $this->actingAs($lain)->get('/operator/kartu/semua')->assertNotFound();
     }
 
     private function dataAwal(): array

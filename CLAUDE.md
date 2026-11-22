@@ -8149,8 +8149,10 @@ kartunya. Judul halaman membawa pil keadaan. Sebelum dibuat, halaman hanya
 berisi kartu Buat simulasi.
 
 Kotak Ringkasan memakai `p-4` dan kotak tanggal selebar dua kolom
-(`sm:grid-cols-[1fr_1fr_1fr_2fr]`), satu baris penuh di HP. Tanpa itu "15
-menit" dan tanggalnya terlipat di 1366 dan keempat kotak tidak sama tinggi.
+(`sm:grid-cols-[1fr_1fr_1fr_2fr]`). Tanpa itu "15 menit" dan tanggalnya
+terlipat di 1366 dan keempat kotak tidak sama tinggi. Di HP dua kali dua
+dengan tanggal `text-base`, sejak bagian halaman Simulasi lebih lega di akhir
+berkas.
 Butir menu Simulasi dibuang di `HandleInertiaRequests::menu` untuk operator
 latihan, karena alamatnya 404 untuknya. Hal yang gampang rusak:
 
@@ -8407,3 +8409,43 @@ asli di dua ruang, kartu XII DKV 1 berkop SMK Contoh dengan tanda air utuh,
 PDF 10 kartu dua halaman, dan Adi Nugroho masuk lewat `/latihan-3` dengan akun
 dari kartunya. Data ujinya sudah dihapus. Tesnya di
 `tests/Feature/Operator/SimulasiTest.php`.
+
+## Perubahan 22 November 2026: halaman Simulasi lebih lega dan Cetak semua kartu
+
+Pemilik produk membuat simulasi 19 kelas (331 siswa) di server dan mengirim
+tangkapan halaman Simulasi yang ramai: 19 tombol Cetak kartu berderet dan 38
+baris link pengawas beralamat lengkap. Dipilih dari pratinjau: **satu baris per
+ruang** dengan satu tombol Salin per sesi tanpa alamat tertulis, ditambah
+**Salin semua link** untuk grup WA pengawas (dilipat di balik tombol tidak
+dipilih), dan **satu kotak pilihan kelas dengan Cetak, ditambah Cetak semua
+kartu**, yang pemilik produk minta juga ada di halaman Siswa sekolah asli.
+Tidak ada migrasi.
+
+Hal yang gampang rusak:
+
+1. **`KartuController::tampilkan` menerima kumpulan kelas,** dan `kartu.blade.php`
+   menggambar satu `.lembar` per kelas dengan `.lembar + .lembar` yang
+   `break-before: page`. Semua `.lembar` wajib bersaudara langsung di `body`,
+   sama dengan daftar hadir. Kolom Kelas di kartu dari kelasnya sendiri.
+   Ditakar lewat PDF: 4 kelas berisi 2, 2, 10, dan 2 siswa jadi lima halaman.
+2. **`GET /operator/kartu/semua` wajib di atas `kartu/{kelas}`.** Kelasnya dari
+   `KartuController::kelasBersiswa`, yaitu kelas tahun ajaran aktif sekolah itu
+   yang punya siswa, 404 kalau kosong. Simulasi memakai yang sama lewat
+   `?kelas=semua`. Tanpa parameter model, jadi tidak ada di `IsolasiSekolahTest`.
+3. **Tombol UTS dan UAS di halaman kartu memakai `fullUrlWithQuery`,** supaya
+   `?kelas=` tidak hilang. Dulu kartu simulasi XII DKV 2 yang diganti ke UAS
+   kembali ke kelas pertama.
+4. **Baris link disusun di layar dari `latihan.sesi`,** digabung lewat nama
+   ruang (`barisRuang` di `Operator/Simulasi.vue`), dan teks WA dari
+   `semuaLink`. Server tidak berubah. Lencana keadaan hanya untuk ruang yang
+   berjalan atau ditutup, karena pil di judul sudah merangkum Belum dibuka.
+   Lebar kolom lewat variabel `--kolom` sebanyak sesinya.
+5. **`salin` punya cadangan `textarea` dan `execCommand('copy')`** untuk alamat
+   http, karena alamat per ruang tidak tertulis lagi di layar. Diuji lewat
+   browse dengan `navigator.clipboard.writeText` yang ditiru.
+
+Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 sebagai operator
+SMK Contoh dengan simulasi empat kelas: halaman tanpa geser ke samping, teks
+Salin semua link, Cetak semua kartu simulasi, dan tombol Cetak semua kartu di
+halaman Siswa. Kartu semua kelas sekolah asli baru lewat tes. Tesnya di
+`SiswaKartuTest` dan `SimulasiTest`.

@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Kartu {{ $sebutanUjian }} {{ $kelas->nama }}</title>
+    <title>Kartu {{ $sebutanUjian }} {{ $judulHalaman }}</title>
     {{-- Halaman cetak berdiri sendiri tanpa Tailwind supaya hasil di kertas
          tidak berubah kalau kelas tampilan aplikasi berubah. --}}
     <style>
@@ -58,6 +58,9 @@
             grid-template-columns: repeat(2, 1fr);
             gap: 12px;
         }
+        /* Cetak semua kartu: tiap kelas satu .lembar yang mulai di kertas
+           baru, supaya tumpukan bisa dipotong per kelas. */
+        .lembar + .lembar { margin-top: 24px; break-before: page; }
 
         /* Bingkai ganda meniru contoh dari pemilik produk 18 November 2026.
            Bukan bayangan, karena bayangan belum tentu ikut tercetak. */
@@ -150,6 +153,7 @@
             body { background: #fff; padding: 0; }
             .atas { display: none; }
             .lembar { max-width: none; gap: 1.5mm; }
+            .lembar + .lembar { margin-top: 0; }
             /* Kartu memenuhi ruang barisnya, supaya kartu yang datanya
                pendek ikut besar dan tidak menyisakan kosong di bawah lembar. */
             .kartu { min-height: 70mm; }
@@ -168,11 +172,15 @@
 </head>
 <body data-alamat-masuk="{{ $alamatMasuk }}">
     <div class="atas">
-        <h1>Kartu {{ $simulasi ? 'simulasi' : $sebutanUjian }} {{ $kelas->nama }}</h1>
+        <h1>Kartu {{ $simulasi ? 'simulasi' : $sebutanUjian }} {{ $judulHalaman }}</h1>
         @if ($simulasi)
             <p class="ingat">Akun di kartu ini hanya untuk simulasi, berbeda dengan kartu ujian sungguhan.</p>
         @endif
-        <p>{{ $siswa->count() }} kartu. Gunting per kotak, lalu bagikan ke siswa.</p>
+        @if ($kelompok->count() > 1)
+            <p>{{ $kelompok->count() }} kelas, {{ $jumlahKartu }} kartu. Tiap kelas mulai di lembar baru. Gunting per kotak, lalu bagikan ke siswa.</p>
+        @else
+            <p>{{ $jumlahKartu }} kartu. Gunting per kotak, lalu bagikan ke siswa.</p>
+        @endif
         <p>Token ruangan tidak tercetak di kartu. Pengawas menuliskannya di papan tulis saat sesi dimulai.</p>
         <p>QR di kartu membuka {{ $alamatMasuk }}</p>
         @if ($alamatLokal)
@@ -191,8 +199,9 @@
     </div>
 
     {{-- Tanggal, Kepala Sekolah, nama, lalu NIP kalau ada. --}}
+    @foreach ($kelompok as $bagian)
     <div class="lembar" style="--baris-ttd: {{ $nipKepala ? 4 : 3 }}">
-        @foreach ($siswa as $satu)
+        @foreach ($bagian['siswa'] as $satu)
             <div class="kartu">
                 @if ($simulasi)
                     <div class="tanda-air" aria-hidden="true">SIMULASI</div>
@@ -214,7 +223,7 @@
                 <div class="badan">
                     <table class="data">
                         <tr><td class="label">Nama</td><td class="titik">:</td><td class="nama">{{ $satu['nama'] }}</td></tr>
-                        <tr><td class="label">Kelas</td><td class="titik">:</td><td>{{ $kelas->nama }}</td></tr>
+                        <tr><td class="label">Kelas</td><td class="titik">:</td><td>{{ $bagian['kelas'] }}</td></tr>
                         @if ($satu['nomor_induk'])
                             <tr><td class="label">NISN</td><td class="titik">:</td><td>{{ $satu['nomor_induk'] }}</td></tr>
                         @endif
@@ -239,5 +248,6 @@
             </div>
         @endforeach
     </div>
+    @endforeach
 </body>
 </html>

@@ -416,6 +416,17 @@ async function hapus(satu) {
                     >
                         Cetak kartu ujian
                     </a>
+                    <!-- Semua kelas sekaligus, satu lembar per kelas, keputusan
+                         pemilik produk 22 November 2026. -->
+                    <a
+                        v-if="kelas.length > 1"
+                        href="/operator/kartu/semua"
+                        target="_blank"
+                        rel="noopener"
+                        class="tombol tombol-sekunder"
+                    >
+                        Cetak semua kartu
+                    </a>
                 </div>
             </div>
 

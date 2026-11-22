@@ -21,6 +21,29 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-22-5',
+        'versi' => '1.21',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'cetak',
+                'judul' => 'Cetak semua kartu',
+                'isi' => [
+                    'Tombol baru di halaman Siswa dan Simulasi',
+                    'Tiap kelas mulai di lembar baru',
+                ],
+            ],
+            [
+                'ikon' => 'salin',
+                'judul' => 'Link pengawas lebih ringkas',
+                'isi' => [
+                    'Satu baris per ruang di halaman Simulasi',
+                    'Salin semua link untuk grup WA pengawas',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-11-22-4',
         'versi' => '1.20',
         'guru' => [],

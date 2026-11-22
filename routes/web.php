@@ -269,6 +269,8 @@ Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix(
     Route::put('siswa/{siswa}/kata-sandi', [SiswaController::class, 'kataSandi']);
     Route::delete('siswa/{siswa}', [SiswaController::class, 'destroy']);
 
+    // kartu/semua wajib di atas kartu/{kelas}.
+    Route::get('kartu/semua', [KartuController::class, 'semua']);
     Route::get('kartu/{kelas}', [KartuController::class, 'cetak']);
 
     Route::put('tampilan', [TampilanController::class, 'update']);
