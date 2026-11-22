@@ -14,7 +14,7 @@ class PeriodeSetoran extends Model
 
     protected $fillable = [
         'tahun_ajaran_id', 'jenis_ujian', 'tenggat',
-        'jumlah_soal_ditulis', 'jumlah_soal_dikerjakan', 'durasi_menit', 'durasi_per_tingkat',
+        'jumlah_soal_ditulis', 'jumlah_soal_dikerjakan', 'durasi_menit', 'durasi_per_tingkat', 'jenis_soal_boleh',
     ];
 
     protected function casts(): array
@@ -25,6 +25,7 @@ class PeriodeSetoran extends Model
             'jumlah_soal_dikerjakan' => 'integer',
             'durasi_menit' => 'integer',
             'durasi_per_tingkat' => 'array',
+            'jenis_soal_boleh' => 'array',
         ];
     }
 

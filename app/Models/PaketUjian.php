@@ -26,7 +26,7 @@ class PaketUjian extends Model
         'durasi_menit', 'acak_soal', 'acak_pilihan', 'tampilkan_nilai', 'status',
         'dibuat_oleh', 'disetujui_oleh', 'catatan_panitia', 'dikunci_pada',
         'jumlah_soal_ditulis', 'jumlah_soal_dikerjakan', 'tingkat',
-        'jawaban_dibuang_pada', 'diajukan_pada',
+        'jawaban_dibuang_pada', 'diajukan_pada', 'jenis_soal_boleh', 'dikembalikan_pada',
     ];
 
     // Ditulis seperti di sekolah, "Kelas X", bukan angka 10. Satu tempat
@@ -41,6 +41,14 @@ class PaketUjian extends Model
     public function adalahUlangan(): bool
     {
         return $this->jenis_ujian === self::ULANGAN;
+    }
+
+    // Dikembalikan operator dan belum dikirim lagi, dengan atau tanpa catatan.
+    // Dulu dibaca dari catatan_panitia, jadi pengembalian tanpa catatan tidak
+    // bertanda sama sekali.
+    public function dikembalikan(): bool
+    {
+        return $this->status === 'draf' && $this->dikembalikan_pada !== null;
     }
 
     // Untuk layar operator, yang tidak mengurus ulangan harian.
@@ -61,6 +69,8 @@ class PaketUjian extends Model
             'tampilkan_nilai' => 'boolean',
             'dikunci_pada' => 'datetime',
             'jawaban_dibuang_pada' => 'datetime',
+            'dikembalikan_pada' => 'datetime',
+            'jenis_soal_boleh' => 'array',
             'diajukan_pada' => 'datetime',
         ];
     }

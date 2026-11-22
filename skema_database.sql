@@ -291,10 +291,16 @@ CREATE TABLE paket_ujian (
     tampilkan_nilai boolean NOT NULL DEFAULT false,
     jumlah_soal_ditulis    smallint CHECK (jumlah_soal_ditulis > 0),     -- target guru, semua jenis
     jumlah_soal_dikerjakan smallint CHECK (jumlah_soal_dikerjakan > 0),  -- per siswa, termasuk esai
+    -- Tipe soal yang boleh ditulis, disalin dari periode_setoran saat paket
+    -- lahir, misalnya ["pg","esai"]. Kosong berarti semua tipe boleh.
+    jenis_soal_boleh jsonb,
     status          status_paket NOT NULL DEFAULT 'draf',
     dibuat_oleh     bigint REFERENCES pengguna (id) ON DELETE SET NULL,
     disetujui_oleh  bigint REFERENCES pengguna (id) ON DELETE SET NULL,
     catatan_panitia text,                      -- alasan paket dikembalikan ke guru
+    -- Kapan terakhir dikembalikan operator, dengan atau tanpa catatan.
+    -- Dikosongkan saat guru mengirim lagi. Kunci pop up di perangkat guru.
+    dikembalikan_pada timestamptz,
     dikunci_pada    timestamptz,
     -- Kiriman pertama guru ke operator. Dibandingkan dengan tenggat
     -- periode_setoran untuk tanda Terlambat. Kiriman ulang sesudah
@@ -497,7 +503,12 @@ CREATE TABLE periode_setoran (
     -- 2026. Jenjang yang tidak tertulis, dan paket tanpa jenjang, memakai
     -- durasi_menit. Kosong berarti satu durasi untuk semua jenjang.
     durasi_per_tingkat     jsonb,
-    created_at      timestamptz NOT NULL DEFAULT now(),
+    -- Tipe soal yang boleh dipakai guru, dicentang operator sejak 22
+    -- November 2026. Tiap tipe yang dicentang wajib ada paling sedikit satu
+    -- soal sebelum paket dikirim. Kosong berarti semua tipe boleh. Hanya
+    -- berlaku untuk paket yang lahir sesudahnya.
+    jenis_soal_boleh       jsonb,
+    created_at     timestamptz NOT NULL DEFAULT now(),
     updated_at      timestamptz NOT NULL DEFAULT now(),
     UNIQUE (tahun_ajaran_id, jenis_ujian)
 );

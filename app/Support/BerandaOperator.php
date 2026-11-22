@@ -217,7 +217,7 @@ class BerandaOperator
                 'esai' => $paket->esai_count,
                 'selesai' => $paket->selesai_count,
                 'jumlah_peserta' => $paket->peserta_count,
-                'dikembalikan' => $paket->status === 'draf' && $paket->catatan_panitia !== null,
+                'dikembalikan' => $paket->dikembalikan(),
                 'terlambat' => SetoranSoal::terlambat($paket, $tenggat),
             ]);
     }

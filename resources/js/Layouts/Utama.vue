@@ -2,6 +2,7 @@
 import { Link, router, usePage } from '@inertiajs/vue3'
 import { computed, nextTick, onMounted, onUnmounted, ref, useSlots, useTemplateRef, watch } from 'vue'
 import { bacaBilahTertutup, bacaPil, simpanBilahTertutup, simpanPil } from '../bilah.js'
+import { belumDilihat, tandaiDilihat } from '../dikembalikan.js'
 import { layarLg, layarSm, papanKetikTerbuka } from '../layar.js'
 import { JEDA_PERIKSA_DETIK, isiKartu, perluTampil, periksaPembaruan, tandaiDitutup } from '../pembaruan.js'
 import { segarBerkala } from '../segar.js'
@@ -186,6 +187,23 @@ function tutupPembaruan(muatUlang) {
 
     if (muatUlang) {
         window.location.reload()
+    }
+}
+
+// Pop up paket dikembalikan operator, sekali per pengembalian di perangkat
+// ini, keputusan pemilik produk 22 November 2026. Lebih dari satu paket
+// tampil berurutan, satu kartu per paket. Duduk paling akhir di rantai kartu,
+// jadi tidak pernah bertumpuk dengan pesan kuning atau kartu Ada yang baru.
+const kartuDikembalikan = ref(belumDilihat(halaman.props.paketDikembalikan))
+
+function tutupDikembalikan(perbaiki) {
+    const paket = kartuDikembalikan.value
+
+    tandaiDilihat(paket, halaman.props.paketDikembalikan)
+    kartuDikembalikan.value = belumDilihat(halaman.props.paketDikembalikan)
+
+    if (perbaiki && ! halaman.url.startsWith('/guru/paket/' + paket.id)) {
+        router.visit('/guru/paket/' + paket.id)
     }
 }
 
@@ -785,5 +803,23 @@ function tekanUrungkan() {
         </KartuPopup>
 
         <KartuPembaruan v-else-if="kartuPembaruan" :key="kartuPembaruan.pembaruan.versi + kartuPembaruan.baru" :isi="kartuPembaruan.isi" :wajib="kartuPembaruan.baru" @tutup="tutupPembaruan" />
+
+        <KartuPopup v-else-if="kartuDikembalikan" :key="kartuDikembalikan.kunci" @tutup="tutupDikembalikan(false)">
+            <p class="text-lg font-semibold text-slate-900">Paket dikembalikan operator</p>
+            <p class="mt-1 text-base text-slate-700">{{ kartuDikembalikan.nama }}</p>
+            <p
+                v-if="kartuDikembalikan.catatan"
+                class="mt-3 whitespace-pre-line border-l-4 border-red-400 pl-4 text-base text-slate-900"
+            >{{ kartuDikembalikan.catatan }}</p>
+
+            <template #tombol>
+                <button type="button" class="tombol tombol-sekunder" @click="tutupDikembalikan(false)">
+                    Nanti
+                </button>
+                <button type="button" class="tombol tombol-utama" @click="tutupDikembalikan(true)">
+                    Perbaiki paket
+                </button>
+            </template>
+        </KartuPopup>
     </div>
 </template>

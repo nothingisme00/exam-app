@@ -353,6 +353,7 @@ class PapanSetoranTest extends TestCase
             $this->assertNull($paket->dikunci_pada);
             $this->assertNull($paket->disetujui_oleh);
             $this->assertSame('Ketentuan UAS berubah. Tulis 5 soal dulu, baru 3.', $paket->catatan_panitia);
+            $this->assertTrue($paket->dikembalikan(), 'Guru mendapat pop up dikembalikan.');
         }
     }
 

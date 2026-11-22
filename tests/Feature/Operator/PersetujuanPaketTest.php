@@ -26,7 +26,7 @@ class PersetujuanPaketTest extends TestCase
 
     public function test_panitia_melihat_paket_yang_menunggu_diperiksa(): void
     {
-        $this->buatPaketDraf(['nama' => 'Masih draf', 'catatan_panitia' => 'Kuncinya keliru.']);
+        $this->buatPaketDraf(['nama' => 'Masih draf', 'catatan_panitia' => 'Kuncinya keliru.', 'dikembalikan_pada' => now()]);
         $this->buatPaketDraf(['nama' => 'Menunggu panitia', 'status' => 'diajukan']);
 
         $this->actingAs($this->panitia)->get('/operator/paket')->assertInertia(

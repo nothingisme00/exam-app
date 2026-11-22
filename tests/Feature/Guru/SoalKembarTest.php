@@ -208,6 +208,7 @@ class SoalKembarTest extends TestCase
 
         $this->assertSame('draf', $this->paket->status);
         $this->assertSame('Ada 1 soal kembar yang dihapus. Tulis 3 soal dulu, baru 2.', $this->paket->catatan_panitia);
+        $this->assertTrue($this->paket->dikembalikan(), 'Guru mendapat pop up dikembalikan.');
     }
 
     public function test_paket_diajukan_yang_masih_cukup_tetap_diajukan(): void

@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Enums\Peran;
+use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\SesiUjian;
 use App\Support\Pengaturan;
@@ -121,6 +122,23 @@ class HandleInertiaRequests extends Middleware
             'pengumuman' => $this->pengumuman($pengguna),
             // Kartu Ada yang baru, 19 November 2026. Hanya guru dan operator.
             'pembaruan' => fn () => PesanPembaruan::untuk($pengguna),
+            // Pop up paket dikembalikan operator, 22 November 2026. Layar
+            // menampilkannya sekali per pengembalian di perangkat itu, lewat
+            // kunci yang memuat jam pengembaliannya.
+            'paketDikembalikan' => fn () => $pengguna?->peran === Peran::Guru
+                ? PaketUjian::where('dibuat_oleh', $pengguna->id)
+                    ->where('status', 'draf')
+                    ->whereNotNull('dikembalikan_pada')
+                    ->orderBy('dikembalikan_pada')
+                    ->get(['id', 'nama', 'catatan_panitia', 'dikembalikan_pada'])
+                    ->map(fn (PaketUjian $paket) => [
+                        'id' => $paket->id,
+                        'nama' => $paket->nama,
+                        'catatan' => $paket->catatan_panitia,
+                        'kunci' => $paket->id.':'.$paket->dikembalikan_pada->timestamp,
+                    ])
+                    ->all()
+                : [],
             'pesan' => fn () => $request->session()->get('pesan'),
             'berhasil' => fn () => $request->session()->get('berhasil'),
             // Alamat tombol Urungkan di kabar berhasil, misalnya sesudah soal

@@ -37,6 +37,8 @@ class BankSoalController extends Controller
                 'jumlah_soal' => $paket->soal()->count(),
                 // Untuk "Paket jadi 5 dari 30" di bilah bawah.
                 'target' => $paket->jumlah_soal_ditulis,
+                // Soal bertipe yang tidak dicentang operator tidak ditawarkan.
+                'jenis_soal_boleh' => $paket->jenis_soal_boleh,
             ],
             'asal' => function () use ($request, $paket) {
                 // Soal yang teksnya sudah ada di paket ini diberi tanda, tetapi

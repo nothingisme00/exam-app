@@ -212,6 +212,7 @@ class PaketUjianController extends Controller
             'disetujui_oleh' => null,
             'dikunci_pada' => null,
             'catatan_panitia' => $isian['catatan_panitia'] ?? null,
+            'dikembalikan_pada' => now(),
         ]);
 
         return back()->with('berhasil', 'Paket sudah dikembalikan ke guru untuk diperbaiki.');
@@ -285,7 +286,7 @@ class PaketUjianController extends Controller
             'target' => $paket->jumlah_soal_ditulis,
             'jumlah_peserta' => $paket->peserta_count,
             'catatan_panitia' => $paket->catatan_panitia,
-            'dikembalikan' => $paket->status === 'draf' && $paket->catatan_panitia !== null,
+            'dikembalikan' => $paket->dikembalikan(),
             'terlambat' => SetoranSoal::terlambat($paket, $tenggat),
         ];
     }

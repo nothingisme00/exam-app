@@ -20,6 +20,7 @@ use App\Support\SetoranSoal;
 use App\Support\SoalDalamPaket;
 use App\Support\SoalYatim;
 use App\Support\TampilanSekolah;
+use App\Support\TipeSoal;
 use App\Support\UrutanSoal;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
@@ -58,7 +59,7 @@ class PaketUjianController extends Controller
                     'jenis_ujian' => $paket->jenis_ujian,
                     'durasi_menit' => $paket->durasi_menit,
                     'status' => $paket->status,
-                    'dikembalikan' => $paket->status === 'draf' && $paket->catatan_panitia !== null,
+                    'dikembalikan' => $paket->dikembalikan(),
                     'terlambat' => SetoranSoal::terlambat($paket, $tenggat),
                     'jumlah_soal' => $paket->soal_count,
                     'target' => $paket->jumlah_soal_ditulis,
@@ -91,7 +92,7 @@ class PaketUjianController extends Controller
             // Ketentuan tiap jenis ujian tahun ini, hanya untuk diberitahukan
             // ke guru. Jenis yang belum ditetapkan operator tidak ada di sini.
             'ketentuan' => $tahun ? PeriodeSetoran::where('tahun_ajaran_id', $tahun->id)
-                ->get(['jenis_ujian', 'jumlah_soal_ditulis', 'jumlah_soal_dikerjakan', 'durasi_menit', 'durasi_per_tingkat']) : [],
+                ->get(['jenis_ujian', 'jumlah_soal_ditulis', 'jumlah_soal_dikerjakan', 'durasi_menit', 'durasi_per_tingkat', 'jenis_soal_boleh']) : [],
             'jenjang' => $tahun ? $this->pilihanJenjang($tahun->id) : [],
         ]);
     }
@@ -237,6 +238,9 @@ class PaketUjianController extends Controller
             'durasi_menit' => $ketentuan?->durasiUntuk($tingkat),
             'jumlah_soal_ditulis' => $ketentuan?->jumlah_soal_ditulis,
             'jumlah_soal_dikerjakan' => $ketentuan?->jumlah_soal_dikerjakan,
+            // Disalin, bukan dibaca dari ketentuan tiap kali, supaya mengubah
+            // ketentuan hanya berlaku untuk paket baru.
+            'jenis_soal_boleh' => $ketentuan?->jenis_soal_boleh,
             'dibuat_oleh' => $request->user()->id,
             'status' => 'draf',
         ]);
@@ -332,6 +336,9 @@ class PaketUjianController extends Controller
                 'tampilkan_nilai' => $paket->tampilkan_nilai,
                 'status' => $paket->status,
                 'catatan_panitia' => $paket->catatan_panitia,
+                'dikembalikan' => $paket->dikembalikan(),
+                // Kosong berarti semua tipe boleh dan tidak ada yang wajib.
+                'jenis_soal_boleh' => $paket->jenis_soal_boleh,
                 'dikunci_pada' => $paket->dikunci_pada?->translatedFormat('j F Y'),
             ],
             'untuk' => $this->untuk($paket),
@@ -472,6 +479,7 @@ class PaketUjianController extends Controller
         }
 
         $isian = SoalDalamPaket::periksa($request);
+        $this->tolakTipe($paket, $isian['jenis']);
         $isian['gambar_pilihan'] = SoalDalamPaket::gambarPilihan($request);
         $gambar = $request->hasFile('gambar') ? GambarSoal::simpan($request->file('gambar')) : null;
         $sebelum = $paket->soal()->count();
@@ -493,6 +501,14 @@ class PaketUjianController extends Controller
         return back()->with('berhasil', $soal->wasRecentlyCreated
             ? 'Soal tersimpan.'
             : 'Soal ini sudah tersimpan di nomor '.$soal->pivot->urutan.'.');
+    }
+
+    // Layar sudah menyembunyikan tombol tipe yang tidak dicentang operator.
+    private function tolakTipe(PaketUjian $paket, string $jenis): void
+    {
+        if ($pesan = TipeSoal::pesanTolak($paket, [$jenis])) {
+            throw ValidationException::withMessages(['jenis' => $pesan]);
+        }
     }
 
     // Satu method untuk cerita baru dan cerita lama, karena kartunya sama.
@@ -527,6 +543,12 @@ class PaketUjianController extends Controller
         }
 
         $isian = SoalDalamPaket::periksa($request);
+
+        // Soal tipe lama boleh tetap tipenya, misalnya soal hasil Salin ke
+        // jenjang lain, supaya guru bisa membetulkan teksnya dulu.
+        if ($isian['jenis'] !== $soal->jenis) {
+            $this->tolakTipe($paket, $isian['jenis']);
+        }
 
         SoalDalamPaket::ubah(
             $paket,
@@ -724,6 +746,14 @@ class PaketUjianController extends Controller
             return back()->with('pesan', 'Tulis '.$target.' soal dulu, baru '.$jumlah.'.');
         }
 
+        // Soal tipe terlarang hanya bisa masuk lewat Salin ke jenjang lain.
+        // Kembar dengan alasanBelumKirim di resources/js/soal/kirimPaket.js.
+        $jenis = $paket->soal()->pluck('jenis');
+
+        if ($alasan = TipeSoal::pesanTolak($paket, $jenis) ?? TipeSoal::kurang($paket, $jenis)) {
+            return back()->with('pesan', $alasan);
+        }
+
         // Pemeriksaan yang sama dengan saat operator mengunci, supaya paket
         // tidak diajukan lalu macet di meja operator.
         if ($alasan = BobotOtomatis::periksa($paket)) {
@@ -736,6 +766,7 @@ class PaketUjianController extends Controller
         $paket->update([
             'status' => 'diajukan',
             'catatan_panitia' => null,
+            'dikembalikan_pada' => null,
             'diajukan_pada' => $paket->diajukan_pada ?? now(),
         ]);
 

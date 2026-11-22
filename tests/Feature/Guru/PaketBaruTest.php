@@ -241,7 +241,7 @@ class PaketBaruTest extends TestCase
     // 19 November 2026.
     public function test_daftar_paket_guru_membawa_target_dan_tanda_dikembalikan(): void
     {
-        $this->buatPaketDraf(['jumlah_soal_ditulis' => 30, 'catatan_panitia' => 'Kunci nomor 3 keliru.']);
+        $this->buatPaketDraf(['jumlah_soal_ditulis' => 30, 'catatan_panitia' => 'Kunci nomor 3 keliru.', 'dikembalikan_pada' => now()]);
 
         $this->actingAs($this->guru)->get('/guru/paket')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman

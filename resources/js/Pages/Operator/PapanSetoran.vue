@@ -1,12 +1,14 @@
 <script setup>
 import { Link, router, useForm } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
+import Centang from '../../Komponen/Centang.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Isian from '../../Komponen/Isian.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { hitungKertas, namaJenjang, ringkas, saring, tulisDurasi, urutkan } from '../../setoran.js'
 import { sebutUjian } from '../../sebutan.js'
+import { NAMA as NAMA_TIPE, SEMUA as SEMUA_TIPE, tulisTipe } from '../../soal/tipe.js'
 import { tanya } from '../../tanya.js'
 
 // Papan pantau pengumpulan soal, dua bagian. Ketentuan berisi satu baris per
@@ -48,7 +50,16 @@ const isian = useForm({
     durasi_menit: '',
     // { 10: '', 11: 30 }. Yang kosong ikut durasi umum dan dibuang server.
     durasi_per_tingkat: {},
+    // Tipe soal yang boleh ditulis guru. Keempatnya tercentang disimpan
+    // server sebagai kosong, artinya semua boleh.
+    jenis_soal_boleh: [...SEMUA_TIPE],
 })
+
+function alihTipe(tipe, nyala) {
+    isian.jenis_soal_boleh = nyala
+        ? SEMUA_TIPE.filter((satu) => satu === tipe || isian.jenis_soal_boleh.includes(satu))
+        : isian.jenis_soal_boleh.filter((satu) => satu !== tipe)
+}
 
 // Sejak 17 November 2026 durasi boleh berbeda per jenjang. Isiannya
 // tersembunyi di balik tombol Beda per jenjang, supaya sekolah yang memakai
@@ -159,6 +170,7 @@ function rincian(isi) {
         ['Target soal', isi.jumlah_soal_ditulis ?? '-'],
         ['Dikerjakan siswa', isi.jumlah_soal_dikerjakan ?? '-'],
         ['Durasi', tulisDurasi(isi)],
+        ['Tipe soal', tulisTipe(isi.jenis_soal_boleh)],
     ]
 }
 
@@ -170,6 +182,7 @@ function buka({ jenis, isi }) {
     isian.jumlah_soal_ditulis = isi?.jumlah_soal_ditulis ?? ''
     isian.jumlah_soal_dikerjakan = isi?.jumlah_soal_dikerjakan ?? ''
     isian.durasi_menit = isi?.durasi_menit ?? ''
+    isian.jenis_soal_boleh = isi?.jenis_soal_boleh?.length ? [...isi.jenis_soal_boleh] : [...SEMUA_TIPE]
 
     // Jenjang yang sudah tertulis ikut tampil walaupun kelasnya sudah tidak
     // ada, supaya menyimpan tidak membuang angkanya diam diam.
@@ -299,8 +312,28 @@ async function hapus() {
                                 </fieldset>
                             </template>
 
+                            <!-- Sejak 22 November 2026. Hanya untuk paket yang
+                                 dibuat sesudahnya, jadi tidak ikut kartu
+                                 Terapkan ke paket lama. -->
+                            <fieldset>
+                                <legend class="text-base font-medium">Tipe soal</legend>
+
+                                <div class="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                                    <Centang
+                                        v-for="tipe in SEMUA_TIPE"
+                                        :key="tipe"
+                                        :model-value="isian.jenis_soal_boleh.includes(tipe)"
+                                        @update:model-value="alihTipe(tipe, $event)"
+                                    >
+                                        {{ NAMA_TIPE[tipe] }}
+                                    </Centang>
+                                </div>
+
+                                <p v-if="isian.errors.jenis_soal_boleh" class="mt-1 text-base text-red-700">{{ isian.errors.jenis_soal_boleh }}</p>
+                            </fieldset>
+
                             <div class="flex flex-col gap-2 sm:flex-row">
-                                <button type="submit" class="tombol tombol-utama" :disabled="isian.processing">Simpan</button>
+                                <button type="submit" class="tombol tombol-utama" :disabled="isian.processing || ! isian.jenis_soal_boleh.length">Simpan</button>
                                 <button type="button" class="tombol tombol-sekunder" @click="tutup">Batal</button>
                             </div>
 
@@ -335,7 +368,7 @@ async function hapus() {
                                  supaya yang dibaca dan yang diubah terasa satu
                                  benda. Dulu satu kalimat bertitik yang di HP
                                  terlipat per potongan. -->
-                            <dl v-if="satu.isi" class="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+                            <dl v-if="satu.isi" class="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
                                 <div v-for="[label, nilai] in rincian(satu.isi)" :key="label">
                                     <dt class="text-sm text-slate-600">{{ label }}</dt>
                                     <!-- Durasi berupa potongan per jenjang, dan

@@ -10,9 +10,11 @@ use App\Models\TahunAjaran;
 use App\Support\SetoranSoal;
 use App\Support\TampilanSekolah;
 use App\Support\TerapkanKetentuan;
+use App\Support\TipeSoal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -48,6 +50,7 @@ class PapanSetoranController extends Controller
                     'jumlah_soal_dikerjakan' => $satu->jumlah_soal_dikerjakan,
                     'durasi_menit' => $satu->durasi_menit,
                     'durasi_per_tingkat' => $satu->durasi_per_tingkat,
+                    'jenis_soal_boleh' => $satu->jenis_soal_boleh,
                 ])
                 ->all()
             : [];
@@ -95,8 +98,14 @@ class PapanSetoranController extends Controller
             // Kuncinya jenjang 7 sampai 13, sama dengan pilihan tingkat kelas.
             'durasi_per_tingkat' => ['nullable', 'array:7,8,9,10,11,12,13'],
             'durasi_per_tingkat.*' => ['nullable', 'integer', 'between:5,480'],
+            // Tidak dikirim berarti halaman lama dari sebelum 22 November
+            // 2026, dan tipenya dibiarkan seperti yang tersimpan.
+            'jenis_soal_boleh' => ['sometimes', 'array', 'min:1'],
+            'jenis_soal_boleh.*' => [Rule::in(TipeSoal::SEMUA)],
             'terapkan' => ['nullable', 'boolean'],
         ], [
+            'jenis_soal_boleh.min' => 'Centang paling sedikit satu tipe soal.',
+            'jenis_soal_boleh.array' => 'Centang paling sedikit satu tipe soal.',
             'tenggat.required' => 'Tetapkan tanggal batas pengumpulan soal.',
             'durasi_menit.between' => 'Durasi antara 5 sampai 480 menit.',
             'durasi_per_tingkat.*.between' => 'Durasi antara 5 sampai 480 menit.',
@@ -109,11 +118,30 @@ class PapanSetoranController extends Controller
             'durasi_menit' => 'durasi',
         ]);
 
+        // Tiap tipe yang dicentang wajib ada satu soal, jadi tipenya tidak
+        // boleh lebih banyak dari target.
+        $tipe = [];
+        $target = $isian['jumlah_soal_ditulis'] ?? null;
+
+        if (array_key_exists('jenis_soal_boleh', $isian)) {
+            $dicentang = count(array_unique($isian['jenis_soal_boleh']));
+
+            if ($target !== null && $dicentang > $target) {
+                throw ValidationException::withMessages([
+                    'jenis_soal_boleh' => 'Tiap tipe yang dicentang wajib ada satu soal, jadi paling banyak '.$target.' tipe.',
+                ]);
+            }
+
+            $tipe['jenis_soal_boleh'] = TipeSoal::rapikan($isian['jenis_soal_boleh']);
+        }
+
         // Ditulis satu per satu, bukan dari seluruh isian, supaya isian yang
-        // dikosongkan benar benar mencabut ketentuannya.
+        // dikosongkan benar benar mencabut ketentuannya. Tipe soal hanya
+        // berlaku untuk paket baru, jadi Terapkan di bawah tidak membawanya.
         $ketentuan = PeriodeSetoran::updateOrCreate(
             ['tahun_ajaran_id' => $tahun->id, 'jenis_ujian' => $isian['jenis_ujian']],
             [
+                ...$tipe,
                 'tenggat' => $isian['tenggat'],
                 'jumlah_soal_ditulis' => $isian['jumlah_soal_ditulis'] ?? null,
                 'jumlah_soal_dikerjakan' => $isian['jumlah_soal_dikerjakan'] ?? null,

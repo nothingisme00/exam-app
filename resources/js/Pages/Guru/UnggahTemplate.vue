@@ -12,6 +12,9 @@ const props = defineProps({
 
 const JENIS = { pg: 'Pilihan ganda', pgk: 'PG kompleks', kategori: 'PG kategori', esai: 'Esai' }
 
+// Hanya template tipe soal yang dicentang operator untuk ujian ini.
+const template = computed(() => Object.fromEntries(Object.entries(JENIS).filter(([kunci]) => props.paket.jenis_soal_boleh.includes(kunci))))
+
 // Jenis soal tidak dipilih di sini sejak 12 Oktober 2026, karena server
 // membacanya dari berkas. Dulu berkas PG biasa yang dikirim sebagai PG
 // kompleks tersimpan diam diam sebagai PG kompleks. Sejak hari yang sama
@@ -41,7 +44,7 @@ function kirim() {
                      produk supaya langkah pertama ini lebih terlihat. -->
                 <div class="mt-2 grid gap-2 sm:grid-cols-2">
                     <a
-                        v-for="(nama, kunci) in JENIS"
+                        v-for="(nama, kunci) in template"
                         :key="kunci"
                         :href="'/guru/paket/template/' + kunci"
                         class="pilihan-tindakan"

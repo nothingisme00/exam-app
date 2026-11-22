@@ -8298,3 +8298,63 @@ sungguhan:** terlipatnya bilah alamat dan pindah tab yang mengunci wajib
 dicoba sebelum ujian. Tesnya
 `test_keluar_akun_sesudah_token_tidak_mengunci_dan_waktu_tetap_berjalan` di
 `KunciKeluarTest`.
+
+## Perubahan 22 November 2026: pop up paket dikembalikan dan tipe soal dari operator
+
+Dua permintaan pemilik produk untuk sisi guru. PRD 7.3, 7.9, dan 11.5 sudah
+diperbarui. Migrasinya `2026_11_22_000100_tambah_tipe_soal_dan_dikembalikan_pada`.
+
+**Pop up paket dikembalikan**, sekali di halaman mana saja, pilihan pemilik
+produk (tiap membuka paket itu tidak dipilih). Kartunya di rantai kartu
+`Utama.vue` sesudah `KartuPembaruan`, berisi nama paket, catatan kalau ada,
+lalu Nanti dan Perbaiki paket. Hal yang gampang rusak:
+
+1. **Tanda dikembalikan adalah `paket_ujian.dikembalikan_pada`, lewat
+   `PaketUjian::dikembalikan()`,** bukan `catatan_panitia` yang terisi. Dulu
+   paket yang dikembalikan tanpa catatan tidak bertanda sama sekali. Diisi
+   tiga jalan kembali ke draf: `Operator\PaketUjianController::kembalikan`,
+   `TerapkanKetentuan::terapkan`, dan `ujian:hapus-soal-kembar`. Jalan baru
+   yang mengembalikan paket ke guru wajib ikut mengisinya. Dikosongkan
+   `ajukan` bersama catatannya.
+2. **Prop bersama `paketDikembalikan` hanya untuk guru,** dibungkus `fn () =>`
+   di `HandleInertiaRequests`. Kuncinya nomor paket ditambah stempel
+   `dikembalikan_pada`, jadi pengembalian kedua memunculkan kartunya lagi.
+3. **Ingatan sudah dilihat per perangkat** di `resources/js/dikembalikan.js`,
+   kunci `paket-dikembalikan-dilihat`, dibungkus `try`. Kunci paket yang
+   sudah tidak dikembalikan dibuang tiap menandai. Diuji
+   `tests/js/dikembalikan.test.js`.
+
+**Tipe soal dari operator**, pilihan pemilik produk: centang tipe yang boleh,
+bukan jumlah per tipe; tipe terlarang tidak bisa dipilih sama sekali; tiap
+tipe yang dicentang wajib ada satu soal; hanya paket baru. Hal yang gampang
+rusak:
+
+1. **Satu pintu `App\Support\TipeSoal`,** kembarannya `resources/js/soal/tipe.js`
+   dengan kalimat yang sama tanpa titik. `jenis_soal_boleh` kosong berarti
+   semua boleh dan tidak ada yang wajib, untuk paket lama dan ulangan harian.
+   Keempat tipe dicentang disimpan kosong lewat `TipeSoal::rapikan`.
+2. **Disalin ke `paket_ujian.jenis_soal_boleh` di `buatPaket`,** dan
+   `TerapkanKetentuan` sengaja tidak menyentuhnya. Karena itu `berubah` di
+   `PapanSetoran.vue` tidak membandingkan tipe. Kiriman Setoran soal tanpa
+   kunci `jenis_soal_boleh` (halaman lama) membiarkan tipe tersimpan.
+3. **Operator tidak boleh mencentang lebih banyak tipe dari target soal,**
+   karena tiap tipe wajib satu soal.
+4. **Penjaga server:** `tulisSoal`, `ubahSoal` (hanya kalau tipenya diganti,
+   supaya soal hasil salin bisa dibuka), `SoalDalamPaket::salin` untuk bank,
+   `ImporSoalController::baca` per berkas dan `simpan`, lalu `ajukan` yang
+   menolak tipe terlarang dulu baru tipe yang kurang. Urutan itu kembar dengan
+   `alasanBelumKirim` di `soal/kirimPaket.js`, yang menerima sebutan ujian dari
+   pemanggil karena `sebutan.js` membaca props halaman.
+5. **Salin ke jenjang lain sengaja tidak ditolak,** sama dengan pengecualian
+   target. Soal tipe terlarangnya ikut tersalin dan menahan Kirim dengan
+   "Ketentuan UAS tanpa PG kompleks, buang 2 soal".
+6. **Layar:** `TulisSoal.vue` menerima `jenisBoleh` dan menyembunyikan deret
+   jenis kalau hanya satu tipe, `jenisAwal` menjatuhkan draf dan lembar baru
+   bertipe terlarang ke tipe boleh pertama, dan soal lama tetap menampilkan
+   tombol tipenya sendiri. `AmbilDariBank.vue` membuang soal tipe terlarang
+   sesudah nomornya dihitung, jadi nomornya tetap nomor di paket asal.
+   `UnggahTemplate.vue` hanya menawarkan template tipe yang boleh.
+
+Tesnya di `tests/Feature/Guru/PaketDikembalikanTest.php`,
+`tests/Feature/Guru/TipeSoalTest.php`, `ImporSoalTest`, `PapanSetoranTest`,
+`SoalKembarTest`, `tests/js/tipe.test.js`, dan `tests/js/kirimPaket.test.js`.

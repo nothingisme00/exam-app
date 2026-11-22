@@ -143,9 +143,12 @@ const lewat = (satu) => typeof satu.sisa_hari === 'number' && satu.sisa_hari < 0
                                     <Lencana :warna="SEBUTAN[satu.jenis].warna">{{ SEBUTAN[satu.jenis].kata }}</Lencana>
                                 </div>
 
-                                <p v-if="satu.jenis === 'dikembalikan'" class="mt-1 text-base whitespace-pre-line text-red-800">
-                                    {{ satu.catatan }}
-                                </p>
+                                <!-- Operator boleh mengembalikan tanpa catatan. -->
+                                <template v-if="satu.jenis === 'dikembalikan'">
+                                    <p v-if="satu.catatan" class="mt-1 text-base whitespace-pre-line text-red-800">
+                                        {{ satu.catatan }}
+                                    </p>
+                                </template>
 
                                 <template v-else>
                                     <BatangSoal

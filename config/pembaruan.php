@@ -21,6 +21,41 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-22-3',
+        'versi' => '1.19',
+        'guru' => [
+            [
+                'ikon' => 'lonceng',
+                'judul' => 'Kabar paket dikembalikan',
+                'isi' => [
+                    'Muncul sekali begitu operator mengembalikan',
+                    'Berisi catatan operator kalau ada',
+                    'Tombol Perbaiki paket langsung ke paketnya',
+                ],
+            ],
+            [
+                'ikon' => 'paket',
+                'judul' => 'Tipe soal dari operator',
+                'isi' => [
+                    'Hanya tipe yang dicentang operator yang bisa ditulis',
+                    'Tiap tipe wajib ada satu soal sebelum Kirim',
+                    'Berlaku untuk paket baru',
+                ],
+            ],
+        ],
+        'operator' => [
+            [
+                'ikon' => 'setoran',
+                'judul' => 'Tipe soal di ketentuan',
+                'isi' => [
+                    'Centang tipe soal di Setoran soal',
+                    'Guru hanya bisa menulis tipe yang dicentang',
+                    'Berlaku untuk paket yang dibuat sesudahnya',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-11-22-2',
         'versi' => '1.18',
         'guru' => [],

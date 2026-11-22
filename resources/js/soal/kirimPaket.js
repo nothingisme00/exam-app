@@ -1,8 +1,11 @@
+import { pesanTolakTipe, tipeKurang } from './tipe.js'
+
 // Alasan tombol Kirim paket guru masih mati, atau null kalau sudah boleh.
 // Urutan dan aturannya kembar dengan Guru\PaketUjianController::ajukan dan
 // App\Support\BobotOtomatis::periksa. Server tetap penjaga terakhir, tetapi
 // tombol yang hidup lalu ditolak membuat guru mengira paketnya sudah terkirim.
-export function alasanBelumKirim(soal, paket, adaIsian = false) {
+// Sebutan ujian dikirim pemanggil, karena sebutan.js membaca props halaman.
+export function alasanBelumKirim(soal, paket, adaIsian = false, sebutan = paket.jenis_ujian) {
     const jumlah = soal.length
 
     if (jumlah === 0) {
@@ -13,6 +16,23 @@ export function alasanBelumKirim(soal, paket, adaIsian = false) {
 
     if (jumlah < target) {
         return 'Baru ' + jumlah + ' dari ' + target + ' soal'
+    }
+
+    // Tipe yang tidak dicentang operator hanya bisa masuk lewat Salin ke
+    // jenjang lain, jadi kalimatnya menyebut berapa yang dibuang.
+    const jenis = soal.map((satu) => satu.jenis)
+    const dilarang = pesanTolakTipe(paket.jenis_soal_boleh, jenis, sebutan)
+
+    if (dilarang) {
+        const buang = soal.filter((satu) => paket.jenis_soal_boleh?.length && ! paket.jenis_soal_boleh.includes(satu.jenis)).length
+
+        return dilarang + ', buang ' + buang + ' soal'
+    }
+
+    const kurang = tipeKurang(paket.jenis_soal_boleh, jenis)
+
+    if (kurang) {
+        return kurang
     }
 
     // Kosong berarti semua soal dikerjakan, sama dengan BobotOtomatis.

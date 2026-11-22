@@ -187,7 +187,7 @@ function kunciBaca(satu) {
 // kembar dengan BobotOtomatis::periksa, lihat soal/kirimPaket.js.
 // Soal lama yang hanya dibuka tidak menahan Kirim, lihat belumDisimpan di
 // TulisSoal.
-const alasanBelumKirim = computed(() => alasanKirim(susunan.value, props.paket, tulis.value?.belumDisimpan))
+const alasanBelumKirim = computed(() => alasanKirim(susunan.value, props.paket, tulis.value?.belumDisimpan, sebutUjian(props.paket.jenis_ujian)))
 
 // Kiriman yang putus di jalan tidak memberi kabar apa pun dari Inertia, jadi
 // guru mengira paketnya sudah sampai ke operator.
@@ -270,11 +270,11 @@ async function kirim() {
              menu di bilah samping, kemajuan terhadap target ada di papan
              nomor, dan mengirim ke operator lewat tombol Kirim di bilah bawah. -->
         <div
-            v-if="paket.status === 'draf' && paket.catatan_panitia"
+            v-if="paket.dikembalikan"
             class="mb-4 rounded-xl border border-red-200 bg-red-50 p-4"
         >
-            <p class="text-base font-semibold text-red-800">Dikembalikan panitia</p>
-            <p class="mt-1 whitespace-pre-line text-base text-red-800">{{ paket.catatan_panitia }}</p>
+            <p class="text-base font-semibold text-red-800">Dikembalikan operator</p>
+            <p v-if="paket.catatan_panitia" class="mt-1 whitespace-pre-line text-base text-red-800">{{ paket.catatan_panitia }}</p>
         </div>
 
         <template v-if="bisaDiubah" #kaki>
@@ -367,6 +367,7 @@ async function kirim() {
                 :penuh="penuh"
                 :sunting="soalDisunting"
                 :durasi="paket.durasi_menit"
+                :jenis-boleh="paket.jenis_soal_boleh"
                 acak-pilihan
                 @selesai="disunting = null"
                 @batal="disunting = null"

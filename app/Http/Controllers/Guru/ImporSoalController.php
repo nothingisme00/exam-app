@@ -9,6 +9,7 @@ use App\Support\EksporSoal;
 use App\Support\SegelPaket;
 use App\Support\SoalDalamPaket;
 use App\Support\TemplateSoal;
+use App\Support\TipeSoal;
 use App\Support\UrutanSoal;
 use App\Support\ValidasiSoalImpor;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -116,6 +117,10 @@ class ImporSoalController extends Controller
                 continue;
             }
 
+            if ($pesan = TipeSoal::pesanTolak($paket, [$hasil['jenis']])) {
+                throw ValidationException::withMessages(['berkas' => 'Berkas '.$nama.' berisi '.TipeSoal::NAMA[$hasil['jenis']].'. '.$pesan]);
+            }
+
             foreach ($hasil['soal'] as $isi) {
                 $soal[] = [...$isi, ...$asal];
             }
@@ -154,6 +159,10 @@ class ImporSoalController extends Controller
         ], ['soal.required' => 'Tidak ada soal yang bisa disimpan.']);
 
         ValidasiSoalImpor::periksa($request->input('soal'));
+
+        if ($pesan = TipeSoal::pesanTolak($paket, array_column($isian['soal'], 'jenis'))) {
+            return redirect('/guru/paket/'.$paket->id)->with('pesan', $pesan.' Tidak ada soal yang masuk.');
+        }
 
         // Baris yang kolom CERITA-nya sama persis jadi satu cerita. Satu
         // transaksi supaya cerita tidak tertinggal tanpa soal.
@@ -225,6 +234,7 @@ class ImporSoalController extends Controller
             'mapel' => $paket->mapel->nama,
             'jumlah_soal' => $paket->soal()->count(),
             'target' => $paket->jumlah_soal_ditulis,
+            'jenis_soal_boleh' => TipeSoal::boleh($paket),
         ];
     }
 }

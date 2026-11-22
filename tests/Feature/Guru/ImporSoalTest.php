@@ -407,6 +407,27 @@ class ImporSoalTest extends TestCase
 
     // Template esai tanpa SKOR MAKSIMAL sejak 12 Oktober 2026, jadi esai
     // dikenali dari nama lembarnya, sama seperti PG kompleks.
+    // Tipe soal dari operator, 22 November 2026. Berkas tipe terlarang
+    // ditolak saat dibaca, kiriman periksa yang dipalsukan ditolak saat
+    // disimpan.
+    public function test_berkas_dan_kiriman_tipe_soal_terlarang_ditolak(): void
+    {
+        $this->paket->update(['jenis_soal_boleh' => ['pg']]);
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', [
+                'berkas' => [$this->templateTerisi('esai', [['1', 'Jelaskan cara mencari luas segitiga.']])],
+            ])
+            ->assertSessionHasErrors(['berkas' => 'Berkas Template.xlsx berisi Esai. Ketentuan UAS tanpa Esai.']);
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/impor', ['soal' => [['jenis' => 'esai', 'teks' => 'Jelaskan.']]])
+            ->assertRedirect('/guru/paket/'.$this->paket->id)
+            ->assertSessionHas('pesan', 'Ketentuan UAS tanpa Esai. Tidak ada soal yang masuk.');
+
+        $this->assertSame(0, $this->paket->soal()->count());
+    }
+
     public function test_template_esai_terbaca_tanpa_skor(): void
     {
         $berkas = $this->templateTerisi('esai', [

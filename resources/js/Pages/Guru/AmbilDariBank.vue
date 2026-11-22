@@ -8,6 +8,7 @@ import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { pesanTarget } from '../../soal/nomor.js'
 import { datar } from '../../soal/rumus.js'
+import { tipeBoleh } from '../../soal/tipe.js'
 
 const props = defineProps({
     paket: { type: Object, required: true },
@@ -25,22 +26,29 @@ const JENIS = { pgk: 'PG kompleks', kategori: 'PG kategori', esai: 'Esai' }
 
 // Nomor soal di paket asalnya, supaya guru bisa mencocokkan dengan paket
 // lamanya. Dihitung sebelum dicari, jadi nomornya tidak bergeser.
-const asalBernomor = computed(() => props.asal.map((satu) => ({
-    ...satu,
-    soal: satu.soal.map((soal, urut) => ({ ...soal, nomor: urut + 1 })),
-})))
+//
+// Soal bertipe yang tidak dicentang operator untuk ujian ini tidak
+// ditawarkan sama sekali, sejak 22 November 2026. Nomornya dihitung lebih
+// dulu, jadi tetap nomor di paket asal. Server tetap menolaknya.
+const boleh = tipeBoleh(props.paket.jenis_soal_boleh)
+const bank = props.asal
+    .map((satu) => ({
+        ...satu,
+        soal: satu.soal.map((soal, urut) => ({ ...soal, nomor: urut + 1 })).filter((soal) => boleh.includes(soal.jenis)),
+    }))
+    .filter((satu) => satu.soal.length)
 
 // Jenjang yang punya soal saja yang ditawarkan. Bawaannya jenjang paket ini,
 // karena guru paling sering mengambil dari UAS jenjang yang sama tahun lalu.
 const pilihanJenjang = computed(() => {
-    const ada = new Map(props.asal.filter((satu) => satu.tingkat).map((satu) => [satu.tingkat, satu.jenjang]))
+    const ada = new Map(bank.filter((satu) => satu.tingkat).map((satu) => [satu.tingkat, satu.jenjang]))
 
     return [...ada].sort(([a], [b]) => a - b).map(([nilai, nama]) => ({ nilai, nama }))
 })
 
 // Penyaring hanya kalau ada yang bisa dipilih. Paket lama tanpa jenjang ikut
 // dihitung, kalau tidak soalnya tersaring tanpa ada jalan menampilkannya.
-const adaPenyaring = new Set(props.asal.map((satu) => satu.tingkat)).size > 1
+const adaPenyaring = new Set(bank.map((satu) => satu.tingkat)).size > 1
 
 const jenjang = ref(adaPenyaring && pilihanJenjang.value.some((satu) => satu.nilai === props.paket.tingkat)
     ? props.paket.tingkat
@@ -48,12 +56,12 @@ const jenjang = ref(adaPenyaring && pilihanJenjang.value.some((satu) => satu.nil
 
 const kata = ref('')
 const mencari = computed(() => kata.value.trim() !== '')
-const jumlahBank = props.asal.reduce((jumlah, satu) => jumlah + satu.soal.length, 0)
+const jumlahBank = bank.reduce((jumlah, satu) => jumlah + satu.soal.length, 0)
 
 const tampil = computed(() => {
     const cari = kata.value.trim().toLowerCase()
 
-    return asalBernomor.value
+    return bank
         .filter((satu) => jenjang.value === null || satu.tingkat === jenjang.value)
         .map((satu) => ({ ...satu, soal: satu.soal.filter((soal) => soal.teks.toLowerCase().includes(cari)) }))
         .filter((satu) => satu.soal.length)
@@ -62,7 +70,7 @@ const tampil = computed(() => {
 const isian = useForm({ soal: [] })
 
 // Selalu dari isi paket utuh, bukan hasil cari.
-const utuh = (asal) => props.asal.find((satu) => satu.id === asal.id)
+const utuh = (asal) => bank.find((satu) => satu.id === asal.id)
 const dipilihDi = (asal) => utuh(asal).soal.filter((soal) => isian.soal.includes(soal.id)).length
 const semuaTerpilih = (asal) => dipilihDi(asal) === utuh(asal).soal.length
 
@@ -134,11 +142,11 @@ function ambil() {
         <!-- Dulu bank kosong selalu menulis belum ada soal, padahal soalnya
              ada dan hanya disegel, dan guru mengira soalnya hilang. Kalimatnya
              sengaja sependek ini atas permintaan pemilik produk. -->
-        <Kosong v-if="! asal.length && tersegel" :judul="tersegel + ' soal masih disegel'" ikon="paket">
+        <Kosong v-if="! bank.length && tersegel" :judul="tersegel + ' soal masih disegel'" ikon="paket">
             Bisa diambil setelah ujiannya dimulai.
         </Kosong>
 
-        <Kosong v-else-if="! asal.length" judul="Belum ada soal Anda di paket lain" ikon="paket" />
+        <Kosong v-else-if="! bank.length" judul="Belum ada soal Anda di paket lain" ikon="paket" />
 
         <template v-else>
             <p v-if="tersegel" class="mb-3 text-base text-slate-600">{{ tersegel }} soal lain disegel sampai ujiannya dimulai.</p>

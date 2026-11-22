@@ -169,6 +169,7 @@ class PekerjaanGuruTest extends TestCase
             'status' => 'draf',
             'dikunci_pada' => null,
             'catatan_panitia' => 'Soal nomor tiga kuncinya keliru.',
+            'dikembalikan_pada' => now(),
         ])->save();
 
         $this->actingAs($this->guru)->get('/guru')->assertInertia(

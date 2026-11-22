@@ -84,6 +84,7 @@ class TerapkanKetentuan
                         'disetujui_oleh' => null,
                         'dikunci_pada' => null,
                         'catatan_panitia' => 'Ketentuan '.$sebutan.' berubah. '.$alasan,
+                        'dikembalikan_pada' => now(),
                     ]);
                     $hasil['dikembalikan']++;
                 } elseif ($paket->status === 'terkunci') {

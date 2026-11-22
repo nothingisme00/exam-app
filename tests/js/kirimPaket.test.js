@@ -55,6 +55,24 @@ describe('alasanBelumKirim', () => {
         expect(alasanBelumKirim(soal, { jumlah_soal_ditulis: 11 })).toBe('Esai terlalu banyak, kurangi supaya soal lain bernilai')
     })
 
+    // Tipe soal dari operator, 22 November 2026. Kembar dengan ajukan.
+    it('tiap tipe yang dicentang wajib ada satu soal', () => {
+        expect(alasanBelumKirim(banyak(2), { jumlah_soal_ditulis: 2, jenis_soal_boleh: ['pg', 'esai'] }, false, 'UAS'))
+            .toBe('Belum ada soal Esai')
+        expect(alasanBelumKirim([pg(), pg({ jenis: 'esai', bobot: 10 })], { jumlah_soal_ditulis: 2, jenis_soal_boleh: ['pg', 'esai'] })).toBeNull()
+    })
+
+    it('tipe terlarang hasil salin menyebut berapa yang dibuang', () => {
+        const soal = [pg(), pg({ jenis: 'pgk' }), pg({ jenis: 'pgk' })]
+
+        expect(alasanBelumKirim(soal, { jumlah_soal_ditulis: 3, jenis_soal_boleh: ['pg'] }, false, 'PAS'))
+            .toBe('Ketentuan PAS tanpa PG kompleks, buang 2 soal')
+    })
+
+    it('paket tanpa ketentuan tipe boleh semua tipe', () => {
+        expect(alasanBelumKirim([pg({ jenis: 'kategori' })], { jenis_soal_boleh: null })).toBeNull()
+    })
+
     it('soal yang sedang ditulis menahan kirim paling akhir', () => {
         expect(alasanBelumKirim(banyak(2), {}, true)).toBe('Simpan dulu soal yang sedang ditulis')
     })

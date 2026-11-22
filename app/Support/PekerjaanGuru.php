@@ -60,7 +60,7 @@ class PekerjaanGuru
                 'id' => $satu->id,
                 'nama' => $satu->nama,
                 'status' => $satu->status,
-                'dikembalikan' => $satu->status === 'draf' && $satu->catatan_panitia !== null,
+                'dikembalikan' => $satu->dikembalikan(),
                 'jumlah_soal' => $satu->soal_count,
                 'target' => $satu->jumlah_soal_ditulis,
                 // Ulangan harian yang sudah dijadwalkan disegel sampai jam
@@ -115,7 +115,8 @@ class PekerjaanGuru
         return PaketUjian::where('tahun_ajaran_id', $tahun->id)
             ->where('dibuat_oleh', $guru->id)
             ->where('status', 'draf')
-            ->whereNotNull('catatan_panitia')
+            ->whereNotNull('dikembalikan_pada')
+            ->orderByDesc('dikembalikan_pada')
             ->get()
             ->map(fn (PaketUjian $paket) => [
                 'jenis' => 'dikembalikan',

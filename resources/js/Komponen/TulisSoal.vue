@@ -5,6 +5,7 @@ import { kecilkanGambar } from '../gambar.js'
 import { bacaDraf, dariDataUrl, keDataUrl, simpanDraf } from '../soal/draf.js'
 import { gantiJenis, hapusPilihan, kunciTerpilih, lembarDariSoal, lembarKosong, PALING_SEDIKIT, pilihanTerisi, tahanPosisi, tandaiKunci, yangKurang } from '../soal/lembar.js'
 import { datar } from '../soal/rumus.js'
+import { tipeBoleh } from '../soal/tipe.js'
 import { bisaDitulis, pecahSoal, sisipkan, teksTempelan, tempelTeks } from '../soal/tempel.js'
 import { layarSm } from '../layar.js'
 import { tanya } from '../tanya.js'
@@ -25,6 +26,8 @@ const props = defineProps({
     // Soal tersimpan yang dipilih dari papan nomor atau daftar soal, lengkap
     // dengan nomornya. Selama terisi, formulir berisi soal itu untuk diubah.
     sunting: { type: Object, default: null },
+    // Tipe soal yang dicentang operator. Kosong berarti semua boleh.
+    jenisBoleh: { type: Array, default: null },
 })
 
 const emit = defineEmits(['selesai', 'batal'])
@@ -41,6 +44,15 @@ const JENIS = { pg: 'Pilihan ganda', pgk: 'PG kompleks', kategori: 'PG kategori'
 // menyimpan kuncinya.
 const PILIHAN_KATEGORI = ['Benar', 'Salah']
 
+// Draf perangkat dan lembar baru yang bertipe terlarang jatuh ke tipe boleh
+// pertama. Soal lama tetap tipenya, supaya soal hasil Salin ke jenjang lain
+// bisa dibuka dan dibuang.
+function jenisAwal(jenis = 'pg') {
+    const boleh = tipeBoleh(props.jenisBoleh)
+
+    return boleh.includes(jenis) ? jenis : boleh[0]
+}
+
 // Soal yang belum tersimpan dari kunjungan sebelumnya, misalnya Chrome HP
 // tertutup sendiri saat jaringan mati. Dibaca di setup, bukan onMounted,
 // supaya formulirnya tidak sempat tampil kosong lalu terisi sendiri.
@@ -50,7 +62,7 @@ const dikembalikan = ref(Boolean(draf))
 function isiDariDraf() {
     // hapus_gambar hanya dipakai saat mengubah soal lama, tetapi wajib ada
     // sejak awal karena useForm hanya mengirim kunci yang ada di isian awal.
-    const kosong = { ...lembarKosong(draf?.jenis), hapus_gambar: false }
+    const kosong = { ...lembarKosong(jenisAwal(draf?.jenis)), hapus_gambar: false }
 
     try {
         const pilihan = draf?.pilihan ?? kosong.pilihan
@@ -93,6 +105,10 @@ const ceritaAktif = computed(() => props.cerita.find((satu) => satu.id === props
 // Isian dan draf soal baru tidak disentuh selama kartu tampil, supaya
 // kembali utuh begitu satu soal dikeluarkan.
 const tanpaFormulir = computed(() => props.penuh && ! props.sunting)
+
+const jenisTampil = computed(() => Object.fromEntries(Object.entries(JENIS).filter(
+    ([kunci]) => tipeBoleh(props.jenisBoleh).includes(kunci) || kunci === isian.jenis,
+)))
 
 const kategori = computed(() => isian.jenis === 'kategori')
 const berpilihan = computed(() => isian.jenis !== 'esai' && ! kategori.value)
@@ -543,9 +559,10 @@ async function kosongkan() {
 // Jenis soal sengaja dibiarkan. Guru yang menulis dua puluh
 // pilihan ganda berturut turut tidak perlu memilih jenisnya dua puluh kali.
 function lembarBerikutnya() {
-    const kosong = lembarKosong(isian.jenis)
+    const kosong = lembarKosong(jenisAwal(isian.jenis))
 
     isian.clearErrors()
+    isian.jenis = kosong.jenis
     isian.teks = kosong.teks
     isian.pilihan = kosong.pilihan
     isian.gambar_pilihan_baru = kosong.gambar_pilihan_baru
@@ -650,9 +667,11 @@ function simpan() {
                 <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="kosongkan">Kosongkan</button>
             </div>
 
-            <div class="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:gap-2" role="group" aria-label="Jenis soal">
+            <!-- Hanya tipe yang dicentang operator, ditambah tipe soal yang
+                 sedang dibuka. Satu tipe saja berarti tidak ada yang dipilih. -->
+            <div v-if="Object.keys(jenisTampil).length > 1" class="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:gap-2" role="group" aria-label="Jenis soal">
                 <button
-                    v-for="(nama, kunci) in JENIS"
+                    v-for="(nama, kunci) in jenisTampil"
                     :key="kunci"
                     type="button"
                     class="tombol tombol-kecil px-2 text-center text-sm leading-tight sm:px-4 sm:text-base"
@@ -663,6 +682,7 @@ function simpan() {
                     {{ nama }}
                 </button>
             </div>
+            <p v-if="isian.errors.jenis" class="text-base text-red-700">{{ isian.errors.jenis }}</p>
 
             <!-- Soal yang sedang diubah tetap di ceritanya. Cerita diatur dari
                  daftar soal, jadi kartunya tanpa tombol. -->

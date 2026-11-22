@@ -8,6 +8,7 @@ import PilihSasaran from '../../Komponen/PilihSasaran.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { sebutUjian } from '../../sebutan.js'
 import { durasiUntuk } from '../../setoran.js'
+import { tulisTipe } from '../../soal/tipe.js'
 
 // Guru membuat paketnya sendiri sejak 3 Oktober 2026: mapel, jenis ujian,
 // dan kelas tujuan. Durasi dan jumlah soal diwarisi dari ketentuan jenis
@@ -169,6 +170,12 @@ const bisaDibuat = computed(() => props.adaTahunAjaran && props.jenjang.length >
                         <div v-for="[label, nilai] in rincianKetentuan" :key="label" class="flex flex-col justify-between">
                             <dt class="text-sm text-slate-600">{{ label }}</dt>
                             <dd class="text-base font-medium tabular-nums">{{ nilai }}</dd>
+                        </div>
+
+                        <!-- Selebar kotak, karena namanya bisa empat tipe. -->
+                        <div v-if="ketentuanTerpilih.jenis_soal_boleh?.length" class="col-span-2 sm:col-span-4">
+                            <dt class="text-sm text-slate-600">Tipe soal</dt>
+                            <dd class="text-base font-medium">{{ tulisTipe(ketentuanTerpilih.jenis_soal_boleh) }}</dd>
                         </div>
                     </dl>
 

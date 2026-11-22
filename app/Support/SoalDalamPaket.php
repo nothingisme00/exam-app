@@ -274,6 +274,10 @@ class SoalDalamPaket
             throw ValidationException::withMessages(['soal' => 'Ada soal yang tidak bisa diambil. Muat ulang halaman ini lalu pilih lagi.']);
         }
 
+        if ($pesan = TipeSoal::pesanTolak($tujuan, $sumber->pluck('jenis'))) {
+            throw ValidationException::withMessages(['soal' => $pesan]);
+        }
+
         // Mengembalikan jumlah yang benar benar masuk. Soal yang sudah ada di
         // paket tujuan dilewati, misalnya guru mengambil soal yang sama dua kali.
         return DB::transaction(function () use ($tujuan, $guru, $sumber) {

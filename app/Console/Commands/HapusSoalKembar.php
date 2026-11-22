@@ -107,6 +107,7 @@ class HapusSoalKembar extends Command
             'disetujui_oleh' => null,
             'dikunci_pada' => null,
             'catatan_panitia' => 'Ada '.$dihapus.' soal kembar yang dihapus. '.$alasan,
+            'dikembalikan_pada' => now(),
         ]);
     }
 
