@@ -1,7 +1,9 @@
 <script setup>
-import { router, useForm } from '@inertiajs/vue3'
+import { Link, router, useForm } from '@inertiajs/vue3'
 import { computed, ref, watch } from 'vue'
+import Centang from '../../Komponen/Centang.vue'
 import Isian from '../../Komponen/Isian.vue'
+import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { tanya } from '../../tanya.js'
@@ -11,8 +13,11 @@ import { tanya } from '../../tanya.js'
 // SimulasiSekolah. Menu sendiri di Data induk sejak 22 November 2026, dulu
 // satu kartu di tengah halaman Pengaturan. Satu halaman empat bagian,
 // pilihan pemilik produk: Ringkasan, Akun latihan, Link pengawas, Atur ulang.
+// Sejak 22 November 2026 siswanya disalin dari kelas asli yang dicentang,
+// dengan akun khusus latihan. Satu kelas satu ruang.
 const props = defineProps({
     latihan: { type: Object, default: null },
+    pilihanKelas: { type: Array, default: () => [] },
     paling: { type: Number, required: true },
 })
 
@@ -24,7 +29,22 @@ function sekarang() {
     return d.getFullYear() + '-' + dua(d.getMonth() + 1) + '-' + dua(d.getDate()) + 'T' + dua(d.getHours()) + ':' + dua(d.getMinutes())
 }
 
-const buat = useForm({ jumlah_siswa: '30', durasi_menit: '15', dua_ruang: false, jadwal_mulai: sekarang() })
+const buat = useForm({ kelas_ids: [], durasi_menit: '15', jadwal_mulai: sekarang() })
+
+const jumlahSiswa = computed(() => props.pilihanKelas
+    .filter((kelas) => buat.kelas_ids.includes(kelas.id))
+    .reduce((jumlah, kelas) => jumlah + kelas.jumlah_siswa, 0))
+const kelewatan = computed(() => jumlahSiswa.value > props.paling)
+const semuaDipilih = computed(() => buat.kelas_ids.length === props.pilihanKelas.length)
+
+// Server menolak di kelas_ids atau kelas_ids.0 dan seterusnya.
+const galatKelas = computed(() => Object.entries(buat.errors)
+    .filter(([kunci]) => kunci.startsWith('kelas_ids'))
+    .map(([, pesan]) => pesan))
+
+function pilihKelas(id, nyala) {
+    buat.kelas_ids = nyala ? [...buat.kelas_ids, id] : buat.kelas_ids.filter((lain) => lain !== id)
+}
 const ulang = useForm({ durasi_menit: String(props.latihan?.durasi ?? 15), jadwal_mulai: sekarang() })
 const tersalin = ref('')
 
@@ -94,23 +114,52 @@ async function salin(kunci, isi) {
             <span class="pil">{{ keadaan }}</span>
         </template>
 
-        <form v-if="! latihan" class="kartu space-y-4" @submit.prevent="simpan">
+        <Kosong v-if="! latihan && ! pilihanKelas.length" judul="Belum ada siswa" ikon="siswa">
+            <template #aksi>
+                <Link href="/operator/siswa" class="tombol tombol-utama">Buka Siswa</Link>
+            </template>
+        </Kosong>
+
+        <form v-else-if="! latihan" class="kartu space-y-5" @submit.prevent="simpan">
             <h2 class="judul-kelompok">Buat simulasi</h2>
 
-            <div class="grid gap-4 sm:grid-cols-3">
-                <Isian v-slot="{ id, salah }" v-model="buat.jumlah_siswa" label="Jumlah siswa" :kesalahan="buat.errors.jumlah_siswa">
-                    <input
-                        :id="id"
-                        v-model="buat.jumlah_siswa"
-                        type="text"
-                        inputmode="numeric"
-                        maxlength="2"
-                        :placeholder="'1 sampai ' + paling"
-                        class="isian mt-2"
-                        :class="{ 'isian-salah': salah }"
+            <div role="group" aria-labelledby="judul-kelas-simulasi">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p id="judul-kelas-simulasi" class="text-base font-medium">Kelas</p>
+                    <button
+                        v-if="pilihanKelas.length > 1"
+                        type="button"
+                        class="tombol tombol-sekunder tombol-kecil"
+                        @click="buat.kelas_ids = semuaDipilih ? [] : pilihanKelas.map((kelas) => kelas.id)"
                     >
-                </Isian>
+                        {{ semuaDipilih ? 'Hapus semua centang' : 'Centang semua' }}
+                    </button>
+                </div>
 
+                <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                    <Centang
+                        v-for="kelas in pilihanKelas"
+                        :key="kelas.id"
+                        class="w-full"
+                        :model-value="buat.kelas_ids.includes(kelas.id)"
+                        @update:model-value="pilihKelas(kelas.id, $event)"
+                    >
+                        <span class="flex items-center justify-between gap-3">
+                            <span class="min-w-0 font-medium wrap-break-word">{{ kelas.nama }}</span>
+                            <span class="shrink-0 text-sm font-normal text-slate-600 tabular-nums">{{ kelas.jumlah_siswa }} siswa</span>
+                        </span>
+                    </Centang>
+                </div>
+
+                <p class="mt-3 text-base tabular-nums" :class="{ 'text-red-700': kelewatan }">
+                    <span class="font-semibold">{{ jumlahSiswa }} siswa</span>
+                    <span :class="kelewatan ? '' : 'text-slate-600'"> di {{ buat.kelas_ids.length }} ruang</span>
+                    <span v-if="kelewatan"> · paling banyak {{ paling }}</span>
+                </p>
+                <p v-for="pesan in galatKelas" :key="pesan" class="mt-1 text-base text-red-700">{{ pesan }}</p>
+            </div>
+
+            <div class="grid gap-4 sm:grid-cols-2">
                 <Isian v-slot="{ id, salah }" v-model="buat.durasi_menit" label="Durasi (menit)" :kesalahan="buat.errors.durasi_menit">
                     <input
                         :id="id"
@@ -135,12 +184,13 @@ async function salin(kunci, isi) {
                 </Isian>
             </div>
 
-            <label class="flex min-h-11 cursor-pointer items-center gap-3">
-                <input v-model="buat.dua_ruang" type="checkbox" role="switch" class="sakelar">
-                <span class="text-base">Dua ruang</span>
-            </label>
-
-            <button type="submit" class="tombol tombol-utama" :disabled="buat.processing">Buat simulasi</button>
+            <button
+                type="submit"
+                class="tombol tombol-utama"
+                :disabled="buat.processing || ! buat.kelas_ids.length || kelewatan"
+            >
+                {{ buat.processing ? 'Menyiapkan akun latihan' : 'Buat simulasi' }}
+            </button>
         </form>
 
         <div v-else class="bagian">

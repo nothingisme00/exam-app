@@ -8,13 +8,15 @@ use App\Models\Sekolah;
 use App\Support\HapusSekolah;
 use App\Support\SimulasiSekolah;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
-// Bagian Simulasi di Pengaturan. Sekolah latihan selalu dibaca dari sekolah
+// Menu Simulasi. Sekolah latihan selalu dibaca dari sekolah
 // operator yang masuk, tidak pernah dari kiriman, jadi tidak ada jalan ke
 // latihan sekolah lain.
 //
@@ -26,14 +28,28 @@ class SimulasiController extends Controller
     // Pengaturan.
     public function index(Request $request): Response
     {
-        $latihan = $this->induk($request)->latihan()->first();
+        $induk = $this->induk($request);
+        $latihan = $induk->latihan()->first();
 
         return Inertia::render('Operator/Simulasi', [
             'latihan' => $latihan ? SimulasiSekolah::ringkasan($latihan) : null,
+            'pilihanKelas' => $latihan ? [] : $this->kelasAsli($induk)
+                ->whereHas('siswa')
+                ->withCount('siswa')
+                ->orderBy('nama')
+                ->get()
+                ->map(fn (Kelas $kelas) => [
+                    'id' => $kelas->id,
+                    'nama' => $kelas->nama,
+                    'jumlah_siswa' => $kelas->siswa_count,
+                ]),
             'paling' => SimulasiSekolah::SISWA_PALING_BANYAK,
         ]);
     }
 
+    // Siswa disalin dari kelas asli yang dicentang operator, keputusan
+    // pemilik produk 22 November 2026. Kelasnya hanya dari sekolah operator
+    // sendiri di tahun ajaran aktif.
     public function store(Request $request): RedirectResponse
     {
         $induk = $this->induk($request);
@@ -43,22 +59,40 @@ class SimulasiController extends Controller
         }
 
         $isian = $request->validate([
-            'jumlah_siswa' => [
-                'required', 'integer', 'between:'.($request->boolean('dua_ruang') ? 2 : 1).','.SimulasiSekolah::SISWA_PALING_BANYAK,
-            ],
-            'dua_ruang' => ['boolean'],
+            'kelas_ids' => ['required', 'array'],
+            'kelas_ids.*' => ['integer', 'distinct'],
             ...$this->aturanUjian(),
         ], [
             ...$this->pesan(),
-            'jumlah_siswa.between' => $request->boolean('dua_ruang')
-                ? 'Dua ruang butuh 2 sampai '.SimulasiSekolah::SISWA_PALING_BANYAK.' siswa.'
-                : 'Jumlah siswa 1 sampai '.SimulasiSekolah::SISWA_PALING_BANYAK.'.',
-        ], ['jumlah_siswa' => 'jumlah siswa']);
+            'kelas_ids.required' => 'Pilih paling sedikit satu kelas.',
+        ]);
+
+        $kelas = $this->kelasAsli($induk)->whereKey($isian['kelas_ids'])->withCount('siswa')->get();
+
+        // Kelas sekolah lain dan kelas tahun lalu tidak ikut terbaca, jadi
+        // jumlahnya kurang dari kiriman.
+        foreach ($isian['kelas_ids'] as $urut => $id) {
+            if (! $kelas->contains('id', $id)) {
+                throw ValidationException::withMessages(["kelas_ids.{$urut}" => 'Kelas ini tidak ada di tahun ajaran aktif.']);
+            }
+        }
+
+        if ($kelas->sum('siswa_count') === 0) {
+            throw ValidationException::withMessages(['kelas_ids' => 'Kelas yang dipilih belum punya siswa.']);
+        }
+
+        if ($kelas->sum('siswa_count') > SimulasiSekolah::SISWA_PALING_BANYAK) {
+            throw ValidationException::withMessages([
+                'kelas_ids' => 'Paling banyak '.SimulasiSekolah::SISWA_PALING_BANYAK.' siswa. Kurangi kelasnya.',
+            ]);
+        }
+
+        // Akun latihan dibuat satu per satu lewat bcrypt, sama dengan impor siswa.
+        set_time_limit(0);
 
         SimulasiSekolah::siapkan(
             $induk,
-            (int) $isian['jumlah_siswa'],
-            $request->boolean('dua_ruang'),
+            $kelas->sortBy('nama')->values(),
             (int) $isian['durasi_menit'],
             Carbon::parse($isian['jadwal_mulai']),
         );
@@ -104,6 +138,11 @@ class SimulasiController extends Controller
         abort_if($sekolah->latihan_untuk_id !== null, 404);
 
         return $sekolah;
+    }
+
+    private function kelasAsli(Sekolah $induk): Builder
+    {
+        return Kelas::where('sekolah_id', $induk->id)->whereRelation('tahunAjaran', 'aktif', true);
     }
 
     private function latihan(Request $request): Sekolah

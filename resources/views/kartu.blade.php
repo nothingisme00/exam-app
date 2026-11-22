@@ -70,6 +70,26 @@
             border: 4px double #0f172a;
             background: #fff;
             padding: 1.5mm 2.5mm;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Tanda air kartu simulasi, keputusan pemilik produk 22 November 2026.
+           Absolute supaya tinggi kartu tidak berubah dan delapan kartu per
+           lembar tetap muat. Duduk di atas tulisan dan pucat, jadi tulisan
+           di bawahnya tetap terbaca dan tanda airnya tidak bisa ditutupi. */
+        .tanda-air {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transform: rotate(-25deg);
+            font-size: 10mm;
+            font-weight: 800;
+            letter-spacing: .08em;
+            color: rgba(15, 23, 42, .09);
+            pointer-events: none;
         }
 
         /* Logo kedua (Tut Wuri) di kiri, logo sekolah di kanan. Sisi yang logonya
@@ -148,7 +168,10 @@
 </head>
 <body data-alamat-masuk="{{ $alamatMasuk }}">
     <div class="atas">
-        <h1>Kartu {{ $sebutanUjian }} {{ $kelas->nama }}</h1>
+        <h1>Kartu {{ $simulasi ? 'simulasi' : $sebutanUjian }} {{ $kelas->nama }}</h1>
+        @if ($simulasi)
+            <p class="ingat">Akun di kartu ini hanya untuk simulasi, berbeda dengan kartu ujian sungguhan.</p>
+        @endif
         <p>{{ $siswa->count() }} kartu. Gunting per kotak, lalu bagikan ke siswa.</p>
         <p>Token ruangan tidak tercetak di kartu. Pengawas menuliskannya di papan tulis saat sesi dimulai.</p>
         <p>QR di kartu membuka {{ $alamatMasuk }}</p>
@@ -171,12 +194,15 @@
     <div class="lembar" style="--baris-ttd: {{ $nipKepala ? 4 : 3 }}">
         @foreach ($siswa as $satu)
             <div class="kartu">
+                @if ($simulasi)
+                    <div class="tanda-air" aria-hidden="true">SIMULASI</div>
+                @endif
                 <div class="kop">
                     @if ($logo || $logoKedua)
                         @if ($logoKedua)<img src="{{ $logoKedua }}" alt="">@else<div class="pengimbang"></div>@endif
                     @endif
                     <div class="teks">
-                        <p class="judul">Kartu peserta<br>{{ $judulUjian }}</p>
+                        <p class="judul">{{ $simulasi ? 'Kartu peserta simulasi' : 'Kartu peserta' }}<br>{{ $judulUjian }}</p>
                         <p class="sekolah">{{ $sekolah }}</p>
                         <p class="tahun">Tahun Pelajaran {{ $tahunAjaran }}</p>
                     </div>

@@ -13,13 +13,15 @@ use App\Models\SesiUjian;
 use App\Models\TahunAjaran;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 // Gladi bersih untuk operator, guru, pengawas, dan siswa, dibuat operator dari
-// halaman Pengaturan. Keputusan pemilik produk 18 November 2026, diperluas 22
-// November 2026 jadi dua sesi, boleh dua ruang, dan ada operator latihan.
+// menu Simulasi. Keputusan pemilik produk 18 November 2026, diperluas 22
+// November 2026 jadi dua sesi, operator latihan, dan siswa yang disalin dari
+// kelas asli pilihan operator.
 //
 // Isinya sekolah tersendiri, bukan kelas tiruan di sekolah asli, jadi daftar
 // siswa, paket, buku nilai, dan rapor sekolah asli tidak tersentuh. Karena
@@ -27,7 +29,8 @@ use Illuminate\Validation\ValidationException;
 // berlaku tanpa diubah, dan alur latihannya sama persis dengan aslinya.
 class SimulasiSekolah
 {
-    public const SISWA_PALING_BANYAK = 40;
+    // Menyimpan 200 akun sekitar 12 detik karena bcrypt.
+    public const SISWA_PALING_BANYAK = 200;
 
     public const DURASI_MENIT = 15;
 
@@ -49,9 +52,10 @@ class SimulasiSekolah
         return 'latihan-'.$induk->id;
     }
 
-    public static function siapkan(Sekolah $induk, int $jumlahSiswa, bool $duaRuang, int $durasi, CarbonInterface $mulai): Sekolah
+    /** @param Collection<int, Kelas> $kelasAsli kelas sekolah asli yang dipilih operator */
+    public static function siapkan(Sekolah $induk, Collection $kelasAsli, int $durasi, CarbonInterface $mulai): Sekolah
     {
-        return DB::transaction(function () use ($induk, $jumlahSiswa, $duaRuang, $durasi, $mulai) {
+        return DB::transaction(function () use ($induk, $kelasAsli, $durasi, $mulai) {
             $latihan = Sekolah::create([
                 'nama' => Str::limit('Latihan · '.$induk->nama, 150, ''),
                 'aktif' => true,
@@ -72,37 +76,46 @@ class SimulasiSekolah
             ]);
 
             $guru = self::akun($latihan, Peran::Guru, 'Guru Latihan');
+            $dipakai = [$guru->identitas];
 
-            // Satu ruang per kelas, sama dengan bawaan Jadwalkan ujian.
-            $kelas = collect($duaRuang ? ['X Latihan 1', 'X Latihan 2'] : ['X Latihan'])
-                ->map(fn (string $nama) => Kelas::create([
+            // Tiap kelas asli disalin bernama sama, jadi satu ruang per kelas
+            // seperti bawaan Jadwalkan ujian. Siswanya disalin dengan nama,
+            // NISN, jurusan, dan agama asli, tetapi akunnya khusus latihan:
+            // username dan kata sandi baru, supaya kartu asli tetap rahasia
+            // sampai hari ujian. Akun asli tidak pernah disentuh.
+            foreach ($kelasAsli as $asli) {
+                $kelas = Kelas::create([
                     'sekolah_id' => $latihan->id,
                     'tahun_ajaran_id' => $tahun->id,
-                    'nama' => $nama,
-                    'tingkat' => 10,
+                    'nama' => $asli->nama,
+                    'tingkat' => $asli->tingkat,
+                    'jurusan' => $asli->jurusan,
                     'wali_kelas_id' => $guru->id,
-                ]));
-
-            $dipakai = [$guru->identitas];
-            // Sisa pembagian masuk kelas pertama.
-            $perKelas = (int) ceil($jumlahSiswa / $kelas->count());
-
-            for ($nomor = 1; $nomor <= $jumlahSiswa; $nomor++) {
-                $sandi = KataSandiKartu::buat();
-                $dipakai[] = KataSandiKartu::usernameBaru($latihan->id, $dipakai);
-
-                $siswa = Pengguna::create([
-                    'sekolah_id' => $latihan->id,
-                    'peran' => Peran::Siswa,
-                    // Nol di depan supaya urut nama tetap 01, 02, ... 10,
-                    // bukan 1, 10, 11, ... 2 di daftar hadir.
-                    'nama' => sprintf('Siswa Latihan %02d', $nomor),
-                    'identitas' => end($dipakai),
-                    'kata_sandi' => $sandi,
-                    'kata_sandi_kartu' => $sandi,
                 ]);
 
-                $kelas[intdiv($nomor - 1, $perKelas)]->siswa()->attach($siswa->id, ['nomor_absen' => $nomor]);
+                $anggota = $asli->siswa()
+                    ->orderByRaw('anggota_kelas.nomor_absen nulls last')
+                    ->orderBy('nama')
+                    ->get(['pengguna.id', 'nama', 'nomor_induk', 'jurusan', 'agama']);
+
+                foreach ($anggota as $siswaAsli) {
+                    $sandi = KataSandiKartu::buat();
+                    $dipakai[] = KataSandiKartu::usernameBaru($latihan->id, $dipakai);
+
+                    $siswa = Pengguna::create([
+                        'sekolah_id' => $latihan->id,
+                        'peran' => Peran::Siswa,
+                        'nama' => $siswaAsli->nama,
+                        'nomor_induk' => $siswaAsli->nomor_induk,
+                        'jurusan' => $siswaAsli->jurusan,
+                        'agama' => $siswaAsli->agama,
+                        'identitas' => end($dipakai),
+                        'kata_sandi' => $sandi,
+                        'kata_sandi_kartu' => $sandi,
+                    ]);
+
+                    $kelas->siswa()->attach($siswa->id, ['nomor_absen' => $siswaAsli->pivot->nomor_absen]);
+                }
             }
 
             self::ulangi($latihan, $durasi, $mulai);
@@ -155,14 +168,20 @@ class SimulasiSekolah
             $guru = $latihan->pengguna()->where('peran', Peran::Guru)->orderBy('id')->firstOrFail();
             $sebutan = TampilanSekolah::sebutan($latihan);
 
-            $baru = function (string $jenis, string $akhiran, array $lain) use ($latihan, $tahun, $mapel, $durasi, $guru, $sebutan, $kelas) {
+            // Jenjang paket hanya kalau semua kelas satu jenjang, sama dengan
+            // aturan paket guru.
+            $jenjang = $kelas->pluck('tingkat')->unique();
+            $tingkat = $jenjang->count() === 1 ? $jenjang->first() : null;
+            $namaTingkat = $tingkat ? ' - '.PaketUjian::namaTingkat($tingkat) : '';
+
+            $baru = function (string $jenis, string $akhiran, array $lain) use ($latihan, $tahun, $mapel, $durasi, $guru, $sebutan, $kelas, $tingkat, $namaTingkat) {
                 $paket = PaketUjian::create([
                     'sekolah_id' => $latihan->id,
                     'tahun_ajaran_id' => $tahun->id,
                     'mapel_id' => $mapel->id,
-                    'nama' => $sebutan[$jenis].' - '.$mapel->nama.' - Kelas X'.$akhiran,
+                    'nama' => $sebutan[$jenis].' - '.$mapel->nama.$namaTingkat.$akhiran,
                     'jenis_ujian' => $jenis,
-                    'tingkat' => 10,
+                    'tingkat' => $tingkat,
                     'durasi_menit' => $durasi,
                     'dibuat_oleh' => $guru->id,
                     'status' => 'draf',

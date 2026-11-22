@@ -39,6 +39,11 @@ class KartuController extends Controller
 
         $tampilan = TampilanSekolah::isi($sekolah);
         $sebutan = TampilanSekolah::sebutan($sekolah);
+        // Kartu simulasi berjudul simulasi dan bertanda air SIMULASI,
+        // keputusan pemilik produk 22 November 2026. Kopnya nama dan logo
+        // sekolah asli, karena sekolah latihan sengaja tanpa logo.
+        $simulasi = $sekolah->latihan_untuk_id !== null;
+        $kop = $simulasi ? TampilanSekolah::isi($induk = Sekolah::findOrFail($sekolah->latihan_untuk_id)) : $tampilan;
         $ujian = self::ujian($kelas, $request->query('ujian'));
         // QR di tiap kartu, sama untuk semua siswa, keputusan pemilik produk
         // 20 November 2026. url() mengikuti alamat yang dibuka operator, jadi
@@ -48,9 +53,10 @@ class KartuController extends Controller
         return view('kartu', [
             'alamatMasuk' => $alamatMasuk,
             'alamatLokal' => in_array(parse_url($alamatMasuk, PHP_URL_HOST), ['localhost', '127.0.0.1'], true),
-            'sekolah' => $sekolah->nama,
-            'logo' => TampilanSekolah::alamatBerkas($tampilan['logo']),
-            'logoKedua' => TampilanSekolah::alamatBerkas($tampilan['logo_kedua']),
+            'simulasi' => $simulasi,
+            'sekolah' => $simulasi ? $induk->nama : $sekolah->nama,
+            'logo' => TampilanSekolah::alamatBerkas($kop['logo']),
+            'logoKedua' => TampilanSekolah::alamatBerkas($kop['logo_kedua']),
             'kelas' => $kelas,
             'tahunAjaran' => $kelas->tahunAjaran->nama,
             'siswa' => $siswa,

@@ -8358,3 +8358,48 @@ rusak:
 Tesnya di `tests/Feature/Guru/PaketDikembalikanTest.php`,
 `tests/Feature/Guru/TipeSoalTest.php`, `ImporSoalTest`, `PapanSetoranTest`,
 `SoalKembarTest`, `tests/js/tipe.test.js`, dan `tests/js/kirimPaket.test.js`.
+
+## Perubahan 22 November 2026: simulasi dari siswa asli dan kartu bertanda SIMULASI
+
+Pemilik produk minta kartu simulasi berisi data siswa asli sekolahnya, dengan
+judul yang menyebut simulasi dan tanda air SIMULASI. Dipilih dari pertanyaan:
+**operator mencentang kelas asli** (semua siswa sekolah sekaligus tidak
+dipilih), dan **username serta kata sandi khusus latihan** supaya kartu asli
+tetap rahasia sampai hari ujian (sama dengan kartu asli tidak dipilih). Isian
+Jumlah siswa dan sakelar Dua ruang dibuang, karena satu kelas yang dicentang
+jadi satu ruang. PRD 7.13 sudah diperbarui. Tidak ada migrasi.
+
+Hal yang gampang rusak:
+
+1. **Akun asli tidak pernah disalin kata sandinya maupun username-nya.**
+   `SimulasiSekolah::siapkan` hanya menyalin `nama`, `nomor_induk`, `jurusan`,
+   `agama`, dan `nomor_absen`, lalu membuat username lewat
+   `KataSandiKartu::usernameBaru` dan kata sandi lewat `KataSandiKartu::buat`.
+   Kelas latihan bernama, berjenjang, dan berjurusan sama dengan kelas asli.
+2. **Kelas hanya dari sekolah operator sendiri di tahun ajaran aktif,** lewat
+   `SimulasiController::kelasAsli`. Nomor kiriman yang tidak terbaca ditolak
+   di `kelas_ids.N`. Paling banyak `SimulasiSekolah::SISWA_PALING_BANYAK`, 200
+   siswa, ditolak di `kelas_ids`. `store` memanggil `set_time_limit(0)` karena
+   tiap akun lewat bcrypt.
+3. **Paket bertingkat hanya kalau semua kelas satu jenjang,** dan namanya
+   tanpa bagian kelas kalau campur jenjang. Dibaca di `ulangi` dari kelas
+   latihan, jadi simulasi lama bersiswa karangan tetap bisa diulang.
+4. **Kartu sekolah latihan lewat `simulasi` di `KartuController::tampilkan`,**
+   dari `latihan_untuk_id`, jadi kartu yang dicetak Operator Latihan dari
+   halaman Siswa ikut bertanda. Judulnya "Kartu peserta simulasi", dan **kopnya
+   nama serta dua logo sekolah asli,** karena sekolah latihan sengaja tanpa
+   logo. Tanda tangan digital tetap tidak ikut, karena alamatnya membaca
+   sekolah akun yang membuka.
+5. **Tanda air `.tanda-air` absolute di tiap `.kartu`,** yang sekarang
+   `position: relative` dan `overflow: hidden`, supaya tinggi kartu tidak
+   berubah dan delapan kartu per lembar tetap muat. 10 mm, miring -25 derajat,
+   kepekatan 0,09, di atas tulisan supaya tidak bisa ditutupi. Pada 15 mm
+   huruf S terpotong di tepi kartu, ketahuan lewat browse. Kartu sekolah
+   sungguhan tanpa tanda air, dijaga tes.
+
+Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 sebagai operator
+SMK Contoh: formulir centang kelas, simulasi XII DKV 1 dan 2 berisi 12 siswa
+asli di dua ruang, kartu XII DKV 1 berkop SMK Contoh dengan tanda air utuh,
+PDF 10 kartu dua halaman, dan Adi Nugroho masuk lewat `/latihan-3` dengan akun
+dari kartunya. Data ujinya sudah dihapus. Tesnya di
+`tests/Feature/Operator/SimulasiTest.php`.
