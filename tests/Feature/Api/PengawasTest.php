@@ -208,6 +208,33 @@ class PengawasTest extends TestCase
         $this->assertSame(['Bayu', 'Zaki', 'Siti Rahma', 'Andi', 'Yuni'], $urutan);
     }
 
+    public function test_yang_terkunci_keluar_halaman_paling_atas(): void
+    {
+        foreach ([['Andi', 0, false], ['Bayu', 3, false], ['Zaki', 0, true]] as [$nama, $diamMenit, $terkunci]) {
+            $siswa = Pengguna::create([
+                'sekolah_id' => $this->guru->sekolah_id,
+                'peran' => Peran::Siswa,
+                'nama' => $nama,
+                'identitas' => 'nisn-'.strtolower($nama),
+                'kata_sandi' => 'rahasia123',
+            ]);
+
+            $this->sesi->peserta()->create([
+                'siswa_id' => $siswa->id,
+                'paket_id' => $this->paket->id,
+                'status' => 'mengerjakan',
+                'mulai_pada' => now()->subHour(),
+                'terakhir_sinkron' => now()->subMinutes($diamMenit),
+            ])->forceFill(['terkunci' => $terkunci])->save();
+        }
+
+        $urutan = $this->actingAs($this->guru)
+            ->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')
+            ->json('peserta.*.nama');
+
+        $this->assertSame(['Zaki', 'Bayu', 'Siti Rahma', 'Andi'], $urutan);
+    }
+
     public function test_yang_bukan_pengawas_sesi_itu_ditolak(): void
     {
         $orangLain = $this->buatAkun(Peran::Guru, 'guru-lain');

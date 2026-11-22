@@ -101,7 +101,11 @@ class KeadaanPeserta
             // Pembanding sortBy dipanggil dengan dua baris sekaligus. Dulu
             // hanya membaca baris pertama, jadi yang terputus tidak naik.
             // Nama tanpa membedakan huruf besar, sama dengan daftar hadir.
+            // Siswa yang terkunci keluar halaman paling atas, keputusan pemilik
+            // produk 22 November 2026, supaya pengawas yang mendengar alarm
+            // langsung melihat namanya tanpa menggulir.
             ->sortBy([
+                fn ($a, $b) => $b['terkunci'] <=> $a['terkunci'],
                 fn ($a, $b) => self::URUTAN[$a['keadaan']] <=> self::URUTAN[$b['keadaan']],
                 fn ($a, $b) => strnatcasecmp($a['nama'], $b['nama']),
             ])

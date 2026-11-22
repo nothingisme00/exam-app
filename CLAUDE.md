@@ -4933,6 +4933,12 @@ Hal yang gampang rusak:
    "baru saja keluar halaman" dan bunyinya hanya milik `PapanPantau.vue`, lewat
    `ditandai` di halaman itu. Semua siswa hari ini dan Cari peserta tidak
    berbunyi, tetapi ikut menampilkan lencana Terkunci.
+   **Siswa yang terkunci paling atas di daftar** sejak 22 November 2026,
+   permintaan pemilik produk, lewat pembanding pertama di `sortBy`
+   `KeadaanPeserta::daftar`, jadi ketiga layar itu ikut. Nomor urut tidak
+   berubah karena dari `nomorUrut`. Begitu Izinkan lanjut ditekan, siswanya
+   turun lagi. Tesnya `test_yang_terkunci_keluar_halaman_paling_atas` di
+   `PengawasTest`.
 9. Papan pantau tidak menyegar selama tab tersembunyi, jadi sirene hanya
    terdengar kalau layar HP pengawas menyala. Sejak 13 November 2026 HP
    pengawas di latar dikabari lewat notifikasi, lihat bagian alarm keluar
