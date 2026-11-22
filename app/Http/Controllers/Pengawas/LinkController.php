@@ -131,8 +131,16 @@ class LinkController extends Controller
 
     private function masukkan(Request $request, SesiUjian $sesi, ?string $perangkat): RedirectResponse
     {
-        Auth::login($sesi->pengawas()->firstOrFail());
-        $request->session()->regenerate();
+        $pengawas = $sesi->pengawas()->firstOrFail();
+
+        // Pengawas yang membuka linknya lagi selagi masih masuk tidak
+        // dimasukkan ulang, sama dengan lembar jaga. Dulu nomor sesinya selalu
+        // diganti, dan papan pantau di tab lain yang sedang bertanya bisa ikut
+        // terputus. 22 November 2026.
+        if (! $request->user()?->is($pengawas)) {
+            Auth::login($pengawas);
+            $request->session()->regenerate();
+        }
 
         $balik = redirect('/pengawas/sesi/'.$sesi->id);
 

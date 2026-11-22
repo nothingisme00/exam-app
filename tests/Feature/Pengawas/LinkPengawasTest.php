@@ -5,8 +5,11 @@ namespace Tests\Feature\Pengawas;
 use App\Enums\Peran;
 use App\Models\Pengguna;
 use App\Models\SesiUjian;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\MembuatSesiUjian;
@@ -129,6 +132,39 @@ class LinkPengawasTest extends TestCase
             ->assertRedirect('/pengawas/sesi/'.$this->sesi->id);
 
         $this->assertAuthenticatedAs($pengawas);
+    }
+
+    // HP bekas simulasi lama. Akunnya ikut terhapus bersama simulasinya, tetapi
+    // sesi di HP masih menyimpan nomor akun itu beserta sidik kata sandinya.
+    // Dulu pengawas baru langsung dikeluarkan ke layar masuk sesudah menekan
+    // Masuk sebagai pengawas. Laporan pemilik produk 22 November 2026.
+    public function test_sisa_akun_terhapus_di_hp_tidak_mengeluarkan_pengawas_baru(): void
+    {
+        $kunci = $this->pasangLink();
+
+        $this->withSession([Auth::guard()->getName() => 999999, 'password_hash_web' => Hash::make('sandilama12')])
+            ->post($this->alamat($kunci), ['nama' => 'Pak Andi'])
+            ->assertRedirect('/pengawas/sesi/'.$this->sesi->id);
+
+        $this->get('/pengawas/sesi/'.$this->sesi->id)->assertOk();
+        $this->assertAuthenticatedAs(Pengguna::where('peran', Peran::Pengawas)->firstOrFail());
+    }
+
+    // Membuka linknya lagi selagi masih masuk tidak memasukkan ulang. Dulu
+    // nomor sesinya selalu diganti, dan papan pantau di tab lain yang sedang
+    // bertanya bisa ikut terputus.
+    public function test_pengawas_yang_membuka_linknya_lagi_tidak_dimasukkan_ulang(): void
+    {
+        $kunci = $this->pasangLink();
+        $perangkat = $this->klaim($kunci, 'Pak Andi')->getCookie('perangkat_pengawas', decrypt: true)->getValue();
+
+        Event::fake([Login::class]);
+
+        $this->withCookie('perangkat_pengawas', $perangkat)
+            ->get($this->alamat($kunci))
+            ->assertRedirect('/pengawas/sesi/'.$this->sesi->id);
+
+        Event::assertNotDispatched(Login::class);
     }
 
     public function test_mengganti_link_mematikan_link_lama_dan_mengeluarkan_pengawasnya(): void

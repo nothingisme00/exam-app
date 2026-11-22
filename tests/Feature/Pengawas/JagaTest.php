@@ -10,6 +10,7 @@ use App\Models\SesiUjian;
 use App\Models\TahunAjaran;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\MembuatSesiUjian;
@@ -193,6 +194,18 @@ class JagaTest extends TestCase
 
         $this->assertAuthenticatedAs($pengawas);
         $this->get('/pengawas/sesi/'.$this->sesi->id)->assertOk();
+    }
+
+    // HP bekas simulasi lama yang akunnya ikut terhapus, lihat tes yang sama di
+    // LinkPengawasTest. Laporan pemilik produk 22 November 2026.
+    public function test_sisa_akun_terhapus_di_hp_tidak_mengeluarkan_pengawas_baru(): void
+    {
+        $this->withSession([Auth::guard()->getName() => 999999, 'password_hash_web' => Hash::make('sandilama12')]);
+
+        $this->pilih($this->sesi, 'Bu Rina')->assertRedirect('/pengawas/sesi/'.$this->sesi->id);
+
+        $this->get('/pengawas/sesi/'.$this->sesi->id)->assertOk();
+        $this->assertAuthenticatedAs(Pengguna::where('peran', Peran::Pengawas)->firstOrFail());
     }
 
     // Papan pantau yang menolak pengawasnya, misalnya jam tugasnya habis,

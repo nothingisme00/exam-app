@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AkunMasihAktif;
+use App\Http\Middleware\AuthenticateSession;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\LanggananSekolah;
@@ -12,7 +13,6 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
-use Illuminate\Session\Middleware\AuthenticateSession;
 use Symfony\Component\HttpFoundation\Response;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -32,6 +32,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->preventRequestForgery(except: ['bayar/kabar']);
         // AuthenticateSession mengeluarkan sesi dan cookie ingat saya yang
         // membawa kata sandi lama, begitu kata sandinya diganti siapapun.
+        // Turunan milik aplikasi, bukan bawaan Laravel, supaya sidik akun yang
+        // sudah dihapus tidak mengeluarkan akun berikutnya. Lihat kelasnya.
         $middleware->web(append: [AuthenticateSession::class, AkunMasihAktif::class, HandleInertiaRequests::class]);
         $middleware->alias([
             'peran' => EnsureRole::class,

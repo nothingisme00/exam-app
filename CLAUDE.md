@@ -2791,7 +2791,9 @@ sandinya atau operator menekan Kata sandi baru. Hal yang gampang rusak:
    saya, lalu mengeluarkan yang tidak cocok lagi. Berlaku untuk semua peran
    dan semua pintu ganti kata sandi tanpa kode di tiap controller. Siswa yang
    kata sandinya diganti operator di tengah ujian ikut keluar, jawabannya aman
-   di perangkat, dan ia masuk lagi dengan kata sandi baru.
+   di perangkat, dan ia masuk lagi dengan kata sandi baru. Sejak 22 November
+   2026 lewat turunannya `App\Http\Middleware\AuthenticateSession`, lihat
+   bagian sisa akun yang terhapus di akhir berkas.
 2. **`Guru\AkunController::kataSandi` memanggil `Auth::login` dengan remember
    sesudah menyimpan,** supaya cookie ingat saya di HP itu ikut baru. Tanpa
    itu HP yang mengganti ikut keluar begitu sesinya habis.
@@ -2799,7 +2801,9 @@ sandinya atau operator menekan Kata sandi baru. Hal yang gampang rusak:
    tes.** Sesi tes dipakai bersama sepanjang satu tes, jadi akun kedua yang
    dipasang lewat `actingAs` dikira memakai kata sandi lama. Di aplikasi
    sungguhan berganti akun selalu lewat masuk, keluar, atau link pengawas, dan
-   ketiganya memperbarui sidiknya di akhir permintaan.
+   ketiganya memperbarui sidiknya di akhir permintaan. Satu pengecualian
+   ditemukan 22 November 2026: akun yang dihapus selagi masuk, lihat akhir
+   berkas.
 4. Mengubah biaya bcrypt di `.env` membuat sidik setiap akun berganti saat ia
    masuk berikutnya, jadi perangkat lain akun itu keluar sekali. Itu wajar.
 
@@ -8171,3 +8175,62 @@ latihan, karena alamatnya 404 untuknya. Hal yang gampang rusak:
    `ringkasan.durasi`, yaitu paket terkunci pertama.
 
 Tesnya di `tests/Feature/Operator/SimulasiTest.php`.
+
+## Perubahan 22 November 2026: sisa akun yang terhapus tidak mengusir akun berikutnya
+
+Pemilik produk mencoba simulasi di HP yang dulu dipakai simulasi lama.
+Simulasinya dihapus lalu dibuat lagi untuk mencoba Dua ruang. Sesudah menekan
+Masuk sebagai pengawas di link baru, HP itu langsung jatuh ke layar masuk, dan
+baru berhasil sesudah link dibuka lagi. Siswa latihan yang masuk lewat
+`/latihan-3` di HP bekas simulasi lama kena hal yang sama. Keduanya sudah
+ditiru lewat browse sebelum diperbaiki. Tidak ada migrasi.
+
+Perumpamaan yang dipakai: kartu nama pemilik lama masih terselip di dompet.
+Penjaga pintu membacanya, mengira orang baru ini mengganti kata sandi, lalu
+mengusirnya.
+
+Penyebabnya dari kode Laravel sendiri:
+
+1. Hapus simulasi menghapus semua akun latihan. HP yang sedang memegang salah
+   satunya tetap menyimpan sesinya: nomor akun yang sudah tidak ada, ditambah
+   sidik kata sandinya (`password_hash_web`). HP itu jadi tamu.
+2. `Auth::login` hanya mengganti nomor akun (`SessionGuard::updateSession`),
+   data sesi lain ikut terbawa. `AuthenticateSession` bawaan langsung lewat
+   untuk permintaan tamu, jadi sidik lama tidak diganti.
+3. Permintaan berikutnya membandingkan kata sandi akun baru dengan sidik lama,
+   tidak cocok, lalu mengosongkan sesi dan mengalihkan ke `/masuk`.
+
+Berlaku juga di sekolah sungguhan sesudah siswa atau guru yang sedang masuk
+dihapus, misalnya Hapus siswa atau Hapus semua di impor.
+
+Hal yang gampang rusak:
+
+1. **`App\Http\Middleware\AuthenticateSession` wajib menggantikan bawaan
+   Laravel di `bootstrap/app.php`.** Turunan itu membuang
+   `password_hash_web` dari sesi tamu sebelum memanggil induknya. Sesi tamu
+   tidak punya akun, jadi sidik apa pun di sana pasti sisa akun lama. Sidik
+   akun baru disimpan induknya di permintaan berikutnya. Satu tempat ini
+   menutup semua pintu masuk: link per ruang, link bersama termasuk masuk lagi
+   lewat kuki, layar masuk, dan kode dari HP superadmin. Ingat saya tidak
+   tersentuh, karena akunnya terbaca lewat cookie jadi bukan tamu. Karena
+   turunan, kontrak `AuthenticatesSessions` dan urutan prioritas middleware
+   tetap sama.
+2. **`be` di `tests/TestCase.php` tetap perlu.** `actingAs` dua akun dalam
+   satu tes berganti akun tanpa lewat tamu, jadi turunan ini tidak
+   menolongnya.
+3. **Sesi tamu bersidik lama ditiru di tes lewat**
+   `withSession([Auth::guard()->getName() => 999999, 'password_hash_web' => Hash::make(...)])`.
+   Nomor sesi di tes berganti tiap permintaan, jadi jangan menguji lewat
+   `session()->getId()`.
+4. **`LinkController::masukkan` tidak memasukkan ulang pengawas yang sudah
+   masuk,** sama dengan `JagaController::buka`. Dulu membuka link lagi selalu
+   mengganti nomor sesi, dan papan pantau di tab lain yang sedang bertanya bisa
+   ikut terputus. Tesnya memastikan peristiwa `Login` tidak terjadi.
+
+Ditemukan saat menelusuri dan tidak dikerjakan, bukan penyebab laporan ini:
+link pengawas yang dibuka di browser yang sedang masuk akun lain (misalnya
+operator sekolah asli membuka link simulasi) diam-diam mengganti akun itu,
+lalu kedua tab saling rebut akun lewat masuk lagi otomatis. Halaman link
+simulasi yang dibuka tanpa akun juga berlogo sekolah asli.
+
+Tesnya di `LinkPengawasTest`, `JagaTest`, dan `MasukTest`.

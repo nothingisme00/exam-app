@@ -28,7 +28,8 @@ abstract class TestCase extends BaseTestCase
     // dan sesi tes dipakai bersama sepanjang satu tes. Di aplikasi sungguhan
     // berganti akun selalu lewat masuk atau keluar yang memperbarui sidik itu,
     // sedangkan actingAs tidak, jadi akun kedua dalam satu tes dikira memakai
-    // kata sandi lama lalu dikeluarkan.
+    // kata sandi lama lalu dikeluarkan. Sidik yang tertinggal di sesi tamu,
+    // misalnya akun yang sudah dihapus, dibuang App\Http\Middleware\AuthenticateSession.
     public function be(Authenticatable $user, $guard = null)
     {
         $this->app['session.store']->forget('password_hash_web');

@@ -8,8 +8,10 @@ use Fiber;
 use Illuminate\Auth\Events\Attempting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\MembuatAkun;
@@ -72,6 +74,21 @@ class MasukTest extends TestCase
             'identitas' => 'kmnt23456',
             'kata_sandi' => 'rahasia123',
         ])->assertRedirect('/siswa');
+    }
+
+    // HP bekas akun yang sudah dihapus, misalnya siswa latihan sesudah Hapus
+    // simulasi lalu Buat lagi. Sesinya masih menyimpan sidik kata sandi akun
+    // lama, dan dulu akun berikutnya berhasil masuk lalu langsung dikeluarkan
+    // ke layar masuk. Laporan pemilik produk 22 November 2026.
+    public function test_sisa_akun_terhapus_di_hp_tidak_mengeluarkan_akun_berikutnya(): void
+    {
+        $this->buatAkun(Peran::Siswa, 'kmnt23456');
+
+        $this->withSession([Auth::guard()->getName() => 999999, 'password_hash_web' => Hash::make('sandilama12')])
+            ->post('/masuk', ['identitas' => 'kmnt23456', 'kata_sandi' => 'rahasia123'])
+            ->assertRedirect('/siswa');
+
+        $this->get('/siswa')->assertOk();
     }
 
     // BCRYPT_ROUNDS diturunkan dari 12 ke 10 pada 4 Oktober 2026, jadi tiap
