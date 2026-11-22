@@ -8378,9 +8378,13 @@ Hal yang gampang rusak:
    Kelas latihan bernama, berjenjang, dan berjurusan sama dengan kelas asli.
 2. **Kelas hanya dari sekolah operator sendiri di tahun ajaran aktif,** lewat
    `SimulasiController::kelasAsli`. Nomor kiriman yang tidak terbaca ditolak
-   di `kelas_ids.N`. Paling banyak `SimulasiSekolah::SISWA_PALING_BANYAK`, 200
-   siswa, ditolak di `kelas_ids`. `store` memanggil `set_time_limit(0)` karena
-   tiap akun lewat bcrypt.
+   di `kelas_ids.N`. Paling banyak `SimulasiSekolah::SISWA_PALING_BANYAK`, 500
+   siswa, ditolak di `kelas_ids`. Sempat 200 lalu dinaikkan pemilik produk di
+   hari yang sama sesudah dijelaskan waktunya: tiap akun sekitar 0,06 detik
+   lewat bcrypt, jadi 500 siswa sekitar 30 detik, dan nginx memutus permintaan
+   sesudah 60 detik (`fastcgi_read_timeout` bawaan). Jangan dinaikkan lagi
+   tanpa memindahkan pembuatannya ke belakang layar. `store` memanggil
+   `set_time_limit(0)` supaya PHP sendiri tidak berhenti lebih dulu.
 3. **Paket bertingkat hanya kalau semua kelas satu jenjang,** dan namanya
    tanpa bagian kelas kalau campur jenjang. Dibaca di `ulangi` dari kelas
    latihan, jadi simulasi lama bersiswa karangan tetap bisa diulang.

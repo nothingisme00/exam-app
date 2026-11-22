@@ -29,8 +29,9 @@ use Illuminate\Validation\ValidationException;
 // berlaku tanpa diubah, dan alur latihannya sama persis dengan aslinya.
 class SimulasiSekolah
 {
-    // Menyimpan 200 akun sekitar 12 detik karena bcrypt.
-    public const SISWA_PALING_BANYAK = 200;
+    // Keputusan pemilik produk 22 November 2026. Menyimpan 500 akun sekitar
+    // 30 detik karena bcrypt, di bawah batas 60 detik nginx.
+    public const SISWA_PALING_BANYAK = 500;
 
     public const DURASI_MENIT = 15;
 
