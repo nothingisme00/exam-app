@@ -336,6 +336,8 @@ class PekerjaanGuruTest extends TestCase
                 $this->assertNotContains('Milik guru lain', array_column($paket['daftar'], 'nama'));
                 // Ulangan harian terjadwal rumahnya halaman Jadwal.
                 $this->assertStringEndsWith('/jadwal', $paket['daftar'][1]['alamat']);
+                // Supaya lencananya Dijadwalkan, bukan Disetujui.
+                $this->assertSame('UH', $paket['daftar'][1]['jenis_ujian']);
             }
         );
     }

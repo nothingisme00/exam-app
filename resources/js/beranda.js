@@ -9,7 +9,7 @@ export const STATUS = [
     { kunci: 'draf', nama: 'Draf', warna: '#64748b' },
     { kunci: 'dikembalikan', nama: 'Dikembalikan', warna: '#ef4444' },
     { kunci: 'diajukan', nama: 'Diajukan', warna: '#f59e0b' },
-    { kunci: 'terkunci', nama: 'Terkunci', warna: '#2563eb' },
+    { kunci: 'terkunci', nama: 'Disetujui', warna: '#2563eb' },
     { kunci: 'selesai', nama: 'Selesai', warna: '#059669' },
 ]
 
@@ -17,14 +17,26 @@ export function statusPaket(satu) {
     return satu.dikembalikan ? 'dikembalikan' : satu.status
 }
 
-// Warna lencana status, dipakai tabel paket operator, beranda guru, dan
-// daftar paket guru. Satu tingkat lebih pucat dari warna donat di atas.
-const WARNA_LENCANA = { draf: 'netral', dikembalikan: 'merah', diajukan: 'kuning', terkunci: 'biru', selesai: 'hijau' }
+// Warna lencana status, dipakai tabel paket operator dan beranda guru. Satu
+// tingkat lebih pucat dari warna donat di atas, kecuali Disetujui yang hijau
+// bercentang sejak 23 November 2026. Donatnya tetap biru supaya tidak punya
+// dua hijau. Ulangan harian tidak lewat operator, jadi terkuncinya Dijadwalkan.
+const WARNA_LENCANA = { draf: 'netral', dikembalikan: 'merah', diajukan: 'kuning', terkunci: 'hijau', selesai: 'hijau' }
 
 export function lencanaPaket(satu) {
     const kunci = statusPaket(satu)
 
-    return { nama: STATUS.find((isi) => isi.kunci === kunci).nama, warna: WARNA_LENCANA[kunci] }
+    if (kunci === 'terkunci' && satu.jenis_ujian === 'UH') {
+        return { nama: 'Dijadwalkan', warna: 'biru', centang: false }
+    }
+
+    return { nama: STATUS.find((isi) => isi.kunci === kunci).nama, warna: WARNA_LENCANA[kunci], centang: kunci === 'terkunci' }
+}
+
+// Tanda Disetujui di samping nama paket, untuk tempat yang lencana statusnya
+// terpisah. Paket selesai memang sudah disetujui.
+export function disetujui(satu) {
+    return ['terkunci', 'selesai'].includes(satu.status) && satu.jenis_ujian !== 'UH'
 }
 
 // Daftar paket guru, 19 November 2026: tombol status berangka dan kotak cari

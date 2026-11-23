@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\PaketUjian;
 use App\Models\Soal;
 use App\Models\TahunAjaran;
+use App\Support\BobotOtomatis;
 use App\Support\BuangJawabanLama;
 use App\Support\EksporSoal;
 use App\Support\GambarSoal;
@@ -103,6 +104,9 @@ class PaketUjianController extends Controller
             'jawabanDibuangPada' => $paket->jawaban_dibuang_pada?->translatedFormat('j F Y'),
             'isiTersegel' => $tersegel,
             'unduhan' => $tersegel ? [] : EksporSoal::ringkas($isi),
+            // Poin per tipe soal dan jumlah yang diterima tiap siswa. Hanya
+            // angka, jadi tetap dikirim selama paket disegel.
+            'penilaian' => BobotOtomatis::rincian($paket),
             // Bentuknya sama dengan IsiSoal.vue milik guru, supaya operator
             // membaca soal utuh beserta gambarnya dari komponen yang sama.
             // stimulus_id dipakai layar untuk menulis cerita sekali saja.

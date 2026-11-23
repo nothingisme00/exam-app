@@ -8,7 +8,7 @@ import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import SaringKeadaan from '../../Komponen/SaringKeadaan.vue'
 import Utama from '../../Layouts/Utama.vue'
-import { perStatus, saringDaftarPaket } from '../../beranda.js'
+import { disetujui, perStatus, saringDaftarPaket } from '../../beranda.js'
 
 const props = defineProps({
     tahunAjaran: { type: Object, default: null },
@@ -81,6 +81,7 @@ const tampil = computed(() => saringDaftarPaket(props.daftar, status.value, kata
                         <div class="flex flex-wrap items-center gap-2">
                             <p class="text-base font-semibold">{{ paket.nama }}</p>
                             <Lencana v-if="paket.dikembalikan" warna="merah">Dikembalikan</Lencana>
+                            <Lencana v-if="disetujui(paket)" warna="hijau" centang>Disetujui</Lencana>
                             <Lencana v-if="paket.terlambat" warna="merah">Terlambat</Lencana>
                         </div>
                         <p class="meta mt-1">

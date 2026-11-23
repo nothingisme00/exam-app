@@ -266,6 +266,21 @@ class PapanSetoranTest extends TestCase
         );
     }
 
+    public function test_paket_yang_disetujui_operator_ditandai(): void
+    {
+        $diajukan = $this->paketDenganTarget('Diajukan', 2);
+        $diajukan->update(['status' => 'diajukan']);
+        $terkunci = $this->paketDenganTarget('Terkunci', 2);
+        $terkunci->update(['status' => 'terkunci']);
+
+        $this->actingAs($this->panitia)->get('/operator/setoran')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where(
+                'tagihan',
+                fn ($tagihan) => collect($tagihan)->pluck('disetujui', 'id')->all() === [$terkunci->id => true, $diajukan->id => false],
+            )
+        );
+    }
+
     public function test_tanpa_tenggat_papan_tetap_terbuka_dengan_ajakan_menetapkan(): void
     {
         $this->actingAs($this->panitia)->get('/operator/setoran')->assertInertia(

@@ -1073,7 +1073,8 @@ Papan nomor menyebut 12 dari 30 soal kalau operator memberi target, atau
 **Soal pengacak.** Kedua jumlah soal menghitung semua jenis termasuk esai.
 Esai tidak pernah diundi, semua siswa mendapat semua esai. Yang diundi hanya
 soal non-esai, sekali saat siswa mulai, lewat `App\Support\PengundiSoal`, dan
-hasilnya disimpan di `peserta_ujian.soal_terpilih`.
+hasilnya disimpan di `peserta_ujian.soal_terpilih`. Sejak 23 November 2026
+undiannya per tipe soal, lihat bagian poin per tipe soal di akhir berkas.
 
 Jalan ke soal milik satu siswa hanya lewat `PesertaUjian::soalDikerjakan()`.
 Paket untuk perangkat, penerimaan jawaban, penilaian, dan analisis butir
@@ -1083,8 +1084,10 @@ siswa itu, dan nilainya jadi salah diam diam. Peserta lama bernilai kosong
 dan dianggap menerima semua soal.
 
 **Bobot dihitung otomatis** oleh `App\Support\BobotOtomatis` saat operator
-mengunci. Skor esai tetap dari guru, sisanya dari 100 dibagi rata ke soal
+mengunci. Skor esai tetap dari guru, sisanya dari 100 dibagi ke soal
 non-esai yang dikerjakan satu siswa, jadi total bobot tiap siswa tepat 100.
+Sejak 23 November 2026 dibagi menurut tipe soal, bukan rata, lihat bagian
+poin per tipe soal di akhir berkas.
 Karena bisa pecahan, `paket_soal.bobot` sekarang `numeric(6,2)`. Pemeriksaan
 yang sama dipakai saat guru mengajukan, supaya paket tidak macet di meja
 operator.
@@ -3224,7 +3227,8 @@ dan gambarnya hanya di kartu. Di HP cukup ikon panah, tombol tiruan Detail
 baru muncul mulai `sm`, karena di kanan baris HP ia menjepit teks soal. **`ringkasan.total_bobot` dibuang dari
 `Guru\PaketUjianController::lihat`.** Dengan soal pengacak yang berjumlah 100
 adalah bobot tiap siswa, bukan seluruh paket, dan angkanya dulu tampil
-117.44000000000001. Jangan dikembalikan.
+117.44000000000001. Jangan dikembalikan. Sejak 23 November 2026 gantinya
+poin per tipe soal lewat prop `penilaian`, lihat bagian di akhir berkas.
 
 ## Perubahan 11 Oktober 2026: nav bawah guru di HP
 
@@ -8449,3 +8453,103 @@ SMK Contoh dengan simulasi empat kelas: halaman tanpa geser ke samping, teks
 Salin semua link, Cetak semua kartu simulasi, dan tombol Cetak semua kartu di
 halaman Siswa. Kartu semua kelas sekolah asli baru lewat tes. Tesnya di
 `SiswaKartuTest` dan `SimulasiTest`.
+
+## Perubahan 23 November 2026: tanda Disetujui
+
+Pemilik produk minta paket yang sudah disetujui operator diberi tanda. Dulu
+tertulis Terkunci, lencana biru, dan di daftar Paket ujian guru hanya titik di
+jalur status. Dipilih dari pertanyaan: tanda di layar guru **dan** operator,
+bentuknya **lencana hijau bercentang Disetujui**, dan kata Terkunci di jalur
+status ikut jadi Disetujui (lencana tanpa mengganti kata Terkunci tidak
+dipilih). Kolom `status` tetap `terkunci`, tidak ada migrasi.
+
+Tempatnya: lencana status `TabelPaket.vue` (Paket ujian operator dan Semua
+paket beranda operator), kartu paket beranda guru, samping nama paket di
+daftar Paket ujian guru, tampilan baca saja paket guru ("Disetujui sejak ..."),
+baris ringkasan Periksa paket operator, dan Setoran soal di samping
+Terlambat lewat kunci `disetujui` dari `SetoranSoal::tagihan`. Legenda donat
+dan tombol saring status ikut bertulisan Disetujui karena membaca `STATUS`.
+
+Hal yang gampang rusak:
+
+1. **Centang lewat prop `centang` di `Komponen/Lencana.vue`,** yang
+   menyembunyikan titik `::before` lewat `.lencana-centang` di `app.css`.
+   Jangan menulis ikon centang sendiri di dalam lencana.
+2. **Ulangan harian tidak pernah Disetujui,** karena tidak lewat operator.
+   `lencanaPaket` di `beranda.js` menulisnya Dijadwalkan biru lewat
+   `jenis_ujian`, jadi pemanggilnya wajib mengirim kunci itu.
+   `PekerjaanGuru::paketSaya` mengirimnya sejak hari ini.
+3. **`disetujui` di `beranda.js` untuk tanda terpisah dari lencana status,**
+   berlaku untuk terkunci dan selesai, karena paket selesai memang sudah
+   disetujui. Tempat yang hanya punya satu lencana status tetap menulis
+   Selesai untuk paket selesai.
+4. **Warna donat terkunci tetap biru,** supaya donat tidak punya dua hijau.
+   Lencananya saja yang hijau.
+
+Tesnya di `tests/js/beranda.test.js`, `PapanSetoranTest`, dan
+`PekerjaanGuruTest`.
+
+## Perubahan 23 November 2026: poin per tipe soal dan undian per tipe
+
+Pemilik produk bingung melihat "30 soal · bobot 120" di Periksa paket. Angka
+itu jumlah bobot semua soal (30 × 4), padahal tiap siswa hanya menerima 25 soal
+dan nilainya maksimal 100. Penelusurannya menemukan dua kelemahan, dan pemilik
+produk memutuskan: nilai maksimal tetap 100, poin tiap tipe disesuaikan
+otomatis tanpa isian baru, dinamis terhadap angka operator kemudian hari,
+undian per tipe, dan rinciannya terbuka di layar guru dan operator. Ini
+membatalkan kalimat PRD 7.7 bahwa PG kategori bernilai sama dengan soal pilihan
+lain. PRD 7.3 dan 7.7 sudah diperbarui. Migrasinya
+`2026_11_23_000100_poin_per_tipe_soal`, hanya menghitung ulang data.
+
+Perumpamaan yang berhasil: guru menyiapkan 30 lembar soal di meja, tiap siswa
+mengambil 25. Poin semua lembar di meja 120, tetapi tidak ada siswa yang
+membawa pulang lebih dari 100.
+
+**Perbandingan poin PG kategori 1, PG 2, PG kompleks 3,** di
+`BobotOtomatis::BANDING`. Esai tetap 10 per soal. Sisa dari 100 dibagi menurut
+perbandingan itu ke soal pilihan yang dikerjakan satu siswa: 9 PG, 8 PG
+kompleks, 8 PG kategori jadi 50 bagian, PG 4, PG kompleks 6, PG kategori 2.
+
+**Undian per tipe di `PengundiSoal::tetapkan`.** Jatah undian dibagi ke tiap
+tipe sebanding soal lepasnya, jadi semua siswa satu paket mendapat campuran
+tipe yang sama. Dulu satu tumpukan campur, dan tes lama memperlihatkan satu
+siswa mendapat 9 PG, 6 PG kompleks, 10 PG kategori dari 10, 10, 10.
+
+Hal yang gampang rusak:
+
+1. **`PengundiSoal::komposisi` satu sumber jumlah soal tiap tipe per siswa,**
+   dipakai undian dan `BobotOtomatis`. Kalau keduanya berbeda pendapat, total
+   poin siswa tidak lagi 100. Pembulatan memakai sisa terbesar, dan seri
+   jatuh ke urutan `PengundiSoal::JENIS`.
+2. **Urutan `PengundiSoal::JENIS` jangan diubah,** karena tiap tipe diacak
+   bergantian dengan satu `Randomizer` dari `seed_acak`. Paket yang soal
+   lepasnya satu tipe tetap satu `shuffleArray`, jadi undiannya sama persis
+   dengan sebelum perubahan ini.
+3. **`BobotOtomatis::terapkan` tidak menulis ulang bobot esai,** karena esai
+   paket lama boleh bernilai lain.
+4. **Dinamis lewat tiga jalan yang sudah ada:** rincian paket draf dan diajukan
+   dihitung tiap halaman dibuka, `KunciPaket` menerapkan saat disetujui, dan
+   `TerapkanKetentuan` menerapkan ulang paket terkunci tanpa peserta. Paket
+   yang sudah punya peserta tidak pernah berubah poinnya.
+5. **`BobotOtomatis::rincian` dikirim sebagai prop `penilaian`** di
+   `Operator\PaketUjianController::lihat` dan `Guru\PaketUjianController::lihat`.
+   Paket draf dan diajukan bertanda `perkiraan` dan memakai rumus saat ini.
+   Paket terkunci dan selesai membaca bobot tersimpan, jadi paket lama tetap
+   tertulis sama rata sesuai nilai yang sungguh dipakai. Null selama
+   `periksa` belum lolos. Hanya angka, jadi tetap dikirim selama disegel.
+6. **Satu komponen `Komponen/RincianNilai.vue`** untuk kedua layar: poin tiap
+   tipe, "9 dari 10 soal", lalu "Nilai maksimal 100 · tiap siswa 25 soal".
+   Di Periksa paket ia menggantikan kotak komposisi selama `penilaian` ada,
+   dan lencana per soal menulis "4 poin" dari `penilaian`, bukan bobot
+   tersimpan yang selama draf masih angka sementara 1. Di halaman paket guru
+   kartu Penilaian duduk di bawah kartu Untuk siapa, dan selama soal belum
+   cukup menulis "Poin tiap soal muncul setelah soalnya mencapai 25."
+7. **Migrasi menghitung ulang paket terkunci yang belum ada siswanya mulai**
+   (semua peserta `belum_masuk`). Jalankan di luar jam ujian. Di database
+   laptop paket 19 dan 21 sudah dikerjakan, jadi tetap sama rata.
+
+Diperiksa lewat browse di 1366 piksel sebagai operator SMK Contoh (paket 20
+dengan satu soal dijadikan PG kategori sementara: PG 66,67 dan PG kategori
+33,33, lalu paket 21 terkunci 4,74 dan esai 10) dan 360 piksel sebagai Budi,
+tanpa geser ke samping. Data ujinya sudah dikembalikan. Tesnya di
+`tests/Feature/PoinPerTipeTest.php`.

@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import AturanPaket from '../../Komponen/AturanPaket.vue'
 import IsiSoal, { JENIS } from '../../Komponen/IsiSoal.vue'
 import Lencana from '../../Komponen/Lencana.vue'
+import RincianNilai from '../../Komponen/RincianNilai.vue'
 import UnduhSoal from '../../Komponen/UnduhSoal.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { tanya } from '../../tanya.js'
@@ -19,6 +20,9 @@ const props = defineProps({
     isiTersegel: { type: Boolean, default: false },
     // Jenis soal yang bisa diunduh ke Excel, kosong selama disegel.
     unduhan: { type: Array, default: () => [] },
+    // Poin tiap tipe soal dari BobotOtomatis::rincian, null selama paket
+    // belum bisa dikunci.
+    penilaian: { type: Object, default: null },
 })
 
 // Aturan paket milik operator dan bisa diubah sampai paket dikunci.
@@ -64,11 +68,12 @@ const awalCerita = computed(() => props.soal.map((satu) => (
     satu.stimulus_id ? props.soal.findIndex((lain) => lain.stimulus_id === satu.stimulus_id) : null
 )))
 
-// Bobot datang dari server sebagai teks seperti "1.00", karena kolomnya
-// numeric(6,2). Tanpa Number, reduce menempelkan teksnya dan layar menulis
-// bobot 01.001.001.00. Ini pernah terjadi.
+// Poin satu soal dari rincian penilaian, bukan bobot tersimpan, karena
+// selama paket belum dikunci bobot tersimpan masih angka sementara. Dulu
+// ringkasan menjumlahkan bobot semua soal jadi "bobot 120", padahal tiap
+// siswa hanya menerima sebagian soal dan nilainya maksimal 100.
 const angka = (nilai) => Number(nilai).toLocaleString('id-ID', { maximumFractionDigits: 2 })
-const totalBobot = computed(() => angka(props.soal.reduce((jumlah, satu) => jumlah + Number(satu.bobot), 0)))
+const poinJenis = computed(() => Object.fromEntries((props.penilaian?.tipe ?? []).map((satu) => [satu.jenis, satu.poin])))
 const sudahDipakai = computed(() => props.paket.jumlah_peserta > 0)
 
 // Paket yang sudah dikunci atau sudah diujikan dihapus dari baris bawah
@@ -146,8 +151,9 @@ async function buangJawaban() {
 
         <div class="kartu">
             <div class="flex flex-wrap items-center gap-3">
+                <Lencana v-if="['terkunci', 'selesai'].includes(paket.status)" warna="hijau" centang>Disetujui</Lencana>
                 <p class="grow text-base">
-                    {{ soal.length }} soal · bobot {{ totalBobot }} · {{ paket.durasi_menit ? paket.durasi_menit + ' menit' : 'durasi belum diatur' }}
+                    {{ soal.length }} soal · {{ paket.durasi_menit ? paket.durasi_menit + ' menit' : 'durasi belum diatur' }}
                     <template v-if="paket.jumlah_peserta"> · {{ paket.jumlah_peserta }} peserta</template>
                 </p>
 
@@ -200,7 +206,15 @@ async function buangJawaban() {
                 <p class="mt-0.5 text-base">{{ paket.kelas }}</p>
             </div>
 
-            <template v-if="komposisi.length">
+            <!-- Rincian poin menggantikan kotak komposisi selama paketnya
+                 sudah bisa dihitung. Kalau belum, misalnya soalnya kurang,
+                 cukup jumlah soal tiap tipe dan alasan di bawahnya. -->
+            <template v-if="penilaian">
+                <RincianNilai :penilaian="penilaian" class="mt-3" />
+                <p v-if="tambahan" class="mt-2 text-sm text-slate-600 tabular-nums">{{ tambahan }}</p>
+            </template>
+
+            <template v-else-if="komposisi.length">
                 <dl class="mt-3 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-4">
                     <div v-for="satu in komposisi" :key="satu.label" class="flex flex-col justify-between">
                         <dt class="text-sm text-slate-600">{{ satu.label }}</dt>
@@ -292,7 +306,9 @@ async function buangJawaban() {
                         {{ urut + 1 }}
                     </span>
                     <Lencana>{{ JENIS[satu.jenis] }}</Lencana>
-                    <span class="text-sm text-slate-600 tabular-nums">Bobot {{ angka(satu.bobot) }}</span>
+                    <span v-if="poinJenis[satu.jenis] !== undefined" class="text-sm text-slate-600 tabular-nums">
+                        {{ angka(poinJenis[satu.jenis]) }} poin
+                    </span>
                 </div>
 
                 <p

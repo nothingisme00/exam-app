@@ -21,6 +21,72 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-23-2',
+        'versi' => '1.23',
+        'guru' => [
+            [
+                'ikon' => 'nilai',
+                'judul' => 'Poin menurut tipe soal',
+                'isi' => [
+                    'PG kompleks bernilai paling besar, PG kategori paling kecil',
+                    'Nilai maksimal siswa tetap 100',
+                    'Rinciannya di kartu Penilaian halaman paket',
+                ],
+            ],
+            [
+                'ikon' => 'siswa',
+                'judul' => 'Campuran soal yang sama',
+                'isi' => [
+                    'Tiap siswa mendapat jumlah tiap tipe soal yang sama',
+                    'Soalnya tetap diundi berbeda per siswa',
+                ],
+            ],
+        ],
+        'operator' => [
+            [
+                'ikon' => 'nilai',
+                'judul' => 'Poin menurut tipe soal',
+                'isi' => [
+                    'PG kompleks bernilai paling besar, PG kategori paling kecil',
+                    'Poin ikut berubah saat jumlah soal diubah',
+                    'Rinciannya di Periksa paket, nilai maksimal 100',
+                ],
+            ],
+            [
+                'ikon' => 'siswa',
+                'judul' => 'Campuran soal yang sama',
+                'isi' => [
+                    'Tiap siswa mendapat jumlah tiap tipe soal yang sama',
+                    'Soalnya tetap diundi berbeda per siswa',
+                ],
+            ],
+        ],
+    ],
+    [
+        'id' => '2026-11-23',
+        'versi' => '1.22',
+        'guru' => [
+            [
+                'ikon' => 'centang',
+                'judul' => 'Tanda Disetujui',
+                'isi' => [
+                    'Paket yang dikunci operator bertanda Disetujui',
+                    'Terlihat di Beranda dan Paket ujian',
+                ],
+            ],
+        ],
+        'operator' => [
+            [
+                'ikon' => 'centang',
+                'judul' => 'Tanda Disetujui',
+                'isi' => [
+                    'Paket yang sudah dikunci bertanda Disetujui',
+                    'Terlihat di Paket ujian dan Setoran soal',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-11-22-5',
         'versi' => '1.21',
         'guru' => [],

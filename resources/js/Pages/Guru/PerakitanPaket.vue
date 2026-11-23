@@ -7,6 +7,7 @@ import DetailSoal from '../../Komponen/DetailSoal.vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import NomorSoal from '../../Komponen/NomorSoal.vue'
+import RincianNilai from '../../Komponen/RincianNilai.vue'
 import SalinKeJenjang from '../../Komponen/SalinKeJenjang.vue'
 import TulisSoal from '../../Komponen/TulisSoal.vue'
 import UbahKelasTujuan from '../../Komponen/UbahKelasTujuan.vue'
@@ -36,6 +37,17 @@ const props = defineProps({
     pilihanSalin: { type: Array, default: null },
     // Jenis soal yang bisa diunduh ke Excel, kosong selama disegel.
     unduhan: { type: Array, default: () => [] },
+    // Poin tiap tipe soal dari BobotOtomatis::rincian, null selama soalnya
+    // belum cukup untuk dihitung.
+    penilaian: { type: Object, default: null },
+})
+
+// Jumlah soal yang harus ada sebelum poin bisa dihitung, untuk kalimat
+// penggantinya selama penilaian masih kosong.
+const soalUntukPoin = computed(() => {
+    const perlu = props.paket.jumlah_soal_dikerjakan ?? props.paket.jumlah_soal_ditulis
+
+    return perlu && props.ringkasan.jumlah_soal < perlu ? perlu : null
 })
 
 const SEBUTAN_JENIS = { pg: 'Pilihan ganda', pgk: 'PG kompleks', kategori: 'PG kategori', esai: 'Esai' }
@@ -319,6 +331,16 @@ async function kirim() {
             </button>
         </div>
 
+        <!-- Poin tiap tipe soal, keputusan pemilik produk 23 November 2026
+             supaya guru dan operator melihat penilaian yang sama. -->
+        <div v-if="bisaDiubah && (penilaian || soalUntukPoin)" class="kartu mb-4">
+            <h2 class="text-base font-semibold">Penilaian</h2>
+            <RincianNilai v-if="penilaian" :penilaian="penilaian" class="mt-2" />
+            <p v-else class="mt-1 text-base text-slate-600 tabular-nums">
+                Poin tiap soal muncul setelah soalnya mencapai {{ soalUntukPoin }}.
+            </p>
+        </div>
+
         <UbahKelasTujuan
             v-if="ubahUntuk && pilihanKelas && pilihanMapel"
             :alamat="alamat"
@@ -423,10 +445,13 @@ async function kirim() {
         <template v-else>
             <div class="kartu">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <Lencana :warna="paket.status === 'diajukan' ? 'kuning' : 'netral'">
+                    <Lencana
+                        :warna="paket.status === 'diajukan' ? 'kuning' : (ulangan ? 'netral' : 'hijau')"
+                        :centang="paket.status !== 'diajukan' && ! ulangan"
+                    >
                         {{ paket.status === 'diajukan'
                             ? 'Menunggu diperiksa operator'
-                            : (ulangan ? 'Dijadwalkan' : 'Terkunci') + (paket.dikunci_pada ? ' sejak ' + paket.dikunci_pada : '') }}
+                            : (ulangan ? 'Dijadwalkan' : 'Disetujui') + (paket.dikunci_pada ? ' sejak ' + paket.dikunci_pada : '') }}
                     </Lencana>
                     <div class="flex flex-wrap gap-2">
                         <UnduhSoal :alamat="alamat" :unduhan="unduhan" />
@@ -445,6 +470,8 @@ async function kirim() {
                         <dd class="text-base font-medium tabular-nums">{{ nilai }}</dd>
                     </div>
                 </dl>
+
+                <RincianNilai v-if="penilaian" :penilaian="penilaian" class="mt-3" />
 
                 <p class="mt-3 text-base text-slate-600 tabular-nums">
                     Untuk <span class="font-semibold text-slate-900">{{ untuk.kelas }}</span> · {{ jumlahUntuk }}

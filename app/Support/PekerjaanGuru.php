@@ -60,6 +60,9 @@ class PekerjaanGuru
                 'id' => $satu->id,
                 'nama' => $satu->nama,
                 'status' => $satu->status,
+                // Ulangan harian yang terkunci tertulis Dijadwalkan, bukan
+                // Disetujui, lewat lencanaPaket di beranda.js.
+                'jenis_ujian' => $satu->jenis_ujian,
                 'dikembalikan' => $satu->dikembalikan(),
                 'jumlah_soal' => $satu->soal_count,
                 'target' => $satu->jumlah_soal_ditulis,

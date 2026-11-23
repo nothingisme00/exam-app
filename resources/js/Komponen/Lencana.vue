@@ -1,10 +1,15 @@
 <script setup>
 import { computed } from 'vue'
+import Ikon from './Ikon.vue'
 
 // Warna tidak pernah menjadi satu satunya penanda. Isi lencana selalu berupa
 // kata, jadi yang tidak bisa membedakan warna tetap terbantu.
+//
+// centang mengganti titik di depan tulisan dengan centang, untuk paket yang
+// sudah disetujui operator sejak 23 November 2026.
 const props = defineProps({
     warna: { type: String, default: 'netral' },
+    centang: { type: Boolean, default: false },
 })
 
 const kelas = computed(() => ({
@@ -17,5 +22,8 @@ const kelas = computed(() => ({
 </script>
 
 <template>
-    <span class="lencana" :class="kelas"><slot /></span>
+    <span class="lencana" :class="[kelas, { 'lencana-centang': centang }]">
+        <Ikon v-if="centang" nama="centang" kelas="-ml-0.5 h-4 w-4 shrink-0" />
+        <slot />
+    </span>
 </template>

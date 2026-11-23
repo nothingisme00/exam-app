@@ -637,6 +637,10 @@ body {
         opacity: 0.7;
     }
 
+    .lencana-centang::before {
+        display: none;
+    }
+
     /* Keterangan keadaan di pojok kanan judul halaman, misalnya tahap dua dari
        empat. Bukan tombol, jadi tidak boleh terlihat bisa ditekan. Latarnya
        terang, jadi tetap terbaca di atas pita berwarna. */

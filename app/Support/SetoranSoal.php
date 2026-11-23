@@ -49,6 +49,10 @@ class SetoranSoal
                 'dikerjakan' => $paket->jumlah_soal_dikerjakan,
                 'esai' => $paket->esai_count,
                 'terlambat' => self::terlambat($paket, $tenggat),
+                // Lencana Disetujui sejak 23 November 2026. Ulangan harian
+                // tidak lewat operator, jadi tidak pernah disetujui.
+                'disetujui' => in_array($paket->status, ['terkunci', 'selesai'], true)
+                    && $paket->jenis_ujian !== PaketUjian::ULANGAN,
             ])
             ->all();
     }

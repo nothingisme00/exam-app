@@ -23,7 +23,7 @@ const status = lencanaPaket
                 <div class="flex items-start justify-between gap-3">
                     <p class="min-w-0 text-base font-semibold">{{ satu.nama }}</p>
                     <div class="flex shrink-0 flex-col items-end gap-1">
-                        <Lencana :warna="status(satu).warna">{{ status(satu).nama }}</Lencana>
+                        <Lencana :warna="status(satu).warna" :centang="status(satu).centang">{{ status(satu).nama }}</Lencana>
                         <Lencana v-if="satu.terlambat" warna="merah">Terlambat</Lencana>
                     </div>
                 </div>
@@ -86,7 +86,7 @@ const status = lencanaPaket
                         <td>{{ sebutUjian(satu.jenis_ujian) }}</td>
                         <td>
                             <div class="flex flex-col items-start gap-1">
-                                <Lencana :warna="status(satu).warna">{{ status(satu).nama }}</Lencana>
+                                <Lencana :warna="status(satu).warna" :centang="status(satu).centang">{{ status(satu).nama }}</Lencana>
                                 <Lencana v-if="satu.terlambat" warna="merah">Terlambat</Lencana>
                             </div>
                         </td>

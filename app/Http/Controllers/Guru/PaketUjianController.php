@@ -365,6 +365,8 @@ class PaketUjianController extends Controller
             // Total bobot sengaja tidak dikirim. Dengan soal pengacak, bobot
             // tiap siswa yang berjumlah 100, bukan bobot seluruh paket, jadi
             // angka totalnya menyesatkan. Dulu juga tampil 117.44000000000001.
+            // Gantinya poin per tipe soal, sama dengan layar operator.
+            'penilaian' => BobotOtomatis::rincian($paket),
             'ringkasan' => [
                 'jumlah_soal' => $isi->count(),
             ],

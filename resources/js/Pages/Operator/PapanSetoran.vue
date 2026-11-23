@@ -482,6 +482,7 @@ async function hapus() {
                                     <div class="flex shrink-0 flex-col items-end gap-1">
                                         <Lencana :warna="LENCANA[satu.status].warna">{{ LENCANA[satu.status].kata }}</Lencana>
                                         <Lencana v-if="satu.terlambat" warna="merah">Terlambat</Lencana>
+                                        <Lencana v-if="satu.disetujui" warna="hijau" centang>Disetujui</Lencana>
                                     </div>
                                 </div>
                                 <p class="meta mt-1">
@@ -548,6 +549,7 @@ async function hapus() {
                                             <div class="flex flex-col items-start gap-1">
                                                 <Lencana :warna="LENCANA[satu.status].warna">{{ LENCANA[satu.status].kata }}</Lencana>
                                                 <Lencana v-if="satu.terlambat" warna="merah">Terlambat</Lencana>
+                                                <Lencana v-if="satu.disetujui" warna="hijau" centang>Disetujui</Lencana>
                                             </div>
                                         </td>
                                         <td class="text-right">

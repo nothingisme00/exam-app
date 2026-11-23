@@ -22,7 +22,7 @@ const TAHAP = props.ulangan
     : [
         { kunci: 'draf', nama: 'Draf' },
         { kunci: 'diajukan', nama: 'Diajukan' },
-        { kunci: 'terkunci', nama: 'Terkunci' },
+        { kunci: 'terkunci', nama: 'Disetujui' },
         { kunci: 'selesai', nama: 'Selesai' },
     ]
 

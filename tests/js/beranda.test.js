@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { busur, lencanaPaket, perJenis, perJenjang, persenBulat, perStatus, potonganDonat, saringDaftarPaket, saringPaket } from '../../resources/js/beranda.js'
+import { busur, disetujui, lencanaPaket, perJenis, perJenjang, persenBulat, perStatus, potonganDonat, saringDaftarPaket, saringPaket } from '../../resources/js/beranda.js'
 
 // Grafik ringkasan beranda operator, 19 November 2026. Tiap grafik menyaring
 // tabel Semua paket, jadi penyaring dan hitungannya wajib sama.
@@ -95,9 +95,20 @@ describe('daftar paket guru', () => {
     ]
 
     it('lencana dikembalikan merah walaupun statusnya draf', () => {
-        expect(lencanaPaket(DAFTAR[0])).toEqual({ nama: 'Draf', warna: 'netral' })
-        expect(lencanaPaket(DAFTAR[1])).toEqual({ nama: 'Dikembalikan', warna: 'merah' })
-        expect(lencanaPaket(DAFTAR[2])).toEqual({ nama: 'Terkunci', warna: 'biru' })
+        expect(lencanaPaket(DAFTAR[0])).toEqual({ nama: 'Draf', warna: 'netral', centang: false })
+        expect(lencanaPaket(DAFTAR[1])).toEqual({ nama: 'Dikembalikan', warna: 'merah', centang: false })
+        expect(lencanaPaket(DAFTAR[2])).toEqual({ nama: 'Disetujui', warna: 'hijau', centang: true })
+    })
+
+    // 23 November 2026. Ulangan harian tidak lewat operator.
+    it('ulangan harian yang terkunci tertulis dijadwalkan, bukan disetujui', () => {
+        const ulangan = { ...DAFTAR[2], jenis_ujian: 'UH' }
+
+        expect(lencanaPaket(ulangan)).toEqual({ nama: 'Dijadwalkan', warna: 'biru', centang: false })
+        expect(disetujui(ulangan)).toBe(false)
+        expect(disetujui({ ...DAFTAR[2], jenis_ujian: 'UAS' })).toBe(true)
+        expect(disetujui({ ...DAFTAR[2], jenis_ujian: 'UAS', status: 'selesai' })).toBe(true)
+        expect(disetujui({ ...DAFTAR[2], jenis_ujian: 'UAS', status: 'diajukan' })).toBe(false)
     })
 
     it('saring status memisahkan draf dari dikembalikan', () => {
