@@ -93,9 +93,4 @@ class Sekolah extends Model
     {
         return $this->hasMany(PaketUjian::class);
     }
-
-    public function logAudit(): HasMany
-    {
-        return $this->hasMany(LogAudit::class);
-    }
 }

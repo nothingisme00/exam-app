@@ -60,11 +60,6 @@ class Soal extends Model
         return $this->belongsTo(Soal::class, 'induk_id');
     }
 
-    public function turunan(): HasMany
-    {
-        return $this->hasMany(Soal::class, 'induk_id');
-    }
-
     public function pilihan(): HasMany
     {
         return $this->hasMany(PilihanSoal::class);

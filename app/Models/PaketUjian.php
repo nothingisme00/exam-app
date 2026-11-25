@@ -102,11 +102,6 @@ class PaketUjian extends Model
         return $this->belongsTo(Pengguna::class, 'dibuat_oleh');
     }
 
-    public function penyetuju(): BelongsTo
-    {
-        return $this->belongsTo(Pengguna::class, 'disetujui_oleh');
-    }
-
     // Bobot di tabel sambungan disalin saat soal dimasukkan, lalu untuk soal
     // non-esai ditimpa BobotOtomatis saat paket dikunci. Bisa pecahan, misalnya
     // 3,2, jadi dibaca sebagai float.

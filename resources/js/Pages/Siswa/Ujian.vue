@@ -1,5 +1,5 @@
 <script setup>
-import { router } from '@inertiajs/vue3'
+import { router, usePage } from '@inertiajs/vue3'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import TeksRumus from '../../Komponen/TeksRumus.vue'
@@ -287,11 +287,26 @@ function mulaiMengerjakan() {
 // beranda membuangnya, dan pemilik yang salah tekan cukup Lanjutkan ujian.
 const bolehKeluarAkun = computed(() => jumlah.value > 0 && belumTerjawab.value === jumlah.value)
 const keluarAkun = ref(false)
+const halaman = usePage()
 
 function keluarDariAkun() {
     keluarAkun.value = true
     mesin.matikan()
-    router.post('/keluar')
+    router.post('/keluar', {}, {
+        onNetworkError: () => false,
+        onHttpException: () => false,
+        // Masih di layar ujian berarti keluarnya gagal, misalnya jaringan
+        // putus, atau 419 yang dialihkan kembali ke sini. Ujian berjalan lagi
+        // seperti sebelum tombol ditekan. Dulu tertinggal mati, jadi pindah
+        // aplikasi tidak lagi mengunci dan jawaban tidak terkirim. Audit 25
+        // November 2026.
+        onFinish: () => {
+            if (halaman.component === 'Siswa/Ujian') {
+                keluarAkun.value = false
+                mesin.nyalakan()
+            }
+        },
+    })
 }
 
 let lepasLayarPenuh = null
@@ -544,7 +559,9 @@ onUnmounted(() => {
                 <p v-if="kelas" class="text-base text-merek-100">{{ kelas }}</p>
             </div>
 
-            <button type="button" class="tombol tombol-utama mt-6 w-full" @click="mulaiMengerjakan">
+            <!-- Mati selama keluar akun masih di jalan, supaya soal tidak bisa
+                 dibuka selama kunci keluar halaman berhenti. -->
+            <button type="button" class="tombol tombol-utama mt-6 w-full" :disabled="keluarAkun" @click="mulaiMengerjakan">
                 {{ pernahPenuh ? 'Kembali ke layar penuh' : 'Mulai mengerjakan' }}
             </button>
             <button

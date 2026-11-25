@@ -63,29 +63,14 @@ class Pengguna extends Authenticatable
             ->withPivot('nomor_absen');
     }
 
-    public function kelasWali(): HasMany
-    {
-        return $this->hasMany(Kelas::class, 'wali_kelas_id');
-    }
-
     // Paket buatan guru ini. Seluruh hak guru atas soal bermuara ke sini.
     public function paketDibuat(): HasMany
     {
         return $this->hasMany(PaketUjian::class, 'dibuat_oleh');
     }
 
-    public function soalDibuat(): HasMany
-    {
-        return $this->hasMany(Soal::class, 'pembuat_id');
-    }
-
     public function pesertaUjian(): HasMany
     {
         return $this->hasMany(PesertaUjian::class, 'siswa_id');
-    }
-
-    public function sesiDiawasi(): HasMany
-    {
-        return $this->hasMany(SesiUjian::class, 'pengawas_id');
     }
 }

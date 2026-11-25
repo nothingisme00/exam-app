@@ -75,7 +75,7 @@ Route::middleware('auth')->group(function () {
 
 });
 
-// Pesan Ada yang baru, diperiksa layar yang terbuka tiap lima menit. Di luar
+// Pesan Ada yang baru, diperiksa layar yang terbuka tiap menit. Di luar
 // langganan dan perawatan, karena isinya hanya kalimat.
 Route::get('pembaruan', PembaruanController::class)->middleware(['auth', 'peran:operator,guru', 'throttle:10,1,pembaruan']);
 

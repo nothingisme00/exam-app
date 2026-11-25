@@ -48,9 +48,4 @@ class TahunAjaran extends Model
     {
         return $this->hasMany(SesiUjian::class);
     }
-
-    public function periodeSetoran(): HasMany
-    {
-        return $this->hasMany(PeriodeSetoran::class);
-    }
 }

@@ -24,9 +24,4 @@ class LogAudit extends Model
     {
         return $this->belongsTo(Sekolah::class);
     }
-
-    public function aktor(): BelongsTo
-    {
-        return $this->belongsTo(Pengguna::class, 'aktor_id');
-    }
 }

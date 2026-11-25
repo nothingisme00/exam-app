@@ -202,8 +202,12 @@ function tutupDikembalikan(perbaiki) {
     tandaiDilihat(paket, halaman.props.paketDikembalikan)
     kartuDikembalikan.value = belumDilihat(halaman.props.paketDikembalikan)
 
-    if (perbaiki && ! halaman.url.startsWith('/guru/paket/' + paket.id)) {
-        router.visit('/guru/paket/' + paket.id)
+    // Alamat persis, bukan awalan. Dulu /guru/paket/12 dianggap sudah di
+    // paket 1, jadi Perbaiki paket diam saja. Audit 25 November 2026.
+    const alamat = '/guru/paket/' + paket.id
+
+    if (perbaiki && halaman.url.split('?')[0] !== alamat) {
+        router.visit(alamat)
     }
 }
 

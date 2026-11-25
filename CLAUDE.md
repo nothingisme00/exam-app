@@ -7613,7 +7613,8 @@ kembali draf. Tesnya di `SesiUjianTest`, `UlanganHarianOperatorTest`, dan
 ## Perubahan 21 November 2026: rancang ulang Jadwalkan ujian
 
 Sore hari yang sama pemilik produk minta halaman Jadwalkan ujian mengikuti
-gambar contoh `Rekomendasi 2 Lapang Berudara@2x.png`, boleh disesuaikan asal
+gambar contoh `Rekomendasi 2 Lapang Berudara@2x.png` (sejak 25 November 2026 di
+`05 - Kerja GIM\20_Rancangan_Exam_App`, di luar repo), boleh disesuaikan asal
 lebih rapi dan tidak menyulitkan. Ditanya dua hal dan memilih: **ruang dipilih
 lewat dropdown di baris tiap kelas** pada tabel Pembagian kelas (membatalkan
 kotak ruang berisi centang pagi itu), dan **tombol Jadwalkan di kartu Ringkasan
@@ -8553,3 +8554,57 @@ dengan satu soal dijadikan PG kategori sementara: PG 66,67 dan PG kategori
 33,33, lalu paket 21 terkunci 4,74 dan esai 10) dan 360 piksel sebagai Budi,
 tanpa geser ke samping. Data ujinya sudah dikembalikan. Tesnya di
 `tests/Feature/PoinPerTipeTest.php`.
+
+## Perubahan 25 November 2026: audit kelima dan pembersihan
+
+Pemilik produk minta potensi bug dicari dan kode yang bisa dikurangi dibuang
+tanpa menimbulkan masalah baru. Yang dibaca seluruh perubahan sesudah audit 21
+November (81 berkas, 22 dan 23 November). Undian dan poin per tipe, tipe soal
+di empat pintu masuk soal, salinan siswa asli ke sekolah latihan, cetak daftar
+hadir sekaligus, `AuthenticateSession` turunan, alamat Telegram, dan cadangan
+Telegram ternyata benar. Tidak ada migrasi.
+
+**1. Keluar akun yang gagal tidak lagi mematikan kunci keluar halaman.** Dulu
+`keluarDariAkun` di `Siswa/Ujian.vue` menyetel `keluarAkun` dan mematikan mesin
+tanpa pernah mengembalikannya. Kalau `/keluar` gagal, misalnya mode pesawat,
+pindah aplikasi tidak lagi mengunci, denyut mati, dan Mulai mengerjakan tetap
+bisa ditekan. Hal yang gampang rusak:
+
+1. **`onFinish` mengembalikan keduanya kalau `usePage().component` masih
+   `Siswa/Ujian`,** bersama `onNetworkError` dan `onHttpException` yang
+   mengembalikan false. Bukan `onSuccess`, karena 419 dialihkan
+   `bootstrap/app.php` kembali ke halaman ini sebagai kunjungan berhasil.
+2. **Tombol Mulai mengerjakan mati selama `keluarAkun`,** supaya soal tidak
+   bisa dibuka selama kunci keluar halaman berhenti.
+
+Diperiksa lewat browse di 360 piksel dengan ruang uji sementara yang sudah
+dihapus: `XMLHttpRequest.send` untuk `/keluar` ditimpa jadi `onerror`, kedua
+tombol mati lalu hidup lagi, pindah aplikasi yang ditiru mengunci di server,
+dan kabar berkala tetap sampai. Keluar yang berhasil tetap tidak menghitung
+keluar halaman.
+
+**2. Perbaiki paket di pop up paket dikembalikan** membandingkan alamat persis
+lewat `split('?')[0]`. Dulu `startsWith` menganggap `/guru/paket/12` sudah di
+paket 1.
+
+**3. Kode yang dibuang:** sembilan relasi Eloquent yang tidak dipanggil di mana
+pun (`Kelas::bukuNilai`, `PaketUjian::penyetuju`, `Pengguna::kelasWali`,
+`soalDibuat`, `sesiDiawasi`, `Sekolah::logAudit`, `Soal::turunan`,
+`TahunAjaran::periodeSetoran`, `LogAudit::aktor`), perintah bawaan `inspire`,
+dan dua komentar yang masih menyebut pemeriksaan Ada yang baru tiap lima menit.
+Dua gambar rancangan dari akar repo pindah ke `05 - Kerja GIM\20_Rancangan_Exam_App`.
+
+**4. `JagaTest` memakai jam tetap 09.00** lewat `travelTo` di `setUp`. Dua tes
+yang membuat ruang siang tiga jam lagi gagal kalau dijalankan sesudah pukul
+21.00, karena ruangnya jatuh ke hari berikutnya. Itu tes yang rapuh, bukan
+bug: lembar jaga memang hanya untuk ruang hari ini.
+
+**Pembatas laju kiriman jawaban sengaja tidak diubah.** `throttle:20,1,sinkron`
+memakai cache database dan makan sekitar 7 dari 15 perjalanan ke database tiap
+kiriman siswa, dihitung dari `RateLimiter` dan `DatabaseStore` di vendor.
+Memindahkannya ke cache berkas lewat `cache.limiter` membuka celah, karena
+`FileStore::increment` tidak atomik, jadi serbuan paralel ke `mulai` dan masuk
+per IP lolos berulang. Membuangnya dari `sinkron` menghapus satu satunya rem
+kalau denyut HP suatu hari berulang tanpa henti. Putuskan sesudah uji beban
+`tests/beban`. Kolom yatim `mapel.tingkat` dari commit yang di-revert 22
+November juga sudah dicek: tidak ada di database dev, beta, maupun tes.

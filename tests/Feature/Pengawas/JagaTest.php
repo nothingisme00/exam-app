@@ -31,6 +31,13 @@ class JagaTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // Lembar jaga hanya untuk ruang hari ini, dan dua tes membuat ruang
+        // siang tiga jam lagi. Tanpa jam tetap keduanya gagal kalau dijalankan
+        // sesudah pukul 21.00, karena ruangnya jatuh ke hari berikutnya.
+        // Ketahuan saat audit 25 November 2026.
+        $this->travelTo(today()->setTime(9, 0));
+
         $this->siapkanSesi();
         $this->operator = $this->buatAkun(Peran::Operator, 'operator');
 
