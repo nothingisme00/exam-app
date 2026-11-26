@@ -492,10 +492,45 @@ class SesiUjianTest extends TestCase
             'sesi' => [['ruangan' => 'Lab 1', 'jadwal_mulai' => '2026-12-01 07:30', 'siswa_id' => [$ahmad->id, $siti->id]]],
         ])->assertSessionHasNoErrors()
             ->assertSessionHas('berhasil', '1 siswa sudah dijadwalkan di Lab 1.')
-            ->assertSessionHas('pesan', '1 siswa dilewati karena sudah dijadwalkan untuk paket ini.');
+            ->assertSessionHas('pesan', '1 siswa dilewati karena sudah dijadwalkan untuk UAS Matematika.');
 
         $this->assertSame(1, PesertaUjian::where('siswa_id', $ahmad->id)->count());
         $this->assertSame(1, PesertaUjian::where('siswa_id', $siti->id)->count());
+    }
+
+    // Satu siswa satu nilai per mapel dan jenis ujian, dikerjakan 25 November
+    // 2026. Dulu siswa yang sudah mengumpulkan paket A masih bisa dijadwalkan
+    // paket B bermapel dan berjenis sama, dan nilai B menimpa A di rapor.
+    public function test_siswa_yang_sudah_mengumpulkan_paket_lain_untuk_ujian_yang_sama_dilewati(): void
+    {
+        $paketA = $this->paketTerkunci('UAS Matematika A');
+        $paketB = $this->paketTerkunci('UAS Matematika B');
+        [$ahmad, $siti] = $this->isiKelas($this->kelas, ['Ahmad Fauzi', 'Siti Rahma']);
+        $this->sesiDitutup()->peserta()->create(['siswa_id' => $ahmad->id, 'paket_id' => $paketA->id, 'status' => 'dikumpulkan']);
+
+        $this->actingAs($this->panitia)->get('/operator/sesi/jadwalkan')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('paket.1.nama', 'UAS Matematika B')
+                ->where('paket.1.sudah_dijadwalkan', [$ahmad->id])
+        );
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/jadwalkan', [
+            'paket_id' => $paketB->id,
+            'sesi' => [['ruangan' => 'Lab 1', 'jadwal_mulai' => '2026-12-01 07:30', 'siswa_id' => [$ahmad->id, $siti->id]]],
+        ])->assertSessionHas('pesan', '1 siswa dilewati karena sudah dijadwalkan untuk UAS Matematika.');
+
+        $this->assertSame(1, PesertaUjian::where('siswa_id', $ahmad->id)->count());
+
+        // UTS mapel yang sama tetap ujian lain.
+        $uts = $this->buatPaketDraf(['nama' => 'UTS Matematika', 'jenis_ujian' => 'UTS', 'status' => 'terkunci', 'dikunci_pada' => now()]);
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/jadwalkan', [
+            'paket_id' => $uts->id,
+            'sesi' => [['ruangan' => 'Lab 2', 'jadwal_mulai' => '2026-12-02 07:30', 'siswa_id' => [$ahmad->id]]],
+        ])->assertSessionHasNoErrors()
+            ->assertSessionMissing('pesan');
+
+        $this->assertSame(2, PesertaUjian::where('siswa_id', $ahmad->id)->count());
     }
 
     // Susulan tetap jalan: siswa yang tidak datang di ruang yang sudah ditutup
@@ -526,7 +561,7 @@ class SesiUjianTest extends TestCase
 
         $kirim('Lab 1', '2026-12-01 07:30')->assertSessionHasNoErrors();
         $kirim('Lab 2', '2026-12-02 07:30')
-            ->assertSessionHasErrors(['sesi' => 'Siswa yang dicentang sudah dijadwalkan semua untuk paket ini.']);
+            ->assertSessionHasErrors(['sesi' => 'Siswa yang dicentang sudah dijadwalkan semua untuk UAS Matematika.']);
 
         $this->assertSame(1, SesiUjian::count());
     }
@@ -576,7 +611,7 @@ class SesiUjianTest extends TestCase
     public function test_siswa_yang_jamnya_bertumpuk_dengan_ujian_lain_ditolak(): void
     {
         $matematika = $this->paketTerkunci('UAS Matematika');
-        $bahasa = $this->paketTerkunci('UAS Bahasa');
+        $bahasa = $this->paketTerkunci('UAS Bahasa', ['mapel_id' => $this->mapelLain()->id]);
         [$ahmad, $siti] = $this->isiKelas($this->kelas, ['Ahmad Fauzi', 'Siti Rahma']);
 
         $this->actingAs($this->panitia)->post('/operator/sesi/jadwalkan', [
@@ -604,7 +639,7 @@ class SesiUjianTest extends TestCase
         $bertumpuk = $this->sesiPada('Lab 2', '2026-12-01 08:00', '2026-12-01 09:30');
 
         $this->actingAs($this->panitia)->post('/operator/sesi/'.$bertumpuk->id.'/peserta', [
-            'paket_id' => $this->paketTerkunci('UAS Bahasa')->id,
+            'paket_id' => $this->paketTerkunci('UAS Bahasa', ['mapel_id' => $this->mapelLain()->id])->id,
             'siswa_id' => [$ahmad->id],
         ])->assertSessionHas('pesan', 'Ahmad Fauzi sudah ada ujian lain di jam itu.');
 
@@ -905,12 +940,13 @@ class SesiUjianTest extends TestCase
         ]);
     }
 
-    private function paketTerkunci(string $nama): PaketUjian
+    private function paketTerkunci(string $nama, array $ganti = []): PaketUjian
     {
         $paket = $this->buatPaketDraf([
             'nama' => $nama,
             'status' => 'terkunci',
             'dikunci_pada' => now(),
+            ...$ganti,
         ]);
 
         [$soal] = $this->isiBankSoal(1, 'Aljabar');

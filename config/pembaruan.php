@@ -21,6 +21,46 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-25',
+        'versi' => '1.24',
+        'guru' => [
+            [
+                'ikon' => 'hasil',
+                'judul' => 'Rilis nilai menunggu susulan',
+                'isi' => [
+                    'Nilai bisa dirilis sesudah semua ruang ditutup',
+                    'Siswa susulan dirilis lewat tombol Rilis yang sama',
+                ],
+            ],
+            [
+                'ikon' => 'nilai',
+                'judul' => 'Buku nilai hanya ulangan Anda',
+                'isi' => [
+                    'Ulangan harian guru lain tidak masuk buku nilai Anda',
+                    'Kolom ulangan guru lain yang terlanjur ada bisa dihapus',
+                ],
+            ],
+            [
+                'ikon' => 'sesi',
+                'judul' => 'Jadwal ulangan tanpa bentrok',
+                'isi' => [
+                    'Kelas yang sudah punya jadwal di jam itu ditolak',
+                    'Siswa yang ada ujian lain di jam itu ditolak',
+                ],
+            ],
+        ],
+        'operator' => [
+            [
+                'ikon' => 'sesi',
+                'judul' => 'Tidak ada ujian ganda',
+                'isi' => [
+                    'Siswa yang sudah ikut UTS atau UAS mapel itu dilewati',
+                    'Walaupun paketnya berbeda',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-11-23-2',
         'versi' => '1.23',
         'guru' => [

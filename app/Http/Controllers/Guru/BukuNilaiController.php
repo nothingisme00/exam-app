@@ -7,6 +7,7 @@ use App\Models\BukuNilai;
 use App\Models\Kelas;
 use App\Models\KolomNilai;
 use App\Models\Mapel;
+use App\Models\PaketUjian;
 use App\Models\TahunAjaran;
 use App\Support\NilaiRapor;
 use App\Support\SasaranMapel;
@@ -136,6 +137,11 @@ class BukuNilaiController extends Controller
         NilaiRapor::siapkanKolomUlangan($buku);
         $buku->load(['mapel:id,nama', 'guru:id,nama', 'kolom']);
 
+        // Pembuat paket tiap kolom ulangan, untuk tombol Hapus kolom. Satu
+        // query, dan hanya kalau ada kolom ulangan.
+        $paketKolom = $buku->kolom->pluck('paket_id')->filter();
+        $pembuat = $paketKolom->isEmpty() ? collect() : PaketUjian::whereIn('id', $paketKolom)->pluck('dibuat_oleh', 'id');
+
         return Inertia::render('Guru/BukuNilai', [
             'buku' => [
                 'id' => $buku->id,
@@ -151,6 +157,7 @@ class BukuNilaiController extends Controller
                 'id' => $kolom->id,
                 'nama' => $kolom->nama,
                 'ulangan' => $kolom->paket_id !== null,
+                'bisa_dihapus' => $kolom->paket_id === null || $pembuat->get($kolom->paket_id) !== $buku->guru_id,
             ]),
             'baris' => NilaiRapor::baris($buku),
             'pemegang' => $pemegang,
@@ -233,9 +240,11 @@ class BukuNilaiController extends Controller
             return $tolak;
         }
 
-        // Kolom ini dibuat lagi begitu buku dibuka, jadi menghapusnya hanya
-        // membuang angka pengganti guru.
-        if ($kolom->paket_id !== null) {
+        // Kolom ulangan pemegang buku dibuat lagi begitu buku dibuka, jadi
+        // menghapusnya hanya membuang angka pengganti guru. Kolom ulangan guru
+        // lain yang terlanjur masuk sebelum 25 November 2026 tidak dibuat lagi,
+        // jadi boleh dihapus.
+        if ($kolom->paket_id !== null && (int) PaketUjian::whereKey($kolom->paket_id)->value('dibuat_oleh') === $buku->guru_id) {
             return back()->with('pesan', 'Kolom ulangan harian tidak bisa dihapus. Ganti angkanya kalau perlu.');
         }
 

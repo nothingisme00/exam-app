@@ -68,8 +68,10 @@ async function rilis(satu) {
                         >
                             Rekap nilai
                         </Link>
+                        <!-- Tetap ada selama masih ada siswa yang mengumpulkan
+                             tapi belum dirilis, misalnya siswa susulan. -->
                         <button
-                            v-if="! satu.dirilis"
+                            v-if="! satu.dirilis && satu.sudah_mengumpulkan > 0"
                             type="button"
                             class="tombol tombol-kecil"
                             :class="satu.esai_belum_dikoreksi > 0 ? 'tombol-sekunder' : 'tombol-utama'"

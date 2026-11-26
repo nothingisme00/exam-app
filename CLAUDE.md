@@ -3557,9 +3557,9 @@ Hal yang gampang rusak:
    baru dibuat saat guru membuka layar Hasil, jadi dulu esai itu lolos dan
    nilai siswanya kosong selamanya.
 
-Dicatat dan tidak diubah: Rilis nilai masih bisa ditekan sebelum ruang susulan
-selesai. Tidak membocorkan kunci, dan membatasinya mengubah kebiasaan sekolah,
-jadi menunggu keputusan pemilik produk.
+~~Dicatat dan tidak diubah: Rilis nilai masih bisa ditekan sebelum ruang susulan
+selesai.~~ Dikerjakan 25 November 2026 atas permintaan pemilik produk, lihat
+bagian empat bug lama di akhir berkas.
 
 Tesnya di `AnalisisButirTest`, `Api\PengawasTest`, `SiswaKartuTest`,
 `MapelKelasTest`, `TahunAjaranTest`, dan `BuangJawabanLamaTest`.
@@ -4551,7 +4551,9 @@ Hal yang gampang rusak:
 11. **Esai ulangan yang belum dikoreksi menahan Kirim,** tidak seperti UTS
     yang bagiannya dilewati, karena kolom harian kosong dihitung nol.
 12. **Kolom ulangan tidak bisa dihapus,** karena dibuat lagi begitu buku
-    dibuka. Ganti nama tetap boleh.
+    dibuka. Ganti nama tetap boleh. Sejak 25 November 2026 hanya ulangan
+    buatan pemegang buku yang masuk, dan kolom ulangan guru lain yang
+    terlanjur ada boleh dihapus, lihat bagian empat bug lama di akhir berkas.
 
 Yang diterima dengan sadar dan belum dikerjakan: guru bisa membuka token
 lebih awal dari jamnya, dan sesudah itu jadwalnya tidak bisa dibatalkan.
@@ -4683,10 +4685,10 @@ ujian belum dilihat lewat browser.
 
 **Ditunda dan perlu keputusan pemilik produk:**
 
-1. Ulangan harian guru lain masuk buku nilai yang bukan miliknya dan bisa
-   menahan Kirim. Kalau dikerjakan, sudah diputuskan hanya UH buatan pemegang
-   buku yang masuk (`NilaiRapor::siapkanKolomUlangan`, `alasanBelumKirim`,
-   `KemajuanRapor::untuk`).
+1. ~~Ulangan harian guru lain masuk buku nilai yang bukan miliknya dan bisa
+   menahan Kirim.~~ Dikerjakan 25 November 2026, lihat bagian empat bug lama
+   di akhir berkas. `KemajuanRapor::untuk` ternyata tidak perlu diubah,
+   karena hanya membaca mapel dari paket.
 2. Buku nilai yang dilepas operator tetap mencetak nilai beku pemegang lama.
 
 Jeda masuk di jaringan bersama, proses PHP yang tertahan gagal masuk, dan CVE
@@ -7742,12 +7744,11 @@ Satu pintunya `App\Support\JadwalSiswa`. Hal yang gampang rusak:
 
 Dicatat dan tidak diubah:
 
-1. **Perlu keputusan pemilik produk:** aturannya per paket. Siswa yang sudah
-   mengumpulkan paket UTS Matematika A masih bisa dijadwalkan paket UTS
-   Matematika B, dan nilai B menimpa A di rapor.
-2. Ulangan harian guru masih hanya menolak jam mulai yang persis sama untuk
-   ruang dan tidak memeriksa siswa yang jamnya bertumpuk. `JadwalSiswa` siap
-   dipakai di sana kalau diminta.
+1. ~~Aturannya per paket, jadi nilai paket UTS Matematika B menimpa A di
+   rapor.~~ Dikerjakan 25 November 2026, `sudahIkut` sekarang per mapel dan
+   jenis ujian, lihat bagian empat bug lama di akhir berkas.
+2. ~~Ulangan harian guru hanya menolak jam mulai yang persis sama dan tidak
+   memeriksa siswa yang jamnya bertumpuk.~~ Dikerjakan 25 November 2026.
 3. Kuki perangkat pengawas tetap ada sesudah Keluar, jadi perangkat yang
    pernah dipakai pengawas masuk lagi sendiri kalau linknya dibuka lagi. Hanya
    berbahaya kalau pengawas memakai PC lab bersama dan linknya bocor.
@@ -8594,10 +8595,13 @@ pun (`Kelas::bukuNilai`, `PaketUjian::penyetuju`, `Pengguna::kelasWali`,
 dan dua komentar yang masih menyebut pemeriksaan Ada yang baru tiap lima menit.
 Dua gambar rancangan dari akar repo pindah ke `05 - Kerja GIM\20_Rancangan_Exam_App`.
 
-**4. `JagaTest` memakai jam tetap 09.00** lewat `travelTo` di `setUp`. Dua tes
-yang membuat ruang siang tiga jam lagi gagal kalau dijalankan sesudah pukul
-21.00, karena ruangnya jatuh ke hari berikutnya. Itu tes yang rapuh, bukan
-bug: lembar jaga memang hanya untuk ruang hari ini.
+**4. `JagaTest` dan `SimulasiTest` memakai jam tetap 09.00** lewat `travelTo`
+di `setUp`. Dua tes lembar jaga yang membuat ruang siang tiga jam lagi gagal
+kalau dijalankan sesudah pukul 21.00, dan dua tes simulasi yang Sesi 2-nya
+mulai 45 menit sesudah sejam lagi gagal sesudah sekitar pukul 22.15, karena
+ruangnya jatuh ke hari berikutnya. Itu tes yang rapuh, bukan bug: lembar jaga
+dan nomor sesi memang per hari. Tes baru yang memakai `now()` ditambah jam
+wajib ikut menambatkan jamnya.
 
 **Pembatas laju kiriman jawaban sengaja tidak diubah.** `throttle:20,1,sinkron`
 memakai cache database dan makan sekitar 7 dari 15 perjalanan ke database tiap
@@ -8608,3 +8612,102 @@ per IP lolos berulang. Membuangnya dari `sinkron` menghapus satu satunya rem
 kalau denyut HP suatu hari berulang tanpa henti. Putuskan sesudah uji beban
 `tests/beban`. Kolom yatim `mapel.tingkat` dari commit yang di-revert 22
 November juga sudah dicek: tidak ada di database dev, beta, maupun tes.
+
+## Perubahan 25 November 2026: empat bug lama dibereskan
+
+Atas permintaan pemilik produk sesudah audit kelima di hari yang sama, empat bug
+yang tercatat ditunda dikerjakan tanpa query per baris. PRD 7.4, 7.7, 7.11, dan
+7.12 sudah diperbarui. Tidak ada migrasi. Buku nilai yang dilepas operator dan
+tetap mencetak nilai beku pemegang lama masih ditunda.
+
+**1. Satu siswa satu ujian per mapel dan jenis ujian.** `JadwalSiswa::sudahIkut`
+untuk UTS dan UAS membaca semua paket bermapel dan berjenis ujian sama di tahun
+ajaran itu lewat subquery, tetap satu query. Ulangan harian tetap per paket.
+Hal yang gampang rusak:
+
+1. **Layar Jadwalkan ujian membaca `sudah_dijadwalkan` dari satu query** yang
+   dikelompokkan `mapel_id|jenis_ujian`. Dulu satu query per paket. Isinya
+   tetap semua kepesertaan, termasuk siswa yang tidak datang.
+2. **Pesannya menyebut ujiannya,** "1 siswa dilewati karena sudah dijadwalkan
+   untuk UAS Matematika.", lewat `$namaUjian` di `simpanJadwal` yang baru
+   dibaca kalau ada yang dilewati.
+3. **Tes yang butuh dua mapel wajib memakai `mapelLain()`.** `paketTerkunci`
+   di `SesiUjianTest` selalu bermapel sama, dan dua tes jam bertumpuk dulu
+   menamai paketnya UAS Bahasa padahal mapelnya Matematika.
+4. Data lama yang terlanjur ganda tetap dibaca `NilaiRapor::nilaiUjian` dengan
+   pengumpulan terakhir menang.
+
+**2. Rilis nilai menunggu ujiannya selesai,** lewat `KoreksiEsai::alasanBelumBisa`
+di `HasilController::rilis`, sama dengan cetak daftar nilai. Hal yang gampang
+rusak:
+
+1. **`dirilis` di daftar Hasil berarti semua yang mengumpulkan sudah
+   dirilis.** Dulu cukup satu, jadi tombol Rilis hilang dan siswa susulan yang
+   mengumpulkan sesudah rilis pertama tidak pernah bisa dirilis, padahal
+   beranda guru menyuruh merilisnya. Hitungannya dari `withCount` yang sudah
+   ada.
+2. **Rilis hanya memperbarui yang `dirilis` false,** jadi kalimatnya menyebut
+   siswa yang baru dirilis.
+3. Daftar Hasil sengaja tidak menghitung alasan per paket untuk tombol ini.
+   Yang menekan terlalu cepat dibalas `pesan`, sama dengan esai yang belum
+   dikoreksi.
+
+**3. Buku nilai hanya memuat ulangan buatan pemegang buku,** lewat
+`p.dibuat_oleh` di kueri `NilaiRapor::siapkanKolomUlangan`, yang berhenti tanpa
+query untuk buku tanpa pemegang. Hal yang gampang rusak:
+
+1. **Aturannya hanya saat kolom dibuat.** Kolom yang sudah ada tetap,
+   termasuk kolom ulangan pemegang sebelumnya kalau bukunya pernah berpindah
+   tangan.
+2. **Kolom ulangan guru lain yang terlanjur masuk boleh dihapus,** karena
+   tidak dibuat lagi. `hapusKolom` dan tanda `bisa_dihapus` di `lihat` membaca
+   pembuat paketnya, satu query dan hanya kalau ada kolom ulangan. Kolom
+   ulangan milik pemegang buku tetap tidak bisa dihapus.
+3. **`alasanBelumKirim` menyebut jalan keluarnya** untuk kolom seperti itu,
+   "Esai UH 14 Okt milik guru lain belum dikoreksi. Hapus kolomnya lewat tombol
+   Ubah nama.", lewat join ke paket di query yang sama.
+
+**4. Jadwal ulangan harian menolak bentrok.** Ruang kelas yang jamnya bertumpuk
+ditolak di query yang dulu hanya mencocokkan jam mulai, dan siswa yang sudah
+punya ujian lain di jam itu ditolak lewat `JadwalSiswa::sibuk` di `siswa_id`.
+Keduanya sebelum paketnya dikunci. Dua ulangan agama di kelas campuran pada jam
+bertumpuk tetap ditolak, sama dengan catatan 13 November.
+
+Tesnya di `tests/Feature/Guru/RilisNilaiTest.php`, `BukuNilaiTest`,
+`UlanganHarianTest`, dan `SesiUjianTest`. Kedelapan tes baru sudah dibuktikan
+merah di kode lama.
+
+## Perubahan 26 November 2026: pilih jenjang dulu di link pengawas bersama
+
+Atas permintaan pemilik produk supaya pengawas tidak salah memilih ruang. Di
+link bersama (`/j/...`, `Pages/Pengawas/Jaga.vue`) sekolah 19 kelas dengan dua
+sesi berarti 38 kartu ruang berderet. Sekarang pengawas memilih jenjang dulu
+lewat dropdown Jenjang yang Anda awasi, baru muncul ruang yang berisi siswa
+jenjang itu. Pemilik produk semula menulis "dropdown kelas" lalu membetulkannya
+jadi jenjang. Link per ruang tidak berubah. PRD bagian 3 sudah diperbarui.
+Tidak ada migrasi.
+
+Hal yang gampang rusak:
+
+1. **Jenjang dibaca dari kelas siswa di tahun ajaran ruang itu,** satu query
+   join `anggota_kelas` dan `kelas` di `JagaController::buka`, sama dengan
+   `KeadaanPeserta::daftar`. Bukan `paket_ujian.tingkat`, yang kosong untuk
+   paket lama dan paket simulasi campur jenjang. Tiap ruang membawa kunci
+   `tingkat` berupa larik, dan prop `jenjang` berisi pilihan urut tingkat.
+2. **Ruang yang sudah dipegang (`milik_saya`) selalu tampil di bagian Ruang
+   Anda,** di luar saringan jenjang. Pilihan jenjang hanya dari ruang lain,
+   jadi jenjang yang ruangnya sudah dipegang semua tidak muncul.
+3. **Ruang tanpa siswa berkelas** (jadwal susulan yang belum diisi) hanya
+   muncul lewat pilihan Ruang lain, bernilai `RUANG_LAIN` nol. Tanpa pilihan
+   itu ruangnya tidak bisa diambil sama sekali.
+4. **`sesi_id` dikosongkan lewat `watch` begitu ruangnya tidak tampil atau
+   bukan kosong lagi,** supaya ruang jenjang lain tidak ikut terkirim tanpa
+   terlihat. Penyaringan hanya di layar, `pilih` di server tetap menjaga
+   ruang yang boleh diambil.
+5. Pilihan jenjang yang hanya satu langsung terpilih. Ruang tidak pernah
+   terpilih sendiri.
+
+Diperiksa lewat browse di 360 dan 1366 piksel di porta 8020 dengan empat ruang
+uji sementara di SMK Contoh (X, XII, gabungan XI dan XII, dan ruang kosong)
+yang sudah dihapus lagi beserta akun pengawasnya. Tesnya
+`test_tiap_ruang_menyebut_jenjang_siswanya` di `JagaTest`.

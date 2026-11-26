@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Pengawas;
 
 use App\Enums\Peran;
 use App\Http\Controllers\Controller;
+use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\PesertaUjian;
 use App\Models\Sekolah;
@@ -64,6 +65,24 @@ class JagaController extends Controller
             ->get(['peserta_ujian.sesi_id', 'mapel.nama'])
             ->groupBy('sesi_id');
 
+        // Pengawas memilih jenjang dulu supaya tidak salah ketuk ruang jenjang
+        // lain. Dibaca dari kelas siswa di tahun ajaran ruang itu, bukan
+        // paket_ujian.tingkat yang kosong untuk paket campur jenjang.
+        $tingkat = PesertaUjian::whereIn('peserta_ujian.sesi_id', $ruang->pluck('id'))
+            ->join('sesi_ujian', 'sesi_ujian.id', '=', 'peserta_ujian.sesi_id')
+            ->join('anggota_kelas', 'anggota_kelas.siswa_id', '=', 'peserta_ujian.siswa_id')
+            ->join('kelas', fn ($gabung) => $gabung
+                ->on('kelas.id', '=', 'anggota_kelas.kelas_id')
+                ->on('kelas.tahun_ajaran_id', '=', 'sesi_ujian.tahun_ajaran_id'))
+            ->distinct()
+            ->orderBy('kelas.tingkat')
+            ->get(['peserta_ujian.sesi_id', 'kelas.tingkat']);
+
+        $jenjang = $tingkat->pluck('tingkat')->unique()->values()
+            ->map(fn (int $angka) => ['tingkat' => $angka, 'nama' => PaketUjian::namaTingkat($angka)])
+            ->all();
+        $tingkat = $tingkat->groupBy('sesi_id');
+
         return $this->halaman('pilih', $kunci, $saya?->nama, $ruang->map(fn (SesiUjian $sesi) => [
             'id' => $sesi->id,
             'ruangan' => $sesi->ruangan,
@@ -71,6 +90,7 @@ class JagaController extends Controller
             'mulai' => $sesi->jadwal_mulai->format('H:i'),
             'selesai' => $sesi->jadwal_selesai->format('H:i'),
             'mapel' => $mapel->get($sesi->id, collect())->pluck('nama')->all(),
+            'tingkat' => $tingkat->get($sesi->id, collect())->pluck('tingkat')->all(),
             'keadaan' => match (true) {
                 $sesi->pengawas_id === null => 'kosong',
                 $sesi->pengawas_id === $saya?->id => 'milik_saya',
@@ -80,7 +100,7 @@ class JagaController extends Controller
             'bisa_dilepas' => $sesi->status === 'terjadwal',
             'bisa_dibuka' => WewenangPengawas::dalamJamTugas($sesi),
             'bisa_dibuka_mulai' => self::jamBuka($sesi),
-        ])->all());
+        ])->all(), $jenjang);
     }
 
     public function pilih(Request $request, string $kunci): RedirectResponse
@@ -259,13 +279,14 @@ class JagaController extends Controller
         return $sesi === null ? null : Pengguna::find($sesi->pengawas_id);
     }
 
-    private function halaman(string $keadaan, string $kunci, ?string $nama = null, array $ruang = []): Response
+    private function halaman(string $keadaan, string $kunci, ?string $nama = null, array $ruang = [], array $jenjang = []): Response
     {
         return Inertia::render('Pengawas/Jaga', [
             'keadaan' => $keadaan,
             'alamat' => LinkPengawas::bersama($kunci),
             'nama' => $nama,
             'ruang' => $ruang,
+            'jenjang' => $jenjang,
             'hariIni' => today()->translatedFormat('l, j F Y'),
         ]);
     }

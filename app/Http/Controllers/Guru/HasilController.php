@@ -59,7 +59,10 @@ class HasilController extends Controller
                 'jumlah_esai' => $satu->jumlah_esai,
                 'jawaban_dibuang' => $satu->jawaban_dibuang_pada !== null,
                 'belum_bisa_koreksi' => $satu->jumlah_esai > 0 ? KoreksiEsai::alasanBelumBisa($satu) : null,
-                'dirilis' => $satu->sudah_dirilis > 0,
+                // Semua yang mengumpulkan sudah dirilis. Dulu cukup satu, jadi
+                // tombol Rilis hilang dan siswa susulan yang mengumpulkan
+                // sesudahnya tidak pernah bisa dirilis.
+                'dirilis' => $satu->sudah_mengumpulkan > 0 && $satu->sudah_dirilis >= $satu->sudah_mengumpulkan,
                 // Supaya konfirmasi Rilis tidak menjanjikan siswa melihat
                 // nilainya kalau operator tidak mengizinkan.
                 'tampilkan_nilai' => $satu->tampilkan_nilai,
@@ -314,11 +317,20 @@ class HasilController extends Controller
             return $tolak;
         }
 
+        // Menunggu ujiannya selesai, termasuk ruang susulan, sama dengan cetak
+        // daftar nilai, sejak 25 November 2026. Dulu paket tanpa esai bisa
+        // dirilis selagi ruang susulan belum mulai.
+        if (KoreksiEsai::alasanBelumBisa($paket)) {
+            return back()->with('pesan', 'Nilai bisa dirilis sesudah ujiannya selesai, termasuk ruang susulan.');
+        }
+
         if ($this->esaiBelumDikoreksi($paket) > 0) {
             return back()->with('pesan', 'Masih ada jawaban esai yang belum diberi skor. Selesaikan koreksinya dulu.');
         }
 
-        $jumlah = $paket->peserta()->where('status', 'dikumpulkan')->update(['dirilis' => true]);
+        // Hanya yang belum dirilis, misalnya siswa susulan atau siswa yang
+        // dibuka kembali sesudah rilis pertama.
+        $jumlah = $paket->peserta()->where('status', 'dikumpulkan')->where('dirilis', false)->update(['dirilis' => true]);
 
         return back()->with('berhasil', 'Nilai '.$jumlah.' siswa sudah dirilis.');
     }

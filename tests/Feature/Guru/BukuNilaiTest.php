@@ -76,9 +76,15 @@ class BukuNilaiTest extends TestCase
             ->forceFill(['status' => 'dikumpulkan', 'dikumpulkan_pada' => $kapan, 'nilai' => $nilai])->save();
     }
 
-    private function ikutUlangan(?float $nilai, Carbon $kapan): PaketUjian
+    private function ikutUlangan(?float $nilai, Carbon $kapan, ?Pengguna $pembuat = null): PaketUjian
     {
-        $paket = $this->buatPaketDraf(['nama' => 'UH Aljabar', 'jenis_ujian' => 'UH', 'status' => 'terkunci', 'dikunci_pada' => now()]);
+        $paket = $this->buatPaketDraf([
+            'nama' => 'UH Aljabar',
+            'jenis_ujian' => 'UH',
+            'status' => 'terkunci',
+            'dikunci_pada' => now(),
+            'dibuat_oleh' => ($pembuat ?? $this->guru)->id,
+        ]);
 
         $sesi = SesiUjian::create([
             'tahun_ajaran_id' => $this->tahun->id,
@@ -146,12 +152,54 @@ class BukuNilaiTest extends TestCase
     {
         $this->ikutUlangan(60, now()->subDay()->setTime(7, 30));
         $buku = $this->ambil();
-        $this->actingAs($this->guru)->get('/guru/nilai/'.$buku->id);
+        $this->actingAs($this->guru)->get('/guru/nilai/'.$buku->id)
+            ->assertInertia(fn (AssertableInertia $halaman) => $halaman->where('kolom.1.bisa_dihapus', false));
         $kolom = $this->kolomUlangan($buku);
 
         $this->actingAs($this->guru)->delete('/guru/nilai/'.$buku->id.'/kolom/'.$kolom)->assertSessionHas('pesan');
 
         $this->assertDatabaseHas('kolom_nilai', ['id' => $kolom]);
+    }
+
+    // Hanya ulangan buatan pemegang buku yang masuk, keputusan pemilik produk
+    // yang dikerjakan 25 November 2026. Dulu esai ulangan guru lain yang belum
+    // dikoreksi menahan Kirim, padahal pemegang buku tidak bisa mengoreksinya.
+    public function test_ulangan_guru_lain_tidak_masuk_dan_tidak_menahan_kirim(): void
+    {
+        $this->ikutUlangan(null, Carbon::create(2026, 10, 14, 7, 30), $this->guruLain());
+        $buku = $this->ambil();
+        $this->aturKalimat($buku);
+
+        $this->actingAs($this->guru)->get('/guru/nilai/'.$buku->id)
+            ->assertInertia(fn (AssertableInertia $halaman) => $halaman->has('kolom', 1));
+
+        $this->actingAs($this->guru)->post('/guru/nilai/'.$buku->id.'/kirim', ['jenis' => 'tengah'])
+            ->assertSessionMissing('pesan');
+
+        $this->assertNotNull($buku->fresh()->dikirim_tengah_pada);
+    }
+
+    // Kolom ulangan guru lain yang terlanjur masuk sebelum perbaikan tidak
+    // dibuat lagi, jadi pemegang buku boleh menghapusnya, dan kalimat Kirim
+    // menyebut jalan itu.
+    public function test_kolom_ulangan_guru_lain_yang_terlanjur_ada_bisa_dihapus(): void
+    {
+        $paket = $this->ikutUlangan(null, Carbon::create(2026, 10, 14, 7, 30), $this->guruLain());
+        $buku = $this->ambil();
+        $this->aturKalimat($buku);
+        $kolom = DB::table('kolom_nilai')->insertGetId(['buku_nilai_id' => $buku->id, 'paket_id' => $paket->id, 'nama' => 'UH 14 Okt', 'urutan' => 2]);
+
+        $this->actingAs($this->guru)->get('/guru/nilai/'.$buku->id)
+            ->assertInertia(fn (AssertableInertia $halaman) => $halaman
+                ->where('kolom.1.bisa_dihapus', true)
+                ->where('belumBisaKirim.tengah', 'Esai UH 14 Okt milik guru lain belum dikoreksi. Hapus kolomnya lewat tombol Ubah nama.'));
+
+        $this->actingAs($this->guru)->delete('/guru/nilai/'.$buku->id.'/kolom/'.$kolom)->assertSessionHas('berhasil');
+
+        $this->actingAs($this->guru)->get('/guru/nilai/'.$buku->id)
+            ->assertInertia(fn (AssertableInertia $halaman) => $halaman
+                ->has('kolom', 1)
+                ->where('belumBisaKirim.tengah', null));
     }
 
     // Berbeda dengan UTS, ulangan yang masih menunggu koreksi esai akan

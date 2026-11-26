@@ -17,9 +17,23 @@ class JadwalSiswa
     // Siswa yang tidak bisa dijadwalkan lagi untuk paket ini: sudah mulai atau
     // mengumpulkan, atau masih punya jadwal yang belum lewat. Siswa yang tidak
     // datang di ruang yang sudah ditutup bisa dijadwalkan lagi untuk susulan.
+    //
+    // UTS dan UAS dihitung per mapel dan jenis ujian di semester itu, bukan
+    // per paket, sejak 25 November 2026. Dulu siswa yang sudah mengumpulkan
+    // paket UTS Matematika A masih bisa dijadwalkan paket B, dan nilai B
+    // menimpa A di rapor. Ulangan harian tetap per paket, karena satu mapel
+    // memang punya banyak ulangan.
     public static function sudahIkut(PaketUjian $paket): array
     {
-        return $paket->peserta()
+        return PesertaUjian::query()
+            ->when(
+                $paket->adalahUlangan(),
+                fn ($q) => $q->where('peserta_ujian.paket_id', $paket->id),
+                fn ($q) => $q->whereIn('peserta_ujian.paket_id', PaketUjian::select('id')
+                    ->where('tahun_ajaran_id', $paket->tahun_ajaran_id)
+                    ->where('mapel_id', $paket->mapel_id)
+                    ->where('jenis_ujian', $paket->jenis_ujian)),
+            )
             ->join('sesi_ujian as s', 's.id', '=', 'peserta_ujian.sesi_id')
             ->where(fn ($q) => $q->whereIn('peserta_ujian.status', ['mengerjakan', 'dikumpulkan'])
                 ->orWhere('s.status', 'berjalan')

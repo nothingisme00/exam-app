@@ -3,6 +3,7 @@
 namespace Tests\Feature\Pengawas;
 
 use App\Enums\Peran;
+use App\Models\Kelas;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\Sekolah;
@@ -100,10 +101,39 @@ class JagaTest extends TestCase
         );
     }
 
+    // Pengawas memilih jenjang dulu, keputusan pemilik produk 26 November 2026.
+    // Jenjangnya dari kelas siswa di tahun ajaran ruang itu, jadi kelas XI
+    // tahun lalu tidak ikut terhitung.
+    public function test_tiap_ruang_menyebut_jenjang_siswanya(): void
+    {
+        $lalu = TahunAjaran::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'nama' => '2025/2026',
+            'semester' => 2,
+            'aktif' => false,
+        ]);
+        Kelas::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'tahun_ajaran_id' => $lalu->id,
+            'nama' => 'XI DKV 1',
+            'tingkat' => 11,
+        ])->siswa()->attach($this->siswa->id);
+
+        $this->ruang('Ruang 4');
+
+        $this->get($this->alamat())->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('ruang.0.ruangan', 'Ruang 3')
+                ->where('ruang.0.tingkat', [12])
+                ->where('ruang.1.tingkat', [])
+                ->where('jenjang', [['tingkat' => 12, 'nama' => 'Kelas XII']])
+        );
+    }
+
     public function test_link_yang_tidak_dikenal_mati(): void
     {
         $this->get('/pengawas/jaga/'.str_repeat('x', 32))->assertInertia(
-            fn (AssertableInertia $halaman) => $halaman->where('keadaan', 'mati')->where('ruang', [])
+            fn (AssertableInertia $halaman) => $halaman->where('keadaan', 'mati')->where('ruang', [])->where('jenjang', [])
         );
     }
 

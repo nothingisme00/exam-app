@@ -198,6 +198,43 @@ class UlanganHarianTest extends TestCase
         $this->assertSame(1, SesiUjian::count());
     }
 
+    // Audit 25 November 2026. Dulu hanya jam mulai yang persis sama yang
+    // ditolak, jadi ulangan 08.00 bisa menumpuk di atas jadwal kelas itu 07.30.
+    public function test_kelas_yang_jamnya_bertumpuk_ditolak(): void
+    {
+        $this->jadwalkan($this->ulangan());
+
+        $this->jadwalkan($this->ulangan(), [
+            'jadwal_mulai' => now()->addDay()->setTime(8, 0)->format('Y-m-d\TH:i'),
+        ])->assertSessionHasErrors(['jadwal_mulai' => 'XII DKV 1 sudah punya jadwal di jam itu.']);
+
+        $this->assertSame(1, SesiUjian::count());
+    }
+
+    // Siswa yang sudah punya ujian lain di jam itu ditolak, sama dengan jadwal
+    // operator. Audit 25 November 2026.
+    public function test_siswa_yang_ada_ujian_lain_di_jam_itu_ditolak(): void
+    {
+        $lab = SesiUjian::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'nama' => 'UAS · Lab 1 · 07:00',
+            'ruangan' => 'Lab 1',
+            'jadwal_mulai' => now()->addDay()->setTime(7, 0),
+            'jadwal_selesai' => now()->addDay()->setTime(8, 0),
+        ]);
+        $lab->peserta()->create([
+            'siswa_id' => $this->siti->id,
+            'paket_id' => $this->buatPaketDraf(['status' => 'terkunci'])->id,
+            'status' => 'belum_masuk',
+        ]);
+        $paket = $this->ulangan();
+
+        $this->jadwalkan($paket)->assertSessionHasErrors(['siswa_id' => 'Siti Rahma sudah ada ujian lain di jam itu.']);
+
+        $this->assertSame(1, SesiUjian::count());
+        $this->assertSame('draf', $paket->fresh()->status);
+    }
+
     // Siswa yang tidak datang di ruang yang sudah ditutup bisa dijadwalkan
     // lagi. Yang sudah mengumpulkan tidak.
     public function test_susulan_hanya_untuk_siswa_yang_belum_mengerjakan(): void

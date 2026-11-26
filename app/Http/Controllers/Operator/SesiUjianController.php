@@ -109,6 +109,19 @@ class SesiUjianController extends Controller
     {
         $tahun = TahunAjaran::aktif($request->user()->sekolah_id);
 
+        // Siswa yang sudah dijadwalkan untuk ujian bermapel dan berjenis sama
+        // di semester ini, sama dengan JadwalSiswa::sudahIkut. Satu query untuk
+        // semua paket, dulu satu query per paket.
+        $sudah = $tahun
+            ? PesertaUjian::join('paket_ujian as p', 'p.id', '=', 'peserta_ujian.paket_id')
+                ->where('p.tahun_ajaran_id', $tahun->id)
+                ->whereIn('p.jenis_ujian', PaketUjian::JENIS_UJIAN)
+                ->distinct()
+                ->toBase()
+                ->get(['p.mapel_id', 'p.jenis_ujian', 'peserta_ujian.siswa_id'])
+                ->groupBy(fn ($satu) => $satu->mapel_id.'|'.$satu->jenis_ujian)
+            : collect();
+
         $paket = $tahun
             ? PaketUjian::where('tahun_ajaran_id', $tahun->id)
                 ->where('status', 'terkunci')
@@ -137,10 +150,10 @@ class SesiUjianController extends Controller
                                 'nomor_absen' => $siswa->pivot->nomor_absen,
                             ])->values(),
                     ]),
-                    // Siswa yang sudah dijadwalkan untuk paket ini tidak
-                    // dicentang lagi, supaya kelas yang dibagi dua ruang tidak
-                    // tergandakan.
-                    'sudah_dijadwalkan' => PesertaUjian::where('paket_id', $satu->id)->pluck('siswa_id'),
+                    // Tidak dicentang lagi, supaya kelas yang dibagi dua ruang
+                    // tidak tergandakan dan siswa tidak mengerjakan dua paket
+                    // untuk ujian yang sama.
+                    'sudah_dijadwalkan' => ($sudah->get($satu->mapel_id.'|'.$satu->jenis_ujian) ?? collect())->pluck('siswa_id')->values(),
                 ])
             : collect();
 
@@ -201,6 +214,11 @@ class SesiUjianController extends Controller
         $paket = PaketUjian::findOrFail($isian['paket_id']);
         $semuaSiswa = array_merge(...array_column($isian['sesi'], 'siswa_id'));
 
+        // Untuk pesan siswa yang dilewati, misalnya PTS Matematika, karena
+        // yang dihitung semua paket mapel dan jenis ujian itu. Dibaca hanya
+        // kalau ada yang dilewati.
+        $namaUjian = fn () => TampilanSekolah::sebutan($request->user()->sekolah)[$paket->jenis_ujian].' '.$paket->mapel->nama;
+
         if (count($semuaSiswa) !== count(array_unique($semuaSiswa))) {
             throw ValidationException::withMessages(['sesi' => 'Ada siswa yang masuk dua sesi. Satu siswa cukup satu sesi.']);
         }
@@ -223,10 +241,11 @@ class SesiUjianController extends Controller
             $susunan[$kunci]['siswa_id'] = [...$susunan[$kunci]['siswa_id'], ...$satu['siswa_id']];
         }
 
-        // Siswa yang sudah mengerjakan atau masih punya jadwal untuk paket ini
-        // dilewati. Dulu Centang semua di layar ikut mencentang mereka dan
-        // server menerimanya, jadi siswa yang sudah mengumpulkan bisa
-        // mengerjakan lagi dan nilai terakhirnya menimpa nilai pertama di
+        // Siswa yang sudah mengerjakan atau masih punya jadwal untuk ujian ini
+        // dilewati, lewat paket manapun yang bermapel dan berjenis ujian sama
+        // sejak 25 November 2026. Dulu Centang semua di layar ikut mencentang
+        // mereka dan server menerimanya, jadi siswa yang sudah mengumpulkan
+        // bisa mengerjakan lagi dan nilai terakhirnya menimpa nilai pertama di
         // rapor. Audit 21 November 2026.
         $sudah = JadwalSiswa::sudahIkut($paket);
         $dilewati = 0;
@@ -243,7 +262,7 @@ class SesiUjianController extends Controller
         }
 
         if ($susunan === []) {
-            throw ValidationException::withMessages(['sesi' => 'Siswa yang dicentang sudah dijadwalkan semua untuk paket ini.']);
+            throw ValidationException::withMessages(['sesi' => 'Siswa yang dicentang sudah dijadwalkan semua untuk '.$namaUjian().'.']);
         }
 
         // Siswa sesi berikutnya duduk di kursi yang sama, jadi di satu ruang
@@ -357,7 +376,7 @@ class SesiUjianController extends Controller
 
         return $dilewati === 0
             ? $balik
-            : $balik->with('pesan', $dilewati.' siswa dilewati karena sudah dijadwalkan untuk paket ini.');
+            : $balik->with('pesan', $dilewati.' siswa dilewati karena sudah dijadwalkan untuk '.$namaUjian().'.');
     }
 
     // Nama jadwal tidak ditanyakan sejak 13 Oktober 2026, karena isinya sudah
@@ -566,7 +585,7 @@ class SesiUjianController extends Controller
         ]);
 
         // Siswa yang sudah ada di ruang ini, atau sudah mengerjakan dan masih
-        // punya jadwal untuk paket ini di ruang lain, dilewati. Pilih semua di
+        // punya jadwal untuk ujian ini di ruang lain, dilewati. Pilih semua di
         // layar tidak tahu ruang lain. Audit 21 November 2026.
         $baru = array_values(array_diff(
             $isian['siswa_id'],

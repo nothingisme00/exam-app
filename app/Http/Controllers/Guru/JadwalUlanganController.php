@@ -118,9 +118,16 @@ class JadwalUlanganController extends Controller
                 // boleh sama sama mengunci atau sama sama menghitung siswa.
                 $paket = PaketUjian::whereKey($paket->id)->lockForUpdate()->firstOrFail();
 
+                // Durasi milik paket, kecuali jadwal pertama yang menetapkannya.
+                $selesai = $mulai->copy()->addMinutes($paket->status === 'draf' ? (int) $isian['durasi_menit'] : $paket->durasi_menit);
+
+                // Ruang kelas itu yang jamnya bertumpuk ditolak, termasuk jam
+                // mulai yang sama. Dulu hanya yang persis sama, jadi ulangan
+                // 08.00 bisa menumpuk di atas ujian kelas itu 07.30.
                 $sudahAda = SesiUjian::where('tahun_ajaran_id', $paket->tahun_ajaran_id)
                     ->where('ruangan', $kelas->nama)
-                    ->where('jadwal_mulai', $mulai)
+                    ->where('jadwal_mulai', '<', $selesai)
+                    ->where('jadwal_selesai', '>', $mulai)
                     ->exists();
 
                 if ($sudahAda) {
@@ -133,6 +140,13 @@ class JadwalUlanganController extends Controller
 
                 if ($siswa->isEmpty()) {
                     throw ValidationException::withMessages(['siswa_id' => 'Siswa yang dicentang sudah dijadwalkan semua.']);
+                }
+
+                // Siswa yang sudah punya ujian lain di jam itu, misalnya
+                // ulangan guru lain, sama dengan jadwal operator. Audit 25
+                // November 2026.
+                if ($sibuk = JadwalSiswa::sibuk($siswa->all(), $mulai, $selesai)) {
+                    throw ValidationException::withMessages(['siswa_id' => $sibuk]);
                 }
 
                 if ($paket->status === 'draf') {
@@ -151,7 +165,7 @@ class JadwalUlanganController extends Controller
                     'ruangan' => $kelas->nama,
                     'pengawas_id' => $request->user()->id,
                     'jadwal_mulai' => $mulai,
-                    'jadwal_selesai' => $mulai->copy()->addMinutes($paket->durasi_menit),
+                    'jadwal_selesai' => $selesai,
                     'status' => 'terjadwal',
                 ]);
 

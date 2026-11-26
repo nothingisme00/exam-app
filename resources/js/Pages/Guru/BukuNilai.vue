@@ -523,9 +523,10 @@ function fokusPertama() {
                 <Isian v-model="isianKolom.nama" label="Nama kolom" placeholder="Tugas 1" :kesalahan="isianKolom.errors.nama" />
             </form>
 
-            <!-- Kolom ulangan harian dibuat lagi begitu buku dibuka, jadi
-                 tidak bisa dihapus. -->
-            <div v-if="! popupKolom.baru && ! popupKolom.ulangan" class="mt-4 border-t border-slate-200 pt-2">
+            <!-- Kolom ulangan milik pemegang buku dibuat lagi begitu buku
+                 dibuka, jadi tidak bisa dihapus. Kolom ulangan guru lain yang
+                 terlanjur masuk bisa. -->
+            <div v-if="! popupKolom.baru && popupKolom.bisa_dihapus" class="mt-4 border-t border-slate-200 pt-2">
                 <button type="button" class="tombol tombol-bahaya tombol-kecil" @click="hapusKolom">Hapus kolom</button>
             </div>
 

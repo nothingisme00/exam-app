@@ -191,6 +191,7 @@ final class NilaiRapor
         // Berbeda dengan UTS yang bagiannya dilewati selama menunggu, nilai
         // ulangan yang belum dikoreksi akan terhitung nol.
         $menunggu = DB::table('kolom_nilai as k')
+            ->join('paket_ujian as p', 'p.id', '=', 'k.paket_id')
             ->join('peserta_ujian as pu', 'pu.paket_id', '=', 'k.paket_id')
             ->join('anggota_kelas as ak', fn ($gabung) => $gabung
                 ->on('ak.siswa_id', '=', 'pu.siswa_id')
@@ -199,9 +200,17 @@ final class NilaiRapor
             ->where('pu.status', 'dikumpulkan')
             ->whereNull('pu.nilai')
             ->orderBy('k.urutan')
-            ->value('k.nama');
+            ->first(['k.nama', 'p.dibuat_oleh']);
 
-        return $menunggu ? 'Koreksi esai '.$menunggu.' dulu.' : null;
+        if ($menunggu === null) {
+            return null;
+        }
+
+        // Kolom ulangan guru lain yang terlanjur masuk sebelum 25 November
+        // 2026 tidak bisa dikoreksi pemegang buku, jadi kolomnya yang dihapus.
+        return (int) $menunggu->dibuat_oleh === $buku->guru_id
+            ? 'Koreksi esai '.$menunggu->nama.' dulu.'
+            : 'Esai '.$menunggu->nama.' milik guru lain belum dikoreksi. Hapus kolomnya lewat tombol Ubah nama.';
     }
 
     // Satu kolom harian per ulangan harian, dibuat sendiri begitu ada siswa
@@ -209,9 +218,15 @@ final class NilaiRapor
     // Dinamai dari tanggal ulangannya dan boleh diganti guru. Dipanggil
     // sebelum buku dibaca dan sebelum dikirim. Buku yang sudah dikirim akhir
     // semester tidak berubah lagi.
+    //
+    // Hanya ulangan buatan pemegang buku, keputusan pemilik produk yang
+    // dikerjakan 25 November 2026. Dulu ulangan guru lain bermapel sama ikut
+    // masuk, dan esainya yang belum dikoreksi menahan Kirim pemegang buku.
     public static function siapkanKolomUlangan(BukuNilai $buku): void
     {
-        if ($buku->terkunci()) {
+        // Buku yang dilepas operator tidak punya pemegang, jadi tidak ada
+        // ulangan yang masuk.
+        if ($buku->terkunci() || $buku->guru_id === null) {
             return;
         }
 
@@ -225,6 +240,7 @@ final class NilaiRapor
             ->where('p.tahun_ajaran_id', $buku->kelas->tahun_ajaran_id)
             ->where('p.mapel_id', $buku->mapel_id)
             ->where('p.jenis_ujian', PaketUjian::ULANGAN)
+            ->where('p.dibuat_oleh', $buku->guru_id)
             ->where('peserta_ujian.status', 'dikumpulkan')
             ->whereNotExists(fn ($ada) => $ada->from('kolom_nilai')
                 ->whereColumn('kolom_nilai.paket_id', 'p.id')

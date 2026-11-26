@@ -41,6 +41,12 @@ class SimulasiTest extends TestCase
     {
         parent::setUp();
 
+        // Sesi 2 simulasi mulai 45 menit sesudah Sesi 1, dan tesnya memakai
+        // jam sejam lagi. Tanpa jam tetap, dijalankan sesudah sekitar pukul
+        // 22.15 Sesi 2 jatuh ke hari berikutnya dan nomornya jadi Sesi 1.
+        // Ketahuan saat audit 25 November 2026, sama dengan JagaTest.
+        $this->travelTo(today()->setTime(9, 0));
+
         $this->sekolah = Sekolah::create(['nama' => 'SMK Uji', 'aktif' => true]);
         $this->operator = $this->operatorDi($this->sekolah, 'operator');
         $this->tahun = $this->sekolah->tahunAjaran()->create(['nama' => '2026/2027', 'semester' => 1, 'aktif' => true]);
