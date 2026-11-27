@@ -270,3 +270,47 @@ function tanpaPengawasBelumDitutup(jadwal) {
 export function jumlahTanpaPengawas(daftar) {
     return daftar.filter(tanpaPengawasBelumDitutup).length
 }
+
+// Paket di langkah Ujian Jadwalkan ujian, satu kelompok per jenjang supaya
+// operator melihat satu jenjang sekali tampil, keputusan pemilik produk 27
+// November 2026. Paket tanpa jenjang (paket lama dan simulasi campur jenjang)
+// di kelompok Lainnya paling akhir. Paket yang siswanya sudah dijadwalkan
+// semua turun ke bawah kelompoknya, urutan server tetap di antara sesamanya.
+// Judulnya nama mapel, atau nama paket kalau mapel itu ada dua di kelompoknya,
+// misalnya UTS dan UAS Matematika yang sama sama terkunci.
+export function kelompokPaket(paket) {
+    const jenjang = new Map()
+
+    for (const satu of paket) {
+        const kunci = satu.tingkat_angka ?? null
+
+        if (! jenjang.has(kunci)) {
+            jenjang.set(kunci, { kunci, nama: kunci === null ? 'Lainnya' : satu.tingkat, paket: [] })
+        }
+
+        const sudah = new Set(satu.sudah_dijadwalkan)
+        const siswa = satu.kelas.flatMap((kelas) => kelas.siswa)
+        const terjadwal = siswa.filter((orang) => sudah.has(orang.id)).length
+
+        jenjang.get(kunci).paket.push({
+            ...satu,
+            jumlah_siswa: siswa.length,
+            terjadwal,
+            penuh: siswa.length > 0 && terjadwal === siswa.length,
+        })
+    }
+
+    return [...jenjang.values()]
+        .sort((a, b) => (a.kunci ?? Infinity) - (b.kunci ?? Infinity))
+        .map((satu) => {
+            const mapel = satu.paket.map((butir) => butir.mapel)
+            const kembar = (nama) => mapel.filter((lain) => lain === nama).length > 1
+
+            return {
+                ...satu,
+                paket: satu.paket
+                    .map((butir) => ({ ...butir, judul: kembar(butir.mapel) ? butir.nama : butir.mapel }))
+                    .sort((a, b) => a.penuh - b.penuh),
+            }
+        })
+}

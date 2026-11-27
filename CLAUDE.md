@@ -7653,9 +7653,9 @@ dipilih. PRD 7.4 sudah diperbarui. Server, kiriman, dan fungsi di
 Isinya di `Pages/Operator/JadwalkanUjian.vue`, tiga kartu bernomor yang
 bulatannya jadi centang `merek-700` begitu langkahnya lengkap (bukan hijau):
 
-1. **Ujian.** Daftar paket berlencana durasi, jumlah kelas, dan jumlah siswa,
-   dengan kotak cari kalau paketnya lebih dari 6. Sesudah memilih daftarnya
-   dilipat jadi satu kartu, dan tombol Ganti membukanya lagi.
+1. **Ujian.** Tombol jenjang lalu satu baris per paket sejak 27 November
+   2026, lihat bagian satu jenjang sekali tampil di akhir berkas. Sesudah
+   memilih daftarnya dilipat jadi satu baris, dan tombol Ganti membukanya lagi.
 2. **Waktu dan ruang.** Kartu sesi berjajar dengan garis atas warna sesi,
    Tambah sesi, lalu tabel Pembagian kelas (Kelas, Ruang, Siswa, Sesi) dan
    tombol Ganti nama ruang yang membuka `KartuPopup` berisi satu isian per
@@ -9347,3 +9347,48 @@ browse hanya satu sesi. Belum dicoba di HP sungguhan.
 
 Tesnya di `tests/Feature/Pengawas/TanpaPengawasTest.php`, `SimulasiTest`,
 `tests/js/pesan.test.js`, dan `tests/js/token.test.js`.
+
+## Perubahan 27 November 2026: Jadwalkan ujian satu jenjang sekali tampil
+
+Pemilik produk mengirim tangkapan langkah 1 Ujian di Jadwalkan ujian yang
+berderet panjang ke bawah: belasan mapel kali tiga jenjang, tiap kartu tiga
+baris yang menulis hal sama dua kali ("Ujian Akhir Semester - Bahasa Indonesia -
+Kelas X" lalu "Bahasa Indonesia · Ujian Akhir Semester · Kelas X"). Dipilih dari
+pratinjau: **satu jenjang sekali tampil** lewat tombol X, XI, XII (ubin per
+jenjang dan tabel mapel kali jenjang tidak dipilih), dan **paket yang siswanya
+sudah dijadwalkan semua bertanda Terjadwal lalu turun ke bawah** (tanda saja dan
+tanpa tanda tidak dipilih). Tidak ada migrasi.
+
+Logikanya `kelompokPaket` di `resources/js/jadwal.js`, diuji
+`tests/js/jadwal.test.js`. Server hanya menambah `tingkat_angka` di tiap paket
+`jadwalkan`. Hal yang gampang rusak:
+
+1. **Jenjang diurutkan lewat `tingkat_angka`,** bukan tulisan romawi. Paket
+   tanpa jenjang (paket lama, simulasi campur jenjang) di tombol Lainnya paling
+   akhir, supaya tetap bisa dipilih.
+2. **Terjadwal dihitung dari `sudah_dijadwalkan` yang sudah ada,** yaitu siswa
+   paket itu yang sudah punya kepesertaan untuk mapel dan jenis ujian sama.
+   Penuh berarti semua siswanya. Sebagian tertulis "72 dari 144 terjadwal" dan
+   tetap di atas. Paket terjadwal tetap bisa dipilih untuk susulan.
+3. **Judul baris nama mapel, atau nama paket kalau mapel itu ada dua di
+   jenjangnya,** misalnya UTS dan UAS Matematika yang sama sama terkunci.
+   Sesudah memilih, baris yang terlipat selalu nama paket lengkap, karena tombol
+   jenjangnya ikut tersembunyi.
+4. **Tombol jenjang mulanya jenjang pertama yang masih punya paket belum
+   terjadwal,** lalu tetap di jenjang yang sama sesudah Jadwalkan karena
+   komponennya tidak dipasang ulang. `pilihPaket` memindah tab ke jenjang paket
+   terpilih, jadi Ganti membuka tab yang benar.
+5. **Kotak cari menyaring di dalam jenjang aktif saja,** dan duduk di baris
+   sendiri di bawah tombol. Sebaris di laptop membuat empat tombol terlipat dua
+   baris.
+6. **Tombol jenjang flex `grow basis-0`, bukan grid sama lebar,** karena
+   Lainnya tidak muat seperempat baris di 320 piksel. Di HP keterangan baris
+   selalu di bawah judul (`basis-full sm:basis-auto`) supaya semua baris
+   seragam.
+
+Diperiksa lewat browse di 320, 360, dan 1366 piksel di porta 8020 sebagai
+operator SMK Contoh dengan lima salinan paket 21 di kelas X, XI, dan tanpa
+jenjang: tab berganti, cari di dalam tab, memilih lalu Ganti membuka tab
+jenjangnya, dan sesudah Jadwalkan Matematika X turun bertanda Terjadwal di tab
+yang sama. Tanpa geser ke samping di HP. Data ujinya sudah dihapus. Tesnya di
+`tests/js/jadwal.test.js`.

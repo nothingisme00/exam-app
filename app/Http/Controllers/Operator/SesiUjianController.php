@@ -162,6 +162,9 @@ class SesiUjianController extends Controller
                     'mapel' => $satu->mapel->nama,
                     'jenis_ujian' => $satu->jenis_ujian,
                     'tingkat' => PaketUjian::namaTingkat($satu->tingkat),
+                    // Untuk tombol jenjang di langkah Ujian, diurutkan lewat
+                    // angka karena tulisan romawi menaruh IX sebelum VII.
+                    'tingkat_angka' => $satu->tingkat,
                     'durasi_menit' => $satu->durasi_menit,
                     // Mapel jurusan dan agama hanya menawarkan siswa yang
                     // cocok, keputusan pemilik produk 13 November 2026.

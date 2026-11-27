@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import KartuPopup from '../../Komponen/KartuPopup.vue'
 import Kosong from '../../Komponen/Kosong.vue'
+import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { cocokCari } from '../../hadir.js'
 import {
@@ -11,12 +12,12 @@ import {
     bagiKelas,
     batasBagian,
     jamBerikutnya,
+    kelompokPaket,
     pakaiSusunanLama,
     susunJadwal,
     susunRuang,
 } from '../../jadwal.js'
 import { layarXl } from '../../layar.js'
-import { sebutUjian } from '../../sebutan.js'
 
 // Jalur pendek menjadwalkan ujian: pilih paket, tulis kapan, lalu siswanya
 // sudah tercentang dari kelas tujuan pilihan gurunya. Jam selesai dihitung
@@ -90,22 +91,32 @@ const terbuka = ref(new Set())
 
 const dipilih = computed(() => props.paket.find((satu) => satu.id === isian.paket_id) ?? null)
 
-// Sesudah memilih, daftar paket dilipat jadi satu kartu paket terpilih.
+// Satu jenjang sekali tampil lewat tombol jenjang, pilihan pemilik produk 27
+// November 2026, karena belasan mapel kali tiga jenjang dulu berderet jadi
+// puluhan kartu. Mulanya jenjang pertama yang masih punya paket belum
+// terjadwal. Tetap di jenjang yang sama sesudah Jadwalkan, untuk mapel
+// berikutnya.
+const kelompokJenjang = computed(() => kelompokPaket(props.paket))
+const jenjang = ref((kelompokJenjang.value.find((satu) => satu.paket.some((butir) => ! butir.penuh)) ?? kelompokJenjang.value[0])?.kunci ?? null)
+const jenjangAktif = computed(() => kelompokJenjang.value.find((satu) => satu.kunci === jenjang.value) ?? kelompokJenjang.value[0])
+const daftarTerbuka = computed(() => ! dipilih.value || gantiPaket.value)
+
+// Sesudah memilih, daftar paket dilipat jadi satu baris paket terpilih. Judulnya
+// nama paket lengkap, karena tombol jenjangnya ikut tersembunyi.
 const paketTampil = computed(() => {
-    if (dipilih.value && ! gantiPaket.value) {
-        return [dipilih.value]
+    if (! daftarTerbuka.value) {
+        const satu = kelompokJenjang.value.flatMap((kelompok) => kelompok.paket).find((butir) => butir.id === dipilih.value.id)
+
+        return [{ ...satu, judul: satu.nama }]
     }
 
     const kata = cariPaket.value.trim().toLowerCase()
+    const daftar = jenjangAktif.value?.paket ?? []
 
     return kata === ''
-        ? props.paket
-        : props.paket.filter((satu) => (satu.nama + ' ' + satu.mapel).toLowerCase().includes(kata))
+        ? daftar
+        : daftar.filter((satu) => (satu.nama + ' ' + satu.mapel).toLowerCase().includes(kata))
 })
-
-function jumlahSiswaPaket(satu) {
-    return satu.kelas.reduce((jumlah, kelas) => jumlah + kelas.siswa.length, 0)
-}
 
 const siswaPaket = computed(() => (dipilih.value?.kelas ?? []).flatMap((kelas) => kelas.siswa))
 
@@ -117,6 +128,7 @@ const terpilih = computed(() => new Set(isian.siswa_id))
 function pilihPaket(id) {
     isian.paket_id = id
     isian.clearErrors()
+    jenjang.value = dipilih.value.tingkat_angka ?? null
     isian.siswa_id = siswaPaket.value.filter((satu) => ! sudah.value.has(satu.id)).map((satu) => satu.id)
     isian.jam = [isian.jam[0]]
 
@@ -494,41 +506,71 @@ function simpan() {
 
                 <p v-if="isian.errors.paket_id" class="mt-2 text-base text-red-700">{{ isian.errors.paket_id }}</p>
 
-                <input
-                    v-if="(! dipilih || gantiPaket) && paket.length > PAKET_TANPA_CARI"
-                    v-model="cariPaket"
-                    type="search"
-                    class="isian mt-4"
-                    placeholder="Cari paket atau mapel"
-                    aria-label="Cari paket atau mapel"
+                <div
+                    v-if="daftarTerbuka && (kelompokJenjang.length > 1 || paket.length > PAKET_TANPA_CARI)"
+                    class="mt-4 space-y-3"
                 >
+                    <!-- Di HP sebaris sama lebar bertulisan X, XI, XII, pola
+                         tombol jenjang Paket baru guru. Flex, bukan grid sama
+                         lebar, karena Lainnya tidak muat seperempat baris di
+                         320 piksel. -->
+                    <div
+                        v-if="kelompokJenjang.length > 1"
+                        role="group"
+                        aria-label="Jenjang"
+                        class="flex flex-wrap gap-2"
+                    >
+                        <button
+                            v-for="satu in kelompokJenjang"
+                            :key="satu.kunci ?? 'lainnya'"
+                            type="button"
+                            class="tombol grow basis-0 px-2 sm:grow-0 sm:basis-auto sm:px-5"
+                            :class="jenjangAktif.kunci === satu.kunci ? 'tombol-utama' : 'tombol-sekunder'"
+                            :aria-pressed="jenjangAktif.kunci === satu.kunci"
+                            @click="jenjang = satu.kunci"
+                        >
+                            <span v-if="satu.kunci === null">{{ satu.nama }}</span>
+                            <span v-else><span class="sr-only sm:not-sr-only">Kelas </span>{{ satu.nama.replace('Kelas ', '') }}</span>
+                        </button>
+                    </div>
+
+                    <input
+                        v-if="paket.length > PAKET_TANPA_CARI"
+                        v-model="cariPaket"
+                        type="search"
+                        class="isian"
+                        placeholder="Cari mapel"
+                        aria-label="Cari mapel"
+                    >
+                </div>
 
                 <ul class="mt-4 space-y-2">
                     <li v-for="satu in paketTampil" :key="satu.id">
                         <label
-                            class="flex cursor-pointer items-start gap-3 rounded-xl border-2 px-4 py-3"
+                            class="flex cursor-pointer items-center gap-3 rounded-xl border-2 px-4 py-2.5"
                             :class="isian.paket_id === satu.id ? 'border-merek-700 bg-merek-50' : 'border-slate-200 hover:border-merek-200'"
                         >
                             <input
                                 type="radio"
                                 name="paket"
-                                class="mt-0.5 h-5 w-5 shrink-0 accent-merek-700"
+                                class="h-5 w-5 shrink-0 accent-merek-700"
                                 :checked="isian.paket_id === satu.id"
                                 @change="pilihPaket(satu.id)"
                             >
-                            <span class="min-w-0">
-                                <span class="block text-base font-semibold">{{ satu.nama }}</span>
-                                <span class="block text-base text-slate-600">
-                                    {{ satu.mapel }} · {{ sebutUjian(satu.jenis_ujian) }}<template v-if="satu.tingkat"> · {{ satu.tingkat }}</template>
+                            <!-- Di HP keterangan selalu di bawah judul supaya
+                                 semua baris seragam. Mulai 640 piksel di
+                                 kanannya, atau terlipat kalau tidak muat. -->
+                            <span class="flex min-w-0 grow flex-wrap items-center gap-x-3 gap-y-1">
+                                <span class="min-w-0 grow basis-full text-base font-semibold sm:basis-auto">{{ satu.judul }}</span>
+                                <span v-if="satu.kelas.length" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600">
+                                    <span class="whitespace-nowrap">
+                                        {{ satu.durasi_menit }} menit ·
+                                        <template v-if="satu.terjadwal && ! satu.penuh">{{ satu.terjadwal }} dari {{ satu.jumlah_siswa }} terjadwal</template>
+                                        <template v-else>{{ satu.jumlah_siswa }} siswa</template>
+                                    </span>
+                                    <Lencana v-if="satu.penuh" warna="hijau" centang>Terjadwal</Lencana>
                                 </span>
-                                <span class="mt-2 flex flex-wrap gap-1.5 text-sm text-slate-700">
-                                    <span class="rounded-md border border-slate-200 bg-white px-2 py-0.5">{{ satu.durasi_menit }} menit</span>
-                                    <template v-if="satu.kelas.length">
-                                        <span class="rounded-md border border-slate-200 bg-white px-2 py-0.5">{{ satu.kelas.length }} kelas</span>
-                                        <span class="rounded-md border border-slate-200 bg-white px-2 py-0.5">{{ jumlahSiswaPaket(satu) }} siswa</span>
-                                    </template>
-                                    <span v-else class="py-0.5 text-slate-600">Guru belum memilih kelas tujuan</span>
-                                </span>
+                                <span v-else class="text-sm text-slate-600">Guru belum memilih kelas tujuan</span>
                             </span>
                         </label>
                     </li>

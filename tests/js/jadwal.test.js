@@ -5,6 +5,7 @@ import {
     batasBagian,
     jamBerikutnya,
     jumlahTanpaPengawas,
+    kelompokPaket,
     pakaiSusunanLama,
     susunJadwal,
     susunJadwalHari,
@@ -399,5 +400,66 @@ describe('ujian yang bisa dibatalkan dari satu sesi', () => {
         const sesi = { mulai: '2026-12-04 07:30', ruang: [daftar[1]] }
 
         expect(ujianDiSesi(daftar, sesi).map((satu) => [satu.id, satu.ruang])).toEqual([[7, 2], [9, 1]])
+    })
+})
+
+// Langkah Ujian di Jadwalkan ujian, satu jenjang sekali tampil (27 November
+// 2026).
+describe('kelompok paket per jenjang', () => {
+    const paket = (id, mapel, tingkat, siswa, sudah = [], nama = 'UAS ' + mapel) => ({
+        id,
+        nama,
+        mapel,
+        tingkat_angka: tingkat,
+        tingkat: tingkat ? 'Kelas ' + { 7: 'VII', 9: 'IX', 10: 'X', 11: 'XI' }[tingkat] : null,
+        kelas: siswa.length ? [{ id: id * 10, siswa: siswa.map((satu) => ({ id: satu })) }] : [],
+        sudah_dijadwalkan: sudah,
+    })
+
+    it('urut jenjang lewat angka dan paket tanpa jenjang paling akhir', () => {
+        const kelompok = kelompokPaket([
+            paket(1, 'Fisika', null, [1]),
+            paket(2, 'Kimia', 9, [2]),
+            paket(3, 'Biologi', 7, [3]),
+        ])
+
+        expect(kelompok.map((satu) => satu.nama)).toEqual(['Kelas VII', 'Kelas IX', 'Lainnya'])
+        expect(kelompok.at(-1).kunci).toBeNull()
+    })
+
+    it('paket yang siswanya sudah dijadwalkan semua turun ke bawah', () => {
+        const [kelas] = kelompokPaket([
+            paket(1, 'Agama', 10, [1, 2], [1, 2]),
+            paket(2, 'Biologi', 10, [3, 4], [3]),
+            paket(3, 'Kimia', 10, [5]),
+        ])
+
+        expect(kelas.paket.map((satu) => satu.mapel)).toEqual(['Biologi', 'Kimia', 'Agama'])
+        expect(kelas.paket.map((satu) => [satu.jumlah_siswa, satu.terjadwal, satu.penuh]))
+            .toEqual([[2, 1, false], [1, 0, false], [2, 2, true]])
+    })
+
+    it('siswa dari ujian mapel lain di sudah_dijadwalkan tidak terhitung', () => {
+        const [kelas] = kelompokPaket([paket(1, 'Kimia', 10, [1, 2], [2, 99])])
+
+        expect(kelas.paket[0].terjadwal).toBe(1)
+    })
+
+    it('paket tanpa kelas tidak pernah terjadwal', () => {
+        const [kelas] = kelompokPaket([paket(1, 'Kimia', 10, [])])
+
+        expect(kelas.paket[0].penuh).toBe(false)
+    })
+
+    it('judul nama paket hanya untuk mapel yang ada dua di jenjang itu', () => {
+        const kelompok = kelompokPaket([
+            paket(1, 'Kimia', 10, [1], [], 'UTS Kimia X'),
+            paket(2, 'Kimia', 10, [1], [], 'UAS Kimia X'),
+            paket(3, 'Fisika', 10, [1]),
+            paket(4, 'Kimia', 11, [5]),
+        ])
+
+        expect(kelompok[0].paket.map((satu) => satu.judul)).toEqual(['UTS Kimia X', 'UAS Kimia X', 'Fisika'])
+        expect(kelompok[1].paket[0].judul).toBe('Kimia')
     })
 })
