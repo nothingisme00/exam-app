@@ -416,6 +416,7 @@ CREATE TABLE peserta_ujian (
     sampai_jam_sesi     boolean NOT NULL DEFAULT false, -- dipilih pengawas untuk siswa terlambat. Waktunya berakhir di jam selesai sesi
     dari_rumah          boolean NOT NULL DEFAULT false, -- diizinkan operator mengerjakan dari rumah, tanpa token dan tanpa centang pengawas
     jumlah_keluar       smallint NOT NULL DEFAULT 0,    -- berapa kali halaman ujian ditinggalkan, dihitung perangkat
+    jumlah_terputus     smallint NOT NULL DEFAULT 0,    -- berapa kali HP diam lebih dari 2 menit lalu berkabar lagi, dihitung server. Untuk Laporan gladi sejak 28 November 2026
     terkunci            boolean NOT NULL DEFAULT false, -- keluar halaman dan menunggu Izinkan lanjut dari pengawas
     soal_terpilih       jsonb,        -- soal yang diterima, diundi sekali saat mulai. Kosong berarti semua
     created_at          timestamptz NOT NULL DEFAULT now(),

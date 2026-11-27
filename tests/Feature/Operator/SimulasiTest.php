@@ -4,6 +4,7 @@ namespace Tests\Feature\Operator;
 
 use App\Enums\Peran;
 use App\Models\Kelas;
+use App\Models\LogAudit;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\PesertaUjian;
@@ -14,6 +15,7 @@ use App\Support\DaftarSekolah;
 use App\Support\HapusSekolah;
 use App\Support\SimulasiSekolah;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia;
@@ -92,6 +94,31 @@ class SimulasiTest extends TestCase
         return $kelas;
     }
 
+    private function guruAsli(string $nama, ?Kelas $wali = null, bool $aktif = true): Pengguna
+    {
+        $guru = Pengguna::create([
+            'sekolah_id' => $this->sekolah->id,
+            'peran' => Peran::Guru,
+            'nama' => $nama,
+            'identitas' => strtolower(str_replace(' ', '', $nama)).'g',
+            'kata_sandi' => 'sandiguru1',
+            'kata_sandi_kartu' => 'sandiguru1',
+            'aktif' => $aktif,
+        ]);
+
+        $wali?->update(['wali_kelas_id' => $guru->id]);
+
+        return $guru;
+    }
+
+    private function ulangi(): void
+    {
+        $this->post('/operator/simulasi/ulangi', [
+            'durasi_menit' => 15,
+            'jadwal_mulai' => now()->addHours(2)->format('Y-m-d\TH:i'),
+        ])->assertSessionHas('berhasil');
+    }
+
     private function buat(?array $kelas = null, int $durasi = 15): Sekolah
     {
         $this->actingAs($this->operator)->post('/operator/simulasi', [
@@ -148,9 +175,33 @@ class SimulasiTest extends TestCase
 
         $terkunci = PaketUjian::where('sekolah_id', $latihan->id)->where('status', 'terkunci')->orderBy('id')->get();
         $this->assertCount(2, $terkunci);
-        $this->assertSame([9, 9], $terkunci->map(fn ($paket) => $paket->soal()->count())->all());
+        $this->assertSame([11, 11], $terkunci->map(fn ($paket) => $paket->soal()->count())->all());
+        $this->assertSame([9, 9], $terkunci->pluck('jumlah_soal_dikerjakan')->all());
         $this->assertSame([15, 15], $terkunci->pluck('durasi_menit')->all());
         $this->assertSame([12, 12], $terkunci->pluck('tingkat')->all());
+        $this->assertSame(
+            ['UTS - Pengetahuan Umum - XII DKV 1 · Sesi 1', 'UTS - Pengetahuan Umum - XII DKV 1 · Sesi 2'],
+            $terkunci->pluck('nama')->all(),
+        );
+
+        // Bentuk layar yang ada sejak simulasi pertama dibuat, 28 November
+        // 2026: cerita bergambar, pilihan bergambar, pecahan, pangkat, dan
+        // soal pengacak.
+        foreach ($terkunci as $paket) {
+            $soal = $paket->soal()->with('pilihan')->get();
+            $cerita = $paket->stimulus()->sole();
+
+            $this->assertNotNull($cerita->gambar);
+            $this->assertSame(2, $soal->where('stimulus_id', $cerita->id)->count());
+            $this->assertTrue($soal->contains(fn ($satu) => $satu->pilihan->isNotEmpty()
+                && $satu->pilihan->every(fn ($pilihan) => $pilihan->gambar !== null && $pilihan->teks === '')));
+            $this->assertTrue($soal->contains(fn ($satu) => $satu->pilihan->contains('teks', '[[3/4]]')));
+            $this->assertTrue($soal->contains(fn ($satu) => str_contains($satu->teks, '^(')));
+            $this->assertSame(
+                ['esai' => 1, 'kategori' => 2, 'pg' => 7, 'pgk' => 1],
+                $soal->countBy('jenis')->sortKeys()->all(),
+            );
+        }
         $this->assertSame(1, PaketUjian::where('sekolah_id', $latihan->id)->where('status', 'draf')->count());
 
         $sesi = $this->sesi($latihan);
@@ -169,6 +220,11 @@ class SimulasiTest extends TestCase
                 ->component('Operator/Simulasi')
                 ->where('paling', SimulasiSekolah::SISWA_PALING_BANYAK)
                 ->where('latihan.jumlah_siswa', 3)
+                ->where('latihan.jumlah_guru', 1)
+                ->where('latihan.sesi.0.ruang.0.siswa', 3)
+                ->where('latihan.sesi.0.ruang.0.angka', null)
+                // Laporan baru dibaca saat tabnya dibuka.
+                ->missing('laporan')
                 ->where('latihan.durasi', 15)
                 ->where('latihan.sesi.0.nomor', 1)
                 ->where('latihan.sesi.1.nomor', 2)
@@ -221,6 +277,168 @@ class SimulasiTest extends TestCase
         $miliknya = PesertaUjian::where('siswa_id', $siswa->id)->with('sesi')->get();
         $this->assertSame(['XII DKV 2', 'XII DKV 2'], $miliknya->pluck('sesi.ruangan')->all());
         $this->assertCount(2, $miliknya->pluck('paket_id')->unique());
+    }
+
+    // Tiap guru dapat akun latihan sendiri, dan lembar jawaban tiap kelas
+    // dipegang wali kelasnya, keputusan pemilik produk 28 November 2026.
+    // Koreksi esai dan rilis nilai hanya milik guru pembuat paket.
+    public function test_paket_tiap_kelas_dipegang_salinan_wali_kelasnya(): void
+    {
+        $this->guruAsli('Bu Rina', $this->kelasSatu);
+        $this->guruAsli('Pak Andi');
+        $this->guruAsli('Pak Lama', aktif: false);
+
+        $latihan = $this->buat([$this->kelasSatu->id, $this->kelasDua->id]);
+
+        $guru = $latihan->pengguna()->where('peran', Peran::Guru)->orderBy('id')->get()->keyBy('nama');
+        $this->assertSame(['Guru Latihan', 'Bu Rina', 'Pak Andi'], $guru->keys()->all());
+        $this->assertNotSame('burinag', $guru['Bu Rina']->identitas);
+        $this->assertNotSame('sandiguru1', $guru['Bu Rina']->kata_sandi_kartu);
+
+        $kelas = $latihan->kelas()->orderBy('nama')->get();
+        $this->assertSame([$guru['Bu Rina']->id, $guru['Guru Latihan']->id], $kelas->pluck('wali_kelas_id')->all());
+
+        $paket = PaketUjian::where('sekolah_id', $latihan->id)->where('status', 'terkunci')->with('kelas:kelas.id')->get();
+        $this->assertCount(4, $paket);
+        foreach ($paket as $satu) {
+            $this->assertCount(1, $satu->kelas);
+            $milik = $satu->kelas->first()->id === $kelas[0]->id ? 'Bu Rina' : 'Guru Latihan';
+            $this->assertSame($guru[$milik]->id, $satu->dibuat_oleh);
+        }
+
+        // Siswa di ruang XII DKV 1 mengerjakan paket milik Bu Rina.
+        $ruang = $this->sesi($latihan)->firstWhere('ruangan', 'XII DKV 1');
+        $this->assertSame([$guru['Bu Rina']->id], $ruang->peserta()->with('paket')->get()->pluck('paket.dibuat_oleh')->unique()->values()->all());
+
+        $punyaGuruLatihan = $paket->firstWhere('dibuat_oleh', $guru['Guru Latihan']->id);
+        $this->actingAs($guru['Bu Rina'])->get('/guru/hasil/'.$punyaGuruLatihan->id.'/rekap')->assertNotFound();
+        $this->get('/guru/hasil')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->has('paket', 2)->where('paket.0.nama', 'UTS - Pengetahuan Umum - XII DKV 1 · Sesi 2')
+        );
+    }
+
+    // Simulasi yang sudah ada di server naik lewat Ulangi, tanpa mencetak
+    // ulang kartu siswa. Wali yang diganti operator latihan tidak ditimpa.
+    public function test_ulangi_melengkapi_guru_dan_wali_tanpa_mengganti_akun_siswa(): void
+    {
+        $latihan = $this->buat();
+        $siswa = $latihan->pengguna()->where('peran', Peran::Siswa)->orderBy('id')->pluck('identitas')->all();
+
+        $this->guruAsli('Bu Rina', $this->kelasSatu);
+        $this->guruAsli('Pak Andi');
+        $this->ulangi();
+
+        $guru = $latihan->pengguna()->where('peran', Peran::Guru)->get()->keyBy('nama');
+        $this->assertSame(['Bu Rina', 'Guru Latihan', 'Pak Andi'], $guru->keys()->sort()->values()->all());
+        $kelas = $latihan->kelas()->sole();
+        $this->assertSame($guru['Bu Rina']->id, $kelas->wali_kelas_id);
+        $this->assertSame([$guru['Bu Rina']->id], PaketUjian::where('sekolah_id', $latihan->id)->where('status', 'terkunci')->pluck('dibuat_oleh')->unique()->values()->all());
+        $this->assertSame($siswa, $latihan->pengguna()->where('peran', Peran::Siswa)->orderBy('id')->pluck('identitas')->all());
+
+        $kelas->update(['wali_kelas_id' => $guru['Pak Andi']->id]);
+        $this->ulangi();
+
+        $this->assertSame($guru['Pak Andi']->id, $kelas->fresh()->wali_kelas_id);
+        $this->assertSame(3, $latihan->pengguna()->where('peran', Peran::Guru)->count());
+        $this->assertSame([$guru['Pak Andi']->id], PaketUjian::where('sekolah_id', $latihan->id)->where('status', 'terkunci')->pluck('dibuat_oleh')->unique()->values()->all());
+    }
+
+    // Tab Gladi menghitung keadaan tiap ruang yang sudah dibuka lewat pintu
+    // yang sama dengan papan pantau, supaya terputus di sini berarti
+    // terputus di sana.
+    public function test_ringkasan_menghitung_keadaan_tiap_ruang(): void
+    {
+        $latihan = $this->buat();
+        $sesi = $this->sesi($latihan)->first();
+        $sesi->update(['status' => 'berjalan', 'token' => '123456', 'token_dibuka_pada' => now()]);
+
+        [$satu, $dua, $tiga] = $sesi->peserta()->orderBy('id')->get();
+        $selesai = now()->addMinutes(10);
+        $satu->update(['status' => 'mengerjakan', 'mulai_pada' => now(), 'waktu_selesai' => $selesai, 'terakhir_sinkron' => now()]);
+        $dua->update(['status' => 'mengerjakan', 'mulai_pada' => now()->subMinutes(10), 'waktu_selesai' => $selesai, 'terakhir_sinkron' => now()->subMinutes(5), 'terkunci' => true]);
+        $tiga->update(['status' => 'dikumpulkan', 'mulai_pada' => now()->subMinutes(10), 'waktu_selesai' => $selesai, 'dikumpulkan_pada' => now()]);
+
+        $ruang = SimulasiSekolah::ringkasan($latihan)['sesi'][0]['ruang'][0];
+
+        $this->assertSame('Sedang berjalan', $ruang['keadaan']);
+        $this->assertSame(['belum_masuk' => 0, 'mengerjakan' => 1, 'terputus' => 1, 'terkunci' => 1, 'selesai' => 1], $ruang['angka']);
+        $this->assertNull($ruang['pengawas']);
+        $this->assertNull(SimulasiSekolah::ringkasan($latihan)['sesi'][1]['ruang'][0]['angka']);
+    }
+
+    public function test_laporan_gladi_menyebut_siswa_yang_perlu_diperhatikan(): void
+    {
+        $latihan = $this->buat();
+        $sesi = $this->sesi($latihan)->first();
+        $sesi->update(['status' => 'ditutup', 'token' => '123456', 'token_dibuka_pada' => $sesi->jadwal_mulai]);
+        $mulai = $sesi->jadwal_mulai;
+
+        [$tepat, $absen, $telat] = $sesi->peserta()->with('siswa')->orderBy('id')->get();
+        $paket = $tepat->paket;
+        $soal = $paket->soal()->pluck('soal.id')->all();
+
+        $tepat->update([
+            'status' => 'dikumpulkan', 'hadir' => true, 'mulai_pada' => $mulai->copy()->addMinute(),
+            'waktu_selesai' => $mulai->copy()->addMinutes(16), 'dikumpulkan_pada' => $mulai->copy()->addMinutes(10),
+            'soal_terpilih' => array_slice($soal, 0, 9), 'jumlah_terputus' => 2, 'jumlah_keluar' => 1, 'nilai' => 80,
+        ]);
+        foreach (array_slice($soal, 0, 9) as $id) {
+            $tepat->jawaban()->create(['soal_id' => $id, 'teks' => 'a', 'versi_lokal' => 1]);
+        }
+
+        $telat->update([
+            'status' => 'dikumpulkan', 'hadir' => true, 'mulai_pada' => $mulai->copy()->addMinutes(10),
+            'waktu_selesai' => $mulai->copy()->addMinutes(25), 'dikumpulkan_pada' => $mulai->copy()->addMinutes(27),
+            'soal_terpilih' => array_slice($soal, 0, 9), 'jumlah_buka_kembali' => 1,
+        ]);
+        $telat->jawaban()->create(['soal_id' => $soal[0], 'teks' => 'a', 'versi_lokal' => 1]);
+        LogAudit::create(['sekolah_id' => $latihan->id, 'aksi' => 'perangkat_baru', 'obyek_tipe' => 'peserta_ujian', 'obyek_id' => $telat->id, 'rincian' => []]);
+
+        $laporan = SimulasiSekolah::laporan($latihan);
+
+        // Siswa berbeda di ruang yang sudah terjadi. Sesi 2 belum dibuka, jadi
+        // belum ikut.
+        $this->assertSame(['siswa' => 3, 'tidak_masuk' => 1, 'terputus' => 1, 'keluar' => 1, 'pindah_hp' => 1], $laporan['jumlah']);
+        $this->assertCount(1, $laporan['sesi']);
+        $this->assertSame(
+            ['ruang' => 'XII DKV 1', 'siswa' => 3, 'masuk' => 2, 'tidak_masuk' => 1, 'selesai' => 2, 'rata_rata' => null, 'menunggu_koreksi' => true],
+            Arr::except($laporan['sesi'][0]['ruang'][0], 'id'),
+        );
+
+        $catatan = collect($laporan['perhatian'])->keyBy('nama')->map(fn ($baris) => $baris['catatan']);
+        $this->assertSame(['Terputus 2 kali', 'Keluar halaman 1 kali'], $catatan[$tepat->siswa->nama]);
+        $this->assertSame(['Tidak masuk'], $catatan[$absen->siswa->nama]);
+        $this->assertSame(
+            ['Masuk terlambat 10 menit', 'Pindah HP 1 kali', 'Dibuka kembali 1 kali', 'Dikumpulkan otomatis', '8 soal tidak dijawab'],
+            $catatan[$telat->siswa->nama],
+        );
+
+        $this->actingAs($this->operator)->get('/operator/simulasi/laporan')->assertOk()
+            ->assertSee('LAPORAN GLADI BERSIH')
+            ->assertSee('SMK Uji')
+            ->assertSee('Dikumpulkan otomatis');
+
+        $this->actingAs($this->operatorLatihan($latihan))->get('/operator/simulasi/laporan')->assertNotFound();
+    }
+
+    public function test_cetak_akun_guru_simulasi_berkop_sekolah_asli_dengan_kelas_pegangan(): void
+    {
+        $this->guruAsli('Bu Rina', $this->kelasSatu);
+        $latihan = $this->buat([$this->kelasSatu->id, $this->kelasDua->id]);
+        $rina = $latihan->pengguna()->where('nama', 'Bu Rina')->sole();
+
+        $this->get('/operator/simulasi/akun-guru')->assertOk()
+            ->assertSee('DAFTAR AKUN GURU SIMULASI')
+            ->assertSee('SMK Uji')
+            ->assertSee($rina->identitas)
+            ->assertSee($rina->kata_sandi_kartu)
+            ->assertSeeInOrder(['Bu Rina', 'XII DKV 1', 'Guru Latihan', 'XII DKV 2'])
+            ->assertDontSee('burinag');
+
+        // Tabel akun guru sekolah asli tanpa kolom kelas dan tanpa sebutan simulasi.
+        $this->get('/operator/staf/akun-guru')->assertOk()->assertSee('burinag')->assertDontSee('SIMULASI');
+
+        $this->actingAs($this->operatorLatihan($latihan))->get('/operator/simulasi/akun-guru')->assertNotFound();
     }
 
     public function test_halaman_simulasi_kosong_menawarkan_kelas_asli_dan_ada_di_menu_data_induk(): void

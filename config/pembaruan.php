@@ -21,6 +21,31 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-28',
+        'versi' => '1.32',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'simulasi',
+                'judul' => 'Simulasi lebih lengkap',
+                'isi' => [
+                    'Tab Gladi memantau tiap ruang',
+                    'Laporan gladi bisa dicetak',
+                    'Akun latihan untuk tiap guru',
+                ],
+            ],
+            [
+                'ikon' => 'gambar',
+                'judul' => 'Soal latihan lebih beragam',
+                'isi' => [
+                    'Soal cerita bergambar dan pecahan',
+                    'Pilihan jawaban bergambar',
+                    'Lembar jawaban dipegang wali kelas',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-11-27-7',
         'versi' => '1.31',
         'guru' => [],

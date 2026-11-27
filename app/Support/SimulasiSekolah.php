@@ -3,11 +3,14 @@
 namespace App\Support;
 
 use App\Enums\Peran;
+use App\Http\Middleware\PesertaUjianAktif;
 use App\Models\Kelas;
+use App\Models\LogAudit;
 use App\Models\Mapel;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\PeriodeSetoran;
+use App\Models\PesertaUjian;
 use App\Models\Sekolah;
 use App\Models\SesiUjian;
 use App\Models\TahunAjaran;
@@ -21,7 +24,9 @@ use Illuminate\Validation\ValidationException;
 // Gladi bersih untuk operator, guru, pengawas, dan siswa, dibuat operator dari
 // menu Simulasi. Keputusan pemilik produk 18 November 2026, diperluas 22
 // November 2026 jadi dua sesi, operator latihan, dan siswa yang disalin dari
-// kelas asli pilihan operator.
+// kelas asli pilihan operator. Sejak 28 November 2026 tiap guru dapat akun
+// latihan, tiap kelas punya paket sendiri yang dipegang wali kelasnya, soal
+// contohnya memuat cerita bergambar dan rumus, dan ada pantau serta laporan.
 //
 // Isinya sekolah tersendiri, bukan kelas tiruan di sekolah asli, jadi daftar
 // siswa, paket, buku nilai, dan rapor sekolah asli tidak tersentuh. Karena
@@ -45,6 +50,10 @@ class SimulasiSekolah
 
     // Antara ruang Sesi 1 ditutup dan Sesi 2 mulai.
     public const JEDA_SESI_MENIT = 15;
+
+    // Masuk lebih dari sekian menit sesudah jam mulai ruang ditulis terlambat
+    // di Laporan gladi.
+    public const TERLAMBAT_MENIT = 5;
 
     // Alamat masuk sekolah latihan. Superadmin menolak kode sekolah sungguhan
     // yang berawalan sama.
@@ -170,52 +179,62 @@ class SimulasiSekolah
                 );
             }
 
+            // Guru Latihan selalu guru pertama, dibuat siapkan sebelum siswa.
             $guru = $latihan->pengguna()->where('peran', Peran::Guru)->orderBy('id')->firstOrFail();
+            self::lengkapiGuru($latihan, $guru, $kelas);
+
+            // Lembar jawaban tiap kelas dipegang wali kelasnya, keputusan
+            // pemilik produk 28 November 2026, karena koreksi esai dan rilis
+            // nilai hanya milik guru pembuat paket. Kelas tanpa wali dipegang
+            // Guru Latihan.
+            $guruAktif = $latihan->pengguna()->where('peran', Peran::Guru)->where('aktif', true)->get()->keyBy('id');
             $sebutan = TampilanSekolah::sebutan($latihan);
 
-            // Jenjang paket hanya kalau semua kelas satu jenjang, sama dengan
-            // aturan paket guru.
-            $jenjang = $kelas->pluck('tingkat')->unique();
-            $tingkat = $jenjang->count() === 1 ? $jenjang->first() : null;
-            $namaTingkat = $tingkat ? ' - '.PaketUjian::namaTingkat($tingkat) : '';
-
-            $baru = function (string $jenis, string $akhiran, array $lain) use ($latihan, $tahun, $mapel, $durasi, $guru, $sebutan, $kelas, $tingkat, $namaTingkat) {
+            $baru = function (string $jenis, string $nama, ?int $tingkat, Pengguna $pembuat, Collection $tujuan, array $lain) use ($latihan, $tahun, $mapel, $durasi) {
                 $paket = PaketUjian::create([
                     'sekolah_id' => $latihan->id,
                     'tahun_ajaran_id' => $tahun->id,
                     'mapel_id' => $mapel->id,
-                    'nama' => $sebutan[$jenis].' - '.$mapel->nama.$namaTingkat.$akhiran,
+                    'nama' => Str::limit($nama, 150, ''),
                     'jenis_ujian' => $jenis,
                     'tingkat' => $tingkat,
                     'durasi_menit' => $durasi,
-                    'dibuat_oleh' => $guru->id,
+                    'dibuat_oleh' => $pembuat->id,
                     'status' => 'draf',
                     ...$lain,
                 ]);
-                $paket->kelas()->attach($kelas->pluck('id'));
+                $paket->kelas()->attach($tujuan->pluck('id'));
 
                 return $paket;
             };
 
-            // Paket kosong untuk guru latihan mencoba menulis soal. Dibuat lebih
-            // dulu, karena judul kartu ujian membaca jenis paket terbaru.
-            $baru('UAS', '', ['jumlah_soal_ditulis' => 5]);
+            // Paket kosong untuk Guru Latihan mencoba menulis soal. Dibuat
+            // lebih dulu, karena judul kartu ujian membaca jenis paket
+            // terbaru. Jenjangnya hanya kalau semua kelas satu jenjang, sama
+            // dengan aturan paket guru.
+            $jenjang = $kelas->pluck('tingkat')->unique();
+            $tingkat = $jenjang->count() === 1 ? $jenjang->first() : null;
+            $baru('UAS', $sebutan['UAS'].' - '.$mapel->nama.($tingkat ? ' - '.PaketUjian::namaTingkat($tingkat) : ''), $tingkat, $guru, $kelas, ['jumlah_soal_ditulis' => 5]);
 
+            // Nama berkas gambar adalah sidik isinya, jadi semua paket dan
+            // simulasi berikutnya memakai berkas yang sama.
+            $gambar = collect(range(1, 4))->mapWithKeys(fn (int $diwarnai) => [$diwarnai => self::gambarKue($diwarnai)]);
             $lamaRuang = $durasi + self::LONGGAR_MENIT;
 
-            foreach ([self::SOAL_SESI_1, self::SOAL_SESI_2] as $urut => $daftarSoal) {
-                $paket = $baru('UTS', ' · Sesi '.($urut + 1), ['tampilkan_nilai' => true]);
-
-                foreach ($daftarSoal as $isian) {
-                    SoalDalamPaket::tulis($paket, $guru, $isian, rapikan: false);
-                }
-
-                UrutanSoal::rapikan($paket);
-                KunciPaket::kunci($paket, $guru);
-
+            foreach (self::SOAL as $urut => $isi) {
                 $jam = $mulai->copy()->addMinutes($urut * ($lamaRuang + self::JEDA_SESI_MENIT));
 
                 foreach ($kelas as $satu) {
+                    $pemegang = $guruAktif->get($satu->wali_kelas_id) ?? $guru;
+                    $paket = $baru('UTS', $sebutan['UTS'].' - '.$mapel->nama.' - '.$satu->nama.' · Sesi '.($urut + 1), $satu->tingkat, $pemegang, collect([$satu]), [
+                        'tampilkan_nilai' => true,
+                        'jumlah_soal_ditulis' => count($isi['soal']) + count($isi['cerita']['soal']),
+                        'jumlah_soal_dikerjakan' => self::SOAL_DIKERJAKAN,
+                    ]);
+
+                    self::tulisSoal($paket, $pemegang, $isi, $gambar);
+                    KunciPaket::kunci($paket, $pemegang);
+
                     $sesi = SesiUjian::create([
                         'tahun_ajaran_id' => $tahun->id,
                         'nama' => SesiUjian::susunNama($sebutan['UTS'], $satu->nama, $jam),
@@ -241,7 +260,8 @@ class SimulasiSekolah
         });
     }
 
-    // Untuk bagian Simulasi di Pengaturan operator.
+    // Untuk halaman Simulasi operator sekolah asli. Disegarkan tiap 30 detik
+    // selama tab Gladi terbuka.
     public static function ringkasan(Sekolah $latihan): array
     {
         $akun = fn (Peran $peran) => ($orang = $latihan->pengguna()->where('peran', $peran)->orderBy('id')->first())
@@ -249,10 +269,28 @@ class SimulasiSekolah
             : null;
 
         $sesi = SesiUjian::whereRelation('tahunAjaran', 'sekolah_id', $latihan->id)
+            ->with('pengawas:id,nama')
+            ->withCount('peserta')
             ->orderBy('jadwal_mulai')
             ->orderBy('ruangan')
             ->get();
         $nomor = NomorSesi::untuk($sesi);
+
+        // Pantau gladi, keputusan pemilik produk 28 November 2026. Lewat pintu
+        // yang sama dengan papan pantau dan beranda Pengawasan, supaya
+        // terputus di sini berarti terputus di sana. Ruang yang belum dibuka
+        // tidak dibaca, karena semua siswanya pasti belum masuk.
+        $dibuka = $sesi->where('status', '!=', 'terjadwal')->pluck('id');
+        $keadaan = $dibuka->isEmpty()
+            ? collect()
+            : KeadaanPeserta::daftar(PesertaUjian::whereIn('sesi_id', $dibuka))->groupBy('sesi_id');
+        $angka = fn (Collection $baris) => [
+            'belum_masuk' => $baris->where('keadaan', 'belum_masuk')->count(),
+            'mengerjakan' => $baris->where('keadaan', 'mengerjakan')->count(),
+            'terputus' => $baris->where('keadaan', 'terputus')->count(),
+            'terkunci' => $baris->where('terkunci', true)->count(),
+            'selesai' => $baris->where('keadaan', 'selesai')->count(),
+        ];
 
         $kelas = Kelas::where('sekolah_id', $latihan->id)
             ->whereRelation('tahunAjaran', 'aktif', true)
@@ -265,6 +303,7 @@ class SimulasiSekolah
             'guru' => $akun(Peran::Guru),
             'operator' => $akun(Peran::Operator),
             'jumlah_siswa' => $latihan->pengguna()->where('peran', Peran::Siswa)->count(),
+            'jumlah_guru' => $latihan->pengguna()->where('peran', Peran::Guru)->count(),
             'durasi' => PaketUjian::where('sekolah_id', $latihan->id)->where('status', 'terkunci')->orderBy('id')->value('durasi_menit') ?? self::DURASI_MENIT,
             'kelas' => $kelas->map(fn (Kelas $satu) => [
                 'id' => $satu->id,
@@ -285,13 +324,248 @@ class SimulasiSekolah
                         'link' => $satu->kunci_pengawas ? url(LinkPengawas::ruang($satu->kunci_pengawas)) : null,
                         'keadaan' => match (true) {
                             $satu->status === 'ditutup' => 'Sudah ditutup',
+                            TutupSesi::waktuHabis($satu) => 'Waktu habis',
                             $satu->status === 'berjalan' => 'Sedang berjalan',
                             default => 'Belum dibuka',
                         },
+                        'pengawas' => $satu->pengawas?->nama,
+                        'siswa' => $satu->peserta_count,
+                        'angka' => $satu->status === 'terjadwal' ? null : $angka($keadaan->get($satu->id, collect())),
                     ])->values(),
                 ])
                 ->values(),
         ];
+    }
+
+    // Laporan gladi, keputusan pemilik produk 28 November 2026, dipakai tab
+    // Laporan dan halaman cetaknya. Isinya hanya yang sudah tercatat server,
+    // supaya operator membereskan HP dan jaringan sebelum ujian sungguhan.
+    // Ruang yang belum terjadi tidak ikut, yaitu belum dibuka dan jamnya
+    // belum lewat.
+    public static function laporan(Sekolah $latihan): array
+    {
+        $sesi = SesiUjian::whereRelation('tahunAjaran', 'sekolah_id', $latihan->id)
+            ->orderBy('jadwal_mulai')
+            ->orderBy('ruangan')
+            ->get();
+        $nomor = NomorSesi::untuk($sesi);
+        $terjadi = $sesi->filter(fn (SesiUjian $satu) => $satu->status !== 'terjadwal' || $satu->jadwal_selesai->isPast())->keyBy('id');
+
+        $peserta = PesertaUjian::whereIn('sesi_id', $terjadi->keys())
+            ->with(['siswa:id,nama', 'siswa.kelas:id,nama,tahun_ajaran_id', 'dikumpulkanOleh:id,nama'])
+            ->withCount('jawaban')
+            ->get()
+            ->each(fn (PesertaUjian $satu) => $satu->setRelation('sesi', $terjadi[$satu->sesi_id]));
+
+        $soalPaket = PaketUjian::whereIn('id', $peserta->pluck('paket_id')->unique())->withCount('soal')->pluck('soal_count', 'id');
+
+        // Pindah HP sudah tercatat sebagai satu dari empat kejadian wajib
+        // log_audit, jadi cukup dibaca, tidak dicatat lagi.
+        $pindahHp = LogAudit::where('sekolah_id', $latihan->id)
+            ->where('aksi', 'perangkat_baru')
+            ->where('obyek_tipe', 'peserta_ujian')
+            ->whereIn('obyek_id', $peserta->pluck('id'))
+            ->groupBy('obyek_id')
+            ->selectRaw('obyek_id, count(*) as jumlah')
+            ->pluck('jumlah', 'obyek_id');
+
+        $tidakMasuk = fn (PesertaUjian $satu) => $satu->status === 'belum_masuk'
+            && ($satu->sesi->status === 'ditutup' || $satu->sesi->jadwal_selesai->isPast());
+
+        $catatan = function (PesertaUjian $satu) use ($tidakMasuk, $pindahHp, $soalPaket): array {
+            if ($tidakMasuk($satu)) {
+                return ['Tidak masuk'];
+            }
+
+            if ($satu->status === 'belum_masuk') {
+                return [];
+            }
+
+            $baris = [];
+            $telat = $satu->mulai_pada ? (int) floor($satu->sesi->jadwal_mulai->diffInMinutes($satu->mulai_pada, false)) : 0;
+
+            if ($telat > self::TERLAMBAT_MENIT) {
+                $baris[] = "Masuk terlambat {$telat} menit";
+            }
+            if ($satu->jumlah_terputus > 0) {
+                $baris[] = "Terputus {$satu->jumlah_terputus} kali";
+            }
+            if ($satu->jumlah_keluar > 0) {
+                $baris[] = "Keluar halaman {$satu->jumlah_keluar} kali";
+            }
+            if ($pindahHp->has($satu->id)) {
+                $baris[] = 'Pindah HP '.$pindahHp[$satu->id].' kali';
+            }
+            if ($satu->jumlah_buka_kembali > 0) {
+                $baris[] = "Dibuka kembali {$satu->jumlah_buka_kembali} kali";
+            }
+
+            if ($satu->status === 'dikumpulkan') {
+                // Pengumpul kosong dan jamnya lewat kelonggaran berarti
+                // penutup yang mengumpulkan, karena HP-nya tidak mengirim
+                // saat waktu habis.
+                if ($satu->dikumpulkanOleh) {
+                    $baris[] = 'Dikumpulkan oleh '.$satu->dikumpulkanOleh->nama;
+                } elseif ($satu->waktu_selesai && $satu->dikumpulkan_pada?->gt($satu->waktu_selesai->copy()->addSeconds(PesertaUjianAktif::KELONGGARAN_DETIK))) {
+                    $baris[] = 'Dikumpulkan otomatis';
+                }
+
+                $kosong = ($satu->soal_terpilih === null ? $soalPaket[$satu->paket_id] : count($satu->soal_terpilih)) - $satu->jawaban_count;
+
+                if ($kosong > 0) {
+                    $baris[] = "{$kosong} soal tidak dijawab";
+                }
+            }
+
+            return $baris;
+        };
+
+        $perSiswa = $peserta->groupBy('siswa_id');
+        $perSesi = $peserta->groupBy('sesi_id');
+
+        return [
+            // Siswa berbeda, karena satu siswa ada di Sesi 1 dan Sesi 2.
+            'jumlah' => [
+                'siswa' => $perSiswa->count(),
+                'tidak_masuk' => $perSiswa->filter(fn ($baris) => $baris->contains($tidakMasuk))->count(),
+                'terputus' => $perSiswa->filter(fn ($baris) => $baris->contains(fn (PesertaUjian $satu) => $satu->jumlah_terputus > 0))->count(),
+                'keluar' => $perSiswa->filter(fn ($baris) => $baris->contains(fn (PesertaUjian $satu) => $satu->jumlah_keluar > 0))->count(),
+                'pindah_hp' => $perSiswa->filter(fn ($baris) => $baris->contains(fn (PesertaUjian $satu) => $pindahHp->has($satu->id)))->count(),
+            ],
+            'sesi' => $terjadi->groupBy(fn (SesiUjian $satu) => $satu->jadwal_mulai->getTimestamp())
+                ->map(fn ($sejam) => [
+                    'nomor' => $nomor[$sejam->first()->id],
+                    'jam' => $sejam->first()->jadwal_mulai->format('H.i').' - '.$sejam->first()->jadwal_selesai->format('H.i'),
+                    'ruang' => $sejam->map(function (SesiUjian $satu) use ($perSesi, $tidakMasuk) {
+                        $baris = $perSesi->get($satu->id, collect());
+                        $selesai = $baris->where('status', 'dikumpulkan');
+                        // Nilai ditahan selama esai belum dikoreksi guru
+                        // pemegangnya, jadi rata ratanya juga.
+                        $menunggu = $selesai->contains(fn (PesertaUjian $siswa) => $siswa->nilai === null);
+
+                        return [
+                            'id' => $satu->id,
+                            'ruang' => $satu->ruangan,
+                            'siswa' => $baris->count(),
+                            'masuk' => $baris->where('status', '!=', 'belum_masuk')->count(),
+                            'tidak_masuk' => $baris->filter($tidakMasuk)->count(),
+                            'selesai' => $selesai->count(),
+                            'rata_rata' => $menunggu || $selesai->isEmpty() ? null : round($selesai->avg(fn (PesertaUjian $siswa) => (float) $siswa->nilai), 1),
+                            'menunggu_koreksi' => $menunggu,
+                        ];
+                    })->values(),
+                ])
+                ->values(),
+            'perhatian' => $peserta
+                ->map(fn (PesertaUjian $satu) => [
+                    'id' => $satu->id,
+                    'nama' => $satu->siswa->nama,
+                    'kelas' => $satu->siswa->kelas->firstWhere('tahun_ajaran_id', $satu->sesi->tahun_ajaran_id)?->nama ?? '',
+                    'sesi' => $nomor[$satu->sesi_id],
+                    'ruang' => $satu->sesi->ruangan,
+                    'catatan' => $catatan($satu),
+                ])
+                ->filter(fn (array $baris) => $baris['catatan'])
+                ->sortBy([
+                    fn ($a, $b) => $a['sesi'] <=> $b['sesi'],
+                    fn ($a, $b) => strnatcasecmp($a['ruang'], $b['ruang']),
+                    fn ($a, $b) => strnatcasecmp($a['nama'], $b['nama']),
+                ])
+                ->values()
+                ->all(),
+        ];
+    }
+
+    // Tiap guru aktif sekolah asli dapat akun latihan sendiri, keputusan
+    // pemilik produk 28 November 2026. Dicocokkan lewat nama dan dipanggil
+    // tiap Ulangi, jadi simulasi yang sudah ada ikut lengkap tanpa akun siswa
+    // baru dan kartu yang sudah dicetak tetap berlaku.
+    //
+    // Wali kelas latihan diambil dari wali kelas asli bernama sama. Hanya
+    // kelas yang walinya masih Guru Latihan atau kosong, supaya wali yang
+    // diganti operator latihan tidak ditimpa.
+    private static function lengkapiGuru(Sekolah $latihan, Pengguna $guruLatihan, Collection $kelas): void
+    {
+        $kunci = fn (string $nama) => Str::lower(Str::squish($nama));
+
+        $salinan = $latihan->pengguna()->where('peran', Peran::Guru)->get(['id', 'nama'])
+            ->keyBy(fn (Pengguna $satu) => $kunci($satu->nama));
+
+        $asli = Pengguna::where('sekolah_id', $latihan->latihan_untuk_id)
+            ->where('peran', Peran::Guru)
+            ->where('aktif', true)
+            ->orderBy('nama')
+            ->get(['id', 'nama']);
+
+        foreach ($asli as $satu) {
+            if (! $salinan->has($kunci($satu->nama))) {
+                $salinan[$kunci($satu->nama)] = self::akun($latihan, Peran::Guru, $satu->nama);
+            }
+        }
+
+        $namaGuru = $asli->pluck('nama', 'id');
+        $waliAsli = Kelas::where('sekolah_id', $latihan->latihan_untuk_id)
+            ->whereRelation('tahunAjaran', 'aktif', true)
+            ->whereIn('nama', $kelas->pluck('nama'))
+            ->pluck('wali_kelas_id', 'nama');
+
+        foreach ($kelas as $satu) {
+            $wali = $namaGuru->get($waliAsli->get($satu->nama));
+
+            if ($wali && in_array($satu->wali_kelas_id, [null, $guruLatihan->id], true)) {
+                $satu->update(['wali_kelas_id' => $salinan[$kunci($wali)]->id]);
+            }
+        }
+    }
+
+    // Soal lepas dulu, lalu dua soal satu cerita bergambar. Soal cerita selalu
+    // ikut seperti esai, jadi tiap siswa pasti melihat gambar, pecahan, dan
+    // pilihan bergambar walaupun dua soal lepas diundi keluar.
+    private static function tulisSoal(PaketUjian $paket, Pengguna $guru, array $isi, Collection $gambar): void
+    {
+        foreach ($isi['soal'] as $isian) {
+            SoalDalamPaket::tulis($paket, $guru, $isian, rapikan: false);
+        }
+
+        $cerita = SoalDalamPaket::ceritaDi($paket, $isi['cerita']['teks'], $gambar[$isi['cerita']['diwarnai']]);
+
+        foreach ($isi['cerita']['soal'] as $isian) {
+            SoalDalamPaket::tulis($paket, $guru, [
+                ...Arr::except($isian, 'gambar_kue'),
+                'stimulus_id' => $cerita,
+                'gambar_pilihan' => array_map(fn (int $diwarnai) => $gambar[$diwarnai], $isian['gambar_kue'] ?? []),
+            ], rapikan: false);
+        }
+
+        UrutanSoal::rapikan($paket);
+    }
+
+    // Lingkaran dipotong empat dengan sebagian berwarna, digambar GD supaya
+    // tidak ada berkas gambar di repo. Lewat GambarSoal seperti gambar guru,
+    // jadi WebP kecil yang ikut tersimpan di HP siswa.
+    private static function gambarKue(int $diwarnai): ?string
+    {
+        $kanvas = imagecreatetruecolor(320, 320);
+        imagefill($kanvas, 0, 0, imagecolorallocate($kanvas, 255, 255, 255));
+        $garis = imagecolorallocate($kanvas, 51, 65, 85);
+
+        imagefilledellipse($kanvas, 160, 160, 288, 288, $garis);
+
+        foreach (range(0, 3) as $potong) {
+            $warna = $potong < $diwarnai ? imagecolorallocate($kanvas, 245, 158, 11) : imagecolorallocate($kanvas, 241, 245, 249);
+            imagefilledarc($kanvas, 160, 160, 280, 280, $potong * 90 - 90, $potong * 90, $warna, IMG_ARC_PIE);
+        }
+
+        imagesetthickness($kanvas, 4);
+        imageline($kanvas, 160, 16, 160, 304, $garis);
+        imageline($kanvas, 16, 160, 304, 160, $garis);
+
+        ob_start();
+        imagepng($kanvas);
+        $isi = ob_get_clean();
+        imagedestroy($kanvas);
+
+        return GambarSoal::simpanIsi($isi);
     }
 
     // Kata sandi akun latihan disimpan apa adanya supaya tampil di Pengaturan
@@ -310,30 +584,59 @@ class SimulasiSekolah
         ]);
     }
 
-    // Soal contoh Pengetahuan Umum, keputusan pemilik produk 22 November 2026.
-    // Mudah supaya yang mencoba memperhatikan layarnya, bukan soalnya. Ada
-    // satu tiap jenis supaya semua bentuk layar ikut terlihat.
-    private const SOAL_SESI_1 = [
-        ['jenis' => 'pg', 'teks' => 'Lambang negara Indonesia adalah ...', 'pilihan' => ['Garuda Pancasila', 'Elang Jawa', 'Komodo', 'Harimau Sumatra', 'Burung Merak'], 'kunci' => 0],
-        ['jenis' => 'pg', 'teks' => 'Hari Kemerdekaan Indonesia diperingati setiap tanggal ...', 'pilihan' => ['1 Juni', '17 Agustus', '28 Oktober', '10 November', '2 Mei'], 'kunci' => 1],
-        ['jenis' => 'pg', 'teks' => 'Satu minggu terdiri dari ... hari.', 'pilihan' => ['5', '6', '7', '8', '10'], 'kunci' => 2],
-        ['jenis' => 'pg', 'teks' => 'Warna bendera Indonesia adalah ...', 'pilihan' => ['Merah biru', 'Putih hijau', 'Kuning merah', 'Merah putih', 'Biru putih'], 'kunci' => 3],
-        ['jenis' => 'pg', 'teks' => 'Hewan yang bernapas dengan insang adalah ...', 'pilihan' => ['Kucing', 'Ayam', 'Sapi', 'Kambing', 'Ikan'], 'kunci' => 4],
-        ['jenis' => 'pgk', 'teks' => 'Manakah yang termasuk buah? Pilih semua yang benar.', 'pilihan' => ['Mangga', 'Bayam', 'Pisang', 'Wortel', 'Jeruk'], 'kunci' => [0, 2, 4]],
-        ['jenis' => 'kategori', 'teks' => 'Matahari terbit dari arah timur.', 'kunci' => 0],
-        ['jenis' => 'kategori', 'teks' => 'Air membeku pada suhu 100 °C.', 'kunci' => 1],
-        ['jenis' => 'esai', 'teks' => 'Sebutkan dua kegiatan yang biasa dilakukan saat upacara bendera.'],
-    ];
+    // Siswa tetap mengerjakan sembilan soal pendek, keputusan pemilik produk
+    // 28 November 2026. Guru menulis sebelas, jadi dua soal pengacak diundi
+    // per tipe seperti ujian sungguhan.
+    private const SOAL_DIKERJAKAN = 9;
 
-    private const SOAL_SESI_2 = [
-        ['jenis' => 'pg', 'teks' => 'Hari Sumpah Pemuda diperingati setiap tanggal ...', 'pilihan' => ['17 Agustus', '28 Oktober', '10 November', '21 April', '1 Oktober'], 'kunci' => 1],
-        ['jenis' => 'pg', 'teks' => 'Lagu kebangsaan Indonesia adalah ...', 'pilihan' => ['Indonesia Raya', 'Garuda Pancasila', 'Halo-Halo Bandung', 'Tanah Airku', 'Bagimu Negeri'], 'kunci' => 0],
-        ['jenis' => 'pg', 'teks' => 'Satu tahun terdiri dari ... bulan.', 'pilihan' => ['10', '11', '12', '13', '14'], 'kunci' => 2],
-        ['jenis' => 'pg', 'teks' => 'Dasar negara Indonesia adalah ...', 'pilihan' => ['Bhinneka Tunggal Ika', 'Sumpah Pemuda', 'Proklamasi', 'Pancasila', 'Garuda'], 'kunci' => 3],
-        ['jenis' => 'pg', 'teks' => 'Alat untuk mengukur suhu badan adalah ...', 'pilihan' => ['Penggaris', 'Timbangan', 'Jam', 'Kompas', 'Termometer'], 'kunci' => 4],
-        ['jenis' => 'pgk', 'teks' => 'Manakah yang termasuk hewan berkaki empat? Pilih semua yang benar.', 'pilihan' => ['Kucing', 'Ayam', 'Kambing', 'Bebek', 'Sapi'], 'kunci' => [0, 2, 4]],
-        ['jenis' => 'kategori', 'teks' => 'Januari adalah bulan pertama dalam setahun.', 'kunci' => 0],
-        ['jenis' => 'kategori', 'teks' => 'Ikan bernapas dengan paru-paru.', 'kunci' => 1],
-        ['jenis' => 'esai', 'teks' => 'Ceritakan secara singkat cara menjaga kebersihan kelas.'],
+    // Soal contoh Pengetahuan Umum, keputusan pemilik produk 22 November 2026.
+    // Mudah supaya yang mencoba memperhatikan layarnya, bukan soalnya. Sejak
+    // 28 November 2026 ditambah dua soal satu cerita bergambar, pilihan
+    // bergambar, pecahan, dan pangkat, supaya semua bentuk layar yang ada
+    // sekarang ikut terlihat. Angka di gambar_kue dan diwarnai adalah berapa
+    // potong dari empat yang berwarna di gambarKue.
+    private const SOAL = [
+        [
+            'soal' => [
+                ['jenis' => 'pg', 'teks' => 'Lambang negara Indonesia adalah ...', 'pilihan' => ['Garuda Pancasila', 'Elang Jawa', 'Komodo', 'Harimau Sumatra', 'Burung Merak'], 'kunci' => 0],
+                ['jenis' => 'pg', 'teks' => 'Hari Kemerdekaan Indonesia diperingati setiap tanggal ...', 'pilihan' => ['1 Juni', '17 Agustus', '28 Oktober', '10 November', '2 Mei'], 'kunci' => 1],
+                ['jenis' => 'pg', 'teks' => 'Hasil dari 2^(3) adalah ...', 'pilihan' => ['5', '6', '8', '9', '12'], 'kunci' => 2],
+                ['jenis' => 'pg', 'teks' => 'Warna bendera Indonesia adalah ...', 'pilihan' => ['Merah biru', 'Putih hijau', 'Kuning merah', 'Merah putih', 'Biru putih'], 'kunci' => 3],
+                ['jenis' => 'pg', 'teks' => 'Hewan yang bernapas dengan insang adalah ...', 'pilihan' => ['Kucing', 'Ayam', 'Sapi', 'Kambing', 'Ikan'], 'kunci' => 4],
+                ['jenis' => 'pgk', 'teks' => 'Manakah yang termasuk buah? Pilih semua yang benar.', 'pilihan' => ['Mangga', 'Bayam', 'Pisang', 'Wortel', 'Jeruk'], 'kunci' => [0, 2, 4]],
+                ['jenis' => 'kategori', 'teks' => 'Matahari terbit dari arah timur.', 'kunci' => 0],
+                ['jenis' => 'kategori', 'teks' => 'Air membeku pada suhu 100 °C.', 'kunci' => 1],
+                ['jenis' => 'esai', 'teks' => 'Sebutkan dua kegiatan yang biasa dilakukan saat upacara bendera.'],
+            ],
+            'cerita' => [
+                'teks' => 'Ibu memotong kue bolu menjadi 4 bagian sama besar. Bagian yang berwarna kuning sudah dimakan Budi dan adiknya.',
+                'diwarnai' => 3,
+                'soal' => [
+                    ['jenis' => 'pg', 'teks' => 'Berapa bagian kue yang sudah dimakan?', 'pilihan' => ['[[1/4]]', '[[2/4]]', '[[3/4]]', '[[4/4]]'], 'kunci' => 2],
+                    ['jenis' => 'pg', 'teks' => 'Manakah gambar yang menunjukkan [[1/2]] bagian berwarna?', 'pilihan' => ['', '', '', ''], 'gambar_kue' => [1, 2, 3, 4], 'kunci' => 1],
+                ],
+            ],
+        ],
+        [
+            'soal' => [
+                ['jenis' => 'pg', 'teks' => 'Hari Sumpah Pemuda diperingati setiap tanggal ...', 'pilihan' => ['17 Agustus', '28 Oktober', '10 November', '21 April', '1 Oktober'], 'kunci' => 1],
+                ['jenis' => 'pg', 'teks' => 'Lagu kebangsaan Indonesia adalah ...', 'pilihan' => ['Indonesia Raya', 'Garuda Pancasila', 'Halo-Halo Bandung', 'Tanah Airku', 'Bagimu Negeri'], 'kunci' => 0],
+                ['jenis' => 'pg', 'teks' => 'Hasil dari 3^(2) adalah ...', 'pilihan' => ['5', '6', '9', '12', '27'], 'kunci' => 2],
+                ['jenis' => 'pg', 'teks' => 'Dasar negara Indonesia adalah ...', 'pilihan' => ['Bhinneka Tunggal Ika', 'Sumpah Pemuda', 'Proklamasi', 'Pancasila', 'Garuda'], 'kunci' => 3],
+                ['jenis' => 'pg', 'teks' => 'Alat untuk mengukur suhu badan adalah ...', 'pilihan' => ['Penggaris', 'Timbangan', 'Jam', 'Kompas', 'Termometer'], 'kunci' => 4],
+                ['jenis' => 'pgk', 'teks' => 'Manakah yang termasuk hewan berkaki empat? Pilih semua yang benar.', 'pilihan' => ['Kucing', 'Ayam', 'Kambing', 'Bebek', 'Sapi'], 'kunci' => [0, 2, 4]],
+                ['jenis' => 'kategori', 'teks' => 'Januari adalah bulan pertama dalam setahun.', 'kunci' => 0],
+                ['jenis' => 'kategori', 'teks' => 'Ikan bernapas dengan paru-paru.', 'kunci' => 1],
+                ['jenis' => 'esai', 'teks' => 'Ceritakan secara singkat cara menjaga kebersihan kelas.'],
+            ],
+            'cerita' => [
+                'teks' => 'Sebuah pizza dipotong menjadi 4 bagian sama besar. Bagian yang berwarna kuning sudah dimakan Siti.',
+                'diwarnai' => 1,
+                'soal' => [
+                    ['jenis' => 'pg', 'teks' => 'Berapa bagian pizza yang sudah dimakan Siti?', 'pilihan' => ['[[1/4]]', '[[2/4]]', '[[3/4]]', '[[4/4]]'], 'kunci' => 0],
+                    ['jenis' => 'pg', 'teks' => 'Manakah gambar yang menunjukkan [[3/4]] bagian berwarna?', 'pilihan' => ['', '', '', ''], 'gambar_kue' => [1, 2, 3, 4], 'kunci' => 2],
+                ],
+            ],
+        ],
     ];
 }

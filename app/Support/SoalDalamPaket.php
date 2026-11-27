@@ -118,7 +118,14 @@ class SoalDalamPaket
             throw ValidationException::withMessages(['stimulus_id' => 'Cerita itu bukan milik paket ini.']);
         }
 
-        return DB::transaction(function () use ($paket, $guru, $isian, $gambar, $rapikan, $lewatiKembar) {
+        // Tanpa savepoint kalau pemanggil sudah di dalam transaksi, yaitu
+        // impor Excel, salinan bank dan jenjang lain, dan simulasi. Tiap
+        // savepoint yang menulis jadi subtransaksi, dan sesudah 64 subtransaksi
+        // PostgreSQL membaca pg_subtrans di tiap pemeriksaan kunci asing.
+        // Simulasi 19 kelas dulu 15 detik, satu sisipan pilihan 3,7 ms. Tidak
+        // ada pemanggil yang menangkap galatnya lalu lanjut, jadi gagal tetap
+        // membatalkan seluruh transaksi luar. 28 November 2026.
+        $tulis = function () use ($paket, $guru, $isian, $gambar, $rapikan, $lewatiKembar) {
             $soal = PenulisSoal::tulis(new Soal([
                 'sekolah_id' => $paket->sekolah_id,
                 'pembuat_id' => $guru->id,
@@ -150,7 +157,9 @@ class SoalDalamPaket
             }
 
             return $soal;
-        });
+        };
+
+        return DB::transactionLevel() > 0 ? $tulis() : DB::transaction($tulis);
     }
 
     // Soal tetap di ceritanya, apapun kiriman cerita dari layar. Bobot di

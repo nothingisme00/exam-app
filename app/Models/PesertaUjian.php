@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'sesi_id', 'siswa_id', 'paket_id', 'status', 'seed_acak', 'token_sesi',
     'mulai_pada', 'waktu_selesai', 'dikumpulkan_pada', 'dikumpulkan_oleh_id', 'terakhir_sinkron',
     'skor', 'nilai', 'dirilis', 'jumlah_buka_kembali', 'soal_terpilih', 'hadir', 'sampai_jam_sesi',
-    'dari_rumah', 'jumlah_keluar', 'terkunci',
+    'dari_rumah', 'jumlah_keluar', 'jumlah_terputus', 'terkunci',
 ])]
 class PesertaUjian extends Model
 {
@@ -35,6 +35,7 @@ class PesertaUjian extends Model
             'sampai_jam_sesi' => 'boolean',
             'dari_rumah' => 'boolean',
             'jumlah_keluar' => 'integer',
+            'jumlah_terputus' => 'integer',
             'terkunci' => 'boolean',
         ];
     }

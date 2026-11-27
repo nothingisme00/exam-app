@@ -7,8 +7,10 @@ use App\Http\Requests\Operator\BuatSimulasiRequest;
 use App\Http\Requests\Operator\UlangiSimulasiRequest;
 use App\Models\Kelas;
 use App\Models\Sekolah;
+use App\Models\SesiUjian;
 use App\Support\HapusSekolah;
 use App\Support\SimulasiSekolah;
+use App\Support\TampilanSekolah;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -33,9 +35,13 @@ class SimulasiController extends Controller
         $induk = $this->induk($request);
         $latihan = $induk->latihan()->first();
 
+        // Tab Gladi menyegar latihan saja tiap 30 detik, jadi yang lain
+        // dibungkus fungsi supaya tidak ikut dihitung. Laporan baru dibaca
+        // saat tabnya dibuka. 28 November 2026.
         return Inertia::render('Operator/Simulasi', [
-            'latihan' => $latihan ? SimulasiSekolah::ringkasan($latihan) : null,
-            'pilihanKelas' => $latihan ? [] : $this->kelasAsli($induk)
+            'latihan' => fn () => $latihan ? SimulasiSekolah::ringkasan($latihan) : null,
+            'laporan' => Inertia::optional(fn () => $latihan ? SimulasiSekolah::laporan($latihan) : null),
+            'pilihanKelas' => fn () => $latihan ? [] : $this->kelasAsli($induk)
                 ->whereHas('siswa')
                 ->withCount('siswa')
                 ->orderBy('nama')
@@ -47,6 +53,29 @@ class SimulasiController extends Controller
                 ]),
             'paling' => SimulasiSekolah::SISWA_PALING_BANYAK,
         ]);
+    }
+
+    // Halaman cetak Laporan gladi, berkop sekolah asli seperti kartu
+    // simulasi. Isinya sama dengan tab Laporan.
+    public function laporan(Request $request): View
+    {
+        $induk = self::induk($request);
+        $latihan = $induk->latihan()->first() ?? abort(404);
+        $mulai = SesiUjian::whereRelation('tahunAjaran', 'sekolah_id', $latihan->id)->min('jadwal_mulai');
+
+        return view('laporan-simulasi', [
+            'sekolah' => $induk->nama,
+            'logo' => TampilanSekolah::merek($induk)['logo'],
+            'hari' => Carbon::parse($mulai ?? now())->translatedFormat('l, j F Y'),
+            'laporan' => SimulasiSekolah::laporan($latihan),
+        ]);
+    }
+
+    // Satu tabel untuk semua guru latihan, sama dengan tabel akun guru
+    // sungguhan, ditambah kelas yang lembar jawabannya dipegang.
+    public function akunGuru(Request $request): View
+    {
+        return StafController::tampilkanAkun(self::latihan($request));
     }
 
     // Siswa disalin dari kelas asli yang dicentang operator, keputusan

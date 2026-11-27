@@ -74,6 +74,7 @@
 
         .no { width: 14mm; text-align: center; }
         .kode { width: 40mm; font-family: ui-monospace, Consolas, monospace; font-size: 13px; letter-spacing: .03em; }
+        .kelas { width: 34mm; }
         .daftar .diganti { color: #475569; font-family: Arial, Helvetica, sans-serif; font-style: italic; }
 
         .catatan { margin-top: 3mm; font-size: 11px; font-style: italic; }
@@ -96,9 +97,12 @@
 </head>
 <body>
     <div class="atas">
-        <h1>Akun guru</h1>
+        <h1>Akun guru{{ $simulasi ? ' simulasi' : '' }}</h1>
         <p>{{ $guru->count() }} guru. Untuk menyimpan sebagai PDF, tekan Cetak lalu pilih Simpan sebagai PDF.</p>
         <p>Tidak tersimpan berarti guru sudah mengganti kata sandinya sendiri, atau akunnya dibuat sebelum tabel ini ada. Buat kata sandi baru di halaman guru itu kalau perlu.</p>
+        @if ($simulasi)
+            <p>Akun latihan, hanya untuk simulasi. Kelas berarti lembar jawaban kelas itu dikoreksi guru tersebut.</p>
+        @endif
         <p class="rahasia">Siapapun yang memegang tabel ini bisa masuk sebagai guru dan membaca soalnya. Bagikan hanya ke orang yang berhak.</p>
         <button type="button" class="tombol" onclick="window.print()">Cetak</button>
     </div>
@@ -108,7 +112,7 @@
             @if ($logo)<img src="{{ $logo }}" alt="">@endif
             <div class="teks">
                 <p class="sekolah">{{ $sekolah }}</p>
-                <p class="judul">DAFTAR AKUN GURU</p>
+                <p class="judul">DAFTAR AKUN GURU{{ $simulasi ? ' SIMULASI' : '' }}</p>
                 <p>Aplikasi {{ $aplikasi }}@if ($tahunAjaran) · Tahun Pelajaran {{ $tahunAjaran }}@endif</p>
             </div>
             @if ($logo)<div class="pengimbang"></div>@endif
@@ -136,6 +140,7 @@
                     <th>Nama</th>
                     <th class="kode">Username</th>
                     <th class="kode">Kata sandi</th>
+                    @if ($simulasi)<th class="kelas">Kelas</th>@endif
                 </tr>
             </thead>
             <tbody>
@@ -149,6 +154,7 @@
                         @else
                             <td class="kode diganti">Tidak tersimpan</td>
                         @endif
+                        @if ($simulasi)<td class="kelas">{{ $kelasPegangan->get($satu->id, '-') }}</td>@endif
                     </tr>
                 @endforeach
             </tbody>

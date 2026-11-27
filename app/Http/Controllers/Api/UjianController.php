@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Middleware\PesertaUjianAktif;
 use App\Models\Jawaban;
 use App\Models\PesertaUjian;
+use App\Support\KeadaanPeserta;
 use App\Support\KumpulkanPeserta;
 use App\Support\NotifikasiPengawas;
 use App\Support\PaketSoalUntukPerangkat;
@@ -105,10 +106,13 @@ class UjianController extends Controller
         // Keluar halaman mengunci siswa sampai pengawas menekan Izinkan
         // lanjut, keputusan pemilik produk 12 November 2026. Membukanya lewat
         // izinkan masuk ulang di PengawasController.
+        // Laporan gladi di Simulasi menghitung HP yang sempat terputus lalu
+        // pulih, di simpan yang sama tanpa query sendiri. 28 November 2026.
         $peserta->forceFill([
             'terakhir_sinkron' => now(),
             'terkunci' => $peserta->terkunci || $baruTerkunci,
             'jumlah_keluar' => $keluar,
+            'jumlah_terputus' => $peserta->jumlah_terputus + (KeadaanPeserta::sempatTerputus($peserta) ? 1 : 0),
         ])->save();
 
         // HP pengawas dikabari sesudah balasan siswa terkirim, supaya HP siswa
@@ -151,6 +155,7 @@ class UjianController extends Controller
 
         // Ikut tersimpan bersama status dikumpulkan, tanpa query sendiri.
         $peserta->jumlah_keluar = $this->jumlahKeluar($request, $peserta);
+        $peserta->jumlah_terputus += KeadaanPeserta::sempatTerputus($peserta) ? 1 : 0;
 
         // Status dan waktunya sudah diperbarui di model yang sama, jadi tidak
         // perlu dibaca ulang dari database.

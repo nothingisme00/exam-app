@@ -204,6 +204,15 @@ class KeadaanPeserta
         return $kabarTerakhir !== null && $kabarTerakhir->lt($batas) ? 'terputus' : 'mengerjakan';
     }
 
+    // HP yang berkabar lagi sesudah diam selama batas Terputus di papan pantau,
+    // dibaca sebelum terakhir_sinkron diperbarui. Satu aturan dengan keadaan
+    // terputus, supaya Laporan gladi dan papan pantau sependapat. Sejak 28
+    // November 2026.
+    public static function sempatTerputus(PesertaUjian $peserta): bool
+    {
+        return (bool) self::kabarTerakhir($peserta)?->lt(now()->subMinutes(self::DIAM_DIANGGAP_TERPUTUS_MENIT));
+    }
+
     private static function kabarTerakhir(PesertaUjian $peserta): ?Carbon
     {
         return $peserta->terakhir_sinkron ?? $peserta->mulai_pada;

@@ -9392,3 +9392,113 @@ jenjang: tab berganti, cari di dalam tab, memilih lalu Ganti membuka tab
 jenjangnya, dan sesudah Jadwalkan Matematika X turun bertanda Terjadwal di tab
 yang sama. Tanpa geser ke samping di HP. Data ujinya sudah dihapus. Tesnya di
 `tests/js/jadwal.test.js`.
+
+## Perubahan 28 November 2026: simulasi lebih lengkap
+
+Pemilik produk minta Simulasi disesuaikan dengan keadaan sekarang dan menunya
+lebih lengkap. Dipilih dari pertanyaan: **ikut fitur terbaru saja** (ikut
+jadwal ujian asli dan ikut ketentuan soal tidak dipilih), siswa tetap
+mengerjakan **sembilan soal pendek**, tiga menu baru **Pantau gladi, Laporan
+gladi, Akun latihan tiap guru** (panduan per peran tidak dipilih), **lembar
+jawaban dibagi per wali kelas**, **empat tab** (membatalkan satu halaman
+bergulir 22 November), dan **hitungan terputus** sebagai kolom baru. PRD 7.13
+dan 8 sudah diperbarui. Migrasinya
+`2026_11_28_000100_tambah_jumlah_terputus_ke_peserta_ujian`.
+
+Pertanyaan pemegang paket pertama kali tidak dipahami ("maksudnya gimana
+nih?"). Yang berhasil: tumpukan lembar jawaban gladi yang hanya boleh dikoreksi
+pemiliknya, dan Bu Rina yang masuk dengan akunnya sendiri lalu menu Hasil-nya
+kosong.
+
+**Soal contoh** di `SimulasiSekolah::SOAL`: tiap sesi sembilan soal lama
+(satu PG diganti pangkat `2^(3)`) ditambah dua soal satu cerita bergambar,
+jadi guru menulis 11 dan siswa mengerjakan 9 (`SOAL_DIKERJAKAN`). Hal yang
+gampang rusak:
+
+1. **Cerita selalu ikut** (`PengundiSoal::selaluIkut`), jadi pecahan
+   `[[3/4]]`, gambar cerita, dan pilihan bergambar pasti terlihat semua siswa
+   walaupun dua soal lepas diundi keluar.
+2. **Gambar digambar GD di `gambarKue`** (lingkaran empat potong), lewat
+   `GambarSoal::simpanIsi`. Nama berkasnya sidik isi, jadi semua paket dan
+   simulasi memakai empat berkas yang sama. Tidak ada berkas gambar di repo.
+   `gambar_kue` dan `diwarnai` di `SOAL` adalah jumlah potong berwarna.
+
+**Akun tiap guru dan paket per kelas.** Hal yang gampang rusak:
+
+1. **Satu pintu `lengkapiGuru`, dipanggil `ulangi`,** jadi simulasi baru dan
+   simulasi lama di server sama sama lengkap lewat Ulangi tanpa kartu siswa
+   baru. Guru aktif sekolah asli dicocokkan lewat nama yang dirapikan huruf
+   kecil. Wali kelas latihan diambil dari kelas asli bernama sama **hanya
+   kalau walinya masih Guru Latihan atau kosong**, supaya wali yang diganti
+   operator latihan tidak ditimpa.
+2. **Guru Latihan selalu guru pertama** (`orderBy('id')`), karena dibuat
+   `siapkan` sebelum siswa dan salinan guru. Ia pemegang kelas tanpa wali dan
+   paket UAS kosong.
+3. **Satu paket UTS per kelas per sesi**, `dibuat_oleh` wali aktif kelas itu,
+   `paket_kelas` kelas itu saja. Koreksi esai dan rilis lewat
+   `Guru\MemilikiPaket` yang tidak diubah. Paket UAS kosong tetap dibuat
+   paling dulu supaya judul kartu tetap UTS.
+4. **Tabel akun guru satu pintu `StafController::tampilkanAkun`,** dipakai
+   `GET /operator/simulasi/akun-guru`. Untuk sekolah latihan kopnya sekolah
+   asli, judulnya DAFTAR AKUN GURU SIMULASI, dan ada kolom Kelas dari
+   `wali_kelas_id`. Tabel sungguhan tidak boleh memuat tulisan SIMULASI,
+   termasuk di komentar CSS, karena tesnya memeriksa itu.
+
+**Hitungan terputus.** `KeadaanPeserta::sempatTerputus` (kabar terakhir lebih
+lama dari batas Terputus papan pantau) dibaca sebelum `terakhir_sinkron`
+diperbarui. `Api\UjianController::sinkron` menambahnya di `forceFill` yang
+sama, `kumpulkan` di model sebelum `KumpulkanPeserta::tutup`, jadi
+`test_kiriman_dari_hp_memakai_sedikit_query` tetap sama. Berlaku semua ujian,
+tetapi baru dibaca Laporan gladi.
+
+**Halaman empat tab** di `Operator/Simulasi.vue`: Gladi, Laporan, Akun dan
+link, Atur ulang. Hal yang gampang rusak:
+
+1. **Tab Gladi menyegar `latihan` saja tiap 30 detik** lewat `segarBerkala`,
+   hanya selama tabnya terbuka dan masih ada ruang yang belum ditutup. Karena
+   itu `latihan` dan `pilihanKelas` di `SimulasiController::index` dibungkus
+   fungsi.
+2. **Angka tiap ruang dari `KeadaanPeserta::daftar`**, hanya ruang yang sudah
+   dibuka, sebagai kunci `angka` di `SimulasiSekolah::ringkasan`. Di layar
+   berupa lencana yang hanya menulis angka tidak nol, terputus dan terkunci
+   paling depan dan merah. Kotak lima angka sempat dibuat dan terpotong di 320
+   piksel. Siswa terkunci ikut dihitung di mengerjakan atau terputus juga.
+3. **Laporan adalah `Inertia::optional`**, dimuat ulang tiap tab Laporan
+   dibuka. Satu fungsi `SimulasiSekolah::laporan` dipakai tab dan halaman
+   cetak `laporan-simulasi.blade.php` (kop kembar `laporan-nilai`).
+4. **Laporan hanya ruang yang sudah terjadi**, dibuka atau jamnya lewat.
+   Ringkasannya menghitung siswa berbeda, karena satu siswa ada di dua sesi.
+   Tidak masuk berarti belum masuk di ruang yang ditutup atau jamnya lewat.
+   Masuk terlambat lebih dari `TERLAMBAT_MENIT` (5) sesudah jam mulai ruang.
+   Dikumpulkan otomatis berarti pengumpul kosong dan jam kumpul lewat
+   `waktu_selesai` ditambah `KELONGGARAN_DETIK`. Pindah HP dibaca dari
+   `log_audit` aksi `perangkat_baru`, satu query terkelompok, tidak dicatat
+   lagi. Urutan catatan tetap, tesnya membandingkan larik utuh.
+
+**`SoalDalamPaket::tulis` tidak membuat savepoint kalau sudah di dalam
+transaksi.** Ditemukan saat mengukur: simulasi 19 kelas 500 siswa, Ulangi 15,6
+detik, satu sisipan pilihan 3,7 ms padahal 0,5 ms di simulasi dua kelas. Tiap
+savepoint yang menulis jadi subtransaksi, dan sesudah 64 subtransaksi
+PostgreSQL membaca `pg_subtrans` di tiap pemeriksaan kunci asing. Sesudahnya
+4,3 detik. Impor Excel 300 soal, salinan bank, dan Salin ke jenjang lain ikut
+lebih cepat. Aman karena tidak ada pemanggil yang menangkap galatnya lalu
+lanjut. **Jangan menambah `DB::transaction` di dalam loop penulis banyak
+baris**, dan jangan menangkap galat `tulis` di dalam transaksi luar lalu
+melanjutkan.
+
+**Lama Buat simulasi** diukur di laptop dengan transaksi yang dibatalkan: 500
+siswa, 19 kelas, 40 guru. Tanpa bcrypt 5,2 detik. Akun dihitung bcrypt sekitar
+0,055 detik per akun di biaya 10 (server), jadi sekitar 35 detik di server,
+masih di bawah batas nginx 60 detik. Laptop memakai `BCRYPT_ROUNDS=12` dan
+butuh sekitar 130 detik, jadi `php artisan serve` laptop memotongnya lebih
+dulu. Menambah batas siswa atau guru wajib diukur ulang.
+
+Diperiksa lewat browse di 320, 360, dan 1366 piksel di porta 8020 sebagai
+operator SMK Contoh dengan Budi sebagai wali XII DKV 1 sementara: buat
+simulasi dua kelas lewat layar, siswa latihan masuk dengan token dan melihat
+cerita bergambar, pecahan bertumpuk, dan pilihan bergambar ("Soal 2 dari 9"),
+lencana pantau di tab Gladi, tab Akun dan link, Laporan sesudah Sesi 1
+ditutup, kedua halaman cetak, dan akun latihan Budi yang hanya melihat paket
+XII DKV 1 di Hasil. Data uji dan wali sementaranya sudah dihapus. Koreksi esai
+lewat akun wali dan PDF cetak belum dicoba lewat browser. Tesnya di
+`SimulasiTest` dan `SinkronUjianTest`.

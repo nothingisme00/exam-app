@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Operator\GuruRequest;
 use App\Models\Kelas;
 use App\Models\Pengguna;
+use App\Models\Sekolah;
 use App\Models\TahunAjaran;
 use App\Support\KataSandiKartu;
 use App\Support\TampilanSekolah;
@@ -151,20 +152,37 @@ class StafController extends Controller
     // cetak browser, Simpan sebagai PDF, supaya tidak butuh pustaka tambahan.
     public function tabelAkun(Request $request): View
     {
-        $sekolah = $request->user()->sekolah;
-        $merek = TampilanSekolah::merek($sekolah);
+        return self::tampilkanAkun($request->user()->sekolah);
+    }
+
+    // Dipakai juga akun guru simulasi, keputusan pemilik produk 28 November
+    // 2026. Untuk sekolah latihan kopnya nama dan logo sekolah asli seperti
+    // kartu simulasi, dan ada kolom kelas yang lembar jawabannya dipegang
+    // guru itu, supaya tiap guru tahu kelas mana yang ia koreksi.
+    public static function tampilkanAkun(Sekolah $sekolah): View
+    {
+        $simulasi = $sekolah->latihan_untuk_id !== null;
+        $kop = $simulasi ? Sekolah::findOrFail($sekolah->latihan_untuk_id) : $sekolah;
+        $merek = TampilanSekolah::merek($kop);
+        $tahun = TahunAjaran::aktif($sekolah->id);
 
         return view('akun-guru', [
-            'sekolah' => $sekolah->nama,
+            'simulasi' => $simulasi,
+            'sekolah' => $kop->nama,
             'logo' => $merek['logo'],
-            'aplikasi' => $merek['aplikasi'],
-            'tahunAjaran' => TahunAjaran::aktif($sekolah->id)?->nama,
+            'aplikasi' => TampilanSekolah::merek($sekolah)['aplikasi'],
+            'tahunAjaran' => $tahun?->nama,
             'alamatMasuk' => preg_replace('#^https?://#', '', TampilanSekolah::alamatMasuk($sekolah)),
             'guru' => Pengguna::where('sekolah_id', $sekolah->id)
                 ->where('peran', Peran::Guru)
                 ->where('aktif', true)
                 ->orderBy('nama')
-                ->get(['nama', 'identitas', 'kata_sandi_kartu']),
+                ->get(['id', 'nama', 'identitas', 'kata_sandi_kartu']),
+            'kelasPegangan' => $simulasi && $tahun
+                ? Kelas::where('tahun_ajaran_id', $tahun->id)->orderBy('nama')->get(['nama', 'wali_kelas_id'])
+                    ->groupBy('wali_kelas_id')
+                    ->map(fn ($kelas) => $kelas->pluck('nama')->implode(', '))
+                : collect(),
         ]);
     }
 

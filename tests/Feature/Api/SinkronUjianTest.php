@@ -185,6 +185,25 @@ class SinkronUjianTest extends TestCase
         $this->assertEmpty(array_filter($sql, fn (string $satu) => str_contains($satu, 'paket_soal')));
     }
 
+    // HP yang diam lebih lama dari batas Terputus di papan pantau lalu berkabar
+    // lagi dihitung sekali terputus, untuk Laporan gladi di Simulasi.
+    // Keputusan pemilik produk 28 November 2026, berlaku semua ujian.
+    public function test_hp_yang_berkabar_lagi_sesudah_lama_diam_dihitung_terputus(): void
+    {
+        $this->peserta->forceFill(['terakhir_sinkron' => now()->subSeconds(90)])->save();
+        $this->kirimSinkron($this->tokenSesi, [])->assertOk();
+        $this->assertSame(0, $this->peserta->fresh()->jumlah_terputus);
+
+        $this->peserta->forceFill(['terakhir_sinkron' => now()->subMinutes(3)])->save();
+        $this->kirimSinkron($this->tokenSesi, [])->assertOk();
+        $this->assertSame(1, $this->peserta->fresh()->jumlah_terputus);
+
+        // Kumpulkan sesudah lama diam juga terhitung, tanpa query sendiri.
+        $this->peserta->forceFill(['terakhir_sinkron' => now()->subMinutes(5)])->save();
+        $this->kirimSinkron($this->tokenSesi, [], 'kumpulkan')->assertOk();
+        $this->assertSame(2, $this->peserta->fresh()->jumlah_terputus);
+    }
+
     // Kiriman jawaban dan kumpulan dari HP memegang baris pesertanya sampai
     // selesai menulis. Tanpa itu kiriman yang sudah lolos pemeriksaan tetap
     // menulis sesudah pengawas atau penutup otomatis mengumpulkan dan
