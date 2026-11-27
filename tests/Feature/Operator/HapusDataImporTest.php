@@ -7,6 +7,8 @@ use App\Models\Kelas;
 use App\Models\Mapel;
 use App\Models\Pengguna;
 use App\Models\Sekolah;
+use App\Models\SesiUjian;
+use App\Models\TahunAjaran;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\MembuatBankSoal;
@@ -36,7 +38,7 @@ class HapusDataImporTest extends TestCase
         $ahmad = $this->siswaDi($this->kelas, 'Ahmad', 'ahmadaa22');
 
         // Ahmad sudah ikut ujian, jadi dia dan kelasnya tetap.
-        $sesi = \App\Models\SesiUjian::create([
+        $sesi = SesiUjian::create([
             'tahun_ajaran_id' => $this->tahun->id, 'nama' => 'Ruang 1', 'ruangan' => 'Ruang 1',
             'jadwal_mulai' => now(), 'jadwal_selesai' => now()->addHour(),
         ]);
@@ -115,7 +117,7 @@ class HapusDataImporTest extends TestCase
     private function sekolahLain(): array
     {
         $sekolah = Sekolah::create(['nama' => 'SMK Tetangga', 'aktif' => true]);
-        $tahun = \App\Models\TahunAjaran::create(['sekolah_id' => $sekolah->id, 'nama' => '2026/2027', 'semester' => 1, 'aktif' => true]);
+        $tahun = TahunAjaran::create(['sekolah_id' => $sekolah->id, 'nama' => '2026/2027', 'semester' => 1, 'aktif' => true]);
         $kelas = Kelas::create(['sekolah_id' => $sekolah->id, 'tahun_ajaran_id' => $tahun->id, 'nama' => 'X RPL', 'tingkat' => 10]);
 
         return [

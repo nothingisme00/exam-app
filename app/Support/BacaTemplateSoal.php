@@ -318,7 +318,7 @@ class BacaTemplateSoal
         $barisAkhir = ImporSiswa::barisTerakhir($kertas);
 
         for ($baris = $judul['baris'] + 1; $baris <= $barisAkhir; $baris++) {
-            $bagian =self::namaBagian($kertas->getCell([$judul['kolom']['BAGIAN'], $baris])->getValue());
+            $bagian = self::namaBagian($kertas->getCell([$judul['kolom']['BAGIAN'], $baris])->getValue());
 
             if ($bagian === '') {
                 continue;

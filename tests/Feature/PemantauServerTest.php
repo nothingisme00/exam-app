@@ -3,10 +3,10 @@
 namespace Tests\Feature;
 
 use App\Support\KeadaanServer;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\MembuatSesiUjian;
 use Tests\TestCase;
 

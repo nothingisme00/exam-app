@@ -197,11 +197,11 @@ class BayarLanggananTest extends TestCase
     {
         Log::spy();
 
-        $this->kirimKabar([...$this->kabarLunas(), "merchant_ref" => str_repeat("x", 5000)], "kunci-palsu")->assertForbidden();
-        $this->kirimKabar([...$this->kabarLunas(), "merchant_ref" => ["a" => str_repeat("x", 5000)]], "kunci-palsu")->assertForbidden();
+        $this->kirimKabar([...$this->kabarLunas(), 'merchant_ref' => str_repeat('x', 5000)], 'kunci-palsu')->assertForbidden();
+        $this->kirimKabar([...$this->kabarLunas(), 'merchant_ref' => ['a' => str_repeat('x', 5000)]], 'kunci-palsu')->assertForbidden();
 
-        Log::shouldHaveReceived("warning")->twice()->withArgs(
-            fn ($pesan, $isi) => $isi["merchant_ref"] === null || mb_strlen($isi["merchant_ref"]) <= 64
+        Log::shouldHaveReceived('warning')->twice()->withArgs(
+            fn ($pesan, $isi) => $isi['merchant_ref'] === null || mb_strlen($isi['merchant_ref']) <= 64
         );
     }
 
@@ -209,19 +209,19 @@ class BayarLanggananTest extends TestCase
     {
         Log::spy();
 
-        $this->kirimKabar([...$this->kabarLunas(), "isian" => str_repeat("x", 20000)])->assertStatus(413);
+        $this->kirimKabar([...$this->kabarLunas(), 'isian' => str_repeat('x', 20000)])->assertStatus(413);
 
         $this->assertSame(0, Langganan::count());
-        Log::shouldNotHaveReceived("warning");
+        Log::shouldNotHaveReceived('warning');
     }
 
     public function test_kabar_dibatasi_per_menit(): void
     {
         foreach (range(1, 60) as $urut) {
-            $this->kirimKabar($this->kabarLunas(), "kunci-palsu")->assertForbidden();
+            $this->kirimKabar($this->kabarLunas(), 'kunci-palsu')->assertForbidden();
         }
 
-        $this->kirimKabar($this->kabarLunas(), "kunci-palsu")->assertStatus(429);
+        $this->kirimKabar($this->kabarLunas(), 'kunci-palsu')->assertStatus(429);
     }
 
     // Tidak ditawarkan lagi hanya berlaku untuk sekolah baru.

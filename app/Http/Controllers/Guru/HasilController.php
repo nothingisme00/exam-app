@@ -418,7 +418,7 @@ class HasilController extends Controller
             return back()->with('pesan', 'Soal ini dipakai paket lain, jadi kuncinya tidak bisa diperbaiki dari sini.');
         }
 
-        $kunci =$soal->pilihan()->whereIn('id', $isian['pilihan_id'])->pluck('id')->all();
+        $kunci = $soal->pilihan()->whereIn('id', $isian['pilihan_id'])->pluck('id')->all();
 
         // Pilihan dari soal lain dulu membuat semua pilihan soal ini salah,
         // jadi seluruh siswa mendapat nol di soal itu.

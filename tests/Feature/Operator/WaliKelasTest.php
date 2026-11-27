@@ -5,6 +5,7 @@ namespace Tests\Feature\Operator;
 use App\Enums\Peran;
 use App\Models\Kelas;
 use App\Models\Pengguna;
+use App\Models\Sekolah;
 use App\Models\TahunAjaran;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
@@ -98,7 +99,7 @@ class WaliKelasTest extends TestCase
         $dkv = $this->kelas('X DKV', 10);
         $rina = $this->guru('Rina Wulandari', 'rina');
 
-        $lain = \App\Models\Sekolah::create(['nama' => 'SMK Tetangga', 'aktif' => true]);
+        $lain = Sekolah::create(['nama' => 'SMK Tetangga', 'aktif' => true]);
         $tahunLain = TahunAjaran::create(['sekolah_id' => $lain->id, 'nama' => '2026/2027', 'semester' => 1, 'aktif' => true]);
         $kelasLain = Kelas::create(['sekolah_id' => $lain->id, 'tahun_ajaran_id' => $tahunLain->id, 'nama' => 'X RPL', 'tingkat' => 10]);
         $guruLain = Pengguna::create([

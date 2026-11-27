@@ -638,15 +638,15 @@ class ImporSoalTest extends TestCase
     // termasuk berkas xls yang namanya diganti jadi xlsx.
     public function test_berkas_xls_ditolak(): void
     {
-        $lembar = $this->templateLembar("pg", [["1", "Ibu kota Indonesia?", "Jakarta", "Bandung", "", "", "", "A"]]);
+        $lembar = $this->templateLembar('pg', [['1', 'Ibu kota Indonesia?', 'Jakarta', 'Bandung', '', '', '', 'A']]);
 
-        foreach (["soal.xls", "soal.xlsx"] as $nama) {
-            $jalur = tempnam(sys_get_temp_dir(), "uji");
+        foreach (['soal.xls', 'soal.xlsx'] as $nama) {
+            $jalur = tempnam(sys_get_temp_dir(), 'uji');
             (new XlsLama($lembar))->save($jalur);
 
             $this->actingAs($this->guru)
-                ->post("/guru/paket/".$this->paket->id."/unggah", ["berkas" => [new UploadedFile($jalur, $nama, null, null, true)]])
-                ->assertSessionHasErrors(["berkas.0" => "Ada berkas yang bukan Excel. Pakai berkas berakhiran xlsx."]);
+                ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => [new UploadedFile($jalur, $nama, null, null, true)]])
+                ->assertSessionHasErrors(['berkas.0' => 'Ada berkas yang bukan Excel. Pakai berkas berakhiran xlsx.']);
         }
     }
 

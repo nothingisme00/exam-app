@@ -111,7 +111,7 @@ class DuaLangkahController extends Controller
             return redirect('/superadmin');
         }
 
-        $kode =$request->validate(['kode' => ['required', 'digits:6']], [], ['kode' => 'kode'])['kode'];
+        $kode = $request->validate(['kode' => ['required', 'digits:6']], [], ['kode' => 'kode'])['kode'];
         $rahasia = $request->session()->get('calon_dua_langkah');
         $langkah = $rahasia ? KodeDuaLangkah::langkahCocok($rahasia, $kode) : null;
 

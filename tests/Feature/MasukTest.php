@@ -279,20 +279,20 @@ class MasukTest extends TestCase
     // nilai dan kata sandi baru yang sempat tampil.
     public function test_keluar_menghapus_riwayat_halaman_di_browser(): void
     {
-        $guru = $this->buatAkun(Peran::Guru, "budi");
+        $guru = $this->buatAkun(Peran::Guru, 'budi');
 
-        $this->actingAs($guru)->post("/keluar");
+        $this->actingAs($guru)->post('/keluar');
 
-        $this->assertTrue($this->get("/masuk")->viewData("page")["clearHistory"] ?? false);
+        $this->assertTrue($this->get('/masuk')->viewData('page')['clearHistory'] ?? false);
     }
 
     // Enkripsi riwayat butuh HTTPS. Di HTTP biasa browser tidak punya alat
     // enkripsinya, dan Inertia berhenti pindah halaman.
     public function test_riwayat_halaman_dienkripsi_hanya_lewat_https(): void
     {
-        $guru = $this->buatAkun(Peran::Guru, "budi");
+        $guru = $this->buatAkun(Peran::Guru, 'budi');
 
-        $this->assertTrue($this->actingAs($guru)->get("https://localhost/guru/akun")->viewData("page")["encryptHistory"] ?? false);
-        $this->assertArrayNotHasKey("encryptHistory", $this->actingAs($guru)->get("http://localhost/guru/akun")->viewData("page"));
+        $this->assertTrue($this->actingAs($guru)->get('https://localhost/guru/akun')->viewData('page')['encryptHistory'] ?? false);
+        $this->assertArrayNotHasKey('encryptHistory', $this->actingAs($guru)->get('http://localhost/guru/akun')->viewData('page'));
     }
 }
