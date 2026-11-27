@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Pengawas;
 
 use App\Enums\Peran;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Pengawas\LepasRuangRequest;
+use App\Http\Requests\Pengawas\PilihRuangRequest;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\PesertaUjian;
@@ -103,30 +105,12 @@ class JagaController extends Controller
         ])->all(), $jenjang);
     }
 
-    public function pilih(Request $request, string $kunci): RedirectResponse
+    public function pilih(PilihRuangRequest $request): RedirectResponse
     {
-        $alamat = LinkPengawas::bersama($kunci);
-        $sekolah = $this->sekolah($kunci);
-
-        // Link yang mati ditampilkan oleh halamannya sendiri.
-        if ($sekolah === null) {
-            return redirect($alamat);
-        }
-
-        // Operator yang mencoba linknya sendiri tidak boleh mengambil ruang.
-        if ($this->operatorSekolah($request, $sekolah)) {
-            return redirect('/pengawas');
-        }
-
-        $saya = $this->akunPerangkat($request, $sekolah);
-
-        $isian = $request->validate([
-            'nama' => [$saya === null ? 'required' : 'nullable', 'string', 'max:100'],
-            'sesi_id' => ['required', 'integer'],
-        ], [
-            'nama.required' => 'Tulis nama Anda dulu.',
-            'sesi_id.required' => 'Pilih ruangnya dulu.',
-        ]);
+        $alamat = $request->alamat;
+        $sekolah = $request->sekolah;
+        $saya = $request->saya;
+        $isian = $request->validated();
 
         $perangkat = $request->cookie(LinkController::KUKI) ?: Str::random(40);
 
@@ -188,17 +172,11 @@ class JagaController extends Controller
     // Salah pilih dibetulkan sendiri selama ruangnya belum dibuka. Sesudah
     // token terbit, melepas ruang berarti meninggalkan siswa yang sedang
     // ujian, jadi itu urusan operator lewat Ganti link.
-    public function lepas(Request $request, string $kunci): RedirectResponse
+    public function lepas(LepasRuangRequest $request): RedirectResponse
     {
-        $alamat = LinkPengawas::bersama($kunci);
-        $sekolah = $this->sekolah($kunci);
-        $saya = $sekolah === null ? null : $this->akunPerangkat($request, $sekolah);
-
-        if ($saya === null) {
-            return redirect($alamat);
-        }
-
-        $isian = $request->validate(['sesi_id' => ['required', 'integer']]);
+        $alamat = $request->alamat;
+        $saya = $request->saya;
+        $isian = $request->validated();
 
         $sesi = SesiUjian::where('pengawas_id', $saya->id)->whereKey($isian['sesi_id'])->first();
 
@@ -222,12 +200,12 @@ class JagaController extends Controller
             ->format('H:i');
     }
 
-    private function sekolah(string $kunci): ?Sekolah
+    public static function sekolah(string $kunci): ?Sekolah
     {
         return Sekolah::where('kunci_pengawas', $kunci)->where('aktif', true)->first();
     }
 
-    private function operatorSekolah(Request $request, Sekolah $sekolah): bool
+    public static function operatorSekolah(Request $request, Sekolah $sekolah): bool
     {
         $orang = $request->user();
 
@@ -236,7 +214,7 @@ class JagaController extends Controller
 
     // Ruang ujian sekolah itu hari ini yang belum ditutup. Ruang ulangan
     // harian dijaga gurunya sendiri.
-    private function ruang(Sekolah $sekolah): Builder
+    private static function ruang(Sekolah $sekolah): Builder
     {
         return SesiUjian::bukanUlangan()
             ->whereHas('tahunAjaran', fn (Builder $tahun) => $tahun->where('sekolah_id', $sekolah->id))
@@ -255,7 +233,7 @@ class JagaController extends Controller
     // HP yang sudah pernah memilih ruang hari ini dikenali lewat kukinya dan
     // tidak ditanya nama lagi, jadi satu pengawas bisa memegang sesi pagi dan
     // sesi siang dengan nama yang sama.
-    private function akunPerangkat(Request $request, Sekolah $sekolah): ?Pengguna
+    public static function akunPerangkat(Request $request, Sekolah $sekolah): ?Pengguna
     {
         $orang = $request->user();
 
@@ -271,7 +249,7 @@ class JagaController extends Controller
 
         // Dibaca utuh, bukan lewat pengawas:id,nama milik daftar ruang, karena
         // akun ini dipakai untuk masuk.
-        $sesi = $this->ruang($sekolah)
+        $sesi = self::ruang($sekolah)
             ->where('perangkat_pengawas', LinkController::sidik($kuki))
             ->whereNotNull('pengawas_id')
             ->first();

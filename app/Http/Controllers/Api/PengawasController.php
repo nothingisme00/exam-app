@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\PesertaUjianAktif;
+use App\Http\Requests\Pengawas\BukaKembaliRequest;
+use App\Http\Requests\Pengawas\IzinkanMasukRequest;
 use App\Models\Jawaban;
 use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
@@ -15,7 +17,6 @@ use App\Support\WewenangPengawas;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 
 class PengawasController extends Controller
 {
@@ -54,14 +55,9 @@ class PengawasController extends Controller
     // selesai sesi atau waktu penuh. Pilihan itu hanya berlaku untuk siswa
     // yang belum mulai. Waktu siswa yang sudah mengerjakan tidak pernah
     // diubah dari sini.
-    public function izinkanMasukUlang(Request $request, PesertaUjian $peserta): JsonResponse
+    public function izinkanMasukUlang(IzinkanMasukRequest $request, PesertaUjian $peserta): JsonResponse
     {
-        abort_unless(WewenangPengawas::bolehMemantau($request->user(), $peserta->sesi), 403);
-
-        $isian = $request->validate([
-            'sampai_jam_sesi' => ['sometimes', 'boolean'],
-            'dari_rumah' => ['sometimes', 'boolean'],
-        ]);
+        $isian = $request->validated();
 
         if ($isian['dari_rumah'] ?? false) {
             return $this->izinkanDariRumah($request, $peserta);
@@ -161,16 +157,9 @@ class PengawasController extends Controller
         return response()->json(['status' => $peserta->status]);
     }
 
-    public function bukaKembali(Request $request, PesertaUjian $peserta): JsonResponse
+    public function bukaKembali(BukaKembaliRequest $request, PesertaUjian $peserta): JsonResponse
     {
-        abort_unless(WewenangPengawas::bolehBukaKembali($request->user(), $peserta), 403);
-
-        $isian = $request->validate([
-            'alasan' => ['required', Rule::in(WewenangPengawas::ALASAN)],
-            'catatan' => ['required_if:alasan,lainnya', 'nullable', 'string', 'max:500'],
-        ], [
-            'catatan.required_if' => 'Alasan lainnya wajib disertai catatan.',
-        ]);
+        $isian = $request->validated();
 
         // Operator boleh membuang jawaban lebih awal. Sesudahnya siswa yang
         // dibuka kembali mengulang tanpa jawaban di server, dan nilainya

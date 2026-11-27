@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\Peran;
 use App\Http\Controllers\LoginController;
+use App\Http\Requests\MasukRequest;
 use Fiber;
 use Illuminate\Auth\Events\Attempting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -194,10 +195,15 @@ class MasukTest extends TestCase
 
         $kirim = function (): string {
             try {
-                app(LoginController::class)->store(Request::create('/masuk', 'POST', [
+                // Dirakit seperti yang dilakukan Laravel sebelum memanggil
+                // controller, karena store menerima MasukRequest.
+                $permintaan = MasukRequest::createFrom(Request::create('/masuk', 'POST', [
                     'identitas' => 'hkrt48297',
                     'kata_sandi' => 'salahsekali1',
                 ], server: ['REMOTE_ADDR' => '203.0.113.7']));
+                $permintaan->setContainer(app())->setRedirector(app('redirect'))->validateResolved();
+
+                app(LoginController::class)->store($permintaan);
 
                 return 'masuk';
             } catch (ValidationException $salah) {

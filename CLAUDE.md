@@ -8979,3 +8979,58 @@ ujian, Beranda, Siswa) sama dengan pratinjau 1b, 2b, 3b, operator di 360
 dengan laci menu terbuka tanpa geser ke samping, guru di HP sama dengan
 pratinjau HP, pratinjau HP siswa di tulis soal tetap bersudut 8 piksel, dan
 beranda siswa tanpa kelas `staf` dengan kartu tetap 8 piksel.
+
+## Perubahan 27 November 2026: Form Request dan atribut model
+
+Pemilik produk minta seluruh kode mengikuti aturan Laravel terbaru. Laravel
+naik ke 13.44 dan pustaka lain ke versi terakhir dalam batas `composer.json`
+dan `package.json`, gaya kode dirapikan Pint preset bawaan, 22 model memakai
+atribut Laravel 13, dan **semua pemeriksaan isian controller pindah ke Form
+Request**. Pemilik produk sudah diberi tahu bahwa Form Request menambah banyak
+berkas dan bertentangan dengan aturan gaya "hindari lapisan tanpa masalah
+nyata", dan tetap memilihnya. Pustaka komponen tampilan baru tidak dipilih.
+Perilaku aplikasi tidak berubah. Tidak ada migrasi.
+
+**Atribut model.** `#[Table('nama')]`, `#[Fillable([...])]`, dan
+`#[Hidden([...])]`, dengan `timestamps: false` di `#[Table]` untuk
+`PilihanSoal`. Konstanta `CREATED_AT` dan `UPDATED_AT`, `BukuNilai::$attributes`,
+dan method `casts()` tetap, karena Laravel tidak punya atributnya. Model baru
+ikut gaya ini.
+
+**Form Request** di `app/Http/Requests`, induknya `App\Http\Requests\Isian`.
+Hal yang gampang rusak:
+
+1. **Urutan penjaga wajib sama dengan dulu.** Laravel menjalankan
+   `authorize()` sebelum `rules()`, jadi penjaga sekolah dan wewenang yang dulu
+   di baris pertama controller pindah ke `authorize()` dalam urutan yang sama.
+   Orang dari sekolah lain tetap ditolak 403 atau 404 sebelum isiannya dibaca,
+   dan `IsolasiSekolahTest` menjaganya. Penjaga yang `abort(404)` dipanggil apa
+   adanya, jangan diganti `return false` yang jadi 403.
+2. **Penjaga yang membalas pesan kuning dilempar lewat `$this->hentikan()`,**
+   yang membungkus `HttpResponseException`. Misalnya paket yang sudah dikunci
+   atau tahun ajaran yang belum ada.
+3. **Penjaga dipakai bersama, tidak disalin.** `Controller::pastikanMilikSekolah`
+   dan penjaga privat controller yang dibutuhkan Form Request jadi
+   `public static`, misalnya `SesiUjianController::pastikanBoleh`,
+   `BukuNilaiController::pastikanPemegang`, `HasilController::tolakKalauTersegel`,
+   `RaporController::pastikanWali`, dan `JagaController::akunPerangkat`. Trait
+   `Guru\MemilikiPaket` dipasang langsung di Form Request guru, karena `Isian`
+   punya `pastikanMilikSekolah` sendiri.
+4. **Data yang dibaca penjaga disimpan di properti Form Request,** misalnya
+   `$request->tahun`, `$request->latihan`, atau `$request->bobot`, supaya
+   controller tidak membaca ulang.
+5. **Pemeriksaan yang butuh isian yang sudah lolos tetap di controller,**
+   misalnya ruang bentrok di `SesiUjianController::periksaRuang`, jumlah bobot
+   100 buku nilai, dan kelas satu jenjang `periksaKelas`. Penjaga balapan yang
+   dibaca ulang di dalam transaksi, misalnya `bukaKembali`, juga tetap.
+6. **Satu Form Request bisa dipakai dua alamat,** misalnya `KelasRequest` untuk
+   tambah dan ubah. Model pengecualian unik dibaca lewat `$this->route(...)`,
+   dan penjaga milik sekolah hanya jalan kalau modelnya ada.
+7. **`SoalDalamPaket::periksa`, `ValidasiSoalImpor`, dan mesin ujian siswa tidak
+   ikut pindah.** Yang pertama dua dipanggil dari dalam alur simpan soal, dan
+   alamat ujian siswa tetap satu middleware `peserta` sesuai aturan 3.
+8. Controller baru tidak memanggil `$request->validate()` lagi. Tulis Form
+   Request turunan `Isian`.
+
+Tesnya tetap tes fitur yang sudah ada, ditambah `IsolasiSekolahTest` dan
+`PesanSalahTest` yang dijalankan tiap kelompok dipindah.

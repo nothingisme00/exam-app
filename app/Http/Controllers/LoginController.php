@@ -3,9 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Peran;
+use App\Http\Requests\MasukRequest;
 use App\Models\Pengguna;
 use App\Models\Sekolah;
-use App\Support\BatasAkun;
 use App\Support\TampilanSekolah;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -75,16 +75,9 @@ class LoginController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(MasukRequest $request): RedirectResponse
     {
-        $isian = $request->validate([
-            'identitas' => ['required', ...BatasAkun::username()],
-            'kata_sandi' => ['required', ...BatasAkun::kataSandi()],
-            'sekolah_id' => ['nullable', 'integer'],
-        ], BatasAkun::pesan('identitas', 'kata_sandi'), [
-            'identitas' => 'username',
-            'kata_sandi' => 'kata sandi',
-        ]);
+        $isian = $request->validated();
 
         $perangkat = $this->perangkat($request);
         $sidik = sha1(mb_strtolower($isian['identitas']));

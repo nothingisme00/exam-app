@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Enums\Peran;
 use App\Http\Middleware\WajibDuaLangkah;
+use App\Http\Requests\KodeMasukRequest;
+use App\Http\Requests\NyalakanKodeRequest;
 use App\Models\Pengguna;
 use App\Support\JejakSuperadminPencatat;
 use App\Support\KodeDuaLangkah;
@@ -47,9 +49,9 @@ class DuaLangkahController extends Controller
 
     // Satu isian untuk dua macam kode: 6 angka berarti kode dari HP, selain
     // itu dibaca sebagai kode cadangan.
-    public function masuk(Request $request): RedirectResponse
+    public function masuk(KodeMasukRequest $request): RedirectResponse
     {
-        $kode = $request->validate(['kode' => ['required', 'string', 'max:20']], [], ['kode' => 'kode'])['kode'];
+        $kode = $request->validated()['kode'];
         $pengguna = $this->menunggu($request);
 
         if ($pengguna === null) {
@@ -103,15 +105,9 @@ class DuaLangkahController extends Controller
         ]);
     }
 
-    public function nyalakan(Request $request): RedirectResponse
+    public function nyalakan(NyalakanKodeRequest $request): RedirectResponse
     {
-        // Sesi lama yang masih memegang rahasia calon tidak boleh menimpa kode
-        // yang sudah dinyalakan pemiliknya di perangkat lain.
-        if ($request->user()->dua_langkah_rahasia !== null) {
-            return redirect('/superadmin');
-        }
-
-        $kode = $request->validate(['kode' => ['required', 'digits:6']], [], ['kode' => 'kode'])['kode'];
+        $kode = $request->validated()['kode'];
         $rahasia = $request->session()->get('calon_dua_langkah');
         $langkah = $rahasia ? KodeDuaLangkah::langkahCocok($rahasia, $kode) : null;
 

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Pengawas;
 
 use App\Enums\Peran;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Pengawas\NotifikasiRequest;
 use App\Models\Pengguna;
 use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
@@ -15,7 +16,6 @@ use App\Support\NotifikasiPengawas;
 use App\Support\TampilanSekolah;
 use App\Support\TutupSesi;
 use App\Support\WewenangPengawas;
-use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\RedirectResponse;
@@ -241,23 +241,9 @@ class SesiController extends Controller
     // HP pengawas minta dikabari saat siswa ruang ini keluar halaman, lihat
     // App\Support\NotifikasiPengawas. Wewenang diperiksa lebih dulu dari
     // isian, supaya ruang sekolah lain selalu dibalas 403.
-    public function notifikasi(Request $request, SesiUjian $sesi): HttpResponse
+    public function notifikasi(NotifikasiRequest $request, SesiUjian $sesi): HttpResponse
     {
-        abort_unless(WewenangPengawas::bolehMemantau($request->user(), $sesi), 403);
-
-        $isian = $request->validate([
-            'endpoint' => ['required', 'string', 'max:1000', function (string $kolom, mixed $nilai, Closure $gagal) {
-                if (! is_string($nilai) || ! NotifikasiPengawas::alamatSah($nilai)) {
-                    $gagal('Alamat notifikasi tidak dikenal.');
-                }
-            }],
-            'keys.p256dh' => ['required', 'string', 'max:200'],
-            'keys.auth' => ['required', 'string', 'max:100', function (string $kolom, mixed $nilai, Closure $gagal) use ($request) {
-                if (! NotifikasiPengawas::kunciSah((string) $request->input('keys.p256dh'), (string) $nilai)) {
-                    $gagal('Kunci notifikasi tidak sah.');
-                }
-            }],
-        ]);
+        $isian = $request->validated();
 
         NotifikasiPengawas::simpan($request->user(), $sesi, $isian['endpoint'], $isian['keys']['p256dh'], $isian['keys']['auth']);
 

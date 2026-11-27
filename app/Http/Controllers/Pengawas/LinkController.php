@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Pengawas;
 
 use App\Enums\Peran;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Pengawas\KlaimLinkRequest;
 use App\Models\Pengguna;
 use App\Models\SesiUjian;
 use App\Support\LinkPengawas;
@@ -58,12 +59,9 @@ class LinkController extends Controller
         return $this->halaman('isi_nama', $sesi, $kunci);
     }
 
-    public function klaim(Request $request, string $kunci): RedirectResponse
+    public function klaim(KlaimLinkRequest $request, string $kunci): RedirectResponse
     {
-        $isian = $request->validate(
-            ['nama' => ['required', 'string', 'max:100']],
-            ['nama.required' => 'Tulis nama Anda dulu.'],
-        );
+        $isian = $request->validated();
 
         $perangkat = $request->cookie(self::KUKI) ?: Str::random(40);
 
