@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Superadmin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Superadmin\CatatLanggananRequest;
 use App\Models\Langganan;
 use App\Models\PaketLangganan;
 use App\Models\Sekolah;
@@ -65,22 +66,9 @@ class LanggananController extends Controller
             ->all();
     }
 
-    public function store(Request $request, Sekolah $sekolah): RedirectResponse
+    public function store(CatatLanggananRequest $request, Sekolah $sekolah): RedirectResponse
     {
-        $isian = $request->validate([
-            'paket_id' => ['nullable', 'integer', 'exists:paket_langganan,id'],
-            'nama_paket' => ['nullable', 'string', 'max:60'],
-            'lama_bulan' => ['nullable', 'integer', 'min:1', 'max:60'],
-            'harga' => ['nullable', 'integer', 'min:0'],
-            'dibayar_pada' => ['nullable', 'date'],
-            'cara_bayar' => ['nullable', 'string', 'max:40'],
-            'catatan' => ['nullable', 'string'],
-        ], [], [
-            'paket_id' => 'paket',
-            'lama_bulan' => 'lama berlangganan',
-            'dibayar_pada' => 'tanggal pembayaran',
-            'cara_bayar' => 'cara pembayaran',
-        ]);
+        $isian = $request->validated();
 
         $paket = $isian['paket_id'] ? PaketLangganan::find($isian['paket_id']) : null;
 

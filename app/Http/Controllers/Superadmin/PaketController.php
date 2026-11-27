@@ -3,11 +3,11 @@
 namespace App\Http\Controllers\Superadmin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Superadmin\PaketLanggananRequest;
 use App\Models\PaketLangganan;
 use App\Support\JejakSuperadminPencatat;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -39,18 +39,18 @@ class PaketController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(PaketLanggananRequest $request): RedirectResponse
     {
-        $paket = PaketLangganan::create($this->periksa($request));
+        $paket = PaketLangganan::create($request->validated());
 
         JejakSuperadminPencatat::catat($request, 'paket_dibuat', "Paket {$paket->nama} dibuat.");
 
         return back()->with('berhasil', 'Paket sudah dibuat.');
     }
 
-    public function update(Request $request, PaketLangganan $paket): RedirectResponse
+    public function update(PaketLanggananRequest $request, PaketLangganan $paket): RedirectResponse
     {
-        $paket->update($this->periksa($request, $paket));
+        $paket->update($request->validated());
 
         JejakSuperadminPencatat::catat($request, 'paket_diubah', "Paket {$paket->nama} diubah.");
 
@@ -75,26 +75,5 @@ class PaketController extends Controller
         JejakSuperadminPencatat::catat($request, 'paket_dihapus', "Paket {$nama} dihapus.");
 
         return back()->with('berhasil', 'Paket sudah dihapus.');
-    }
-
-    private function periksa(Request $request, ?PaketLangganan $paket = null): array
-    {
-        return $request->validate([
-            'nama' => [
-                'required', 'string', 'max:60',
-                Rule::unique('paket_langganan', 'nama')->ignore($paket?->id),
-            ],
-            'harga' => ['required', 'integer', 'min:0'],
-            'lama_bulan' => ['required', 'integer', 'min:1', 'max:60'],
-            'batas_siswa' => ['nullable', 'integer', 'min:1'],
-            'batas_guru' => ['nullable', 'integer', 'min:1'],
-            'keterangan' => ['nullable', 'string'],
-            'aktif' => ['nullable', 'boolean'],
-        ], [], [
-            'nama' => 'nama paket',
-            'lama_bulan' => 'lama berlangganan',
-            'batas_siswa' => 'batas siswa',
-            'batas_guru' => 'batas guru',
-        ]);
     }
 }

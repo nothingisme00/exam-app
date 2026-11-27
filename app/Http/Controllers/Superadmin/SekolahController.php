@@ -4,11 +4,14 @@ namespace App\Http\Controllers\Superadmin;
 
 use App\Enums\Peran;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Superadmin\OperatorBaruRequest;
+use App\Http\Requests\Superadmin\PaketSekolahRequest;
+use App\Http\Requests\Superadmin\SekolahBaruRequest;
+use App\Http\Requests\Superadmin\UbahSekolahRequest;
 use App\Models\Langganan;
 use App\Models\PaketLangganan;
 use App\Models\Pengguna;
 use App\Models\Sekolah;
-use App\Support\BatasAkun;
 use App\Support\DaftarSekolah;
 use App\Support\HapusSekolah;
 use App\Support\JejakSuperadminPencatat;
@@ -20,7 +23,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -38,31 +40,9 @@ class SekolahController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(SekolahBaruRequest $request): RedirectResponse
     {
-        $isian = $request->validate([
-            'nama' => ['required', 'string', 'max:150'],
-            'npsn' => ['nullable', 'string', 'max:20'],
-            'alamat' => ['nullable', 'string'],
-            // Wajib sejak 13 Oktober 2026, keputusan pemilik produk. Kosong
-            // dulu berarti tanpa batas, jadi sekolah baru tidak pernah perlu membayar.
-            'berlangganan_sampai' => ['required', 'date', 'after_or_equal:today'],
-            'paket_id' => ['nullable', 'integer', 'exists:paket_langganan,id'],
-            'operator_nama' => ['required', 'string', 'max:150'],
-            'operator_identitas' => ['required', ...BatasAkun::username()],
-            'operator_kata_sandi' => ['required', ...BatasAkun::kataSandi()],
-        ], [
-            ...BatasAkun::pesan('operator_identitas', 'operator_kata_sandi'),
-            // Pesan bawaannya menulis "sebelum today".
-            'berlangganan_sampai.after_or_equal' => 'Berlaku sampai tidak boleh sebelum hari ini.',
-        ], [
-            'nama' => 'nama sekolah',
-            'operator_nama' => 'nama operator',
-            'operator_identitas' => 'nama pengguna operator',
-            'operator_kata_sandi' => 'kata sandi operator',
-            'berlangganan_sampai' => 'berlaku sampai',
-            'paket_id' => 'paket',
-        ]);
+        $isian = $request->validated();
 
         $sekolah = DB::transaction(function () use ($isian, $request) {
             $sekolah = Sekolah::create([
@@ -158,11 +138,9 @@ class SekolahController extends Controller
 
     // Paket yang dibayar sekolah lewat tombol Bayar operator. Tidak mencatat
     // periode apapun.
-    public function paket(Request $request, Sekolah $sekolah): RedirectResponse
+    public function paket(PaketSekolahRequest $request, Sekolah $sekolah): RedirectResponse
     {
-        $isian = $request->validate([
-            'paket_id' => ['nullable', 'integer', 'exists:paket_langganan,id'],
-        ], [], ['paket_id' => 'paket']);
+        $isian = $request->validated();
 
         $sekolah->update(['paket_id' => $isian['paket_id'] ?? null]);
 
@@ -179,7 +157,7 @@ class SekolahController extends Controller
     // Alamat aplikasi seperti /masuk dan /siswa selalu menang atas alamat
     // sekolah, jadi kode yang sama tidak akan pernah bisa dibuka. Dihitung
     // dari rute yang terdaftar, supaya alamat baru ikut terjaga sendiri.
-    private static function awalAlamatAplikasi(): array
+    public static function awalAlamatAplikasi(): array
     {
         return collect(Route::getRoutes()->getRoutes())
             ->map(fn ($rute) => explode('/', $rute->uri())[0])
@@ -189,36 +167,9 @@ class SekolahController extends Controller
             ->all();
     }
 
-    public function update(Request $request, Sekolah $sekolah): RedirectResponse
+    public function update(UbahSekolahRequest $request, Sekolah $sekolah): RedirectResponse
     {
-        // Alamat masuk sekolah, misalnya gim untuk namadomain.id/gim. Selalu
-        // disimpan huruf kecil supaya pencarian di routes/web.php cocok.
-        $request->merge(['kode' => $request->filled('kode') ? strtolower($request->input('kode')) : null]);
-
-        $isian = $request->validate([
-            'nama' => ['required', 'string', 'max:150'],
-            'npsn' => ['nullable', 'string', 'max:20'],
-            'alamat' => ['nullable', 'string'],
-            'aktif' => ['required', 'boolean'],
-            // Tanggal berlaku sengaja tidak di sini, hanya lewat riwayat di
-            // PerpanjangLangganan. Formulir ini bisa terbuka lama, dan dulu
-            // menyimpannya menimpa perpanjangan Tripay yang masuk sesudahnya.
-            'catatan_langganan' => ['nullable', 'string'],
-            // Pola yang sama dengan batasan rute di routes/web.php. Kode di
-            // luar pola itu tersimpan tetapi tidak pernah bisa dibuka.
-            'kode' => [
-                'nullable', 'regex:/^[a-z0-9-]{2,30}$/',
-                // Awalan alamat sekolah latihan, SimulasiSekolah::kode.
-                'not_regex:/^latihan-/',
-                Rule::notIn(self::awalAlamatAplikasi()),
-                Rule::unique('sekolah', 'kode')->ignore($sekolah),
-            ],
-        ], [
-            'kode.regex' => 'Kode berisi 2 sampai 30 huruf, angka, atau tanda hubung, tanpa spasi.',
-            'kode.not_in' => 'Kode ini sudah dipakai alamat aplikasi. Pilih kode lain.',
-            'kode.not_regex' => 'Awalan latihan- dipakai simulasi. Pilih kode lain.',
-            'kode.unique' => 'Kode ini sudah dipakai sekolah lain. Pilih kode lain.',
-        ], ['nama' => 'nama sekolah']);
+        $isian = $request->validated();
 
         // Sekolah arsip hanya dinyalakan lewat Pulihkan. Dulu sakelar di
         // formulir ini diam diam menyalakannya lagi, sedangkan layar tetap
@@ -234,20 +185,9 @@ class SekolahController extends Controller
         return back()->with('berhasil', 'Perubahan sudah disimpan.');
     }
 
-    public function operatorBaru(Request $request, Sekolah $sekolah): RedirectResponse
+    public function operatorBaru(OperatorBaruRequest $request, Sekolah $sekolah): RedirectResponse
     {
-        $isian = $request->validate([
-            'nama' => ['required', 'string', 'max:150'],
-            'identitas' => [
-                'required', ...BatasAkun::username(),
-                Rule::unique('pengguna', 'identitas')->where('sekolah_id', $sekolah->id),
-            ],
-            'kata_sandi' => ['required', ...BatasAkun::kataSandi()],
-        ], BatasAkun::pesan('identitas', 'kata_sandi'), [
-            'nama' => 'nama operator',
-            'identitas' => 'nama pengguna',
-            'kata_sandi' => 'kata sandi',
-        ]);
+        $isian = $request->validated();
 
         Pengguna::create([
             'sekolah_id' => $sekolah->id,
