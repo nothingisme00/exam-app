@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { bagiKelas, jamBerikutnya, jumlahTanpaPengawas, susunJadwal, susunJadwalHari, susunRuang } from '../../resources/js/jadwal.js'
+import {
+    bagianKelas,
+    bagiKelas,
+    batasBagian,
+    jamBerikutnya,
+    jumlahTanpaPengawas,
+    pakaiSusunanLama,
+    susunJadwal,
+    susunJadwalHari,
+    susunRuang,
+} from '../../resources/js/jadwal.js'
 
 // Siswa satu paket dibagi ke beberapa sesi di ruang yang sama, keputusan
 // pemilik produk 16 November 2026.
@@ -192,6 +202,112 @@ describe('susun ruang dari kelas', () => {
             { id: 1, nama: 'XI DKV', bawaan: 'XI DKV', kelas: [3], jumlah: 4 },
             { id: 2, nama: 'XI FARMASI A', bawaan: 'XI FARMASI A', kelas: [2], jumlah: 18 },
         ])
+    })
+})
+
+// Satu kelas dibagi ke dua ruang menurut absen, keputusan pemilik produk 27
+// November 2026: absen 1 sampai batas di ruang pertama, sisanya ruang kedua.
+describe('bagi satu kelas ke dua ruang', () => {
+    const siswa = (...urut) => urut.map((angka) => ({ id: 100 + angka, urut: angka }))
+    const laykes = { id: 12, nama: 'X LAYKES A', jumlah: 4, siswa: siswa(1, 2, 3, 4) }
+
+    it('kelas yang tidak dibagi tetap satu bagian berkunci nomor kelasnya', () => {
+        expect(bagianKelas([laykes], {})).toEqual([
+            { id: '12', kelasId: 12, nama: 'X LAYKES A', label: 'X LAYKES A', absen: null, siswa: laykes.siswa },
+        ])
+    })
+
+    it('absen 1 sampai batas di ruang pertama, sisanya di ruang kedua', () => {
+        const [pertama, kedua] = bagianKelas([laykes], { 12: 2 })
+
+        expect(pertama).toMatchObject({ id: '12', kelasId: 12, nama: 'X LAYKES A', label: 'X LAYKES A (1)', absen: '1-2' })
+        expect(kedua).toMatchObject({ id: '12:2', kelasId: 12, nama: 'X LAYKES A (2)', label: 'X LAYKES A (2)', absen: '3-4' })
+        expect(pertama.siswa.map((satu) => satu.urut)).toEqual([1, 2])
+        expect(kedua.siswa.map((satu) => satu.urut)).toEqual([3, 4])
+    })
+
+    // Siswa Kristen absen 30 tetap di ruang kedua bersama teman sekelasnya
+    // yang ujian Agama Islam di jam yang sama.
+    it('siswa paket agama dipilah menurut absen seisi kelas, bukan separuh siswanya', () => {
+        const kristen = { id: 12, nama: 'X LAYKES A', jumlah: 36, siswa: siswa(5, 30) }
+        const [pertama, kedua] = bagianKelas([kristen], { 12: 18 })
+
+        expect(pertama.siswa.map((satu) => satu.urut)).toEqual([5])
+        expect(kedua.siswa.map((satu) => satu.urut)).toEqual([30])
+        expect([pertama.absen, kedua.absen]).toEqual(['1-18', '19-36'])
+    })
+
+    it('batas kosong berarti separuh, dan batas di luar jangkauan dirapikan', () => {
+        const ganjil = { ...laykes, jumlah: 5, siswa: siswa(1, 2, 3, 4, 5) }
+
+        expect(batasBagian(ganjil, '')).toBe(3)
+        expect(batasBagian(ganjil, 99)).toBe(4)
+        expect(batasBagian(ganjil, -2)).toBe(1)
+        expect(batasBagian(ganjil, undefined)).toBeNull()
+        expect(bagianKelas([ganjil], { 12: 4 }).map((satu) => satu.absen)).toEqual(['1-4', '5'])
+    })
+
+    it('kelas satu siswa tidak bisa dibagi', () => {
+        const sendiri = { id: 7, nama: 'X SPA', jumlah: 1, siswa: siswa(1) }
+
+        expect(batasBagian(sendiri, 1)).toBeNull()
+        expect(bagianKelas([sendiri], { 7: 1 }).map((satu) => satu.id)).toEqual(['7'])
+    })
+
+    it('satu kelas di dua ruang jadi dua jadwal pada jam yang sama', () => {
+        const hasil = susunJadwal({
+            kelas: bagianKelas([laykes], { 12: 2 }),
+            siswaId: [101, 102, 103, 104],
+            ruang: { 12: 'X Lay. Kes A', '12:2': 'X Lay. Kes B' },
+            sesiKelas: {},
+            jam: ['2026-12-01T07:30'],
+        })
+
+        expect(hasil.map((satu) => [satu.ruangan, satu.jadwal_mulai, satu.siswa_id])).toEqual([
+            ['X Lay. Kes A', '2026-12-01T07:30', [101, 102]],
+            ['X Lay. Kes B', '2026-12-01T07:30', [103, 104]],
+        ])
+    })
+
+    it('bagian kedua mendapat ruangnya sendiri bernama kelasnya dengan (2)', () => {
+        const bagian = bagianKelas([laykes], { 12: 2 }).map((satu) => ({ id: satu.id, nama: satu.nama, jumlah: satu.siswa.length }))
+
+        expect(susunRuang({ kelas: bagian, rumah: {}, nama: {} }).map((satu) => [satu.id, satu.nama])).toEqual([
+            ['12', 'X LAYKES A'],
+            ['12:2', 'X LAYKES A (2)'],
+        ])
+    })
+})
+
+// Susunan ruang mapel sebelumnya dipakai lagi selama halaman Jadwalkan ujian
+// terbuka, keputusan pemilik produk 21 dan 27 November 2026.
+describe('pakai susunan ruang mapel sebelumnya', () => {
+    const bagian = (...id) => id.map((satu) => ({ id: satu }))
+
+    it('bagian kembali ke ruang yang diingat beserta namanya', () => {
+        const ingat = { rumah: { 1: '1', 2: '1', 3: '3' }, nama: { 1: 'Lab Komputer', 3: 'XI TLM' } }
+
+        expect(pakaiSusunanLama(bagian('1', '2', '3'), ingat)).toEqual({
+            rumah: { 1: '1', 2: '1', 3: '3' },
+            nama: { 1: 'Lab Komputer', 3: 'XI TLM' },
+        })
+    })
+
+    // X SPA menumpang ruang X DKV yang dinamai XI Lay. Kes B. Paket Agama
+    // Kristen tidak berisi siswa X DKV, tetapi siswa X SPA tetap duduk di
+    // XI Lay. Kes B dan menumpang jadwal teman sekelasnya yang ujian Agama
+    // Islam di jam yang sama.
+    it('pemilik ruang yang tidak ikut paket digantikan teman seruangnya dan nama ruangnya ikut', () => {
+        const ingat = { rumah: { 8: '8', 9: '8', 10: '8' }, nama: { 8: 'XI Lay. Kes B' } }
+
+        expect(pakaiSusunanLama(bagian('9', '10'), ingat)).toEqual({
+            rumah: { 9: '9', 10: '9' },
+            nama: { 8: 'XI Lay. Kes B', 9: 'XI Lay. Kes B' },
+        })
+    })
+
+    it('bagian baru mulai di ruangnya sendiri', () => {
+        expect(pakaiSusunanLama(bagian('12', '12:2'), { rumah: { 12: '12' }, nama: {} }).rumah).toEqual({ 12: '12', '12:2': '12:2' })
     })
 })
 

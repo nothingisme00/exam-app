@@ -1,6 +1,7 @@
 // Logika layar Jadwalkan ujian, di sini supaya bisa diuji. Siswa satu paket
-// boleh dibagi ke beberapa sesi (16 November 2026), dan tiap kelas punya
-// ruangnya sendiri (21 November 2026), keduanya keputusan pemilik produk.
+// boleh dibagi ke beberapa sesi (16 November 2026), tiap kelas punya ruangnya
+// sendiri (21 November 2026), dan satu kelas boleh dibagi ke dua ruang (27
+// November 2026), semuanya keputusan pemilik produk.
 
 const JEDA_MENIT = 30
 
@@ -21,9 +22,10 @@ export function jamBerikutnya(mulai, durasiMenit) {
     return `${waktu.getFullYear()}-${dua(waktu.getMonth() + 1)}-${dua(waktu.getDate())}T${dua(waktu.getHours())}:${dua(waktu.getMinutes())}`
 }
 
-// Kelas utuh tidak pernah dipotong. Kelas terbesar lebih dulu masuk sesi yang
-// paling sepi, dan kalau sama sepinya sesi yang lebih awal. Hasilnya nomor
-// sesi (mulai 0) untuk tiap kelas.
+// Kelas, atau bagian kelas yang dibagi dua ruang, tidak pernah dipotong lagi
+// di antara dua sesi. Yang terbesar lebih dulu masuk sesi yang paling sepi,
+// dan kalau sama sepinya sesi yang lebih awal. Hasilnya nomor sesi (mulai 0)
+// untuk tiap kelas atau bagian.
 export function bagiKelas(kelas, jumlahSesi) {
     const isi = Array(jumlahSesi).fill(0)
     const hasil = {}
@@ -38,14 +40,87 @@ export function bagiKelas(kelas, jumlahSesi) {
     return hasil
 }
 
+// Satu kelas boleh dibagi ke dua ruang menurut absen, keputusan pemilik produk
+// 27 November 2026: absen 1 sampai batas di ruang pertama, sisanya ruang
+// kedua. Absennya urut, letak siswa di daftar seisi kelas (nomor absen, lalu
+// abjad nama), yang dihitung server sebelum disaring sasaran mapel. Jadi siswa
+// paket agama tetap duduk di ruang teman sekelasnya. batas berisi absen
+// terakhir di ruang pertama per kelas.
+//
+// Hasilnya bagian, yang dipakai susunRuang, susunJadwal, dan bagiKelas sebagai
+// pengganti kelas. Bagian pertama berkunci nomor kelasnya, jadi kelas yang
+// tidak dibagi tetap seperti dulu, dan bagian kedua berkunci 12:2. nama adalah
+// nama bawaan ruangnya sendiri, label tulisan barisnya.
+export function bagianKelas(kelas, batas) {
+    return kelas.flatMap((satu) => {
+        const utuh = { id: String(satu.id), kelasId: satu.id, nama: satu.nama, label: satu.nama, absen: null, siswa: satu.siswa }
+        const akhir = batasBagian(satu, batas[satu.id])
+
+        if (akhir === null) {
+            return [utuh]
+        }
+
+        return [
+            { ...utuh, label: satu.nama + ' (1)', absen: rentang(1, akhir), siswa: satu.siswa.filter((orang) => orang.urut <= akhir) },
+            {
+                ...utuh,
+                id: satu.id + ':2',
+                nama: satu.nama + ' (2)',
+                label: satu.nama + ' (2)',
+                absen: rentang(akhir + 1, satu.jumlah),
+                siswa: satu.siswa.filter((orang) => orang.urut > akhir),
+            },
+        ]
+    })
+}
+
+// Absen terakhir di ruang pertama, atau null kalau kelasnya tidak dibagi.
+// Isian kosong berarti separuh, dan yang di luar jangkauan dirapikan.
+export function batasBagian(kelas, isi) {
+    if (isi === undefined || isi === null || kelas.jumlah < 2) {
+        return null
+    }
+
+    return Math.min(Math.max(Number(isi) || Math.ceil(kelas.jumlah / 2), 1), kelas.jumlah - 1)
+}
+
+const rentang = (dari, sampai) => (dari === sampai ? String(dari) : dari + '-' + sampai)
+
+// Susunan ruang Jadwalkan terakhir dipakai lagi untuk paket berikutnya selama
+// halamannya terbuka. ingat berisi rumah dan nama yang terakhir dikirim.
+// Bagian yang dulu menumpang ruang bagian yang tidak ikut paket ini tetap
+// bersama teman seruangnya, dan nama ruangnya ikut (27 November 2026). Dulu
+// bagian itu kembali ke ruangnya sendiri, jadi X SPA yang duduk di ruang X DKV
+// pindah ke ruang X SPA dengan token dan pengawas sendiri begitu paket Agama
+// Kristen tidak berisi siswa X DKV.
+export function pakaiSusunanLama(bagian, ingat) {
+    const ada = new Set(bagian.map((satu) => satu.id))
+    const pengganti = {}
+    const rumah = {}
+
+    for (const satu of bagian) {
+        const lama = String(ingat.rumah[satu.id] ?? satu.id)
+
+        rumah[satu.id] = ada.has(lama) ? lama : (pengganti[lama] ??= satu.id)
+    }
+
+    const nama = { ...ingat.nama }
+
+    for (const [lama, baru] of Object.entries(pengganti)) {
+        nama[baru] = ingat.nama[lama] ?? ''
+    }
+
+    return { rumah, nama }
+}
+
 // Batas kolom sesi_ujian.ruangan.
 const PANJANG_RUANG = 50
 
-// Ruang ujian berisi kelas. Tiap kelas duduk di ruang milik satu kelas
-// (rumah), bawaannya ruang kelasnya sendiri, jadi menggabung kelas cukup
-// mencentangnya di ruang kelas lain tanpa mengetik. Kelas tanpa siswa
-// tercentang (jumlah 0) tidak ikut. Ruang diurutkan menurut letak kelas
-// pemiliknya.
+// Ruang ujian berisi kelas, atau bagian kelas yang dibagi dua ruang. Tiap
+// bagian duduk di ruang milik satu bagian (rumah), bawaannya ruangnya sendiri,
+// jadi menggabung kelas cukup memilih ruang kelas lain tanpa mengetik. Bagian
+// tanpa siswa tercentang (jumlah 0) tidak ikut. Ruang diurutkan menurut letak
+// bagian pemiliknya.
 //
 // Nama bawaan ruang satu kelas adalah nama kelas pemiliknya. Ruang yang berisi
 // lebih dari satu kelas bernama gabungan, X FARMASI A + X FARMASI B, dengan
@@ -95,7 +170,7 @@ function namaBawaan(ruang, namaKelas) {
 }
 
 // Satu butir per ruang pada satu jam, yang jadi satu jadwal dengan satu token.
-// Kelas yang ruang dan sesinya sama digabung, karena server menolak dua jadwal
+// Kelas atau bagian yang ruang dan sesinya sama digabung, karena server menolak dua jadwal
 // di ruang dan jam yang sama. Ruang kosong tetap ikut, supaya layar tahu
 // masih ada yang belum ditulis.
 export function susunJadwal({ kelas, siswaId, ruang, sesiKelas, jam }) {

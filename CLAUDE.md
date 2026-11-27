@@ -5515,7 +5515,9 @@ Hal yang gampang rusak:
    `ubahJam`.
 6. **Satu kelas tidak bisa dipecah.** Paket yang hanya punya satu kelas tidak
    bisa dibagi dua sesi dari layar ini, dan layar menulis sesi mana yang
-   belum ada siswanya. Itu akibat pilihan kelas utuh.
+   belum ada siswanya. Itu akibat pilihan kelas utuh. Sejak 27 November 2026
+   kelas bisa dibagi dua ruang lewat Bagi kelas, dan tiap bagiannya boleh di
+   sesi berbeda, lihat bagian satu kelas dibagi dua ruang di akhir berkas.
 7. **Beberapa sesi kembali ke daftar Jadwal ujian,** satu sesi tetap ke
    rinciannya.
 
@@ -7597,12 +7599,16 @@ gampang rusak:
    satu kelas adalah gabungan, lihat bagian daftar hadir lebih rapi di akhir
    berkas. Ruang tetap ada walaupun kelas pemiliknya sendiri
    dipindah keluar, karena ruang kelas itu tetap tempat duduk tamunya.
+   Sejak 27 November 2026 kunci ketiganya bagian kelas, bukan nomor kelas,
+   lihat bagian satu kelas dibagi dua ruang di akhir berkas.
 7. ~~Pemilik ruang tidak bisa dilepas dari ruangnya sendiri.~~ Tidak berlaku
    sejak dropdown per kelas, karena tiap kelas selalu bisa memilih ruangnya
    sendiri lagi.
 8. **Susunan ruang diingat `diingat` di memori komponen** dan dipakai lagi
    di `pilihPaket` untuk mapel berikutnya. Kelas yang pemilik ruangnya tidak
-   ikut paket berikutnya kembali ke ruangnya sendiri. Ini bergantung pada
+   ikut paket berikutnya kembali ke ruangnya sendiri, sampai 27 November 2026:
+   sekarang ia tetap bersama teman seruangnya lewat `pakaiSusunanLama`, lihat
+   bagian satu kelas dibagi dua ruang di akhir berkas. Ini bergantung pada
    komponen yang tidak dipasang ulang sesudah `post` ke halaman yang sama.
    Muat ulang halaman kembali ke satu ruang per kelas, dan itu diterima.
    Jangan memindahkannya ke alamat.
@@ -7656,7 +7662,9 @@ Hal yang gampang rusak:
 2. **Pilihan dropdown Ruang adalah ruang milik tiap kelas paket** (`pilihanRuang`),
    termasuk kelas yang siswanya dilepas, dan nilainya `rumah[kelas.id]`.
    Model `rumah` dan `namaRuang` sama dengan pagi itu, jadi butir 6 dan 8
-   bagian ruang per kelas tetap berlaku.
+   bagian ruang per kelas tetap berlaku. Sejak 27 November 2026 satu baris
+   satu bagian, jadi kelas yang dibagi dua ruang punya dua baris dan dua
+   pilihan ruang.
 3. **Kelas grid tabel ditulis utuh di `kolomBaris`,** dengan dan tanpa kolom
    Sesi, supaya Tailwind menemukannya. Di bawah 768 piksel nama dan jumlah
    siswa di baris pertama, lalu Ruang dan Sesi masing masing selebar baris
@@ -8838,3 +8846,67 @@ uji sementara di SMK Contoh (kemarin satu ruang ditutup, hari ini dua sesi)
 yang sudah dihapus lagi: hari lewat terlipat, sesi selesai terlipat, lipat dan
 buka, cari ruang dan mapel, penyaring, baris membuka rincian ruang, dan tanpa
 geser ke samping di HP.
+
+## Perubahan 27 November 2026: satu kelas dibagi dua ruang
+
+Tabel ujian sekolah pemilik produk memecah kelas besar ke dua ruang dengan dua
+pengawas: Lay. Kes. A (1) di ruang X Lay. Kes A dan Lay. Kes. A (2) di ruang
+X Lay. Kes B. Pengawas memang sudah per ruang, jadi yang kurang hanya layar
+Jadwalkan ujian yang selalu menaruh satu kelas utuh di satu ruang. Pemilik
+produk memilih tiga hal dari pertanyaan berbentuk kejadian: **absen 1 sampai
+separuh di ruang pertama** dengan batas yang bisa diubah (dicentang satu per
+satu tidak dipilih), **susunan ruang tetap hanya teringat selama halaman
+terbuka** (teringat di laptop itu tidak dipilih), dan **satu tombol Bagi
+kelas** di samping Ganti nama ruang (tombol di tiap baris tidak dipilih). Ini
+mengubah keputusan kelas utuh 16 dan 21 November 2026 untuk kelas yang sengaja
+dibagi operator. PRD 7.4 sudah diperbarui. Tidak ada migrasi.
+
+**Server tidak berubah kecuali urutan absen.** `simpanJadwal` sejak awal
+menerima daftar ruang berisi siswa tanpa peduli kelas, jadi siswa satu kelas
+di dua ruang cukup dua butir. `jadwalkan` sekarang mengirim `jumlah` seisi
+kelas dan `urut` tiap siswa.
+
+Cara operator menyalin tabel sekolah: Bagi kelas lalu nyalakan X LAYKES A dan
+X LAYKES B, baris X SPA memilih ruang X DKV, lalu Ganti nama ruang mengetik
+nama ruang fisiknya. Besok langkah itu diulang, dan nama ruang kemarin muncul
+sebagai usulan di isian nama.
+
+Hal yang gampang rusak:
+
+1. **`urut` dihitung sebelum disaring `SasaranMapel::berlaku`,** dari urutan
+   `nomor_absen nulls last` lalu `nama`, sama dengan menu Siswa. Kalau
+   dihitung sesudah disaring, siswa Kristen absen 25 di paket Agama Kristen
+   jatuh ke ruang pertama, padahal teman sekelasnya yang ujian Agama Islam di
+   jam yang sama duduk di ruang kedua. `nomor_absen` sudah tidak dikirim ke
+   layar ini.
+2. **Satu pintu `bagianKelas` dan `batasBagian` di `resources/js/jadwal.js`.**
+   Bagian pertama berkunci nomor kelasnya dalam bentuk teks, `'12'`, jadi
+   kelas yang tidak dibagi tetap seperti dulu, dan bagian kedua `'12:2'`.
+   `rumah`, `namaRuang`, dan `sesiKelas` berkunci bagian, sedangkan centang di
+   langkah Peserta tetap per kelas. `susunRuang`, `susunJadwal`, dan
+   `bagiKelas` tidak diubah.
+3. **Batas adalah absen terakhir di ruang pertama,** disimpan di `batas` per
+   kelas. Isian kosong berarti separuh, yang di luar 1 sampai jumlah kelas
+   dikurangi satu dirapikan saat isiannya ditinggalkan, dan kelas yang kurang
+   dari dua siswa tidak bisa dibagi.
+4. **Bagian kedua mulai di ruang baru bernama X LAYKES A (2)** dengan sesi
+   bagian pertama. Mematikan sakelar mengembalikan bagian lain yang menumpang
+   ruang itu ke ruangnya sendiri, lalu membuang kunci `'12:2'`.
+5. **`pakaiSusunanLama` menggantikan isi `pilihPaket`.** Bagian yang dulu
+   menumpang ruang bagian yang tidak ikut paket berikutnya tetap bersama
+   teman seruangnya, dan nama ruangnya ikut. Dulu ia kembali ke ruangnya
+   sendiri, jadi X SPA yang menumpang X DKV terpisah ke ruang X SPA dengan
+   token dan pengawas sendiri di jam Agama Kristen atau DPK SPA yang tidak
+   berisi siswa X DKV. `diingat` sekarang juga mengingat `batas`.
+6. **Langkah Peserta menulis judul per bagian,** "Absen 1-6 · Lab 1", dan
+   `urut` di depan nama, hanya untuk kelas yang dibagi. Titik sesinya pindah
+   ke judul bagian.
+
+Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 dengan paket 20
+SMK Contoh yang dikunci sementara: XII DKV 1 dibagi di absen 6, kedua ruangnya
+dinamai Lab Uji 1 dan Lab Uji 2, Jadwalkan membuat tiga jadwal dengan siswa
+yang benar, paket yang sama dipilih lagi masih terbagi dengan nama ruangnya,
+isian batas membuang huruf dan merapikan 99 jadi 9, dan mematikan sakelar
+mengembalikan kelasnya utuh. Jadwal ujinya sudah dihapus dan paket 20 kembali
+draf. Pengganti pemilik ruang di butir 5 baru lewat tes. Tesnya di
+`tests/js/jadwal.test.js` dan `SesiUjianTest`.

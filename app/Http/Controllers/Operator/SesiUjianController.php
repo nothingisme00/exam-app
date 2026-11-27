@@ -134,7 +134,9 @@ class SesiUjianController extends Controller
             ? PaketUjian::where('tahun_ajaran_id', $tahun->id)
                 ->where('status', 'terkunci')
                 ->bukanUlangan()
-                ->with(['mapel:id,nama,jurusan,agama', 'kelas.siswa' => fn ($q) => $q->orderByRaw('anggota_kelas.nomor_absen nulls last')])
+                // Urutannya sama dengan menu Siswa, karena dari sinilah absen
+                // untuk membagi kelas ke dua ruang dihitung.
+                ->with(['mapel:id,nama,jurusan,agama', 'kelas.siswa' => fn ($q) => $q->orderByRaw('anggota_kelas.nomor_absen nulls last')->orderBy('nama')])
                 ->withCount('peserta')
                 ->orderBy('nama')
                 ->get()
@@ -147,16 +149,24 @@ class SesiUjianController extends Controller
                     'durasi_menit' => $satu->durasi_menit,
                     // Mapel jurusan dan agama hanya menawarkan siswa yang
                     // cocok, keputusan pemilik produk 13 November 2026.
+                    //
+                    // Jumlah seisi kelas dan urut tiap siswa di daftarnya
+                    // dipakai membagi satu kelas ke dua ruang menurut absen (27
+                    // November 2026). Keduanya dihitung sebelum disaring, supaya
+                    // siswa Kristen absen 25 tetap di ruang kedua bersama teman
+                    // sekelasnya yang ujian Agama Islam di jam yang sama.
                     'kelas' => $satu->kelas->map(fn (Kelas $kelas) => [
                         'id' => $kelas->id,
                         'nama' => $kelas->nama,
-                        'siswa' => $kelas->siswa
-                            ->filter(fn (Pengguna $siswa) => SasaranMapel::berlaku($satu->mapel, $siswa))
-                            ->map(fn (Pengguna $siswa) => [
+                        'jumlah' => $kelas->siswa->count(),
+                        'siswa' => $kelas->siswa->values()
+                            ->map(fn (Pengguna $siswa, int $letak) => SasaranMapel::berlaku($satu->mapel, $siswa) ? [
                                 'id' => $siswa->id,
                                 'nama' => $siswa->nama,
-                                'nomor_absen' => $siswa->pivot->nomor_absen,
-                            ])->values(),
+                                'urut' => $letak + 1,
+                            ] : null)
+                            ->filter()
+                            ->values(),
                     ]),
                     // Tidak dicentang lagi, supaya kelas yang dibagi dua ruang
                     // tidak tergandakan dan siswa tidak mengerjakan dua paket

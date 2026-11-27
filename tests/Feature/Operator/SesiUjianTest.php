@@ -9,6 +9,7 @@ use App\Models\Pengguna;
 use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\MembuatBankSoal;
 use Tests\TestCase;
@@ -345,6 +346,64 @@ class SesiUjianTest extends TestCase
         $this->assertSame(['2026-12-01 07:30', '2026-12-01 07:30'], $sesi->map->jadwal_mulai->map->format('Y-m-d H:i')->all());
         $this->assertEqualsCanonicalizing($dkv, $sesi[0]->peserta()->pluck('siswa_id')->all());
         $this->assertSame($tkj, $sesi[1]->peserta()->pluck('siswa_id')->all());
+    }
+
+    // Satu kelas boleh dibagi ke dua ruang menurut absen, keputusan pemilik
+    // produk 27 November 2026. Layarnya yang membagi, server cukup menerima
+    // siswa satu kelas di dua ruang pada jam yang sama, masing masing jadi
+    // jadwal dengan token dan pengawasnya sendiri.
+    public function test_satu_kelas_dibagi_dua_ruang_jadi_dua_jadwal(): void
+    {
+        $paket = $this->paketTerkunci('UAS Matematika');
+        $paket->kelas()->attach($this->kelas->id);
+        $siswa = collect($this->isiKelas($this->kelas, ['Ahmad Fauzi', 'Budi Pratama', 'Citra Lestari', 'Dewi Sartika']))->pluck('id');
+        $pertama = $siswa->take(2)->all();
+        $kedua = $siswa->skip(2)->values()->all();
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/jadwalkan', [
+            'paket_id' => $paket->id,
+            'sesi' => [
+                ['ruangan' => 'X Lay. Kes A', 'jadwal_mulai' => '2026-12-01 07:30', 'siswa_id' => $pertama],
+                ['ruangan' => 'X Lay. Kes B', 'jadwal_mulai' => '2026-12-01 07:30', 'siswa_id' => $kedua],
+            ],
+        ])->assertSessionHasNoErrors()
+            ->assertSessionHas('berhasil', '4 siswa sudah dijadwalkan di 2 ruang.');
+
+        $sesi = SesiUjian::orderBy('ruangan')->get();
+
+        $this->assertSame(['X Lay. Kes A', 'X Lay. Kes B'], $sesi->pluck('ruangan')->all());
+        $this->assertEqualsCanonicalizing($pertama, $sesi[0]->peserta()->pluck('siswa_id')->all());
+        $this->assertEqualsCanonicalizing($kedua, $sesi[1]->peserta()->pluck('siswa_id')->all());
+    }
+
+    // Absen untuk membagi kelas ke dua ruang dihitung dari seisi kelas sebelum
+    // disaring sasaran mapel, supaya siswa paket agama duduk di ruang yang sama
+    // dengan teman sekelasnya. Nomor absen dulu, lalu abjad nama untuk siswa
+    // hasil impor yang nomor absennya kosong, sama dengan menu Siswa.
+    public function test_layar_jadwalkan_membawa_absen_seisi_kelas(): void
+    {
+        $this->mapel->update(['agama' => 'Kristen']);
+        $paket = $this->paketTerkunci('UAS Agama Kristen');
+        $paket->kelas()->attach($this->kelas->id);
+        [$citra, $andi, $budi] = $this->isiKelas($this->kelas, ['Citra Lestari', 'Andi Saputra', 'Budi Pratama']);
+        $citra->update(['agama' => 'Kristen']);
+        $andi->update(['agama' => 'Islam']);
+        $budi->update(['agama' => 'Islam']);
+        DB::table('anggota_kelas')->where('kelas_id', $this->kelas->id)->update(['nomor_absen' => null]);
+
+        $this->actingAs($this->panitia)->get('/operator/sesi/jadwalkan')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('paket.0.kelas.0.jumlah', 3)
+                ->has('paket.0.kelas.0.siswa', 1)
+                ->where('paket.0.kelas.0.siswa.0.id', $citra->id)
+                ->where('paket.0.kelas.0.siswa.0.urut', 3)
+        );
+
+        DB::table('anggota_kelas')->where('siswa_id', $citra->id)->update(['nomor_absen' => 1]);
+
+        $this->actingAs($this->panitia)->get('/operator/sesi/jadwalkan')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('paket.0.kelas.0.siswa.0.urut', 1)
+        );
     }
 
     // Dua kelas kecil yang digabung satu ruang berarti satu jadwal dengan satu
