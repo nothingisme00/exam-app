@@ -2,22 +2,22 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+#[Table('peserta_ujian')]
+#[Fillable([
+    'sesi_id', 'siswa_id', 'paket_id', 'status', 'seed_acak', 'token_sesi',
+    'mulai_pada', 'waktu_selesai', 'dikumpulkan_pada', 'dikumpulkan_oleh_id', 'terakhir_sinkron',
+    'skor', 'nilai', 'dirilis', 'jumlah_buka_kembali', 'soal_terpilih', 'hadir', 'sampai_jam_sesi',
+    'dari_rumah', 'jumlah_keluar', 'terkunci',
+])]
 class PesertaUjian extends Model
 {
-    protected $table = 'peserta_ujian';
-
-    protected $fillable = [
-        'sesi_id', 'siswa_id', 'paket_id', 'status', 'seed_acak', 'token_sesi',
-        'mulai_pada', 'waktu_selesai', 'dikumpulkan_pada', 'dikumpulkan_oleh_id', 'terakhir_sinkron',
-        'skor', 'nilai', 'dirilis', 'jumlah_buka_kembali', 'soal_terpilih', 'hadir', 'sampai_jam_sesi',
-        'dari_rumah', 'jumlah_keluar', 'terkunci',
-    ];
-
     protected function casts(): array
     {
         return [

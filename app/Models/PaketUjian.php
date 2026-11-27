@@ -2,12 +2,22 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+#[Table('paket_ujian')]
+#[Fillable([
+    'sekolah_id', 'tahun_ajaran_id', 'mapel_id', 'nama', 'jenis_ujian',
+    'durasi_menit', 'acak_soal', 'acak_pilihan', 'tampilkan_nilai', 'status',
+    'dibuat_oleh', 'disetujui_oleh', 'catatan_panitia', 'dikunci_pada',
+    'jumlah_soal_ditulis', 'jumlah_soal_dikerjakan', 'tingkat',
+    'jawaban_dibuang_pada', 'diajukan_pada', 'jenis_soal_boleh', 'dikembalikan_pada',
+])]
 class PaketUjian extends Model
 {
     // Hanya UTS dan UAS, keputusan pemilik produk 27 September 2026. Daftar
@@ -18,16 +28,6 @@ class PaketUjian extends Model
     // 2026: guru menjadwalkan sendiri dan menjaga kelasnya sendiri. Operator
     // tidak memeriksa, mengunci, maupun menjadwalkannya.
     public const ULANGAN = 'UH';
-
-    protected $table = 'paket_ujian';
-
-    protected $fillable = [
-        'sekolah_id', 'tahun_ajaran_id', 'mapel_id', 'nama', 'jenis_ujian',
-        'durasi_menit', 'acak_soal', 'acak_pilihan', 'tampilkan_nilai', 'status',
-        'dibuat_oleh', 'disetujui_oleh', 'catatan_panitia', 'dikunci_pada',
-        'jumlah_soal_ditulis', 'jumlah_soal_dikerjakan', 'tingkat',
-        'jawaban_dibuang_pada', 'diajukan_pada', 'jenis_soal_boleh', 'dikembalikan_pada',
-    ];
 
     // Ditulis seperti di sekolah, "Kelas X", bukan angka 10. Satu tempat
     // supaya semua layar menyebutnya sama.

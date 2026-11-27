@@ -2,21 +2,21 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 // Ketentuan satu jenis ujian dalam satu tahun ajaran. Tenggat setorannya
 // berlaku untuk seluruh guru, dan ketiga angkanya jadi nilai bawaan tiap paket
 // yang dibuat guru. Angka yang kosong berarti belum ditetapkan.
+#[Table('periode_setoran')]
+#[Fillable([
+    'tahun_ajaran_id', 'jenis_ujian', 'tenggat',
+    'jumlah_soal_ditulis', 'jumlah_soal_dikerjakan', 'durasi_menit', 'durasi_per_tingkat', 'jenis_soal_boleh',
+])]
 class PeriodeSetoran extends Model
 {
-    protected $table = 'periode_setoran';
-
-    protected $fillable = [
-        'tahun_ajaran_id', 'jenis_ujian', 'tenggat',
-        'jumlah_soal_ditulis', 'jumlah_soal_dikerjakan', 'durasi_menit', 'durasi_per_tingkat', 'jenis_soal_boleh',
-    ];
-
     protected function casts(): array
     {
         return [

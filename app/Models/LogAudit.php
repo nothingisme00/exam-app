@@ -2,18 +2,18 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+#[Table('log_audit')]
+#[Fillable([
+    'sekolah_id', 'aktor_id', 'aksi', 'obyek_tipe', 'obyek_id', 'rincian', 'ip',
+])]
 class LogAudit extends Model
 {
-    protected $table = 'log_audit';
-
     const UPDATED_AT = null;
-
-    protected $fillable = [
-        'sekolah_id', 'aktor_id', 'aksi', 'obyek_tipe', 'obyek_id', 'rincian', 'ip',
-    ];
 
     protected function casts(): array
     {

@@ -3,6 +3,9 @@
 namespace App\Models;
 
 use App\Enums\Peran;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -17,17 +20,14 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 // supaya kartu siswa dan tabel akun guru bisa dicetak ulang kapan saja.
 // Isinya dikunci kunci aplikasi, jadi salinan database tanpa kunci itu tidak
 // terbaca. Guru yang mengganti kata sandinya sendiri mengosongkan kolom ini.
+#[Table('pengguna')]
+#[Fillable([
+    'sekolah_id', 'peran', 'nama', 'identitas', 'nomor_induk', 'kata_sandi',
+    'kata_sandi_kartu', 'email', 'aktif', 'jurusan', 'agama',
+])]
+#[Hidden(['kata_sandi', 'kata_sandi_kartu', 'remember_token', 'dua_langkah_rahasia', 'dua_langkah_cadangan'])]
 class Pengguna extends Authenticatable
 {
-    protected $table = 'pengguna';
-
-    protected $fillable = [
-        'sekolah_id', 'peran', 'nama', 'identitas', 'nomor_induk', 'kata_sandi',
-        'kata_sandi_kartu', 'email', 'aktif', 'jurusan', 'agama',
-    ];
-
-    protected $hidden = ['kata_sandi', 'kata_sandi_kartu', 'remember_token', 'dua_langkah_rahasia', 'dua_langkah_cadangan'];
-
     protected function casts(): array
     {
         return [

@@ -3,21 +3,21 @@
 namespace App\Models;
 
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 // Satu ruang pada satu waktu, bukan satu kelas.
+#[Table('sesi_ujian')]
+#[Fillable([
+    'tahun_ajaran_id', 'nama', 'ruangan', 'pengawas_id', 'jadwal_mulai',
+    'jadwal_selesai', 'token', 'token_dibuka_pada', 'status',
+])]
 class SesiUjian extends Model
 {
-    protected $table = 'sesi_ujian';
-
-    protected $fillable = [
-        'tahun_ajaran_id', 'nama', 'ruangan', 'pengawas_id', 'jadwal_mulai',
-        'jadwal_selesai', 'token', 'token_dibuka_pada', 'status',
-    ];
-
     protected function casts(): array
     {
         return [

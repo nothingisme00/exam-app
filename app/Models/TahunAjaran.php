@@ -2,16 +2,16 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+#[Table('tahun_ajaran')]
+#[Fillable(['sekolah_id', 'nama', 'semester', 'aktif', 'tanggal_rapor_tengah', 'tanggal_rapor_akhir'])]
 class TahunAjaran extends Model
 {
-    protected $table = 'tahun_ajaran';
-
-    protected $fillable = ['sekolah_id', 'nama', 'semester', 'aktif', 'tanggal_rapor_tengah', 'tanggal_rapor_akhir'];
-
     protected function casts(): array
     {
         return [

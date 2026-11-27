@@ -2,18 +2,18 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
+#[Table('kelas')]
+#[Fillable([
+    'sekolah_id', 'tahun_ajaran_id', 'nama', 'tingkat', 'jurusan', 'wali_kelas_id',
+])]
 class Kelas extends Model
 {
-    protected $table = 'kelas';
-
-    protected $fillable = [
-        'sekolah_id', 'tahun_ajaran_id', 'nama', 'tingkat', 'jurusan', 'wali_kelas_id',
-    ];
-
     protected function casts(): array
     {
         return ['tingkat' => 'integer'];

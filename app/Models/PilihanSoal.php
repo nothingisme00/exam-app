@@ -2,17 +2,15 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+#[Table('pilihan_soal', timestamps: false)]
+#[Fillable(['soal_id', 'urutan', 'teks', 'gambar', 'benar', 'tetap'])]
 class PilihanSoal extends Model
 {
-    protected $table = 'pilihan_soal';
-
-    public $timestamps = false;
-
-    protected $fillable = ['soal_id', 'urutan', 'teks', 'gambar', 'benar', 'tetap'];
-
     protected function casts(): array
     {
         return [

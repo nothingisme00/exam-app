@@ -2,19 +2,19 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+#[Table('buka_kembali')]
+#[Fillable([
+    'peserta_id', 'oleh_id', 'alasan', 'catatan', 'tambahan_menit',
+    'jawaban_beku', 'waktu_selesai_lama',
+])]
 class BukaKembali extends Model
 {
-    protected $table = 'buka_kembali';
-
     const UPDATED_AT = null;
-
-    protected $fillable = [
-        'peserta_id', 'oleh_id', 'alasan', 'catatan', 'tambahan_menit',
-        'jawaban_beku', 'waktu_selesai_lama',
-    ];
 
     protected function casts(): array
     {
