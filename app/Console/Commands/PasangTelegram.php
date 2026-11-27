@@ -3,16 +3,16 @@
 namespace App\Console\Commands;
 
 use App\Support\Telegram;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 // Dijalankan sekali sesudah TELEGRAM_* diisi di .env server. Telegram hanya
 // mengirim ke alamat https, jadi APP_URL wajib alamat sungguhan.
+#[Signature('ujian:pasang-telegram')]
+#[Description('Mendaftarkan alamat penerima perintah ke bot Telegram')]
 class PasangTelegram extends Command
 {
-    protected $signature = 'ujian:pasang-telegram';
-
-    protected $description = 'Mendaftarkan alamat penerima perintah ke bot Telegram';
-
     public function handle(): int
     {
         if (! Telegram::aktif() || blank(config('services.telegram.rahasia'))) {

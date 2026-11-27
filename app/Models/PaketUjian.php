@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -52,7 +53,8 @@ class PaketUjian extends Model
     }
 
     // Untuk layar operator, yang tidak mengurus ulangan harian.
-    public function scopeBukanUlangan(Builder $query): void
+    #[Scope]
+    protected function bukanUlangan(Builder $query): void
     {
         $query->where('jenis_ujian', '!=', self::ULANGAN);
     }

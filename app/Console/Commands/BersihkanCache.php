@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -10,12 +12,10 @@ use Illuminate\Support\Facades\DB;
 // orang, termasuk username asal yang tidak pernah diketik lagi, jadi tanpa
 // penyapu ini tabelnya tumbuh terus. Laravel tidak punya perintah penyapu
 // untuk penyimpan database. Audit keamanan November 2026.
+#[Signature('ujian:bersihkan-cache')]
+#[Description('Menghapus baris cache yang sudah kedaluwarsa')]
 class BersihkanCache extends Command
 {
-    protected $signature = 'ujian:bersihkan-cache';
-
-    protected $description = 'Menghapus baris cache yang sudah kedaluwarsa';
-
     public function handle(): int
     {
         $jumlah = DB::table(config('cache.stores.database.table', 'cache'))

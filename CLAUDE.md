@@ -9001,6 +9001,16 @@ Perilaku aplikasi tidak berubah. Tidak ada migrasi.
 dan method `casts()` tetap, karena Laravel tidak punya atributnya. Model baru
 ikut gaya ini.
 
+**Scope lokal dan perintah artisan ikut di hari yang sama,** sesudah pemilik
+produk bertanya apakah sisi siswa sudah ikut. Tiga scope (`bukanUlangan` di
+`PaketUjian` dan `SesiUjian`, `sungguhan` di `Sekolah`) memakai `#[Scope]`, dan
+dua belas perintah `ujian:*` memakai `#[Signature]` dan `#[Description]` dengan
+teks yang sama persis. Yang baru ikut gaya ini. **Method `#[Scope]` wajib
+`protected`.** `Sekolah::sungguhan()` dan `SesiUjian::bukanUlangan()` dipanggil
+statis, dan pemanggilan itu hanya sampai ke `Model::__callStatic` kalau
+methodnya tidak terjangkau dari luar. Kalau `public`, PHP 8 melempar galat
+pemanggilan statis.
+
 **Form Request** di `app/Http/Requests`, induknya `App\Http\Requests\Isian`.
 Hal yang gampang rusak:
 
@@ -9032,7 +9042,13 @@ Hal yang gampang rusak:
    dan penjaga milik sekolah hanya jalan kalau modelnya ada.
 7. **`SoalDalamPaket::periksa`, `ValidasiSoalImpor`, dan mesin ujian siswa tidak
    ikut pindah.** Yang pertama dua dipanggil dari dalam alur simpan soal, dan
-   alamat ujian siswa tetap satu middleware `peserta` sesuai aturan 3.
+   alamat ujian siswa tetap satu middleware `peserta` sesuai aturan 3. Form
+   Request yang menolak membalas 422 berisi `errors` tanpa `kode`, dan
+   `ujian/kirim.js` membacanya sebagai jaringan putus, jadi HP mengirim ulang
+   selamanya dan jawabannya tertahan di Sedang dikirim. Isian mesin ujian
+   dibersihkan `PenerimaJawaban` dengan cara dipotong, bukan ditolak. Jangan
+   menambahkan Form Request ke `Api\UjianController`. Halaman siswa lainnya
+   hanya GET tanpa isian.
 8. Controller baru tidak memanggil `$request->validate()` lagi. Tulis Form
    Request turunan `Isian`.
 

@@ -6,6 +6,8 @@ use App\Models\PilihanSoal;
 use App\Models\Soal;
 use App\Models\Stimulus;
 use App\Support\SoalYatim;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
 
@@ -20,12 +22,10 @@ use Illuminate\Support\Facades\Storage;
 // sudah lepas dari paket manapun masih mencatat nama gambarnya, jadi selama
 // barisnya hidup gambarnya terhitung masih dipakai dan tidak akan pernah
 // terbuang.
+#[Signature('ujian:bersihkan-gambar {--lihat-saja : Tampilkan saja tanpa menghapus}')]
+#[Description('Menghapus soal dan gambar yang tidak dipakai paket manapun')]
 class BersihkanGambarSoal extends Command
 {
-    protected $signature = 'ujian:bersihkan-gambar {--lihat-saja : Tampilkan saja tanpa menghapus}';
-
-    protected $description = 'Menghapus soal dan gambar yang tidak dipakai paket manapun';
-
     private const FOLDER = 'soal';
 
     private const TENGGANG_JAM = 24;

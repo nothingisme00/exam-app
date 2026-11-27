@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -43,7 +44,8 @@ class Sekolah extends Model
 
     // Bukan global scope, karena akun di sekolah latihan tetap butuh
     // $pengguna->sekolah. Dipakai tempat yang menghitung atau mendaftar sekolah.
-    public function scopeSungguhan(Builder $query): void
+    #[Scope]
+    protected function sungguhan(Builder $query): void
     {
         $query->whereNull('latihan_untuk_id');
     }

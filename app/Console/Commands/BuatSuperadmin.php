@@ -5,18 +5,18 @@ namespace App\Console\Commands;
 use App\Enums\Peran;
 use App\Models\Pengguna;
 use App\Support\BatasAkun;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 // Di server sungguhan data awal ditolak, karena akunnya berkata sandi
 // rahasia123 yang tertulis di PANDUAN.md. Superadmin pertama dibuat di sini, dan
 // kata sandinya diketik tersembunyi sehingga tidak tertinggal di riwayat
 // terminal maupun berkas manapun.
+#[Signature('ujian:buat-superadmin')]
+#[Description('Membuat akun superadmin di server sungguhan')]
 class BuatSuperadmin extends Command
 {
-    protected $signature = 'ujian:buat-superadmin';
-
-    protected $description = 'Membuat akun superadmin di server sungguhan';
-
     public function handle(): int
     {
         $nama = $this->ask('Nama lengkap');

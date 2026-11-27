@@ -4,6 +4,8 @@ namespace App\Console\Commands;
 
 use App\Models\SesiUjian;
 use App\Support\TutupSesi;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 // Sesi yang lupa ditutup pengawas ditutup sendiri, keputusan pemilik produk 5
@@ -14,12 +16,10 @@ use Illuminate\Console\Command;
 //
 // Aturannya di App\Support\TutupSesi, bukan di sini, karena tombol Tutup sesi
 // memakai aturan yang sama.
+#[Signature('ujian:tutup-sesi-lewat')]
+#[Description('Menutup sesi ujian yang lupa ditutup pengawas')]
 class TutupSesiLewat extends Command
 {
-    protected $signature = 'ujian:tutup-sesi-lewat';
-
-    protected $description = 'Menutup sesi ujian yang lupa ditutup pengawas';
-
     public function handle(): int
     {
         // Disaring dulu di database lewat jam selesai sesi, karena akhir tugas

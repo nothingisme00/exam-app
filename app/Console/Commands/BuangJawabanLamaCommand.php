@@ -4,6 +4,8 @@ namespace App\Console\Commands;
 
 use App\Models\PaketUjian;
 use App\Support\BuangJawabanLama;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 // Jawaban mentah siswa dibuang sebulan sesudah ujian terakhir paket itu
@@ -13,12 +15,10 @@ use Illuminate\Console\Command;
 //
 // Aturannya di App\Support\BuangJawabanLama, bukan di sini, karena tombol
 // operator memakai penjaga yang sama.
+#[Signature('ujian:buang-jawaban-lama {--lihat-saja : Tampilkan saja tanpa membuang}')]
+#[Description('Membuang jawaban mentah siswa dari ujian yang sudah lama selesai')]
 class BuangJawabanLamaCommand extends Command
 {
-    protected $signature = 'ujian:buang-jawaban-lama {--lihat-saja : Tampilkan saja tanpa membuang}';
-
-    protected $description = 'Membuang jawaban mentah siswa dari ujian yang sudah lama selesai';
-
     public function handle(): int
     {
         // Paket yang sudah pernah dibuang disaring di database supaya tabel

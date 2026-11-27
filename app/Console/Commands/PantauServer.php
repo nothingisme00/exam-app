@@ -4,6 +4,8 @@ namespace App\Console\Commands;
 
 use App\Support\KeadaanServer;
 use App\Support\Telegram;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Process;
 
@@ -13,12 +15,10 @@ use Illuminate\Support\Facades\Process;
 //
 // Juga menjalankan muat ulang PHP yang sudah disetujui lewat Telegram, karena
 // di sini berjalan di CLI, bukan di dalam PHP-FPM yang sedang dimuat ulang.
+#[Signature('ujian:pantau-server')]
+#[Description('Memeriksa keadaan server dan mengabari Telegram pemilik aplikasi')]
 class PantauServer extends Command
 {
-    protected $signature = 'ujian:pantau-server';
-
-    protected $description = 'Memeriksa keadaan server dan mengabari Telegram pemilik aplikasi';
-
     public function handle(KeadaanServer $keadaan): int
     {
         $angka = $keadaan->baca();

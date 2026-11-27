@@ -4,6 +4,8 @@ namespace App\Console\Commands;
 
 use App\Support\KeadaanServer;
 use App\Support\Telegram;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
@@ -24,12 +26,10 @@ use RuntimeException;
 // berkas di atas batas Telegram dipotong. Cara membukanya di PANDUAN.md bagian
 // Cadangan ke Telegram. Penanda berhasil hanya ditulis kalau semua terkirim,
 // jadi malam yang gagal dikabari pemantau.
+#[Signature('ujian:cadangan-telegram')]
+#[Description('Mengirim cadangan database dan gambar baru ke Telegram, terenkripsi')]
 class CadanganTelegram extends Command
 {
-    protected $signature = 'ujian:cadangan-telegram';
-
-    protected $description = 'Mengirim cadangan database dan gambar baru ke Telegram, terenkripsi';
-
     public function handle(): int
     {
         if (! Telegram::aktif() || blank(config('services.telegram.cadangan_sandi'))) {

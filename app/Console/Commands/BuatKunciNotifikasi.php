@@ -3,17 +3,17 @@
 namespace App\Console\Commands;
 
 use App\Support\NotifikasiPengawas;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 // Sepasang kunci yang membuktikan notifikasi HP pengawas datang dari server
 // ini. Dibuat sekali per pemasangan. Mengganti kunci membuat semua HP
 // pengawas berhenti menerima notifikasi sampai papan pantaunya dibuka lagi.
+#[Signature('ujian:buat-kunci-notifikasi')]
+#[Description('Membuat kunci notifikasi HP pengawas untuk ditempel ke .env')]
 class BuatKunciNotifikasi extends Command
 {
-    protected $signature = 'ujian:buat-kunci-notifikasi';
-
-    protected $description = 'Membuat kunci notifikasi HP pengawas untuk ditempel ke .env';
-
     public function handle(): int
     {
         $kunci = NotifikasiPengawas::buatKunci();

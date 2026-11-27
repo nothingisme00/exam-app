@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -50,7 +51,8 @@ class SesiUjian extends Model
         return $this->peserta()->whereRelation('paket', 'jenis_ujian', PaketUjian::ULANGAN)->exists();
     }
 
-    public function scopeBukanUlangan(Builder $query): void
+    #[Scope]
+    protected function bukanUlangan(Builder $query): void
     {
         $query->whereDoesntHave('peserta.paket', fn (Builder $paket) => $paket->where('jenis_ujian', PaketUjian::ULANGAN));
     }

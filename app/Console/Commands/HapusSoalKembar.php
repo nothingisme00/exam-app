@@ -8,6 +8,8 @@ use App\Support\SoalKembar;
 use App\Support\SoalYatim;
 use App\Support\TerapkanKetentuan;
 use App\Support\UrutanSoal;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -27,12 +29,10 @@ use Illuminate\Support\Facades\DB;
 //
 // Di tiap kelompok yang disimpan soal bertanda tidak diacak kalau ada,
 // karena tempatnya dipilih guru, selain itu nomor paling kecil.
+#[Signature('ujian:hapus-soal-kembar {--lihat-saja : Tampilkan saja tanpa menghapus}')]
+#[Description('Menghapus soal yang terduplikasi di paket yang masih ditulis guru')]
 class HapusSoalKembar extends Command
 {
-    protected $signature = 'ujian:hapus-soal-kembar {--lihat-saja : Tampilkan saja tanpa menghapus}';
-
-    protected $description = 'Menghapus soal yang terduplikasi di paket yang masih ditulis guru';
-
     public function handle(): int
     {
         $lihatSaja = (bool) $this->option('lihat-saja');
