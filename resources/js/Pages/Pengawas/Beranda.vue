@@ -5,6 +5,7 @@ import { KEADAAN } from '../../Komponen/BarisPeserta.vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
+import LinkBersama from '../../Komponen/LinkBersama.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { muatUlang, segarBerkala } from '../../segar.js'
 import { tanya } from '../../tanya.js'
@@ -25,30 +26,6 @@ const props = defineProps({
 })
 
 const kata = ref('')
-const kotakLink = ref(null)
-const tersalin = ref(false)
-
-function buatLink() {
-    router.post('/pengawas/link-bersama', {}, { preserveScroll: true })
-}
-
-async function gantiLink() {
-    if (await tanya('Ganti link pengawas bersama? Link lama langsung tidak berlaku. Pengawas yang sudah memilih ruang tetap memegangnya.', { tombol: 'Ganti link', bahaya: true })) {
-        buatLink()
-    }
-}
-
-async function salin() {
-    try {
-        await navigator.clipboard.writeText(props.linkBersama)
-        tersalin.value = true
-        setTimeout(() => (tersalin.value = false), 2000)
-    } catch {
-        // Browser menolak clipboard di alamat http biasa. Isinya dipilih
-        // supaya operator tinggal menekan salin sendiri.
-        kotakLink.value?.select()
-    }
-}
 
 function cari() {
     router.get('/pengawas/peserta', { cari: kata.value })
@@ -131,31 +108,9 @@ onUnmounted(() => hentikan?.())
             <Link href="/pengawas/hari-ini?tidak-hadir=1" class="tombol tombol-sekunder tombol-kecil">Lihat</Link>
         </p>
 
-        <section v-if="bisaBuatLink && sesi.length" class="kartu mb-4">
-            <h2 class="text-base font-semibold">Link pengawas bersama</h2>
-
-            <template v-if="linkBersama">
-                <input
-                    ref="kotakLink"
-                    type="text"
-                    readonly
-                    class="isian mt-2"
-                    aria-label="Link pengawas bersama"
-                    :value="linkBersama"
-                    @focus="$event.target.select()"
-                >
-                <div class="mt-3 flex flex-wrap gap-2">
-                    <button type="button" class="tombol tombol-utama tombol-kecil" @click="salin">
-                        {{ tersalin ? 'Tersalin' : 'Salin link' }}
-                    </button>
-                    <button type="button" class="tombol tombol-bahaya tombol-kecil" @click="gantiLink">Ganti link</button>
-                </div>
-            </template>
-
-            <button v-else type="button" class="tombol tombol-sekunder tombol-kecil mt-2" @click="buatLink">
-                Buat link
-            </button>
-        </section>
+        <!-- Kapan saja ada di halaman Jadwal ujian. Di sini hanya pada hari
+             ujian, supaya pagi itu operator tidak perlu pindah halaman. -->
+        <LinkBersama v-if="bisaBuatLink && sesi.length" :link="linkBersama" class="mb-4" />
 
         <Kosong v-if="sesi.length === 0 && bisaCari" judul="Tidak ada ujian hari ini" ikon="pantau">
             <template #aksi>

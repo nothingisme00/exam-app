@@ -79,12 +79,17 @@ class SesiUjianController extends Controller
             'jumlah_peserta' => $satu->peserta_count,
         ]);
 
+        $kunciBersama = $request->user()->sekolah->kunci_pengawas;
+
         return Inertia::render('Operator/SesiUjian', [
             'tahunAjaran' => $tahun ? ['nama' => $tahun->nama, 'semester' => $tahun->semester] : null,
             'daftar' => $daftar,
             // Hari yang sudah lewat mulai terlipat, dihitung dengan jam server
             // supaya tidak bergantung pada jam laptop operator.
             'hariIni' => today()->toDateString(),
+            // Link pengawas bersama sama untuk semua hari, jadi tampil di sini
+            // kapan saja. Dibuat dan diganti lewat /pengawas/link-bersama.
+            'linkBersama' => $kunciBersama === null ? null : url(LinkPengawas::bersama($kunciBersama)),
         ]);
     }
 

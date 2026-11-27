@@ -5,6 +5,7 @@ import Ikon from '../../Komponen/Ikon.vue'
 import Isian from '../../Komponen/Isian.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
+import LinkBersama from '../../Komponen/LinkBersama.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { jumlahTanpaPengawas, susunJadwalHari } from '../../jadwal.js'
 
@@ -12,6 +13,7 @@ const props = defineProps({
     tahunAjaran: { type: Object, default: null },
     daftar: { type: Array, required: true },
     hariIni: { type: String, required: true },
+    linkBersama: { type: String, default: null },
 })
 
 const terbuka = ref(false)
@@ -90,6 +92,14 @@ function simpan() {
         </Kosong>
 
         <div v-else class="bagian">
+            <!-- Selalu tampil, supaya linknya bisa dikirim ke grup WA pengawas
+                 sebelum minggu ujian. Dulu hanya ada di Papan pantau ruang
+                 pada hari ujian, dan pemilik produk tidak menemukannya. -->
+            <LinkBersama
+                :link="linkBersama"
+                keterangan="Satu link untuk semua hari. Pengawas memilih ruangnya sendiri di hari ujian."
+            />
+
             <!-- Jalur kedua. Jalur utamanya Jadwalkan ujian, yang membuat sesi
                  beserta pesertanya sekaligus dari satu paket. Yang ini untuk
                  ruang campuran dan ujian susulan, yang pesertanya dipilih

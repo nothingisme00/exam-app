@@ -44,6 +44,14 @@ return [
                 ],
             ],
             [
+                'ikon' => 'pantau',
+                'judul' => 'Link pengawas bersama',
+                'isi' => [
+                    'Ada di atas halaman Jadwal ujian',
+                    'Bisa disalin ke grup WA sebelum hari ujian',
+                ],
+            ],
+            [
                 'ikon' => 'kelas',
                 'judul' => 'Nama ruang gabungan',
                 'isi' => [

@@ -101,6 +101,22 @@ class SesiUjianTest extends TestCase
         );
     }
 
+    // Link pengawas bersama tampil di Jadwal ujian kapan saja, keputusan
+    // pemilik produk 27 November 2026. Dulu hanya di Papan pantau ruang pada
+    // hari yang ada ujiannya.
+    public function test_daftar_jadwal_membawa_link_pengawas_bersama(): void
+    {
+        $this->actingAs($this->panitia)->get('/operator/sesi')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('linkBersama', null)
+        );
+
+        $this->panitia->sekolah->forceFill(['kunci_pengawas' => 'h4tw8r'])->save();
+
+        $this->actingAs($this->panitia)->get('/operator/sesi')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('linkBersama', url('/j/h4tw8r'))
+        );
+    }
+
     // Pengawas dipasang lewat link. Menyimpan jadwal tidak boleh mengosongkan
     // atau mengganti pengawas yang sudah membuka link itu.
     public function test_menyimpan_jadwal_tidak_mengubah_pengawas(): void

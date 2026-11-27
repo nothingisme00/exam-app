@@ -8825,6 +8825,13 @@ menambah prop `hariIni`. Hal yang gampang rusak:
 5. **Tombol Cetak di HP hanya ikon** dengan `aria-label` dan `title`, karena
    panah lipat membuat judul hari terlipat dua baris di 360 piksel. "Hari ini"
    duduk di baris jumlah ruang, bukan di samping judul, karena alasan yang sama.
+6. **Kartu Link pengawas bersama di paling atas, selalu tampil,** di hari yang
+   sama atas pertanyaan pemilik produk yang tidak menemukannya. Dulu hanya di
+   Papan pantau ruang dan hanya pada hari yang ada ujiannya. Satu komponen
+   `Komponen/LinkBersama.vue` untuk kedua halaman, prop halaman `linkBersama`
+   dari `sekolah.kunci_pengawas`. Papan pantau ruang tetap hanya pada hari
+   ujian. Buat dan Ganti link tetap lewat `POST /pengawas/link-bersama` di
+   kelompok `/pengawas`, jadi tetap jalan walaupun langganan habis.
 
 Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 dengan lima ruang
 uji sementara di SMK Contoh (kemarin satu ruang ditutup, hari ini dua sesi)
