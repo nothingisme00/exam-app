@@ -67,7 +67,9 @@ class PoinPerTipeTest extends TestCase
             $jenis = $this->paket->soal()->whereIn('soal.id', $this->peserta->soal_terpilih)
                 ->pluck('jenis')->countBy()->all();
 
-            $this->assertSame(['pg' => 9, 'pgk' => 8, 'kategori' => 8], $jenis + ['pg' => 0, 'pgk' => 0, 'kategori' => 0]);
+            // assertEquals, bukan assertSame. Barisnya tanpa urutan, jadi
+            // urutan kunci countBy berganti antarjalan walau angkanya sama.
+            $this->assertEquals(['pg' => 9, 'pgk' => 8, 'kategori' => 8], $jenis + ['pg' => 0, 'pgk' => 0, 'kategori' => 0]);
         }
     }
 
