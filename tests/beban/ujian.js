@@ -1,13 +1,14 @@
 // Uji beban mesin ujian dengan k6, dijalankan dari laptop terhadap server yang
-// belum berisi data sungguhan. Cara memakainya ada di README bagian Uji beban.
+// belum berisi data sungguhan. Cara memakainya ada di PANDUAN bagian Uji beban.
 //
 // Setiap perangkat maya meniru satu HP siswa: masuk, mengetik token, lalu
-// mengirim jawaban tiap 20 detik sampai waktunya habis dan mengumpulkan.
+// mengirim jawaban tiap JEDA detik sampai waktunya habis dan mengumpulkan.
 // Ada tiga lonjakan yang ditiru:
 // 1. Semua siswa masuk dalam lima menit pertama, dan tiap masuk memakan
 //    bcrypt di server.
-// 2. Kiriman jawaban tiap 20 detik selalu berisi perubahan. Di ujian
-//    sungguhan tidak setiap kiriman berisi, jadi ini kasus terberatnya.
+// 2. Kiriman jawaban tiap 5 detik selalu berisi perubahan, irama terberat HP
+//    sejak 18 November 2026. HP yang diam berkabar tiap 10 detik dan tidak
+//    setiap kiriman berisi, jadi JEDA=10 meniru ujian biasa.
 // 3. Semua perangkat mengumpulkan dalam satu menit yang sama, seperti saat
 //    waktu seluruh ruang habis bersamaan.
 //
@@ -22,7 +23,7 @@ import exec from 'k6/execution'
 const ALAMAT = __ENV.ALAMAT
 const PERANGKAT = Number(__ENV.PERANGKAT || 2500)
 const MENIT = Number(__ENV.MENIT || 15)
-const JEDA_KIRIM_DETIK = 20
+const JEDA_KIRIM_DETIK = Number(__ENV.JEDA || 5)
 
 if (! ALAMAT) {
     throw new Error('Isi dulu ALAMAT, misalnya https://ujian.namadomain.id')

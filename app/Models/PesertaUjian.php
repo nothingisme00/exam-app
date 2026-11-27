@@ -52,6 +52,15 @@ class PesertaUjian extends Model
         return $this->soal_terpilih === null ? $soal : $soal->whereIn('soal.id', $this->soal_terpilih);
     }
 
+    // Nomor soal yang sama dengan soalDikerjakan(), tanpa query kalau undiannya
+    // sudah tersimpan, yaitu setiap siswa yang sudah mulai. PengundiSoal
+    // menulisnya dari soal paket saat mulai, dan paket yang sudah dipakai tidak
+    // bisa diubah isinya. Dipakai PenerimaJawaban di setiap kiriman HP.
+    public function idSoalDikerjakan(): array
+    {
+        return $this->soal_terpilih ?? $this->soalDikerjakan()->pluck('soal.id')->all();
+    }
+
     public function sesi(): BelongsTo
     {
         return $this->belongsTo(SesiUjian::class, 'sesi_id');

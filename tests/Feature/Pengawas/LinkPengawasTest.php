@@ -67,10 +67,13 @@ class LinkPengawasTest extends TestCase
         );
     }
 
-    // Kuncinya cuma enam huruf, jadi tebakan dibatasi per IP.
+    // Kuncinya cuma enam huruf, jadi tebakan dibatasi per IP. Batasnya 120
+    // semenit sejak 27 November 2026, karena satu sekolah keluar lewat satu IP
+    // dan tiap pengawas membuka linknya dua sampai tiga kali saat briefing.
+    // Menebak 887 juta kunci dengan 120 semenit tetap mustahil.
     public function test_membuka_link_dibatasi_supaya_tidak_bisa_ditebak(): void
     {
-        for ($i = 0; $i < 60; $i++) {
+        for ($i = 0; $i < 120; $i++) {
             $this->get('/p/tebak'.$i)->assertOk();
         }
 

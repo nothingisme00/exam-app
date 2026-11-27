@@ -4,9 +4,11 @@ namespace App\Support;
 
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Shared\Metafile;
 use PhpOffice\PhpSpreadsheet\Worksheet\BaseDrawing;
 use PhpOffice\PhpSpreadsheet\Worksheet\MemoryDrawing;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+use ZipArchive;
 
 // Membaca template yang sudah diisi guru menjadi daftar soal siap tampil.
 //
@@ -21,9 +23,14 @@ class BacaTemplateSoal
 {
     // Jenis soal dibaca dari berkasnya, bukan dipilih guru. Dulu berkas PG
     // biasa yang dibaca sebagai PG kompleks tersimpan diam diam sebagai PG
-    // kompleks. Jenisnya null kalau berkas itu bukan template soal.
+    // kompleks. Jenisnya null kalau berkas itu bukan template soal, dan
+    // metafile true kalau berkasnya berisi gambar WMF atau EMF.
     public static function jalankan(string $jalur): array
     {
+        if (self::adaGambarMetafile($jalur)) {
+            return ['jenis' => null, 'soal' => [], 'kesalahan' => [], 'metafile' => true];
+        }
+
         // Bukan setReadDataOnly(true). Di mode itu PhpSpreadsheet membuang
         // format sel, jadi x² dan H₂O yang diformat guru di Excel terbaca x2
         // dan H2O. TeksRumus yang mengubahnya jadi huruf pangkat.
@@ -128,6 +135,42 @@ class BacaTemplateSoal
         }
 
         return ['jenis' => $jenis, 'soal' => $soal, 'kesalahan' => $kesalahan];
+    }
+
+    // PhpSpreadsheet 5.12 menggambar setiap gambar WMF dan EMF lewat pustaka
+    // phpoffice/wmf saat berkas dibuka (Drawing::setSizesAndType), sebelum
+    // GambarSoal::simpanIsi sempat memeriksa sisinya, padahal gambar seperti
+    // itu tidak pernah bisa disimpan. Jadi berkasnya ditolak sebelum dibuka,
+    // alasan yang sama dengan pembaca xls yang tidak dipakai. Dikenali dari
+    // isinya lewat pemeriksaan kepala milik pustaka itu sendiri, bukan dari
+    // nama. Folder docProps dilewati karena gambar pratinjau Excel di sana
+    // tidak pernah dibaca. Audit 27 November 2026.
+    private static function adaGambarMetafile(string $jalur): bool
+    {
+        $zip = new ZipArchive;
+
+        // Yang bukan zip tetap ditolak pembaca Xlsx seperti dulu.
+        if ($zip->open($jalur) !== true) {
+            return false;
+        }
+
+        try {
+            for ($urut = 0; $urut < $zip->numFiles; $urut++) {
+                if (str_starts_with((string) $zip->getNameIndex($urut), 'docProps/')) {
+                    continue;
+                }
+
+                $kepala = $zip->getFromIndex($urut, 88);
+
+                if (is_string($kepala) && Metafile::detect($kepala) !== null) {
+                    return true;
+                }
+            }
+
+            return false;
+        } finally {
+            $zip->close();
+        }
     }
 
     // Gambar yang ditempel guru dipasangkan ke soal lewat sel pojok kiri

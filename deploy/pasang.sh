@@ -25,6 +25,11 @@ grep -qx 'SESSION_SECURE_COOKIE=true' .env || tolak "SESSION_SECURE_COOKIE di .e
 # Sakelar masa uji coba pembayaran. Menyala di server berarti langganan yang
 # habis tidak pernah mengunci siapapun.
 ! grep -qx 'LANGGANAN_TANPA_BATAS=true' .env || tolak "LANGGANAN_TANPA_BATAS di .env harus dihapus atau false. Perbaiki dulu .env."
+# Dengan sesi berkas, menyalakan kode dari HP superadmin tidak lagi
+# mengeluarkan perangkat lain. Dengan cache berkas, hitungan pembatas masuk
+# tidak atomik, karena FileStore::increment membaca lalu menulis.
+grep -qx 'SESSION_DRIVER=database' .env || tolak "SESSION_DRIVER di .env harus database. Perbaiki dulu .env."
+grep -qx 'CACHE_STORE=database' .env || tolak "CACHE_STORE di .env harus database. Perbaiki dulu .env."
 
 # Pada pemasangan pertama tabelnya belum ada.
 if [ "${1:-}" != "--paksa" ] && [ "$(psql -d ujian -tAc "SELECT to_regclass('sesi_ujian') IS NOT NULL")" = "t" ]; then

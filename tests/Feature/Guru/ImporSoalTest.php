@@ -24,6 +24,7 @@ use PhpOffice\PhpSpreadsheet\Writer\Xls as XlsLama;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\Concerns\MembuatBankSoal;
 use Tests\TestCase;
+use ZipArchive;
 
 // Jalur yang paling banyak dipakai guru. Isian yang salah harus ketahuan di
 // layar pratinjau, bukan saat siswa sudah mengerjakan.
@@ -186,6 +187,37 @@ class ImporSoalTest extends TestCase
         $this->actingAs($this->guru)
             ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => [$this->simpanBerkas($lembar)]])
             ->assertSessionHasErrors('berkas');
+    }
+
+    // PhpSpreadsheet 5.12 menggambar WMF dan EMF lewat pustaka phpoffice/wmf
+    // saat berkas dibuka, sebelum GambarSoal::simpanIsi memeriksa sisinya, dan
+    // hasilnya tetap tidak bisa disimpan. Jadi berkasnya ditolak sebelum
+    // dibuka. Gambar pratinjau Excel di docProps tidak pernah dibaca, jadi
+    // dibiarkan. Audit 27 November 2026.
+    public function test_berkas_berisi_gambar_wmf_atau_emf_ditolak_sebelum_dibuka(): void
+    {
+        // Kepala EMF terkecil yang dikenali pustakanya: catatan EMR_HEADER
+        // sepanjang 88 byte dengan tanda " EMF" di byte ke 40.
+        $emf = pack('V2', 1, 88).str_repeat("\0", 32).pack('V', 0x464D4520).str_repeat("\0", 44);
+        $berkas = fn (string $nama) => tap(
+            $this->templateTerisi('pg', [['1', 'Soal apa saja.', 'A', 'B', '', '', '', 'A']]),
+            function (UploadedFile $berkas) use ($nama, $emf) {
+                $zip = new ZipArchive;
+                $zip->open($berkas->getRealPath());
+                $zip->addFromString($nama, $emf);
+                $zip->close();
+            },
+        );
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => [$berkas('docProps/thumbnail.emf')]])
+            ->assertInertia(fn (AssertableInertia $halaman) => $halaman->component('Guru/PratinjauImpor')->has('soal', 1));
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket/'.$this->paket->id.'/unggah', ['berkas' => [$berkas('xl/media/image1.emf')]])
+            ->assertSessionHasErrors([
+                'berkas' => 'Berkas Template.xlsx berisi gambar yang tidak bisa dibaca. Simpan gambarnya sebagai JPG atau PNG, tempel lagi, lalu unggah.',
+            ]);
     }
 
     // Tiga template terpisah, jadi guru yang sudah mengisi PG dan esai di

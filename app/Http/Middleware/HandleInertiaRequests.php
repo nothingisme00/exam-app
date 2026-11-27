@@ -118,8 +118,11 @@ class HandleInertiaRequests extends Middleware
                 $pengguna ? $pengguna->sekolah : TampilanSekolah::tamu($request)
             ),
             'sebutan' => fn () => TampilanSekolah::sebutan($pengguna?->sekolah),
-            'tautan' => $this->menu($request, $pengguna),
-            'pengumuman' => $this->pengumuman($pengguna),
+            // Dibungkus juga sejak 27 November 2026. Dulu tiap tanya papan
+            // pantau guru tiap 5 detik dan cek pembaruan tiap menit, yang
+            // dibalas JSON, ikut mencari tugas mengawas dan membaca pengaturan.
+            'tautan' => fn () => $this->menu($request, $pengguna),
+            'pengumuman' => fn () => $this->pengumuman($pengguna),
             // Kartu Ada yang baru, 19 November 2026. Hanya guru dan operator.
             'pembaruan' => fn () => PesanPembaruan::untuk($pengguna),
             // Pop up paket dikembalikan operator, 22 November 2026. Layar
@@ -165,9 +168,10 @@ class HandleInertiaRequests extends Middleware
     // ikut, kalau tidak tombolnya menetap sepanjang semester.
     private static function mengawasHariIni(Pengguna $guru): bool
     {
+        // Rentang jam, bukan whereDate, supaya indeks jadwal_mulai terpakai.
         return SesiUjian::where('pengawas_id', $guru->id)
             ->where('status', '!=', 'ditutup')
-            ->whereDate('jadwal_mulai', today())
+            ->whereBetween('jadwal_mulai', [today(), today()->endOfDay()])
             ->exists();
     }
 

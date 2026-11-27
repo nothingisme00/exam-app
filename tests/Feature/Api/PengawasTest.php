@@ -9,7 +9,9 @@ use App\Models\Kelas;
 use App\Models\Pengguna;
 use App\Models\Soal;
 use App\Models\TahunAjaran;
+use App\Support\Pengaturan;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\MembuatSesiUjian;
 use Tests\TestCase;
@@ -117,6 +119,27 @@ class PengawasTest extends TestCase
         $this->actingAs($this->buatAkun(Peran::Guru, 'guru-lain'))
             ->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau?ringkas=1')
             ->assertForbidden();
+    }
+
+    // Balasannya JSON, jadi menu dan pengumuman milik halaman tidak perlu
+    // dihitung. Dulu tiap pertanyaan guru pengawas, tiap 5 detik, ikut mencari
+    // tugas mengawasnya hari ini dan membaca pengaturan aplikasi. Audit 27
+    // November 2026.
+    public function test_pertanyaan_ringkas_tidak_menghitung_menu_halaman(): void
+    {
+        Pengaturan::lupakan();
+
+        $sql = [];
+        DB::listen(function ($query) use (&$sql) {
+            $sql[] = $query->sql;
+        });
+
+        $this->actingAs($this->guru)
+            ->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau?ringkas=1')
+            ->assertOk();
+
+        $this->assertEmpty(array_filter($sql, fn (string $satu) => str_contains($satu, '"pengaturan"')));
+        $this->assertEmpty(array_filter($sql, fn (string $satu) => str_contains($satu, '"pengawas_id" = ?')));
     }
 
     // Siswa yang datang terlambat ditandai hadir lewat dua tombol menit,

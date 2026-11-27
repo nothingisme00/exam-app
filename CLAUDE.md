@@ -1858,7 +1858,9 @@ Hal yang gampang rusak:
 4. **Pembatas `mulai` dan `sinkron` wajib berawalan beda.** `throttle:10,1`
    tanpa awalan hanya memakai nomor akun sebagai kunci, jadi keduanya dulu
    berbagi satu hitungan dan siswa yang salah ketik token beberapa kali
-   ditolak saat mengirim jawaban pertamanya.
+   ditolak saat mengirim jawaban pertamanya. Sejak 27 November 2026 lewat
+   nama di `batas:mulai,10` dan `batas:sinkron,20`, lihat bagian audit keenam
+   di akhir berkas.
 5. **Baris esai kosong di `HasilController` dibuat satu pernyataan** lewat
    `insertOrIgnoreUsing`. Dulu `firstOrCreate` per peserta per soal esai,
    dipanggil per paket setiap daftar Hasil dibuka.
@@ -5009,7 +5011,7 @@ membaca itu sebagai tanda diizinkan lalu memanggil `mulai` sendiri dengan
    `token_salah` karena operator membuka lagi ruang yang ditutup dengan token
    baru. Ditemukan pemilik produk di beta sore hari yang sama: siswa yang mulai
    15.42 dibuka kembali 16.13 dan tertahan selamanya. Selama `perluToken`,
-   denyut tidak memanggil `mulai` lagi supaya `throttle:10,1,mulai` tidak
+   denyut tidak memanggil `mulai` lagi supaya `batas:mulai,10` tidak
    habis oleh token basi.
 3. **`bukaKunci` di `ujian/mesin.js` dipanggil hanya kalau `token_salah` dan
    sedang terkunci,** dari `sinkron` dan `kumpulkan`. Sesudah `mulai` ia
@@ -5017,7 +5019,7 @@ membaca itu sebagai tanda diizinkan lalu memanggil `mulai` sendiri dengan
    sebelum dikembalikan. Jawaban yang belum terkirim ikut lewat `gabungkan`.
 4. **Selama terkunci denyutnya 4 detik dan selalu mengirim**
    (`JEDA_TERKUNCI_DETIK`), sekitar 15 kali semenit di bawah
-   `throttle:20,1,sinkron`. Sejak 18 November 2026, dulu 10 detik di bawah 10
+   `batas:sinkron,20`. Sejak 18 November 2026, dulu 10 detik di bawah 10
    semenit, karena pemilik produk melihat siswa harus memuat ulang sesudah
    diizinkan. **HP yang terkunci tidak ikut jeda gagal yang memanjang** (5
    sampai 40 detik), dan **`sesi_pindah` saat HP terkunci mencoba masuk tidak
@@ -6070,11 +6072,12 @@ gampang rusak:
 2. **Alamat lama `pengawas/masuk/{kunci}` dan `pengawas/jaga/{kunci}` tetap
    ada,** supaya link yang sudah terkirim lewat WA tetap jalan. Halamannya
    mengirim formulir ke alamat pendek.
-3. **Membuka link dibatasi `throttle:60,1,link-pengawas` per IP,** di alamat
+3. **Membuka link dibatasi `throttle:120,1,link-pengawas` per IP,** di alamat
    lama dan baru. Enam huruf dari 31 huruf tanpa yang mirip hanya sekitar 887
    juta kemungkinan, dan batas inilah yang membuatnya tidak bisa ditebak. Jangan
-   dibuang. Satu sekolah keluar lewat satu IP, jadi jangan diturunkan jauh di
-   bawah 60.
+   dibuang. Satu sekolah keluar lewat satu IP, jadi jangan diturunkan. Sampai 27
+   November 2026 batasnya 60 dan kirimannya 10 semenit per IP untuk seluruh
+   sekolah, lihat bagian audit keenam di akhir berkas.
 4. **Jangan menulis `/pengawas/masuk/` atau `/pengawas/jaga/` sendiri,** pakai
    `LinkPengawas::ruang` dan `bersama`.
 5. Kode sekolah minimal dua huruf, jadi `/p` dan `/j` tidak bertabrakan dengan
@@ -6186,7 +6189,7 @@ Yang berubah hanya tiga angka dan satu kolom penanda:
 1. **`JEDA_SINKRON_DETIK` 20 jadi 5** di `ujian/mesin.js`. Denyut hanya
    memeriksa di HP dan baru mengirim kalau ada jawaban baru, hitungan keluar
    baru, atau sudah waktunya mengabari, jadi HP yang menjawab terus paling
-   banyak 12 kali semenit di bawah `throttle:20,1,sinkron`.
+   banyak 12 kali semenit di bawah `batas:sinkron,20`.
 2. **`KABAR_DIAM_DETIK` 60 jadi 10.** Balasan untuk tombol pengawas
    (`sudah_dikumpulkan`, `token_salah`) sampai di HP yang diam dalam 10
    sampai 15 detik.
@@ -8627,7 +8630,9 @@ ruangnya jatuh ke hari berikutnya. Itu tes yang rapuh, bukan bug: lembar jaga
 dan nomor sesi memang per hari. Tes baru yang memakai `now()` ditambah jam
 wajib ikut menambatkan jamnya.
 
-**Pembatas laju kiriman jawaban sengaja tidak diubah.** `throttle:20,1,sinkron`
+**Pembatas laju kiriman jawaban sengaja tidak diubah.** Diubah 27 November 2026
+atas keputusan pemilik produk dengan cara ketiga yang belum terpikir di sini,
+lihat bagian audit keenam di akhir berkas. `throttle:20,1,sinkron`
 memakai cache database dan makan sekitar 7 dari 15 perjalanan ke database tiap
 kiriman siswa, dihitung dari `RateLimiter` dan `DatabaseStore` di vendor.
 Memindahkannya ke cache berkas lewat `cache.limiter` membuka celah, karena
@@ -9146,3 +9151,86 @@ Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 dengan dua ruang uji
 paket 21 SMK Contoh yang sudah dihapus lagi: kartu tanya menyebut 4 siswa dari
 2 ruang, lalu kedua ruang hilang. Kartu pilihan paket dan penolakan baru lewat
 tes. Tesnya di `SesiUjianTest` dan `tests/js/jadwal.test.js`.
+
+## Perubahan 27 November 2026: audit keenam
+
+Pemilik produk minta bug, keamanan, keandalan, dan kecepatan query diperiksa
+lagi. Yang dibaca seluruh perubahan sesudah audit 25 November, 20 commit di 26
+dan 27 November. Urutan penjaga di semua Form Request sama dengan kode lama,
+`#[Hidden]` di `Pengguna` terbaca saat berjalan (dicoba lewat php CLI), kuki
+`tema` hanya menerima `gelap`, dan batalkan ujian terkunci serta terbatas
+sekolah. `npm audit` dan `composer audit --locked` bersih. Tiap perbaikan
+dimulai dari tes yang merah di kode lama. Tidak ada migrasi.
+
+**1. Pengawas satu sekolah berbagi 10 kiriman semenit.** Kirim nama di link
+ruang, pilih ruang, dan lepas ruang di link bersama memakai `throttle:10,1`
+tanpa awalan, yaitu satu hitungan per IP untuk tamu. Saat briefing pagi di
+wifi sekolah, pengawas ke 11 dalam semenit mendapat Terlalu sering. Sekarang
+kiriman `throttle:60,1,isi-link-pengawas` dan membuka
+`throttle:120,1,link-pengawas`. Menebak 887 juta kunci tetap mustahil.
+
+**2. Kiriman jawaban siswa lebih ringan,** keputusan pemilik produk yang
+membatalkan penundaan 25 November. Hal yang gampang rusak:
+
+1. **`mulai` dan `sinkron` memakai `App\Http\Middleware\BatasKiriman`**, alias
+   `batas`. Satu pernyataan `insert ... on conflict do update ... returning`
+   ke tabel cache dengan kunci `laju:{nama}:{akun}` dan jendela 60 detik,
+   menggantikan throttle bawaan yang di cache database memakai enam query.
+   Lewat batas dilempar `ThrottleRequestsException`, jadi tetap 429 dan HP
+   tetap membacanya `terlalu_sering`. Jangan kembali ke throttle bawaan di dua
+   alamat ini, dan jangan pindah ke cache berkas.
+2. **`batas` wajib di depan `peserta`** di kedua alamat. Pengukuran
+   menunjukkan throttle bawaan selama ini berjalan di luar transaksi peserta
+   karena daftar prioritas middleware Laravel, jadi kiriman yang ditolak
+   middleware peserta, misalnya tebakan token, ikut terhitung. `batas` tidak
+   ada di daftar itu, jadi urutan yang ditulis yang berlaku.
+3. **`PesertaUjian::idSoalDikerjakan()`** membaca `soal_terpilih` tanpa query,
+   karena undian selalu ditulis saat mulai dari soal paket yang sesudahnya
+   tidak bisa diubah. Dipakai `PenerimaJawaban`. Jalan ke soal milik siswa
+   tetap lewat model.
+4. Diukur di tes, yang memakai sesi array dan `actingAs`, jadi di server
+   ditambah empat query sesi, akun, dan sekolah: kabar diam 9 jadi 4 query,
+   kiriman tiga jawaban 13 jadi 6. Dijaga
+   `test_kiriman_dari_hp_memakai_sedikit_query`.
+
+**3. PhpSpreadsheet 5.12 menggambar WMF dan EMF.** Pembaruan pustaka pagi itu
+membawa `phpoffice/wmf` 0.2.1, dan `Drawing::setSizesAndType` menggambar tiap
+gambar WMF atau EMF lewat GD saat template soal dibuka, sebelum
+`GambarSoal::simpanIsi` memeriksa sisinya, padahal gambar itu tetap ditolak
+sebagai tidak terbaca. Hal yang gampang rusak:
+
+1. **`BacaTemplateSoal::adaGambarMetafile` jalan sebelum berkasnya dibuka,**
+   membaca 88 byte awal tiap isi zip lewat `Metafile::detect`, pemeriksaan
+   kepala milik pustaka itu sendiri. Hasilnya kunci `metafile`, yang ditulis
+   `ImporSoalController::baca` sebagai "Berkas X berisi gambar yang tidak bisa
+   dibaca. Simpan gambarnya sebagai JPG atau PNG, tempel lagi, lalu unggah."
+2. **Folder `docProps` dilewati,** karena gambar pratinjau Excel di sana tidak
+   pernah dibaca.
+3. Guru tidak bisa membuang satu soal bergambar EMF lalu menyimpan sisanya.
+   Diterima, karena gambar yang diam diam hilang lebih buruk.
+4. Impor siswa, guru, dan mapel tidak ikut karena `setReadDataOnly(true)` tidak
+   membaca gambar. Kalau PhpSpreadsheet diperbarui lagi, periksa apakah ada
+   format gambar lain yang digambar saat dibuka.
+
+**4. Menu dan pengumuman tidak dihitung untuk balasan JSON.** `tautan` dan
+`pengumuman` di `HandleInertiaRequests::share` dibungkus `fn () =>`, karena
+tanya papan pantau guru tiap 5 detik dan cek pembaruan tiap menit dulu ikut
+mencari tugas mengawas dan membaca pengaturan. `mengawasHariIni` memakai
+`whereBetween`, bukan `whereDate`, supaya indeks `jadwal_mulai` terpakai.
+
+**5. PANDUAN dan uji beban.** PANDUAN dulu menyarankan `SESSION_DRIVER` dan
+`CACHE_STORE` jadi `file` kalau database jadi leher botol, padahal sesi berkas
+membuat menyalakan kode dari HP superadmin tidak lagi mengeluarkan perangkat
+lain, dan cache berkas tidak atomik. Sarannya diganti larangan, dan
+`deploy/pasang.sh` menolak memasang dengan setelan itu. `tests/beban/ujian.js`
+dulu mengirim tiap 20 detik, irama HP sebelum 18 November, jadi bebannya 2
+sampai 4 kali terlalu ringan. Sekarang `JEDA` bawaan 5 detik, dan `JEDA=10`
+meniru ujian biasa. Uji beban dengan irama baru belum dijalankan.
+
+Dicatat dan tidak diubah: `Rule::exists` per siswa di Jadwalkan ujian, Tambah
+peserta, dan Pindah kelas menjalankan satu query per siswa, sekitar 200 untuk
+satu jenjang, kira kira 50 sampai 100 ms di layar operator.
+
+Belum dilihat lewat browser, karena tidak ada yang berubah di layar selain
+kalimat penolakan unggah. Tesnya di `SinkronUjianTest`, `PengawasTest`,
+`JagaTest`, `LinkPengawasTest`, dan `ImporSoalTest`.

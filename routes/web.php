@@ -95,17 +95,23 @@ Route::middleware(['auth', 'peran:siswa'])->prefix('siswa')->group(function () {
 // /j/h4tw8r untuk link bersama, lewat LinkPengawas. Alamat panjang lama tetap
 // ada supaya link yang sudah terkirim lewat WA tetap jalan. Kuncinya cuma enam
 // huruf, jadi membuka link juga dibatasi per IP supaya tidak bisa ditebak.
+//
+// Satu sekolah keluar lewat satu IP, dan saat briefing pagi semua pengawasnya
+// membuka link bersamaan. Sampai 27 November 2026 kirimannya throttle:10,1
+// tanpa awalan, yaitu satu hitungan per IP untuk seluruh sekolah, dan pengawas
+// ke 11 dalam semenit ditolak. Membuka 120 dan mengirim 60 semenit tetap
+// membuat 887 juta kunci mustahil ditebak.
 foreach (['p', 'pengawas/masuk'] as $awal) {
-    Route::get($awal.'/{kunci}', [PengawasLinkController::class, 'buka'])->middleware('throttle:60,1,link-pengawas');
-    Route::post($awal.'/{kunci}', [PengawasLinkController::class, 'klaim'])->middleware('throttle:10,1');
+    Route::get($awal.'/{kunci}', [PengawasLinkController::class, 'buka'])->middleware('throttle:120,1,link-pengawas');
+    Route::post($awal.'/{kunci}', [PengawasLinkController::class, 'klaim'])->middleware('throttle:60,1,isi-link-pengawas');
 }
 
 // Link pengawas bersama: satu link untuk semua pengawas sekolah itu, yang
 // membukanya mengetik nama lalu memilih ruangnya sendiri.
 foreach (['j', 'pengawas/jaga'] as $awal) {
-    Route::get($awal.'/{kunci}', [PengawasJagaController::class, 'buka'])->middleware('throttle:60,1,link-pengawas');
-    Route::post($awal.'/{kunci}', [PengawasJagaController::class, 'pilih'])->middleware('throttle:10,1');
-    Route::post($awal.'/{kunci}/lepas', [PengawasJagaController::class, 'lepas'])->middleware('throttle:10,1');
+    Route::get($awal.'/{kunci}', [PengawasJagaController::class, 'buka'])->middleware('throttle:120,1,link-pengawas');
+    Route::post($awal.'/{kunci}', [PengawasJagaController::class, 'pilih'])->middleware('throttle:60,1,isi-link-pengawas');
+    Route::post($awal.'/{kunci}/lepas', [PengawasJagaController::class, 'lepas'])->middleware('throttle:60,1,isi-link-pengawas');
 }
 
 // Pengawas adalah guru, operator, atau akun pengawas dari link. Kelompok ini
@@ -355,19 +361,19 @@ Route::middleware(['auth', 'peran:guru', 'langganan', 'perawatan'])->prefix('gur
 // dipegang sesi Laravel beserta penangkal CSRF bawaannya, persis seperti
 // halaman lain. Yang membedakannya hanya balasan berupa JSON.
 Route::middleware('auth')->prefix('api')->group(function () {
-    // Pembatas di depan, supaya token salah yang ditolak middleware peserta
-    // tetap terhitung. Dihitung per akun, bukan per IP sekolah.
-    //
-    // Awalannya wajib beda. Pembatas Laravel tanpa awalan hanya memakai nomor
-    // akun sebagai kunci, jadi kedua alamat ini dulu berbagi satu hitungan.
+    // Pembatas di depan, supaya kiriman yang ditolak middleware peserta, misalnya
+    // tebakan token, tetap terhitung. Dihitung per akun, bukan per IP sekolah,
+    // lewat BatasKiriman yang memakai satu query, bukan throttle bawaan Laravel
+    // yang memakai enam. Namanya wajib beda, supaya salah ketik token tidak
+    // memakan jatah kiriman jawaban.
     Route::post('ujian/mulai', [UjianController::class, 'mulai'])
-        ->middleware(['throttle:10,1,mulai', 'peserta:mulai']);
+        ->middleware(['batas:mulai,10', 'peserta:mulai']);
 
     Route::post('ujian/sinkron', [UjianController::class, 'sinkron'])
         // 20 semenit, karena HP yang terkunci bertanya tiap 4 detik
         // (JEDA_TERKUNCI_DETIK di ujian/mesin.js). HP biasa paling cepat tiap 5
         // detik dan hanya kalau ada yang dikirim.
-        ->middleware(['peserta:lanjut', 'throttle:20,1,sinkron']);
+        ->middleware(['batas:sinkron,20', 'peserta:lanjut']);
 
     Route::post('ujian/kumpulkan', [UjianController::class, 'kumpulkan'])
         ->middleware('peserta:kumpulkan');

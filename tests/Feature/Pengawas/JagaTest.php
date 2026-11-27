@@ -158,6 +158,17 @@ class JagaTest extends TestCase
         $this->assertNull($this->sesi->fresh()->pengawas_id);
     }
 
+    // Saat briefing pagi pengawas membuka link bersama bersamaan di wifi
+    // sekolah, jadi kirimannya keluar dari satu IP. Dulu kirim nama dan pilih
+    // ruang dibatasi 10 semenit per IP untuk seluruh sekolah, dan pengawas ke
+    // 11 mendapat halaman Terlalu sering. Audit 27 November 2026.
+    public function test_tiga_puluh_pengawas_dari_satu_wifi_tidak_tertahan(): void
+    {
+        for ($pengawas = 1; $pengawas <= 30; $pengawas++) {
+            $this->pilih($this->sesi, '')->assertSessionHasErrors('nama');
+        }
+    }
+
     public function test_ruang_yang_sudah_diambil_tampil_terisi_dan_ditolak_untuk_hp_lain(): void
     {
         $this->pilih($this->sesi, 'Bu Rina');

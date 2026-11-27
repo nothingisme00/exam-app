@@ -43,7 +43,7 @@ class PenerimaJawaban
             return [];
         }
 
-        $idSoal = $peserta->soalDikerjakan()->pluck('soal.id')->all();
+        $idSoal = $peserta->idSoalDikerjakan();
         $perubahan = $perubahan->filter(fn ($satu, int $soalId) => in_array($soalId, $idSoal, true));
 
         if ($perubahan->isEmpty()) {
@@ -98,7 +98,7 @@ class PenerimaJawaban
             return false;
         }
 
-        $idSoal = $peserta->soalDikerjakan()->pluck('soal.id')->all();
+        $idSoal = $peserta->idSoalDikerjakan();
         $tersimpan = $peserta->jawaban()->pluck('versi_lokal', 'soal_id');
 
         return $dikirim->contains(fn (int $versi, int $soalId) => in_array($soalId, $idSoal, true)

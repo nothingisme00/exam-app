@@ -107,6 +107,66 @@ class SinkronUjianTest extends TestCase
         $this->assertSame(3, Jawaban::where('versi_lokal', 2)->count());
     }
 
+    // Alamat ini dipanggil tiap 5 sampai 10 detik oleh setiap HP. Sampai 27
+    // November 2026 pembatas bawaan Laravel di cache database memakai enam
+    // query tiap kiriman, sedangkan kerja kiriman itu sendiri tiga sampai
+    // tujuh. Sekarang pembatasnya satu pernyataan, dan nomor soal milik siswa
+    // dibaca dari undian yang tersimpan. Di server ditambah dua query tabel
+    // sesi serta akun dan sekolahnya, yang tidak terlihat di sini karena tes
+    // memakai sesi array dan actingAs.
+    public function test_kiriman_dari_hp_memakai_sedikit_query(): void
+    {
+        $hitung = function (array $perubahan): array {
+            $sql = [];
+            DB::listen(function ($query) use (&$sql) {
+                $sql[] = $query->sql;
+            });
+
+            $this->kirimSinkron($this->tokenSesi, $perubahan)->assertOk();
+
+            return $sql;
+        };
+
+        // Kiriman pertama membuat hitungan pembatasnya.
+        $hitung([]);
+        $this->peserta->forceFill(['terakhir_sinkron' => now()->subMinute()])->save();
+
+        $diam = $hitung([]);
+        $this->peserta->forceFill(['terakhir_sinkron' => now()->subMinute()])->save();
+
+        $jawaban = $hitung(array_map(fn ($soal) => [
+            'soal_id' => $soal->id,
+            'pilihan_ids' => [$this->pilihanBenar($soal)],
+            'versi_lokal' => 1,
+        ], $this->soalPaket));
+
+        $pembatas = fn (array $sql) => count(array_filter($sql, fn (string $satu) => preg_match('/\bcache\b/', $satu) === 1));
+
+        // Pembatas, kunci peserta, sesinya, dan simpan peserta.
+        $this->assertSame(1, $pembatas($diam));
+        $this->assertLessThanOrEqual(4, count($diam));
+
+        // Ditambah pemilik pilihan dan satu tulisan untuk semua jawaban.
+        $this->assertSame(1, $pembatas($jawaban));
+        $this->assertLessThanOrEqual(6, count($jawaban));
+        $this->assertSame(3, Jawaban::count());
+    }
+
+    // Rem kalau denyut HP suatu hari berulang tanpa henti. HP yang terkunci
+    // bertanya tiap 4 detik, jadi 15 semenit masih di bawah batasnya.
+    public function test_kiriman_lebih_dari_dua_puluh_semenit_ditahan_lalu_lolos_lagi(): void
+    {
+        for ($kirim = 1; $kirim <= 20; $kirim++) {
+            $this->kirimSinkron($this->tokenSesi, [])->assertOk();
+        }
+
+        $this->kirimSinkron($this->tokenSesi, [])->assertStatus(429);
+
+        $this->travel(61)->seconds();
+
+        $this->kirimSinkron($this->tokenSesi, [])->assertOk();
+    }
+
     // HP yang diam mengabari server sekitar semenit sekali tanpa membawa
     // jawaban, supaya papan pantau tidak menyebutnya terputus. Kabar itu
     // cukup memperbarui terakhir_sinkron tanpa mencari soal milik siswa.

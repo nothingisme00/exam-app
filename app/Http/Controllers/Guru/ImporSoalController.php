@@ -85,6 +85,7 @@ class ImporSoalController extends Controller
         $soal = [];
         $kesalahan = [];
         $bukanTemplate = [];
+        $metafile = [];
 
         // Nama berkas hanya ditulis kalau berkasnya lebih dari satu, karena
         // nomor baris dari dua berkas bisa sama.
@@ -92,6 +93,12 @@ class ImporSoalController extends Controller
             $nama = $satu->getClientOriginalName();
             $hasil = BacaTemplateSoal::jalankan($satu->getRealPath());
             $asal = ['berkas' => count($berkas) > 1 ? $nama : null];
+
+            if ($hasil['metafile'] ?? false) {
+                $metafile[] = $nama;
+
+                continue;
+            }
 
             if ($hasil['jenis'] === null) {
                 $bukanTemplate[] = $nama;
@@ -110,6 +117,14 @@ class ImporSoalController extends Controller
             foreach ($hasil['kesalahan'] as $isi) {
                 $kesalahan[] = [...$isi, ...$asal];
             }
+        }
+
+        // Gambar WMF atau EMF, biasanya hasil salin dari Word, lihat
+        // BacaTemplateSoal::adaGambarMetafile.
+        if ($metafile !== []) {
+            throw ValidationException::withMessages([
+                'berkas' => 'Berkas '.implode(', ', $metafile).' berisi gambar yang tidak bisa dibaca. Simpan gambarnya sebagai JPG atau PNG, tempel lagi, lalu unggah.',
+            ]);
         }
 
         if ($bukanTemplate !== []) {

@@ -661,9 +661,16 @@ Lulus kalau `http_req_duration` p95 di bawah 500 milidetik, tidak ada balasan
 Setiap perangkat maya memakai memori laptop. Kalau laptopnya tidak kuat,
 turunkan lewat `$env:PERANGKAT = 1000`.
 
-Kalau database yang jadi leher botol, ganti `SESSION_DRIVER` dan
-`CACHE_STORE` di `.env` server menjadi `file` lalu ulangi. Keduanya hanya
-setelan, tanpa kode.
+Setiap perangkat maya mengirim jawaban tiap 5 detik, irama terberat HP sejak
+18 November 2026. HP yang diam berkabar tiap 10 detik, jadi untuk meniru ujian
+biasa jalankan dengan `$env:JEDA = 10`.
+
+Jangan mengganti `SESSION_DRIVER` dan `CACHE_STORE` menjadi `file`, walaupun
+database yang jadi leher botol. Dengan sesi berkas, menyalakan kode dari HP
+superadmin tidak lagi mengeluarkan perangkat lain, dan dengan cache berkas
+hitungan pembatas masuk tidak atomik. `deploy/pasang.sh` menolak memasang
+dengan setelan itu. Catat angkanya dan alamat yang paling lambat, lalu ukur
+jumlah query alamat itu sebelum mengubah apapun.
 
 Sesudah selesai, kosongkan database sebelum data sungguhan masuk:
 

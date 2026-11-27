@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AkunMasihAktif;
 use App\Http\Middleware\AuthenticateSession;
+use App\Http\Middleware\BatasKiriman;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\LanggananSekolah;
@@ -41,6 +42,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'peran' => EnsureRole::class,
             'peserta' => PesertaUjianAktif::class,
+            'batas' => BatasKiriman::class,
             'langganan' => LanggananSekolah::class,
             'perawatan' => ModePerawatan::class,
             'dua-langkah' => WajibDuaLangkah::class,
