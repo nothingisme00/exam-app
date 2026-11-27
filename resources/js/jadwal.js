@@ -222,7 +222,7 @@ export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {
         const kunci = jadwal.jam + '|' + mapel
 
         if (! satuHari.sesi.has(kunci)) {
-            satuHari.sesi.set(kunci, { kunci, nomor_sesi: jadwal.nomor_sesi, jam: jadwal.jam, mapel, ruang: [], siswa: 0, selesai: true })
+            satuHari.sesi.set(kunci, { kunci, mulai: jadwal.mulai, nomor_sesi: jadwal.nomor_sesi, jam: jadwal.jam, mapel, ruang: [], siswa: 0, selesai: true })
         }
 
         const sesi = satuHari.sesi.get(kunci)
@@ -235,6 +235,31 @@ export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {
     }
 
     return [...hari.values()].map((satu) => ({ ...satu, sesi: [...satu.sesi.values()] }))
+}
+
+// Ujian yang bisa dibatalkan dari satu kelompok sesi, satu butir per paket.
+// Jumlah siswa dan ruangnya dihitung dari seluruh daftar pada jam itu, bukan
+// hanya ruang yang lolos saringan, karena server membatalkan semua ruangnya.
+export function ujianDiSesi(daftar, sesi) {
+    const dipakai = new Set(sesi.ruang.flatMap((jadwal) => jadwal.paket.map((paket) => paket.id)))
+    const ujian = new Map()
+
+    for (const jadwal of daftar) {
+        if (jadwal.mulai !== sesi.mulai) continue
+
+        for (const paket of jadwal.paket) {
+            if (! dipakai.has(paket.id)) continue
+
+            if (! ujian.has(paket.id)) {
+                ujian.set(paket.id, { id: paket.id, nama: paket.nama, siswa: 0, ruang: 0 })
+            }
+
+            ujian.get(paket.id).siswa += paket.siswa
+            ujian.get(paket.id).ruang += 1
+        }
+    }
+
+    return [...ujian.values()]
 }
 
 // Ruang yang sudah ditutup tidak butuh pengawas lagi.

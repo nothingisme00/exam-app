@@ -937,6 +937,77 @@ class SesiUjianTest extends TestCase
         $this->assertNotNull(SesiUjian::find($sesi->id));
     }
 
+    // Pemilik produk 27 November 2026: ujian yang terlanjur dijadwalkan
+    // dibatalkan sekaligus di semua ruangnya, bukan per ruang. Ruang yang juga
+    // berisi mapel lain tetap ada beserta siswa mapel itu.
+    public function test_batalkan_ujian_mengeluarkan_siswa_paket_itu_dari_semua_ruangnya(): void
+    {
+        $mtk = $this->paketTerkunci('UAS Matematika');
+        $agama = $this->paketTerkunci('UAS Agama Kristen');
+        $ruang1 = $this->sesiPada('Ruang 1', '2026-12-10 07:30', '2026-12-10 09:00');
+        $ruang2 = $this->sesiPada('Ruang 2', '2026-12-10 07:30', '2026-12-10 09:00');
+        $siang = $this->sesiPada('Ruang 1', '2026-12-10 10:00', '2026-12-10 11:30');
+
+        $this->tempatkan($ruang1, $mtk, 'aaaa11111');
+        $this->tempatkan($ruang2, $mtk, 'aaaa22222');
+        $kristen = $this->tempatkan($ruang2, $agama, 'aaaa33333');
+        $mtkSiang = $this->tempatkan($siang, $mtk, 'aaaa44444');
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/batalkan', [
+            'paket_id' => $mtk->id,
+            'jadwal_mulai' => '2026-12-10 07:30',
+        ])->assertSessionHas('berhasil', 'UAS Matematika jam 07:30 dibatalkan. 2 siswa keluar dari 2 ruang.');
+
+        $this->assertNull(SesiUjian::find($ruang1->id), 'Ruang yang jadi kosong ikut dihapus.');
+        $this->assertSame([$kristen->id], $ruang2->peserta()->pluck('id')->all());
+        $this->assertNotNull(PesertaUjian::find($mtkSiang->id), 'Jam lain tidak ikut dibatalkan.');
+    }
+
+    public function test_batalkan_ujian_ditolak_semua_kalau_satu_ruang_sudah_dikerjakan(): void
+    {
+        $mtk = $this->paketTerkunci('UAS Matematika');
+        $ruang1 = $this->sesiPada('Ruang 1', '2026-12-10 07:30', '2026-12-10 09:00');
+        $ruang2 = $this->sesiPada('Ruang 2', '2026-12-10 07:30', '2026-12-10 09:00');
+        $belum = $this->tempatkan($ruang1, $mtk, 'aaaa11111');
+        $this->tempatkan($ruang2, $mtk, 'aaaa22222', 'dikumpulkan');
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/batalkan', [
+            'paket_id' => $mtk->id,
+            'jadwal_mulai' => '2026-12-10 07:30',
+        ])->assertSessionHas('pesan', 'Ujian ini sudah dikerjakan siswa di Ruang 2, jadi tidak bisa dibatalkan.');
+
+        $this->assertNotNull(PesertaUjian::find($belum->id));
+    }
+
+    public function test_batalkan_ujian_ditolak_kalau_ruangnya_sedang_berjalan(): void
+    {
+        $mtk = $this->paketTerkunci('UAS Matematika');
+        $ruang = $this->sesiPada('Ruang 1', '2026-12-10 07:30', '2026-12-10 09:00');
+        $ruang->forceFill(['status' => 'berjalan', 'token' => '482913', 'token_dibuka_pada' => now()])->save();
+        $peserta = $this->tempatkan($ruang, $mtk, 'aaaa11111');
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/batalkan', [
+            'paket_id' => $mtk->id,
+            'jadwal_mulai' => '2026-12-10 07:30',
+        ])->assertSessionHas('pesan', 'Ruang 1 sedang berjalan. Batalkan sesudah sesinya ditutup.');
+
+        $this->assertNotNull(PesertaUjian::find($peserta->id));
+    }
+
+    public function test_daftar_jadwal_menyebut_paket_tiap_ruang_untuk_tombol_batalkan(): void
+    {
+        $mtk = $this->paketTerkunci('UAS Matematika');
+        $ruang = $this->sesiPada('Ruang 1', '2026-12-10 07:30', '2026-12-10 09:00');
+        $this->tempatkan($ruang, $mtk, 'aaaa11111');
+        $this->tempatkan($ruang, $mtk, 'aaaa22222');
+
+        $this->actingAs($this->panitia)->get('/operator/sesi')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('daftar.0.mulai', '2026-12-10 07:30')
+                ->where('daftar.0.paket', [['id' => $mtk->id, 'nama' => 'UAS Matematika', 'siswa' => 2]])
+        );
+    }
+
     // Tombolnya tidak disembunyikan. Tombol yang hilang tanpa kalimat pernah
     // membuat operator mengira ada aturan tersembunyi.
     public function test_layar_rinci_menyebut_alasan_jadwal_tidak_bisa_dihapus(): void
@@ -1061,6 +1132,19 @@ class SesiUjianTest extends TestCase
             'paket_id' => $this->paketTerkunci('UAS Matematika')->id,
             'status' => $status,
         ]);
+    }
+
+    private function tempatkan(SesiUjian $sesi, PaketUjian $paket, string $identitas, string $status = 'belum_masuk'): PesertaUjian
+    {
+        $siswa = Pengguna::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'peran' => Peran::Siswa,
+            'nama' => 'Siswa '.$identitas,
+            'identitas' => $identitas,
+            'kata_sandi' => 'rahasia123',
+        ]);
+
+        return $sesi->peserta()->create(['siswa_id' => $siswa->id, 'paket_id' => $paket->id, 'status' => $status]);
     }
 
     private function isianJadwal(SesiUjian $sesi): array

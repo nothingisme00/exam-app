@@ -21,6 +21,22 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-27-5',
+        'versi' => '1.29',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'sesi',
+                'judul' => 'Batalkan ujian sekaligus',
+                'isi' => [
+                    'Tombol Batalkan di tiap sesi Jadwal ujian',
+                    'Semua ruang ujian itu batal sekaligus',
+                    'Siswa mapel lain di ruang itu tetap',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-11-27-4',
         'versi' => '1.28',
         'guru' => [

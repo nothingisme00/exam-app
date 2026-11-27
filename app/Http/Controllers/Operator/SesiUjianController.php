@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Operator;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Operator\BatalkanUjianRequest;
 use App\Http\Requests\Operator\JadwalkanRequest;
 use App\Http\Requests\Operator\SesiRequest;
 use App\Http\Requests\Operator\TambahPesertaRequest;
@@ -52,14 +53,17 @@ class SesiUjianController extends Controller
                 ->get()
             : collect();
 
-        // Mapel tiap jadwal dari paket siswanya, satu query untuk semua jadwal.
-        // Memuat peserta.paket.mapel akan membaca seluruh baris peserta.
-        $mapel = PesertaUjian::whereIn('sesi_id', $sesi->pluck('id'))
+        // Paket dan mapel tiap jadwal dari siswanya, satu query untuk semua
+        // jadwal. Memuat peserta.paket.mapel akan membaca seluruh baris
+        // peserta. Paketnya dipakai tombol Batalkan ujian.
+        $paket = PesertaUjian::whereIn('sesi_id', $sesi->pluck('id'))
             ->join('paket_ujian', 'paket_ujian.id', '=', 'peserta_ujian.paket_id')
             ->join('mapel', 'mapel.id', '=', 'paket_ujian.mapel_id')
-            ->distinct()
+            ->groupBy('peserta_ujian.sesi_id', 'paket_ujian.id', 'paket_ujian.nama', 'mapel.nama')
             ->orderBy('mapel.nama')
-            ->get(['peserta_ujian.sesi_id', 'mapel.nama'])
+            ->orderBy('paket_ujian.nama')
+            ->toBase()
+            ->get(['peserta_ujian.sesi_id', 'paket_ujian.id', 'paket_ujian.nama', 'mapel.nama as mapel', DB::raw('count(*) as siswa')])
             ->groupBy('sesi_id');
 
         $nomorSesi = NomorSesi::untuk($sesi);
@@ -74,7 +78,12 @@ class SesiUjianController extends Controller
             // Alamat cetak daftar hadir semua ruang hari itu.
             'tanggal' => $satu->jadwal_mulai->toDateString(),
             'jam' => $satu->jadwal_mulai->format('H:i').' - '.$satu->jadwal_selesai->format('H:i'),
-            'mapel' => $mapel->get($satu->id, collect())->pluck('nama')->all(),
+            'mulai' => $satu->jadwal_mulai->format('Y-m-d H:i'),
+            'mapel' => $paket->get($satu->id, collect())->pluck('mapel')->unique()->values()->all(),
+            'paket' => $paket->get($satu->id, collect())
+                ->map(fn ($isi) => ['id' => $isi->id, 'nama' => $isi->nama, 'siswa' => (int) $isi->siswa])
+                ->values()
+                ->all(),
             'status' => $satu->status,
             'waktu_habis' => TutupSesi::waktuHabis($satu),
             'jumlah_peserta' => $satu->peserta_count,
@@ -536,6 +545,67 @@ class SesiUjianController extends Controller
         }
 
         return redirect('/operator/sesi')->with('berhasil', 'Jadwal sudah dihapus.');
+    }
+
+    // Satu ujian yang terlanjur dijadwalkan dibatalkan di semua ruangnya
+    // sekaligus, keputusan pemilik produk 27 November 2026. Dulu hanya per
+    // ruang, dan ruang yang juga berisi mapel lain ikut kehilangan siswanya.
+    // Yang keluar hanya siswa paket itu pada jam itu. Ruang yang jadi kosong
+    // dihapus, ruang yang masih berisi mapel lain tetap ada. Aturan tolaknya
+    // sama dengan alasanTidakBisaDihapus, dibaca untuk semua ruangnya dulu,
+    // jadi dibatalkan semua atau tidak sama sekali.
+    public function batalkan(BatalkanUjianRequest $request): RedirectResponse
+    {
+        $isian = $request->validated();
+        $paket = PaketUjian::with('mapel:id,nama')->findOrFail($isian['paket_id']);
+        $mulai = Carbon::parse($isian['jadwal_mulai']);
+
+        $hasil = DB::transaction(function () use ($request, $paket, $mulai) {
+            // Dikunci seperti Hapus jadwal, supaya siswa yang menekan Mulai
+            // atau pengawas yang menekan Buka sesi di detik yang sama antre.
+            $ruang = SesiUjian::where('tahun_ajaran_id', $request->tahun->id)
+                ->where('jadwal_mulai', $mulai)
+                ->whereHas('peserta', fn ($q) => $q->where('paket_id', $paket->id))
+                ->orderBy('ruangan')
+                ->lockForUpdate()
+                ->get();
+
+            if ($ruang->isEmpty()) {
+                return 'Jadwal ujian ini sudah tidak ada.';
+            }
+
+            if ($berjalan = $ruang->firstWhere('status', 'berjalan')) {
+                return $berjalan->ruangan.' sedang berjalan. Batalkan sesudah sesinya ditutup.';
+            }
+
+            $dikerjakan = PesertaUjian::whereIn('sesi_id', $ruang->pluck('id'))
+                ->where('paket_id', $paket->id)
+                ->where('status', '!=', 'belum_masuk')
+                ->value('sesi_id');
+
+            if ($dikerjakan !== null) {
+                return 'Ujian ini sudah dikerjakan siswa di '.$ruang->firstWhere('id', $dikerjakan)->ruangan.', jadi tidak bisa dibatalkan.';
+            }
+
+            $siswa = PesertaUjian::whereIn('sesi_id', $ruang->pluck('id'))->where('paket_id', $paket->id)->delete();
+
+            foreach ($ruang as $satu) {
+                $satu->peserta()->exists()
+                    ? $satu->update(['nama' => $this->namaSesi($request, $satu)])
+                    : $satu->delete();
+            }
+
+            return ['siswa' => $siswa, 'ruang' => $ruang->count()];
+        });
+
+        if (is_string($hasil)) {
+            return back()->with('pesan', $hasil);
+        }
+
+        $ujian = TampilanSekolah::sebutan($request->user()->sekolah)[$paket->jenis_ujian].' '.$paket->mapel->nama;
+
+        return back()->with('berhasil', $ujian.' jam '.$mulai->format('H:i').' dibatalkan. '
+            .$hasil['siswa'].' siswa keluar dari '.$hasil['ruang'].' ruang.');
     }
 
     // Penempatan massal. Panitia memilih kelas, paket, lalu mencentang siswa.

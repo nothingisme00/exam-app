@@ -9084,3 +9084,38 @@ formulir kelas), guru di 1366 dengan pratinjau HP siswa yang tetap terang, dan
 guru di HP 360 tanpa geser ke samping. Layar masuk dan beranda siswa tetap
 terang walau kuki gelap masih ada. Tesnya di `tests/js/tema.test.js`,
 `TemaGelapTest`, dan `WarnaSekolahTest`.
+
+## Perubahan 27 November 2026: batalkan satu ujian sekaligus
+
+Pemilik produk minta operator tetap bisa membatalkan ujian yang terlanjur
+dijadwalkan. Dulu hanya Hapus jadwal per ruang di rinci jadwal, jadi ujian di
+19 ruang dihapus 19 kali, dan ruang yang juga berisi mapel lain ikut kehilangan
+siswanya. Dipilih: **satu tombol per mapel pada satu jam** (per sesi apapun
+mapelnya dan cukup yang sudah ada tidak dipilih). PRD 7.4 sudah diperbarui.
+Tidak ada migrasi.
+
+Tombol Batalkan di judul tiap kelompok sesi `Operator/SesiUjian.vue`, alamatnya
+`POST /operator/sesi/batalkan` (`SesiUjianController::batalkan`,
+`BatalkanUjianRequest`) dengan `paket_id` dan `jadwal_mulai`. Hal yang gampang
+rusak:
+
+1. **Satuannya paket pada satu jam mulai,** di semua ruang tahun ajaran aktif
+   yang berisi siswa paket itu. Paket yang dibagi ke beberapa sesi dibatalkan
+   per jam. Yang dihapus hanya baris peserta paket itu, ruang yang jadi kosong
+   dihapus, dan ruang lain ditulis ulang namanya lewat `namaSesi`.
+2. **Semua atau tidak sama sekali.** Ruang dikunci `lockForUpdate`, lalu ruang
+   `berjalan` atau siswa paket itu yang bukan `belum_masuk` menolak seluruhnya
+   dengan `pesan` yang menyebut ruangnya. Aturannya sama dengan
+   `alasanTidakBisaDihapus`.
+3. **Jumlah di kartu tanya dari seluruh daftar,** lewat `ujianDiSesi` di
+   `resources/js/jadwal.js`, bukan hanya ruang yang lolos kotak cari, karena
+   server membatalkan semua ruangnya. Kelompok berisi lebih dari satu paket
+   membuka kartu pilihan paket dulu. Tiap baris `index` sekarang membawa
+   `mulai` dan `paket` (id, nama, jumlah siswa), satu query `groupBy`.
+4. **Sesi yang semua ruangnya ditutup tidak ditawari tombol.** Hapus jadwal per
+   ruang di rinci jadwal tetap ada.
+
+Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 dengan dua ruang uji
+paket 21 SMK Contoh yang sudah dihapus lagi: kartu tanya menyebut 4 siswa dari
+2 ruang, lalu kedua ruang hilang. Kartu pilihan paket dan penolakan baru lewat
+tes. Tesnya di `SesiUjianTest` dan `tests/js/jadwal.test.js`.

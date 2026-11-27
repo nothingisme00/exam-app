@@ -1,13 +1,15 @@
 <script setup>
-import { Link, useForm } from '@inertiajs/vue3'
+import { Link, router, useForm } from '@inertiajs/vue3'
 import { computed, ref, watch } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Isian from '../../Komponen/Isian.vue'
+import KartuPopup from '../../Komponen/KartuPopup.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import LinkBersama from '../../Komponen/LinkBersama.vue'
 import Utama from '../../Layouts/Utama.vue'
-import { jumlahTanpaPengawas, susunJadwalHari } from '../../jadwal.js'
+import { jumlahTanpaPengawas, susunJadwalHari, ujianDiSesi } from '../../jadwal.js'
+import { tanya } from '../../tanya.js'
 
 const props = defineProps({
     tahunAjaran: { type: Object, default: null },
@@ -73,6 +75,34 @@ const lencana = (jadwal) => LENCANA[jadwal.waktu_habis ? 'waktu_habis' : jadwal.
 
 function simpan() {
     isian.post('/operator/sesi')
+}
+
+// Batalkan ujian yang terlanjur dijadwalkan, di semua ruangnya sekaligus.
+// Keputusan pemilik produk 27 November 2026. Kelompok yang berisi lebih dari
+// satu paket, misalnya Agama Islam dan Agama Kristen di ruang yang sama,
+// menanyakan paket mana dulu.
+const pilihBatal = ref(null)
+
+function mulaiBatal(sesi) {
+    const ujian = ujianDiSesi(props.daftar, sesi)
+
+    if (ujian.length === 1) {
+        batalkan(sesi, ujian[0])
+    } else {
+        pilihBatal.value = { sesi, ujian }
+    }
+}
+
+async function batalkan(sesi, ujian) {
+    // Kartu pilihan ditutup dulu supaya tidak ada dua kartu bertumpuk.
+    pilihBatal.value = null
+
+    const isi = 'Batalkan ' + ujian.nama + ' jam ' + sesi.jam + '? '
+        + angka(ujian.siswa) + ' siswa keluar dari ' + angka(ujian.ruang) + ' ruang. Ruang yang jadi kosong ikut dihapus.'
+
+    if (await tanya(isi, { tombol: 'Batalkan ujian', batal: 'Kembali', bahaya: true })) {
+        router.post('/operator/sesi/batalkan', { paket_id: ujian.id, jadwal_mulai: sesi.mulai }, { preserveScroll: true })
+    }
 }
 </script>
 
@@ -210,10 +240,10 @@ function simpan() {
 
                 <div v-show="hariDibuka(satu)" class="mt-3 space-y-4">
                     <div v-for="sesi in satu.sesi" :key="sesi.kunci">
-                        <h3>
+                        <h3 class="flex items-start gap-2">
                             <button
                                 type="button"
-                                class="flex min-h-11 w-full items-start gap-2 text-left"
+                                class="flex min-h-11 min-w-0 grow items-start gap-2 text-left"
                                 :aria-expanded="sesiDibuka(satu, sesi)"
                                 @click="alih(kunciSesi(satu, sesi), ! sesi.selesai)"
                             >
@@ -232,6 +262,18 @@ function simpan() {
                                         <span class="whitespace-nowrap">{{ angka(sesi.siswa) }} siswa</span>
                                     </span>
                                 </span>
+                            </button>
+                            <!-- Sesi yang semua ruangnya ditutup tidak ditawari.
+                                 Alasan tolak lainnya, misalnya ruang yang
+                                 sedang berjalan, ditulis server sebagai pesan
+                                 kuning. -->
+                            <button
+                                v-if="! sesi.selesai && sesi.ruang.some((jadwal) => jadwal.paket.length)"
+                                type="button"
+                                class="tombol tombol-bahaya tombol-kecil shrink-0"
+                                @click="mulaiBatal(sesi)"
+                            >
+                                Batalkan
                             </button>
                         </h3>
 
@@ -265,5 +307,31 @@ function simpan() {
                 </div>
             </section>
         </div>
+
+        <KartuPopup v-if="pilihBatal" @tutup="pilihBatal = null">
+            <template #judul>
+                <h2 class="text-lg font-semibold">Batalkan ujian mana?</h2>
+                <p class="mt-1 text-base text-slate-600">{{ pilihBatal.sesi.jam }}</p>
+            </template>
+
+            <ul class="daftar mt-4">
+                <li v-for="ujian in pilihBatal.ujian" :key="ujian.id" class="flex items-center gap-3 px-4 py-3">
+                    <span class="min-w-0 grow">
+                        <span class="block text-base font-semibold wrap-break-word">{{ ujian.nama }}</span>
+                        <span class="block text-base text-slate-600">
+                            <span class="whitespace-nowrap">{{ angka(ujian.siswa) }} siswa</span> ·
+                            <span class="whitespace-nowrap">{{ angka(ujian.ruang) }} ruang</span>
+                        </span>
+                    </span>
+                    <button type="button" class="tombol tombol-bahaya tombol-kecil shrink-0" @click="batalkan(pilihBatal.sesi, ujian)">
+                        Batalkan
+                    </button>
+                </li>
+            </ul>
+
+            <template #tombol>
+                <button type="button" class="tombol tombol-sekunder" @click="pilihBatal = null">Kembali</button>
+            </template>
+        </KartuPopup>
     </Utama>
 </template>

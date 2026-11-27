@@ -9,6 +9,7 @@ import {
     susunJadwal,
     susunJadwalHari,
     susunRuang,
+    ujianDiSesi,
 } from '../../resources/js/jadwal.js'
 
 // Siswa satu paket dibagi ke beberapa sesi di ruang yang sama, keputusan
@@ -372,5 +373,31 @@ describe('susun daftar jadwal per hari dan sesi', () => {
         expect(hari.map((satu) => satu.tanggal)).toEqual(['2026-12-04'])
         expect(hari[0].sesi.flatMap((s) => s.ruang.map((r) => r.id))).toEqual([2, 4, 5])
         expect(jumlahTanpaPengawas(daftar)).toBe(3)
+    })
+})
+
+// Batalkan ujian di daftar Jadwal ujian, keputusan pemilik produk 27 November
+// 2026. Satu butir per paket, dihitung dari semua ruang pada jam itu.
+describe('ujian yang bisa dibatalkan dari satu sesi', () => {
+    const ruang = (id, mulai, ruangan, paket) => ({ id, mulai, ruangan, paket })
+    const mtkX = { id: 7, nama: 'UAS - Matematika - Kelas X', siswa: 30 }
+
+    const daftar = [
+        ruang(1, '2026-12-04 07:30', 'X DKV', [mtkX]),
+        ruang(2, '2026-12-04 07:30', 'X FARMASI A', [mtkX, { id: 9, nama: 'UAS - Agama Kristen - Kelas X', siswa: 4 }]),
+        ruang(3, '2026-12-04 07:30', 'XI DKV', [{ id: 8, nama: 'UAS - Matematika - Kelas XI', siswa: 25 }]),
+        ruang(4, '2026-12-05 07:30', 'X DKV', [mtkX]),
+    ]
+
+    it('menjumlah siswa dan ruang paket itu di semua ruang pada jam yang sama', () => {
+        const sesi = { mulai: '2026-12-04 07:30', ruang: [daftar[0]] }
+
+        expect(ujianDiSesi(daftar, sesi)).toEqual([{ id: 7, nama: 'UAS - Matematika - Kelas X', siswa: 60, ruang: 2 }])
+    })
+
+    it('ruang berisi dua paket menawarkan keduanya', () => {
+        const sesi = { mulai: '2026-12-04 07:30', ruang: [daftar[1]] }
+
+        expect(ujianDiSesi(daftar, sesi).map((satu) => [satu.id, satu.ruang])).toEqual([[7, 2], [9, 1]])
     })
 })
