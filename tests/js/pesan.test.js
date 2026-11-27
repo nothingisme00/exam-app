@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
     LANGKAH_TERKUNCI,
     PESAN_KODE,
+    PESAN_KODE_TANPA_PENGAWAS,
     PESAN_PERLU_TOKEN,
     PESAN_SANDI_BERUBAH,
     PESAN_SEMUA_TERSIMPAN,
@@ -9,11 +10,27 @@ import {
     PESAN_TERTUNDA,
     PESAN_WAKTU_HABIS,
     bentukWaktu,
+    langkahTerkunci,
+    mintaTolong,
     pesanKumpulkanNanti,
+    pesanPerluToken,
+    pesanSandiBerubah,
     pesanTertinggal,
     pesanTertinggalDiBeranda,
     terjemahkan,
 } from '../../resources/js/ujian/pesan.js'
+
+// Kalimat untuk ruang di sekolah yang mematikan mode pengawas, 27 November
+// 2026. Dipakai dua tes di bawah.
+const TANPA_PENGAWAS = [
+    ...Object.keys(PESAN_KODE).map((kode) => terjemahkan(kode, false)),
+    ...langkahTerkunci(false),
+    pesanPerluToken(false),
+    pesanSandiBerubah(false),
+    pesanTertinggal(3, false),
+    pesanTertinggalDiBeranda(3, false),
+    mintaTolong(false),
+]
 
 // Satu siswa yang melihat kata gagal akan membuat satu ruangan ikut panik
 // dalam waktu kurang dari satu menit. Aturan ini dijaga tes supaya tidak
@@ -35,6 +52,7 @@ describe('kalimat untuk layar siswa', () => {
             pesanTertinggalDiBeranda(3),
             pesanKumpulkanNanti(10),
             terjemahkan('entah apa'),
+            ...TANPA_PENGAWAS,
         ]
 
         semua.forEach((kalimat) => {
@@ -42,6 +60,26 @@ describe('kalimat untuk layar siswa', () => {
                 expect(kalimat.toLowerCase()).not.toContain(kata)
             })
         })
+    })
+
+    // Di ruang tanpa pengawas tidak ada yang bisa dipanggil sebagai pengawas,
+    // dan yang membuka layar terkunci adalah operator.
+    it('ruang tanpa pengawas tidak pernah menyebut pengawas', () => {
+        TANPA_PENGAWAS.forEach((kalimat) => expect(kalimat.toLowerCase()).not.toContain('pengawas'))
+
+        expect(langkahTerkunci(false).join(' ')).toContain('Operator menekan Izinkan lanjut')
+        expect(Object.keys(PESAN_KODE)).toEqual(expect.arrayContaining(Object.keys(PESAN_KODE_TANPA_PENGAWAS)))
+    })
+
+    // Bawaan tetap kalimat lama, supaya sekolah yang memakai pengawas tidak
+    // berubah satu huruf pun.
+    it('bawaannya tetap kalimat dengan pengawas', () => {
+        expect(langkahTerkunci()).toEqual(LANGKAH_TERKUNCI)
+        expect(pesanPerluToken()).toBe(PESAN_PERLU_TOKEN)
+        expect(pesanSandiBerubah()).toBe(PESAN_SANDI_BERUBAH)
+        expect(terjemahkan('belum_hadir')).toBe(PESAN_KODE.belum_hadir)
+        expect(pesanTertinggal(3)).toBe('Ada 3 jawaban yang belum terkirim. Panggil pengawas.')
+        expect(pesanTertinggalDiBeranda(3)).toContain('Panggil pengawas sebelum memulai ujian lain.')
     })
 
     it('kode yang tidak dikenal tetap menghasilkan kalimat yang menenangkan', () => {

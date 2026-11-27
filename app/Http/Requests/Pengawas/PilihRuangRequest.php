@@ -24,8 +24,9 @@ class PilihRuangRequest extends Isian
         $this->alamat = LinkPengawas::bersama($kunci);
         $sekolah = JagaController::sekolah($kunci);
 
-        // Link yang mati ditampilkan oleh halamannya sendiri.
-        if ($sekolah === null) {
+        // Link yang mati, atau sekolah yang mematikan mode pengawas,
+        // ditampilkan oleh halamannya sendiri.
+        if ($sekolah === null || ! $sekolah->pakaiPengawas()) {
             $this->hentikan(redirect($this->alamat));
         }
 

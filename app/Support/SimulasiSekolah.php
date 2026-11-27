@@ -154,9 +154,13 @@ class SimulasiSekolah
                 self::akun($latihan, Peran::Operator, 'Operator Latihan');
             }
 
-            if ($latihan->kunci_pengawas === null) {
-                $latihan->forceFill(['kunci_pengawas' => LinkPengawas::kunciBersama()])->save();
-            }
+            // Gladi bersih mengikuti mode pengawas sekolah asli saat dibuat dan
+            // saat diulang, supaya sama dengan hari ujian sungguhan. 27
+            // November 2026.
+            $latihan->forceFill([
+                'kunci_pengawas' => $latihan->kunci_pengawas ?? LinkPengawas::kunciBersama(),
+                'pakai_pengawas' => Sekolah::find($latihan->latihan_untuk_id)?->pakaiPengawas() ?? true,
+            ])->save();
 
             // Ketentuan supaya guru latihan bisa mencoba Paket baru.
             foreach (PaketUjian::JENIS_UJIAN as $jenis) {
@@ -268,6 +272,8 @@ class SimulasiSekolah
                 'jumlah_siswa' => $satu->siswa_count,
             ])->values(),
             'link_bersama' => $latihan->kunci_pengawas ? url(LinkPengawas::bersama($latihan->kunci_pengawas)) : null,
+            // Tanpa pengawas, bagian Link pengawas diganti satu baris.
+            'pakai_pengawas' => $latihan->pakaiPengawas(),
             'sesi' => $sesi->groupBy(fn (SesiUjian $satu) => $satu->jadwal_mulai->getTimestamp())
                 ->map(fn ($sejam) => [
                     'nomor' => $nomor[$sejam->first()->id],

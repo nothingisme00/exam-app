@@ -169,9 +169,14 @@ class HandleInertiaRequests extends Middleware
     private static function mengawasHariIni(Pengguna $guru): bool
     {
         // Rentang jam, bukan whereDate, supaya indeks jadwal_mulai terpakai.
+        // Sekolah tanpa pengawas hanya menyisakan ruang ulangan harian untuk
+        // guru, sama dengan WewenangPengawas, supaya butirnya tidak menuju
+        // papan pantau yang menolak.
         return SesiUjian::where('pengawas_id', $guru->id)
             ->where('status', '!=', 'ditutup')
             ->whereBetween('jadwal_mulai', [today(), today()->endOfDay()])
+            ->when(! $guru->sekolah->pakaiPengawas(), fn ($isi) => $isi
+                ->whereHas('peserta.paket', fn ($paket) => $paket->where('jenis_ujian', PaketUjian::ULANGAN)))
             ->exists();
     }
 

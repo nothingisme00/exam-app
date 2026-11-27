@@ -13,6 +13,7 @@ use App\Models\Pengguna;
 use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
 use App\Models\TahunAjaran;
+use App\Support\BukaRuang;
 use App\Support\JadwalSiswa;
 use App\Support\LinkPengawas;
 use App\Support\NomorSesi;
@@ -100,6 +101,9 @@ class SesiUjianController extends Controller
             // Link pengawas bersama sama untuk semua hari, jadi tampil di sini
             // kapan saja. Dibuat dan diganti lewat /pengawas/link-bersama.
             'linkBersama' => $kunciBersama === null ? null : url(LinkPengawas::bersama($kunciBersama)),
+            // Mode pengawas mati: link bersama dan penyaring Belum ada
+            // pengawas tidak tampil, 27 November 2026.
+            'pakaiPengawas' => $request->user()->sekolah->pakaiPengawas(),
         ]);
     }
 
@@ -428,6 +432,10 @@ class SesiUjianController extends Controller
                 'berlaku_sampai' => WewenangPengawas::akhirTugas($sesi)->translatedFormat('j F Y, H:i'),
                 'lewat' => now()->gt(WewenangPengawas::akhirTugas($sesi)),
             ],
+            // Mode pengawas mati: kartu Link pengawas diganti jam ruang ini
+            // terbuka sendiri. Ruang ulangan tidak pernah sampai ke sini.
+            'pakaiPengawas' => $request->user()->sekolah->pakaiPengawas(),
+            'terbukaSendiriPada' => BukaRuang::bisaDibukaMulai($sesi)->format('H:i'),
             'kelompok' => $this->kelompokPeserta($sesi),
             'paket' => PaketUjian::where('tahun_ajaran_id', $tahun)
                 ->where('status', 'terkunci')

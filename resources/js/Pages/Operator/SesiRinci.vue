@@ -17,6 +17,9 @@ const props = defineProps({
     // Alasan jadwal ini belum bisa dihapus, atau null.
     belumBisaHapus: { type: String, default: null },
     linkPengawas: { type: Object, required: true },
+    // Mode pengawas dimatikan operator, 27 November 2026.
+    pakaiPengawas: { type: Boolean, default: true },
+    terbukaSendiriPada: { type: String, default: '' },
     kelompok: { type: Array, required: true },
     paket: { type: Array, required: true },
     kelas: { type: Array, required: true },
@@ -234,7 +237,16 @@ async function hapusJadwal() {
             </fieldset>
         </form>
 
-        <div v-if="sesi.status !== 'ditutup'" class="kartu mt-4">
+        <!-- Mode pengawas dimatikan di Pengaturan, 27 November 2026. Link
+             pengawas tidak berlaku, jadi kartunya diganti jam terbukanya. -->
+        <div v-if="! pakaiPengawas" class="kartu mt-4">
+            <h2 class="text-lg font-semibold">Pengawas</h2>
+            <p class="mt-2 text-base text-slate-600">
+                Tanpa pengawas<template v-if="sesi.status === 'terjadwal'"> · terbuka sendiri pukul {{ terbukaSendiriPada }}</template>
+            </p>
+        </div>
+
+        <div v-else-if="sesi.status !== 'ditutup'" class="kartu mt-4">
             <h2 class="text-lg font-semibold">Link pengawas</h2>
 
             <template v-if="linkPengawas.alamat">

@@ -6,6 +6,7 @@ import Isian from '../../Komponen/Isian.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { salinTeks } from '../../salin.js'
 import { tanya } from '../../tanya.js'
 
 // Gladi bersih operator, guru, pengawas, dan siswa di sekolah latihan
@@ -97,28 +98,11 @@ async function hapus() {
 
 // Link per ruang tidak ditulis di layar sejak 22 November 2026, jadi salin
 // wajib jalan juga di alamat http biasa, tempat browser menolak clipboard.
-// Cadangannya cara lama lewat textarea sementara.
 async function salin(kunci, isi) {
-    try {
-        await navigator.clipboard.writeText(isi)
-    } catch {
-        const tempat = document.createElement('textarea')
-        tempat.value = isi
-        tempat.setAttribute('readonly', '')
-        tempat.style.position = 'fixed'
-        tempat.style.opacity = '0'
-        document.body.appendChild(tempat)
-        tempat.select()
-        const berhasil = document.execCommand('copy')
-        tempat.remove()
-
-        if (! berhasil) {
-            return
-        }
+    if (await salinTeks(isi)) {
+        tersalin.value = kunci
+        setTimeout(() => (tersalin.value = ''), 2000)
     }
-
-    tersalin.value = kunci
-    setTimeout(() => (tersalin.value = ''), 2000)
 }
 
 // Satu baris per ruang, satu tombol Salin per sesi, keputusan pemilik
@@ -331,7 +315,16 @@ watch(() => props.latihan?.kelas, (kelas) => {
                 </ul>
             </section>
 
-            <section>
+            <!-- Mode pengawas sekolah ini mati, jadi simulasinya ikut tanpa
+                 pengawas dan linknya tidak berlaku, 27 November 2026. -->
+            <section v-if="! latihan.pakai_pengawas">
+                <h2 class="judul-kelompok">Pengawas</h2>
+                <p class="kartu mt-3 p-4 text-base text-slate-600">
+                    Tanpa pengawas, sama dengan sekolah ini. Ruang terbuka sendiri 10 menit sebelum mulai, dan tokennya ada di Pengawasan milik operator latihan.
+                </p>
+            </section>
+
+            <section v-else>
                 <h2 class="judul-kelompok">Link pengawas</h2>
 
                 <!-- Yang biasanya dibagikan ke semua pengawas. Salin semua

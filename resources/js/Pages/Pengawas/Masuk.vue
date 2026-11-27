@@ -16,6 +16,8 @@ const HALANGAN = {
     mati: 'Link ini sudah tidak berlaku. Mintalah link baru ke operator.',
     selesai: 'Sesi ini sudah selesai.',
     hp_lain: 'Link ini sudah dibuka di HP lain. Mintalah operator mengganti link.',
+    // Operator mematikan mode pengawas, 27 November 2026.
+    tanpa_pengawas: 'Ujian di sekolah ini berjalan tanpa pengawas. Link ini tidak dipakai.',
 }
 
 const isian = useForm({ nama: '' })

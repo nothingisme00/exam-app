@@ -36,6 +36,7 @@ use App\Http\Controllers\Operator\UnduhDataController;
 use App\Http\Controllers\PembaruanController;
 use App\Http\Controllers\Pengawas\JagaController as PengawasJagaController;
 use App\Http\Controllers\Pengawas\LinkController as PengawasLinkController;
+use App\Http\Controllers\Pengawas\ModeController as PengawasModeController;
 use App\Http\Controllers\Pengawas\SesiController as PengawasSesiController;
 use App\Http\Controllers\PerawatanController;
 use App\Http\Controllers\Siswa\UjianController as SiswaUjianController;
@@ -126,6 +127,8 @@ Route::middleware('auth')->prefix('pengawas')->group(function () {
     Route::get('peserta', [PengawasSesiController::class, 'cari']);
     Route::get('hari-ini', [PengawasSesiController::class, 'hariIni']);
     Route::post('link-bersama', [PengawasSesiController::class, 'linkBersama']);
+    // Sakelar mode pengawas di Pengaturan operator, 27 November 2026.
+    Route::put('mode', PengawasModeController::class);
     Route::get('sesi/{sesi}', [PengawasSesiController::class, 'lihat']);
     Route::post('sesi/{sesi}/buka', [PengawasSesiController::class, 'buka']);
     Route::post('sesi/{sesi}/tutup', [PengawasSesiController::class, 'tutup']);

@@ -45,6 +45,12 @@ class JagaController extends Controller
             return redirect('/pengawas');
         }
 
+        // Operator mematikan mode pengawas. Kunci linknya tidak dihapus, jadi
+        // link yang sama berlaku lagi begitu mode pengawas dinyalakan.
+        if (! $sekolah->pakaiPengawas()) {
+            return $this->halaman('tanpa_pengawas', $kunci);
+        }
+
         $ruang = $this->ruang($sekolah)->get()->filter(fn (SesiUjian $sesi) => $this->belumLewat($sesi))->values();
         $saya = $this->akunPerangkat($request, $sekolah);
         $nomor = NomorSesi::untuk($ruang);

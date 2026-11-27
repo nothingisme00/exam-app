@@ -16,6 +16,7 @@ const props = defineProps({
     daftar: { type: Array, required: true },
     hariIni: { type: String, required: true },
     linkBersama: { type: String, default: null },
+    pakaiPengawas: { type: Boolean, default: true },
 })
 
 const terbuka = ref(false)
@@ -126,9 +127,19 @@ async function batalkan(sesi, ujian) {
                  sebelum minggu ujian. Dulu hanya ada di Papan pantau ruang
                  pada hari ujian, dan pemilik produk tidak menemukannya. -->
             <LinkBersama
+                v-if="pakaiPengawas"
                 :link="linkBersama"
                 keterangan="Satu link untuk semua hari. Pengawas memilih ruangnya sendiri di hari ujian."
             />
+
+            <!-- Mode pengawas dimatikan di Pengaturan, 27 November 2026. -->
+            <div
+                v-else
+                class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-merek-200 bg-merek-50 px-4 py-3"
+            >
+                <p class="min-w-0 grow basis-48 text-base text-merek-800">Mode pengawas mati. Ruang terbuka sendiri 10 menit sebelum mulai.</p>
+                <Link href="/operator/pengaturan#pengawas" class="tombol tombol-sekunder tombol-kecil">Ubah</Link>
+            </div>
 
             <!-- Jalur kedua. Jalur utamanya Jadwalkan ujian, yang membuat sesi
                  beserta pesertanya sekaligus dari satu paket. Yang ini untuk
@@ -171,8 +182,9 @@ async function batalkan(sesi, ujian) {
                     >
                     <!-- Pola tombol penyaring berangka SaringKeadaan. Ruang yang
                          sudah ditutup tidak dihitung, karena tidak butuh
-                         pengawas lagi. -->
+                         pengawas lagi. Tanpa pengawas tidak ada yang dicari. -->
                     <button
+                        v-if="pakaiPengawas"
                         type="button"
                         class="tombol tombol-kecil"
                         :class="tanpaPengawas ? 'tombol-utama' : 'tombol-sekunder'"
@@ -295,8 +307,8 @@ async function batalkan(sesi, ujian) {
                                             <Lencana class="md:col-start-4 md:row-start-1 md:justify-self-start" :warna="lencana(jadwal).warna">{{ lencana(jadwal).kata }}</Lencana>
                                         </span>
                                         <span class="flex min-w-0 flex-wrap gap-x-1 text-base text-slate-600 md:contents">
-                                            <span class="whitespace-nowrap md:col-start-2 md:row-start-1">{{ jadwal.jumlah_peserta }} siswa<span class="md:hidden"> ·</span></span>
-                                            <span class="min-w-0 md:col-start-3 md:row-start-1 md:truncate">{{ jadwal.pengawas ?? 'Belum ada pengawas' }}</span>
+                                            <span class="whitespace-nowrap md:col-start-2 md:row-start-1">{{ jadwal.jumlah_peserta }} siswa<span v-if="pakaiPengawas" class="md:hidden"> ·</span></span>
+                                            <span v-if="pakaiPengawas" class="min-w-0 md:col-start-3 md:row-start-1 md:truncate">{{ jadwal.pengawas ?? 'Belum ada pengawas' }}</span>
                                         </span>
                                     </span>
                                     <Ikon nama="panah" kelas="h-5 w-5 shrink-0 text-slate-400" />

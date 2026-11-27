@@ -55,6 +55,8 @@ class PengaturanController extends Controller
             ],
             // Operator latihan simulasi tidak melihat Langganan.
             'adalahLatihan' => $sekolah->latihan_untuk_id !== null,
+            // Sakelar mode pengawas, disimpan lewat /pengawas/mode.
+            'pakaiPengawas' => $sekolah->pakaiPengawas(),
         ]);
     }
 }

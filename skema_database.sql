@@ -123,6 +123,11 @@ CREATE TABLE sekolah (
     -- Terisi berarti sekolah latihan untuk simulasi gladi bersih milik sekolah
     -- itu, dibuat operator. Kosong berarti sekolah sungguhan.
     latihan_untuk_id bigint UNIQUE REFERENCES sekolah (id) ON DELETE CASCADE,
+    -- Mode pengawas, diatur operator (27 November 2026). False berarti ruang
+    -- UTS dan UAS terbuka sendiri 10 menit sebelum mulai tanpa daftar hadir,
+    -- link pengawas tidak berlaku, dan siswa yang terkunci dibuka operator.
+    -- Ulangan harian tidak ikut, karena dijaga gurunya sendiri.
+    pakai_pengawas boolean NOT NULL DEFAULT true,
     created_at  timestamptz NOT NULL DEFAULT now(),
     updated_at  timestamptz NOT NULL DEFAULT now()
 );

@@ -8,13 +8,14 @@ import { buatMesin } from '../../ujian/mesin.js'
 import { simpanGambarSoal } from '../../ujian/penyimpanan.js'
 import {
     bentukWaktu,
-    LANGKAH_TERKUNCI,
-    PESAN_PERLU_TOKEN,
-    PESAN_SANDI_BERUBAH,
+    langkahTerkunci,
+    mintaTolong,
     PESAN_SEMUA_TERSIMPAN,
     PESAN_TERKUNCI,
     PESAN_WAKTU_HABIS,
     pesanKumpulkanNanti,
+    pesanPerluToken,
+    pesanSandiBerubah,
     pesanTertinggal,
     terjemahkan,
 } from '../../ujian/pesan.js'
@@ -39,6 +40,10 @@ const props = defineProps({
     siswaId: { type: Number, required: true },
     nama: { type: String, required: true },
     kelas: { type: String, default: null },
+    // Sekolah yang mematikan mode pengawas, 27 November 2026: tidak ada
+    // pengawas di ruangan, dan yang membuka layar terkunci adalah operator.
+    // Ulangan harian tetap memakai pengawas, yaitu gurunya.
+    pakaiPengawas: { type: Boolean, default: true },
 })
 
 // Isi petak pola terpotong di tepinya, jadi petaknya harus muat nama
@@ -179,7 +184,7 @@ async function kumpulkan() {
 
     if (! hasil.berhasil) {
         catatanKumpul.value = hasil.kode
-            ? terjemahkan(hasil.kode)
+            ? terjemahkan(hasil.kode, props.pakaiPengawas)
             : 'Jawaban Anda sudah aman tersimpan di perangkat dan sedang dikirim. Coba sekali lagi.'
     }
 }
@@ -327,7 +332,7 @@ async function lanjutDenganToken() {
     sedangLanjut.value = false
 
     if (! hasil.berhasil) {
-        catatanToken.value = terjemahkan(hasil.kode)
+        catatanToken.value = terjemahkan(hasil.kode, props.pakaiPengawas)
     }
 }
 
@@ -420,7 +425,7 @@ onUnmounted(() => {
         <div v-if="kosong" class="mx-auto max-w-lg px-4 py-16 text-center">
             <h1 class="text-2xl font-semibold">Belum ada ujian di perangkat ini</h1>
             <p class="mt-2 text-base text-slate-600">
-                Kembali ke daftar ujian lalu masukkan token dari pengawas.
+                {{ pakaiPengawas ? 'Kembali ke daftar ujian lalu masukkan token dari pengawas.' : 'Kembali ke daftar ujian lalu masukkan token ruang.' }}
             </p>
             <a href="/siswa" class="tombol tombol-utama mt-6 inline-flex">Kembali ke daftar ujian</a>
         </div>
@@ -436,11 +441,11 @@ onUnmounted(() => {
 
         <div v-else-if="isi.kodeBerhenti" class="mx-auto max-w-lg px-4 py-16 text-center">
             <h1 class="text-2xl font-semibold">Pengerjaan dihentikan</h1>
-            <p class="mt-2 text-base text-slate-600">{{ terjemahkan(isi.kodeBerhenti) }}</p>
+            <p class="mt-2 text-base text-slate-600">{{ terjemahkan(isi.kodeBerhenti, pakaiPengawas) }}</p>
             <!-- Jawaban yang masih di HP baru terkirim lewat token sesudah
                  pengawas menekan Buka kembali, jadi jumlahnya disebut. -->
             <p v-if="isi.tertunda > 0" class="mt-2 text-base font-semibold text-amber-900">
-                {{ pesanTertinggal(isi.tertunda) }}
+                {{ pesanTertinggal(isi.tertunda, pakaiPengawas) }}
             </p>
             <a
                 v-if="isi.kodeBerhenti === 'sudah_dikumpulkan'"
@@ -450,7 +455,7 @@ onUnmounted(() => {
                 Kembali ke daftar ujian
             </a>
             <p v-else-if="isi.tertunda === 0" class="mt-2 text-base text-slate-600">
-                Jawaban Anda tetap tersimpan. Panggil pengawas.
+                Jawaban Anda tetap tersimpan. {{ mintaTolong(pakaiPengawas) }}.
             </p>
         </div>
 
@@ -460,7 +465,7 @@ onUnmounted(() => {
         <div v-else-if="isi.perluMasuk" class="mx-auto max-w-lg px-4 py-16 text-center">
             <h1 class="text-2xl font-semibold">Masuk lagi</h1>
             <p class="mt-2 text-base text-slate-600">{{ terjemahkan('perlu_masuk') }}</p>
-            <p class="mt-2 text-base text-slate-600">{{ PESAN_SANDI_BERUBAH }}</p>
+            <p class="mt-2 text-base text-slate-600">{{ pesanSandiBerubah(pakaiPengawas) }}</p>
             <a href="/siswa" class="tombol tombol-utama mt-6 inline-flex">Masuk lagi</a>
         </div>
 
@@ -492,7 +497,7 @@ onUnmounted(() => {
                 <span class="mx-auto flex size-20 items-center justify-center rounded-full bg-merek-50">
                     <Ikon nama="gembok" kelas="h-10 w-10 text-merek-700" />
                 </span>
-                <h1 class="mt-5 text-2xl font-semibold">{{ terkunci ? 'Panggil pengawas' : 'Ketik token ruang' }}</h1>
+                <h1 class="mt-5 text-2xl font-semibold">{{ terkunci ? mintaTolong(pakaiPengawas) : 'Ketik token ruang' }}</h1>
                 <p v-if="terkunci" class="mt-2 text-base text-slate-600">{{ PESAN_TERKUNCI }}</p>
             </div>
 
@@ -502,7 +507,7 @@ onUnmounted(() => {
             </div>
 
             <form v-if="isi.perluToken" class="kartu mt-4" @submit.prevent="lanjutDenganToken">
-                <label for="token-lanjut" class="block text-base">{{ PESAN_PERLU_TOKEN }}</label>
+                <label for="token-lanjut" class="block text-base">{{ pesanPerluToken(pakaiPengawas) }}</label>
                 <input
                     id="token-lanjut"
                     v-model="tokenLanjut"
@@ -520,7 +525,7 @@ onUnmounted(() => {
             </form>
 
             <ol v-else class="kartu mt-4 space-y-4">
-                <li v-for="(langkah, urut) in LANGKAH_TERKUNCI" :key="urut" class="flex items-start gap-3">
+                <li v-for="(langkah, urut) in langkahTerkunci(pakaiPengawas)" :key="urut" class="flex items-start gap-3">
                     <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-merek-50 text-sm font-semibold text-merek-800">
                         {{ urut + 1 }}
                     </span>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Pengawas;
 use App\Enums\Peran;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Pengawas\NotifikasiRequest;
+use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
@@ -35,6 +36,8 @@ class SesiController extends Controller
     // lewat Chrome: ruang sampai 40 siswa muat selembar.
     private const RUANG_BARIS_MM = 200;
 
+    private const PESAN_TANPA_PENGAWAS = 'Mode pengawas sedang mati. Nyalakan dulu di Pengaturan.';
+
     // Operator melihat semua ruang yang ujian hari ini beserta angka keadaan
     // tiap ruang, supaya tidak perlu membuka papan pantau satu per satu.
     // Guru dan pengawas hanya melihat sesi yang dia awasi.
@@ -46,6 +49,13 @@ class SesiController extends Controller
     {
         $orang = $request->user();
         $operator = $orang->peran === Peran::Operator;
+        $pakaiPengawas = $orang->sekolah->pakaiPengawas();
+
+        // Sekolah tanpa pengawas: ruang yang waktunya tiba dibuka sebelum
+        // daftarnya dibaca, supaya tokennya sudah ada walaupun penjadwal mati.
+        if ($operator && ! $pakaiPengawas) {
+            BukaRuang::bukaSendiri($orang->sekolah_id);
+        }
 
         $sesi = SesiUjian::whereHas('tahunAjaran', fn ($isi) => $isi->where('sekolah_id', $orang->sekolah_id))
             ->when(
@@ -54,6 +64,10 @@ class SesiController extends Controller
                 fn ($isi) => $isi->where('pengawas_id', $orang->id)->whereDate('jadwal_mulai', '>=', now()->subDay()),
             )
             ->when($orang->peran === Peran::Pengawas, fn ($isi) => $isi->where('status', '!=', 'ditutup'))
+            // Tanpa pengawas, selain operator hanya guru ulangan harian yang
+            // masih memegang ruang, sama dengan WewenangPengawas.
+            ->when(! $operator && ! $pakaiPengawas, fn ($isi) => $isi
+                ->whereHas('peserta.paket', fn ($paket) => $paket->where('jenis_ujian', PaketUjian::ULANGAN)))
             ->withCount('peserta')
             ->with('pengawas:id,nama')
             ->orderBy('jadwal_mulai')
@@ -91,6 +105,14 @@ class SesiController extends Controller
                 // Buka sesi paling cepat 10 menit sebelum jam mulai.
                 'belum_bisa_dibuka' => BukaRuang::belumWaktunya($satu),
                 'bisa_dibuka_pada' => BukaRuang::bisaDibukaMulai($satu)->format('H:i'),
+                // Ruang yang akan dibuka BukaRuang::bukaSendiri, yang sudah
+                // dipanggil di atas, jadi tinggal yang belum waktunya. Ruang
+                // ulangan tidak bernomor sesi dan tetap dibuka gurunya.
+                'terbuka_sendiri' => ! $pakaiPengawas
+                    && $satu->status === 'terjadwal'
+                    && $nomorSesi[$satu->id] !== null
+                    && $satu->peserta_count > 0
+                    && now()->lte($satu->jadwal_selesai),
                 'ringkasan' => $ringkasan->get($satu->id, []),
                 // Operator melihat siapa yang memegang tiap ruang, supaya
                 // nama asing dari link bersama yang bocor langsung ketahuan.
@@ -104,6 +126,9 @@ class SesiController extends Controller
             'linkBersama' => $kunciBersama === null ? null : url(LinkPengawas::bersama($kunciBersama)),
             'bisaBuatLink' => $operator,
             'bisaCari' => $operator,
+            // Mode pengawas dimatikan operator: link bersama tidak tampil, dan
+            // ruang yang belum dibuka menulis jam terbukanya sendiri.
+            'pakaiPengawas' => $pakaiPengawas,
             'hariIni' => today()->translatedFormat('l, j F Y'),
             // Laporan pengawas untuk operator, yang memutuskan boleh tidaknya
             // mengerjakan dari rumah. Aturannya di KeadaanPeserta: baru 15
@@ -176,6 +201,15 @@ class SesiController extends Controller
 
         abort_unless(WewenangPengawas::bolehMemantau($orang, $sesi), 403);
 
+        // Ruang UTS dan UAS di sekolah tanpa pengawas tidak punya daftar hadir
+        // dan terbuka sendiri. Yang sampai di sini hanya operator, dan papan
+        // pantaunya ikut membuka ruang yang waktunya tiba kalau penjadwal mati.
+        $pakaiPengawas = $orang->sekolah->pakaiPengawas() || $sesi->adalahUlangan();
+
+        if (! $pakaiPengawas && $sesi->status === 'terjadwal' && BukaRuang::bukaSendiri(sesiId: $sesi->id)) {
+            $sesi->refresh();
+        }
+
         // Kartu sesi di atas papan pantau menyebut ujiannya dengan nama
         // lengkap, misalnya Ujian Tengah Semester, dari paket siswa pertama.
         $jenis = $sesi->peserta()
@@ -206,6 +240,9 @@ class SesiController extends Controller
                 'pada' => BukaRuang::bisaDibukaMulai($sesi)->toIso8601String(),
                 'jam' => BukaRuang::bisaDibukaMulai($sesi)->format('H:i'),
             ],
+            // Tanpa pengawas, daftar hadir dan Buka sesi tidak digambar, dan
+            // ruang yang belum dibuka menulis jam terbukanya sendiri.
+            'pakaiPengawas' => $pakaiPengawas,
             // Kosong kalau kunci notifikasi belum diisi di .env, dan untuk
             // operator. Tanpa kunci ini kotak Nyalakan alarm tidak pernah
             // muncul. Kotak itu hanya untuk pengawas ruang, keputusan pemilik
@@ -311,6 +348,11 @@ class SesiController extends Controller
         // mencopotnya dari ruang itu.
         abort_if($sesi->adalahUlangan(), 403);
 
+        // Link tidak berlaku selama mode pengawas mati, jadi tidak dibuatkan.
+        if (! $orang->sekolah->pakaiPengawas()) {
+            return back()->with('pesan', self::PESAN_TANPA_PENGAWAS);
+        }
+
         $mengganti = $sesi->kunci_pengawas !== null;
 
         $sesi->forceFill([
@@ -335,6 +377,10 @@ class SesiController extends Controller
 
         abort_unless($orang->peran === Peran::Operator, 403);
 
+        if (! $orang->sekolah->pakaiPengawas()) {
+            return back()->with('pesan', self::PESAN_TANPA_PENGAWAS);
+        }
+
         $mengganti = $orang->sekolah->kunci_pengawas !== null;
 
         $orang->sekolah->forceFill(['kunci_pengawas' => LinkPengawas::kunciBersama()])->save();
@@ -351,7 +397,9 @@ class SesiController extends Controller
     {
         abort_unless(WewenangPengawas::bolehMemantau($request->user(), $sesi), 403);
 
-        return $this->cetakDaftarHadir($request, 'Daftar hadir '.$sesi->ruangan, new EloquentCollection([$sesi]));
+        $tanpaPengawas = ! $request->user()->sekolah->pakaiPengawas() && ! $sesi->adalahUlangan();
+
+        return $this->cetakDaftarHadir($request, 'Daftar hadir '.$sesi->ruangan, new EloquentCollection([$sesi]), $tanpaPengawas);
     }
 
     // Operator mencetak sebelum ujian, supaya kertasnya sudah beredar di ruang
@@ -375,7 +423,12 @@ class SesiController extends Controller
             ->orderBy('ruangan')
             ->get();
 
-        return $this->cetakDaftarHadir($request, 'Daftar hadir '.Carbon::parse($tanggal)->translatedFormat('l, j F Y'), $sesi);
+        return $this->cetakDaftarHadir(
+            $request,
+            'Daftar hadir '.Carbon::parse($tanggal)->translatedFormat('l, j F Y'),
+            $sesi,
+            ! $orang->sekolah->pakaiPengawas(),
+        );
     }
 
     // Mulai tanggal jadwal ini ke depan, bukan semua jadwal ruang itu, supaya
@@ -394,12 +447,16 @@ class SesiController extends Controller
             ->orderBy('jadwal_mulai')
             ->get();
 
-        return $this->cetakDaftarHadir($request, 'Daftar hadir '.$sesi->ruangan, $semua);
+        return $this->cetakDaftarHadir($request, 'Daftar hadir '.$sesi->ruangan, $semua, ! $orang->sekolah->pakaiPengawas());
     }
 
     // Peserta semua ruang dibaca satu query, supaya cetak 20 ruang sehari
     // tidak jadi puluhan query. Ruang tanpa siswa dilewati.
-    private function cetakDaftarHadir(Request $request, string $judul, EloquentCollection $sesi): View
+    //
+    // Ruang tanpa pengawas terbuka sendiri dengan semua siswa dianggap hadir,
+    // padahal tidak ada yang melihat siapa yang datang. Kolom kehadirannya
+    // dibiarkan kosong untuk diisi tangan, sama dengan sebelum sesi dibuka.
+    private function cetakDaftarHadir(Request $request, string $judul, EloquentCollection $sesi, bool $tanpaPengawas): View
     {
         $sekolah = $request->user()->sekolah;
 
@@ -426,7 +483,7 @@ class SesiController extends Controller
                 ->map(fn (SesiUjian $satu) => [
                     'sesi' => $satu,
                     'nomorSesi' => $nomorSesi[$satu->id],
-                    'lembar' => self::lembarRuang($satu, $peserta[$satu->id]),
+                    'lembar' => self::lembarRuang($satu, $peserta[$satu->id], $tanpaPengawas),
                     'pengawas' => $satu->pengawas?->nama,
                 ])
                 ->values(),
@@ -441,9 +498,9 @@ class SesiController extends Controller
     // memberi nomor di papan pantau, jadi tanpa membedakan huruf besar dan
     // angka dibaca sebagai angka. Dulu pembanding bawaan PHP menaruh ANDI
     // SAPUTRA sebelum Ahmad Fauzi dan nomornya tertukar.
-    private static function lembarRuang(SesiUjian $sesi, Collection $peserta): Collection
+    private static function lembarRuang(SesiUjian $sesi, Collection $peserta, bool $tanpaPengawas): Collection
     {
-        $dibuka = $sesi->status !== 'terjadwal';
+        $dibuka = ! $tanpaPengawas && $sesi->status !== 'terjadwal';
 
         return $peserta
             ->map(fn (PesertaUjian $satu) => [

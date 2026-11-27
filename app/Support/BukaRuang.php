@@ -7,7 +7,8 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 // Satu pintu membuka ruang ujian, dipakai tombol Buka sesi milik pengawas dan
-// operator, Buka lagi, dan Buka kembali di ruang yang sudah ditutup.
+// operator, Buka lagi, Buka kembali di ruang yang sudah ditutup, dan ruang
+// yang terbuka sendiri di sekolah tanpa pengawas.
 class BukaRuang
 {
     // Buka sesi paling cepat 10 menit sebelum jam mulai, untuk pengawas maupun
@@ -68,5 +69,33 @@ class BukaRuang
 
             return true;
         });
+    }
+
+    // Sekolah yang mematikan mode pengawas, keputusan pemilik produk 27
+    // November 2026: ruang UTS dan UAS terbuka sendiri pada jam paling awal
+    // Buka sesi, tanpa daftar hadir, jadi semua siswanya hadir. Ulangan harian
+    // tidak ikut, karena dijaga gurunya sendiri. Ruang yang jam selesainya
+    // sudah lewat tidak dibuka, karena siswa yang belum mulai sudah tidak bisa
+    // mulai. Langganan habis sengaja tidak menahan, sama dengan mesin ujian.
+    //
+    // Dipakai penjadwal tiap menit dan layar operator yang menampilkan token,
+    // supaya ruang tetap terbuka walaupun penjadwal mati. Mengembalikan jumlah
+    // ruang yang dibuka. Dua pemanggil yang bersamaan tidak menerbitkan dua
+    // token, karena buka mengunci barisnya.
+    public static function bukaSendiri(?int $sekolahId = null, ?int $sesiId = null): int
+    {
+        return SesiUjian::where('status', 'terjadwal')
+            ->whereNull('token')
+            ->where('jadwal_mulai', '<=', now()->addMinutes(self::MENIT_SEBELUM_MULAI))
+            ->where('jadwal_selesai', '>=', now())
+            ->when($sesiId !== null, fn ($isi) => $isi->whereKey($sesiId))
+            ->whereHas('tahunAjaran', fn ($tahun) => $tahun
+                ->when($sekolahId !== null, fn ($isi) => $isi->where('sekolah_id', $sekolahId))
+                ->whereHas('sekolah', fn ($sekolah) => $sekolah->where('pakai_pengawas', false)->where('aktif', true)))
+            ->whereHas('peserta')
+            ->bukanUlangan()
+            ->get()
+            ->filter(fn (SesiUjian $sesi) => self::buka($sesi))
+            ->count();
     }
 }

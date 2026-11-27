@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Siswa;
 
 use App\Http\Controllers\Controller;
+use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\PesertaUjian;
 use App\Models\TahunAjaran;
+use App\Support\BukaRuang;
 use App\Support\TampilanSekolah;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -15,6 +17,10 @@ class UjianController extends Controller
 {
     public function beranda(Request $request): Response
     {
+        // Sekolah yang mematikan mode pengawas, 27 November 2026. Kalimatnya
+        // tidak menyebut pengawas, kecuali ulangan harian yang dijaga gurunya.
+        $pakaiPengawas = $request->user()->sekolah->pakaiPengawas();
+
         $ujian = PesertaUjian::where('siswa_id', $request->user()->id)
             ->with(['sesi', 'paket.mapel:id,nama'])
             ->whereHas('sesi', fn ($isi) => $isi->whereDate('jadwal_mulai', '>=', now()->subDay()))
@@ -28,7 +34,7 @@ class UjianController extends Controller
             ->reject(fn (PesertaUjian $satu) => $satu->status === 'belum_masuk'
                 && ($satu->sesi->status === 'ditutup' || now()->gt($satu->sesi->jadwal_selesai)))
             ->sortBy(fn (PesertaUjian $satu) => $satu->sesi->jadwal_mulai)
-            ->map(function (PesertaUjian $satu) {
+            ->map(function (PesertaUjian $satu) use ($pakaiPengawas) {
                 // PRD 7.3: operator yang menentukan apakah siswa boleh melihat
                 // nilai sesudah dirilis. Kalau tidak boleh, angkanya tidak
                 // dikirim sama sekali, bukan sekadar disembunyikan layar.
@@ -62,6 +68,10 @@ class UjianController extends Controller
                     'perlu_izin' => $satu->sesi->status === 'berjalan'
                         && $satu->status === 'mengerjakan'
                         && $satu->token_sesi !== null,
+                    'pakai_pengawas' => $pakaiPengawas || $satu->paket->jenis_ujian === PaketUjian::ULANGAN,
+                    // Tanpa pengawas, kartu menunggu menyebut jam ruangnya
+                    // terbuka sendiri, lihat BukaRuang::bukaSendiri.
+                    'buka_pada' => BukaRuang::bisaDibukaMulai($satu->sesi)->format('H:i'),
                 ];
             })
             ->values();
@@ -78,6 +88,8 @@ class UjianController extends Controller
             'nilaiLalu' => $this->nilaiLalu($request->user()),
             // Tampil di kotak token, tepat sebelum siswa mulai mengerjakan.
             'tataTertib' => TampilanSekolah::isi($request->user()->sekolah)['tata_tertib'],
+            // Untuk kalimat jawaban tertinggal, yang tidak menempel di satu ujian.
+            'pakaiPengawas' => $pakaiPengawas,
         ]);
     }
 
@@ -142,7 +154,25 @@ class UjianController extends Controller
             'siswaId' => $siswa->id,
             'nama' => $siswa->nama,
             'kelas' => $this->kelasSekarang($siswa),
+            'pakaiPengawas' => $this->pakaiPengawas($siswa),
         ]);
+    }
+
+    // Layar terkunci menyebut siapa yang membuka kuncinya. Sekolah tanpa
+    // pengawas tetap punya ulangan harian yang dijaga gurunya, jadi dibaca dari
+    // kepesertaan yang paling akhir dimulai, yaitu ujian yang baru saja diberi
+    // token. Tanpa query selama mode pengawas menyala.
+    private function pakaiPengawas(Pengguna $siswa): bool
+    {
+        if ($siswa->sekolah->pakaiPengawas()) {
+            return true;
+        }
+
+        return PesertaUjian::where('peserta_ujian.siswa_id', $siswa->id)
+            ->whereNotNull('peserta_ujian.mulai_pada')
+            ->join('paket_ujian', 'paket_ujian.id', '=', 'peserta_ujian.paket_id')
+            ->orderByDesc('peserta_ujian.mulai_pada')
+            ->value('paket_ujian.jenis_ujian') === PaketUjian::ULANGAN;
     }
 
     // Siswa yang naik kelas punya kelas di beberapa tahun ajaran.

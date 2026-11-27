@@ -9234,3 +9234,116 @@ satu jenjang, kira kira 50 sampai 100 ms di layar operator.
 Belum dilihat lewat browser, karena tidak ada yang berubah di layar selain
 kalimat penolakan unggah. Tesnya di `SinkronUjianTest`, `PengawasTest`,
 `JagaTest`, `LinkPengawasTest`, dan `ImporSoalTest`.
+
+## Perubahan 27 November 2026: mode pengawas dari operator
+
+Pemilik produk minta mode pengawas bisa dimatikan operator. Dipilih dari dua
+putaran pertanyaan berbentuk kejadian: tanpa pengawas tetapi tetap token
+(tanpa token sama sekali, dan pengawas tetap dengan kunci mati, tidak
+dipilih), satu sakelar untuk seluruh sekolah (per jadwal tidak dipilih), siswa
+yang keluar halaman tetap terkunci lalu dibuka operator (hanya tercatat tidak
+dipilih), siswa yang mulai telat tetap waktu penuh (ikut jam ruang tidak
+dipilih), Semua siswa hari ini tetap tanpa bunyi (berbunyi tidak dipilih), dan
+tombol Salin semua token untuk grup WA guru (dibacakan sendiri dan guru
+melihat token di aplikasi tidak dipilih). PRD 3, 7.1, 7.4, 11.2, 11.4, dan 12
+sudah diperbarui dan ada bagian baru 7.14. Migrasinya
+`2026_11_27_000100_tambah_pakai_pengawas_ke_sekolah`.
+
+Sakelarnya Ujian dijaga pengawas di Pengaturan (`Komponen/AturPengawas.vue`),
+disimpan lewat `PUT /pengawas/mode` (`Pengawas\ModeController`,
+`ModePengawasRequest`). Ulangan harian tidak ikut, karena dijaga gurunya
+sendiri. Hal yang gampang rusak:
+
+1. **Kolom `sekolah.pakai_pengawas`, dibaca lewat `Sekolah::pakaiPengawas()`**
+   yang membandingkan `!== false`. `Sekolah::$attributes` wajib membawa
+   bawaan true, pelajaran `BukuNilai::$attributes`, kalau tidak sekolah yang
+   baru dibuat terbaca tanpa pengawas. Jangan membaca kolomnya langsung.
+2. **Alamat sakelar di kelompok `/pengawas`, bukan `/operator`,** supaya tetap
+   bisa diganti di pagi ujian saat langganan habis, sama dengan Buat link.
+   Sekolahnya dari akun operator, tidak pernah dari kiriman.
+3. **Satu penjaga `WewenangPengawas::bolehMemantau`:** sesudah operator,
+   sekolah tanpa pengawas menolak semua orang lain kecuali di ruang ulangan
+   (`adalahUlangan`, satu query yang hanya jalan saat mode mati). Papan
+   pantau, ketujuh alamat API pengawas, cetak daftar hadir, dan
+   `NotifikasiPengawas::kirimKeluar` lewat sana. Sekolahnya dibaca dari
+   `$orang->sekolah` yang sudah dimuat `AkunMasihAktif`, jadi papan pantau
+   sekolah yang memakai pengawas tidak bertambah query. Sudah dibuktikan merah
+   dengan mematikan penjaganya sebentar: empat tes, termasuk notifikasi yang
+   tetap terkirim.
+4. **Satu pintu ruang terbuka sendiri, `BukaRuang::bukaSendiri`:** terjadwal
+   tanpa token, `jadwal_mulai` paling lambat `MENIT_SEBELUM_MULAI` menit lagi,
+   `jadwal_selesai` belum lewat, sekolahnya aktif dan tanpa pengawas, punya
+   peserta, dan `bukanUlangan()`. Tiap ruang lewat `BukaRuang::buka` tanpa
+   daftar hadir, yang mengunci barisnya, jadi pemanggil yang bersamaan tidak
+   menerbitkan dua token. Langganan habis sengaja tidak menahan.
+5. **Dipanggil empat tempat:** perintah `ujian:buka-ruang-sendiri` tiap menit,
+   beranda Pengawasan operator sebelum daftarnya dibaca, papan pantau
+   operator, dan tanya `pantau`. Tiga yang terakhir jaring kalau penjadwal
+   mati. GET yang membuka ruang itu disengaja, karena yang dibuka hanya ruang
+   sekolah operator itu yang waktunya sudah tiba, dan membukanya dua kali
+   tidak mengubah apa pun.
+6. **`pantau` memeriksa `status` dan `pakaiPengawas()` lebih dulu,** supaya
+   papan pengawas yang menyegar tiap 5 detik tidak bertambah query.
+7. **Link per ruang dan link bersama menulis keadaan `tanpa_pengawas`** di
+   `LinkController::halangan` dan `JagaController::buka`. Klaim dan pilih
+   ruang tidak membuat akun, `PilihRuangRequest` mengalihkan ke halaman link
+   itu, dan Buat link serta link bersama membalas `pesan` tanpa membuat kunci.
+   Data link dan `pengawas_id` tidak dihapus, jadi menyalakan lagi
+   mengembalikan semuanya.
+8. **Beranda Pengawasan selain operator saat mode mati hanya ruang ulangan,**
+   dan `HandleInertiaRequests::mengawasHariIni` ikut, supaya butir Pengawasan
+   guru tidak menuju papan pantau yang menolak.
+9. **Kunci `terbuka_sendiri` di beranda Pengawasan dihitung server** sesudah
+   `bukaSendiri` dipanggil: masih terjadwal, bernomor sesi (bukan ulangan),
+   punya peserta, dan jam selesainya belum lewat. Hanya itu yang menulis
+   "Terbuka sendiri pukul 07:20". Ruang lain tetap punya Buka sesi.
+10. **Papan pantau: `perluDaftarHadir` ikut `pakaiPengawas`,** dan `langkahKe`
+    membaca `status === 'terjadwal'`, bukan `perluDaftarHadir`, kalau tidak
+    ruang tanpa pengawas yang belum dibuka terbaca semua langkahnya selesai.
+    Token muncul sendiri lewat penanda, yang sudah membawa status dan token.
+11. **Salin semua token lewat `teksToken` di `resources/js/token.js`**, hanya
+    ruang berjalan yang belum waktu habis dan bernomor sesi, per sesi lalu
+    urut nama ruang dengan angka dibaca sebagai angka. Cara menyalin beserta
+    cadangan textarea untuk http pindah dari `Operator/Simulasi.vue` ke
+    `resources/js/salin.js`. Tombolnya baru muncul begitu ada token.
+12. **Daftar hadir kertas: `lembarRuang` menerima `$tanpaPengawas`,** jadi
+    `$dibuka` false dan kolom kehadirannya kosong. Cetak satu ruang ikut
+    memeriksa `adalahUlangan`, cetak per hari dan per ruang sudah
+    `bukanUlangan()`.
+13. **Kalimat layar siswa tanpa pengawas di `resources/js/ujian/pesan.js`:**
+    `PESAN_KODE_TANPA_PENGAWAS`, `terjemahkan(kode, pakaiPengawas)`,
+    `langkahTerkunci`, `pesanPerluToken`, `pesanSandiBerubah`,
+    `pesanTertinggal`, `pesanTertinggalDiBeranda`, dan `mintaTolong`. Bawaan
+    semuanya kalimat lama, jadi sekolah yang memakai pengawas tidak berubah
+    satu huruf. `pesan.test.js` menjaga versi tanpa pengawas tidak pernah
+    menyebut pengawas. Kalimat siswa baru yang menyebut pengawas wajib punya
+    versi tanpa pengawas.
+14. **Penanda siswa dari server:** tiap ujian di beranda membawa
+    `pakai_pengawas` (ulangan harian selalu true) dan `buka_pada`, dan halaman
+    ujian membaca kepesertaan yang paling akhir dimulai, satu query yang hanya
+    jalan saat mode mati.
+15. **Simulasi menyalin mode sekolah asli** di `SimulasiSekolah::ulangi`, yang
+    juga dipanggil saat dibuat, dan bagian Link pengawas di
+    `Operator/Simulasi.vue` diganti satu baris.
+16. **Alur kerja beranda operator** langkah Hari ujian menulis "Bagikan token
+    dan pantau siswa." lewat parameter kedua `BerandaOperator::untuk`.
+17. **Tes yang mengganti mode wajib membuang relasi `sekolah` akun tes,** lewat
+    `matikan()` di `TanpaPengawasTest`, karena akun tes dipakai ulang
+    antarpermintaan bersama relasi yang sudah termuat. Di server tiap
+    permintaan membaca ulang.
+
+Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 dengan dua ruang
+uji sementara di SMK Contoh yang sudah dihapus lagi beserta siswanya: sakelar
+dimatikan dan dinyalakan lewat kartu tanya, beranda menulis Terbuka sendiri
+tanpa Buka sesi, perintah penjadwal tidak membuka 11 menit sebelum mulai lalu
+membuka 9 menit sebelumnya tanpa mengganti token, Salin semua token di 360
+piksel (clipboard ditiru), siswa masuk dengan token tanpa dicentang, pindah
+aplikasi mengunci dengan kalimat guru dan operator, Izinkan lanjut dari Semua
+siswa hari ini membuka kuncinya di server, papan pantau menulis langkah
+Terbuka sendiri, dan kedua link menulis tanpa pengawas. Menyala lagi
+mengembalikan link bersama, Buka sesi, dan Daftar hadir. Soal muncul lagi
+sendiri di HP siswa sesudah dibuka operator tidak dilihat bersamaan, karena
+browse hanya satu sesi. Belum dicoba di HP sungguhan.
+
+Tesnya di `tests/Feature/Pengawas/TanpaPengawasTest.php`, `SimulasiTest`,
+`tests/js/pesan.test.js`, dan `tests/js/token.test.js`.

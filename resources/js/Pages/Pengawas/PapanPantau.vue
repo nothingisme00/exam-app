@@ -27,6 +27,10 @@ const props = defineProps({
     alamatLink: { type: String, default: null },
     // Buka sesi paling cepat 10 menit sebelum jam mulai, lihat BukaRuang.
     bukaMulai: { type: Object, required: true },
+    // Mode pengawas dimatikan operator, 27 November 2026: ruang terbuka
+    // sendiri pada jam bukaMulai tanpa daftar hadir. Yang melihat papan ini
+    // hanya operator.
+    pakaiPengawas: { type: Boolean, default: true },
 })
 
 const peserta = ref([])
@@ -52,7 +56,7 @@ const catatanGagal = ref('')
 const hadir = ref([])
 const sedangMembuka = ref(false)
 
-const perluDaftarHadir = computed(() => ! token.value && status.value === 'terjadwal')
+const perluDaftarHadir = computed(() => props.pakaiPengawas && ! token.value && status.value === 'terjadwal')
 
 // Buka sesi mati sampai 10 menit sebelum jam mulai, keputusan pemilik produk
 // 21 November 2026. Jam HP dikoreksi selisihnya dengan jam server dari tanya
@@ -90,9 +94,12 @@ const namaMapel = computed(() => {
     return mapel.length > 1 ? mapel.slice(0, -1).join(', ') + ' dan ' + mapel.at(-1) : (mapel[0] ?? '')
 })
 
-const LANGKAH = ['Daftar hadir', 'Ujian berjalan', 'Tutup sesi']
+// Tanpa pengawas, langkah pertama dikerjakan aplikasi sendiri.
+const LANGKAH = computed(() => [props.pakaiPengawas ? 'Daftar hadir' : 'Terbuka sendiri', 'Ujian berjalan', 'Tutup sesi'])
+// Dibaca dari status, bukan perluDaftarHadir, karena ruang tanpa pengawas
+// yang belum dibuka tidak punya daftar hadir tetapi masih di langkah pertama.
 const langkahKe = computed(() => {
-    if (perluDaftarHadir.value) {
+    if (status.value === 'terjadwal') {
         return 1
     }
 
@@ -438,6 +445,15 @@ onUnmounted(() => {
                 >
                     <p class="text-base font-semibold">Sesi sudah ditutup</p>
                     <button v-if="bisaBukaLagi" type="button" class="tombol tombol-utama tombol-kecil" @click="bukaLagi">Buka lagi</button>
+                </div>
+
+                <!-- Token muncul sendiri begitu ruangnya terbuka, karena tanya
+                     berkala membaca status dan token lewat penanda. -->
+                <div
+                    v-else-if="! pakaiPengawas && status === 'terjadwal'"
+                    class="mt-4 rounded-xl bg-merek-50 px-4 py-3 sm:mt-0 sm:shrink-0"
+                >
+                    <p class="text-base font-semibold text-merek-800">Terbuka sendiri pukul {{ bukaMulai.jam }}</p>
                 </div>
             </div>
 

@@ -139,5 +139,6 @@ return [
         'nama_lengkap_uas' => 'nama lengkap UAS',
         'sebutan_nomor_kepala' => 'jenis nomor induk',
         'ttd' => 'tanda tangan',
+        'pakai_pengawas' => 'mode pengawas',
     ],
 ];

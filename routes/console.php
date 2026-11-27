@@ -22,6 +22,11 @@ Schedule::command('ujian:bersihkan-cache')->dailyAt('01:30');
 // sempat mati. Murah, karena perintahnya menyaring di database lebih dulu.
 Schedule::command('ujian:tutup-sesi-lewat')->everyMinute()->withoutOverlapping();
 
+// Tiap menit, untuk sekolah yang mematikan mode pengawas. Ruangnya terbuka
+// 10 menit sebelum mulai, jadi tokennya sudah ada sebelum siswa boleh mulai.
+// Layar Pengawasan operator ikut membukanya kalau penjadwal mati.
+Schedule::command('ujian:buka-ruang-sendiri')->everyMinute()->withoutOverlapping();
+
 // Tanda penjadwal masih hidup, dibaca ujian:pantau-server yang jalan lewat
 // baris cron sendiri. Berkas, bukan cache, supaya tetap terbaca saat database mati.
 Schedule::call(fn () => touch(KeadaanServer::berkasPenjadwal()))->everyMinute()->name('tanda-penjadwal');

@@ -8,7 +8,7 @@ import Utama from '../../Layouts/Utama.vue'
 import { sebutUjian } from '../../sebutan.js'
 import { buatMesin } from '../../ujian/mesin.js'
 import { bacaJawaban, bacaSesi, bersihkan } from '../../ujian/penyimpanan.js'
-import { pesanTertinggalDiBeranda, terjemahkan } from '../../ujian/pesan.js'
+import { mintaTolong, pesanTertinggalDiBeranda, terjemahkan } from '../../ujian/pesan.js'
 
 const props = defineProps({
     ujian: { type: Array, required: true },
@@ -19,6 +19,10 @@ const props = defineProps({
     siswaId: { type: Number, required: true },
     kelas: { type: String, default: null },
     hariIni: { type: String, required: true },
+    // Sekolah yang mematikan mode pengawas, 27 November 2026. Tiap ujian
+    // membawa pakai_pengawas sendiri, karena ulangan harian tetap dijaga
+    // gurunya. Yang ini untuk kalimat yang tidak menempel di satu ujian.
+    pakaiPengawas: { type: Boolean, default: true },
 })
 
 const pengguna = usePage().props.pengguna
@@ -168,7 +172,7 @@ async function mulai(satu) {
     }
 
     if (! hasil.berhasil) {
-        pesan.value = terjemahkan(hasil.kode)
+        pesan.value = terjemahkan(hasil.kode, satu.pakai_pengawas)
 
         return
     }
@@ -190,7 +194,7 @@ async function mulai(satu) {
         </template>
 
         <div v-if="tertinggal > 0" class="kartu mb-4 border-amber-300 bg-amber-50">
-            <p class="text-base font-semibold text-amber-900">{{ pesanTertinggalDiBeranda(tertinggal) }}</p>
+            <p class="text-base font-semibold text-amber-900">{{ pesanTertinggalDiBeranda(tertinggal, pakaiPengawas) }}</p>
         </div>
 
         <div v-if="adaYangTertunda" class="kartu mb-4 border-merek-700">
@@ -267,7 +271,9 @@ async function mulai(satu) {
 
                                     <label v-else class="block">
                                         <span class="block text-base font-semibold">Token ruangan</span>
-                                        <span class="block text-base text-slate-600">Enam angka yang ditulis pengawas di papan tulis.</span>
+                                        <span class="block text-base text-slate-600">
+                                            {{ satu.pakai_pengawas ? 'Enam angka yang ditulis pengawas di papan tulis.' : 'Enam angka dari guru di ruangan.' }}
+                                        </span>
 
                                         <!-- Satu isian tak terlihat di atas enam kotak tampilan.
                                              Papan ketik angka, tempel, dan hapus tetap bawaan
@@ -324,21 +330,24 @@ async function mulai(satu) {
                             Ujian ini sedang terbuka di perangkat lain.
                             {{ satu.dari_rumah
                                 ? 'Hubungi wali kelas atau operator untuk melanjutkan di sini.'
-                                : 'Panggil pengawas untuk melanjutkan di sini.' }}
+                                : mintaTolong(satu.pakai_pengawas) + ' untuk melanjutkan di sini.' }}
                         </p>
 
                         <!-- Sudah mulai tapi ruangnya tidak berjalan lagi,
                              misalnya ditutup selagi siswa masih punya waktu.
-                             Ruangnya tidak akan dibuka tanpa pengawas. -->
+                             Ruangnya tidak akan dibuka tanpa pengawas atau
+                             operator. -->
                         <p v-else-if="satu.status === 'mengerjakan'" class="text-base text-slate-600">
-                            Panggil pengawas untuk melanjutkan.
+                            {{ mintaTolong(satu.pakai_pengawas) }} untuk melanjutkan.
                         </p>
 
                         <div v-else class="flex flex-wrap items-center gap-3">
                             <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-merek-50 text-merek-700">
                                 <Ikon nama="sesi" kelas="h-5 w-5" />
                             </span>
-                            <p class="min-w-0 grow basis-40 text-base text-slate-700">Menunggu pengawas membuka ruangan.</p>
+                            <p class="min-w-0 grow basis-40 text-base text-slate-700">
+                                {{ satu.pakai_pengawas ? 'Menunggu pengawas membuka ruangan.' : 'Ruangan terbuka pukul ' + satu.buka_pada + '.' }}
+                            </p>
                             <button
                                 type="button"
                                 class="tombol tombol-sekunder tombol-kecil shrink-0"

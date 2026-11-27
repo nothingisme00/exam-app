@@ -114,6 +114,27 @@ class SimulasiTest extends TestCase
         return $latihan->pengguna()->where('peran', Peran::Operator)->sole();
     }
 
+    // Gladi bersih mengikuti mode pengawas sekolah asli saat dibuat dan saat
+    // diulang, supaya sama dengan hari ujian sungguhan. 27 November 2026.
+    public function test_simulasi_mengikuti_mode_pengawas_sekolah_asli(): void
+    {
+        $this->sekolah->forceFill(['pakai_pengawas' => false])->save();
+
+        $latihan = $this->buat();
+
+        $this->assertFalse($latihan->pakai_pengawas);
+        $this->get('/operator/simulasi')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('latihan.pakai_pengawas', false)
+        );
+
+        $this->sekolah->forceFill(['pakai_pengawas' => true])->save();
+
+        $this->post('/operator/simulasi/ulangi', ['durasi_menit' => 15, 'jadwal_mulai' => now()->addHour()->format('Y-m-d\TH:i')])
+            ->assertSessionHas('berhasil');
+
+        $this->assertTrue($latihan->fresh()->pakai_pengawas);
+    }
+
     public function test_simulasi_satu_kelas_berisi_guru_operator_siswa_dan_dua_sesi(): void
     {
         $latihan = $this->buat();

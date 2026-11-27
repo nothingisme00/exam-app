@@ -23,7 +23,9 @@ use Illuminate\Support\Facades\DB;
 // ada kartu statistik yang hanya enak dilihat.
 class BerandaOperator
 {
-    public static function untuk(int $sekolahId): array
+    // Sekolah tanpa pengawas tidak membuka ruang sendiri, jadi langkah Hari
+    // ujian menyebut pekerjaan yang tersisa untuk operator, 27 November 2026.
+    public static function untuk(int $sekolahId, bool $pakaiPengawas = true): array
     {
         $tahun = TahunAjaran::aktif($sekolahId);
         // Satu tenggat per jenis ujian. Pil di judul menyebut yang terdekat dan
@@ -45,7 +47,7 @@ class BerandaOperator
         return [
             'kurangDataInduk' => $kalimatKurang,
             'alamatDataInduk' => $alamatKurang,
-            'alur' => self::alur($tahun, $paket, $kalimatKurang, $alamatKurang, $semuaPeriode),
+            'alur' => self::alur($tahun, $paket, $kalimatKurang, $alamatKurang, $semuaPeriode, $pakaiPengawas),
             'periode' => $periode ? [
                 'jenis_ujian' => $periode->jenis_ujian,
                 'tenggat' => $periode->tenggat->translatedFormat('j M'),
@@ -67,7 +69,7 @@ class BerandaOperator
     // Statusnya dibaca dari paket dan periode yang sudah dimuat, ditambah satu
     // query jadwal. Langkah nilai dan rapor tidak pernah bercentang, karena
     // pekerjaan itu berjalan sampai akhir semester.
-    private static function alur(?TahunAjaran $tahun, Collection $paket, ?string $kalimatKurang, ?string $alamatKurang, Collection $periode): array
+    private static function alur(?TahunAjaran $tahun, Collection $paket, ?string $kalimatKurang, ?string $alamatKurang, Collection $periode, bool $pakaiPengawas): array
     {
         $jadwal = $tahun === null ? collect() : SesiUjian::where('tahun_ajaran_id', $tahun->id)
             ->bukanUlangan()
@@ -116,7 +118,7 @@ class BerandaOperator
             ],
             [
                 'judul' => 'Hari ujian',
-                'kalimat' => 'Buka ruang dan pantau siswa.',
+                'kalimat' => $pakaiPengawas ? 'Buka ruang dan pantau siswa.' : 'Bagikan token dan pantau siswa.',
                 'alamat' => '/pengawas',
                 'selesai' => $jadwal->isNotEmpty() && $jadwal->every(fn (SesiUjian $satu) => $satu->status === 'ditutup'),
                 'keterangan' => $hariIni > 0 ? $hariIni.' ruang hari ini' : null,

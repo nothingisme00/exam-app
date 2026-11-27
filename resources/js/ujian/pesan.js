@@ -19,6 +19,26 @@ export const PESAN_KODE = {
     perlu_masuk: 'Anda perlu masuk lagi. Jawaban yang sudah diisi tetap tersimpan di perangkat ini.',
 }
 
+// Sekolah yang mematikan mode pengawas, keputusan pemilik produk 27 November
+// 2026. Tidak ada pengawas di ruangan, jadi siswa lapor ke guru di ruangan,
+// dan yang menekan Izinkan lanjut adalah operator. Kalimat yang menyebut
+// pengawas tidak boleh muncul di ruang seperti itu. Yang tidak ada di sini
+// memakai PESAN_KODE.
+export const PESAN_KODE_TANPA_PENGAWAS = {
+    token_salah: 'Tokennya belum cocok. Periksa lagi enam angkanya lalu coba sekali lagi.',
+    sesi_belum_dibuka: 'Ruangan ini belum dibuka. Tunggu sebentar lalu coba lagi.',
+    di_luar_jadwal: 'Belum waktunya ujian ini dimulai. Tunggu jam mulainya.',
+    bukan_peserta: 'Nama Anda belum terdaftar di ruangan ini. Lapor ke guru di ruangan.',
+    belum_hadir: 'Nama Anda belum ditandai hadir. Lapor ke guru di ruangan.',
+    sesi_pindah: 'Ujian ini sedang terbuka di perangkat lain. Lapor ke guru di ruangan untuk melanjutkan di sini.',
+}
+
+// Kalimat yang ditulis langsung di halaman siswa, misalnya judul layar
+// terkunci, mengikuti sebutan yang sama.
+export function mintaTolong(pakaiPengawas = true) {
+    return pakaiPengawas ? 'Panggil pengawas' : 'Lapor ke guru di ruangan'
+}
+
 export const PESAN_TERTUNDA = 'Jawaban Anda tersimpan di perangkat dan sedang dikirim.'
 
 // Layar sesudah 00:00 selagi HP masih mencoba mengumpulkan.
@@ -31,6 +51,10 @@ export const PESAN_SEMUA_TERSIMPAN = 'Semua jawaban Anda sudah tersimpan.'
 // Layar masuk lagi. Kata sandi baru hanya diketahui operator.
 export const PESAN_SANDI_BERUBAH = 'Kalau kata sandinya tidak cocok, panggil pengawas.'
 
+export function pesanSandiBerubah(pakaiPengawas = true) {
+    return pakaiPengawas ? PESAN_SANDI_BERUBAH : 'Kalau kata sandinya tidak cocok, lapor ke guru di ruangan.'
+}
+
 // Tombol Kumpulkan baru hidup di menit terakhir, keputusan pemilik produk 19
 // November 2026.
 export function pesanKumpulkanNanti(menit) {
@@ -39,8 +63,9 @@ export function pesanKumpulkanNanti(menit) {
 
 // Beranda, untuk ujian yang berhenti dengan jawaban tertinggal di HP. Memulai
 // ujian lain di perangkat yang sama membuangnya.
-export function pesanTertinggalDiBeranda(jumlah) {
-    return 'Ada ' + jumlah + ' jawaban ujian sebelumnya yang belum terkirim di perangkat ini. Panggil pengawas sebelum memulai ujian lain.'
+export function pesanTertinggalDiBeranda(jumlah, pakaiPengawas = true) {
+    return 'Ada ' + jumlah + ' jawaban ujian sebelumnya yang belum terkirim di perangkat ini. '
+        + mintaTolong(pakaiPengawas) + ' sebelum memulai ujian lain.'
 }
 
 // Layar soal terkunci sesudah keluar halaman, sampai pengawas mengizinkan.
@@ -51,20 +76,34 @@ export const PESAN_TERKUNCI = 'Anda keluar dari halaman ujian, jadi soal dikunci
 // ruangnya tidak diingat atau sudah berganti.
 export const PESAN_PERLU_TOKEN = 'Pengawas sudah mengizinkan. Ketik token ruang dari papan tulis untuk melanjutkan.'
 
+export function pesanPerluToken(pakaiPengawas = true) {
+    return pakaiPengawas ? PESAN_PERLU_TOKEN : 'Operator sudah mengizinkan. Ketik token ruang untuk melanjutkan.'
+}
+
 export const LANGKAH_TERKUNCI = [
     'Angkat tangan dan panggil pengawas.',
     'Pengawas menekan Izinkan lanjut di HP-nya.',
     'Soal muncul lagi sendiri. Tidak perlu mengetik apa pun.',
 ]
 
-// Jawaban yang masih di HP waktu ujiannya berhenti. Terkirim lewat token
-// sesudah pengawas menekan Buka kembali, jadi siswa harus memanggilnya.
-export function pesanTertinggal(jumlah) {
-    return 'Ada ' + jumlah + ' jawaban yang belum terkirim. Panggil pengawas.'
+export function langkahTerkunci(pakaiPengawas = true) {
+    return pakaiPengawas ? LANGKAH_TERKUNCI : [
+        'Angkat tangan dan lapor ke guru di ruangan.',
+        'Operator menekan Izinkan lanjut.',
+        'Soal muncul lagi sendiri. Tidak perlu mengetik apa pun.',
+    ]
 }
 
-export function terjemahkan(kode) {
-    return PESAN_KODE[kode] ?? 'Sambungan ke server belum tersambung. Jawaban Anda tetap aman di perangkat.'
+// Jawaban yang masih di HP waktu ujiannya berhenti. Terkirim lewat token
+// sesudah pengawas menekan Buka kembali, jadi siswa harus memanggilnya.
+export function pesanTertinggal(jumlah, pakaiPengawas = true) {
+    return 'Ada ' + jumlah + ' jawaban yang belum terkirim. ' + mintaTolong(pakaiPengawas) + '.'
+}
+
+export function terjemahkan(kode, pakaiPengawas = true) {
+    return (pakaiPengawas ? null : PESAN_KODE_TANPA_PENGAWAS[kode])
+        ?? PESAN_KODE[kode]
+        ?? 'Sambungan ke server belum tersambung. Jawaban Anda tetap aman di perangkat.'
 }
 
 export function bentukWaktu(detik) {

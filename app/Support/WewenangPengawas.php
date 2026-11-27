@@ -50,6 +50,16 @@ class WewenangPengawas
             return true;
         }
 
+        // Sekolah yang mematikan mode pengawas tidak punya pengawas untuk UTS
+        // dan UAS, keputusan pemilik produk 27 November 2026. Akun pengawas
+        // dari link ditolak di semua pintu, termasuk notifikasi, dan yang
+        // membuka siswa terkunci tinggal operator. Ulangan harian tetap dijaga
+        // gurunya. Sekolahnya sudah termuat AkunMasihAktif, jadi papan pantau
+        // sekolah yang memakai pengawas tidak bertambah query.
+        if (! $orang->sekolah->pakaiPengawas() && ! $sesi->adalahUlangan()) {
+            return false;
+        }
+
         // Link pengawas bisa bocor, jadi akun dari link hanya berlaku di jam
         // tugasnya. Link yang bocor kemarin tidak berguna hari ini.
         if ($orang->peran === Peran::Pengawas && ! self::dalamJamTugas($sesi)) {

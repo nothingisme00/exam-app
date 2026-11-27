@@ -105,6 +105,11 @@ function ganti(satu) {
             <p class="text-base">Link ini sudah tidak berlaku. Mintalah link baru ke operator.</p>
         </div>
 
+        <!-- Operator mematikan mode pengawas, 27 November 2026. -->
+        <div v-else-if="keadaan === 'tanpa_pengawas'" class="kartu">
+            <p class="text-base">Ujian di sekolah ini berjalan tanpa pengawas. Link ini tidak dipakai.</p>
+        </div>
+
         <form v-else class="space-y-4" @submit.prevent="awasi">
             <p
                 v-if="halaman.props.berhasil"

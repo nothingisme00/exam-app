@@ -1,6 +1,7 @@
 <script setup>
 import AturAkunSaya from '../../Komponen/AturAkunSaya.vue'
 import AturLangganan from '../../Komponen/AturLangganan.vue'
+import AturPengawas from '../../Komponen/AturPengawas.vue'
 import AturTahunAjaran from '../../Komponen/AturTahunAjaran.vue'
 import AturTampilanSekolah from '../../Komponen/AturTampilanSekolah.vue'
 import Utama from '../../Layouts/Utama.vue'
@@ -9,7 +10,9 @@ import Utama from '../../Layouts/Utama.vue'
 // permintaan pemilik produk 4 Oktober 2026. Isinya di komponen sendiri
 // supaya tiap bagian tetap bisa dibaca sendiri. Langganan menyusul 13 Oktober
 // 2026, lalu Akun saya 12 November 2026, keduanya di bawah karena paling
-// jarang dibuka. Simulasi pindah ke menu sendiri 22 November 2026.
+// jarang dibuka. Simulasi pindah ke menu sendiri 22 November 2026. Pengawas
+// ujian menyusul 27 November 2026, tepat sesudah Tahun ajaran karena biasanya
+// diganti di pagi ujian.
 defineProps({
     tahunAjaran: { type: Array, required: true },
     nilai: { type: Object, required: true },
@@ -24,6 +27,7 @@ defineProps({
     surelOperator: { type: String, default: '' },
     akun: { type: Object, required: true },
     adalahLatihan: { type: Boolean, default: false },
+    pakaiPengawas: { type: Boolean, default: true },
 })
 </script>
 
@@ -31,6 +35,8 @@ defineProps({
     <Utama judul="Pengaturan">
         <div class="space-y-10">
             <AturTahunAjaran :daftar="tahunAjaran" />
+
+            <AturPengawas id="pengawas" class="scroll-mt-24" :pakai="pakaiPengawas" />
 
             <AturTampilanSekolah
                 :nilai="nilai"

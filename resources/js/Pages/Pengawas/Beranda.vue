@@ -1,14 +1,16 @@
 <script setup>
 import { Link, router } from '@inertiajs/vue3'
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { KEADAAN } from '../../Komponen/BarisPeserta.vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import LinkBersama from '../../Komponen/LinkBersama.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { salinTeks } from '../../salin.js'
 import { muatUlang, segarBerkala } from '../../segar.js'
 import { tanya } from '../../tanya.js'
+import { teksToken } from '../../token.js'
 
 // Operator melihat semua ruang hari ini beserta angka keadaannya. Guru dan
 // pengawas hanya melihat sesi yang dia awasi.
@@ -23,9 +25,22 @@ const props = defineProps({
     // ruangnya sendiri. Operator saja.
     linkBersama: { type: String, default: null },
     bisaBuatLink: { type: Boolean, default: false },
+    // Mode pengawas dimatikan operator di Pengaturan, 27 November 2026.
+    pakaiPengawas: { type: Boolean, default: true },
 })
 
 const kata = ref('')
+
+// Tanpa pengawas, token semua ruang dikirim operator ke grup WA guru.
+const teksWa = computed(() => teksToken(props.sesi, props.hariIni))
+const tersalin = ref(false)
+
+async function salinToken() {
+    if (await salinTeks(teksWa.value)) {
+        tersalin.value = true
+        setTimeout(() => (tersalin.value = false), 2000)
+    }
+}
 
 function cari() {
     router.get('/pengawas/peserta', { cari: kata.value })
@@ -110,7 +125,22 @@ onUnmounted(() => hentikan?.())
 
         <!-- Kapan saja ada di halaman Jadwal ujian. Di sini hanya pada hari
              ujian, supaya pagi itu operator tidak perlu pindah halaman. -->
-        <LinkBersama v-if="bisaBuatLink && sesi.length" :link="linkBersama" class="mb-4" />
+        <LinkBersama v-if="bisaBuatLink && sesi.length && pakaiPengawas" :link="linkBersama" class="mb-4" />
+
+        <!-- Tanpa pengawas tidak ada link. Token yang sudah terbit disalin
+             sekaligus untuk grup WA guru, keputusan pemilik produk 27
+             November 2026. Tombolnya baru muncul begitu ada token. -->
+        <div
+            v-if="bisaCari && ! pakaiPengawas"
+            class="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-merek-200 bg-merek-50 px-4 py-3"
+        >
+            <p class="min-w-0 grow basis-48 text-base text-merek-800">Mode pengawas mati. Ruang terbuka sendiri 10 menit sebelum mulai.</p>
+            <button v-if="teksWa" type="button" class="tombol tombol-utama tombol-kecil" @click="salinToken">
+                <Ikon nama="salin" kelas="h-5 w-5" />
+                {{ tersalin ? 'Tersalin' : 'Salin semua token' }}
+            </button>
+            <Link href="/operator/pengaturan#pengawas" class="tombol tombol-sekunder tombol-kecil">Ubah</Link>
+        </div>
 
         <Kosong v-if="sesi.length === 0 && bisaCari" judul="Tidak ada ujian hari ini" ikon="pantau">
             <template #aksi>
@@ -118,7 +148,11 @@ onUnmounted(() => hentikan?.())
             </template>
         </Kosong>
 
-        <Kosong v-else-if="sesi.length === 0" judul="Tidak ada sesi yang Anda awasi" ikon="pantau" />
+        <Kosong
+            v-else-if="sesi.length === 0"
+            :judul="pakaiPengawas ? 'Tidak ada sesi yang Anda awasi' : 'Ujian di sekolah ini berjalan tanpa pengawas'"
+            ikon="pantau"
+        />
 
         <ul v-else class="space-y-3">
             <li v-for="satu in sesi" :key="satu.id" class="kartu">
@@ -136,7 +170,7 @@ onUnmounted(() => hentikan?.())
                         <p v-if="satu.token" class="mt-1 text-base">
                             Token <span class="font-semibold tabular-nums">{{ satu.token }}</span>
                         </p>
-                        <p v-if="satu.pengawas" class="mt-1 text-base text-slate-600">Pengawas {{ satu.pengawas }}</p>
+                        <p v-if="satu.pengawas && pakaiPengawas" class="mt-1 text-base text-slate-600">Pengawas {{ satu.pengawas }}</p>
                         <p v-if="bisaCari && angka(satu.ringkasan).length" class="mt-1 text-base">
                             <template v-for="(isi, urut) in angka(satu.ringkasan)" :key="isi.nama">
                                 <span v-if="urut > 0" class="text-slate-400"> · </span>
@@ -148,10 +182,16 @@ onUnmounted(() => hentikan?.())
                     <!-- Pengawas membuka lewat daftar hadir di papan pantau.
                          Operator juga boleh membuka langsung dari sini. -->
                     <div class="mt-3 flex flex-wrap gap-2 sm:mt-0 sm:shrink-0">
+                        <!-- Tanpa pengawas, ruang terbuka sendiri dan beranda
+                             yang menyegar tiap 30 detik ikut membukanya. -->
+                        <template v-if="satu.terbuka_sendiri">
+                            <p class="w-full text-base text-slate-600 sm:w-auto sm:self-center">Terbuka sendiri pukul {{ satu.bisa_dibuka_pada }}</p>
+                            <Link :href="'/pengawas/sesi/' + satu.id" class="tombol tombol-sekunder tombol-kecil">Papan pantau</Link>
+                        </template>
                         <!-- Buka sesi paling cepat 10 menit sebelum jam mulai,
                              keputusan pemilik produk 21 November 2026. Beranda
                              menyegar tiap 30 detik, jadi tombolnya hidup sendiri. -->
-                        <template v-if="bisaCari && satu.status === 'terjadwal'">
+                        <template v-else-if="bisaCari && satu.status === 'terjadwal'">
                             <button
                                 type="button"
                                 class="tombol tombol-utama tombol-kecil"

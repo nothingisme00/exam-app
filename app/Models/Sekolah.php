@@ -19,6 +19,11 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 ])]
 class Sekolah extends Model
 {
+    // Wajib sama dengan DEFAULT di skema. Model yang baru dibuat tidak membaca
+    // ulang nilai bawaan database, dan kosong di sini akan terbaca tanpa
+    // pengawas.
+    protected $attributes = ['pakai_pengawas' => true];
+
     protected function casts(): array
     {
         return [
@@ -26,7 +31,16 @@ class Sekolah extends Model
             'berlangganan_sampai' => 'date',
             'diarsipkan_pada' => 'datetime',
             'tampilan' => 'array',
+            'pakai_pengawas' => 'boolean',
         ];
+    }
+
+    // Mode pengawas, keputusan pemilik produk 27 November 2026. Dibandingkan
+    // tegas dengan false, supaya model yang dibaca tanpa kolom ini tetap
+    // terbaca memakai pengawas. Ulangan harian tidak ikut aturan ini.
+    public function pakaiPengawas(): bool
+    {
+        return $this->pakai_pengawas !== false;
     }
 
     // Tanggalnya hari terakhir yang masih berlaku, bukan hari pertama yang

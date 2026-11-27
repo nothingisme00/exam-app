@@ -24,6 +24,15 @@ class PengawasController extends Controller
     {
         abort_unless(WewenangPengawas::bolehMemantau($request->user(), $sesi), 403);
 
+        // Sekolah tanpa pengawas: papan operator ikut membuka ruang yang
+        // waktunya tiba kalau penjadwal mati, dan penandanya langsung berubah.
+        // Status dibaca dulu, jadi papan yang ruangnya sudah dibuka atau milik
+        // sekolah yang memakai pengawas tidak bertambah query.
+        if ($sesi->status === 'terjadwal' && ! $request->user()->sekolah->pakaiPengawas()
+            && BukaRuang::bukaSendiri(sesiId: $sesi->id)) {
+            $sesi->refresh();
+        }
+
         if ($request->boolean('ringkas')) {
             return response()->json(['penanda' => KeadaanPeserta::penanda($sesi)]);
         }

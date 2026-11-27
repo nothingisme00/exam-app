@@ -21,6 +21,22 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-27-6',
+        'versi' => '1.30',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'pantau',
+                'judul' => 'Ujian tanpa pengawas',
+                'isi' => [
+                    'Sakelar baru di Pengaturan',
+                    'Ruang terbuka sendiri 10 menit sebelum mulai',
+                    'Salin semua token untuk grup WA guru',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-11-27-5',
         'versi' => '1.29',
         'guru' => [],

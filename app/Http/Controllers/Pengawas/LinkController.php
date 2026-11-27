@@ -106,6 +106,12 @@ class LinkController extends Controller
             return 'mati';
         }
 
+        // Operator mematikan mode pengawas. Data linknya tidak dihapus, jadi
+        // link yang sama berlaku lagi begitu mode pengawas dinyalakan.
+        if (! $sesi->tahunAjaran->sekolah->pakaiPengawas()) {
+            return 'tanpa_pengawas';
+        }
+
         if ($sesi->status === 'ditutup' || now()->gt(WewenangPengawas::akhirTugas($sesi))) {
             return 'selesai';
         }

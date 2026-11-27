@@ -125,6 +125,11 @@ yang masih ditulis guru, misalnya karena tombol simpan ditekan dua kali saat
 sinyal lemah. Jalankan sekali di server sesudah pembaruan 19 November 2026,
 mulai dengan `--lihat-saja` untuk melihat daftarnya dulu.
 
+`php artisan ujian:buka-ruang-sendiri` membuka ruang ujian sekolah yang mematikan
+mode pengawas di Pengaturan, 10 menit sebelum jam mulai. Penjadwal menjalankannya
+tiap menit, jadi biasanya tidak perlu diketik. Kalau penjadwal mati, membuka
+beranda Pengawasan sebagai operator juga membuka ruangnya.
+
 `npm test` menjalankan tes mesin ujian di sisi perangkat, yaitu antrian
 jawaban, sinkronisasi saat jaringan mati, dan hitung mundur. Bagian itu
 seluruhnya berjalan di HP siswa jadi tidak bisa dijaga `artisan test`.
