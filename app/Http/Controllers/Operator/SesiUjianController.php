@@ -72,7 +72,7 @@ class SesiUjianController extends Controller
             'hari' => $satu->jadwal_mulai->translatedFormat('l, j F Y'),
             // Alamat cetak daftar hadir semua ruang hari itu.
             'tanggal' => $satu->jadwal_mulai->toDateString(),
-            'jam' => $satu->jadwal_mulai->format('H:i').' sampai '.$satu->jadwal_selesai->format('H:i'),
+            'jam' => $satu->jadwal_mulai->format('H:i').' - '.$satu->jadwal_selesai->format('H:i'),
             'mapel' => $mapel->get($satu->id, collect())->pluck('nama')->all(),
             'status' => $satu->status,
             'waktu_habis' => TutupSesi::waktuHabis($satu),

@@ -79,7 +79,12 @@
         .info .isi-kanan { width: 36mm; }
 
         /* Lebar kolom tetap, supaya nama panjang terlipat di kolomnya sendiri
-           dan tidak mendorong kolom lain keluar lembar. */
+           dan tidak mendorong kolom lain keluar lembar. Lebarnya dipasang di
+           <colgroup>, karena tabel berlebar tetap membaca lebar dari baris
+           pertama, dan judul Tanda tangan menggabung dua kolom. Sampai 27
+           November 2026 lebar tanda tangan tidak pernah terpakai, jadi Nama
+           dan dua kotak tanda tangan berbagi rata sekitar 35 mm dan nama
+           sering terlipat. */
         .daftar { font-size: 12px; table-layout: fixed; }
         .daftar th, .daftar td { border: 1px solid #0f172a; padding: .5mm 1.5mm; vertical-align: middle; }
         .daftar th { height: 7mm; background: #dbeafe; text-align: center; }
@@ -91,7 +96,11 @@
 
         .no { width: 14mm; text-align: center; }
         .identitas { width: 22mm; }
-        .kelas { width: 22mm; }
+        /* XII FARMASI A muat sebaris, permintaan pemilik produk 27 November
+           2026. Dulu 22 mm dan X FARMASI A terlipat dua baris. Sengaja tanpa
+           nowrap, supaya nama kelas yang lebih panjang lagi terlipat di selnya
+           sendiri, bukan menimpa kolom tanda tangan. */
+        .kelas { width: 28mm; }
 
         /* Tanda tangan zig-zag. Nomor ganjil di separuh kiri dan genap di
            separuh kanan, supaya tanda tangan siswa yang berurutan tidak
@@ -99,7 +108,7 @@
         .daftar .ttd { width: 24mm; font-size: 10px; vertical-align: top; }
         .ttd-kiri { border-right: 0; }
         .ttd-kanan { border-left: 0; }
-        .ket { width: 24mm; }
+        .ket { width: 22mm; }
 
         /* Ruang yang terlalu besar untuk selembar lanjut ke lembar kedua.
            Blok jumlah dan tanda tangan pengawas tidak boleh terbelah. */
@@ -150,27 +159,38 @@
             @if ($logo)<div class="pengimbang"></div>@endif
         </div>
 
+        {{-- Ruang di baris sendiri selebar lembar, karena nama ruang gabungan
+             seperti X FARMASI A + X FARMASI B terlipat di kolom kanan. --}}
         <table class="info">
             <tr>
                 <td class="label">Mata pelajaran</td>
                 <td>: {{ $satuLembar['mapel'] }}</td>
-                <td class="label-kanan">Ruang</td>
-                <td class="isi-kanan">: {{ $sesi->ruangan }}</td>
-            </tr>
-            <tr>
-                <td class="label">Hari, tanggal</td>
-                <td>: {{ $sesi->jadwal_mulai->translatedFormat('l, j F Y') }}</td>
                 {{-- Ruang ulangan harian tidak bernomor sesi. --}}
                 <td class="label-kanan">{{ $nomorSesi ? 'Sesi' : '' }}</td>
                 <td class="isi-kanan">{{ $nomorSesi ? ': '.$nomorSesi : '' }}</td>
             </tr>
             <tr>
-                <td class="label">Pukul</td>
-                <td colspan="3">: {{ $sesi->jadwal_mulai->format('H:i') }} sampai {{ $sesi->jadwal_selesai->format('H:i') }}</td>
+                <td class="label">Hari, tanggal</td>
+                <td>: {{ $sesi->jadwal_mulai->translatedFormat('l, j F Y') }}</td>
+                <td class="label-kanan">Pukul</td>
+                <td class="isi-kanan">: {{ $sesi->jadwal_mulai->format('H:i') }} - {{ $sesi->jadwal_selesai->format('H:i') }}</td>
+            </tr>
+            <tr>
+                <td class="label">Ruang</td>
+                <td colspan="3">: {{ $sesi->ruangan }}</td>
             </tr>
         </table>
 
         <table class="daftar" style="--tinggi-baris: {{ $satuLembar['tinggiBaris'] }}mm">
+            <colgroup>
+                <col class="no">
+                <col class="identitas">
+                <col>
+                <col class="kelas">
+                <col class="ttd">
+                <col class="ttd">
+                <col class="ket">
+            </colgroup>
             <thead>
                 <tr>
                     <th class="no">Nomor</th>

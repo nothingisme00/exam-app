@@ -41,13 +41,18 @@ class DaftarHadirTest extends TestCase
 
     // Kolomnya keputusan pemilik produk 30 September 2026: Nomor, Username,
     // Nama, Kelas, Tanda tangan, Keterangan. Mapel dan sesi ditulis sekali di
-    // atas tabel sejak 9 Oktober 2026, bukan kolom.
+    // atas tabel sejak 9 Oktober 2026, bukan kolom. Ruang di baris sendiri dan
+    // jam bergaris sejak 27 November 2026, supaya nama ruang gabungan tidak
+    // terlipat.
     public function test_daftar_hadir_memuat_siswa_ruang_itu(): void
     {
+        $jam = $this->sesi->jadwal_mulai->format('H:i').' - '.$this->sesi->jadwal_selesai->format('H:i');
+
         $this->actingAs($this->operator)->get($this->alamat())
             ->assertOk()
             ->assertSee('DAFTAR HADIR PESERTA UJIAN')
-            ->assertSeeInOrder(['Mata pelajaran', 'Matematika', 'Ruang 3', 'Sesi', 'Pukul'])
+            ->assertSeeInOrder(['Mata pelajaran', 'Matematika', 'Sesi', 'Pukul', $jam, 'Ruang', 'Ruang 3'])
+            ->assertDontSee(' sampai ')
             ->assertSeeInOrder(['Nomor', 'Username', 'Nama', 'Kelas', 'Tanda tangan', 'Keterangan'])
             ->assertSeeInOrder(['0051234567', 'Siti Rahma', 'XII DKV 1']);
     }

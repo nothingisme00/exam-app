@@ -76,7 +76,7 @@ class JadwalUlanganController extends Controller
                 'id' => $sesi->id,
                 'kelas' => $sesi->ruangan,
                 'hari' => $sesi->jadwal_mulai->translatedFormat('l, j F Y'),
-                'jam' => $sesi->jadwal_mulai->format('H:i').' sampai '.$sesi->jadwal_selesai->format('H:i'),
+                'jam' => $sesi->jadwal_mulai->format('H:i').' - '.$sesi->jadwal_selesai->format('H:i'),
                 'status' => $sesi->status,
                 'waktu_habis' => TutupSesi::waktuHabis($sesi),
                 'jumlah_siswa' => $sesi->peserta_count,

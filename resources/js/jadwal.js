@@ -38,14 +38,23 @@ export function bagiKelas(kelas, jumlahSesi) {
     return hasil
 }
 
+// Batas kolom sesi_ujian.ruangan.
+const PANJANG_RUANG = 50
+
 // Ruang ujian berisi kelas. Tiap kelas duduk di ruang milik satu kelas
 // (rumah), bawaannya ruang kelasnya sendiri, jadi menggabung kelas cukup
-// mencentangnya di ruang kelas lain tanpa mengetik. Nama ruang bawaannya nama
-// kelas pemiliknya dan bisa diganti, misalnya Lab Komputer. Kelas tanpa siswa
+// mencentangnya di ruang kelas lain tanpa mengetik. Kelas tanpa siswa
 // tercentang (jumlah 0) tidak ikut. Ruang diurutkan menurut letak kelas
 // pemiliknya.
+//
+// Nama bawaan ruang satu kelas adalah nama kelas pemiliknya. Ruang yang berisi
+// lebih dari satu kelas bernama gabungan, X FARMASI A + X FARMASI B, dengan
+// kelas pemiliknya di depan karena itu ruang tempat duduknya. Keputusan
+// pemilik produk 27 November 2026. Nama yang diganti operator, misalnya Lab
+// Komputer, tetap menang.
 export function susunRuang({ kelas, rumah, nama }) {
     const ruang = new Map()
+    const namaKelas = (id) => kelas.find((satu) => satu.id === id)?.nama
 
     for (const satu of kelas) {
         if (! satu.jumlah) {
@@ -55,23 +64,34 @@ export function susunRuang({ kelas, rumah, nama }) {
         const pemilik = rumah[satu.id] ?? satu.id
 
         if (! ruang.has(pemilik)) {
-            const kelasPemilik = kelas.find((lain) => lain.id === pemilik)
-
-            ruang.set(pemilik, {
-                id: pemilik,
-                nama: (nama[pemilik] ?? '').trim() || kelasPemilik?.nama || satu.nama,
-                kelas: [],
-                jumlah: 0,
-            })
+            ruang.set(pemilik, { id: pemilik, nama: '', bawaan: '', kelas: [], jumlah: 0 })
         }
 
         ruang.get(pemilik).kelas.push(satu.id)
         ruang.get(pemilik).jumlah += satu.jumlah
     }
 
+    for (const satu of ruang.values()) {
+        satu.bawaan = namaBawaan(satu, namaKelas)
+        satu.nama = (nama[satu.id] ?? '').trim() || satu.bawaan
+    }
+
     const letak = (id) => kelas.findIndex((satu) => satu.id === id)
 
     return [...ruang.values()].sort((a, b) => letak(a.id) - letak(b.id))
+}
+
+function namaBawaan(ruang, namaKelas) {
+    if (ruang.kelas.length === 1) {
+        return namaKelas(ruang.id) ?? namaKelas(ruang.kelas[0])
+    }
+
+    const urut = [...ruang.kelas].sort((a, b) => (b === ruang.id) - (a === ruang.id))
+    const gabung = urut.map(namaKelas).join(' + ')
+
+    return gabung.length <= PANJANG_RUANG
+        ? gabung
+        : namaKelas(urut[0]) + ' + ' + (urut.length - 1) + ' kelas lain'
 }
 
 // Satu butir per ruang pada satu jam, yang jadi satu jadwal dengan satu token.

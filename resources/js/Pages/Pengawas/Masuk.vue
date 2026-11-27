@@ -31,7 +31,7 @@ function masuk() {
             <h1 class="text-2xl font-bold tracking-tight">Pengawas ruang</h1>
             <template v-if="sesi">
                 <p class="mt-1 text-base text-white/90">{{ sesi.nama }}</p>
-                <p class="text-base text-white/90">{{ sesi.ruangan }} · {{ sesi.mulai }} sampai {{ sesi.selesai }}</p>
+                <p class="text-base text-white/90">{{ sesi.ruangan }} · {{ sesi.mulai }} - {{ sesi.selesai }}</p>
             </template>
         </template>
 

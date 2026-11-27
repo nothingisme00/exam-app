@@ -7589,8 +7589,10 @@ gampang rusak:
 6. **Ruang dikenali lewat kelas pemiliknya, bukan namanya.** Peta `rumah`
    (kelas ke kelas pemilik ruang) dan `namaRuang` (nama yang diganti) di
    `JadwalkanUjian.vue`, disusun jadi daftar ruang oleh `susunRuang` di
-   `jadwal.js`. Nama kosong kembali ke nama kelas pemiliknya, jadi tidak ada
-   ruang tanpa nama. Ruang tetap ada walaupun kelas pemiliknya sendiri
+   `jadwal.js`. Nama kosong kembali ke nama bawaan, jadi tidak ada ruang
+   tanpa nama. Sejak 27 November 2026 nama bawaan ruang berisi lebih dari
+   satu kelas adalah gabungan, lihat bagian daftar hadir lebih rapi di akhir
+   berkas. Ruang tetap ada walaupun kelas pemiliknya sendiri
    dipindah keluar, karena ruang kelas itu tetap tempat duduk tamunya.
 7. ~~Pemilik ruang tidak bisa dilepas dari ruangnya sendiri.~~ Tidak berlaku
    sejak dropdown per kelas, karena tiap kelas selalu bisa memilih ruangnya
@@ -8711,3 +8713,68 @@ Diperiksa lewat browse di 360 dan 1366 piksel di porta 8020 dengan empat ruang
 uji sementara di SMK Contoh (X, XII, gabungan XI dan XII, dan ruang kosong)
 yang sudah dihapus lagi beserta akun pengawasnya. Tesnya
 `test_tiap_ruang_menyebut_jenjang_siswanya` di `JagaTest`.
+
+## Perubahan 27 November 2026: daftar hadir lebih rapi
+
+Pemilik produk mengirim tiga tangkapan kertas daftar hadir: kelas "X FARMASI
+A" terlipat dua baris, ruang gabungan tercetak "Ruang : X FARMASI A", dan jam
+"10:15 sampai 11:00". Dipilih dari pertanyaan: nama gabungan dipakai **di semua
+tempat** (hanya di kertas tidak dipilih), bentuknya **X FARMASI A + X FARMASI
+B** (X FARMASI A + B dan kata dan tidak dipilih), dan jam bergaris **di semua
+layar jam ujian** (hanya kertas tidak dipilih). PRD 7.4 sudah diperbarui. Tidak
+ada migrasi dan server tidak berubah kecuali tulisan jam.
+
+**Kolom tanda tangan tidak pernah memakai lebarnya.** Tabel berlebar tetap
+membaca lebar kolom dari baris pertama, dan judul Tanda tangan menggabung dua
+kolom, jadi `width: 24mm` di `.ttd` tidak pernah berlaku. Nama dan dua kotak
+tanda tangan berbagi rata sekitar 35 mm, nama sering terlipat, dan dengan kelas
+XII FARMASI A yang ikut terlipat ruang 30 siswa sudah tumpah ke lembar kedua.
+Hal yang gampang rusak di `daftar-hadir.blade.php`:
+
+1. **Lebar kolom lewat `<colgroup>`.** Nomor 14, Username 22, Kelas 28,
+   tanda tangan 24 per kotak, Keterangan 22, Nama sisanya sekitar 56 mm.
+   Jangan memasang lebar di `td` saja, karena tidak dibaca.
+2. **Kelas sengaja tanpa `nowrap`.** Nama kelas yang lebih panjang dari
+   XII FARMASI A terlipat di selnya sendiri, bukan menimpa kolom tanda tangan.
+3. **Ruang di baris sendiri selebar lembar,** di bawah Hari, tanggal. Sesi di
+   kanan Mata pelajaran, Pukul di kanan Hari, tanggal. Kolom kanan hanya 36 mm,
+   dan nama gabungan terlipat di sana.
+4. **Ditakar ulang lewat PDF Chrome tanpa layar** dengan Blade yang dirender
+   langsung: 40 siswa bernama wajar (sebagian dua sampai empat kata panjang)
+   selembar beserta tanda tangan pengawas, 41 siswa dua lembar. Dulu 30 siswa
+   dengan kelas XII FARMASI A sudah dua lembar. Nama yang hampir semuanya lebih
+   dari 35 huruf tetap dua lembar.
+
+**Nama ruang gabungan disusun `susunRuang` di `resources/js/jadwal.js`.** Ruang
+satu kelas bernama kelas pemiliknya seperti dulu. Ruang berisi lebih dari satu
+kelas bernama gabungan dengan kelas pemilik ruang di depan, karena itu ruang
+tempat duduknya. Lebih dari 50 huruf (batas `sesi_ujian.ruangan`) jadi
+"XII FARMASI A + 3 kelas lain". Nama yang diganti operator tetap menang. Hal
+yang gampang rusak:
+
+1. **Objek ruang membawa `bawaan`,** dipakai placeholder kartu Nama ruang,
+   supaya operator tahu nama apa yang dipakai kalau isiannya dikosongkan.
+2. **Pilihan dropdown Ruang menulis nama ruang yang terisi,** jadi baris
+   XII DKV 1 dan XII DKV 2 sama sama "XII DKV 1 + XII DKV 2", dan pilihan
+   XII DKV 2 tetap ada untuk memisahkannya lagi.
+3. **Kolom Ruang jadwal satu sesi 18rem,** supaya XII FARMASI A + XII FARMASI B
+   sebaris di 1366. Jadwal bersesi tetap 12rem dan namanya terlipat di kotak
+   pilihan, sama dengan di HP.
+4. **Diterima dengan sadar:** paket berikutnya di jam yang sama yang hanya
+   berisi siswa satu kelas, misalnya Agama Kristen yang siswanya hanya di
+   XII FARMASI A, mendapat ruang "XII FARMASI A", bukan menumpang
+   "XII FARMASI A + XII FARMASI B". Satu ruang fisik jadi punya dua token.
+   Operator memilih nama gabungan dari daftar usulan di Ganti nama ruang.
+5. Jadwal yang sudah tersimpan tidak diganti namanya.
+
+**Jam bergaris di semua layar jam ujian:** kertas daftar hadir, daftar Jadwal
+ujian, Jadwalkan ujian, jadwal ulangan harian, beranda Pengawasan, lembar jaga,
+halaman link pengawas, papan pantau, halaman Simulasi (tetap bertitik,
+08.00 - 09.00), dan pesan ruang yang jamnya bertumpuk di `JadwalSiswa`. Yang
+bukan rentang tetap "sampai", misalnya "Waktu sampai 09:00" di
+`BarisPeserta.vue`.
+
+Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 dengan paket 21
+SMK Contoh tanpa menyimpan jadwal: XII DKV 2 dipindah ke ruang XII DKV 1, kedua
+baris menulis nama gabungan, dan placeholder Nama ruang ikut. Tesnya di
+`tests/js/jadwal.test.js`, `DaftarHadirTest`, dan `SesiUjianTest`.

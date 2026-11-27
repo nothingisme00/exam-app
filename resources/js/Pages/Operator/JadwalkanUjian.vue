@@ -215,10 +215,12 @@ const ruang = computed(() => susunRuang({
 const ruangKelas = computed(() => Object.fromEntries(ruang.value.flatMap((satu) => satu.kelas.map((id) => [id, satu.nama]))))
 
 // Tiap kelas paket punya ruangnya sendiri, termasuk kelas yang siswanya
-// dilepas, karena ruang kelasnya tetap ada untuk ditumpangi.
+// dilepas, karena ruang kelasnya tetap ada untuk ditumpangi. Ruang yang terisi
+// memakai namanya, jadi ruang gabungan tertulis gabungan di semua barisnya.
 const pilihanRuang = computed(() => kelasPaket.value.map((kelas) => ({
     id: kelas.id,
-    nama: (namaRuang.value[kelas.id] ?? '').trim() || kelas.nama,
+    nama: ruang.value.find((satu) => satu.id === kelas.id)?.nama
+        ?? ((namaRuang.value[kelas.id] ?? '').trim() || kelas.nama),
 })))
 
 function namaKelas(id) {
@@ -231,7 +233,7 @@ function namaKelas(id) {
 // 768 piksel satu baris sejajar judul kolom.
 const kolomBaris = computed(() => (banyakSesi.value
     ? 'grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_minmax(0,12rem)_3rem_12rem]'
-    : 'grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_minmax(0,13rem)_3rem]'))
+    : 'grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)_3rem]'))
 
 // Selama mencari hanya kelas yang ada siswanya cocok, terbuka semua.
 const kelasPeserta = computed(() => {
@@ -716,7 +718,7 @@ function simpan() {
                         maxlength="50"
                         list="daftar-ruangan"
                         class="isian mt-1"
-                        :placeholder="namaKelas(satu.id)"
+                        :placeholder="satu.bawaan"
                         @keydown.enter.prevent="aturNama = false"
                     >
                 </li>
@@ -740,7 +742,7 @@ function simpan() {
                     <p class="mt-2 flex items-start gap-2 text-base text-slate-600">
                         <Ikon nama="sesi" kelas="mt-0.5 h-5 w-5 shrink-0" />
                         <span v-if="kelompok[0].waktu">
-                            {{ kelompok[0].waktu.tanggal }}<template v-if="! banyakSesi">, {{ kelompok[0].waktu.mulai }} sampai {{ kelompok[0].waktu.selesai }}</template>
+                            {{ kelompok[0].waktu.tanggal }}<template v-if="! banyakSesi">, {{ kelompok[0].waktu.mulai }} - {{ kelompok[0].waktu.selesai }}</template>
                         </span>
                         <span v-else>Tanggal belum diisi</span>
                     </p>
@@ -765,7 +767,7 @@ function simpan() {
                             <div class="flex items-center gap-2 text-sm">
                                 <span class="size-2 shrink-0 rounded-full" :class="WARNA_SESI[urut].titik" aria-hidden="true" />
                                 <span class="font-semibold whitespace-nowrap">Sesi {{ urut + 1 }}</span>
-                                <span v-if="satu.waktu" class="min-w-0 text-slate-600">{{ satu.waktu.mulai }} sampai {{ satu.waktu.selesai }}</span>
+                                <span v-if="satu.waktu" class="min-w-0 text-slate-600">{{ satu.waktu.mulai }} - {{ satu.waktu.selesai }}</span>
                                 <span class="ml-auto font-semibold tabular-nums">{{ satu.siswa.length }}</span>
                             </div>
                             <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
@@ -794,7 +796,7 @@ function simpan() {
                         {{ isian.siswa_id.length }} siswa di {{ banyakRuang > 1 ? banyakRuang + ' ruang' : jadwal[0].ruangan }}<template v-if="banyakSesi"> dalam {{ kelompok.length }} sesi ({{ kelompok.map((satu) => satu.siswa.length).join(' dan ') }} siswa)</template>,
                         {{ kelompok[0].waktu.tanggal }}
                         <template v-if="banyakSesi">{{ kelompok.map((satu) => satu.waktu.mulai).join(', ') }}</template>
-                        <template v-else>{{ kelompok[0].waktu.mulai }} sampai {{ kelompok[0].waktu.selesai }}</template>
+                        <template v-else>{{ kelompok[0].waktu.mulai }} - {{ kelompok[0].waktu.selesai }}</template>
                     </template>
                     <template v-else>{{ alasan }}</template>
                 </p>

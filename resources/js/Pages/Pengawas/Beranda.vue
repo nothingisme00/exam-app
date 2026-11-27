@@ -175,7 +175,7 @@ onUnmounted(() => hentikan?.())
                         </div>
                         <p class="mt-1 text-base text-slate-600">
                             <template v-if="satu.nomor_sesi">Sesi {{ satu.nomor_sesi }} ·</template>
-                            {{ satu.ruangan }} · {{ satu.mulai }} sampai {{ satu.selesai }} ·
+                            {{ satu.ruangan }} · {{ satu.mulai }} - {{ satu.selesai }} ·
                             {{ satu.jumlah_peserta }} peserta
                         </p>
                         <p v-if="satu.token" class="mt-1 text-base">

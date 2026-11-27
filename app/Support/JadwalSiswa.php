@@ -84,6 +84,6 @@ class JadwalSiswa
             ->first();
 
         return $lain === null ? null : $ruangan.' sudah dipakai jam '.$lain->jadwal_mulai->format('H:i')
-            .' sampai '.$lain->jadwal_selesai->format('H:i').'. Pilih ruang atau jam lain.';
+            .' - '.$lain->jadwal_selesai->format('H:i').'. Pilih ruang atau jam lain.';
     }
 }

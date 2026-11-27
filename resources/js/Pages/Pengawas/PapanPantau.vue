@@ -67,7 +67,7 @@ let detak = null
 const jumlahHadir = computed(() => peserta.value.filter((satu) => hadir.value.includes(satu.id)).length)
 const persenHadir = computed(() => (peserta.value.length ? Math.round(jumlahHadir.value / peserta.value.length * 100) : 0))
 
-const jadwal = computed(() => props.sesi.mulai + ' sampai ' + props.sesi.selesai)
+const jadwal = computed(() => props.sesi.mulai + ' - ' + props.sesi.selesai)
 const alamatCetak = computed(() => '/pengawas/sesi/' + props.sesi.id + '/daftar-hadir')
 
 // Angka ringkasan sekaligus penyaring, supaya pengawas langsung sampai ke

@@ -272,7 +272,7 @@ class SimulasiSekolah
                 ->map(fn ($sejam) => [
                     'nomor' => $nomor[$sejam->first()->id],
                     'hari' => $sejam->first()->jadwal_mulai->translatedFormat('l, j F Y'),
-                    'jam' => $sejam->first()->jadwal_mulai->format('H.i').' sampai '.$sejam->first()->jadwal_selesai->format('H.i'),
+                    'jam' => $sejam->first()->jadwal_mulai->format('H.i').' - '.$sejam->first()->jadwal_selesai->format('H.i'),
                     'ruang' => $sejam->map(fn (SesiUjian $satu) => [
                         'id' => $satu->id,
                         'nama' => $satu->ruangan,

@@ -123,7 +123,8 @@ describe('susun jadwal per ruang', () => {
 
 // Ruang berisi kelas, pilihan pemilik produk 21 November 2026. Tiap kelas
 // duduk di ruang milik satu kelas, bawaannya ruang kelasnya sendiri, dan nama
-// ruangnya bisa diganti.
+// ruangnya bisa diganti. Ruang gabungan bernama gabungan sejak 27 November
+// 2026.
 describe('susun ruang dari kelas', () => {
     const kelas = [
         { id: 1, nama: 'XI DKV', jumlah: 2 },
@@ -133,35 +134,63 @@ describe('susun ruang dari kelas', () => {
 
     it('bawaannya satu ruang per kelas bernama kelasnya', () => {
         expect(susunRuang({ kelas, rumah: {}, nama: {} })).toEqual([
-            { id: 1, nama: 'XI DKV', kelas: [1], jumlah: 2 },
-            { id: 2, nama: 'XI FARMASI A', kelas: [2], jumlah: 18 },
-            { id: 3, nama: 'XI SPA', kelas: [3], jumlah: 4 },
+            { id: 1, nama: 'XI DKV', bawaan: 'XI DKV', kelas: [1], jumlah: 2 },
+            { id: 2, nama: 'XI FARMASI A', bawaan: 'XI FARMASI A', kelas: [2], jumlah: 18 },
+            { id: 3, nama: 'XI SPA', bawaan: 'XI SPA', kelas: [3], jumlah: 4 },
         ])
     })
 
-    it('kelas yang dipindah ikut ruang kelas lain dan ruangnya sendiri hilang', () => {
+    it('kelas yang dipindah ikut ruang kelas lain dan ruangnya bernama gabungan', () => {
         expect(susunRuang({ kelas, rumah: { 3: 1 }, nama: {} })).toEqual([
-            { id: 1, nama: 'XI DKV', kelas: [1, 3], jumlah: 6 },
-            { id: 2, nama: 'XI FARMASI A', kelas: [2], jumlah: 18 },
+            { id: 1, nama: 'XI DKV + XI SPA', bawaan: 'XI DKV + XI SPA', kelas: [1, 3], jumlah: 6 },
+            { id: 2, nama: 'XI FARMASI A', bawaan: 'XI FARMASI A', kelas: [2], jumlah: 18 },
         ])
+    })
+
+    // Kelas pemilik ruang di depan, karena itu ruang tempat siswanya duduk.
+    it('nama gabungan diawali kelas pemilik ruangnya', () => {
+        const ruang = susunRuang({ kelas, rumah: { 1: 3, 2: 3 }, nama: {} })
+
+        expect(ruang.map((satu) => satu.nama)).toEqual(['XI SPA + XI DKV + XI FARMASI A'])
+    })
+
+    it('gabungan lebih dari 50 huruf disebut jumlah kelas lainnya', () => {
+        const panjang = [
+            { id: 1, nama: 'XII FARMASI A', jumlah: 3 },
+            { id: 2, nama: 'XII FARMASI B', jumlah: 3 },
+            { id: 3, nama: 'XII FARMASI C', jumlah: 3 },
+            { id: 4, nama: 'XII FARMASI D', jumlah: 3 },
+        ]
+
+        const ruang = susunRuang({ kelas: panjang, rumah: { 2: 1, 3: 1, 4: 1 }, nama: {} })
+
+        expect(ruang.map((satu) => satu.nama)).toEqual(['XII FARMASI A + 3 kelas lain'])
     })
 
     it('urutan ruang mengikuti letak kelas pemiliknya', () => {
         expect(susunRuang({ kelas, rumah: { 1: 3 }, nama: {} }).map((ruang) => ruang.id)).toEqual([2, 3])
     })
 
-    it('nama ruang yang diganti dipakai, yang kosong kembali ke nama kelas', () => {
-        const ruang = susunRuang({ kelas, rumah: {}, nama: { 1: '  Lab Komputer ', 2: '   ' } })
+    it('nama ruang yang diganti dipakai, yang kosong kembali ke nama bawaan', () => {
+        const ruang = susunRuang({ kelas, rumah: { 3: 2 }, nama: { 1: '  Lab Komputer ', 2: '   ' } })
 
-        expect(ruang.map((satu) => satu.nama)).toEqual(['Lab Komputer', 'XI FARMASI A', 'XI SPA'])
+        expect(ruang.map((satu) => satu.nama)).toEqual(['Lab Komputer', 'XI FARMASI A + XI SPA'])
     })
 
+    it('nama yang diganti menang atas nama gabungan', () => {
+        const ruang = susunRuang({ kelas, rumah: { 3: 1 }, nama: { 1: 'Lab Komputer' } })
+
+        expect(ruang[0]).toMatchObject({ nama: 'Lab Komputer', bawaan: 'XI DKV + XI SPA' })
+    })
+
+    // Ruang kelas yang pemiliknya pindah tetap ruang itu, jadi namanya nama
+    // kelas pemiliknya walaupun yang duduk di sana kelas lain.
     it('kelas tanpa siswa tercentang tidak membuat ruang', () => {
         const sebagian = [{ ...kelas[0], jumlah: 0 }, kelas[1], kelas[2]]
 
         expect(susunRuang({ kelas: sebagian, rumah: { 3: 1 }, nama: {} })).toEqual([
-            { id: 1, nama: 'XI DKV', kelas: [3], jumlah: 4 },
-            { id: 2, nama: 'XI FARMASI A', kelas: [2], jumlah: 18 },
+            { id: 1, nama: 'XI DKV', bawaan: 'XI DKV', kelas: [3], jumlah: 4 },
+            { id: 2, nama: 'XI FARMASI A', bawaan: 'XI FARMASI A', kelas: [2], jumlah: 18 },
         ])
     })
 })

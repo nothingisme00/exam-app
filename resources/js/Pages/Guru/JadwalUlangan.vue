@@ -258,7 +258,7 @@ function ubahNilai() {
                 <p class="min-w-0 text-base text-slate-600">
                     <template v-if="kurang">{{ kurang }}</template>
                     <template v-else>
-                        {{ isian.siswa_id.length }} siswa, {{ waktu.tanggal }} {{ waktu.mulai }} sampai {{ waktu.selesai }}
+                        {{ isian.siswa_id.length }} siswa, {{ waktu.tanggal }} {{ waktu.mulai }} - {{ waktu.selesai }}
                     </template>
                 </p>
 

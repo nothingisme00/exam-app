@@ -153,7 +153,7 @@ function ganti(satu) {
                         >
                             <p class="text-base font-semibold">{{ satu.ruangan }}</p>
                             <p class="text-base text-slate-600">
-                                <template v-if="satu.nomor_sesi">Sesi {{ satu.nomor_sesi }} · </template>{{ satu.mulai }} sampai {{ satu.selesai }}
+                                <template v-if="satu.nomor_sesi">Sesi {{ satu.nomor_sesi }} · </template>{{ satu.mulai }} - {{ satu.selesai }}
                             </p>
                             <p v-if="satu.mapel.length" class="text-base text-slate-600">{{ satu.mapel.join(', ') }}</p>
                             <p v-if="! satu.bisa_dibuka" class="mt-1 text-base text-merek-800">
@@ -207,7 +207,7 @@ function ganti(satu) {
                                 <input v-model="isian.sesi_id" type="radio" name="ruang" :value="satu.id" class="sr-only">
                                 <span class="block text-base font-semibold">{{ satu.ruangan }}</span>
                                 <span class="block text-base text-slate-600">
-                                    <template v-if="satu.nomor_sesi">Sesi {{ satu.nomor_sesi }} · </template>{{ satu.mulai }} sampai {{ satu.selesai }}
+                                    <template v-if="satu.nomor_sesi">Sesi {{ satu.nomor_sesi }} · </template>{{ satu.mulai }} - {{ satu.selesai }}
                                 </span>
                                 <span v-if="satu.mapel.length" class="block text-base text-slate-600">{{ satu.mapel.join(', ') }}</span>
                             </label>
@@ -215,7 +215,7 @@ function ganti(satu) {
                             <div v-else class="rounded-xl border-2 border-slate-200 bg-slate-100 px-4 py-3 text-slate-500">
                                 <p class="text-base font-semibold">{{ satu.ruangan }}</p>
                                 <p class="text-base">
-                                    <template v-if="satu.nomor_sesi">Sesi {{ satu.nomor_sesi }} · </template>{{ satu.mulai }} sampai {{ satu.selesai }}
+                                    <template v-if="satu.nomor_sesi">Sesi {{ satu.nomor_sesi }} · </template>{{ satu.mulai }} - {{ satu.selesai }}
                                 </p>
                                 <p class="text-base">Diawasi {{ satu.pengawas }}</p>
                             </div>

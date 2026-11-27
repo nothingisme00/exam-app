@@ -93,7 +93,7 @@ class SesiUjianTest extends TestCase
             fn (AssertableInertia $halaman) => $halaman
                 ->component('Operator/SesiUjian')
                 ->where('daftar.0.hari', 'Selasa, 1 Desember 2026')
-                ->where('daftar.0.jam', '07:30 sampai 09:00')
+                ->where('daftar.0.jam', '07:30 - 09:00')
                 ->where('daftar.0.mapel', ['Bahasa Indonesia', 'Matematika'])
                 ->where('daftar.0.jumlah_peserta', 3)
         );
@@ -589,7 +589,7 @@ class SesiUjianTest extends TestCase
         $paket = $this->paketTerkunci('UAS Matematika');
         [$ahmad] = $this->isiKelas($this->kelas, ['Ahmad Fauzi']);
         $this->sesiPada('Lab 1', '2026-12-01 07:30', '2026-12-01 09:00');
-        $pesan = 'Lab 1 sudah dipakai jam 07:30 sampai 09:00. Pilih ruang atau jam lain.';
+        $pesan = 'Lab 1 sudah dipakai jam 07:30 - 09:00. Pilih ruang atau jam lain.';
 
         $this->actingAs($this->panitia)->post('/operator/sesi/jadwalkan', [
             'paket_id' => $paket->id,
