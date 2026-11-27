@@ -3,6 +3,7 @@ import { createInertiaApp, router, usePage } from '@inertiajs/vue3'
 import { siapkanBunyi } from './bunyi.js'
 import { tandaiMemuat } from './memuat.js'
 import { ikutiMerek } from './merek.js'
+import { ikutiTema } from './tema.js'
 
 // Huruf disimpan di server sendiri, bukan Google Fonts, supaya ikut masuk
 // /build/ yang disimpan service worker dan tetap tampil saat jaringan mati.
@@ -13,6 +14,10 @@ import '@fontsource-variable/inter'
 // warna sekolah ditulis server di halaman pertama, lalu diikuti di sini
 // setiap kali prop merek berganti.
 ikutiMerek(() => usePage().props?.merek)
+
+// Mode gelap hanya untuk staf. Halaman pertama ditulis app.blade.php, sesudah
+// itu diikuti di sini supaya keluar akun kembali terang.
+ikutiTema(() => usePage().props?.pengguna)
 
 tandaiMemuat(router)
 

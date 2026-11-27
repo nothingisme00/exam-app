@@ -21,6 +21,32 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-27-4',
+        'versi' => '1.28',
+        'guru' => [
+            [
+                'ikon' => 'bulan',
+                'judul' => 'Mode gelap',
+                'isi' => [
+                    'Tombol bulan di pojok kanan atas',
+                    'Abu lembut, tidak gelap pekat',
+                    'Pilihan diingat di perangkat ini',
+                ],
+            ],
+        ],
+        'operator' => [
+            [
+                'ikon' => 'bulan',
+                'judul' => 'Mode gelap',
+                'isi' => [
+                    'Tombol bulan di pojok kanan atas',
+                    'Abu lembut, tidak gelap pekat',
+                    'Pilihan diingat di perangkat ini',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-11-27-3',
         'versi' => '1.27',
         'guru' => [

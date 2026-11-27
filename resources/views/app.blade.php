@@ -1,8 +1,10 @@
 <!DOCTYPE html>
 {{-- Warna sekolah ditulis di sini, bukan dipasang Vue sesudah halaman tampil,
      supaya tidak berkedip dari biru ke warna sekolah. Halaman ujian yang
-     disimpan service worker ikut membawanya. --}}
-<html lang="id" data-warna="{{ $page['props']['merek']['warna'] }}">
+     disimpan service worker ikut membawanya. Mode gelap juga, hanya untuk
+     staf, lihat resources/js/tema.js. --}}
+@php($gelap = in_array($page['props']['pengguna']['peran'] ?? null, ['operator', 'guru', 'superadmin'], true) && request()->cookie('tema') === 'gelap')
+<html lang="id" data-warna="{{ $page['props']['merek']['warna'] }}"{!! $gelap ? ' data-tema="gelap"' : '' !!}>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">

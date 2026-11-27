@@ -180,7 +180,7 @@ const susunan = computed(() => {
                         :class="muncul ? 'scale-100 opacity-100' : 'scale-90 opacity-0'"
                         aria-hidden="true"
                     >
-                        <circle cx="80" cy="80" :r="R" fill="none" stroke="#f1f5f9" :stroke-width="TEBAL" />
+                        <circle cx="80" cy="80" :r="R" fill="none" stroke="currentColor" class="text-slate-100" :stroke-width="TEBAL" />
                         <template v-for="satu in potongan" :key="satu.kunci">
                             <circle
                                 v-if="satu.penuh"

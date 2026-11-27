@@ -30,6 +30,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Kabar lunas dari payment gateway tidak membawa token CSRF. Pengamannya
         // tanda tangan di PembayaranGateway::kabarSah.
         $middleware->preventRequestForgery(except: ['bayar/kabar']);
+        // Pilihan mode gelap ditulis resources/js/tema.js, jadi tidak bisa
+        // dienkripsi. Isinya hanya gelap atau kosong.
+        $middleware->encryptCookies(except: ['tema']);
         // AuthenticateSession mengeluarkan sesi dan cookie ingat saya yang
         // membawa kata sandi lama, begitu kata sandinya diganti siapapun.
         // Turunan milik aplikasi, bukan bawaan Laravel, supaya sidik akun yang

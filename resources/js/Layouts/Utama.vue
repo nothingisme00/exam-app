@@ -8,6 +8,7 @@ import { JEDA_PERIKSA_DETIK, isiKartu, perluTampil, periksaPembaruan, tandaiDitu
 import { segarBerkala } from '../segar.js'
 import { buangSemuaDraf } from '../soal/draf.js'
 import { jawabPertanyaan, pertanyaan } from '../tanya.js'
+import { bacaTema, pasangTema, simpanTema } from '../tema.js'
 import Ikon from '../Komponen/Ikon.vue'
 import IkonMenu from '../Komponen/IkonMenu.vue'
 import KartuPembaruan from '../Komponen/KartuPembaruan.vue'
@@ -49,6 +50,15 @@ const halaman = usePage()
 const pengguna = computed(() => halaman.props.pengguna)
 const kelompok = computed(() => halaman.props.tautan ?? [])
 const adaMenu = computed(() => kelompok.value.length > 0)
+
+// Mode gelap staf, diingat per perangkat lewat kuki di resources/js/tema.js.
+const gelap = ref(bacaTema())
+
+function gantiTema() {
+    gelap.value = ! gelap.value
+    simpanTema(gelap.value)
+    pasangTema(pengguna.value?.peran, gelap.value)
+}
 
 // Dibaca di setup lewat layarLg yang sudah benar sebelum halaman tergambar,
 // jadi tidak ada bilah samping yang sempat muncul di HP guru.
@@ -382,7 +392,7 @@ function tekanUrungkan() {
         >
             <div
                 v-if="pakaiBilah && ! bilahTertutup"
-                class="fixed inset-0 z-30 bg-slate-900/40 lg:hidden"
+                class="fixed inset-0 z-30 bg-black/40 lg:hidden"
                 :style="geser !== null ? { opacity: 1 + geser / 288, transition: 'none' } : null"
                 @click="aturBilah(true)"
             />
@@ -643,6 +653,21 @@ function tekanUrungkan() {
                     <div v-if="$slots.aksi && (aksiDiAtas || ! adaMenu)" class="flex max-w-full flex-wrap items-center gap-2">
                         <slot name="aksi" />
                     </div>
+
+                    <!-- Mode gelap, hanya staf, keputusan pemilik produk 27
+                         November 2026. Di bilah atas, bukan bilah samping,
+                         karena menu operator sudah pas di tinggi 720 dan guru
+                         di HP tidak punya bilah samping. -->
+                    <button
+                        v-if="adaMenu"
+                        type="button"
+                        class="flex size-11 shrink-0 items-center justify-center rounded-tombol text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                        :aria-label="gelap ? 'Mode terang' : 'Mode gelap'"
+                        :title="gelap ? 'Mode terang' : 'Mode gelap'"
+                        @click="gantiTema"
+                    >
+                        <Ikon :nama="gelap ? 'matahari' : 'bulan'" kelas="h-6 w-6" />
+                    </button>
 
                     <button
                         v-if="! adaMenu"

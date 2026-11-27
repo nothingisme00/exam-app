@@ -1,4 +1,5 @@
 <script setup>
+import { usePage } from '@inertiajs/vue3'
 import { computed } from 'vue'
 import { bentukWaktu } from '../ujian/pesan.js'
 import Ikon from './Ikon.vue'
@@ -33,15 +34,19 @@ const HURUF = 'ABCDEFGH'
 // Tiap pilihan berupa { teks, gambar }, karena pilihan boleh bergambar saja.
 const pilihanTerisi = computed(() => props.pilihan.filter((satu) => satu.teks.trim() || satu.gambar))
 const total = computed(() => Math.max(props.jumlah ?? 0, props.nomor))
+
+// Layar siswa selalu terang. Di tema gelap .tiruan mengembalikan warna terang,
+// dan data-warna mengembalikan palet sekolahnya.
+const warna = usePage().props.merek?.warna
 </script>
 
 <template>
     <div class="kartu">
         <p class="text-base font-semibold">Pratinjau · HP siswa</p>
 
-        <div class="mx-auto mt-4 w-fit rounded-[2.25rem] bg-slate-900 p-2">
+        <div class="tiruan mx-auto mt-4 w-fit rounded-[2.25rem] bg-slate-900 p-2" :data-warna="warna">
             <div
-                class="tiruan relative flex h-[640px] w-[360px] flex-col overflow-hidden rounded-[2rem] bg-white text-slate-900"
+                class="relative flex h-[640px] w-[360px] flex-col overflow-hidden rounded-[2rem] bg-white text-slate-900"
                 style="zoom: 0.72"
             >
                 <!-- Baris status HP dan kamera depan. -->

@@ -123,6 +123,199 @@
     --color-merek-900: #701a75;
 }
 
+/* Mode gelap untuk staf, keputusan pemilik produk 27 November 2026: abu
+   netral yang tidak terlalu gelap, bawaan terang, dan hanya staf. data-tema
+   ditulis app.blade.php dan resources/js/tema.js, dan tidak pernah terpasang
+   untuk siswa maupun pengawas dari link.
+
+   Halaman tidak memakai kelas dark: sama sekali. Yang ditimpa variabel warna
+   Tailwind, jadi semua kelas warna ikut. Aturannya:
+   - white jadi warna kartu, slate dibalik ke abu netral.
+   - Tingkat 50 sampai 200 tiap keluarga jadi latar tipis gelap, tingkat 600
+     sampai 900 jadi terang karena hampir selalu dipakai sebagai tulisan.
+     Tingkat 300 sampai 500 tetap untuk titik, batang, dan donat.
+   - Merek 600 dan 700 tetap, supaya tombol utama tetap biru bertulisan putih.
+
+   Karena satu variabel dipakai dua tugas, ada pengecualian di bawah blok
+   palet. Warna latar padat baru wajib ditambahkan ke sana. */
+[data-tema='gelap'] {
+    color-scheme: dark;
+
+    --color-white: #2e2f33;
+    --color-latar: #232427;
+
+    --color-slate-50: #292a2e;
+    --color-slate-100: #333438;
+    --color-slate-200: #404247;
+    --color-slate-300: #4d4f55;
+    --color-slate-400: #7d8087;
+    --color-slate-500: #9a9da3;
+    --color-slate-600: #aeb0b5;
+    --color-slate-700: #c9cbcf;
+    --color-slate-800: #dcdde0;
+    --color-slate-900: #e6e6e8;
+    --color-slate-950: #f2f2f3;
+
+    --color-emerald-50: #263a31;
+    --color-emerald-100: #2b4436;
+    --color-emerald-200: #335240;
+    --color-emerald-600: #34d399;
+    --color-emerald-700: #6ee7b7;
+    --color-emerald-800: #a7f3d0;
+    --color-emerald-900: #d1fae5;
+
+    --color-amber-50: #3a3424;
+    --color-amber-100: #43391f;
+    --color-amber-200: #54461f;
+    --color-amber-700: #fcd34d;
+    --color-amber-800: #fde68a;
+    --color-amber-900: #fef3c7;
+
+    --color-red-50: #3d2a2c;
+    --color-red-100: #472d30;
+    --color-red-200: #5a3236;
+    --color-red-600: #f87171;
+    --color-red-700: #fca5a5;
+    --color-red-800: #fecaca;
+    --color-red-900: #fee2e2;
+
+    --color-blue-50: #26314a;
+    --color-blue-100: #2a3755;
+    --color-blue-200: #33446a;
+    --color-blue-800: #bfdbfe;
+    --color-blue-900: #dbeafe;
+}
+
+/* Palet sekolah di tema gelap. --merek-terang dipakai tulisan merek-600 dan
+   merek-700, misalnya butir menu aktif, karena biru tombol terlalu gelap
+   dibaca di atas kartu gelap. WarnaSekolahTest menjaga kontrasnya. */
+[data-tema='gelap'][data-warna='biru'] {
+    --color-merek-50: #2c3445;
+    --color-merek-100: #2f3a50;
+    --color-merek-200: #364560;
+    --color-merek-800: #b3cdf0;
+    --color-merek-900: #d9e6f8;
+    --merek-terang: #8fb5ee;
+}
+
+[data-tema='gelap'][data-warna='laut'] {
+    --color-merek-50: #2a3247;
+    --color-merek-100: #2d3752;
+    --color-merek-200: #34416a;
+    --color-merek-800: #bfdbfe;
+    --color-merek-900: #dbeafe;
+    --merek-terang: #93c5fd;
+}
+
+[data-tema='gelap'][data-warna='nila'] {
+    --color-merek-50: #30304a;
+    --color-merek-100: #343556;
+    --color-merek-200: #3c3e6b;
+    --color-merek-800: #c7d2fe;
+    --color-merek-900: #e0e7ff;
+    --merek-terang: #a5b4fc;
+}
+
+[data-tema='gelap'][data-warna='ungu'] {
+    --color-merek-50: #36304a;
+    --color-merek-100: #3d3354;
+    --color-merek-200: #4a3a68;
+    --color-merek-800: #e9d5ff;
+    --color-merek-900: #f3e8ff;
+    --merek-terang: #d8b4fe;
+}
+
+[data-tema='gelap'][data-warna='plum'] {
+    --color-merek-50: #3b2f42;
+    --color-merek-100: #44324b;
+    --color-merek-200: #55385e;
+    --color-merek-800: #f5d0fe;
+    --color-merek-900: #fae8ff;
+    --merek-terang: #f0abfc;
+}
+
+/* Pengecualian tema gelap. Tulisan putih tetap putih, karena white sudah jadi
+   warna kartu. Latar padat tetap warna aslinya, karena tingkatnya sudah jadi
+   warna tulisan terang. */
+[data-tema='gelap'] :is(.text-white, .hover\:text-white:hover, .tombol-utama:not(:disabled)) {
+    color: #fff;
+}
+
+[data-tema='gelap'] .text-white\/90 {
+    color: rgb(255 255 255 / 0.9);
+}
+
+[data-tema='gelap'] .text-white\/85 {
+    color: rgb(255 255 255 / 0.85);
+}
+
+[data-tema='gelap'] :is(.text-merek-600, .text-merek-700, .hover\:text-merek-700:hover, .group:hover .group-hover\:text-merek-700, .aria-expanded\:text-merek-700[aria-expanded='true']) {
+    color: var(--merek-terang);
+}
+
+[data-tema='gelap'] .bg-emerald-600 {
+    background-color: oklch(59.6% 0.145 163.225);
+}
+
+[data-tema='gelap'] .bg-emerald-800 {
+    background-color: oklch(43.2% 0.095 166.913);
+}
+
+[data-tema='gelap'] .bg-red-700 {
+    background-color: oklch(50.5% 0.213 27.518);
+}
+
+[data-tema='gelap'] .staf {
+    background-color: #232427;
+}
+
+[data-tema='gelap'] .kepala-staf {
+    background-color: rgb(35 36 39 / 0.9);
+}
+
+/* Pratinjau HP siswa dan layar masuk meniru layar yang tetap terang, jadi
+   nilainya dikembalikan dari node_modules/tailwindcss/theme.css. Merek ikut
+   lewat data-warna di elemen tiruannya sendiri. */
+[data-tema='gelap'] .tiruan {
+    color-scheme: light;
+
+    --color-white: #fff;
+    --color-latar: #f3f5f9;
+
+    --color-slate-50: oklch(98.4% 0.003 247.858);
+    --color-slate-100: oklch(96.8% 0.007 247.896);
+    --color-slate-200: oklch(92.9% 0.013 255.508);
+    --color-slate-300: oklch(86.9% 0.022 252.894);
+    --color-slate-400: oklch(70.4% 0.04 256.788);
+    --color-slate-500: oklch(55.4% 0.046 257.417);
+    --color-slate-600: oklch(44.6% 0.043 257.281);
+    --color-slate-700: oklch(37.2% 0.044 257.287);
+    --color-slate-800: oklch(27.9% 0.041 260.031);
+    --color-slate-900: oklch(20.8% 0.042 265.755);
+    --color-slate-950: oklch(12.9% 0.042 264.695);
+
+    --color-emerald-50: oklch(97.9% 0.021 166.113);
+    --color-emerald-100: oklch(95% 0.052 163.051);
+    --color-emerald-200: oklch(90.5% 0.093 164.15);
+    --color-emerald-600: oklch(59.6% 0.145 163.225);
+    --color-emerald-700: oklch(50.8% 0.118 165.612);
+    --color-emerald-800: oklch(43.2% 0.095 166.913);
+    --color-emerald-900: oklch(37.8% 0.077 168.94);
+
+    --color-amber-50: oklch(98.7% 0.022 95.277);
+    --color-amber-100: oklch(96.2% 0.059 95.617);
+    --color-amber-200: oklch(92.4% 0.12 95.746);
+    --color-amber-700: oklch(55.5% 0.163 48.998);
+    --color-amber-800: oklch(47.3% 0.137 46.201);
+    --color-amber-900: oklch(41.4% 0.112 45.904);
+
+    color: var(--color-slate-900);
+}
+
+[data-tema='gelap'] .tiruan :is(.text-merek-600, .text-merek-700) {
+    color: var(--color-merek-700);
+}
+
 html {
     font-size: 16px;
 }

@@ -44,6 +44,40 @@ class WarnaSekolahTest extends TestCase
         }
     }
 
+    // Mode gelap staf sejak 27 November 2026. Tulisan merek terang dipakai
+    // butir menu aktif, di atas kartu dan di atas pil tint gelapnya.
+    public function test_tema_gelap_tiap_palet_terbaca(): void
+    {
+        $css = file_get_contents(__DIR__.'/../../resources/css/app.css');
+        $kartu = '#2e2f33';
+        $latar = '#232427';
+
+        foreach (array_keys(TampilanSekolah::WARNA) as $warna) {
+            $pola = "/\\[data-tema='gelap'\\]\\[data-warna='{$warna}'\\]\\s*\\{(.*?)\\}/s";
+            $this->assertMatchesRegularExpression($pola, $css, "Warna {$warna} belum punya palet gelap.");
+            preg_match($pola, $css, $cocok);
+            $gelap = $cocok[1];
+
+            preg_match('/--merek-terang:\s*(#[0-9a-f]{6});/i', $gelap, $terang);
+            $this->assertNotEmpty($terang, "Palet gelap {$warna} belum punya --merek-terang.");
+
+            foreach ([$kartu, $this->token($gelap, 'merek-50', $warna), $this->token($gelap, 'merek-100', $warna)] as $latarnya) {
+                $this->assertGreaterThanOrEqual(self::AMBANG, $this->kontras($terang[1], $latarnya), "Tulisan merek terang {$warna} kurang terbaca.");
+            }
+
+            $this->assertGreaterThanOrEqual(
+                self::AMBANG,
+                $this->kontras($this->token($gelap, 'merek-800', $warna), $this->token($gelap, 'merek-50', $warna)),
+                "Tulisan pil gelap {$warna} kurang terbaca.",
+            );
+        }
+
+        // Tulisan kedua, slate-600 gelap, di atas kartu dan latar.
+        foreach ([$kartu, $latar] as $latarnya) {
+            $this->assertGreaterThanOrEqual(self::AMBANG, $this->kontras('#aeb0b5', $latarnya));
+        }
+    }
+
     // Biru juga butuh blok sendiri, bukan hanya nilai bawaan di @theme. Pil
     // warna dan pratinjau di halaman Tampilan sekolah memasang data-warna
     // pada dirinya sendiri, dan tanpa blok itu pil Biru di sekolah yang

@@ -281,7 +281,7 @@ async function bukaKembali() {
             :is="seluruhnyaTombol ? 'button' : 'div'"
             :type="seluruhnyaTombol ? 'button' : undefined"
             class="grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-4 py-2.5 text-left @min-[52rem]:grid-cols-[minmax(0,1fr)_9rem_11rem_18rem] @min-[52rem]:items-center @min-[52rem]:gap-x-4"
-            :class="{ 'transition-colors hover:bg-slate-900/3': seluruhnyaTombol }"
+            :class="{ 'transition-colors hover:bg-black/3': seluruhnyaTombol }"
             @click="seluruhnyaTombol && bukaLembar()"
         >
             <span class="flex min-w-0 gap-2.5">

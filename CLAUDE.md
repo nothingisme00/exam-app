@@ -9038,3 +9038,49 @@ Hal yang gampang rusak:
 
 Tesnya tetap tes fitur yang sudah ada, ditambah `IsolasiSekolahTest` dan
 `PesanSalahTest` yang dijalankan tiap kelompok dipindah.
+
+## Perubahan 27 November 2026: mode gelap staf
+
+Pemilik produk minta mode gelap yang tidak terlalu gelap. Dipilih dari
+pertanyaan: **staf saja** (operator, guru, superadmin), **tombol dengan bawaan
+terang**, dan **abu netral** (latar `#232427`, kartu `#2E2F33`, tulisan
+`#E6E6E8`). Mengikuti setelan HP dan warna abu kebiruan ditawarkan dan tidak
+dipilih. Layar siswa, pengawas dari link, layar masuk, dan halaman cetak
+tetap terang. Tidak ada migrasi.
+
+Tombolnya ikon bulan atau matahari di ujung kanan bilah atas staf
+(`Utama.vue`), bukan di bilah samping, karena menu operator sudah pas di
+tinggi 720 dan guru di HP tidak punya bilah samping.
+
+Hal yang gampang rusak:
+
+1. **Halaman tidak memakai `dark:`.** Blok `[data-tema='gelap']` di `app.css`
+   menimpa variabel warna Tailwind: white jadi warna kartu, slate dibalik ke
+   abu netral, tingkat 50 sampai 200 tiap keluarga jadi latar tipis gelap, dan
+   600 sampai 900 jadi terang karena hampir selalu dipakai sebagai tulisan.
+   Tingkat 300 sampai 500 dan merek 600 serta 700 tetap.
+2. **Satu variabel dipakai dua tugas, jadi ada daftar pengecualian** sesudah
+   blok palet: tulisan putih (`text-white`, `tombol-utama`), tulisan merek
+   600 dan 700 yang jadi `--merek-terang`, dan latar padat yang kembali ke
+   warna aslinya (`bg-emerald-600`, `bg-emerald-800`, `bg-red-700`). Kelas
+   latar padat baru dari tingkat 600 ke atas wajib ditambahkan ke sana.
+3. **Lapisan gelap di belakang popup dan laci memakai `bg-black`,** bukan
+   `bg-slate-900` yang di tema gelap jadi terang.
+4. **Pilihannya di kuki `tema`, bukan localStorage,** supaya `app.blade.php`
+   menulis `data-tema` di halaman pertama tanpa kedip putih. Kukinya
+   dikecualikan dari enkripsi di `bootstrap/app.php` karena ditulis
+   `resources/js/tema.js`. `ikutiTema` di `app.js` membuangnya begitu peran
+   bukan staf, jadi keluar akun kembali terang.
+5. **`.tiruan` mengembalikan warna terang** untuk pratinjau HP siswa dan layar
+   masuk, karena keduanya meniru layar yang tetap terang. Palet sekolahnya
+   lewat `data-warna` di elemen tiruan itu sendiri. Warna keluarga baru yang
+   dipakai di dalam tiruan wajib ikut direset.
+6. **Palet sekolah gelap ditulis hex per warna,** bukan `color-mix`, karena
+   Chrome lama di HP guru. `WarnaSekolahTest` menjaga kontras kelima palet di
+   tema gelap.
+
+Diperiksa lewat browse di porta 8020: operator di 1366 (Beranda, Paket ujian,
+formulir kelas), guru di 1366 dengan pratinjau HP siswa yang tetap terang, dan
+guru di HP 360 tanpa geser ke samping. Layar masuk dan beranda siswa tetap
+terang walau kuki gelap masih ada. Tesnya di `tests/js/tema.test.js`,
+`TemaGelapTest`, dan `WarnaSekolahTest`.

@@ -844,7 +844,7 @@ function simpan() {
                                         title="Buang gambar"
                                         @click="buangGambarPilihan(nomor)"
                                     >
-                                        <span class="flex size-7 items-center justify-center rounded-full bg-slate-900 text-white hover:bg-red-700">
+                                        <span class="flex size-7 items-center justify-center rounded-full bg-black/75 text-white hover:bg-red-700">
                                             <Ikon nama="tutup" kelas="h-4 w-4" />
                                         </span>
                                     </button>

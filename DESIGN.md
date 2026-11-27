@@ -67,6 +67,12 @@ daftar dan tabel bergaris 1 piksel bersudut 16 piksel dengan bayangan halus,
 tombol dan isian 10 piksel, lencana bulat penuh, latar #F6F7FB. Layar siswa,
 pengawas dari link, dan layar masuk tetap memakai aturan di bawah.
 
+Staf juga punya mode gelap sejak 27 November 2026, lewat tombol bulan di
+pojok kanan atas, bawaannya terang. Abu netral, tidak hitam: latar #232427,
+kartu #2E2F33, garis #404247, tulisan #E6E6E8, tulisan kedua #AEB0B5. Tombol
+utama tetap warna sekolah bertulisan putih. Halaman tidak menulis kelas dark:,
+warnanya dibalik sekali di app.css.
+
 Warna. Warna merek ditulis sebagai token di `resources/css/app.css`, sisanya
 memakai nama kelas Tailwind bawaan:
 - Warna utama: merek-700 (#2A62B8), biru sedang. Hover merek-800. Teks

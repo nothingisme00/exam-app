@@ -33,7 +33,7 @@ function klik(kejadian) {
 <template>
     <dialog
         ref="kotak"
-        class="rounded-2xl bg-transparent p-0 backdrop:bg-slate-900/50"
+        class="rounded-2xl bg-transparent p-0 backdrop:bg-black/50"
         :class="lembar
             ? 'mx-0 mt-auto mb-0 w-full max-w-none rounded-b-none sm:m-auto sm:w-[calc(100%-2rem)] sm:max-w-md sm:rounded-b-2xl'
             : ['m-auto w-[calc(100%-2rem)]', lebar]"
