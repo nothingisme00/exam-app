@@ -123,3 +123,50 @@ export function susunJadwal({ kelas, siswaId, ruang, sesiKelas, jam }) {
 
     return [...butir.values()]
 }
+
+// Daftar Jadwal ujian operator, dikelompokkan per hari lalu per sesi,
+// keputusan pemilik produk 27 November 2026 karena satu hari bisa puluhan
+// ruang. Urutan server (jam mulai, lalu nama ruang) dipertahankan. Satu
+// kelompok satu jam dan satu susunan mapel, jadi ruang Agama Islam dan Agama
+// Kristen di jam yang sama jadi dua kelompok. Hari dan kelompok yang kosong
+// sesudah disaring dibuang.
+export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {}) {
+    const kata = cari.trim().toLowerCase()
+    const cocok = (jadwal) => (! tanpaPengawas || tanpaPengawasBelumDitutup(jadwal))
+        && (kata === '' || [jadwal.ruangan, ...jadwal.mapel].some((teks) => teks.toLowerCase().includes(kata)))
+
+    const hari = new Map()
+
+    for (const jadwal of daftar.filter(cocok)) {
+        if (! hari.has(jadwal.tanggal)) {
+            hari.set(jadwal.tanggal, { tanggal: jadwal.tanggal, hari: jadwal.hari, ruang: 0, siswa: 0, sesi: new Map() })
+        }
+
+        const satuHari = hari.get(jadwal.tanggal)
+        const mapel = jadwal.mapel.length ? jadwal.mapel.join(', ') : 'Belum ada siswa'
+        const kunci = jadwal.jam + '|' + mapel
+
+        if (! satuHari.sesi.has(kunci)) {
+            satuHari.sesi.set(kunci, { kunci, nomor_sesi: jadwal.nomor_sesi, jam: jadwal.jam, mapel, ruang: [], siswa: 0, selesai: true })
+        }
+
+        const sesi = satuHari.sesi.get(kunci)
+
+        sesi.ruang.push(jadwal)
+        sesi.siswa += jadwal.jumlah_peserta
+        sesi.selesai = sesi.selesai && jadwal.status === 'ditutup'
+        satuHari.ruang += 1
+        satuHari.siswa += jadwal.jumlah_peserta
+    }
+
+    return [...hari.values()].map((satu) => ({ ...satu, sesi: [...satu.sesi.values()] }))
+}
+
+// Ruang yang sudah ditutup tidak butuh pengawas lagi.
+function tanpaPengawasBelumDitutup(jadwal) {
+    return ! jadwal.pengawas && jadwal.status !== 'ditutup'
+}
+
+export function jumlahTanpaPengawas(daftar) {
+    return daftar.filter(tanpaPengawasBelumDitutup).length
+}

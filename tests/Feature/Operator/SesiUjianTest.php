@@ -96,6 +96,8 @@ class SesiUjianTest extends TestCase
                 ->where('daftar.0.jam', '07:30 - 09:00')
                 ->where('daftar.0.mapel', ['Bahasa Indonesia', 'Matematika'])
                 ->where('daftar.0.jumlah_peserta', 3)
+                // Hari yang sudah lewat terlipat, dihitung dengan jam server.
+                ->where('hariIni', today()->toDateString())
         );
     }
 

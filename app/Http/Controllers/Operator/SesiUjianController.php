@@ -82,6 +82,9 @@ class SesiUjianController extends Controller
         return Inertia::render('Operator/SesiUjian', [
             'tahunAjaran' => $tahun ? ['nama' => $tahun->nama, 'semester' => $tahun->semester] : null,
             'daftar' => $daftar,
+            // Hari yang sudah lewat mulai terlipat, dihitung dengan jam server
+            // supaya tidak bergantung pada jam laptop operator.
+            'hariIni' => today()->toDateString(),
         ]);
     }
 

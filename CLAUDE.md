@@ -3809,8 +3809,10 @@ Hal yang gampang rusak:
    jadwalnya disimpan ulang atau ditambah siswa.
 3. **Mapel daftar satu query** lewat join peserta, paket, dan mapel di `index`.
    Jangan memuat `peserta.paket.mapel`, karena itu membaca semua baris peserta.
-4. **Daftar wajib urut `jadwal_mulai`,** karena `perHari` di
-   `Operator/SesiUjian.vue` hanya mengelompokkan berurutan.
+4. **Daftar wajib urut `jadwal_mulai` lalu `ruangan`,** karena
+   `susunJadwalHari` di `resources/js/jadwal.js` memakai urutan itu untuk hari,
+   sesi, dan ruang. Sejak 27 November 2026 daftarnya dikelompokkan per hari lalu
+   per sesi, lihat bagian Jadwal ujian per sesi di akhir berkas.
 
 Tesnya di `tests/Feature/Operator/SesiUjianTest.php`.
 
@@ -8788,3 +8790,44 @@ Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 dengan paket 21
 SMK Contoh tanpa menyimpan jadwal: XII DKV 2 dipindah ke ruang XII DKV 1, kedua
 baris menulis nama gabungan, dan placeholder Nama ruang ikut. Tesnya di
 `tests/js/jadwal.test.js`, `DaftarHadirTest`, dan `SesiUjianTest`.
+
+## Perubahan 27 November 2026: Jadwal ujian per sesi
+
+Pemilik produk mengirim tangkapan daftar Jadwal ujian dan bertanya cara
+merapikannya, karena tiap hari ujian nanti berisi puluhan ruang. Dulu tiap
+baris mengulang "Sesi 1 · 10:15 - 11:00", mapel, dan tombol Buka. Dipilih dari
+pratinjau: **semua hari tetap berderet dan bisa dilipat** (satu hari lewat
+tombol hari tidak dipilih), **ruang dikelompokkan per sesi jadi baris ringkas**
+(ubin kecil tidak dipilih), dan tiga alat bantu yaitu kotak cari, penyaring
+Belum ada pengawas, dan lipat sesi. PRD 7.4 sudah diperbarui. Tidak ada
+migrasi.
+
+Logikanya `susunJadwalHari` dan `jumlahTanpaPengawas` di
+`resources/js/jadwal.js`, diuji `tests/js/jadwal.test.js`. Server hanya
+menambah prop `hariIni`. Hal yang gampang rusak:
+
+1. **Satu kelompok satu jam dan satu susunan mapel,** jadi Agama Islam dan
+   Agama Kristen di jam yang sama jadi dua kelompok berjudul sesi yang sama.
+   Ruang tanpa siswa berkelompok "Belum ada siswa".
+2. **Lipat lewat `<h2>` dan `<h3>` berisi `<button aria-expanded>`,** bukan
+   `<details>`, karena tombol Cetak daftar hadir duduk di samping judul hari.
+   Bawaannya hari sebelum `hariIni` dan sesi yang semua ruangnya `ditutup`
+   terlipat. Pilihan operator disimpan di `lipat` dan **dikosongkan setiap kotak
+   cari atau penyaring berubah,** lalu selama menyaring semuanya terbuka, supaya
+   ruang yang cocok tidak tersembunyi di hari yang pernah dilipat. Tidak diingat
+   antarhalaman.
+3. **Penyaring Belum ada pengawas tidak menghitung ruang yang sudah ditutup.**
+   Angkanya dihitung dari seluruh daftar, bukan hasil cari.
+4. **Seluruh baris ruang satu `<Link>`,** pola `Guru/Nilai.vue`, tanpa tombol
+   Buka. Mulai `md` berkolom ruang, siswa, pengawas, keadaan lewat dua
+   pembungkus `md:contents` dengan letak kolom tertulis, karena di HP dua baris:
+   ruang dan keadaan, lalu siswa dan pengawas.
+5. **Tombol Cetak di HP hanya ikon** dengan `aria-label` dan `title`, karena
+   panah lipat membuat judul hari terlipat dua baris di 360 piksel. "Hari ini"
+   duduk di baris jumlah ruang, bukan di samping judul, karena alasan yang sama.
+
+Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 dengan lima ruang
+uji sementara di SMK Contoh (kemarin satu ruang ditutup, hari ini dua sesi)
+yang sudah dihapus lagi: hari lewat terlipat, sesi selesai terlipat, lipat dan
+buka, cari ruang dan mapel, penyaring, baris membuka rincian ruang, dan tanpa
+geser ke samping di HP.

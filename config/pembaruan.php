@@ -36,6 +36,15 @@ return [
             ],
             [
                 'ikon' => 'sesi',
+                'judul' => 'Jadwal ujian lebih rapi',
+                'isi' => [
+                    'Ruang dikelompokkan per sesi tiap hari',
+                    'Hari dan sesi yang sudah lewat terlipat',
+                    'Cari ruang dan saring yang belum ada pengawas',
+                ],
+            ],
+            [
+                'ikon' => 'kelas',
                 'judul' => 'Nama ruang gabungan',
                 'isi' => [
                     'Ruang gabungan bernama X FARMASI A + X FARMASI B',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bagiKelas, jamBerikutnya, susunJadwal, susunRuang } from '../../resources/js/jadwal.js'
+import { bagiKelas, jamBerikutnya, jumlahTanpaPengawas, susunJadwal, susunJadwalHari, susunRuang } from '../../resources/js/jadwal.js'
 
 // Siswa satu paket dibagi ke beberapa sesi di ruang yang sama, keputusan
 // pemilik produk 16 November 2026.
@@ -192,5 +192,69 @@ describe('susun ruang dari kelas', () => {
             { id: 1, nama: 'XI DKV', bawaan: 'XI DKV', kelas: [3], jumlah: 4 },
             { id: 2, nama: 'XI FARMASI A', bawaan: 'XI FARMASI A', kelas: [2], jumlah: 18 },
         ])
+    })
+})
+
+// Daftar Jadwal ujian operator dikelompokkan per hari lalu per sesi, pilihan
+// pemilik produk 27 November 2026, karena satu hari bisa puluhan ruang.
+describe('susun daftar jadwal per hari dan sesi', () => {
+    const ruang = (id, tanggal, jam, ruangan, mapel, lain = {}) => ({
+        id,
+        tanggal,
+        hari: tanggal === '2026-12-03' ? 'Kamis, 3 Desember 2026' : 'Jumat, 4 Desember 2026',
+        nomor_sesi: 1,
+        jam,
+        ruangan,
+        mapel,
+        status: 'terjadwal',
+        pengawas: null,
+        jumlah_peserta: 20,
+        ...lain,
+    })
+
+    const daftar = [
+        ruang(1, '2026-12-03', '07:30 - 09:00', 'X DKV', ['Matematika'], { status: 'ditutup' }),
+        ruang(2, '2026-12-04', '07:30 - 09:00', 'X FARMASI A', ['Agama Islam']),
+        ruang(3, '2026-12-04', '07:30 - 09:00', 'X FARMASI B', ['Agama Kristen'], { pengawas: 'Bu Rina' }),
+        ruang(4, '2026-12-04', '07:30 - 09:00', 'X LAYKES A', ['Agama Islam'], { jumlah_peserta: 30 }),
+        ruang(5, '2026-12-04', '10:15 - 11:00', 'X LAYKES B', [], { nomor_sesi: 2, jumlah_peserta: 0 }),
+    ]
+
+    it('hari dan sesi mengikuti urutan server, satu kelompok per jam dan mapel', () => {
+        const hari = susunJadwalHari(daftar)
+
+        expect(hari.map((satu) => satu.tanggal)).toEqual(['2026-12-03', '2026-12-04'])
+        expect(hari[1].sesi.map((satu) => [satu.jam, satu.mapel, satu.ruang.map((r) => r.id)])).toEqual([
+            ['07:30 - 09:00', 'Agama Islam', [2, 4]],
+            ['07:30 - 09:00', 'Agama Kristen', [3]],
+            ['10:15 - 11:00', 'Belum ada siswa', [5]],
+        ])
+    })
+
+    it('menghitung ruang dan siswa per hari dan per sesi', () => {
+        const jumat = susunJadwalHari(daftar)[1]
+
+        expect([jumat.ruang, jumat.siswa]).toEqual([4, 70])
+        expect(jumat.sesi[0].siswa).toBe(50)
+    })
+
+    it('sesi selesai kalau semua ruangnya ditutup', () => {
+        const hari = susunJadwalHari(daftar)
+
+        expect(hari[0].sesi[0].selesai).toBe(true)
+        expect(hari[1].sesi[0].selesai).toBe(false)
+    })
+
+    it('cari mencocokkan ruang atau mapel tanpa peduli huruf besar', () => {
+        expect(susunJadwalHari(daftar, { cari: 'laykes' }).flatMap((h) => h.sesi.flatMap((s) => s.ruang.map((r) => r.id)))).toEqual([4, 5])
+        expect(susunJadwalHari(daftar, { cari: 'kristen' }).flatMap((h) => h.sesi.flatMap((s) => s.ruang.map((r) => r.id)))).toEqual([3])
+    })
+
+    it('penyaring tanpa pengawas melewati ruang yang sudah ditutup dan membuang hari kosong', () => {
+        const hari = susunJadwalHari(daftar, { tanpaPengawas: true })
+
+        expect(hari.map((satu) => satu.tanggal)).toEqual(['2026-12-04'])
+        expect(hari[0].sesi.flatMap((s) => s.ruang.map((r) => r.id))).toEqual([2, 4, 5])
+        expect(jumlahTanpaPengawas(daftar)).toBe(3)
     })
 })

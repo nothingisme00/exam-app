@@ -1,32 +1,54 @@
 <script setup>
 import { Link, useForm } from '@inertiajs/vue3'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Isian from '../../Komponen/Isian.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { jumlahTanpaPengawas, susunJadwalHari } from '../../jadwal.js'
 
 const props = defineProps({
     tahunAjaran: { type: Object, default: null },
     daftar: { type: Array, required: true },
+    hariIni: { type: String, required: true },
 })
 
 const terbuka = ref(false)
+const cari = ref('')
+const tanpaPengawas = ref(false)
 
-// Server sudah mengurutkan menurut jam mulai, jadi cukup dikelompokkan
-// berurutan per hari.
-const perHari = computed(() => props.daftar.reduce((kelompok, jadwal) => {
-    const akhir = kelompok[kelompok.length - 1]
+// Dikelompokkan per hari lalu per sesi, keputusan pemilik produk 27 November
+// 2026, karena satu hari bisa puluhan ruang dan dulu tiap baris mengulang
+// sesi, jam, dan mapel yang sama.
+const hari = computed(() => susunJadwalHari(props.daftar, { cari: cari.value, tanpaPengawas: tanpaPengawas.value }))
+const kosongPengawas = computed(() => jumlahTanpaPengawas(props.daftar))
+const menyaring = computed(() => cari.value.trim() !== '' || tanpaPengawas.value)
 
-    if (akhir?.hari === jadwal.hari) {
-        akhir.jadwal.push(jadwal)
-    } else {
-        kelompok.push({ hari: jadwal.hari, tanggal: jadwal.tanggal, jadwal: [jadwal] })
-    }
+// Pilihan lipat operator per hari dan per sesi. Bawaannya hari yang sudah
+// lewat dan sesi yang semua ruangnya ditutup terlipat. Selama mencari atau
+// menyaring semua yang tersisa terbuka, dan pilihan lipatnya dimulai lagi
+// supaya ruang yang cocok tidak tersembunyi. Tidak diingat antarhalaman.
+const lipat = ref({})
 
-    return kelompok
-}, []))
+watch([cari, tanpaPengawas], () => {
+    lipat.value = {}
+})
+
+function dibuka(kunci, bawaan) {
+    return lipat.value[kunci] ?? (menyaring.value || bawaan)
+}
+
+function alih(kunci, bawaan) {
+    lipat.value[kunci] = ! dibuka(kunci, bawaan)
+}
+
+const kunciHari = (satu) => 'h:' + satu.tanggal
+const hariDibuka = (satu) => dibuka(kunciHari(satu), satu.tanggal >= props.hariIni)
+const kunciSesi = (satu, sesi) => 's:' + satu.tanggal + '|' + sesi.kunci
+const sesiDibuka = (satu, sesi) => dibuka(kunciSesi(satu, sesi), ! sesi.selesai)
+
+const angka = (nilai) => nilai.toLocaleString('id-ID')
 
 // Nama jadwal tidak ditanyakan, server menulisnya dari ruang dan jam.
 // Pengawas juga tidak dipilih di sini. Ia dipasang lewat link pengawas di
@@ -44,6 +66,8 @@ const LENCANA = {
     waktu_habis: { warna: 'kuning', kata: 'Waktu habis' },
     ditutup: { warna: 'biru', kata: 'Ditutup' },
 }
+
+const lencana = (jadwal) => LENCANA[jadwal.waktu_habis ? 'waktu_habis' : jadwal.status]
 
 function simpan() {
     isian.post('/operator/sesi')
@@ -93,8 +117,33 @@ function simpan() {
                 </div>
             </form>
 
-            <div v-if="! terbuka" class="flex justify-end">
-                <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="terbuka = true">
+            <!-- Di HP kotak cari selebar layar, penyaring dan Jadwal susulan
+                 di baris berikutnya. -->
+            <div class="flex flex-wrap items-center gap-2">
+                <template v-if="daftar.length">
+                    <label for="cari-ruang" class="sr-only">Cari ruang atau mapel</label>
+                    <input
+                        id="cari-ruang"
+                        v-model="cari"
+                        type="search"
+                        class="isian sm:w-72"
+                        placeholder="Cari ruang atau mapel"
+                    >
+                    <!-- Pola tombol penyaring berangka SaringKeadaan. Ruang yang
+                         sudah ditutup tidak dihitung, karena tidak butuh
+                         pengawas lagi. -->
+                    <button
+                        type="button"
+                        class="tombol tombol-kecil"
+                        :class="tanpaPengawas ? 'tombol-utama' : 'tombol-sekunder'"
+                        :aria-pressed="tanpaPengawas"
+                        @click="tanpaPengawas = ! tanpaPengawas"
+                    >
+                        Belum ada pengawas
+                        <span class="font-bold tabular-nums">{{ kosongPengawas }}</span>
+                    </button>
+                </template>
+                <button v-if="! terbuka" type="button" class="tombol tombol-sekunder tombol-kecil ml-auto" @click="terbuka = true">
                     Jadwal susulan
                 </button>
             </div>
@@ -105,53 +154,105 @@ function simpan() {
                 </template>
             </Kosong>
 
-            <section v-for="kelompok in perHari" :key="kelompok.hari">
+            <p v-else-if="hari.length === 0" class="text-base text-slate-600">Tidak ada ruang yang cocok.</p>
+
+            <section v-for="satu in hari" :key="satu.tanggal">
                 <!-- Semua ruang hari itu dicetak sekaligus sebelum ujian, supaya
                      kertasnya sudah beredar selagi pengawas mencentang.
-                     Keputusan pemilik produk 22 November 2026. -->
+                     Keputusan pemilik produk 22 November 2026. Judul hari
+                     sekaligus tombol lipat, bukan details, karena tombol Cetak
+                     duduk di sampingnya. -->
                 <div class="flex min-h-11 items-center justify-between gap-3">
-                    <h2 class="judul-kelompok">{{ kelompok.hari }}</h2>
-                    <!-- Di HP cukup Cetak, kalau tidak judul harinya terlipat tiga
-                         baris di 360 piksel. -->
+                    <h2 class="judul-kelompok min-w-0">
+                        <button
+                            type="button"
+                            class="flex min-h-11 items-center gap-2 text-left"
+                            :aria-expanded="hariDibuka(satu)"
+                            @click="alih(kunciHari(satu), satu.tanggal >= hariIni)"
+                        >
+                            <Ikon
+                                nama="panah"
+                                :kelas="'h-5 w-5 shrink-0 text-slate-500 transition-transform motion-reduce:transition-none' + (hariDibuka(satu) ? ' rotate-90' : '')"
+                            />
+                            {{ satu.hari }}
+                        </button>
+                    </h2>
+                    <!-- Di HP cukup ikon, kalau tidak judul hari beserta panah
+                         lipatnya terlipat dua baris di 360 piksel. -->
                     <a
-                        :href="'/pengawas/daftar-hadir/' + kelompok.tanggal"
+                        :href="'/pengawas/daftar-hadir/' + satu.tanggal"
                         target="_blank"
                         class="tombol tombol-sekunder tombol-kecil shrink-0"
-                        :aria-label="'Cetak daftar hadir ' + kelompok.hari"
+                        :aria-label="'Cetak daftar hadir ' + satu.hari"
+                        title="Cetak daftar hadir"
                     >
                         <Ikon nama="cetak" kelas="h-5 w-5" />
-                        <span>Cetak<span class="hidden sm:inline"> daftar hadir</span></span>
+                        <span class="hidden sm:inline">Cetak daftar hadir</span>
                     </a>
                 </div>
+                <!-- Hari ini di baris ini, bukan di samping judul, supaya judul
+                     hari tidak terlipat di HP. -->
+                <p class="pl-7 text-base text-slate-600">
+                    <template v-if="satu.tanggal === hariIni"><span class="font-semibold text-merek-700">Hari ini</span> · </template>
+                    <span class="whitespace-nowrap">{{ angka(satu.ruang) }} ruang</span> ·
+                    <span class="whitespace-nowrap">{{ angka(satu.siswa) }} siswa</span>
+                </p>
 
-                <ul class="daftar mt-3">
-                    <li v-for="jadwal in kelompok.jadwal" :key="jadwal.id" class="p-4 sm:flex sm:items-center sm:gap-4">
-                        <div class="min-w-0 grow">
-                            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                <p class="text-base font-semibold">
-                                    <template v-if="jadwal.nomor_sesi"><span class="whitespace-nowrap">Sesi {{ jadwal.nomor_sesi }}</span> · </template>
-                                    <span class="whitespace-nowrap">{{ jadwal.jam }}</span>
-                                    · {{ jadwal.ruangan }}
-                                </p>
-                                <Lencana :warna="LENCANA[jadwal.waktu_habis ? 'waktu_habis' : jadwal.status].warna">{{ LENCANA[jadwal.waktu_habis ? 'waktu_habis' : jadwal.status].kata }}</Lencana>
-                            </div>
-                            <p class="mt-1 text-base">
-                                {{ jadwal.mapel.length ? jadwal.mapel.join(', ') : 'Belum ada siswa' }}
-                            </p>
-                            <p class="mt-1 flex flex-wrap gap-x-3 text-base text-slate-600">
-                                <span v-if="jadwal.jumlah_peserta" class="whitespace-nowrap">{{ jadwal.jumlah_peserta }} siswa</span>
-                                <span>Pengawas {{ jadwal.pengawas ?? 'belum ada' }}</span>
-                            </p>
-                        </div>
+                <div v-show="hariDibuka(satu)" class="mt-3 space-y-4">
+                    <div v-for="sesi in satu.sesi" :key="sesi.kunci">
+                        <h3>
+                            <button
+                                type="button"
+                                class="flex min-h-11 w-full items-start gap-2 text-left"
+                                :aria-expanded="sesiDibuka(satu, sesi)"
+                                @click="alih(kunciSesi(satu, sesi), ! sesi.selesai)"
+                            >
+                                <Ikon
+                                    nama="panah"
+                                    :kelas="'mt-0.5 h-5 w-5 shrink-0 text-slate-500 transition-transform motion-reduce:transition-none' + (sesiDibuka(satu, sesi) ? ' rotate-90' : '')"
+                                />
+                                <span class="min-w-0">
+                                    <span class="block text-base font-semibold">
+                                        <template v-if="sesi.nomor_sesi"><span class="whitespace-nowrap">Sesi {{ sesi.nomor_sesi }}</span> · </template>
+                                        <span class="whitespace-nowrap">{{ sesi.jam }}</span>
+                                    </span>
+                                    <span class="block text-base font-normal text-slate-600">
+                                        {{ sesi.mapel }} ·
+                                        <span class="whitespace-nowrap">{{ angka(sesi.ruang.length) }} ruang</span> ·
+                                        <span class="whitespace-nowrap">{{ angka(sesi.siswa) }} siswa</span>
+                                    </span>
+                                </span>
+                            </button>
+                        </h3>
 
-                        <Link
-                            :href="'/operator/sesi/' + jadwal.id"
-                            class="tombol tombol-sekunder tombol-kecil mt-3 sm:mt-0 sm:shrink-0"
-                        >
-                            Buka
-                        </Link>
-                    </li>
-                </ul>
+                        <!-- Seluruh baris satu tautan ke rincian ruang, tanpa
+                             tombol Buka di tiap baris. Mulai 768 piksel berkolom
+                             seperti tabel. -->
+                        <ul v-show="sesiDibuka(satu, sesi)" class="daftar mt-2">
+                            <li v-for="jadwal in sesi.ruang" :key="jadwal.id">
+                                <Link
+                                    :href="'/operator/sesi/' + jadwal.id"
+                                    class="flex min-h-14 items-center gap-3 px-4 py-3 transition-colors hover:bg-slate-50"
+                                >
+                                    <!-- Di HP dua baris: ruang dan keadaan, lalu siswa
+                                         dan pengawas. Mulai md kedua pembungkusnya
+                                         contents dan tiap isinya ditaruh di kolomnya. -->
+                                    <span class="grid min-w-0 grow gap-y-1 md:grid-cols-[minmax(0,1fr)_6rem_minmax(0,12rem)_9rem] md:items-center md:gap-x-4">
+                                        <span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 md:contents">
+                                            <span class="min-w-0 text-base font-semibold wrap-break-word md:col-start-1 md:row-start-1">{{ jadwal.ruangan }}</span>
+                                            <Lencana class="md:col-start-4 md:row-start-1 md:justify-self-start" :warna="lencana(jadwal).warna">{{ lencana(jadwal).kata }}</Lencana>
+                                        </span>
+                                        <span class="flex min-w-0 flex-wrap gap-x-1 text-base text-slate-600 md:contents">
+                                            <span class="whitespace-nowrap md:col-start-2 md:row-start-1">{{ jadwal.jumlah_peserta }} siswa<span class="md:hidden"> ·</span></span>
+                                            <span class="min-w-0 md:col-start-3 md:row-start-1 md:truncate">{{ jadwal.pengawas ?? 'Belum ada pengawas' }}</span>
+                                        </span>
+                                    </span>
+                                    <Ikon nama="panah" kelas="h-5 w-5 shrink-0 text-slate-400" />
+                                </Link>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
             </section>
         </div>
     </Utama>
