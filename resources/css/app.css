@@ -656,21 +656,56 @@ body {
         @apply text-lg font-bold tracking-tight text-slate-900;
     }
 
-    /* Judul kelompok di dalam bilah berwarna. Putih tembus 70 persen masih
-       berkontras di atas 4,5 banding 1 pada merek-800 kelima palet, abu abu
-       slate-400 tidak. */
+    /* Judul kelompok di bilah samping putih sejak 27 November 2026. Abu
+       slate-500 masih di atas 4,5 banding 1 pada putih, slate-400 tidak. */
     .judul-kelompok-bilah {
-        @apply text-sm font-semibold text-white/70;
+        @apply text-sm font-semibold text-slate-500;
     }
 
-    /* Latar bilah samping staf, sejak 30 September 2026 memakai warna
-       sekolah merek-800, satu tingkat lebih tua dari pita judul. Dulu tinta
-       biru kehitaman, dan pemilik produk menilainya tidak menyatu dengan
-       pita dan latar terang. Sama di bentuk lebar maupun ringkas, karena
-       keduanya satu benda. Gradasi ke bawah hanya memberi kedalaman. */
-    .bilah-warna {
-        background-color: var(--color-merek-800);
-        background-image: linear-gradient(to bottom, rgb(255 255 255 / 0.03), rgb(0 0 0 / 0.12));
+    /* Tampilan staf menu putih, pilihan pemilik produk 27 November 2026 dari
+       dua pratinjau. Membatalkan kartu tanpa bayangan (3 Oktober), bingkai 2
+       piksel (5 Oktober), dan tombol 8 piksel (9 Oktober), hanya untuk staf.
+       Kelas staf dipasang Utama.vue selama ada menu, jadi siswa, pengawas
+       dari link, dan layar masuk tetap seperti dulu.
+
+       Token sudut ditimpa di sini, jadi kelas rounded di halaman staf ikut
+       tanpa disentuh: tombol dan isian 10 piksel, kartu dan dialog 16. */
+    .staf {
+        --radius-tombol: 10px;
+        --radius-xl: 10px;
+        --radius-2xl: 16px;
+
+        background-color: #f6f7fb;
+    }
+
+    .staf .kartu,
+    .staf .daftar,
+    .staf .wadah-tabel {
+        border-width: 1px;
+        border-color: var(--color-slate-200);
+        box-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 20px -8px rgb(15 23 42 / 0.12);
+    }
+
+    .staf .lencana {
+        border-radius: 9999px;
+    }
+
+    /* Bilah atas staf tembus pandang tanpa garis. Warna tetap, bukan
+       bg-latar/90, karena kelas tembus Tailwind memakai color-mix yang belum
+       dikenal Chrome lama. */
+    .kepala-staf {
+        background-color: rgb(246 247 251 / 0.9);
+        -webkit-backdrop-filter: blur(10px);
+        backdrop-filter: blur(10px);
+    }
+
+    /* Tiruan layar siswa dan layar masuk di halaman staf, yaitu
+       PratinjauSiswa.vue dan AturTampilanSekolah.vue, wajib sama dengan
+       aslinya. Tokennya dikembalikan ke nilai @theme. */
+    .staf .tiruan {
+        --radius-tombol: 8px;
+        --radius-xl: 6px;
+        --radius-2xl: 8px;
     }
 
     /* Butir menu bilah samping. Mengecil sedikit saat ditekan dan ikonnya

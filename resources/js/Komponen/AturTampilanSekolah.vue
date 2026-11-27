@@ -257,7 +257,7 @@ async function hapusTandaTangan() {
 
                 <!-- Tiruan kecil Layouts/Tamu.vue dan Pages/Masuk.vue. Kalau
                      layar masuk berubah, tiruan ini ikut disesuaikan. -->
-                <div class="mt-4 overflow-hidden rounded-xl bg-latar" aria-hidden="true">
+                <div class="tiruan mt-4 overflow-hidden rounded-xl bg-latar" aria-hidden="true">
                     <div class="pita-bulatan px-4 pt-6 pb-14 text-center">
                         <div v-if="logo" class="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-white p-1.5">
                             <img :src="logo" alt="" class="h-full w-full object-contain">

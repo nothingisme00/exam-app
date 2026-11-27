@@ -59,6 +59,14 @@ PRINSIP DESAIN
 
 SISTEM DESAIN (pakai persis ini di semua layar)
 
+Layar staf menu putih sejak 27 November 2026, pilihan pemilik produk. Untuk
+operator, guru, dan superadmin aturan di bawah ditimpa begini: bilah samping
+putih dengan butir aktif merek-700 di atas pil merek-50, bilah atas tembus
+pandang tanpa garis dengan judul text-2xl rata kiri, isi rata kiri, kartu
+daftar dan tabel bergaris 1 piksel bersudut 16 piksel dengan bayangan halus,
+tombol dan isian 10 piksel, lencana bulat penuh, latar #F6F7FB. Layar siswa,
+pengawas dari link, dan layar masuk tetap memakai aturan di bawah.
+
 Warna. Warna merek ditulis sebagai token di `resources/css/app.css`, sisanya
 memakai nama kelas Tailwind bawaan:
 - Warna utama: merek-700 (#2A62B8), biru sedang. Hover merek-800. Teks
@@ -169,11 +177,11 @@ Bilah samping staf:
   diunduh di jaringan sekolah yang lemah.
 - Tombol hanya berisi ikon wajib punya aria-label. Tanpa itu pengguna
   pembaca layar hanya mendengar kata tombol.
-- Bilah samping memakai warna sekolah merek-800 lewat kelas bilah-warna,
-  sejak 30 September 2026. Dulu tinta biru kehitaman, dan pemilik produk
-  menilainya tidak menyatu dengan latar terang.
-- Tulisan redup di bilah memakai putih tembus, paling redup white/70.
-  Abu slate-400 berkontras di bawah 4,5 banding 1 di atas merek-800.
+- Bilah samping putih bergaris kanan slate-200 sejak 27 November 2026.
+  Sebelumnya warna sekolah merek-800 (30 September), dan sebelum itu tinta
+  biru kehitaman.
+- Tulisan redup di bilah paling redup slate-500. Slate-400 berkontras di
+  bawah 4,5 banding 1 di atas putih.
 - Sejak 3 Oktober 2026 bilah hanya melebar dan menyempit, atas permintaan
   pemilik produk. Di layar lebar yang tertutup jadi deret ikon 64 piksel
   dan terbuka 288 piksel. Di HP yang tertutup hilang dan terbuka melebar
@@ -204,11 +212,11 @@ Bilah samping staf:
   tanpa blok akun.
 - Jarak di bilah sengaja rapat supaya seluruh menu operator muat di tinggi
   720 piksel.
-- Tiap butir menu selalu berisi ikon, garis pemisah tipis, lalu tulisan.
+- Tiap butir menu selalu berisi ikon lalu tulisan. Garis pemisah di
+  antaranya dibuang 27 November 2026.
 - Menu dipilah jadi kelompok berjudul huruf biasa, misalnya Ujian dan Data
-  induk. Butir yang sedang dibuka berupa pil putih bertulisan merek-800
-  tebal dengan ikon merek-700, supaya letak orang terbaca sekilas dan tidak
-  menyatu dengan latar bilah maupun pita.
+  induk. Butir yang sedang dibuka berupa pil merek-50 bertulisan dan berikon
+  merek-700 tebal, supaya letak orang terbaca sekilas.
 - Siswa tidak punya menu sama sekali, jadi halamannya satu kolom tanpa bilah.
 - Guru di bawah 1024 piksel memakai nav bawah, bukan bilah samping, sejak
   11 Oktober 2026. Tingginya 64 piksel, putih dengan garis atas slate-200,

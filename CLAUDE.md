@@ -65,8 +65,8 @@ Yang ikut:
 
 1. **Satu tombol tiga garis yang diam dan tetap tiga garis,** di
    `fixed top-4.5 left-2`, keputusan pemilik produk. Panah yang sempat ada
-   di hari yang sama dibatalkan. Di layar lebar tombolnya selalu putih
-   karena duduk di atas deret ikon. Pengganjal `w-12` ada di kepala bilah
+   di hari yang sama dibatalkan. Tombolnya abu tua `slate-700` sejak bilah
+   samping putih 27 November 2026. Pengganjal `w-12` ada di kepala bilah
    dan di bilah atas HP supaya tulisan di sebelahnya tidak bergeser.
 2. **Pil aktif meluncur.** Satu `div` pil di belakang semua butir, bukan
    `bg-white` di tiap butir. Ia bergerak di `pilihMenu` begitu butir
@@ -94,7 +94,7 @@ Hal yang gampang rusak:
    ulang selama bilah melebar.
 4. **Butir menu wajib `relative`,** kalau tidak pil yang `absolute`
    tergambar di atasnya dan menutupi tulisan.
-5. **Akun saya milik guru di luar pil** dan tetap memakai `bg-white`
+5. **Akun saya milik guru di luar pil** dan memakai `bg-merek-50`
    sendiri, karena ada di blok bawah, bukan di `<nav>`.
 
 **Nama sekolah dan peran staf hanya di kepala bilah samping,** tidak di
@@ -119,6 +119,9 @@ Yang berbeda hanya akibat ukuran layar, dan tiga hal ini sengaja:
 Selama tersembunyi di HP bilahnya `inert`, jadi Tab tidak masuk ke tautan
 yang tidak terlihat.
 
+**Bilah samping putih sejak 27 November 2026,** lihat bagian tampilan staf
+menu putih di akhir berkas. Paragraf berikut sejarahnya.
+
 **Bilah memakai warna sekolah `merek-800` sejak 30 September 2026,**
 jadi ikut kelima palet. Dulu tinta biru kehitaman, dan pemilik produk
 menilainya tidak menyatu dengan latar terang. Token `tinta`,
@@ -126,9 +129,10 @@ menilainya tidak menyatu dengan latar terang. Token `tinta`,
 memakai putih tembus (`white/70` ke atas), bukan abu slate, karena abu
 slate-400 berkontras di bawah 4,5 banding 1 di atas merek-800.
 
-**Butir aktif duduk di atas pil putih** bertulisan `merek-800` dengan ikon
-`merek-700`, supaya letak orang terbaca sekilas dan tidak menyatu dengan
-latar bilah. Pilnya satu benda yang meluncur, lihat gerak bilah di atas.
+**Butir aktif duduk di atas pil** bertulisan dan berikon `merek-700`,
+supaya letak orang terbaca sekilas dan tidak menyatu dengan latar bilah.
+Pilnya `merek-50` sejak bilah putih 27 November 2026, dulu putih di atas
+bilah biru. Pilnya satu benda yang meluncur, lihat gerak bilah di atas.
 
 **Keadaan sembunyi wajib dibaca di `setup`, bukan di `onMounted`.** Ini
 pernah salah. Dibaca sesudah halaman tergambar membuat bilahnya sempat
@@ -201,7 +205,10 @@ halaman sungguhan. Isinya:
 
 1. Warna sekolah ada di bilah samping. Judul halaman duduk di bilah atas
    putih, lihat bagian bilah atas di bawah.
-2. **Kartu, daftar, dan tabel rata tanpa bayangan** sejak 3 Oktober 2026,
+2. **Untuk staf dibatalkan 27 November 2026:** kartu bergaris 1 piksel,
+   bersudut 16 piksel, dan berbayangan halus, lihat bagian tampilan staf
+   menu putih di akhir berkas. Layar siswa tetap seperti di bawah.
+   **Kartu, daftar, dan tabel rata tanpa bayangan** sejak 3 Oktober 2026,
    karena pemilik produk menilai kartu berbayangan terlihat melayang. Token
    `shadow-kartu` sudah dihapus. Yang memisahkan kartu dari latar tinggal
    garis tepi `slate-200/80` dan beda warna, karena latar halaman abu
@@ -260,6 +267,10 @@ Hal yang gampang rusak:
    Oktober 2026 tentang tanda air.
 5. **Pratinjau layar masuk di `Komponen/AturTampilanSekolah.vue` meniru `Tamu.vue`.**
    Kalau layar masuk berubah, tiruannya ikut disesuaikan.
+
+**Sejak 27 November 2026 bilah atas staf tembus pandang dan judulnya
+text-2xl rata kiri,** lihat bagian tampilan staf menu putih di akhir
+berkas. Bagian ini sekarang hanya berlaku utuh untuk layar siswa.
 
 **Judul halaman menyatu dengan bilah atas putih** sejak 1 Oktober 2026,
 atas permintaan pemilik produk. Tidak ada lagi pita judul berwarna
@@ -8910,3 +8921,61 @@ isian batas membuang huruf dan merapikan 99 jadi 9, dan mematikan sakelar
 mengembalikan kelasnya utuh. Jadwal ujinya sudah dihapus dan paket 20 kembali
 draf. Pengganti pemilik ruang di butir 5 baru lewat tes. Tesnya di
 `tests/js/jadwal.test.js` dan `SesiUjianTest`.
+
+## Perubahan 27 November 2026: tampilan staf menu putih
+
+Pemilik produk minta layar operator dan guru lebih rapi dan modern, lalu
+memilih Pilihan 1 menu putih dari dua pratinjau yang ditempel ke halaman
+sungguhan. Gambarnya di `05 - Kerja GIM\20_Rancangan_Exam_App\Pratinjau
+tampilan 27 Nov`. Pilihan 2, judul putih di pita warna sekolah bermotif
+bulatan, tidak dipilih. Superadmin ikut karena bilah sampingnya satu, dan guru
+di HP ikut. Pustaka komponen baru (Reka UI, shadcn-vue) ditawarkan dan tidak
+dipilih. DESIGN.md bagian 2 sudah diselaraskan. Tidak ada migrasi.
+
+Membatalkan untuk layar staf: bilah merek-800 (30 September), judul rata kanan
+(1 Oktober), kartu tanpa bayangan (3 Oktober), bingkai kartu 2 piksel (5
+Oktober), tombol 8 piksel (9 Oktober), garis pemisah di butir menu, lencana 6
+piksel, dan isi halaman di tengah. Layar siswa, pengawas dari link, layar
+masuk, dan halaman cetak tidak berubah.
+
+Isinya:
+
+1. Bilah samping putih bergaris kanan `slate-200`. Butir aktif bertulisan dan
+   berikon `merek-700` di atas pil `merek-50` yang tetap meluncur, butir lain
+   `slate-700`, judul kelompok `slate-500`. Keluar putih bertulisan `red-700`.
+2. Bilah atas staf tembus pandang tanpa garis lewat `kepala-staf`, judul
+   `text-2xl` rata kiri sejajar dengan isi. Tetap menempel dan tetap 80
+   piksel. Guru di HP tetap bergaris warna sekolah dengan bulatan huruf awal.
+3. Isi halaman dan isi celah `kaki` rata kiri (`mr-auto`), bukan di tengah.
+4. Kartu, daftar, dan tabel bergaris 1 piksel `slate-200`, bersudut 16
+   piksel, dan berbayangan halus. Tombol dan kotak isian 10 piksel, dialog 16.
+   Lencana bulat penuh. Latar halaman `#f6f7fb`.
+
+Hal yang gampang rusak:
+
+1. **Semua lewat kelas `staf`** di akar `Utama.vue` selama `adaMenu`. Aturan
+   di `app.css` ditulis `.staf ...`, dan token `--radius-tombol`,
+   `--radius-xl`, `--radius-2xl` ditimpa di dalamnya, jadi kelas rounded di
+   halaman staf ikut tanpa disentuh. Jangan menulis tampilan staf ke token di
+   `@theme`, nanti layar siswa ikut.
+2. **`.tiruan` mengembalikan token lama** di layar HP `PratinjauSiswa.vue` dan
+   tiruan layar masuk `AturTampilanSekolah.vue`. Tiruan baru di halaman staf
+   wajib memakainya.
+3. **Warna bilah atas staf ditulis tetap** `rgb(246 247 251 / 0.9)` dengan
+   `backdrop-filter` di `.kepala-staf`, bukan `bg-latar/90`, karena kelas
+   tembus Tailwind memakai `color-mix` yang belum dikenal Chrome lama.
+4. **Kelas bilah atas di `Utama.vue` bercabang `adaMenu`**, bukan ditimpa dari
+   `app.css`, karena kelas utilitas `bg-white` dan `border-b` menang atas
+   aturan komponen apapun.
+5. **`WarnaSekolahTest` menjaga `merek-700` di atas `merek-50`,** tulisan
+   butir aktif bilah putih, untuk kelima palet. Pemeriksaan putih tembus di
+   atas merek-800 sudah dibuang bersama `.bilah-warna`.
+6. Kartu yang ditulis langsung dengan `rounded-2xl border-2`, misalnya kartu
+   siswa papan pantau, ikut bersudut 16 piksel tetapi tetap bergaris 2 piksel
+   tanpa bayangan.
+
+Diperiksa lewat browse di porta 8020: operator SMK Contoh di 1366 (Paket
+ujian, Beranda, Siswa) sama dengan pratinjau 1b, 2b, 3b, operator di 360
+dengan laci menu terbuka tanpa geser ke samping, guru di HP sama dengan
+pratinjau HP, pratinjau HP siswa di tulis soal tetap bersudut 8 piksel, dan
+beranda siswa tanpa kelas `staf` dengan kartu tetap 8 piksel.

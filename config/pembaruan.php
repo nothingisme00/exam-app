@@ -21,6 +21,32 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-27-3',
+        'versi' => '1.27',
+        'guru' => [
+            [
+                'ikon' => 'tampilan',
+                'judul' => 'Tampilan baru lebih lega',
+                'isi' => [
+                    'Menu samping kini putih',
+                    'Judul halaman di kiri dan lebih besar',
+                    'Kartu lebih bulat dan rapi',
+                ],
+            ],
+        ],
+        'operator' => [
+            [
+                'ikon' => 'tampilan',
+                'judul' => 'Tampilan baru lebih lega',
+                'isi' => [
+                    'Menu samping kini putih',
+                    'Judul halaman di kiri dan lebih besar',
+                    'Kartu lebih bulat dan rapi',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-11-27-2',
         'versi' => '1.26',
         'guru' => [],

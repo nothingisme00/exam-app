@@ -16,10 +16,6 @@ class WarnaSekolahTest extends TestCase
 
     private const PUTIH = '#ffffff';
 
-    // Judul kelompok di bilah samping ditulis putih tembus 70 persen di atas
-    // merek-800. Ini tulisan paling redup di bilah itu.
-    private const TEMBUS_JUDUL_KELOMPOK = 0.7;
-
     public function test_tiap_pilihan_warna_punya_palet_yang_terbaca(): void
     {
         $css = file_get_contents(__DIR__.'/../../resources/css/app.css');
@@ -39,13 +35,11 @@ class WarnaSekolahTest extends TestCase
                 "Tulisan pil warna {$warna} kurang terbaca.",
             );
 
+            // Butir menu aktif di bilah samping putih sejak 27 November 2026.
             $this->assertGreaterThanOrEqual(
                 self::AMBANG,
-                $this->kontras(
-                    $this->campur(self::PUTIH, $this->token($blok, 'merek-800', $warna), self::TEMBUS_JUDUL_KELOMPOK),
-                    $this->token($blok, 'merek-800', $warna),
-                ),
-                "Judul kelompok di bilah warna {$warna} kurang terbaca.",
+                $this->kontras($this->token($blok, 'merek-700', $warna), $this->token($blok, 'merek-50', $warna)),
+                "Butir menu aktif warna {$warna} kurang terbaca.",
             );
         }
     }
@@ -74,19 +68,6 @@ class WarnaSekolahTest extends TestCase
         preg_match("/--color-{$nama}:\\s*(#[0-9a-f]{6});/i", $blok, $cocok);
 
         return $cocok[1];
-    }
-
-    // Warna tulisan tembus seperti yang tergambar di atas latarnya.
-    private function campur(string $depan, string $latar, float $tebal): string
-    {
-        $depan = array_map('hexdec', str_split(ltrim($depan, '#'), 2));
-        $latar = array_map('hexdec', str_split(ltrim($latar, '#'), 2));
-
-        return '#'.implode('', array_map(
-            fn (int $d, int $l) => sprintf('%02x', (int) round($d * $tebal + $l * (1 - $tebal))),
-            $depan,
-            $latar,
-        ));
     }
 
     private function kontras(string $satu, string $dua): float

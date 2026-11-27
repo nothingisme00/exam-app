@@ -41,7 +41,7 @@ const total = computed(() => Math.max(props.jumlah ?? 0, props.nomor))
 
         <div class="mx-auto mt-4 w-fit rounded-[2.25rem] bg-slate-900 p-2">
             <div
-                class="relative flex h-[640px] w-[360px] flex-col overflow-hidden rounded-[2rem] bg-white text-slate-900"
+                class="tiruan relative flex h-[640px] w-[360px] flex-col overflow-hidden rounded-[2rem] bg-white text-slate-900"
                 style="zoom: 0.72"
             >
                 <!-- Baris status HP dan kamera depan. -->
