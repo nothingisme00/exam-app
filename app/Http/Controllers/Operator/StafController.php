@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Operator;
 
 use App\Enums\Peran;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Operator\GuruRequest;
 use App\Models\Kelas;
 use App\Models\Pengguna;
 use App\Models\TahunAjaran;
@@ -99,9 +100,9 @@ class StafController extends Controller
 
     // Kiriman lama yang masih membawa peran, username, atau kata sandi
     // diabaikan isinya, jadi akunnya tetap guru buatan sistem.
-    public function store(Request $request): RedirectResponse
+    public function store(GuruRequest $request): RedirectResponse
     {
-        $isian = $request->validate($this->aturan(), $this->pesan(), $this->sebutan());
+        $isian = $request->validated();
 
         $sekolahId = $request->user()->sekolah_id;
         $kataSandi = KataSandiKartu::guru();
@@ -125,16 +126,9 @@ class StafController extends Controller
     }
 
     // Username guru dibuat sistem, jadi operator tidak bisa menggantinya.
-    public function update(Request $request, Pengguna $staf): RedirectResponse
+    public function update(GuruRequest $request, Pengguna $staf): RedirectResponse
     {
-        $this->pastikanGuru($request, $staf);
-
-        $isian = $request->validate([
-            ...$this->aturan(),
-            'aktif' => ['required', 'boolean'],
-        ], $this->pesan(), $this->sebutan());
-
-        $staf->update($isian);
+        $staf->update($request->validated());
 
         return back()->with('berhasil', 'Akun sudah diperbarui.');
     }
@@ -174,27 +168,9 @@ class StafController extends Controller
         ]);
     }
 
-    private function aturan(): array
+    public static function pastikanGuru(Request $request, Pengguna $staf): void
     {
-        return [
-            'nama' => ['required', 'string', 'max:150'],
-            'email' => ['nullable', 'email', 'max:150'],
-        ];
-    }
-
-    private function pesan(): array
-    {
-        return ['nama.required' => 'Tulis nama lengkapnya.'];
-    }
-
-    private function sebutan(): array
-    {
-        return ['nama' => 'nama', 'email' => 'email'];
-    }
-
-    private function pastikanGuru(Request $request, Pengguna $staf): void
-    {
-        $this->pastikanMilikSekolah($request, $staf);
+        self::pastikanMilikSekolah($request, $staf);
 
         abort_unless($staf->peran === Peran::Guru, 404);
     }

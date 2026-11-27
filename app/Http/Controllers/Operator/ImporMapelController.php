@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Operator;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Operator\SimpanImporMapelRequest;
+use App\Http\Requests\Operator\UnggahExcelRequest;
 use App\Support\ImporMapel;
 use App\Support\TemplateMapel;
 use Illuminate\Http\RedirectResponse;
@@ -32,19 +34,8 @@ class ImporMapelController extends Controller
         return Inertia::render('Operator/ImporMapel');
     }
 
-    public function baca(Request $request): Response
+    public function baca(UnggahExcelRequest $request): Response
     {
-        $request->validate(
-            ['berkas' => ['required', 'array', 'max:3'], 'berkas.*' => ['file', 'mimes:xlsx,xls', 'max:2048']],
-            [
-                'berkas.required' => 'Pilih dulu berkas templatenya.',
-                'berkas.max' => 'Paling banyak 3 berkas sekali unggah.',
-                'berkas.*.file' => 'Pilih dulu berkas templatenya.',
-                'berkas.*.mimes' => 'Ada berkas yang bukan Excel. Pakai berkas berakhiran xlsx.',
-                'berkas.*.max' => 'Ada berkas yang lebih dari 2 MB. Hapus lembar lain di dalamnya lalu unggah lagi.',
-            ],
-        );
-
         // Nama berkas hanya ditulis kalau berkasnya lebih dari satu.
         $berkas = $request->file('berkas');
         $daftar = [];
@@ -61,13 +52,8 @@ class ImporMapelController extends Controller
         ]);
     }
 
-    public function simpan(Request $request): RedirectResponse
+    public function simpan(SimpanImporMapelRequest $request): RedirectResponse
     {
-        $request->validate(
-            ['mapel' => ['required', 'array', 'min:1', 'max:300'], 'mapel.*' => ['array']],
-            ['mapel.required' => 'Tidak ada mata pelajaran yang bisa disimpan.', 'mapel.max' => 'Paling banyak 300 mata pelajaran sekali simpan.'],
-        );
-
         $sekolahId = $request->user()->sekolah_id;
         $hasil = ImporMapel::periksa($request->input('mapel'), $sekolahId);
 

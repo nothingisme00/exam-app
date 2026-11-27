@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Operator;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Operator\KetentuanSetoranRequest;
 use App\Models\Kelas;
 use App\Models\PaketUjian;
 use App\Models\PeriodeSetoran;
@@ -13,7 +14,6 @@ use App\Support\TerapkanKetentuan;
 use App\Support\TipeSoal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -73,50 +73,10 @@ class PapanSetoranController extends Controller
         ]);
     }
 
-    public function simpan(Request $request): RedirectResponse
+    public function simpan(KetentuanSetoranRequest $request): RedirectResponse
     {
-        $tahun = TahunAjaran::aktif($request->user()->sekolah_id);
-
-        abort_if($tahun === null, 409, 'Belum ada tahun ajaran yang dipakai.');
-
-        // Ketiga angkanya boleh kosong, artinya belum ditetapkan dan paket
-        // lahir tanpa aturan seperti dulu. Aturan lte yang sama ada di
-        // Operator\PaketUjianController::aturan, karena kedua layar menulis
-        // kolom yang sama dan tidak boleh berbeda pendapat.
-        $dikerjakan = ['nullable', 'integer', 'between:1,300'];
-
-        if (filled($request->input('jumlah_soal_ditulis'))) {
-            $dikerjakan[] = 'lte:jumlah_soal_ditulis';
-        }
-
-        $isian = $request->validate([
-            'jenis_ujian' => ['required', Rule::in(PaketUjian::JENIS_UJIAN)],
-            'tenggat' => ['required', 'date'],
-            'jumlah_soal_ditulis' => ['nullable', 'integer', 'between:1,300'],
-            'jumlah_soal_dikerjakan' => $dikerjakan,
-            'durasi_menit' => ['nullable', 'integer', 'between:5,480'],
-            // Kuncinya jenjang 7 sampai 13, sama dengan pilihan tingkat kelas.
-            'durasi_per_tingkat' => ['nullable', 'array:7,8,9,10,11,12,13'],
-            'durasi_per_tingkat.*' => ['nullable', 'integer', 'between:5,480'],
-            // Tidak dikirim berarti halaman lama dari sebelum 22 November
-            // 2026, dan tipenya dibiarkan seperti yang tersimpan.
-            'jenis_soal_boleh' => ['sometimes', 'array', 'min:1'],
-            'jenis_soal_boleh.*' => [Rule::in(TipeSoal::SEMUA)],
-            'terapkan' => ['nullable', 'boolean'],
-        ], [
-            'jenis_soal_boleh.min' => 'Centang paling sedikit satu tipe soal.',
-            'jenis_soal_boleh.array' => 'Centang paling sedikit satu tipe soal.',
-            'tenggat.required' => 'Tetapkan tanggal batas pengumpulan soal.',
-            'durasi_menit.between' => 'Durasi antara 5 sampai 480 menit.',
-            'durasi_per_tingkat.*.between' => 'Durasi antara 5 sampai 480 menit.',
-            'jumlah_soal_dikerjakan.lte' => 'Tidak boleh lebih dari target soal ditulis guru.',
-        ], [
-            'jenis_ujian' => 'jenis ujian',
-            'tenggat' => 'tenggat',
-            'jumlah_soal_ditulis' => 'target soal ditulis guru',
-            'jumlah_soal_dikerjakan' => 'soal dikerjakan siswa',
-            'durasi_menit' => 'durasi',
-        ]);
+        $tahun = $request->tahun;
+        $isian = $request->validated();
 
         // Tiap tipe yang dicentang wajib ada satu soal, jadi tipenya tidak
         // boleh lebih banyak dari target.

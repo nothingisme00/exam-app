@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Operator;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Operator\BayarLanggananRequest;
 use App\Models\PaketLangganan;
 use App\Models\Sekolah;
 use App\Support\PembayaranGateway;
@@ -15,7 +16,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -26,16 +26,9 @@ class LanggananController extends Controller
 {
     // Sengaja di luar middleware langganan. Sekolah yang masanya sudah habis
     // justru yang paling perlu membayar.
-    public function bayar(Request $request): Response|RedirectResponse
+    public function bayar(BayarLanggananRequest $request): Response|RedirectResponse
     {
-        // Sekolah latihan tidak pernah ditagih. Operator latihan bisa membuka
-        // Pengaturan, dan tagihan untuk sekolah tiruan akan sampai ke Tripay.
-        abort_if($request->user()->sekolah->latihan_untuk_id !== null, 404);
-
-        $isian = $request->validate([
-            'metode' => ['required', Rule::in(array_keys(PembayaranGateway::METODE))],
-            'surel' => ['required', 'email', 'max:150'],
-        ], [], ['metode' => 'cara bayar', 'surel' => 'surel']);
+        $isian = $request->validated();
 
         $sekolah = $request->user()->sekolah;
 

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Operator;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Operator\SimpanImporGuruRequest;
+use App\Http\Requests\Operator\UnggahExcelRequest;
 use App\Support\ImporGuru;
 use App\Support\ImporSiswa;
 use App\Support\TemplateGuru;
@@ -33,19 +35,8 @@ class ImporGuruController extends Controller
         return Inertia::render('Operator/ImporGuru');
     }
 
-    public function baca(Request $request): Response
+    public function baca(UnggahExcelRequest $request): Response
     {
-        $request->validate(
-            ['berkas' => ['required', 'array', 'max:3'], 'berkas.*' => ['file', 'mimes:xlsx,xls', 'max:2048']],
-            [
-                'berkas.required' => 'Pilih dulu berkas templatenya.',
-                'berkas.max' => 'Paling banyak 3 berkas sekali unggah.',
-                'berkas.*.file' => 'Pilih dulu berkas templatenya.',
-                'berkas.*.mimes' => 'Ada berkas yang bukan Excel. Pakai berkas berakhiran xlsx.',
-                'berkas.*.max' => 'Ada berkas yang lebih dari 2 MB. Hapus lembar lain di dalamnya lalu unggah lagi.',
-            ],
-        );
-
         // Sama dengan impor siswa: nama berkas hanya ditulis kalau berkasnya
         // lebih dari satu.
         $berkas = $request->file('berkas');
@@ -63,13 +54,8 @@ class ImporGuruController extends Controller
         ]);
     }
 
-    public function simpan(Request $request): RedirectResponse
+    public function simpan(SimpanImporGuruRequest $request): RedirectResponse
     {
-        $request->validate(
-            ['guru' => ['required', 'array', 'min:1', 'max:500'], 'guru.*' => ['array']],
-            ['guru.required' => 'Tidak ada guru yang bisa disimpan.', 'guru.max' => 'Paling banyak 500 guru sekali simpan. Bagi berkasnya lalu unggah lagi.'],
-        );
-
         $sekolahId = $request->user()->sekolah_id;
         $hasil = ImporGuru::periksa($request->input('guru'), $sekolahId);
 

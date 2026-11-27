@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Operator;
 
-use App\Enums\Peran;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Operator\JadwalkanRequest;
+use App\Http\Requests\Operator\SesiRequest;
+use App\Http\Requests\Operator\TambahPesertaRequest;
 use App\Models\Kelas;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
@@ -21,7 +23,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -93,12 +94,14 @@ class SesiUjianController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(SesiRequest $request): RedirectResponse
     {
-        $tahun = $this->tahunAktif($request);
+        $tahun = $request->tahun;
+        $isian = $request->validated();
+        $this->periksaRuang($tahun, $isian);
 
         $sesi = new SesiUjian([
-            ...$this->periksa($request, $tahun),
+            ...$isian,
             'tahun_ajaran_id' => $tahun->id,
         ]);
         $sesi->status = 'terjadwal';
@@ -191,43 +194,10 @@ class SesiUjianController extends Controller
         ]);
     }
 
-    public function simpanJadwal(Request $request): RedirectResponse
+    public function simpanJadwal(JadwalkanRequest $request): RedirectResponse
     {
-        $tahun = $this->tahunAktif($request);
-
-        $isian = $request->validate([
-            'paket_id' => [
-                'required',
-                Rule::exists('paket_ujian', 'id')
-                    ->where('sekolah_id', $request->user()->sekolah_id)
-                    ->where('status', 'terkunci')
-                    ->whereNot('jenis_ujian', PaketUjian::ULANGAN),
-            ],
-            // Satu butir satu ruang pada satu jam. Tiap kelas punya ruangnya
-            // sendiri sejak 21 November 2026, dan siswanya boleh dibagi ke
-            // beberapa sesi sejak 16 November 2026, keduanya keputusan
-            // pemilik produk.
-            'sesi' => ['required', 'array', 'min:1', 'max:'.self::JADWAL_PALING_BANYAK],
-            'sesi.*.ruangan' => ['required', 'string', 'max:50'],
-            'sesi.*.jadwal_mulai' => ['required', 'date'],
-            'sesi.*.siswa_id' => ['required', 'array', 'min:1'],
-            'sesi.*.siswa_id.*' => [
-                Rule::exists('pengguna', 'id')
-                    ->where('sekolah_id', $request->user()->sekolah_id)
-                    ->where('peran', Peran::Siswa->value),
-            ],
-        ], [
-            'paket_id.required' => 'Pilih dulu paket ujiannya.',
-            'paket_id.exists' => 'Paket itu belum dikunci panitia, jadi belum bisa dipakai.',
-            'sesi.*.ruangan.required' => 'Tulis nama ruangannya.',
-            'sesi.*.jadwal_mulai.required' => 'Isi tanggal dan jam mulainya.',
-            'sesi.*.siswa_id.required' => 'Belum ada siswa di sesi ini.',
-        ], [
-            'paket_id' => 'paket ujian',
-            'sesi.*.ruangan' => 'ruangan',
-            'sesi.*.jadwal_mulai' => 'jadwal mulai',
-            'sesi.*.siswa_id' => 'siswa',
-        ]);
+        $tahun = $request->tahun;
+        $isian = $request->validated();
 
         $paket = PaketUjian::findOrFail($isian['paket_id']);
         $semuaSiswa = array_merge(...array_column($isian['sesi'], 'siswa_id'));
@@ -491,15 +461,10 @@ class SesiUjianController extends Controller
     // keputusan pemilik produk 5 Oktober 2026. Paket yang dihapus operator
     // meninggalkan jadwalnya, dan tanpa ini jadwal itu tidak bisa dipakai lagi.
     // Menyimpannya membukanya lagi sebagai jadwal baru.
-    public function update(Request $request, SesiUjian $sesi): RedirectResponse
+    public function update(SesiRequest $request, SesiUjian $sesi): RedirectResponse
     {
-        $this->pastikanBoleh($request, $sesi);
-
-        if ($alasan = $this->alasanJadwalTerkunci($sesi)) {
-            return back()->with('pesan', $alasan);
-        }
-
-        $isian = $this->periksa($request, $sesi->tahunAjaran, $sesi);
+        $isian = $request->validated();
+        $this->periksaRuang($sesi->tahunAjaran, $isian, $sesi);
 
         $sibuk = JadwalSiswa::sibuk(
             $sesi->peserta()->pluck('siswa_id')->all(),
@@ -575,32 +540,9 @@ class SesiUjianController extends Controller
 
     // Penempatan massal. Panitia memilih kelas, paket, lalu mencentang siswa.
     // Satu ruang boleh berisi beberapa kelompok dengan paket berbeda beda.
-    public function tambahPeserta(Request $request, SesiUjian $sesi): RedirectResponse
+    public function tambahPeserta(TambahPesertaRequest $request, SesiUjian $sesi): RedirectResponse
     {
-        $this->pastikanBoleh($request, $sesi);
-
-        $isian = $request->validate([
-            'paket_id' => [
-                'required',
-                Rule::exists('paket_ujian', 'id')
-                    ->where('sekolah_id', $request->user()->sekolah_id)
-                    ->where('status', 'terkunci')
-                    ->whereNot('jenis_ujian', PaketUjian::ULANGAN),
-            ],
-            'siswa_id' => ['required', 'array', 'min:1'],
-            'siswa_id.*' => [
-                Rule::exists('pengguna', 'id')
-                    ->where('sekolah_id', $request->user()->sekolah_id)
-                    ->where('peran', Peran::Siswa->value),
-            ],
-        ], [
-            'paket_id.required' => 'Pilih dulu paket ujiannya.',
-            'paket_id.exists' => 'Paket itu belum dikunci panitia, jadi belum bisa dipakai.',
-            'siswa_id.required' => 'Centang dulu siswa yang mau ditempatkan.',
-        ], [
-            'paket_id' => 'paket ujian',
-            'siswa_id' => 'siswa',
-        ]);
+        $isian = $request->validated();
 
         // Siswa yang sudah ada di ruang ini, atau sudah mengerjakan dan masih
         // punya jadwal untuk ujian ini di ruang lain, dilewati. Pilih semua di
@@ -673,20 +615,10 @@ class SesiUjianController extends Controller
     // Pengawas sengaja tidak ada di sini. Ia dipasang lewat link pengawas, dan
     // kalau ikut divalidasi, menyimpan jadwal akan mengosongkan pengawas yang
     // sudah membuka link itu.
-    private function periksa(Request $request, TahunAjaran $tahun, ?SesiUjian $kecuali = null): array
+    // Ruang yang sudah dipakai sesi lain pada jam yang sama atau yang
+    // bertumpuk ditolak. Isiannya sudah lolos SesiRequest.
+    private function periksaRuang(TahunAjaran $tahun, array $isian, ?SesiUjian $kecuali = null): void
     {
-        $isian = $request->validate([
-            'ruangan' => ['required', 'string', 'max:50'],
-            'jadwal_mulai' => ['required', 'date'],
-            'jadwal_selesai' => ['required', 'date', 'after:jadwal_mulai'],
-        ], [
-            'ruangan.required' => 'Tulis nama ruangannya.',
-            'jadwal_selesai.after' => 'Jam selesai harus lebih lambat daripada jam mulai.',
-        ], [
-            'ruangan' => 'ruangan',
-            'jadwal_mulai' => 'jadwal mulai',
-            'jadwal_selesai' => 'jadwal selesai',
-        ]);
 
         $bentrok = SesiUjian::where('tahun_ajaran_id', $tahun->id)
             ->where('ruangan', $isian['ruangan'])
@@ -711,11 +643,9 @@ class SesiUjianController extends Controller
         if ($terpakai !== null) {
             throw ValidationException::withMessages(['ruangan' => $terpakai]);
         }
-
-        return $isian;
     }
 
-    private function tahunAktif(Request $request): TahunAjaran
+    public static function tahunAktif(Request $request): TahunAjaran
     {
         $tahun = TahunAjaran::aktif($request->user()->sekolah_id);
 
@@ -727,9 +657,9 @@ class SesiUjianController extends Controller
     // Kalimat yang menjelaskan kenapa jadwalnya tidak bisa diubah, atau null.
     // Dulu penjaganya hanya di layar, jadi jadwal yang sudah dikerjakan siswa
     // bisa diubah lewat kiriman langsung.
-    private function alasanJadwalTerkunci(SesiUjian $sesi): ?string
+    public static function alasanJadwalTerkunci(SesiUjian $sesi): ?string
     {
-        if ($this->sudahDikerjakan($sesi)) {
+        if (self::sudahDikerjakan($sesi)) {
             return 'Jadwal ini sudah dikerjakan siswa, jadi tidak bisa diubah.';
         }
 
@@ -761,14 +691,14 @@ class SesiUjianController extends Controller
 
     // Nilai siswa tercatat di jadwal itu, jadi tanggal dan ruangnya tidak
     // boleh berubah dan jadwalnya tidak boleh dihapus.
-    private function sudahDikerjakan(SesiUjian $sesi): bool
+    private static function sudahDikerjakan(SesiUjian $sesi): bool
     {
         return $sesi->peserta()->where('status', '!=', 'belum_masuk')->exists();
     }
 
     // Ruang ulangan harian milik gurunya. Operator menolongnya lewat
     // Pengawasan, bukan lewat formulir jadwal.
-    private function pastikanBoleh(Request $request, SesiUjian $sesi): void
+    public static function pastikanBoleh(Request $request, SesiUjian $sesi): void
     {
         abort_unless(
             $sesi->tahunAjaran->sekolah_id === $request->user()->sekolah_id,

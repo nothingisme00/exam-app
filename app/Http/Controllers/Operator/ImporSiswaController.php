@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Operator;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Operator\SimpanImporSiswaRequest;
+use App\Http\Requests\Operator\UnggahExcelSiswaRequest;
 use App\Models\TahunAjaran;
 use App\Support\ImporSiswa;
 use App\Support\TemplateSiswa;
@@ -36,23 +38,8 @@ class ImporSiswaController extends Controller
         ]);
     }
 
-    public function baca(Request $request): Response|RedirectResponse
+    public function baca(UnggahExcelSiswaRequest $request): Response
     {
-        if ($tolak = $this->tolakTanpaTahunAjaran($request)) {
-            return $tolak;
-        }
-
-        $request->validate(
-            ['berkas' => ['required', 'array', 'max:3'], 'berkas.*' => ['file', 'mimes:xlsx,xls', 'max:2048']],
-            [
-                'berkas.required' => 'Pilih dulu berkas templatenya.',
-                'berkas.max' => 'Paling banyak 3 berkas sekali unggah.',
-                'berkas.*.file' => 'Pilih dulu berkas templatenya.',
-                'berkas.*.mimes' => 'Ada berkas yang bukan Excel. Pakai berkas berakhiran xlsx.',
-                'berkas.*.max' => 'Ada berkas yang lebih dari 2 MB. Hapus lembar lain di dalamnya lalu unggah lagi.',
-            ],
-        );
-
         // Sampai tiga berkas sekaligus, misalnya satu per jenjang. Nama berkas
         // hanya ditulis kalau berkasnya lebih dari satu, karena nomor baris
         // dari dua berkas bisa sama.
@@ -72,18 +59,8 @@ class ImporSiswaController extends Controller
         ]);
     }
 
-    public function simpan(Request $request): RedirectResponse
+    public function simpan(SimpanImporSiswaRequest $request): RedirectResponse
     {
-        if ($tolak = $this->tolakTanpaTahunAjaran($request)) {
-            return $tolak;
-        }
-
-        $request->validate(
-            // Batasnya karena menyimpan memakai set_time_limit(0).
-            ['siswa' => ['required', 'array', 'min:1', 'max:3000'], 'siswa.*' => ['array']],
-            ['siswa.required' => 'Tidak ada siswa yang bisa disimpan.', 'siswa.max' => 'Paling banyak 3000 siswa sekali simpan. Bagi berkasnya lalu unggah lagi.'],
-        );
-
         $sekolahId = $request->user()->sekolah_id;
         $hasil = ImporSiswa::periksa($request->input('siswa'), $sekolahId);
 
@@ -110,8 +87,9 @@ class ImporSiswaController extends Controller
     }
 
     // Kelas baru selalu dibuat di tahun ajaran aktif, jadi tanpa itu impor
-    // tidak punya tempat menaruh siswanya.
-    private function tolakTanpaTahunAjaran(Request $request): ?RedirectResponse
+    // tidak punya tempat menaruh siswanya. Dipanggil authorize() kedua Form
+    // Request impor siswa.
+    public static function tolakTanpaTahunAjaran(Request $request): ?RedirectResponse
     {
         if (TahunAjaran::aktif($request->user()->sekolah_id)) {
             return null;

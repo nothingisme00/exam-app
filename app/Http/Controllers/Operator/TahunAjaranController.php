@@ -3,19 +3,19 @@
 namespace App\Http\Controllers\Operator;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Operator\TahunAjaranRequest;
 use App\Models\TahunAjaran;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 
 // Layarnya ada di PengaturanController sejak 4 Oktober 2026, jadi di sini
 // tinggal yang menyimpan.
 class TahunAjaranController extends Controller
 {
-    public function store(Request $request): RedirectResponse
+    public function store(TahunAjaranRequest $request): RedirectResponse
     {
-        $isian = $this->periksa($request);
+        $isian = $request->validated();
 
         TahunAjaran::create([
             ...$isian,
@@ -26,11 +26,9 @@ class TahunAjaranController extends Controller
         return back()->with('berhasil', "Tahun ajaran {$isian['nama']} semester {$isian['semester']} sudah ditambahkan.");
     }
 
-    public function update(Request $request, TahunAjaran $tahunAjaran): RedirectResponse
+    public function update(TahunAjaranRequest $request, TahunAjaran $tahunAjaran): RedirectResponse
     {
-        $this->pastikanMilikSekolah($request, $tahunAjaran);
-
-        $tahunAjaran->update($this->periksa($request, $tahunAjaran));
+        $tahunAjaran->update($request->validated());
 
         return back()->with('berhasil', 'Tahun ajaran sudah diperbarui.');
     }
@@ -67,30 +65,5 @@ class TahunAjaranController extends Controller
         $tahunAjaran->delete();
 
         return back()->with('berhasil', 'Tahun ajaran sudah dihapus.');
-    }
-
-    private function periksa(Request $request, ?TahunAjaran $kecuali = null): array
-    {
-        return $request->validate([
-            'nama' => [
-                'required', 'string', 'max:20',
-                Rule::unique('tahun_ajaran')
-                    ->where('sekolah_id', $request->user()->sekolah_id)
-                    ->where('semester', $request->input('semester'))
-                    ->ignore($kecuali),
-            ],
-            'semester' => ['required', 'integer', Rule::in([1, 2])],
-            // Tanggal di tanda tangan rapor wali kelas, PRD bagian 7.11.
-            'tanggal_rapor_tengah' => ['nullable', 'date'],
-            'tanggal_rapor_akhir' => ['nullable', 'date'],
-        ], [
-            'nama.unique' => 'Tahun ajaran dengan semester itu sudah ada.',
-            'nama.required' => 'Tulis tahun ajarannya, contohnya 2026/2027.',
-        ], [
-            'nama' => 'tahun ajaran',
-            'semester' => 'semester',
-            'tanggal_rapor_tengah' => 'tanggal rapor tengah semester',
-            'tanggal_rapor_akhir' => 'tanggal rapor akhir semester',
-        ]);
     }
 }

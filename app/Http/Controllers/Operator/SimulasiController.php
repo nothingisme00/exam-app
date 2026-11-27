@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Operator;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Operator\BuatSimulasiRequest;
+use App\Http\Requests\Operator\UlangiSimulasiRequest;
 use App\Models\Kelas;
 use App\Models\Sekolah;
 use App\Support\HapusSekolah;
@@ -50,22 +52,10 @@ class SimulasiController extends Controller
     // Siswa disalin dari kelas asli yang dicentang operator, keputusan
     // pemilik produk 22 November 2026. Kelasnya hanya dari sekolah operator
     // sendiri di tahun ajaran aktif.
-    public function store(Request $request): RedirectResponse
+    public function store(BuatSimulasiRequest $request): RedirectResponse
     {
-        $induk = $this->induk($request);
-
-        if ($induk->latihan()->exists()) {
-            return back()->with('pesan', 'Simulasi sudah ada. Pakai Ulangi ujian untuk memulai lagi.');
-        }
-
-        $isian = $request->validate([
-            'kelas_ids' => ['required', 'array'],
-            'kelas_ids.*' => ['integer', 'distinct'],
-            ...$this->aturanUjian(),
-        ], [
-            ...$this->pesan(),
-            'kelas_ids.required' => 'Pilih paling sedikit satu kelas.',
-        ]);
+        $induk = $request->induk;
+        $isian = $request->validated();
 
         $kelas = $this->kelasAsli($induk)->whereKey($isian['kelas_ids'])->withCount('siswa')->get();
 
@@ -100,12 +90,11 @@ class SimulasiController extends Controller
         return back()->with('berhasil', 'Simulasi siap.');
     }
 
-    public function ulangi(Request $request): RedirectResponse
+    public function ulangi(UlangiSimulasiRequest $request): RedirectResponse
     {
-        $latihan = $this->latihan($request);
-        $isian = $request->validate($this->aturanUjian(), $this->pesan());
+        $isian = $request->validated();
 
-        SimulasiSekolah::ulangi($latihan, (int) $isian['durasi_menit'], Carbon::parse($isian['jadwal_mulai']));
+        SimulasiSekolah::ulangi($request->latihan, (int) $isian['durasi_menit'], Carbon::parse($isian['jadwal_mulai']));
 
         return back()->with('berhasil', 'Ujian latihan dimulai dari awal.');
     }
@@ -135,7 +124,7 @@ class SimulasiController extends Controller
         return KartuController::tampilkan($request, collect([$kelas]), $latihan);
     }
 
-    private function induk(Request $request): Sekolah
+    public static function induk(Request $request): Sekolah
     {
         $sekolah = $request->user()->sekolah;
 
@@ -149,26 +138,8 @@ class SimulasiController extends Controller
         return Kelas::where('sekolah_id', $induk->id)->whereRelation('tahunAjaran', 'aktif', true);
     }
 
-    private function latihan(Request $request): Sekolah
+    public static function latihan(Request $request): Sekolah
     {
-        return $this->induk($request)->latihan()->first() ?? abort(404);
-    }
-
-    private function aturanUjian(): array
-    {
-        return [
-            'durasi_menit' => ['required', 'integer', 'between:'.SimulasiSekolah::DURASI_PALING_SEDIKIT.','.SimulasiSekolah::DURASI_PALING_LAMA],
-            'jadwal_mulai' => ['required', 'date', 'after_or_equal:today'],
-        ];
-    }
-
-    private function pesan(): array
-    {
-        return [
-            'jadwal_mulai.after_or_equal' => 'Jam mulai paling cepat hari ini.',
-            'durasi_menit.required' => 'Tulis durasinya.',
-            'durasi_menit.integer' => 'Durasi '.SimulasiSekolah::DURASI_PALING_SEDIKIT.' sampai '.SimulasiSekolah::DURASI_PALING_LAMA.' menit.',
-            'durasi_menit.between' => 'Durasi '.SimulasiSekolah::DURASI_PALING_SEDIKIT.' sampai '.SimulasiSekolah::DURASI_PALING_LAMA.' menit.',
-        ];
+        return self::induk($request)->latihan()->first() ?? abort(404);
     }
 }

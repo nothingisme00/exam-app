@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Operator;
 
 use App\Enums\Peran;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Operator\PindahKelasRequest;
+use App\Http\Requests\Operator\SiswaRequest;
 use App\Models\Kelas;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
@@ -13,7 +15,6 @@ use App\Support\SasaranMapel;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -63,9 +64,9 @@ class SiswaController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(SiswaRequest $request): RedirectResponse
     {
-        $isian = $this->periksa($request);
+        $isian = $request->validated();
         $kelas = $this->kelas($request, $isian['kelas_id']);
 
         DB::transaction(function () use ($request, $isian, $kelas) {
@@ -90,11 +91,9 @@ class SiswaController extends Controller
         return back()->with('berhasil', "{$isian['nama']} sudah masuk daftar. Kata sandinya tercetak di kartu ujian.");
     }
 
-    public function update(Request $request, Pengguna $siswa): RedirectResponse
+    public function update(SiswaRequest $request, Pengguna $siswa): RedirectResponse
     {
-        $this->pastikanSiswa($request, $siswa);
-
-        $isian = $this->periksa($request, $siswa);
+        $isian = $request->validated();
         $kelas = $this->kelas($request, $isian['kelas_id']);
 
         DB::transaction(function () use ($isian, $kelas, $siswa) {
@@ -121,24 +120,10 @@ class SiswaController extends Controller
     // November 2026, misalnya memecah X FARMASI yang terlanjur satu kelas ke
     // X FARMASI A dan B. Aturannya sama dengan update: hanya kelas di tahun
     // ajaran yang sama yang diganti.
-    public function pindah(Request $request): RedirectResponse
+    public function pindah(PindahKelasRequest $request): RedirectResponse
     {
-        $tahun = TahunAjaran::aktif($request->user()->sekolah_id);
-        abort_if($tahun === null, 409, 'Belum ada tahun ajaran yang dipakai.');
-
-        $isian = $request->validate([
-            'kelas_id' => ['required', Rule::exists('kelas', 'id')->where('tahun_ajaran_id', $tahun->id)],
-            'siswa_id' => ['required', 'array', 'min:1', 'max:200'],
-            'siswa_id.*' => [
-                Rule::exists('pengguna', 'id')
-                    ->where('sekolah_id', $request->user()->sekolah_id)
-                    ->where('peran', Peran::Siswa->value),
-            ],
-        ], [
-            'kelas_id.required' => 'Pilih kelas tujuannya.',
-            'kelas_id.exists' => 'Kelas itu bukan kelas tahun ajaran ini.',
-            'siswa_id.required' => 'Centang dulu siswa yang mau dipindah.',
-        ], ['kelas_id' => 'kelas', 'siswa_id' => 'siswa', 'siswa_id.*' => 'siswa']);
+        $tahun = $request->tahun;
+        $isian = $request->validated();
 
         $kelas = Kelas::findOrFail($isian['kelas_id']);
 
@@ -198,35 +183,6 @@ class SiswaController extends Controller
             ->all();
     }
 
-    private function periksa(Request $request, ?Pengguna $kecuali = null): array
-    {
-        return $request->validate([
-            'nama' => ['required', 'string', 'max:150'],
-            'nomor_induk' => [
-                'required', 'string', 'max:50',
-                Rule::unique('pengguna', 'nomor_induk')
-                    ->where('sekolah_id', $request->user()->sekolah_id)
-                    ->ignore($kecuali),
-            ],
-            'kelas_id' => ['required', 'integer'],
-            'nomor_absen' => ['nullable', 'integer', 'between:1,99'],
-            // Jurusan bebas ditulis, karena jurusan baru lahir dari siswanya.
-            // Kosong berarti ikut jurusan kelas.
-            'jurusan' => ['nullable', 'string', 'max:50'],
-            'agama' => ['nullable', 'string', Rule::in(SasaranMapel::AGAMA)],
-        ], [
-            'nomor_induk.unique' => 'NISN itu sudah terpakai. Periksa lagi, mungkin siswanya sudah pernah dimasukkan.',
-            'nomor_induk.required' => 'Tulis NISN siswa.',
-            'nama.required' => 'Tulis nama lengkap siswa.',
-            'kelas_id.required' => 'Pilih kelasnya.',
-        ], [
-            'nama' => 'nama',
-            'nomor_induk' => 'NISN',
-            'kelas_id' => 'kelas',
-            'nomor_absen' => 'nomor absen',
-        ]);
-    }
-
     private function kelas(Request $request, int $kelasId): Kelas
     {
         $kelas = Kelas::findOrFail($kelasId);
@@ -236,9 +192,9 @@ class SiswaController extends Controller
         return $kelas;
     }
 
-    private function pastikanSiswa(Request $request, Pengguna $siswa): void
+    public static function pastikanSiswa(Request $request, Pengguna $siswa): void
     {
-        $this->pastikanMilikSekolah($request, $siswa);
+        self::pastikanMilikSekolah($request, $siswa);
 
         abort_unless($siswa->peran === Peran::Siswa, 404);
     }

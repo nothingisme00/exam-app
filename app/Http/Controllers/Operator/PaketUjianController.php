@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Operator;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Operator\AturanPaketRequest;
+use App\Http\Requests\Operator\KembalikanPaketRequest;
 use App\Models\PaketUjian;
 use App\Models\Soal;
 use App\Models\TahunAjaran;
@@ -17,7 +19,6 @@ use App\Support\SetoranSoal;
 use App\Support\UrutanSoal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -53,15 +54,9 @@ class PaketUjianController extends Controller
     // Paket dibuat guru sejak 3 Oktober 2026. Operator mengatur durasi dan
     // jumlah soalnya di sini, kapan saja selama belum dikunci, termasuk
     // sebelum guru mengajukannya.
-    public function update(Request $request, PaketUjian $paket): RedirectResponse
+    public function update(AturanPaketRequest $request, PaketUjian $paket): RedirectResponse
     {
-        $this->pastikanBoleh($request, $paket);
-
-        if (! in_array($paket->status, ['draf', 'diajukan'], true)) {
-            return back()->with('pesan', 'Paket yang sudah dikunci tidak bisa diubah aturannya.');
-        }
-
-        $paket->update($request->validate($this->aturan($request), $this->pesanAturan()));
+        $paket->update($request->validated());
 
         return back()->with('berhasil', 'Tersimpan.');
     }
@@ -195,21 +190,9 @@ class PaketUjianController extends Controller
 
     // Dikembalikan ke guru untuk diperbaiki. Paket yang sudah dipakai peserta
     // tidak boleh kembali dibuka, berapapun alasannya.
-    public function kembalikan(Request $request, PaketUjian $paket): RedirectResponse
+    public function kembalikan(KembalikanPaketRequest $request, PaketUjian $paket): RedirectResponse
     {
-        $this->pastikanBoleh($request, $paket);
-
-        if (! in_array($paket->status, ['diajukan', 'terkunci'], true)) {
-            return back()->with('pesan', 'Paket ini memang masih bisa diubah gurunya.');
-        }
-
-        if ($paket->peserta()->exists()) {
-            return back()->with('pesan', 'Paket ini sudah dipakai peserta ujian, jadi tidak bisa dibuka lagi.');
-        }
-
-        $isian = $request->validate([
-            'catatan_panitia' => ['nullable', 'string', 'max:2000'],
-        ], [], ['catatan_panitia' => 'catatan']);
+        $isian = $request->validated();
 
         $paket->update([
             'status' => 'draf',
@@ -223,10 +206,10 @@ class PaketUjianController extends Controller
     }
 
     // Ulangan harian dipegang gurunya dari awal sampai akhir, jadi tidak ada
-    // pintu operator ke paketnya.
-    private function pastikanBoleh(Request $request, PaketUjian $paket): void
+    // pintu operator ke paketnya. Dipakai juga authorize() Form Request paket.
+    public static function pastikanBoleh(Request $request, PaketUjian $paket): void
     {
-        $this->pastikanMilikSekolah($request, $paket);
+        self::pastikanMilikSekolah($request, $paket);
 
         abort_if($paket->adalahUlangan(), 404);
     }
@@ -241,38 +224,6 @@ class PaketUjianController extends Controller
         }
 
         return KunciPaket::alasanIsi($paket);
-    }
-
-    // Target soal ditulis boleh kosong. Kalau diisi, jumlah dikerjakan tidak
-    // boleh melebihinya.
-    private function aturan(Request $request): array
-    {
-        $dikerjakan = ['required', 'integer', 'min:1', 'max:300'];
-
-        if (filled($request->input('jumlah_soal_ditulis'))) {
-            $dikerjakan[] = 'lte:jumlah_soal_ditulis';
-        }
-
-        return [
-            'nama' => ['required', 'string', 'max:150'],
-            'jenis_ujian' => ['required', Rule::in(PaketUjian::JENIS_UJIAN)],
-            'durasi_menit' => ['required', 'integer', 'between:5,480'],
-            'jumlah_soal_ditulis' => ['nullable', 'integer', 'between:1,300'],
-            'jumlah_soal_dikerjakan' => $dikerjakan,
-            'acak_soal' => ['required', 'boolean'],
-            'tampilkan_nilai' => ['required', 'boolean'],
-        ];
-    }
-
-    private function pesanAturan(): array
-    {
-        return [
-            'nama.required' => 'Beri nama paketnya.',
-            'durasi_menit.required' => 'Isi durasi ujiannya.',
-            'durasi_menit.between' => 'Durasi antara 5 sampai 480 menit.',
-            'jumlah_soal_dikerjakan.required' => 'Isi berapa soal yang dikerjakan tiap siswa.',
-            'jumlah_soal_dikerjakan.lte' => 'Tidak boleh lebih dari target soal ditulis guru.',
-        ];
     }
 
     private function ringkas(PaketUjian $paket, array $tenggat): array
