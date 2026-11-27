@@ -43,9 +43,11 @@ class DaftarHadirTest extends TestCase
     // Nama, Kelas, Tanda tangan, Keterangan. Mapel dan sesi ditulis sekali di
     // atas tabel sejak 9 Oktober 2026, bukan kolom. Ruang di baris sendiri dan
     // jam bergaris sejak 27 November 2026, supaya nama ruang gabungan tidak
-    // terlipat.
+    // terlipat. Di hari yang sama Username diganti NISN, karena username
+    // separuh kunci masuk siswa dan kertas ini beredar di ruang.
     public function test_daftar_hadir_memuat_siswa_ruang_itu(): void
     {
+        $this->siswa->forceFill(['nomor_induk' => '0099887766'])->save();
         $jam = $this->sesi->jadwal_mulai->format('H:i').' - '.$this->sesi->jadwal_selesai->format('H:i');
 
         $this->actingAs($this->operator)->get($this->alamat())
@@ -53,8 +55,10 @@ class DaftarHadirTest extends TestCase
             ->assertSee('DAFTAR HADIR PESERTA UJIAN')
             ->assertSeeInOrder(['Mata pelajaran', 'Matematika', 'Sesi', 'Pukul', $jam, 'Ruang', 'Ruang 3'])
             ->assertDontSee(' sampai ')
-            ->assertSeeInOrder(['Nomor', 'Username', 'Nama', 'Kelas', 'Tanda tangan', 'Keterangan'])
-            ->assertSeeInOrder(['0051234567', 'Siti Rahma', 'XII DKV 1']);
+            ->assertSeeInOrder(['Nomor', 'NISN', 'Nama', 'Kelas', 'Tanda tangan', 'Keterangan'])
+            ->assertSeeInOrder(['0099887766', 'Siti Rahma', 'XII DKV 1'])
+            ->assertDontSee('Username')
+            ->assertDontSee($this->siswa->identitas);
     }
 
     // Sesi 1 untuk semua ruang yang mulai pukul 07:30, Sesi 2 untuk yang

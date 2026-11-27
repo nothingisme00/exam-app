@@ -421,7 +421,7 @@ class SesiController extends Controller
 
         $peserta = PesertaUjian::whereIn('sesi_id', $sesi->pluck('id'))
             ->with([
-                'siswa:id,nama,identitas',
+                'siswa:id,nama,nomor_induk',
                 'siswa.kelas' => fn ($kelas) => $kelas->whereIn('tahun_ajaran_id', $sesi->pluck('tahun_ajaran_id')->unique()),
                 'paket:id,mapel_id',
                 'paket.mapel:id,nama',
@@ -461,7 +461,7 @@ class SesiController extends Controller
 
         return $peserta
             ->map(fn (PesertaUjian $satu) => [
-                'identitas' => $satu->siswa->identitas,
+                'nisn' => $satu->siswa->nomor_induk,
                 'nama' => $satu->siswa->nama,
                 'kelas' => $satu->siswa->kelas->firstWhere('tahun_ajaran_id', $sesi->tahun_ajaran_id)?->nama ?? '',
                 'mapel' => $satu->paket->mapel->nama,

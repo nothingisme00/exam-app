@@ -29,9 +29,17 @@ return [
                 'ikon' => 'cetak',
                 'judul' => 'Daftar hadir lebih rapi',
                 'isi' => [
-                    'Nama kelas tercetak satu baris',
-                    'Ruang gabungan bernama X FARMASI A + X FARMASI B',
+                    'Kolom Username diganti NISN',
+                    'Nama kelas dan nama siswa tercetak satu baris',
                     'Jam ujian ditulis 10:15 - 11:00',
+                ],
+            ],
+            [
+                'ikon' => 'sesi',
+                'judul' => 'Nama ruang gabungan',
+                'isi' => [
+                    'Ruang gabungan bernama X FARMASI A + X FARMASI B',
+                    'Nama yang diganti lewat Ganti nama ruang tetap dipakai',
                 ],
             ],
         ],

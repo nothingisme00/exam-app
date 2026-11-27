@@ -1450,12 +1450,13 @@ link hanya bisa mencetak di jam tugasnya. Alamatnya sengaja di kelompok
 dibuka kolom kehadiran kosong untuk diisi tangan, sesudahnya yang tidak
 dicentang tertulis Tidak hadir.
 
-Kolomnya Nomor, Username, Nama, Kelas, Tanda tangan, Keterangan. Mapel dan
+Kolomnya Nomor, NISN, Nama, Kelas, Tanda tangan, Keterangan. Mapel dan
 nomor sesi ditulis sekali di atas tabel sejak 9 Oktober 2026, bukan kolom,
 lihat bagian 9 Oktober di bawah.
-Judul **Username** sengaja dipertahankan atas permintaan pemilik produk,
-walaupun menyimpang dari aturan bahasa PRD 11.1. Jangan diganti jadi "Nama
-pengguna" tanpa bertanya.
+Kolom kedua dulu **Username** atas permintaan pemilik produk, dan sejak 27
+November 2026 diganti **NISN** atas permintaan pemilik produk sendiri, lihat
+bagian daftar hadir lebih rapi di akhir berkas. Jangan dikembalikan ke username
+tanpa bertanya.
 
 ## Perubahan 29 September 2026: link pengawas per ruang
 
@@ -8731,7 +8732,7 @@ tanda tangan berbagi rata sekitar 35 mm, nama sering terlipat, dan dengan kelas
 XII FARMASI A yang ikut terlipat ruang 30 siswa sudah tumpah ke lembar kedua.
 Hal yang gampang rusak di `daftar-hadir.blade.php`:
 
-1. **Lebar kolom lewat `<colgroup>`.** Nomor 14, Username 22, Kelas 28,
+1. **Lebar kolom lewat `<colgroup>`.** Nomor 14, NISN 22, Kelas 28,
    tanda tangan 24 per kotak, Keterangan 22, Nama sisanya sekitar 56 mm.
    Jangan memasang lebar di `td` saja, karena tidak dibaca.
 2. **Kelas sengaja tanpa `nowrap`.** Nama kelas yang lebih panjang dari
@@ -8744,6 +8745,15 @@ Hal yang gampang rusak di `daftar-hadir.blade.php`:
    selembar beserta tanda tangan pengawas, 41 siswa dua lembar. Dulu 30 siswa
    dengan kelas XII FARMASI A sudah dua lembar. Nama yang hampir semuanya lebih
    dari 35 huruf tetap dua lembar.
+
+**Kolom Username diganti NISN** di hari yang sama atas permintaan pemilik
+produk, membatalkan pilihannya 30 September 2026. Username separuh kunci masuk
+siswa, sedangkan kertas ini beredar di ruang untuk ditandatangani. Dibaca dari
+`nomor_induk` lewat kunci `nisn` di `SesiController::lembarRuang`. Siswa tanpa
+NISN selnya kosong. Papan pantau tetap tidak mengirim NISN, aturan audit 9
+Oktober 2026, jadi pengawas mencocokkan kertas dan HP lewat nomor urut, bukan
+NISN. Pengawas dari link tetap bisa mencetak ruangnya sendiri, jadi NISN siswa
+ruang itu sampai ke HP-nya lewat kertas ini, dan itu diterima dengan sadar.
 
 **Nama ruang gabungan disusun `susunRuang` di `resources/js/jadwal.js`.** Ruang
 satu kelas bernama kelas pemiliknya seperti dulu. Ruang berisi lebih dari satu

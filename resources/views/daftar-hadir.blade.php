@@ -95,7 +95,7 @@
         tr { break-inside: avoid; }
 
         .no { width: 14mm; text-align: center; }
-        .identitas { width: 22mm; }
+        .nisn { width: 22mm; }
         /* XII FARMASI A muat sebaris, permintaan pemilik produk 27 November
            2026. Dulu 22 mm dan X FARMASI A terlipat dua baris. Sengaja tanpa
            nowrap, supaya nama kelas yang lebih panjang lagi terlipat di selnya
@@ -184,7 +184,7 @@
         <table class="daftar" style="--tinggi-baris: {{ $satuLembar['tinggiBaris'] }}mm">
             <colgroup>
                 <col class="no">
-                <col class="identitas">
+                <col class="nisn">
                 <col>
                 <col class="kelas">
                 <col class="ttd">
@@ -194,7 +194,10 @@
             <thead>
                 <tr>
                     <th class="no">Nomor</th>
-                    <th class="identitas">Username</th>
+                    {{-- NISN, bukan username, keputusan pemilik produk 27 November
+                         2026. Username separuh kunci masuk siswa, dan kertas
+                         ini beredar di ruang untuk ditandatangani. --}}
+                    <th class="nisn">NISN</th>
                     <th>Nama</th>
                     <th class="kelas">Kelas</th>
                     <th colspan="2">Tanda tangan</th>
@@ -205,7 +208,7 @@
                 @foreach ($satuLembar['peserta'] as $satu)
                     <tr>
                         <td class="no">{{ $loop->iteration }}</td>
-                        <td class="identitas">{{ $satu['identitas'] }}</td>
+                        <td class="nisn">{{ $satu['nisn'] }}</td>
                         <td>{{ $satu['nama'] }}</td>
                         <td class="kelas">{{ $satu['kelas'] }}</td>
                         <td class="ttd ttd-kiri">{{ $loop->odd ? $loop->iteration.'.' : '' }}</td>
