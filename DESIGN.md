@@ -62,7 +62,7 @@ SISTEM DESAIN (pakai persis ini di semua layar)
 Layar staf menu putih sejak 27 November 2026, pilihan pemilik produk. Untuk
 operator, guru, dan superadmin aturan di bawah ditimpa begini: bilah samping
 putih dengan butir aktif merek-700 di atas pil merek-50, bilah atas tembus
-pandang tanpa garis dengan judul text-2xl rata kiri, isi rata kiri, kartu
+pandang tanpa garis dengan judul text-2xl sejajar tepi kiri isi yang di tengah, kartu
 daftar dan tabel bergaris 1 piksel bersudut 16 piksel dengan bayangan halus,
 tombol dan isian 10 piksel, lencana bulat penuh, latar #F6F7FB. Layar siswa,
 pengawas dari link, dan layar masuk tetap memakai aturan di bawah.

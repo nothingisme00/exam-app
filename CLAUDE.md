@@ -8934,8 +8934,8 @@ dipilih. DESIGN.md bagian 2 sudah diselaraskan. Tidak ada migrasi.
 
 Membatalkan untuk layar staf: bilah merek-800 (30 September), judul rata kanan
 (1 Oktober), kartu tanpa bayangan (3 Oktober), bingkai kartu 2 piksel (5
-Oktober), tombol 8 piksel (9 Oktober), garis pemisah di butir menu, lencana 6
-piksel, dan isi halaman di tengah. Layar siswa, pengawas dari link, layar
+Oktober), tombol 8 piksel (9 Oktober), garis pemisah di butir menu, dan lencana 6
+piksel. Isi halaman tetap di tengah. Layar siswa, pengawas dari link, layar
 masuk, dan halaman cetak tidak berubah.
 
 Isinya:
@@ -8946,7 +8946,11 @@ Isinya:
 2. Bilah atas staf tembus pandang tanpa garis lewat `kepala-staf`, judul
    `text-2xl` rata kiri sejajar dengan isi. Tetap menempel dan tetap 80
    piksel. Guru di HP tetap bergaris warna sekolah dengan bulatan huruf awal.
-3. Isi halaman dan isi celah `kaki` rata kiri (`mr-auto`), bukan di tengah.
+3. Isi halaman dan isi celah `kaki` tetap di tengah (`mx-auto`), dan baris
+   judul staf ikut selebar `lebarIsi()` lalu di tengah, supaya judul segaris
+   dengan tepi kiri isi. Sempat rata kiri mengikuti pratinjau, lalu
+   dikembalikan di hari yang sama atas permintaan pemilik produk karena layar
+   1920 menyisakan separuh kanan kosong. Jangan kembali rata kiri.
 4. Kartu, daftar, dan tabel bergaris 1 piksel `slate-200`, bersudut 16
    piksel, dan berbayangan halus. Tombol dan kotak isian 10 piksel, dialog 16.
    Lencana bulat penuh. Latar halaman `#f6f7fb`.

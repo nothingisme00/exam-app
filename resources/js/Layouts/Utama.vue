@@ -563,13 +563,17 @@ function tekanUrungkan() {
                      ditambah garis bawah 1 piksel. Jarak antar isi dirapatkan
                      di HP supaya tombol tiga garis, judul, dan satu tombol muat
                      dalam satu baris. Guru di HP cukup 64 piksel, karena tidak
-                     ada kepala bilah yang perlu disejajarkan. Jarak kiri staf
-                     sama dengan main, supaya judul segaris dengan isi. -->
+                     ada kepala bilah yang perlu disejajarkan. Baris judul staf
+                     selebar dan sejajar dengan main, supaya judul segaris dengan isi
+                     yang di tengah. -->
                 <div
                     class="flex flex-wrap items-center gap-y-2 py-2"
-                    :class="navBawah
-                        ? 'min-h-16 gap-x-3 px-4 sm:px-6'
-                        : ['gap-x-2 sm:gap-x-4', adaMenu ? 'min-h-20 pr-4 pl-2 sm:px-6 xl:px-10' : 'min-h-[79px] px-4 sm:px-6']"
+                    :class="[
+                        navBawah
+                            ? 'min-h-16 gap-x-3 px-4 sm:px-6'
+                            : ['gap-x-2 sm:gap-x-4', adaMenu ? 'min-h-20 pr-4 pl-2 sm:px-6 xl:px-10' : 'min-h-[79px] px-4 sm:px-6'],
+                        adaMenu ? ['mx-auto w-full', lebarIsi()] : '',
+                    ]"
                 >
                     <div v-if="! pakaiBilah || bilahTertutup" class="flex shrink-0 items-center gap-3" :class="{ 'lg:hidden': pakaiBilah }">
                         <!-- Tempat tombol tiga garis yang melayang di atasnya,
@@ -661,11 +665,12 @@ function tekanUrungkan() {
                 </div>
             </div>
 
-            <!-- Isi staf rata kiri sejak 27 November 2026, supaya segaris
-                 dengan judul. Siswa tetap di tengah. -->
+            <!-- Isi di tengah. Sempat rata kiri mengikuti pratinjau menu putih,
+                 lalu dikembalikan ke tengah di hari yang sama 27 November 2026
+                 karena layar 1920 menyisakan separuh kanan kosong. -->
             <main
-                class="w-full grow px-4 py-6 sm:px-6 lg:py-8 xl:px-10"
-                :class="[lebarIsi(), adaMenu ? 'mr-auto' : 'mx-auto', { 'relative -mt-20 lg:-mt-22': $slots.pita }]"
+                class="mx-auto w-full grow px-4 py-6 sm:px-6 lg:py-8 xl:px-10"
+                :class="[lebarIsi(), { 'relative -mt-20 lg:-mt-22': $slots.pita }]"
             >
                 <p
                     v-if="halaman.props.pengumuman"
@@ -705,7 +710,7 @@ function tekanUrungkan() {
                 class="sticky z-20 border-t border-slate-200 bg-white shadow-[0_-8px_24px_-16px_rgb(15_23_42/0.3)]"
                 :class="navTampil ? 'bottom-16' : 'bottom-0'"
             >
-                <div class="w-full px-4 py-3 sm:px-6 xl:px-10" :class="[lebarIsi(), adaMenu ? 'mr-auto' : 'mx-auto']">
+                <div class="mx-auto w-full px-4 py-3 sm:px-6 xl:px-10" :class="lebarIsi()">
                     <slot name="kaki" />
                 </div>
             </div>
