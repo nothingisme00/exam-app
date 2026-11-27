@@ -118,7 +118,7 @@ async function hapusTandaTangan() {
                     <p v-if="butir.keterangan" class="text-sm text-slate-600">{{ butir.keterangan }}</p>
 
                     <div class="mt-2 flex items-center gap-4">
-                        <div class="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-2">
+                        <div class="tiruan flex h-20 w-20 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-2">
                             <img v-if="butir.gambar" :src="butir.gambar" :alt="butir.judul" class="max-h-full max-w-full object-contain">
                             <span v-else class="text-sm text-slate-500">Belum ada</span>
                         </div>
@@ -212,7 +212,7 @@ async function hapusTandaTangan() {
 
                     <div class="mt-2 flex flex-wrap items-center gap-4">
                         <div
-                            class="w-56 shrink-0 rounded-xl border border-slate-200 px-3 py-2 text-center text-xs text-slate-900"
+                            class="tiruan w-56 shrink-0 rounded-xl border border-slate-200 px-3 py-2 text-center text-xs text-slate-900"
                             style="background: repeating-conic-gradient(#e2e8f0 0 25%, #fff 0 50%) 0 0 / 12px 12px"
                             aria-hidden="true"
                         >

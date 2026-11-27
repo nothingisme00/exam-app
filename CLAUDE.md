@@ -9078,6 +9078,17 @@ Hal yang gampang rusak:
 6. **Palet sekolah gelap ditulis hex per warna,** bukan `color-mix`, karena
    Chrome lama di HP guru. `WarnaSekolahTest` menjaga kontras kelima palet di
    tema gelap.
+7. **Warna di `app.css` wajib lewat variabel, bukan ditulis langsung.** Isi
+   dropdown sempat tetap putih karena `::picker(select)` berlatar `#fff`,
+   dilaporkan pemilik produk di hari yang sama. Penyisiran berikutnya
+   menemukan tiga lagi:
+   - `hover:bg-merek-800` tombol utama, sekarang `merek-600` di tema gelap
+   - panah dropdown `--panah-pilihan`, ditulis ulang lebih terang
+   - lapisan Mohon tunggu, sekarang `bg-black/15`
+
+   Pratinjau tanda tangan kepala sekolah dan ubin logo memakai `.tiruan`,
+   karena meniru kertas cetak yang selalu putih. Yang sengaja tetap `#fff`
+   hanya bulatan sakelar.
 
 Diperiksa lewat browse di porta 8020: operator di 1366 (Beranda, Paket ujian,
 formulir kelas), guru di 1366 dengan pratinjau HP siswa yang tetap terang, dan
