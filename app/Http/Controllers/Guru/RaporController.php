@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Guru;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Guru\KembalikanBukuRequest;
+use App\Http\Requests\Guru\RaporSiswaRequest;
 use App\Models\BukuNilai;
 use App\Models\EkskulSiswa;
 use App\Models\Kelas;
@@ -17,7 +19,6 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -27,7 +28,7 @@ use Inertia\Response;
 // catatan, ekskul, dan kenaikan tiap siswa, lalu mencetak rapor.
 class RaporController extends Controller
 {
-    private const KENAIKAN = ['naik', 'tidak_naik', 'lulus', 'tidak_lulus'];
+    public const KENAIKAN = ['naik', 'tidak_naik', 'lulus', 'tidak_lulus'];
 
     public function lihat(Request $request, Kelas $kelas): Response
     {
@@ -70,13 +71,9 @@ class RaporController extends Controller
         ]);
     }
 
-    public function kembalikan(Request $request, Kelas $kelas, BukuNilai $buku): RedirectResponse
+    public function kembalikan(KembalikanBukuRequest $request, Kelas $kelas, BukuNilai $buku): RedirectResponse
     {
-        $this->pastikanWali($request, $kelas);
-
-        abort_unless($buku->kelas_id === $kelas->id, 404);
-
-        $jenis = $request->validate(['jenis' => ['required', Rule::in(NilaiRapor::JENIS)]])['jenis'];
+        $jenis = $request->validated()['jenis'];
 
         if ($buku->dikirimPada($jenis) === null) {
             return back()->with('pesan', 'Buku nilai ini belum dikirim.');
@@ -87,27 +84,9 @@ class RaporController extends Controller
         return back()->with('berhasil', 'Buku nilai '.$buku->mapel->nama.' sudah dikembalikan ke '.($buku->guru?->nama ?? 'guru').'.');
     }
 
-    public function simpanSiswa(Request $request, Kelas $kelas, Pengguna $siswa): RedirectResponse
+    public function simpanSiswa(RaporSiswaRequest $request, Kelas $kelas, Pengguna $siswa): RedirectResponse
     {
-        $this->pastikanWali($request, $kelas);
-
-        abort_unless($kelas->siswa()->whereKey($siswa->id)->exists(), 404);
-
-        $isian = $request->validate([
-            'jenis' => ['required', Rule::in(NilaiRapor::JENIS)],
-            'sakit' => ['required', 'integer', 'between:0,200'],
-            'izin' => ['required', 'integer', 'between:0,200'],
-            'alpa' => ['required', 'integer', 'between:0,200'],
-            'catatan' => ['nullable', 'string', 'max:1000'],
-            'kenaikan' => ['nullable', Rule::in(self::KENAIKAN)],
-            'ekskul' => ['present', 'array', 'max:10'],
-            'ekskul.*.nama' => ['required', 'string', 'max:50'],
-            'ekskul.*.predikat' => ['required', Rule::in(EkskulSiswa::PREDIKAT)],
-        ], [], [
-            'alpa' => 'tanpa keterangan',
-            'ekskul.*.nama' => 'nama ekskul',
-            'ekskul.*.predikat' => 'predikat',
-        ]);
+        $isian = $request->validated();
 
         // Kenaikan hanya di rapor akhir semester genap, dan pilihannya
         // mengikuti jenjang: kelas terakhir Lulus, kelas lain Naik.
@@ -211,9 +190,10 @@ class RaporController extends Controller
         ]);
     }
 
-    private function pastikanWali(Request $request, Kelas $kelas): void
+    // Dipakai juga authorize() Form Request rapor.
+    public static function pastikanWali(Request $request, Kelas $kelas): void
     {
-        $this->pastikanMilikSekolah($request, $kelas);
+        self::pastikanMilikSekolah($request, $kelas);
 
         abort_unless($kelas->wali_kelas_id === $request->user()->id, 404);
     }

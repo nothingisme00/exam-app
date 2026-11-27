@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Guru;
 
 use App\Http\Controllers\Controller;
-use App\Support\BatasAkun;
+use App\Http\Requests\GantiKataSandiRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -28,18 +28,8 @@ class AkunController extends Controller
         ]);
     }
 
-    public function kataSandi(Request $request): RedirectResponse
+    public function kataSandi(GantiKataSandiRequest $request): RedirectResponse
     {
-        $request->validate([
-            'kata_sandi_lama' => ['required', 'current_password'],
-            'kata_sandi' => ['required', ...BatasAkun::kataSandi()],
-        ], [
-            'kata_sandi_lama.required' => 'Tulis kata sandi yang sekarang dipakai.',
-            'kata_sandi_lama.current_password' => 'Kata sandi lamanya belum cocok.',
-            'kata_sandi.required' => 'Tulis kata sandi baru.',
-            ...BatasAkun::pesan(null, 'kata_sandi'),
-        ]);
-
         $request->user()->update([
             'kata_sandi' => $request->input('kata_sandi'),
             'kata_sandi_kartu' => null,

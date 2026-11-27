@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Guru;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Guru\PerbaikiKunciRequest;
+use App\Http\Requests\Guru\SkorEsaiRequest;
 use App\Models\Jawaban;
 use App\Models\PaketUjian;
 use App\Models\PesertaUjian;
@@ -256,29 +258,9 @@ class HasilController extends Controller
         ]);
     }
 
-    public function simpanSkor(Request $request, PaketUjian $paket, Soal $soal): RedirectResponse
+    public function simpanSkor(SkorEsaiRequest $request, PaketUjian $paket, Soal $soal): RedirectResponse
     {
-        $this->pastikanBolehAtasPaket($request, $paket);
-        abort_unless($soal->jenis === 'esai', 404);
-
-        if ($tolak = $this->tolakKalauTersegel($request, $paket)) {
-            return $tolak;
-        }
-
-        // Penjaga terakhir untuk layar koreksi dan lembar jawaban sekaligus.
-        if ($alasan = KoreksiEsai::alasanBelumBisa($paket)) {
-            return back()->with('pesan', $alasan);
-        }
-
-        $bobot = $paket->soal()->whereKey($soal->id)->firstOrFail()->pivot->bobot;
-
-        $isian = $request->validate([
-            'jawaban_id' => ['required', 'integer'],
-            'skor' => ['required', 'numeric', 'min:0', 'max:'.$bobot],
-        ], [
-            'skor.max' => 'Skor paling tinggi '.$bobot.' untuk soal ini.',
-            'skor.min' => 'Skor tidak boleh kurang dari nol.',
-        ], ['skor' => 'skor']);
+        $isian = $request->validated();
 
         $jawaban = Jawaban::where('soal_id', $soal->id)
             ->whereIn('peserta_id', $paket->peserta()->select('id'))
@@ -378,34 +360,9 @@ class HasilController extends Controller
     // Kunci yang salah ketik ditemukan lewat daya beda negatif. Memperbaikinya
     // berarti menghitung ulang nilai seluruh peserta sekaligus, dan itu
     // dicatat permanen di jejak audit.
-    public function perbaikiKunci(Request $request, PaketUjian $paket): RedirectResponse
+    public function perbaikiKunci(PerbaikiKunciRequest $request, PaketUjian $paket): RedirectResponse
     {
-        $this->pastikanBolehAtasPaket($request, $paket);
-
-        // Draf diubah lewat layar paket. Diajukan sedang diperiksa operator,
-        // dan kunci yang diganti di sana ikut terkunci tanpa pernah dia lihat.
-        if (! in_array($paket->status, ['terkunci', 'selesai'], true)) {
-            return back()->with('pesan', 'Kunci hanya bisa diperbaiki di sini sesudah paket dikunci operator.');
-        }
-
-        if ($tolak = $this->tolakKalauTersegel($request, $paket)) {
-            return $tolak;
-        }
-
-        // Menghitung ulang sesudah jawaban dibuang membaca jawaban kosong dan
-        // menghapus nilai semua siswa. Layar menyembunyikan tombolnya, ini
-        // penjaga untuk kiriman langsung. Audit 12 Oktober 2026.
-        if ($paket->jawaban_dibuang_pada !== null) {
-            return back()->with('pesan', 'Jawaban ujian ini sudah dibuang, jadi kuncinya tidak bisa diperbaiki lagi.');
-        }
-
-        $isian = $request->validate([
-            'soal_id' => ['required', 'integer'],
-            'pilihan_id' => ['required', 'array', 'min:1'],
-            'pilihan_id.*' => ['integer'],
-        ], [
-            'pilihan_id.required' => 'Tandai dulu mana jawaban yang benar.',
-        ]);
+        $isian = $request->validated();
 
         $soal = $paket->soal()->whereKey($isian['soal_id'])->firstOrFail();
 
@@ -544,7 +501,8 @@ class HasilController extends Controller
     // ikut disegel sampai ujiannya mulai, sama dengan layar paket. Dulu segel
     // tembus lewat sini tanpa tercatat, audit 9 Oktober 2026. Percobaannya
     // dicatat seperti di layar paket.
-    private function tolakKalauTersegel(Request $request, PaketUjian $paket): ?RedirectResponse
+    // Dipakai juga authorize() Form Request skor esai dan perbaiki kunci.
+    public static function tolakKalauTersegel(Request $request, PaketUjian $paket): ?RedirectResponse
     {
         if (! SegelPaket::tersegel($paket)) {
             return null;

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Guru;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Guru\AmbilBankRequest;
 use App\Models\PaketUjian;
 use App\Models\Soal;
 use App\Support\BankSoal;
@@ -98,16 +99,9 @@ class BankSoalController extends Controller
         ];
     }
 
-    public function salin(Request $request, PaketUjian $paket): RedirectResponse
+    public function salin(AmbilBankRequest $request, PaketUjian $paket): RedirectResponse
     {
-        if ($tolak = $this->tolakKalauBukanDraf($request, $paket)) {
-            return $tolak;
-        }
-
-        $isian = $request->validate([
-            'soal' => ['required', 'array', 'min:1'],
-            'soal.*' => ['integer'],
-        ], ['soal.required' => 'Pilih dulu soal yang mau diambil.']);
+        $isian = $request->validated();
 
         $jumlah = SoalDalamPaket::salin($paket, $request->user(), $isian['soal']);
         $dilewati = count(array_unique($isian['soal'])) - $jumlah;

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Guru;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Guru\SimpanImporSoalRequest;
+use App\Http\Requests\Guru\UnggahSoalRequest;
 use App\Models\PaketUjian;
 use App\Support\BacaTemplateSoal;
 use App\Support\EksporSoal;
@@ -16,7 +18,6 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -77,27 +78,8 @@ class ImporSoalController extends Controller
     // Sampai tiga berkas sekaligus sejak 12 Oktober 2026, karena templatenya
     // tiga: PG, PG kompleks, dan esai. Soalnya jadi satu daftar periksa, dan
     // tiap soal membawa jenisnya sendiri.
-    public function baca(Request $request, PaketUjian $paket): Response|RedirectResponse
+    public function baca(UnggahSoalRequest $request, PaketUjian $paket): Response|RedirectResponse
     {
-        if ($tolak = $this->tolakKalauBukanDraf($request, $paket)) {
-            return $tolak;
-        }
-
-        // 10 MB per berkas sejak 12 Oktober 2026, karena gambar boleh ditempel
-        // langsung di Excel. Dulu 2 MB, waktu gambar selalu diunggah terpisah.
-        $request->validate([
-            'berkas' => ['required', 'array', 'max:3'],
-            'berkas.*' => ['file', 'mimes:xlsx', 'max:10240'],
-        ], [
-            'berkas.required' => 'Pilih dulu berkas templatenya.',
-            'berkas.max' => 'Paling banyak 3 berkas sekali unggah.',
-            'berkas.*.file' => 'Pilih dulu berkas templatenya.',
-            'berkas.*.mimes' => 'Ada berkas yang bukan Excel. Pakai berkas berakhiran xlsx.',
-            'berkas.*.max' => 'Ada berkas yang lebih dari 10 MB. Kecilkan gambar di dalamnya atau bagi soalnya ke dua berkas.',
-            'berkas.*.uploaded' => 'Ada berkas yang terlalu besar untuk dikirim. Kecilkan gambar di dalamnya atau bagi soalnya ke dua berkas.',
-        ], [
-            'berkas' => 'berkas template',
-        ]);
 
         $berkas = $request->file('berkas');
         $soal = [];
@@ -146,17 +128,9 @@ class ImporSoalController extends Controller
 
     // Langkah ketiga. Yang dikirim balik adalah hasil suntingan guru di layar
     // pratinjau, jadi seluruhnya diperiksa ulang di sini.
-    public function simpan(Request $request, PaketUjian $paket): RedirectResponse
+    public function simpan(SimpanImporSoalRequest $request, PaketUjian $paket): RedirectResponse
     {
-        if ($tolak = $this->tolakKalauBukanDraf($request, $paket)) {
-            return $tolak;
-        }
-
-        $isian = $request->validate([
-            // Tiga berkas, masing masing paling banyak 100 blok template.
-            'soal' => ['required', 'array', 'min:1', 'max:300'],
-            'soal.*.jenis' => ['required', Rule::in(['pg', 'pgk', 'kategori', 'esai'])],
-        ], ['soal.required' => 'Tidak ada soal yang bisa disimpan.']);
+        $isian = $request->validated();
 
         ValidasiSoalImpor::periksa($request->input('soal'));
 

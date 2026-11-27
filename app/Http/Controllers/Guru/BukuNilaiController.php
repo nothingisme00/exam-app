@@ -3,6 +3,12 @@
 namespace App\Http\Controllers\Guru;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Guru\AmbilBukuRequest;
+use App\Http\Requests\Guru\AturBukuRequest;
+use App\Http\Requests\Guru\CapaianRequest;
+use App\Http\Requests\Guru\IsiNilaiRequest;
+use App\Http\Requests\Guru\KirimBukuRequest;
+use App\Http\Requests\Guru\KolomNilaiRequest;
 use App\Models\BukuNilai;
 use App\Models\Kelas;
 use App\Models\KolomNilai;
@@ -15,7 +21,6 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -76,17 +81,10 @@ class BukuNilaiController extends Controller
     // Mengambil buku dari rak. Buku yang dilepas operator (guru_id kosong)
     // diambil alih, buku yang belum ada dibuat. Kalau guru lain lebih dulu,
     // indeks unik menolak dan guru diberi tahu siapa pemegangnya.
-    public function ambil(Request $request): RedirectResponse
+    public function ambil(AmbilBukuRequest $request): RedirectResponse
     {
         $guru = $request->user();
-        $tahun = TahunAjaran::aktif($guru->sekolah_id);
-
-        abort_if($tahun === null, 409, 'Belum ada tahun ajaran yang dipakai.');
-
-        $isian = $request->validate([
-            'mapel_id' => ['required', 'integer', Rule::exists('mapel', 'id')->where('sekolah_id', $guru->sekolah_id)],
-            'kelas_id' => ['required', 'integer', Rule::exists('kelas', 'id')->where('tahun_ajaran_id', $tahun->id)],
-        ], [], ['mapel_id' => 'mapel', 'kelas_id' => 'kelas']);
+        $isian = $request->validated();
 
         $mapel = Mapel::find($isian['mapel_id']);
         $kelas = Kelas::find($isian['kelas_id']);
@@ -169,28 +167,9 @@ class BukuNilaiController extends Controller
         ]);
     }
 
-    public function aturan(Request $request, BukuNilai $buku): RedirectResponse
+    public function aturan(AturBukuRequest $request, BukuNilai $buku): RedirectResponse
     {
-        $this->pastikanPemegang($request, $buku);
-
-        if ($tolak = $this->tolakKalauTerkunci($buku)) {
-            return $tolak;
-        }
-
-        $isian = $request->validate([
-            'bobot_harian' => ['required', 'integer', 'between:0,100'],
-            'bobot_uts' => ['required', 'integer', 'between:0,100'],
-            'bobot_uas' => ['required', 'integer', 'between:0,100'],
-            'batas_atas' => ['required', 'integer', 'between:1,100'],
-            'batas_bawah' => ['required', 'integer', 'between:0,99', 'lt:batas_atas'],
-            'kalimat_atas' => ['nullable', 'string', 'max:500'],
-            'kalimat_tengah' => ['nullable', 'string', 'max:500'],
-            'kalimat_bawah' => ['nullable', 'string', 'max:500'],
-        ], [], [
-            'bobot_harian' => 'bobot harian', 'bobot_uts' => 'bobot UTS', 'bobot_uas' => 'bobot UAS',
-            'batas_atas' => 'batas atas', 'batas_bawah' => 'batas bawah',
-            'kalimat_atas' => 'kalimat', 'kalimat_tengah' => 'kalimat', 'kalimat_bawah' => 'kalimat',
-        ]);
+        $isian = $request->validated();
 
         if ($isian['bobot_harian'] + $isian['bobot_uts'] + $isian['bobot_uas'] !== 100) {
             throw ValidationException::withMessages(['bobot_harian' => 'Jumlah bobot harus 100.']);
@@ -201,15 +180,9 @@ class BukuNilaiController extends Controller
         return back()->with('berhasil', 'Tersimpan.');
     }
 
-    public function tambahKolom(Request $request, BukuNilai $buku): RedirectResponse
+    public function tambahKolom(KolomNilaiRequest $request, BukuNilai $buku): RedirectResponse
     {
-        $this->pastikanPemegang($request, $buku);
-
-        if ($tolak = $this->tolakKalauTerkunci($buku)) {
-            return $tolak;
-        }
-
-        $isian = $request->validate(['nama' => ['required', 'string', 'max:30']], [], ['nama' => 'nama kolom']);
+        $isian = $request->validated();
 
         $buku->kolom()->create([
             'nama' => $isian['nama'],
@@ -219,15 +192,9 @@ class BukuNilaiController extends Controller
         return back();
     }
 
-    public function ubahKolom(Request $request, BukuNilai $buku, KolomNilai $kolom): RedirectResponse
+    public function ubahKolom(KolomNilaiRequest $request, BukuNilai $buku, KolomNilai $kolom): RedirectResponse
     {
-        $this->pastikanKolom($request, $buku, $kolom);
-
-        if ($tolak = $this->tolakKalauTerkunci($buku)) {
-            return $tolak;
-        }
-
-        $kolom->update($request->validate(['nama' => ['required', 'string', 'max:30']], [], ['nama' => 'nama kolom']));
+        $kolom->update($request->validated());
 
         return back();
     }
@@ -261,20 +228,9 @@ class BukuNilaiController extends Controller
     // dihapus dilewati, bukan ditolak, sama dengan PenerimaJawaban. Antrean di
     // HP bisa basi, misalnya kolomnya dihapus dari laptop, dan kiriman yang
     // ditolak akan dikirim ulang selamanya.
-    public function isi(Request $request, BukuNilai $buku): RedirectResponse
+    public function isi(IsiNilaiRequest $request, BukuNilai $buku): RedirectResponse
     {
-        $this->pastikanPemegang($request, $buku);
-
-        if ($tolak = $this->tolakKalauTerkunci($buku)) {
-            return $tolak;
-        }
-
-        $isian = $request->validate([
-            'perubahan' => ['required', 'array', 'max:500'],
-            'perubahan.*.siswa_id' => ['required', 'integer'],
-            'perubahan.*.kolom' => ['required', 'string', 'max:20'],
-            'perubahan.*.nilai' => ['nullable', 'integer', 'between:0,100'],
-        ], [], ['perubahan.*.nilai' => 'nilai']);
+        $isian = $request->validated();
 
         $siswa = NilaiRapor::siswa($buku)->pluck('pengguna.id')->all();
         $kolom = $buku->kolom()->pluck('id')->map(fn ($id) => (string) $id)->all();
@@ -318,18 +274,9 @@ class BukuNilaiController extends Controller
 
     // Kalimat capaian pengganti untuk satu siswa. Kosong berarti kembali ke
     // kalimat dari rentang nilai.
-    public function capaian(Request $request, BukuNilai $buku): RedirectResponse
+    public function capaian(CapaianRequest $request, BukuNilai $buku): RedirectResponse
     {
-        $this->pastikanPemegang($request, $buku);
-
-        if ($tolak = $this->tolakKalauTerkunci($buku)) {
-            return $tolak;
-        }
-
-        $isian = $request->validate([
-            'siswa_id' => ['required', 'integer'],
-            'deskripsi' => ['nullable', 'string', 'max:500'],
-        ], [], ['deskripsi' => 'kalimat']);
+        $isian = $request->validated();
 
         abort_unless(NilaiRapor::siswa($buku)->whereKey($isian['siswa_id'])->exists(), 422);
 
@@ -342,11 +289,9 @@ class BukuNilaiController extends Controller
         return back()->with('berhasil', 'Tersimpan.');
     }
 
-    public function kirim(Request $request, BukuNilai $buku): RedirectResponse
+    public function kirim(KirimBukuRequest $request, BukuNilai $buku): RedirectResponse
     {
-        $this->pastikanPemegang($request, $buku);
-
-        $jenis = $request->validate(['jenis' => ['required', Rule::in(NilaiRapor::JENIS)]])['jenis'];
+        $jenis = $request->validated()['jenis'];
 
         // Ulangan yang dikumpulkan sesudah buku terakhir dibuka ikut terkirim.
         NilaiRapor::siapkanKolomUlangan($buku);
@@ -360,21 +305,22 @@ class BukuNilaiController extends Controller
         return back()->with('berhasil', 'Terkirim ke wali kelas.');
     }
 
-    private function pastikanPemegang(Request $request, BukuNilai $buku): void
+    // Ketiga penjaga ini dipakai juga authorize() Form Request buku nilai.
+    public static function pastikanPemegang(Request $request, BukuNilai $buku): void
     {
-        $this->pastikanMilikSekolah($request, $buku);
+        self::pastikanMilikSekolah($request, $buku);
 
         abort_unless($buku->guru_id === $request->user()->id, 404);
     }
 
-    private function pastikanKolom(Request $request, BukuNilai $buku, KolomNilai $kolom): void
+    public static function pastikanKolom(Request $request, BukuNilai $buku, KolomNilai $kolom): void
     {
-        $this->pastikanPemegang($request, $buku);
+        self::pastikanPemegang($request, $buku);
 
         abort_unless($kolom->buku_nilai_id === $buku->id, 404);
     }
 
-    private function tolakKalauTerkunci(BukuNilai $buku): ?RedirectResponse
+    public static function tolakKalauTerkunci(BukuNilai $buku): ?RedirectResponse
     {
         return $buku->terkunci()
             ? back()->with('pesan', 'Buku nilai ini sudah dikirim. Minta wali kelas mengembalikannya dulu.')

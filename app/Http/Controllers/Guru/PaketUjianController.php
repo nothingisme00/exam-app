@@ -3,6 +3,10 @@
 namespace App\Http\Controllers\Guru;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Guru\PaketBaruRequest;
+use App\Http\Requests\Guru\SalinPaketRequest;
+use App\Http\Requests\Guru\SusunSoalRequest;
+use App\Http\Requests\Guru\UbahPaketRequest;
 use App\Models\Kelas;
 use App\Models\Mapel;
 use App\Models\PaketUjian;
@@ -26,7 +30,6 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -127,23 +130,6 @@ class PaketUjianController extends Controller
             ->all();
     }
 
-    // Aturan isian nama dan kelas tujuan, dipakai Buat paket dan Ubah kelas
-    // tujuan. Kelas dari tahun ajaran paketnya.
-    private function aturanKelas(int $tahunAjaranId): array
-    {
-        return [
-            'nama' => ['required', 'string', 'max:150'],
-            'kelas_ids' => ['required', 'array', 'min:1'],
-            'kelas_ids.*' => ['integer', Rule::exists('kelas', 'id')->where('tahun_ajaran_id', $tahunAjaranId)],
-        ];
-    }
-
-    private const PESAN_KELAS = [
-        'nama.required' => 'Beri nama paketnya.',
-        'kelas_ids.required' => 'Pilih minimal satu kelas.',
-        'kelas_ids.*.exists' => 'Ada kelas yang tidak dikenal. Muat ulang halaman ini.',
-    ];
-
     // Semua kelas satu jenjang, karena bank soal memilah soal lama lewat
     // jenjang paket asalnya. Mapel jurusan dan mapel agama hanya untuk kelas
     // yang punya siswa cocok, keputusan pemilik produk 13 Oktober dan 13
@@ -171,24 +157,10 @@ class PaketUjianController extends Controller
         return $tingkat->first();
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(PaketBaruRequest $request): RedirectResponse
     {
-        $sekolahId = $request->user()->sekolah_id;
-        $tahun = TahunAjaran::aktif($sekolahId);
-
-        if ($tahun === null) {
-            return back()->with('pesan', 'Operator belum mengatur tahun ajaran. Hubungi operator dulu.');
-        }
-
-        $isian = $request->validate([
-            ...$this->aturanKelas($tahun->id),
-            'mapel_id' => ['required', 'integer', Rule::exists('mapel', 'id')->where('sekolah_id', $sekolahId)],
-            'jenis_ujian' => ['required', Rule::in([PaketUjian::ULANGAN, ...PaketUjian::JENIS_UJIAN])],
-        ], [
-            ...self::PESAN_KELAS,
-            'mapel_id.required' => 'Pilih mata pelajarannya.',
-            'jenis_ujian.required' => 'Pilih jenis ujiannya.',
-        ]);
+        $tahun = $request->tahun;
+        $isian = $request->validated();
 
         $mapel = Mapel::find($isian['mapel_id']);
         $tingkat = $this->periksaKelas($isian['kelas_ids'], $mapel);
@@ -254,26 +226,10 @@ class PaketUjianController extends Controller
     // Guru mencentang kelas di beberapa jenjang, dan tiap jenjang jadi satu
     // paket draf berisi salinan soalnya. Paket yang disegel tidak bisa
     // disalin, karena menyalin berarti membaca isinya.
-    public function salin(Request $request, PaketUjian $paket): RedirectResponse
+    public function salin(SalinPaketRequest $request, PaketUjian $paket): RedirectResponse
     {
-        $this->pastikanBolehAtasPaket($request, $paket);
-
-        if (SegelPaket::tersegel($paket)) {
-            SegelPaket::catatPercobaan($request, $paket);
-
-            return back()->with('pesan', 'Paket ini masih disegel sampai ujiannya dimulai.');
-        }
-
-        $tahun = TahunAjaran::aktif($request->user()->sekolah_id);
-
-        if ($tahun === null) {
-            return back()->with('pesan', 'Operator belum mengatur tahun ajaran. Hubungi operator dulu.');
-        }
-
-        $isian = $request->validate(
-            array_diff_key($this->aturanKelas($tahun->id), ['nama' => true]),
-            self::PESAN_KELAS,
-        );
+        $tahun = $request->tahun;
+        $isian = $request->validated();
 
         $perJenjang = Kelas::whereIn('id', $isian['kelas_ids'])->get(['id', 'tingkat'])->groupBy('tingkat');
 
@@ -429,21 +385,9 @@ class PaketUjianController extends Controller
     // paket. Jenis ujian tidak, karena target soal dan durasinya diwarisi dari
     // ketentuan jenis ujian saat paket lahir. Paket draf tidak pernah punya
     // peserta, jadi buku nilai dan rapor tidak tersentuh.
-    public function ubah(Request $request, PaketUjian $paket): RedirectResponse
+    public function ubah(UbahPaketRequest $request, PaketUjian $paket): RedirectResponse
     {
-        if ($tolak = $this->tolakKalauBukanDraf($request, $paket)) {
-            return $tolak;
-        }
-
-        // mapel_id boleh tidak dikirim, untuk halaman paket yang masih
-        // terbuka dari sebelum mapel bisa diubah.
-        $isian = $request->validate([
-            ...$this->aturanKelas($paket->tahun_ajaran_id),
-            'mapel_id' => ['sometimes', 'required', 'integer', Rule::exists('mapel', 'id')->where('sekolah_id', $paket->sekolah_id)],
-        ], [
-            ...self::PESAN_KELAS,
-            'mapel_id.required' => 'Pilih mata pelajarannya.',
-        ]);
+        $isian = $request->validated();
 
         $mapel = isset($isian['mapel_id']) ? Mapel::find($isian['mapel_id']) : $paket->mapel;
         $gantiMapel = $mapel->id !== $paket->mapel_id;
@@ -701,17 +645,9 @@ class PaketUjianController extends Controller
         return back()->with('berhasil', 'Soal disalin.');
     }
 
-    public function susun(Request $request, PaketUjian $paket): RedirectResponse
+    public function susun(SusunSoalRequest $request, PaketUjian $paket): RedirectResponse
     {
-        if ($tolak = $this->tolakKalauBukanDraf($request, $paket)) {
-            return $tolak;
-        }
-
-        $isian = $request->validate([
-            'soal' => ['required', 'array', 'min:1'],
-            'soal.*.id' => ['required', 'integer'],
-            'soal.*.tetap' => ['boolean'],
-        ], [], ['soal' => 'daftar soal']);
+        $isian = $request->validated();
 
         DB::transaction(function () use ($paket, $isian) {
             foreach (array_values($isian['soal']) as $urut => $satu) {

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Guru;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Guru\JadwalUlanganRequest;
+use App\Http\Requests\Guru\TampilkanNilaiRequest;
 use App\Models\Kelas;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
@@ -18,7 +20,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -86,27 +87,9 @@ class JadwalUlanganController extends Controller
         ]);
     }
 
-    public function simpan(Request $request, PaketUjian $paket): RedirectResponse
+    public function simpan(JadwalUlanganRequest $request, PaketUjian $paket): RedirectResponse
     {
-        $this->pastikanUlangan($request, $paket);
-
-        $isian = $request->validate([
-            'kelas_id' => ['required', 'integer', Rule::in($paket->kelas()->pluck('kelas.id')->all())],
-            'jadwal_mulai' => ['required', 'date', 'after_or_equal:today'],
-            // Durasi milik paket, jadi hanya ditanyakan di jadwal pertama.
-            'durasi_menit' => [Rule::requiredIf($paket->status === 'draf'), 'nullable', 'integer', 'between:5,480'],
-            'siswa_id' => ['required', 'array', 'min:1'],
-            'siswa_id.*' => ['integer'],
-        ], [
-            'kelas_id.in' => 'Pilih salah satu kelas tujuan paket ini.',
-            'jadwal_mulai.after_or_equal' => 'Tanggalnya sudah lewat.',
-            'siswa_id.required' => 'Centang dulu siswa yang ikut.',
-        ], [
-            'kelas_id' => 'kelas',
-            'jadwal_mulai' => 'tanggal dan jam',
-            'durasi_menit' => 'durasi',
-            'siswa_id' => 'siswa',
-        ]);
+        $isian = $request->validated();
 
         $kelas = Kelas::findOrFail($isian['kelas_id']);
         $mulai = Carbon::parse($isian['jadwal_mulai']);
@@ -226,11 +209,9 @@ class JadwalUlanganController extends Controller
         };
     }
 
-    public function tampilkanNilai(Request $request, PaketUjian $paket): RedirectResponse
+    public function tampilkanNilai(TampilkanNilaiRequest $request, PaketUjian $paket): RedirectResponse
     {
-        $this->pastikanUlangan($request, $paket);
-
-        $paket->update($request->validate(['tampilkan_nilai' => ['required', 'boolean']]));
+        $paket->update($request->validated());
 
         return back()->with('berhasil', 'Tersimpan.');
     }
