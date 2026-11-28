@@ -21,6 +21,22 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-28-4',
+        'versi' => '1.35',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'geser',
+                'judul' => 'Seret kelas ke ruang',
+                'isi' => [
+                    'Pembagian ruang cukup diseret',
+                    'Di HP ketuk kelas lalu pilih ruang',
+                    'Nama ruang diganti langsung di kotaknya',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-11-28-3',
         'versi' => '1.34',
         'guru' => [],

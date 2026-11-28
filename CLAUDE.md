@@ -7663,7 +7663,10 @@ bulatannya jadi centang `merek-700` begitu langkahnya lengkap (bukan hijau):
 2. **Waktu dan ruang.** Kartu sesi berjajar dengan garis atas warna sesi,
    Tambah sesi, lalu tabel Pembagian kelas (Kelas, Ruang, Siswa, Sesi) dan
    tombol Ganti nama ruang yang membuka `KartuPopup` berisi satu isian per
-   ruang yang dipakai.
+   ruang yang dipakai. **Sejak 28 November 2026 tabel dan kartu Ganti nama
+   ruang diganti papan seret,** lihat bagian papan Pembagian ruang di akhir
+   berkas, jadi butir tentang `kolomBaris` dan dropdown Ruang di bawah sudah
+   tidak berlaku.
 3. **Peserta.** Kotak cari nama, Centang semua, Kosongkan, lalu daftar
    dilipat per kelas dengan kotak centang kelas di kepalanya.
 
@@ -9577,7 +9580,9 @@ sudah menumpang jadwal yang nama ruang dan jam mulainya sama sejak 21 November.
 Alurnya: jadwalkan ujian jenjang pertama seperti biasa, tekan **Jam yang sama**
 di pita atas, pilih ujian jenjang kedua, lalu di kotak Ruang tiap baris pilih
 ruang dari kelompok **Sudah dijadwalkan pukul 07:30** atau **Ruang kelas
-lain**. Hal yang gampang rusak:
+lain**. Sore hari yang sama kotak Ruang tiap baris diganti papan seret, lihat
+bagian papan Pembagian ruang di bawah. Butir 1, 2, 5, dan 6 tetap berlaku,
+butir 3 dan 4 pindah ke `papanSesi`. Hal yang gampang rusak:
 
 1. **Ruang di luar paket disimpan di `rumah` sebagai `ruang:<nama>`**
    (`RUANG_LUAR` di `resources/js/jadwal.js`). `susunRuang` menamainya persis
@@ -9618,3 +9623,60 @@ di XII DKV 1 dan XII DKV 2 pukul 07.30, lalu Jam yang sama, paket uji kelas X
 TKJ 1 memilih XII DKV 2 dari kelompok Sudah dijadwalkan, dan hasilnya satu
 jadwal XII DKV 2 berisi dua paket sampai 09.00. Data ujinya sudah dihapus dan
 paket 20 kembali draf. Tesnya di `SesiUjianTest` dan `tests/js/jadwal.test.js`.
+
+## Perubahan 28 November 2026: papan Pembagian ruang
+
+Pemilik produk minta pembagian kelas ke ruang di Jadwalkan ujian cukup diseret,
+dengan tampilan modern dan ramah pengguna. Dipilih dari dua pratinjau: **kotak
+per ruang** berisi kartu kelas yang diseret antar kotak. Dua kolom kelas dan
+ruang tidak dipilih. Menggantikan tabel Pembagian kelas berkotak pilihan Ruang
+dan Sesi, beserta kartu Ganti nama ruang. PRD 7.4 sudah diperbarui. Server dan
+kiriman `simpanJadwal` tidak berubah, tidak ada migrasi.
+
+Isinya `Komponen/PapanRuang.vue`: kotak ruang terisi (nama, pensil ganti nama di
+tempat, jumlah siswa, tulisan Bergabung dengan, lalu kartu kelas), tujuan kosong
+bergaris putus (Ruang kosong, lalu Sudah dijadwalkan pukul 07:30), tombol
++ Ruang lain (ruang kelas lain atau nama yang diketik, misalnya Aula), dan
+tombol sesi kalau lebih dari satu sesi. Kartu bisa diseret, atau diketuk untuk
+membuka lembar Pindahkan. Hal yang gampang rusak:
+
+1. **Isi papan satu pintu `papanSesi` di `resources/js/jadwal.js`,** satu kali
+   per sesi, diuji `tests/js/jadwal.test.js`. Nama ruang dihitung per sesi:
+   `susunRuang` menerima semua bagian, dan bagian di sesi lain berjumlah 0,
+   supaya nama pemilik tetap terbaca tetapi gabungannya hanya kelas di jadwal
+   itu. `ruangBagian` yang dibaca `susunJadwal` disusun dari papan per sesi.
+   Dulu satu hitungan untuk semua sesi.
+2. **Papan hanya menampilkan.** Halaman menulis `rumah`, `sesiKelas`, dan
+   `namaRuang` lewat emit `pindah`, `ganti-nama`, dan `tambah-ruang`, jadi
+   `pakaiSusunanLama`, ingatan untuk mapel berikutnya, dan Jadwalkan tidak
+   berubah. `pindah` dengan ruang null berarti hanya sesinya yang pindah.
+3. **Seret lewat Pointer Events, pola `Komponen/DaftarSoal.vue`.** Tetikus
+   menyeret dari mana saja di kartu sesudah bergeser 5 piksel. Jari hanya dari
+   pegangan `data-pegangan` yang `touch-none`, supaya menggulir halaman tetap
+   jalan. Pendengar gerak dan lepas dipasang di `window` selama menyeret, dan
+   klik yang menyusul lepas diabaikan lewat `baruDiseret`.
+4. **Tujuan dibaca `elementFromPoint` lalu `closest('[data-ruang]')` atau
+   `[data-sesi]`,** dibatasi isi papan. Bayangan kartu `pointer-events-none`,
+   jadi yang terbaca kotak di belakangnya. Bayangan itu berbayangan karena
+   melayang di atas halaman, sama dengan lima benda di aturan bayangan.
+5. **Melepas kartu di tombol sesi lain memindahkan kelas itu ke jam tersebut**
+   dengan ruang yang sama, lalu papan ikut pindah ke sesi itu. Kotak pilihan
+   Sesi per baris sudah dibuang. Di HP tombol sesi dua sebaris.
+6. **Lembar Pindahkan wajib ada,** karena itu jalan bagi papan ketik, pembaca
+   layar, dan HP yang menyeretnya meleset. Kartu adalah `<button>` dengan
+   `aria-label` "Pindahkan X DKV (2), sekarang di XII DKV 1".
+7. **Tidak ada `<form>` di dalam papan,** karena papan duduk di dalam formulir
+   jadwal dan formulir bersarang membuat Enter mengirim jadwalnya. Isian nama
+   memakai `@keydown.enter.prevent`.
+8. **Ruang tambahan (`ruangTambahan`, per sesi) hilang** saat paket atau jumlah
+   sesi berganti dan sesudah Jadwalkan. Ruang di luar paket tetap tanpa pensil,
+   aturan bagian ruang campur jenjang.
+9. Kartu berpindah lewat `TransitionGroup` 200 ms, mati dengan `motion-reduce`.
+
+Diperiksa lewat browse di 360 dan 1366 piksel di porta 8020 sebagai operator
+SMK Contoh, dengan penunjuk sentuh tiruan pada pegangan: seret ke ruang lain,
+lembar Pindahkan, ganti nama lewat pensil (halaman tidak terkirim), dua sesi
+dengan melepas kartu di tombol Sesi 2, dan paket kelas X yang diseret ke ruang
+XII DKV 2 yang sudah dijadwalkan pukul 07.30, lalu Jadwalkan menghasilkan satu
+jadwal berisi dua paket. Data ujinya sudah dihapus dan paket 20 kembali draf.
+**Belum dicoba menyeret dengan jari sungguhan di HP Android.**

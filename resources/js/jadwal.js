@@ -212,6 +212,63 @@ function isiRuang(satu) {
     return satu.siswa + ' siswa' + (satu.mapel.length ? ' ' + satu.mapel.join(', ') : '')
 }
 
+// Isi papan Pembagian ruang untuk satu sesi, yang kartunya diseret antar kotak
+// ruang, keputusan pemilik produk 28 November 2026. bagian berisi semua bagian
+// paket beserta jumlah siswa tercentangnya, sesiKelas nomor sesi tiap bagian,
+// dan jam jam mulai sesi ini.
+//
+// - terisi: ruang berkartu. Namanya dihitung hanya dari kelas di sesi ini,
+//   karena satu ruang di dua jam berarti dua jadwal. Bagian di sesi lain tetap
+//   dikirim ke susunRuang dengan jumlah 0, supaya nama pemiliknya terbaca.
+// - kosong: ruang kelas paket ini yang tidak berisi kartu di sesi ini.
+// - dijadwalkan: jadwal ujian lain di jam ini yang bisa ditumpangi.
+// - tambahan: ruang kelas lain yang ditambahkan lewat + Ruang lain.
+// - lain: ruang kelas lain yang masih bisa ditambahkan.
+//
+// Nama yang sudah ada di kelompok sebelumnya tidak diulang.
+export function papanSesi({ bagian, rumah, nama, sesiKelas, sesi, ada, jam, kelasLain = [], tambahan = [] }) {
+    const diSesi = (satu) => (sesiKelas[satu.id] ?? 0) === sesi
+    const ruang = susunRuang({
+        kelas: bagian.map((satu) => ({ id: satu.id, nama: satu.nama, jumlah: diSesi(satu) ? satu.jumlah : 0 })),
+        rumah,
+        nama,
+    })
+
+    const terisi = ruang.map((satu) => ({
+        ...satu,
+        kartu: satu.kelas.map((id) => bagian.find((butir) => butir.id === id)),
+        gabung: gabungDengan(ada, rapikanNama(satu.nama), jam),
+    }))
+
+    const pemilik = new Set(terisi.map((satu) => satu.id))
+    const kosong = bagian
+        .filter((satu) => ! pemilik.has(satu.id))
+        .map((satu) => ({ id: satu.id, nama: (nama[satu.id] ?? '').trim() || satu.nama }))
+
+    const luar = ruangLuar({ ada, kelasLain, jam, sendiri: [...terisi, ...kosong].map((satu) => satu.nama) })
+    const dipakai = new Set([...terisi, ...kosong, ...luar.dijadwalkan].map((satu) => satu.nama))
+    const ditambah = [...new Set(tambahan)]
+        .filter((satu) => ! dipakai.has(satu))
+        .map((satu) => ({ id: RUANG_LUAR + satu, nama: satu }))
+
+    for (const satu of ditambah) {
+        dipakai.add(satu.nama)
+    }
+
+    return {
+        terisi,
+        kosong,
+        dijadwalkan: luar.dijadwalkan.map((satu) => ({ ...satu, isi: gabungDengan(ada, satu.nama, jam) })),
+        tambahan: ditambah,
+        lain: luar.kelas.filter((satu) => ! dipakai.has(satu.nama)),
+    }
+}
+
+// Sama dengan perapian nama ruang di susunJadwal, karena itulah yang dikirim.
+function rapikanNama(teks) {
+    return teks.trim().replace(/\s+/g, ' ')
+}
+
 function namaBawaan(ruang, namaKelas) {
     if (ruang.kelas.length === 1) {
         return namaKelas(ruang.id) ?? namaKelas(ruang.kelas[0])
@@ -240,7 +297,7 @@ export function susunJadwal({ kelas, siswaId, ruang, sesiKelas, jam }) {
                 continue
             }
 
-            const ruangan = (ruang[satu.id] ?? '').trim().replace(/\s+/g, ' ')
+            const ruangan = rapikanNama(ruang[satu.id] ?? '')
             const kunci = urut + '|' + ruangan
 
             if (! butir.has(kunci)) {

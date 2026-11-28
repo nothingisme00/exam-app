@@ -171,6 +171,9 @@ const BENTUK = {
 
     salin: ['M8.5 8.5h11v11h-11z', 'M15.5 8.5v-4h-11v11h4'],
 
+    // Pensil ganti nama ruang di papan Pembagian ruang.
+    ubah: ['M4 20h4L19.5 8.5a2.1 2.1 0 00-3-3L5 17z', 'M14.5 7.5l3 3'],
+
     peringatan: ['M12 3.5L2.5 20h19z', 'M12 10v4.5', 'M12 17.5h.01'],
 
     kosong: ['M3.5 13.5h5l1.5 2.5h4l1.5-2.5h5', 'M5.5 5h13l2 8.5V19h-17v-5.5z'],
