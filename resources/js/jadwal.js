@@ -196,7 +196,9 @@ export function ruangLuar({ ada, kelasLain, jam, sendiri }) {
 
     return {
         dijadwalkan,
-        kelas: kelasLain.filter((satu) => ! dipakai.has(satu.nama)).map((satu) => ({ id: RUANG_LUAR + satu.nama, nama: satu.nama })),
+        kelas: kelasLain
+            .filter((satu) => ! dipakai.has(satu.nama))
+            .map((satu) => ({ id: RUANG_LUAR + satu.nama, nama: satu.nama, tingkat: satu.tingkat ?? null })),
     }
 }
 
@@ -271,6 +273,27 @@ export function papanSesi({ bagian, rumah, nama, sesiKelas, sesi, ada, jam, kela
         kosong: semuaKosong.filter((satu) => ! dipilih.has(satu.id)),
         lain: luar.kelas.filter((satu) => ! dipakai.has(satu.nama)),
     }
+}
+
+// Ruang kelas lain di lembar Ruang baru dipilah per jenjang, keputusan pemilik
+// produk 28 November 2026, supaya 19 kelas tidak berderet sekaligus. Urut
+// tingkat, kelas tanpa jenjang di Lainnya paling akhir.
+const ROMAWI = { 7: 'VII', 8: 'VIII', 9: 'IX', 10: 'X', 11: 'XI', 12: 'XII', 13: 'XIII' }
+
+export function ruangPerJenjang(lain) {
+    const jenjang = new Map()
+
+    for (const satu of lain) {
+        const kunci = satu.tingkat ?? null
+
+        if (! jenjang.has(kunci)) {
+            jenjang.set(kunci, { kunci, nama: ROMAWI[kunci] ?? 'Lainnya', ruang: [] })
+        }
+
+        jenjang.get(kunci).ruang.push(satu)
+    }
+
+    return [...jenjang.values()].sort((a, b) => (a.kunci ?? 99) - (b.kunci ?? 99))
 }
 
 // Riwayat Urungkan dan Ulangi di Pembagian ruang, keputusan pemilik produk 28

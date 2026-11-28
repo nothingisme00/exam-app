@@ -11,6 +11,7 @@ import {
     papanSesi,
     riwayatBaru,
     ruangLuar,
+    ruangPerJenjang,
     susunJadwal,
     susunJadwalHari,
     susunRuang,
@@ -362,15 +363,30 @@ describe('ruang di luar paket', () => {
         { ruangan: 'Lab Komputer', mulai: '2026-12-07T07:30', siswa: 20, mapel: ['Matematika', 'Agama Kristen'] },
         { ruangan: 'X TLM', mulai: '2026-12-07T10:00', siswa: 25, mapel: ['Matematika'] },
     ]
-    const kelasLain = [{ nama: 'X DKV' }, { nama: 'X TLM' }, { nama: 'XII DKV' }]
+    const kelasLain = [{ nama: 'X DKV', tingkat: 10 }, { nama: 'X TLM', tingkat: 10 }, { nama: 'XII DKV', tingkat: 12 }]
 
     it('menawarkan ruang yang sudah dijadwalkan di jam itu lalu ruang kelas lain tanpa nama ganda', () => {
         expect(ruangLuar({ ada, kelasLain, jam: '2026-12-07T07:30', sendiri: ['XI DKV', 'Lab Komputer'] })).toEqual({
             dijadwalkan: [{ id: 'ruang:X DKV', nama: 'X DKV' }],
-            kelas: [{ id: 'ruang:X TLM', nama: 'X TLM' }, { id: 'ruang:XII DKV', nama: 'XII DKV' }],
+            kelas: [{ id: 'ruang:X TLM', nama: 'X TLM', tingkat: 10 }, { id: 'ruang:XII DKV', nama: 'XII DKV', tingkat: 12 }],
         })
     })
 
+
+    it('ruang kelas lain dipilah per jenjang, tanpa jenjang di Lainnya paling akhir', () => {
+        const lain = [
+            { id: 'ruang:XI DKV', nama: 'XI DKV', tingkat: 11 },
+            { id: 'ruang:Aula', nama: 'Aula', tingkat: null },
+            { id: 'ruang:X TLM', nama: 'X TLM', tingkat: 10 },
+            { id: 'ruang:XI SPA', nama: 'XI SPA', tingkat: 11 },
+        ]
+
+        expect(ruangPerJenjang(lain).map((satu) => [satu.nama, satu.ruang.map((ruang) => ruang.nama)])).toEqual([
+            ['X', ['X TLM']],
+            ['XI', ['XI DKV', 'XI SPA']],
+            ['Lainnya', ['Aula']],
+        ])
+    })
     it('papan satu sesi: ruang terisi, ruang kosong, jadwal yang ada, dan ruang tambahan', () => {
         const bagian = [
             { id: '12', nama: 'X DKV', label: 'X DKV (1)', jumlah: 15 },

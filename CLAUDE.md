@@ -9775,6 +9775,13 @@ lalu satu baris per ruang berisi nama (pensil ganti nama), jumlah siswa,
    Tiap seretan lewat `masukkan`, `keluarkan`, atau `pindahSesi` di halaman,
    jadi tercatat di Urungkan. Variabel penekanan bernama `tekanan`, karena
    `calon` sudah dipakai daftar lembar Tambah kelas.
+10. **Ruang kelas lain di lembar Ruang baru dipilah per jenjang** lewat tombol
+    X, XI, XII berangka, atas permintaan pemilik produk di hari yang sama.
+    Pengelompoknya `ruangPerJenjang` di `jadwal.js`, dari kunci `tingkat` yang
+    dibawa `ruangLuar` dari prop `kelasLain`. Kelas tanpa jenjang jatuh ke
+    Lainnya paling akhir. Tombolnya hanya tampil kalau jenjangnya lebih dari
+    satu. Pilihan jenjang tetap selama halaman terbuka, mulanya jenjang
+    pertama. Ruang kelas ujian ini dan isian nama tidak dipilah.
 
 Diperiksa lewat browse di 360 dan 1366 piksel di porta 8020 sebagai operator
 SMK Contoh: keluarkan kelas (pita kuning dan Jadwalkan mati), Tambah kelas,

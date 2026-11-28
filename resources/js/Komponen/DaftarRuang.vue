@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import Ikon from './Ikon.vue'
 import KartuPopup from './KartuPopup.vue'
+import { ruangPerJenjang } from '../jadwal.js'
 
 // Pembagian ruang di Jadwalkan ujian seperti menulis papan pengumuman ruang:
 // tiap ruang satu baris berisi kelasnya, kelas ditambahkan lewat tombol dan
@@ -236,6 +237,9 @@ function masukkan() {
 
 const pilihBaru = ref(false)
 const namaBaru = ref('')
+const jenjangRuang = ref(null)
+const jenjangLain = computed(() => ruangPerJenjang(isi.value.lain))
+const jenjangAktif = computed(() => jenjangLain.value.find((satu) => satu.kunci === jenjangRuang.value) ?? jenjangLain.value[0])
 
 function tambahRuang(id) {
     emit('tambah-ruang', aktif.value, id)
@@ -499,10 +503,24 @@ function simpanNama() {
                     </ul>
                 </div>
 
-                <div v-if="isi.lain.length">
+                <div v-if="jenjangAktif">
                     <p class="label-kecil">Ruang kelas lain</p>
+                    <div v-if="jenjangLain.length > 1" role="group" aria-label="Jenjang" class="mt-2 flex gap-2">
+                        <button
+                            v-for="satu in jenjangLain"
+                            :key="satu.kunci ?? 'lain'"
+                            type="button"
+                            class="tombol tombol-kecil grow basis-0 px-2"
+                            :class="jenjangAktif.kunci === satu.kunci ? 'tombol-utama' : 'tombol-sekunder'"
+                            :aria-pressed="jenjangAktif.kunci === satu.kunci"
+                            @click="jenjangRuang = satu.kunci"
+                        >
+                            {{ satu.nama }}
+                            <span class="text-sm font-normal opacity-80">{{ satu.ruang.length }}</span>
+                        </button>
+                    </div>
                     <ul class="mt-2 grid grid-cols-2 gap-2">
-                        <li v-for="ruang in isi.lain" :key="ruang.id">
+                        <li v-for="ruang in jenjangAktif.ruang" :key="ruang.id">
                             <button type="button" class="pilihan-tindakan min-h-12 w-full" @click="tambahRuang(ruang.id)">
                                 <span class="font-semibold wrap-break-word">{{ ruang.nama }}</span>
                             </button>
