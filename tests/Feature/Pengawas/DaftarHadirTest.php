@@ -87,7 +87,7 @@ class DaftarHadirTest extends TestCase
             ->assertSee('/storage/logo/lambang.webp');
     }
 
-    // Kop lebih padat sejak 28 November 2026: logo kedua di kanan, nama ujian
+    // Kop lebih padat sejak 28 November 2026: logo kedua di kiri, nama ujian
     // dan tahun pelajaran, lalu alamat yang diisi operator. Ruang tebal.
     public function test_kop_membawa_ujian_tahun_pelajaran_alamat_dan_logo_kedua(): void
     {
@@ -98,7 +98,7 @@ class DaftarHadirTest extends TestCase
 
         $this->actingAs($this->operator)->get($this->alamat())
             ->assertOk()
-            ->assertSeeInOrder(['/storage/logo/lambang.webp', 'DAFTAR HADIR PESERTA UJIAN', 'Ujian Akhir Semester · Tahun Pelajaran 2026/2027', 'Jl. Galang No. 1, Bekasi', '/storage/logo/tutwuri.webp'], false)
+            ->assertSeeInOrder(['/storage/logo/tutwuri.webp', 'DAFTAR HADIR PESERTA UJIAN', 'Ujian Akhir Semester · Tahun Pelajaran 2026/2027', 'Jl. Galang No. 1, Bekasi', '/storage/logo/lambang.webp'], false)
             ->assertSee('<strong>Ruang 3</strong>', false);
     }
 

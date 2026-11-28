@@ -7,11 +7,11 @@ import {
     jamBerikutnya,
     jumlahTanpaPengawas,
     kelompokPaket,
-    pakaiSusunanLama,
     papanSesi,
     riwayatBaru,
     ruangLuar,
     ruangPerJenjang,
+    susunanTerakhir,
     susunJadwal,
     susunJadwalHari,
     susunRuang,
@@ -286,42 +286,50 @@ describe('bagi satu kelas ke dua ruang', () => {
     })
 })
 
-// Susunan ruang mapel sebelumnya dipakai lagi selama halaman Jadwalkan ujian
-// terbuka, keputusan pemilik produk 21 dan 27 November 2026.
-describe('pakai susunan ruang mapel sebelumnya', () => {
-    const bagian = (...id) => id.map((satu) => ({ id: satu }))
+// Susunan ruang dari jadwal terakhir tiap kelas, keputusan pemilik produk 28
+// November 2026, supaya kelas yang sudah diatur ruangnya tidak diatur lagi.
+describe('susunan ruang dari jadwal terakhir', () => {
+    const kelas = (id, nama, jumlah) => ({ id, nama, jumlah, siswa: Array.from({ length: jumlah }, (_, i) => ({ id: id * 100 + i + 1, urut: i + 1 })) })
+    const ruangSiswa = (k, dari, sampai, ruang) => Object.fromEntries(k.siswa.filter((s) => s.urut >= dari && s.urut <= sampai).map((s) => [s.id, ruang]))
 
-    it('bagian kembali ke ruang yang diingat beserta namanya', () => {
-        const ingat = { rumah: { 1: '1', 2: '1', 3: '3' }, nama: { 1: 'Lab Komputer', 3: 'XI TLM' } }
+    it('kelas utuh kembali ke ruang terakhirnya beserta namanya', () => {
+        const a = kelas(1, 'X DKV', 4)
 
-        expect(pakaiSusunanLama(bagian('1', '2', '3'), ingat)).toEqual({
-            rumah: { 1: '1', 2: '1', 3: '3' },
-            nama: { 1: 'Lab Komputer', 3: 'XI TLM' },
+        expect(susunanTerakhir([a], ruangSiswa(a, 1, 4, 'Lab 1'))).toEqual({ rumah: { 1: '1' }, nama: { 1: 'Lab 1' }, batas: {} })
+    })
+
+    it('kelas yang dibagi dua ruang tetap dibagi di absen yang sama', () => {
+        const a = kelas(12, 'X LAYKES A', 6)
+        const ruang = { ...ruangSiswa(a, 1, 3, 'X LAYKES A'), ...ruangSiswa(a, 4, 6, 'X LAYKES B') }
+
+        expect(susunanTerakhir([a], ruang)).toEqual({
+            rumah: { 12: '12', '12:2': '12:2' },
+            nama: { '12:2': 'X LAYKES B' },
+            batas: { 12: 3 },
         })
     })
 
-    // X SPA menumpang ruang X DKV yang dinamai XI Lay. Kes B. Paket Agama
-    // Kristen tidak berisi siswa X DKV, tetapi siswa X SPA tetap duduk di
-    // XI Lay. Kes B dan menumpang jadwal teman sekelasnya yang ujian Agama
-    // Islam di jam yang sama.
-    it('pemilik ruang yang tidak ikut paket digantikan teman seruangnya dan nama ruangnya ikut', () => {
-        const ingat = { rumah: { 8: '8', 9: '8', 10: '8' }, nama: { 8: 'XI Lay. Kes B' } }
+    // X SPA duduk di ruang X DKV kemarin. Pemilik ruangnya kelas bernama sama,
+    // dan nama gabungan tidak dicatat sebagai nama yang diganti.
+    it('kelas yang seruang tergabung lagi dengan pemilik bernama kelas itu', () => {
+        const spa = kelas(2, 'X SPA', 2)
+        const dkv = kelas(3, 'X DKV', 2)
+        const ruang = { ...ruangSiswa(spa, 1, 2, 'X DKV + X SPA'), ...ruangSiswa(dkv, 1, 2, 'X DKV + X SPA') }
 
-        expect(pakaiSusunanLama(bagian('9', '10'), ingat)).toEqual({
-            rumah: { 9: '9', 10: '9' },
-            nama: { 8: 'XI Lay. Kes B', 9: 'XI Lay. Kes B' },
-        })
+        expect(susunanTerakhir([spa, dkv], ruang)).toEqual({ rumah: { 2: '2', 3: '2' }, nama: { 2: 'X DKV + X SPA' }, batas: {} })
+        expect(susunanTerakhir([spa, dkv], { ...ruangSiswa(spa, 1, 2, 'X DKV'), ...ruangSiswa(dkv, 1, 2, 'X DKV') }))
+            .toEqual({ rumah: { 2: '3', 3: '3' }, nama: {}, batas: {} })
     })
 
-    it('bagian baru mulai di ruangnya sendiri', () => {
-        expect(pakaiSusunanLama(bagian('12', '12:2'), { rumah: { 12: '12' }, nama: {} }).rumah).toEqual({ 12: '12', '12:2': '12:2' })
+    // Paket Agama Kristen tanpa siswa X DKV: X SPA tetap di ruang X DKV.
+    it('pemilik ruang yang tidak ikut paket tidak memindahkan teman seruangnya', () => {
+        const spa = kelas(2, 'X SPA', 2)
+
+        expect(susunanTerakhir([spa], ruangSiswa(spa, 1, 2, 'X DKV'))).toEqual({ rumah: { 2: '2' }, nama: { 2: 'X DKV' }, batas: {} })
     })
 
-    // Ruang jenjang lain hanya berarti di jam ujian tadi.
-    it('ruang di luar paket tidak diingat', () => {
-        const ingat = { rumah: { 12: '12', '12:2': 'ruang:XI DKV', 13: 'ruang:XI DKV' }, nama: {} }
-
-        expect(pakaiSusunanLama(bagian('12', '12:2', '13'), ingat).rumah).toEqual({ 12: '12', '12:2': '12:2', 13: '13' })
+    it('kelas tanpa riwayat jadwal memakai ruangnya sendiri', () => {
+        expect(susunanTerakhir([kelas(5, 'XI TLM', 3)], {})).toEqual({ rumah: {}, nama: {}, batas: {} })
     })
 })
 

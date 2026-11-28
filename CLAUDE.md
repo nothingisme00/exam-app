@@ -7627,10 +7627,11 @@ gampang rusak:
    di `pilihPaket` untuk mapel berikutnya. Kelas yang pemilik ruangnya tidak
    ikut paket berikutnya kembali ke ruangnya sendiri, sampai 27 November 2026:
    sekarang ia tetap bersama teman seruangnya lewat `pakaiSusunanLama`, lihat
-   bagian satu kelas dibagi dua ruang di akhir berkas. Ini bergantung pada
-   komponen yang tidak dipasang ulang sesudah `post` ke halaman yang sama.
-   Muat ulang halaman kembali ke satu ruang per kelas, dan itu diterima.
-   Jangan memindahkannya ke alamat.
+   bagian satu kelas dibagi dua ruang di akhir berkas. **Sejak 28 November
+   2026 `diingat` dan `pakaiSusunanLama` sudah dibuang:** susunannya diambil
+   dari jadwal terakhir tiap kelas di server lewat `susunanTerakhir`, jadi
+   tetap teringat sesudah dimuat ulang. Lihat bagian ruang diambil dari
+   jadwal terakhir di akhir berkas.
 9. **Siswa yang sudah dijadwalkan tetap tidak ikut tercentang,** jadi kelas
    yang dibagi dua ruang dengan melepas sebagian siswanya masih bisa
    dijadwalkan dua kali.
@@ -8930,7 +8931,9 @@ Hal yang gampang rusak:
    teman seruangnya, dan nama ruangnya ikut. Dulu ia kembali ke ruangnya
    sendiri, jadi X SPA yang menumpang X DKV terpisah ke ruang X SPA dengan
    token dan pengawas sendiri di jam Agama Kristen atau DPK SPA yang tidak
-   berisi siswa X DKV. `diingat` sekarang juga mengingat `batas`.
+   berisi siswa X DKV. `diingat` sekarang juga mengingat `batas`. Sejak 28
+   November 2026 digantikan `susunanTerakhir`, dengan aturan teman seruang
+   yang sama.
 6. **Langkah Peserta menulis judul per bagian,** "Absen 1-6 · Lab 1", dan
    `urut` di depan nama, hanya untuk kelas yang dibagi. Titik sesinya pindah
    ke judul bagian.
@@ -9625,9 +9628,9 @@ butir 3 dan 4 pindah ke `papanSesi`. Hal yang gampang rusak:
    nama ganti, karena nama itulah yang menyambungkannya ke jadwal yang ada di
    server. Karena itu ruang luar tidak muncul di kartu Ganti nama ruang
    (`ruangBisaDiganti`). `susunJadwal` tidak berubah.
-2. **Pilihan ruang luar tidak diingat untuk paket berikutnya.**
-   `pakaiSusunanLama` mengembalikan bagian itu ke ruangnya sendiri, karena
-   ruang jenjang lain hanya berarti di jam ujian tadi.
+2. ~~Pilihan ruang luar tidak diingat untuk paket berikutnya.~~ Sejak susunan
+   diambil dari jadwal terakhir (28 November 2026), ruang campur jenjang ikut
+   teringat, karena dari server tidak bisa dibedakan dari ruang biasa.
 3. **Kelompok pilihan disusun `ruangLuar`** dari prop `jadwalAda` (jadwal
    `terjadwal`, bukan ulangan, mulai hari ini, berisi ruangan, mulai, siswa,
    mapel) dan `kelasLain` (semua kelas tahun aktif, layar membuang kelas paket
@@ -9887,7 +9890,9 @@ dipilih. Tidak ada migrasi.
 Isi kop dari atas: nama sekolah, DAFTAR HADIR PESERTA UJIAN, lalu nama ujian
 kapital beserta tahun pelajaran ("UJIAN AKHIR SEMESTER · TAHUN PELAJARAN
 2026/2027", ULANGAN HARIAN untuk ruang ulangan), dan alamat sekolah kalau
-terisi. Logo sekolah di kiri dan logo kedua di kanan. Garis bawahnya ganda.
+terisi. Logo kedua di kiri dan logo sekolah di kanan, sama dengan kartu ujian
+(ditukar di hari yang sama atas permintaan pemilik produk). Garis bawahnya
+ganda.
 Baris lama "Ujian Akhir Semester · X FARMASI B · 10:15" dari `sesi_ujian.nama`
 sudah tidak tercetak, karena isinya mengulang kotak keterangan. Hal yang
 gampang rusak:
@@ -9946,5 +9951,47 @@ Hal yang gampang rusak:
    tanpa kolom Pengawas. Letak lencana mengikuti: kolom 5 atau 4.
 5. **Kotak cari ikut mencocokkan nama kelas,** labelnya "Cari kelas, ruang,
    atau mapel".
+
+Tesnya di `SesiUjianTest` dan `tests/js/jadwal.test.js`.
+
+## Perubahan 28 November 2026: ruang kelas diambil dari jadwal terakhir
+
+Pemilik produk minta kelas yang sudah diatur ruangnya tidak perlu diatur lagi
+tiap menjadwalkan mapel lain, supaya operator tidak capek. Dulu susunan ruang
+hanya teringat selama halaman Jadwalkan ujian terbuka, jadi muat ulang, hari
+berikutnya, atau laptop lain mulai dari satu ruang per kelas lagi. Pemilik
+produk memilih susunannya **diambil dari jadwal terakhir tiap kelas di
+server**. Disimpan di browser tidak dipilih. Ini membatalkan keputusan 27
+November 2026 bahwa susunan hanya teringat selama halaman terbuka. Tidak ada
+migrasi.
+
+Di hari yang sama logo kop daftar hadir ditukar: logo kedua di kiri, logo
+sekolah di kanan.
+
+Hal yang gampang rusak:
+
+1. **Prop `ruangTerakhir` dari `SesiUjianController::ruangTerakhir`,** peta
+   `siswa_id → ruangan` berisi ruang terakhir tiap siswa di UTS atau UAS
+   tahun ajaran aktif. Satu query `DISTINCT ON (siswa_id)` urut `jadwal_mulai`
+   lalu id sesi turun, jadi paling banyak satu baris per siswa. Ulangan harian
+   tidak ikut, karena ruangnya ruang kelas guru.
+2. **`susunanTerakhir` di `resources/js/jadwal.js`** menggantikan
+   `pakaiSusunanLama` dan `diingat`, dan menghasilkan `rumah`, `nama`, dan
+   `batas` untuk `pilihPaket`. Siswa satu kelas di satu ruang berarti kelas
+   utuh. Di dua ruang berarti dibagi, dengan batas urut terbesar di ruang
+   berisi urut terkecil. Urutnya dari daftar kelas paket, yang dihitung
+   sebelum disaring sasaran mapel.
+3. **Bagian yang ruangnya bernama sama digabung jadi satu ruang.** Pemiliknya
+   bagian yang namanya sama dengan nama ruang, kalau ada, selain itu bagian
+   pertama. Nama ruang dicatat sebagai nama yang diganti hanya kalau bukan
+   nama kelas pemiliknya dan tidak diawali nama itu ditambah " + ", supaya
+   ruang gabungan tetap bernama gabungan sesuai kelas yang ikut.
+4. **Teman seruang tetap bersama** walaupun pemilik ruangnya tidak ikut paket
+   berikutnya, aturan 27 November 2026, karena nama ruangnya ikut teringat.
+5. **Ruang campur jenjang ikut teringat.** Dari server ruang pilihan Jam yang
+   sama tidak bisa dibedakan dari ruang biasa. Operator tetap bisa
+   memindahkannya.
+6. **Kelas tanpa siswa yang pernah dijadwalkan memakai ruangnya sendiri.**
+   Sesi tiap kelas tidak teringat dan tetap dibagi ulang `bagiKelas`.
 
 Tesnya di `SesiUjianTest` dan `tests/js/jadwal.test.js`.

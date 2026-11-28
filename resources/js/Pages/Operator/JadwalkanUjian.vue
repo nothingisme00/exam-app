@@ -14,9 +14,9 @@ import {
     batasBagian,
     jamBerikutnya,
     kelompokPaket,
-    pakaiSusunanLama,
     papanSesi,
     riwayatBaru,
+    susunanTerakhir,
     susunJadwal,
 } from '../../jadwal.js'
 import { layarXl } from '../../layar.js'
@@ -54,6 +54,8 @@ const props = defineProps({
     jadwalAda: { type: Array, default: () => [] },
     // Semua kelas tahun ajaran aktif, { id, nama, tingkat }.
     kelasLain: { type: Array, default: () => [] },
+    // Ruang terakhir tiap siswa di UTS atau UAS semester ini, { siswa_id: ruangan }.
+    ruangTerakhir: { type: Object, default: () => ({}) },
 })
 
 // Batas tombol Tambah sesi.
@@ -86,13 +88,12 @@ const sesiKelas = ref({})
 const batas = ref({})
 
 // Bagian duduk di ruang milik bagian mana (rumah), dan nama ruang yang
-// diganti. Keduanya dan batas di atas diingat untuk mapel berikutnya selama
-// halaman ini terbuka, karena komponennya tidak dipasang ulang sesudah
-// Jadwalkan. Muat ulang halaman kembali ke satu ruang per kelas, pilihan
-// pemilik produk 27 November 2026.
+// diganti. Keduanya dan batas di atas diambil dari jadwal terakhir tiap kelas
+// lewat susunanTerakhir sejak 28 November 2026, jadi tetap teringat sesudah
+// halaman dimuat ulang dan di perangkat lain. Dulu hanya selama halaman ini
+// terbuka.
 const rumah = ref({})
 const namaRuang = ref({})
-const diingat = { rumah: {}, nama: {}, batas: {} }
 
 const gantiPaket = ref(false)
 const cariPaket = ref('')
@@ -165,13 +166,13 @@ function pilihPaket(id) {
     isian.siswa_id = siswaPaket.value.filter((satu) => ! sudah.value.has(satu.id)).map((satu) => satu.id)
     isian.jam = [isian.jam[0]]
 
-    // Kelas yang dibagi dua ruang di mapel sebelumnya tetap dibagi, lalu tiap
-    // bagian kembali ke ruang yang diingat.
+    // Kelas yang dibagi dua ruang di jadwal terakhirnya tetap dibagi, lalu
+    // tiap bagian kembali ke ruang terakhirnya.
+    const susunan = susunanTerakhir(kelasPaket.value, props.ruangTerakhir)
     batas.value = Object.fromEntries(kelasPaket.value
-        .map((kelas) => [kelas.id, batasBagian(kelas, diingat.batas[kelas.id])])
+        .map((kelas) => [kelas.id, batasBagian(kelas, susunan.batas[kelas.id])])
         .filter(([, akhir]) => akhir !== null))
 
-    const susunan = pakaiSusunanLama(bagianPaket.value, diingat)
     rumah.value = susunan.rumah
     namaRuang.value = susunan.nama
     gantiPaket.value = false
@@ -623,19 +624,9 @@ function simpan() {
         .post('/operator/sesi/jadwalkan', {
             // Server kembali ke halaman yang sama untuk mapel berikutnya, dan
             // useForm mempertahankan isian lama. Jadi formulirnya diisi ulang
-            // dari isianAwal yang baru, dan susunan ruangnya diingat.
+            // dari isianAwal yang baru. Susunan ruangnya ikut ruangTerakhir
+            // yang baru dikirim server.
             onSuccess: () => {
-                Object.assign(diingat.rumah, rumah.value)
-                Object.assign(diingat.nama, namaRuang.value)
-
-                for (const kelas of kelasPaket.value) {
-                    if (batas.value[kelas.id] === undefined) {
-                        delete diingat.batas[kelas.id]
-                    } else {
-                        diingat.batas[kelas.id] = batasBagian(kelas, batas.value[kelas.id])
-                    }
-                }
-
                 isian.paket_id = null
                 isian.siswa_id = []
                 isian.jam = [props.isianAwal.mulai]

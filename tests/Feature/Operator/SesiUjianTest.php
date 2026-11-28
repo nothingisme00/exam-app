@@ -496,6 +496,32 @@ class SesiUjianTest extends TestCase
         $this->assertEqualsCanonicalizing($kedua, $sesi[1]->peserta()->pluck('siswa_id')->all());
     }
 
+    // Ruang terakhir tiap siswa di UTS atau UAS dikirim ke layar, supaya ruang
+    // kelas yang sudah diatur tidak diatur lagi untuk mapel berikutnya,
+    // keputusan pemilik produk 28 November 2026. Ulangan harian tidak ikut.
+    public function test_layar_jadwalkan_membawa_ruang_terakhir_tiap_siswa(): void
+    {
+        [$siti, $budi] = $this->isiKelas($this->kelas, ['Siti Rahma', 'Budi Pratama']);
+        $uts = $this->paketTerkunci('UTS Matematika', ['jenis_ujian' => 'UTS']);
+        $uas = $this->paketTerkunci('UAS Bahasa', ['mapel_id' => $this->mapelLain()->id]);
+        $ulangan = $this->paketTerkunci('UH Matematika', ['jenis_ujian' => PaketUjian::ULANGAN]);
+
+        $isi = function (SesiUjian $sesi, Pengguna $siswa, PaketUjian $paket) {
+            $sesi->peserta()->create(['siswa_id' => $siswa->id, 'paket_id' => $paket->id, 'status' => 'belum_masuk']);
+        };
+
+        $isi($this->sesiPada('Ruang Lama', '2026-12-01 07:30', '2026-12-01 09:00'), $siti, $uts);
+        $isi($this->sesiPada('Lab 1', '2026-12-02 07:30', '2026-12-02 09:00'), $siti, $uas);
+        $isi($this->sesiPada('XII DKV 1', '2026-12-01 07:30', '2026-12-01 09:00'), $budi, $uts);
+        $isi($this->sesiPada('Kelas UH', '2026-12-03 07:30', '2026-12-03 09:00'), $budi, $ulangan);
+
+        $this->actingAs($this->panitia)->get('/operator/sesi/jadwalkan')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('ruangTerakhir.'.$siti->id, 'Lab 1')
+                ->where('ruangTerakhir.'.$budi->id, 'XII DKV 1')
+        );
+    }
+
     // Absen untuk membagi kelas ke dua ruang dihitung dari seisi kelas sebelum
     // disaring sasaran mapel, supaya siswa paket agama duduk di ruang yang sama
     // dengan teman sekelasnya. Nomor absen dulu, lalu abjad nama untuk siswa

@@ -217,8 +217,8 @@ class SesiUjianController extends Controller
             : collect();
 
         // Dari pengalihan sesudah Jadwalkan: jam untuk mapel berikutnya, dan jam
-        // tadi untuk jenjang lain di jam yang sama. Ruangnya diingat layar,
-        // bukan alamat. Isian yang bukan tanggal diabaikan.
+        // tadi untuk jenjang lain di jam yang sama. Ruangnya dari
+        // ruangTerakhir, bukan alamat. Isian yang bukan tanggal diabaikan.
         $jam = function (string $kunci) use ($request) {
             $isi = (string) $request->query($kunci, '');
 
@@ -238,10 +238,31 @@ class SesiUjianController extends Controller
             // Ruang jenjang lain, keputusan pemilik produk 28 November 2026:
             // jadwal yang masih bisa ditumpangi, dan semua kelas tahun ini.
             'jadwalAda' => $tahun ? $this->jadwalAda($tahun) : collect(),
+            // Ruang terakhir tiap siswa di UTS atau UAS semester ini, supaya
+            // kelas yang sudah diatur ruangnya tidak diatur lagi untuk mapel
+            // berikutnya, keputusan pemilik produk 28 November 2026. Satu
+            // baris per siswa lewat DISTINCT ON. Disusun jadi ruang per kelas
+            // oleh susunanTerakhir di resources/js/jadwal.js.
+            'ruangTerakhir' => $tahun ? $this->ruangTerakhir($tahun) : (object) [],
             'kelasLain' => $tahun
                 ? Kelas::where('tahun_ajaran_id', $tahun->id)->orderBy('tingkat')->orderBy('nama')->get(['id', 'nama', 'tingkat'])
                 : collect(),
         ]);
+    }
+
+    private function ruangTerakhir(TahunAjaran $tahun): object
+    {
+        return (object) PesertaUjian::join('sesi_ujian as s', 's.id', '=', 'peserta_ujian.sesi_id')
+            ->join('paket_ujian as p', 'p.id', '=', 'peserta_ujian.paket_id')
+            ->where('s.tahun_ajaran_id', $tahun->id)
+            ->whereIn('p.jenis_ujian', PaketUjian::JENIS_UJIAN)
+            ->select(DB::raw('distinct on (peserta_ujian.siswa_id) peserta_ujian.siswa_id, s.ruangan'))
+            ->orderBy('peserta_ujian.siswa_id')
+            ->orderByDesc('s.jadwal_mulai')
+            ->orderByDesc('s.id')
+            ->toBase()
+            ->pluck('ruangan', 'siswa_id')
+            ->all();
     }
 
     // Jadwal yang bisa ditumpangi ujian lain di Jadwalkan ujian: belum dibuka,

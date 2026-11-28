@@ -62,8 +62,10 @@
 
         p { margin: 0; }
 
-        /* Logo sekolah di kiri, logo kedua di kanan. Kalau hanya satu, sisi
-           lainnya pengimbang selebar logo supaya tulisan tetap di tengah.
+        /* Logo kedua di kiri, logo sekolah di kanan, sama dengan kartu ujian
+           (ditukar atas permintaan pemilik produk 28 November 2026). Kalau
+           hanya satu, sisi lainnya pengimbang selebar logo supaya tulisan tetap
+           di tengah.
            Garis bawah ganda, tebal lalu tipis lewat ::after, karena bayangan
            tidak selalu ikut tercetak. Kop tidak lagi kembar dengan
            laporan-nilai sejak 28 November 2026. */
@@ -157,7 +159,7 @@
     <div class="lembar">
         <div class="kop">
             @if ($logo || $logoKedua)
-                @if ($logo)<img src="{{ $logo }}" alt="">@else<div class="pengimbang"></div>@endif
+                @if ($logoKedua)<img src="{{ $logoKedua }}" alt="">@else<div class="pengimbang"></div>@endif
             @endif
             <div class="teks">
                 <p class="sekolah">{{ $sekolah }}</p>
@@ -166,7 +168,7 @@
                 @if ($alamat !== '')<p class="alamat">{{ $alamat }}</p>@endif
             </div>
             @if ($logo || $logoKedua)
-                @if ($logoKedua)<img src="{{ $logoKedua }}" alt="">@else<div class="pengimbang"></div>@endif
+                @if ($logo)<img src="{{ $logo }}" alt="">@else<div class="pengimbang"></div>@endif
             @endif
         </div>
 

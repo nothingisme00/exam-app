@@ -86,34 +86,83 @@ export function batasBagian(kelas, isi) {
 
 const rentang = (dari, sampai) => (dari === sampai ? String(dari) : dari + '-' + sampai)
 
-// Susunan ruang Jadwalkan terakhir dipakai lagi untuk paket berikutnya selama
-// halamannya terbuka. ingat berisi rumah dan nama yang terakhir dikirim.
-// Bagian yang dulu menumpang ruang bagian yang tidak ikut paket ini tetap
-// bersama teman seruangnya, dan nama ruangnya ikut (27 November 2026). Dulu
-// bagian itu kembali ke ruangnya sendiri, jadi X SPA yang duduk di ruang X DKV
-// pindah ke ruang X SPA dengan token dan pengawas sendiri begitu paket Agama
-// Kristen tidak berisi siswa X DKV.
+// Susunan ruang dari jadwal terakhir tiap kelas, supaya kelas yang sudah diatur
+// ruangnya tidak diatur lagi untuk mapel berikutnya, keputusan pemilik produk
+// 28 November 2026. Dulu susunannya hanya diingat selama halaman Jadwalkan
+// terbuka. ruangTerakhir dari server berisi ruang terakhir tiap siswa di UTS
+// atau UAS semester ini. Hasilnya sama bentuknya dengan isi halaman: rumah,
+// nama ruang yang diganti, dan batas kelas yang dibagi dua ruang.
 //
-// Ruang di luar paket (RUANG_LUAR) tidak diingat, karena ruang jenjang lain
-// hanya berarti di jam ujian tadi. Bagian itu kembali ke ruangnya sendiri.
-export function pakaiSusunanLama(bagian, ingat) {
-    const ada = new Set(bagian.map((satu) => satu.id))
-    const pengganti = {}
+// - Kelas yang siswanya di satu ruang duduk utuh di ruang itu. Siswa di dua
+//   ruang atau lebih berarti kelas dibagi: batasnya urut terbesar di ruang
+//   berisi urut terkecil, dan bagian kedua di ruang yang paling banyak dipakai
+//   sisanya.
+// - Bagian yang ruangnya bernama sama digabung jadi satu ruang. Pemiliknya
+//   bagian yang namanya sama dengan nama ruang, kalau ada. Nama ruang hanya
+//   dicatat sebagai nama yang diganti kalau bukan nama bawaannya, supaya ruang
+//   gabungan tetap bernama gabungan sesuai kelas yang ikut.
+// - Kelas tanpa siswa yang pernah dijadwalkan memakai ruangnya sendiri.
+//
+// Ruang campur jenjang ikut teringat, karena dari server ruang pilihan Jam
+// yang sama tidak bisa dibedakan dari ruang biasa. Operator tetap bisa
+// memindahkannya.
+export function susunanTerakhir(kelas, ruangTerakhir) {
+    const batas = {}
+    const tempat = []
+
+    for (const satu of kelas) {
+        const per = new Map()
+
+        for (const orang of satu.siswa) {
+            const ruang = ruangTerakhir[orang.id]
+
+            if (ruang) {
+                per.set(ruang, [...(per.get(ruang) ?? []), orang.urut])
+            }
+        }
+
+        if (! per.size) {
+            continue
+        }
+
+        const urut = [...per.entries()].sort((a, b) => Math.min(...a[1]) - Math.min(...b[1]))
+        tempat.push({ id: String(satu.id), nama: satu.nama, ruang: urut[0][0] })
+
+        if (urut.length > 1 && satu.jumlah >= 2) {
+            batas[satu.id] = Math.max(...urut[0][1])
+            const kedua = urut.slice(1).sort((a, b) => b[1].length - a[1].length)[0][0]
+            tempat.push({ id: satu.id + ':2', nama: satu.nama + ' (2)', ruang: kedua })
+        }
+    }
+
     const rumah = {}
+    const nama = {}
+    const kelompok = kelompokkan(tempat)
 
-    for (const satu of bagian) {
-        const lama = String(ingat.rumah[satu.id] ?? satu.id)
+    for (const [ruang, isi] of kelompok) {
+        const pemilik = isi.find((satu) => satu.nama === ruang) ?? isi[0]
 
-        rumah[satu.id] = ada.has(lama) ? lama : lama.startsWith(RUANG_LUAR) ? satu.id : (pengganti[lama] ??= satu.id)
+        for (const satu of isi) {
+            rumah[satu.id] = pemilik.id
+        }
+
+        if (ruang !== pemilik.nama && ! ruang.startsWith(pemilik.nama + ' + ')) {
+            nama[pemilik.id] = ruang
+        }
     }
 
-    const nama = { ...ingat.nama }
+    return { rumah, nama, batas }
+}
 
-    for (const [lama, baru] of Object.entries(pengganti)) {
-        nama[baru] = ingat.nama[lama] ?? ''
+// Bukan Map.groupBy, karena Chrome lama di HP operator belum mengenalnya.
+function kelompokkan(tempat) {
+    const hasil = new Map()
+
+    for (const satu of tempat) {
+        hasil.set(satu.ruang, [...(hasil.get(satu.ruang) ?? []), satu])
     }
 
-    return { rumah, nama }
+    return hasil
 }
 
 // Batas kolom sesi_ujian.ruangan.
