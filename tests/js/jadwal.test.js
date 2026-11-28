@@ -544,6 +544,22 @@ describe('susun daftar jadwal per hari dan sesi', () => {
         expect(susunJadwalHari(daftar, { cari: 'kristen' }).flatMap((h) => h.sesi.flatMap((s) => s.ruang.map((r) => r.id)))).toEqual([3])
     })
 
+    it('cari mencocokkan nama kelas, dan ruang di satu sesi urut kelas pertamanya', () => {
+        const campur = [
+            ruang(6, '2026-12-05', '07:30 - 09:00', 'Lab 1', ['Matematika'], { kelas: [{ nama: 'XI TLM', siswa: 20 }] }),
+            ruang(7, '2026-12-05', '07:30 - 09:00', 'Aula', ['Matematika'], { kelas: [] }),
+            ruang(8, '2026-12-05', '07:30 - 09:00', 'X DKV', ['Matematika'], { kelas: [{ nama: 'XI DKV', siswa: 15 }, { nama: 'X DKV', siswa: 15 }] }),
+            ruang(9, '2026-12-05', '07:30 - 09:00', 'Lab 2', ['Matematika'], { kelas: [{ nama: 'X TLM 10', siswa: 10 }] }),
+            ruang(10, '2026-12-05', '07:30 - 09:00', 'Lab 3', ['Matematika'], { kelas: [{ nama: 'X TLM 9', siswa: 10 }] }),
+        ]
+
+        const urut = susunJadwalHari(campur)[0].sesi[0].ruang
+
+        expect(urut.map((r) => r.id)).toEqual([8, 10, 9, 6, 7])
+        expect(urut[0].kelas.map((k) => k.nama)).toEqual(['X DKV', 'XI DKV'])
+        expect(susunJadwalHari(campur, { cari: 'xi dkv' }).flatMap((h) => h.sesi.flatMap((s) => s.ruang.map((r) => r.id)))).toEqual([8])
+    })
+
     it('penyaring tanpa pengawas melewati ruang yang sudah ditutup dan membuang hari kosong', () => {
         const hari = susunJadwalHari(daftar, { tanpaPengawas: true })
 

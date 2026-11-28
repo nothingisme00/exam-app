@@ -30,6 +30,12 @@ const hari = computed(() => susunJadwalHari(props.daftar, { cari: cari.value, ta
 const kosongPengawas = computed(() => jumlahTanpaPengawas(props.daftar))
 const menyaring = computed(() => cari.value.trim() !== '' || tanpaPengawas.value)
 
+// Kolom Kelas, Ruang, Siswa, Pengawas, Keadaan mulai 768 piksel, dipakai
+// kepala kolom dan tiap baris. Ditulis utuh supaya Tailwind menemukannya.
+const kolomBaris = computed(() => (props.pakaiPengawas
+    ? 'md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_3.5rem_minmax(0,11.5rem)_9rem]'
+    : 'md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_3.5rem_9rem]'))
+
 // Pilihan lipat operator per hari dan per sesi. Bawaannya hari yang sudah
 // lewat dan sesi yang semua ruangnya ditutup terlipat. Selama mencari atau
 // menyaring semua yang tersisa terbuka, dan pilihan lipatnya dimulai lagi
@@ -172,13 +178,13 @@ async function batalkan(sesi, ujian) {
                  di baris berikutnya. -->
             <div class="flex flex-wrap items-center gap-2">
                 <template v-if="daftar.length">
-                    <label for="cari-ruang" class="sr-only">Cari ruang atau mapel</label>
+                    <label for="cari-ruang" class="sr-only">Cari kelas, ruang, atau mapel</label>
                     <input
                         id="cari-ruang"
                         v-model="cari"
                         type="search"
                         class="isian sm:w-72"
-                        placeholder="Cari ruang atau mapel"
+                        placeholder="Cari kelas, ruang, atau mapel"
                     >
                     <!-- Pola tombol penyaring berangka SaringKeadaan. Ruang yang
                          sudah ditutup tidak dihitung, karena tidak butuh
@@ -293,22 +299,44 @@ async function batalkan(sesi, ujian) {
                              tombol Buka di tiap baris. Mulai 768 piksel berkolom
                              seperti tabel. -->
                         <ul v-show="sesiDibuka(satu, sesi)" class="daftar mt-2">
+                            <!-- Kepala kolom mulai 768 piksel, keputusan pemilik
+                                 produk 28 November 2026: Kelas, Ruang, Siswa.
+                                 Templat kolomnya kembar dengan kolomBaris. -->
+                            <li aria-hidden="true" class="hidden bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-600 md:flex md:gap-3">
+                                <span class="grid min-w-0 grow gap-x-4" :class="kolomBaris">
+                                    <span>Kelas</span>
+                                    <span>Ruang</span>
+                                    <span class="text-right">Siswa</span>
+                                    <span v-if="pakaiPengawas">Pengawas</span>
+                                    <span>Keadaan</span>
+                                </span>
+                                <span class="w-5 shrink-0" />
+                            </li>
                             <li v-for="jadwal in sesi.ruang" :key="jadwal.id">
                                 <Link
                                     :href="'/operator/sesi/' + jadwal.id"
                                     class="flex min-h-14 items-center gap-3 px-4 py-3 transition-colors hover:bg-slate-50"
                                 >
-                                    <!-- Di HP dua baris: ruang dan keadaan, lalu siswa
-                                         dan pengawas. Mulai md kedua pembungkusnya
-                                         contents dan tiap isinya ditaruh di kolomnya. -->
-                                    <span class="grid min-w-0 grow gap-y-1 md:grid-cols-[minmax(0,1fr)_6rem_minmax(0,12rem)_9rem] md:items-center md:gap-x-4">
+                                    <!-- Di HP dua baris: kelas dan keadaan, lalu
+                                         ruang, siswa, dan pengawas. Mulai md kedua
+                                         pembungkusnya contents dan tiap isinya
+                                         ditaruh di kolomnya. -->
+                                    <span class="grid min-w-0 grow gap-y-1 md:items-center md:gap-x-4" :class="kolomBaris">
                                         <span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 md:contents">
-                                            <span class="min-w-0 text-base font-semibold wrap-break-word md:col-start-1 md:row-start-1">{{ jadwal.ruangan }}</span>
-                                            <Lencana class="md:col-start-4 md:row-start-1 md:justify-self-start" :warna="lencana(jadwal).warna">{{ lencana(jadwal).kata }}</Lencana>
+                                            <span class="min-w-0 md:col-start-1 md:row-start-1">
+                                                <template v-if="jadwal.kelas.length">
+                                                    <span v-for="kelas in jadwal.kelas" :key="kelas.nama" class="block text-base font-semibold wrap-break-word">
+                                                        {{ kelas.nama }}<span v-if="jadwal.kelas.length > 1" class="font-normal text-slate-600"> · {{ kelas.siswa }}</span>
+                                                    </span>
+                                                </template>
+                                                <span v-else class="block text-base text-slate-600">Belum ada siswa</span>
+                                            </span>
+                                            <Lencana class="md:row-start-1 md:justify-self-start" :class="pakaiPengawas ? 'md:col-start-5' : 'md:col-start-4'" :warna="lencana(jadwal).warna">{{ lencana(jadwal).kata }}</Lencana>
                                         </span>
                                         <span class="flex min-w-0 flex-wrap gap-x-1 text-base text-slate-600 md:contents">
-                                            <span class="whitespace-nowrap md:col-start-2 md:row-start-1">{{ jadwal.jumlah_peserta }} siswa<span v-if="pakaiPengawas" class="md:hidden"> ·</span></span>
-                                            <span v-if="pakaiPengawas" class="min-w-0 md:col-start-3 md:row-start-1 md:truncate">{{ jadwal.pengawas ?? 'Belum ada pengawas' }}</span>
+                                            <span class="min-w-0 wrap-break-word md:col-start-2 md:row-start-1 md:text-slate-900"><span v-if="! jadwal.ruangan.toLowerCase().startsWith('ruang')" class="md:hidden">Ruang </span>{{ jadwal.ruangan }}<span class="md:hidden"> ·</span></span>
+                                            <span class="whitespace-nowrap md:col-start-3 md:row-start-1 md:text-right md:tabular-nums">{{ jadwal.jumlah_peserta }}<span class="md:hidden"> siswa</span><span v-if="pakaiPengawas" class="md:hidden"> ·</span></span>
+                                            <span v-if="pakaiPengawas" class="min-w-0 md:col-start-4 md:row-start-1 md:truncate">{{ jadwal.pengawas ?? 'Belum ada pengawas' }}</span>
                                         </span>
                                     </span>
                                     <Ikon nama="panah" kelas="h-5 w-5 shrink-0 text-slate-400" />

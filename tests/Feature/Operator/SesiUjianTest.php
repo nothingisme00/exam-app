@@ -86,7 +86,9 @@ class SesiUjianTest extends TestCase
         $bin = $this->paketTerkunci('Paket BIN');
         $bin->forceFill(['mapel_id' => $this->mapelLain()->id])->save();
 
-        foreach ([[$siswa[0], $mtk], [$siswa[1], $mtk], [$siswa[2], $bin]] as [$orang, $paket]) {
+        $tamu = $this->isiKelas($this->buatKelas('X TKJ 1'), ['Rina Wati']);
+
+        foreach ([[$siswa[0], $mtk], [$siswa[1], $mtk], [$siswa[2], $bin], [$tamu[0], $mtk]] as [$orang, $paket]) {
             $sesi->peserta()->create(['siswa_id' => $orang->id, 'paket_id' => $paket->id, 'status' => 'belum_masuk']);
         }
 
@@ -96,7 +98,11 @@ class SesiUjianTest extends TestCase
                 ->where('daftar.0.hari', 'Selasa, 1 Desember 2026')
                 ->where('daftar.0.jam', '07:30 - 09:00')
                 ->where('daftar.0.mapel', ['Bahasa Indonesia', 'Matematika'])
-                ->where('daftar.0.jumlah_peserta', 3)
+                ->where('daftar.0.jumlah_peserta', 4)
+                // Kelas yang duduk di ruang itu, kolom pertama daftar sejak
+                // 28 November 2026. Urutannya diatur layar.
+                ->where('daftar.0.kelas', fn ($kelas) => collect($kelas)->sortBy('nama')->values()->all()
+                    === [['nama' => 'X TKJ 1', 'siswa' => 1], ['nama' => 'XII DKV 1', 'siswa' => 3]])
                 // Hari yang sudah lewat terlipat, dihitung dengan jam server.
                 ->where('hariIni', today()->toDateString())
         );

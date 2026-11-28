@@ -391,7 +391,8 @@ export function susunJadwal({ kelas, siswaId, ruang, sesiKelas, jam }) {
 export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {}) {
     const kata = cari.trim().toLowerCase()
     const cocok = (jadwal) => (! tanpaPengawas || tanpaPengawasBelumDitutup(jadwal))
-        && (kata === '' || [jadwal.ruangan, ...jadwal.mapel].some((teks) => teks.toLowerCase().includes(kata)))
+        && (kata === '' || [jadwal.ruangan, ...jadwal.mapel, ...(jadwal.kelas ?? []).map((satu) => satu.nama)]
+            .some((teks) => teks.toLowerCase().includes(kata)))
 
     const hari = new Map()
 
@@ -417,7 +418,24 @@ export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {
         satuHari.siswa += jadwal.jumlah_peserta
     }
 
-    return [...hari.values()].map((satu) => ({ ...satu, sesi: [...satu.sesi.values()] }))
+    // Kelas di tiap ruang urut nama, lalu ruang di satu sesi urut kelas
+    // pertamanya sejak 28 November 2026, karena kolom pertama daftar adalah
+    // kelas. Ruang tanpa siswa paling akhir.
+    const banding = (a, b) => a.localeCompare(b, 'id', { numeric: true, sensitivity: 'base' })
+    const urutKelas = (jadwal) => ({ ...jadwal, kelas: [...(jadwal.kelas ?? [])].sort((a, b) => banding(a.nama, b.nama)) })
+    const kelasPertama = (jadwal) => jadwal.kelas[0]?.nama ?? null
+    const urutRuang = (a, b) => {
+        if (kelasPertama(a) === null || kelasPertama(b) === null) {
+            return (kelasPertama(a) === null) - (kelasPertama(b) === null)
+        }
+
+        return banding(kelasPertama(a), kelasPertama(b))
+    }
+
+    return [...hari.values()].map((satu) => ({
+        ...satu,
+        sesi: [...satu.sesi.values()].map((sesi) => ({ ...sesi, ruang: sesi.ruang.map(urutKelas).sort(urutRuang) })),
+    }))
 }
 
 // Ujian yang bisa dibatalkan dari satu kelompok sesi, satu butir per paket.

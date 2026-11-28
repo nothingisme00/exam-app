@@ -68,6 +68,20 @@ class SesiUjianController extends Controller
             ->get(['peserta_ujian.sesi_id', 'paket_ujian.id', 'paket_ujian.nama', 'mapel.nama as mapel', DB::raw('count(*) as siswa')])
             ->groupBy('sesi_id');
 
+        // Kelas yang duduk di tiap ruang, kolom pertama daftar sejak 28
+        // November 2026, karena nama ruang belum tentu nama kelasnya. Satu
+        // query untuk semua jadwal, kelas di tahun ajaran aktif. Urutannya
+        // diatur layar lewat susunJadwalHari, karena urutan alami PHP
+        // mengabaikan spasi dan menaruh XII DKV 1 sebelum X TKJ 1.
+        $kelas = PesertaUjian::whereIn('sesi_id', $sesi->pluck('id'))
+            ->join('anggota_kelas', 'anggota_kelas.siswa_id', '=', 'peserta_ujian.siswa_id')
+            ->join('kelas', 'kelas.id', '=', 'anggota_kelas.kelas_id')
+            ->where('kelas.tahun_ajaran_id', $tahun?->id)
+            ->groupBy('peserta_ujian.sesi_id', 'kelas.nama')
+            ->toBase()
+            ->get(['peserta_ujian.sesi_id', 'kelas.nama', DB::raw('count(*) as siswa')])
+            ->groupBy('sesi_id');
+
         $nomorSesi = NomorSesi::untuk($sesi);
 
         // Layar mengelompokkan menurut hari, jadi urutannya wajib jadwal_mulai.
@@ -81,6 +95,10 @@ class SesiUjianController extends Controller
             'tanggal' => $satu->jadwal_mulai->toDateString(),
             'jam' => $satu->jadwal_mulai->format('H:i').' - '.$satu->jadwal_selesai->format('H:i'),
             'mulai' => $satu->jadwal_mulai->format('Y-m-d H:i'),
+            'kelas' => $kelas->get($satu->id, collect())
+                ->map(fn ($isi) => ['nama' => $isi->nama, 'siswa' => (int) $isi->siswa])
+                ->values()
+                ->all(),
             'mapel' => $paket->get($satu->id, collect())->pluck('mapel')->unique()->values()->all(),
             'paket' => $paket->get($satu->id, collect())
                 ->map(fn ($isi) => ['id' => $isi->id, 'nama' => $isi->nama, 'siswa' => (int) $isi->siswa])

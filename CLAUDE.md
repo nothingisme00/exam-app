@@ -9915,3 +9915,36 @@ gampang rusak:
    Kotak keterangan tetap kembar dengan laporan nilai.
 
 Tesnya di `DaftarHadirTest` dan `TampilanTest`.
+
+## Perubahan 28 November 2026: kolom Kelas, Ruang, Siswa di daftar Jadwal ujian
+
+Pemilik produk menilai daftar Jadwal ujian rancu, karena tiap baris hanya
+menulis nama ruang, dan nama ruang sering sama dengan nama kelas padahal kelas
+yang duduk di sana bisa lain. Ia minta kolom pertama Kelas, kedua Ruangan,
+ketiga Jumlah siswa, sisanya diatur supaya lebih jelas. Tiap baris tetap satu
+ruang dan satu tautan ke rinciannya. Tidak ada migrasi.
+
+Mulai 768 piksel tiap daftar sesi punya kepala kolom Kelas, Ruang, Siswa,
+Pengawas (hanya kalau mode pengawas menyala), dan Keadaan. Di HP tanpa kepala
+kolom: kelas tebal dan lencana, lalu "Ruang X FARMASI A · 17 siswa · pengawas".
+Hal yang gampang rusak:
+
+1. **Kelas tiap ruang dari satu query** di `SesiUjianController::index`,
+   `peserta_ujian` join `anggota_kelas` join `kelas` tahun ajaran aktif,
+   dikelompokkan per sesi dan nama kelas, sebagai kunci `kelas: [{ nama,
+   siswa }]`. Polanya sama dengan query paket untuk tombol Batalkan.
+2. **Urutan diatur layar, bukan server,** di `susunJadwalHari`: kelas dalam
+   tiap ruang urut nama, lalu ruang di satu sesi urut kelas pertamanya, dengan
+   `localeCompare` numerik. Ruang tanpa siswa paling akhir dan menulis Belum
+   ada siswa. Urutan alami PHP mengabaikan spasi dan menaruh XII DKV 1 sebelum
+   X TKJ 1, jadi jangan diurutkan di server.
+3. **Ruang berisi lebih dari satu kelas menulis tiap kelas di baris sendiri
+   beserta jumlahnya,** misalnya "X DKV · 15" dan "XI DKV · 15". Kolom Siswa
+   tetap total ruang.
+4. **Templat kolom satu computed `kolomBaris`,** dipakai kepala kolom dan tiap
+   baris. Dua bentuk ditulis utuh supaya Tailwind menemukannya, dengan dan
+   tanpa kolom Pengawas. Letak lencana mengikuti: kolom 5 atau 4.
+5. **Kotak cari ikut mencocokkan nama kelas,** labelnya "Cari kelas, ruang,
+   atau mapel".
+
+Tesnya di `SesiUjianTest` dan `tests/js/jadwal.test.js`.
