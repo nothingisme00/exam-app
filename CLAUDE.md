@@ -8848,9 +8848,9 @@ Logikanya `susunJadwalHari` dan `jumlahTanpaPengawas` di
 `resources/js/jadwal.js`, diuji `tests/js/jadwal.test.js`. Server hanya
 menambah prop `hariIni`. Hal yang gampang rusak:
 
-1. **Satu kelompok satu jam dan satu susunan mapel,** jadi Agama Islam dan
-   Agama Kristen di jam yang sama jadi dua kelompok berjudul sesi yang sama.
-   Ruang tanpa siswa berkelompok "Belum ada siswa".
+1. **Satu kelompok satu jam mulai sejak 29 November 2026,** lihat bagian
+   Jadwal ujian memenuhi layar lebar di akhir berkas. Dulu satu jam dan satu
+   susunan mapel, dan pemilik produk mengira jadwalnya ganda.
 2. **Lipat lewat `<h2>` dan `<h3>` berisi `<button aria-expanded>`,** bukan
    `<details>`, karena tombol Cetak daftar hadir duduk di samping judul hari.
    Bawaannya hari sebelum `hariIni` dan sesi yang semua ruangnya `ditutup`
@@ -10114,9 +10114,25 @@ Susulan di HP supaya sebaris dengan Jadwalkan ujian. Hal yang gampang rusak:
 7. **Lompat ke hari membuka harinya dulu,** lalu `nextTick` dan
    `scrollIntoView` ke `#hari-{tanggal}` yang ber-`scroll-mt-24`, halus kecuali
    perangkat minta gerak dikurangi.
+8. **Satu kotak satu jam mulai,** kunci kelompok `jadwal.mulai`, sama dengan
+   nomor Sesi. Sore hari yang sama pemilik produk melihat dua kotak Sesi 1
+   07:45, satu untuk ruang campur Agama Islam dan Kristen dan satu untuk ruang
+   Islam saja, lalu mengira Agama Islam terjadwal dua kali. Mapel kotak
+   gabungan semua ruangnya urut abjad, dan jamnya jam mulai sampai jam selesai
+   paling akhir di antara ruangnya.
+9. **Penanda tiap agama di baris ruang,** permintaan pemilik produk yang sama:
+   kalau kotaknya bermapel lebih dari satu, judulnya menulis tiap mapel bertitik
+   warna dan tiap ruang menulis "● Islam 17 ● Kristen 3" dari kunci `isi`
+   (`SesiUjianController::index`, satu butir per mapel, `label` nama agama
+   untuk mapel agama). Warna titik dari urutan mapel di kotak itu (`TITIK`,
+   sama dengan warna sesi Jadwalkan ujian). Kotak satu mapel tanpa penanda.
+   Tulisan "Hanya Agama Islam" untuk ruang yang tidak lengkap ditawarkan dan
+   tidak dipilih.
 
 Diperiksa lewat browse di porta 8020 sebagai operator SMK Contoh dengan ruang
 uji sementara di lima hari yang sudah dihapus lagi: 1920, 1366 bilah terbuka
 dan tertutup, 1024, 360, dan 320 tanpa geser ke samping, Lompat ke hari ke
-hari yang terlipat, mode gelap, mode pengawas mati, dan kartu Batalkan. Tesnya
-di `tests/js/jadwal.test.js`.
+hari yang terlipat, mode gelap, mode pengawas mati, dan kartu Batalkan. Kotak
+gabungan dan penanda agama dilihat di 1920 dan 360 dengan mapel Agama Islam
+dan Agama Kristen sementara, dan Batalkan di kotak itu membuka pilihan paket.
+Tesnya di `tests/js/jadwal.test.js` dan `SesiUjianTest`.

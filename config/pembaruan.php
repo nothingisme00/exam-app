@@ -31,7 +31,7 @@ return [
                 'isi' => [
                     'Memenuhi layar laptop dan monitor besar',
                     'Ringkasan, cari, dan lompat ke hari di kanan',
-                    'Ruang tanpa pengawas ditandai kuning',
+                    'Satu sesi satu kotak, bertanda agama tiap ruang',
                 ],
             ],
         ],

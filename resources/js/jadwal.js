@@ -433,10 +433,14 @@ export function susunJadwal({ kelas, siswaId, ruang, sesiKelas, jam }) {
 
 // Daftar Jadwal ujian operator, dikelompokkan per hari lalu per sesi,
 // keputusan pemilik produk 27 November 2026 karena satu hari bisa puluhan
-// ruang. Urutan server (jam mulai, lalu nama ruang) dipertahankan. Satu
-// kelompok satu jam dan satu susunan mapel, jadi ruang Agama Islam dan Agama
-// Kristen di jam yang sama jadi dua kelompok. Hari dan kelompok yang kosong
-// sesudah disaring dibuang.
+// ruang. Urutan server (jam mulai, lalu nama ruang) dipertahankan. Hari dan
+// kelompok yang kosong sesudah disaring dibuang.
+//
+// Satu kelompok satu jam mulai sejak 29 November 2026, sama dengan nomor Sesi.
+// Dulu satu jam dan satu susunan mapel, dan pemilik produk mengira jadwalnya
+// ganda karena ruang campur Islam Kristen dan ruang Islam saja jadi dua kotak
+// Sesi 1. Mapel kelompok gabungan semua ruangnya, urut abjad, dan jamnya jam
+// mulai sampai jam selesai paling akhir.
 export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {}) {
     const kata = cari.trim().toLowerCase()
     const cocok = (jadwal) => (! tanpaPengawas || tanpaPengawasBelumDitutup(jadwal))
@@ -451,15 +455,20 @@ export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {
         }
 
         const satuHari = hari.get(jadwal.tanggal)
-        const mapel = jadwal.mapel.length ? jadwal.mapel.join(', ') : 'Belum ada siswa'
-        const kunci = jadwal.jam + '|' + mapel
+        const [jamMulai, jamSelesai] = jadwal.jam.split(' - ')
 
-        if (! satuHari.sesi.has(kunci)) {
-            satuHari.sesi.set(kunci, { kunci, mulai: jadwal.mulai, nomor_sesi: jadwal.nomor_sesi, jam: jadwal.jam, mapel, ruang: [], siswa: 0, tanpaPengawas: 0, selesai: true })
+        if (! satuHari.sesi.has(jadwal.mulai)) {
+            satuHari.sesi.set(jadwal.mulai, { kunci: jadwal.mulai, mulai: jadwal.mulai, nomor_sesi: jadwal.nomor_sesi, jamMulai, jamSelesai, mapel: new Set(), ruang: [], siswa: 0, tanpaPengawas: 0, selesai: true })
         }
 
-        const sesi = satuHari.sesi.get(kunci)
+        const sesi = satuHari.sesi.get(jadwal.mulai)
 
+        // Jam ditulis HH:MM, jadi dibandingkan sebagai teks.
+        if (jamSelesai > sesi.jamSelesai) {
+            sesi.jamSelesai = jamSelesai
+        }
+
+        jadwal.mapel.forEach((satu) => sesi.mapel.add(satu))
         sesi.ruang.push(jadwal)
         sesi.siswa += jadwal.jumlah_peserta
         sesi.tanpaPengawas += tanpaPengawasBelumDitutup(jadwal) ? 1 : 0
@@ -484,7 +493,12 @@ export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {
 
     return [...hari.values()].map((satu) => ({
         ...satu,
-        sesi: [...satu.sesi.values()].map((sesi) => ({ ...sesi, ruang: sesi.ruang.map(urutKelas).sort(urutRuang) })),
+        sesi: [...satu.sesi.values()].map(({ jamMulai, jamSelesai, ...sesi }) => ({
+            ...sesi,
+            jam: jamMulai + ' - ' + jamSelesai,
+            mapel: [...sesi.mapel].sort(banding),
+            ruang: sesi.ruang.map(urutKelas).sort(urutRuang),
+        })),
     }))
 }
 

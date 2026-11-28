@@ -61,11 +61,11 @@ class SesiUjianController extends Controller
         $paket = PesertaUjian::whereIn('sesi_id', $sesi->pluck('id'))
             ->join('paket_ujian', 'paket_ujian.id', '=', 'peserta_ujian.paket_id')
             ->join('mapel', 'mapel.id', '=', 'paket_ujian.mapel_id')
-            ->groupBy('peserta_ujian.sesi_id', 'paket_ujian.id', 'paket_ujian.nama', 'mapel.nama')
+            ->groupBy('peserta_ujian.sesi_id', 'paket_ujian.id', 'paket_ujian.nama', 'mapel.nama', 'mapel.agama')
             ->orderBy('mapel.nama')
             ->orderBy('paket_ujian.nama')
             ->toBase()
-            ->get(['peserta_ujian.sesi_id', 'paket_ujian.id', 'paket_ujian.nama', 'mapel.nama as mapel', DB::raw('count(*) as siswa')])
+            ->get(['peserta_ujian.sesi_id', 'paket_ujian.id', 'paket_ujian.nama', 'mapel.nama as mapel', 'mapel.agama', DB::raw('count(*) as siswa')])
             ->groupBy('sesi_id');
 
         // Kelas yang duduk di tiap ruang, kolom pertama daftar sejak 28
@@ -100,6 +100,14 @@ class SesiUjianController extends Controller
                 ->values()
                 ->all(),
             'mapel' => $paket->get($satu->id, collect())->pluck('mapel')->unique()->values()->all(),
+            // Penanda tiap mapel di baris ruang, keputusan pemilik produk 29
+            // November 2026: ruang campur Islam dan Kristen menulis jumlah
+            // siswa tiap agama. Mapel agama ditulis nama agamanya saja.
+            'isi' => $paket->get($satu->id, collect())
+                ->groupBy('mapel')
+                ->map(fn ($isi, $mapel) => ['mapel' => $mapel, 'label' => $isi->first()->agama ?? $mapel, 'siswa' => (int) $isi->sum('siswa')])
+                ->values()
+                ->all(),
             'paket' => $paket->get($satu->id, collect())
                 ->map(fn ($isi) => ['id' => $isi->id, 'nama' => $isi->nama, 'siswa' => (int) $isi->siswa])
                 ->values()

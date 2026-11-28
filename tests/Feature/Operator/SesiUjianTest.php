@@ -4,6 +4,7 @@ namespace Tests\Feature\Operator;
 
 use App\Enums\Peran;
 use App\Models\Kelas;
+use App\Models\Mapel;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\PesertaUjian;
@@ -86,9 +87,14 @@ class SesiUjianTest extends TestCase
         $bin = $this->paketTerkunci('Paket BIN');
         $bin->forceFill(['mapel_id' => $this->mapelLain()->id])->save();
 
-        $tamu = $this->isiKelas($this->buatKelas('X TKJ 1'), ['Rina Wati']);
+        $pak = $this->paketTerkunci('Paket PAK');
+        $pak->forceFill(['mapel_id' => Mapel::create([
+            'sekolah_id' => $this->guru->sekolah_id, 'kode' => 'PAK', 'nama' => 'Pendidikan Agama Kristen', 'agama' => 'Kristen',
+        ])->id])->save();
 
-        foreach ([[$siswa[0], $mtk], [$siswa[1], $mtk], [$siswa[2], $bin], [$tamu[0], $mtk]] as [$orang, $paket]) {
+        $tamu = $this->isiKelas($this->buatKelas('X TKJ 1'), ['Rina Wati', 'Yohanes Putra']);
+
+        foreach ([[$siswa[0], $mtk], [$siswa[1], $mtk], [$siswa[2], $bin], [$tamu[0], $mtk], [$tamu[1], $pak]] as [$orang, $paket]) {
             $sesi->peserta()->create(['siswa_id' => $orang->id, 'paket_id' => $paket->id, 'status' => 'belum_masuk']);
         }
 
@@ -97,12 +103,19 @@ class SesiUjianTest extends TestCase
                 ->component('Operator/SesiUjian')
                 ->where('daftar.0.hari', 'Selasa, 1 Desember 2026')
                 ->where('daftar.0.jam', '07:30 - 09:00')
-                ->where('daftar.0.mapel', ['Bahasa Indonesia', 'Matematika'])
-                ->where('daftar.0.jumlah_peserta', 4)
+                ->where('daftar.0.mapel', ['Bahasa Indonesia', 'Matematika', 'Pendidikan Agama Kristen'])
+                ->where('daftar.0.jumlah_peserta', 5)
+                // Penanda tiap mapel di baris ruang sejak 29 November 2026.
+                // Mapel agama ditulis nama agamanya.
+                ->where('daftar.0.isi', [
+                    ['mapel' => 'Bahasa Indonesia', 'label' => 'Bahasa Indonesia', 'siswa' => 1],
+                    ['mapel' => 'Matematika', 'label' => 'Matematika', 'siswa' => 3],
+                    ['mapel' => 'Pendidikan Agama Kristen', 'label' => 'Kristen', 'siswa' => 1],
+                ])
                 // Kelas yang duduk di ruang itu, kolom pertama daftar sejak
                 // 28 November 2026. Urutannya diatur layar.
                 ->where('daftar.0.kelas', fn ($kelas) => collect($kelas)->sortBy('nama')->values()->all()
-                    === [['nama' => 'X TKJ 1', 'siswa' => 1], ['nama' => 'XII DKV 1', 'siswa' => 3]])
+                    === [['nama' => 'X TKJ 1', 'siswa' => 2], ['nama' => 'XII DKV 1', 'siswa' => 3]])
                 // Hari yang sudah lewat terlipat, dihitung dengan jam server.
                 ->where('hariIni', today()->toDateString())
         );

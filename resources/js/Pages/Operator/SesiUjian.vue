@@ -80,6 +80,15 @@ async function lompat(satu) {
 
 const angka = (nilai) => nilai.toLocaleString('id-ID')
 
+// Sesi yang berisi beberapa mapel, misalnya Agama Islam dan Agama Kristen di
+// ruang yang sama, memberi tiap mapel satu warna titik di judul kartu dan di
+// baris ruangnya. Keputusan pemilik produk 29 November 2026. Warnanya sama
+// dengan warna sesi di Jadwalkan ujian, dan nama mapelnya selalu tertulis.
+const TITIK = ['bg-merek-700', 'bg-orange-500', 'bg-cyan-600', 'bg-slate-500']
+
+const titikMapel = (sesi, mapel) => TITIK[sesi.mapel.indexOf(mapel) % TITIK.length]
+const isiUrut = (sesi, jadwal) => [...jadwal.isi].sort((a, b) => sesi.mapel.indexOf(a.mapel) - sesi.mapel.indexOf(b.mapel))
+
 // Nama jadwal tidak ditanyakan, server menulisnya dari ruang dan jam.
 // Pengawas juga tidak dipilih di sini. Ia dipasang lewat link pengawas di
 // halaman rinci jadwal, karena pengawas bisa orang luar yang tidak punya akun.
@@ -346,7 +355,13 @@ async function batalkan(sesi, ujian) {
                                         </span>
                                         <span class="min-w-0">
                                             <span class="block text-base font-semibold whitespace-nowrap">{{ sesi.jam }}</span>
-                                            <span class="block text-base font-normal wrap-break-word">{{ sesi.mapel }}</span>
+                                            <span v-if="sesi.mapel.length > 1" class="flex flex-wrap gap-x-3 text-base font-normal">
+                                                <span v-for="mapel in sesi.mapel" :key="mapel" class="inline-flex min-w-0 items-center gap-1.5 wrap-break-word">
+                                                    <span class="size-2.5 shrink-0 rounded-full" :class="titikMapel(sesi, mapel)" aria-hidden="true" />
+                                                    {{ mapel }}
+                                                </span>
+                                            </span>
+                                            <span v-else class="block text-base font-normal wrap-break-word">{{ sesi.mapel[0] ?? 'Belum ada siswa' }}</span>
                                             <span class="block text-sm font-normal text-slate-600">
                                                 <span class="whitespace-nowrap">{{ angka(sesi.ruang.length) }} ruang</span> ·
                                                 <span class="whitespace-nowrap">{{ angka(sesi.siswa) }} siswa</span>
@@ -407,6 +422,16 @@ async function batalkan(sesi, ujian) {
                                                             </span>
                                                         </template>
                                                         <span v-else class="block text-base text-slate-600">Belum ada siswa</span>
+                                                        <!-- Penanda tiap mapel, misalnya Islam 17 dan
+                                                             Kristen 3, hanya kalau sesinya berisi lebih
+                                                             dari satu mapel. Warnanya sama dengan titik
+                                                             di judul kartu. -->
+                                                        <span v-if="sesi.mapel.length > 1 && jadwal.isi.length" class="mt-1 flex flex-wrap gap-x-3 text-sm text-slate-700">
+                                                            <span v-for="isi in isiUrut(sesi, jadwal)" :key="isi.mapel" class="inline-flex items-center gap-1.5 whitespace-nowrap">
+                                                                <span class="size-2 shrink-0 rounded-full" :class="titikMapel(sesi, isi.mapel)" aria-hidden="true" />
+                                                                {{ isi.label }} <span class="font-semibold tabular-nums">{{ isi.siswa }}</span>
+                                                            </span>
+                                                        </span>
                                                     </span>
                                                     <Lencana class="@3xl:row-start-1 @3xl:justify-self-start" :class="pakaiPengawas ? '@3xl:col-start-5' : '@3xl:col-start-4'" :warna="lencana(jadwal).warna">{{ lencana(jadwal).kata }}</Lencana>
                                                 </span>
