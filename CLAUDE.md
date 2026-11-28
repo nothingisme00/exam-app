@@ -9995,3 +9995,19 @@ Hal yang gampang rusak:
    Sesi tiap kelas tidak teringat dan tetap dibagi ulang `bagiKelas`.
 
 Tesnya di `SesiUjianTest` dan `tests/js/jadwal.test.js`.
+## Perubahan 28 November 2026: kelas simulasi per jenjang
+
+Kartu Buat simulasi dulu menderetkan kelas urut abjad, jadi X, XI, dan XII
+bercampur. Atas permintaan pemilik produk kelasnya dikelompokkan per jenjang:
+judul "Kelas X · 7 kelas · 162 siswa" dengan tombol Centang Kelas X atau Hapus
+centang untuk jenjang itu, lalu grid kelasnya. Centang semua seisi sekolah
+tetap ada. Tidak ada migrasi. Hal yang gampang rusak:
+
+1. **`pilihanKelas` urut `tingkat` lalu `nama`** di `SimulasiController::index`
+   dan membawa `tingkat` dan `jenjang` (`PaketUjian::namaTingkat`).
+2. **`kelompokKelas` di `Operator/Simulasi.vue`** mengurutkan kelas di tiap
+   jenjang dengan `localeCompare` numerik, jadi X TLM 9 sebelum X TLM 10.
+   Kelas tanpa jenjang di Lainnya paling akhir.
+3. **Judul jenjang hanya tampil kalau jenjangnya lebih dari satu.**
+
+Tesnya `test_pilihan_kelas_urut_jenjang_dan_membawa_jenjangnya` di `SimulasiTest`.

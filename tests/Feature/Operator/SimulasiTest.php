@@ -456,6 +456,22 @@ class SimulasiTest extends TestCase
         );
     }
 
+    // Dikelompokkan per jenjang di layar sejak 28 November 2026, jadi server
+    // mengirim jenjang lebih dulu, baru abjad nama.
+    public function test_pilihan_kelas_urut_jenjang_dan_membawa_jenjangnya(): void
+    {
+        $this->kelasAsli('X TLM', ['Rina Wati'])->update(['tingkat' => 10]);
+
+        $this->actingAs($this->operator)->get('/operator/simulasi')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('pilihanKelas.0.nama', 'X TLM')
+                ->where('pilihanKelas.0.tingkat', 10)
+                ->where('pilihanKelas.0.jenjang', 'Kelas X')
+                ->where('pilihanKelas.1.nama', 'XII DKV 1')
+                ->where('pilihanKelas.1.jenjang', 'Kelas XII')
+        );
+    }
+
     public function test_kelas_sekolah_lain_tahun_lalu_dan_durasi_ditolak(): void
     {
         $lain = Sekolah::create(['nama' => 'SMK Lain', 'aktif' => true]);

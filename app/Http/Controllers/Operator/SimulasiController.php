@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Operator\BuatSimulasiRequest;
 use App\Http\Requests\Operator\UlangiSimulasiRequest;
 use App\Models\Kelas;
+use App\Models\PaketUjian;
 use App\Models\Sekolah;
 use App\Models\SesiUjian;
 use App\Support\HapusSekolah;
@@ -44,11 +45,16 @@ class SimulasiController extends Controller
             'pilihanKelas' => fn () => $latihan ? [] : $this->kelasAsli($induk)
                 ->whereHas('siswa')
                 ->withCount('siswa')
+                // Dikelompokkan per jenjang di layar, permintaan pemilik
+                // produk 28 November 2026.
+                ->orderBy('tingkat')
                 ->orderBy('nama')
                 ->get()
                 ->map(fn (Kelas $kelas) => [
                     'id' => $kelas->id,
                     'nama' => $kelas->nama,
+                    'tingkat' => $kelas->tingkat,
+                    'jenjang' => PaketUjian::namaTingkat($kelas->tingkat),
                     'jumlah_siswa' => $kelas->siswa_count,
                 ]),
             'paling' => SimulasiSekolah::SISWA_PALING_BANYAK,

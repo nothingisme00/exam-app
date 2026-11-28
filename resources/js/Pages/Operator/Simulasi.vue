@@ -97,6 +97,41 @@ const galatKelas = computed(() => Object.entries(buat.errors)
 function pilihKelas(id, nyala) {
     buat.kelas_ids = nyala ? [...buat.kelas_ids, id] : buat.kelas_ids.filter((lain) => lain !== id)
 }
+
+// Kelas dikelompokkan per jenjang, permintaan pemilik produk 28 November 2026,
+// karena urut abjad mencampur X, XI, dan XII. Angka dibaca sebagai angka, jadi
+// X TLM 9 sebelum X TLM 10. Kelas tanpa jenjang di Lainnya paling akhir.
+const kelompokKelas = computed(() => {
+    const jenjang = new Map()
+
+    for (const kelas of props.pilihanKelas) {
+        const kunci = kelas.tingkat ?? null
+
+        if (! jenjang.has(kunci)) {
+            jenjang.set(kunci, { kunci, nama: kelas.jenjang ?? 'Lainnya', kelas: [] })
+        }
+
+        jenjang.get(kunci).kelas.push(kelas)
+    }
+
+    return [...jenjang.values()]
+        .sort((a, b) => (a.kunci ?? 99) - (b.kunci ?? 99))
+        .map((satu) => ({
+            ...satu,
+            kelas: [...satu.kelas].sort((a, b) => a.nama.localeCompare(b.nama, 'id', { numeric: true, sensitivity: 'base' })),
+            siswa: satu.kelas.reduce((jumlah, kelas) => jumlah + kelas.jumlah_siswa, 0),
+        }))
+})
+
+const jenjangPenuh = (satu) => satu.kelas.every((kelas) => buat.kelas_ids.includes(kelas.id))
+
+function alihJenjang(satu) {
+    const id = satu.kelas.map((kelas) => kelas.id)
+
+    buat.kelas_ids = jenjangPenuh(satu)
+        ? buat.kelas_ids.filter((lain) => ! id.includes(lain))
+        : [...new Set([...buat.kelas_ids, ...id])]
+}
 const ulang = useForm({ durasi_menit: String(props.latihan?.durasi ?? 15), jadwal_mulai: sekarang() })
 const tersalin = ref('')
 
@@ -230,19 +265,33 @@ watch(() => props.latihan?.kelas, (kelas) => {
                     </button>
                 </div>
 
-                <div class="mt-2 grid gap-2 sm:grid-cols-2">
-                    <Centang
-                        v-for="kelas in pilihanKelas"
-                        :key="kelas.id"
-                        class="w-full"
-                        :model-value="buat.kelas_ids.includes(kelas.id)"
-                        @update:model-value="pilihKelas(kelas.id, $event)"
-                    >
-                        <span class="flex items-center justify-between gap-3">
-                            <span class="min-w-0 font-medium wrap-break-word">{{ kelas.nama }}</span>
-                            <span class="shrink-0 text-sm font-normal text-slate-600 tabular-nums">{{ kelas.jumlah_siswa }} siswa</span>
-                        </span>
-                    </Centang>
+                <div class="mt-2 space-y-4">
+                    <div v-for="satu in kelompokKelas" :key="satu.kunci ?? 'lain'" role="group" :aria-label="kelompokKelas.length > 1 ? satu.nama : undefined">
+                        <div v-if="kelompokKelas.length > 1" class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                            <p class="text-base">
+                                <span class="font-semibold">{{ satu.nama }}</span>
+                                <span class="text-slate-600"> · <span class="whitespace-nowrap">{{ satu.kelas.length }} kelas</span> · <span class="whitespace-nowrap tabular-nums">{{ satu.siswa }} siswa</span></span>
+                            </p>
+                            <button v-if="satu.kelas.length > 1" type="button" class="tombol tombol-sekunder tombol-kecil" @click="alihJenjang(satu)">
+                                {{ jenjangPenuh(satu) ? 'Hapus centang' : 'Centang ' + satu.nama }}
+                            </button>
+                        </div>
+
+                        <div class="grid gap-2 sm:grid-cols-2">
+                            <Centang
+                                v-for="kelas in satu.kelas"
+                                :key="kelas.id"
+                                class="w-full"
+                                :model-value="buat.kelas_ids.includes(kelas.id)"
+                                @update:model-value="pilihKelas(kelas.id, $event)"
+                            >
+                                <span class="flex items-center justify-between gap-3">
+                                    <span class="min-w-0 font-medium wrap-break-word">{{ kelas.nama }}</span>
+                                    <span class="shrink-0 text-sm font-normal text-slate-600 tabular-nums">{{ kelas.jumlah_siswa }} siswa</span>
+                                </span>
+                            </Centang>
+                        </div>
+                    </div>
                 </div>
 
                 <p class="mt-3 text-base tabular-nums" :class="{ 'text-red-700': kelewatan }">
