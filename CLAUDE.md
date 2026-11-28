@@ -1807,7 +1807,9 @@ tetap boleh NULL dan mengunci menolak paket tanpa durasi. Target soal per
 paket juga tetap boleh dikosongkan operator lewat `AturanPaket.vue`.
 Nama paket terisi sendiri berbentuk "UTS - Matematika - Kelas X" sejak 12
 Oktober 2026, atas permintaan pemilik produk. Bagian kelasnya jenjang, bukan
-daftar nama kelas, supaya tetap pendek walaupun kelasnya banyak.
+daftar nama kelas, supaya tetap pendek walaupun kelasnya banyak. Sejak 28
+November 2026 paket untuk sebagian kelas menyebut nama kelasnya, lihat
+bagian nama paket menyebut tujuan kelasnya di akhir berkas.
 
 **Hak guru lewat pembuat paket, bukan mapel.** Trait `MengampuMapel` diganti
 `Guru\MemilikiPaket`, yang memeriksa `paket.dibuat_oleh`. Guru lain bermapel
@@ -9502,3 +9504,54 @@ ditutup, kedua halaman cetak, dan akun latihan Budi yang hanya melihat paket
 XII DKV 1 di Hasil. Data uji dan wali sementaranya sudah dihapus. Koreksi esai
 lewat akun wali dan PDF cetak belum dicoba lewat browser. Tesnya di
 `SimulasiTest` dan `SinkronUjianTest`.
+
+## Perubahan 28 November 2026: nama paket menyebut tujuan kelasnya
+
+Pemilik produk minta nama paket mapel jurusan seperti Dasar Program Keahlian
+menyebut ke kelas mana tujuannya, karena paket DPK tiap jurusan sama sama
+tertulis "UAS - Dasar Program Keahlian - Kelas X" di Setoran soal, Paket ujian,
+dan Jadwalkan ujian, yang memakai nama paket sebagai judul kalau mapelnya
+kembar. Dipilih dari pertanyaan: mapel jurusan menulis **jenjang dan jurusan**
+(nama kelas tidak dipilih), paket mapel umum untuk **sebagian kelas menulis nama
+kelasnya** (hanya mapel jurusan tidak dipilih), dan **paket lama ikut diganti**
+(hanya paket baru tidak dipilih). PRD 7.3 sudah diperbarui. Migrasinya
+`2026_11_28_000200_tujuan_kelas_di_nama_paket`, hanya mengganti nama.
+
+Satu aturan, kembar di `namaPaket` di `resources/js/mapel.js` (Paket baru dan
+kartu Ubah) dan `PaketUjian::namaUsulan` (Salin ke jenjang lain dan migrasinya).
+Contoh tesnya sama di `tests/js/mapel.test.js` dan `NamaPaketTest`. Kalau satu
+diubah, ubah yang lain. Hal yang gampang rusak:
+
+1. **Kelas yang bisa dituju dibaca lewat `kelasCocok`,** yang dipindah dari
+   `PilihSasaran.vue` ke `mapel.js` dan dipakai keduanya, jadi sama persis
+   dengan kelas yang ditawarkan. Mapel umum berarti semua kelas jenjang itu.
+2. **Semua kelas yang bisa dituju tercentang, atau belum ada yang dicentang,
+   berarti `Kelas X`** ditambah jurusan atau agama mapelnya, kecuali sudah
+   tertulis di nama mapel tanpa peduli huruf besar: `Kelas X FARMASI`, tetapi
+   `UAS - Agama Kristen - Kelas X`. Jurusan ditulis persis seperti di menu Mata
+   pelajaran, karena DKV dan TLM rusak kalau dijadikan huruf judul.
+3. **Sebagian kelas berarti nama kelasnya urut nama, digabung ` + `,** dan
+   lebih dari tiga kelas ditulis dua nama lalu `+ 2 kelas lain`, sama dengan
+   pratinjau yang dipilih. Urutan nama dari `orderBy('nama')` di database,
+   sama dengan `pilihanJenjang` yang dibaca layar.
+4. **Kelas yang dicentang tetapi tidak cocok dengan mapelnya diabaikan.**
+5. **Nama ikut berganti selama guru belum mengetik namanya sendiri,** lewat dua
+   `watch` lama di `Guru/PaketBaru.vue`. Kartu Ubah hanya mengikuti kalau nama
+   paket saat kartu dibuka sama dengan usulan untuk mapel, jenjang, dan kelasnya.
+6. **Migrasi hanya mengganti nama yang sama persis dengan bentuk lama,**
+   `sebutan - mapel - Kelas X` dengan sebutan sekolah paket itu sekarang, untuk
+   semua status termasuk terkunci dan ulangan harian. Paket tanpa jenjang atau
+   tanpa kelas tujuan dibiarkan. Sekolah yang mengganti sebutan UTS sesudah
+   paketnya dibuat tidak ikut terganti, dan itu diterima.
+7. `SimulasiSekolah` tidak diubah, karena paket UTS latihannya sudah menyebut
+   kelas dan sesinya sendiri.
+
+Diperiksa lewat browse di 360 piksel di porta 8020 sebagai Budi SMK Contoh
+dengan mapel DPK jurusan DKV sementara yang sudah dihapus lagi: Paket baru
+menulis `Kelas XII DKV` lalu `XII DKV 2` begitu XII DKV 1 dilepas, nama yang
+diketik sendiri tetap, dan kartu Ubah paket 20 berganti `XII DKV 1`. Migrasinya
+sudah dijalankan di database laptop dan mengganti paket 19 saja. Database beta
+belum.
+
+Tesnya di `tests/js/mapel.test.js`, `tests/Feature/NamaPaketTest.php`, dan
+`SalinPaketTest`.

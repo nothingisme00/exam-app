@@ -30,3 +30,45 @@ export function jumlahCocok(ringkas, mapel) {
 
     return ringkas.jumlah
 }
+
+// Kelas satu jenjang yang bisa dituju mapel itu, masing masing dengan jumlah
+// siswa yang ikut. Kelas tanpa siswa yang cocok tidak ditawarkan. Dipakai
+// PilihSasaran dan namaPaket.
+export function kelasCocok(jenjang, mapel) {
+    const sasaran = sasaranMapel(mapel)
+
+    return (jenjang?.kelas ?? [])
+        .map((kelas) => ({ ...kelas, cocok: jumlahCocok(kelas.ringkas, mapel) }))
+        .filter((kelas) => ! sasaran || kelas.cocok > 0)
+}
+
+// Nama paket yang terisi sendiri di Paket baru dan kartu Ubah. Sejak 28
+// November 2026 menyebut tujuan kelasnya, keputusan pemilik produk, karena
+// paket DPK tiap jurusan dulu sama sama tertulis "UAS - Dasar Program
+// Keahlian - Kelas X". Semua kelas yang bisa dituju berarti jenjang ditambah
+// jurusan atau agama mapelnya, sebagian kelas berarti nama kelasnya. Kembar
+// dengan PaketUjian::namaUsulan untuk Salin ke jenjang lain.
+export function namaPaket(sebutan, mapel, jenjang, kelasIds) {
+    return [sebutan, mapel?.nama, tujuanKelas(mapel, jenjang, kelasIds)].filter(Boolean).join(' - ')
+}
+
+function tujuanKelas(mapel, jenjang, kelasIds) {
+    if (! jenjang) {
+        return null
+    }
+
+    const bisa = kelasCocok(jenjang, mapel)
+    const dipilih = bisa.filter((kelas) => kelasIds.includes(kelas.id)).map((kelas) => kelas.nama)
+
+    if (! dipilih.length || dipilih.length === bisa.length) {
+        const sasaran = sasaranMapel(mapel)
+
+        return sasaran && ! mapel.nama.toLowerCase().includes(sasaran.toLowerCase())
+            ? jenjang.nama + ' ' + sasaran
+            : jenjang.nama
+    }
+
+    return dipilih.length > 3
+        ? dipilih.slice(0, 2).join(' + ') + ' + ' + (dipilih.length - 2) + ' kelas lain'
+        : dipilih.join(' + ')
+}

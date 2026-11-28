@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\SasaranMapel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\Table;
@@ -37,6 +38,39 @@ class PaketUjian extends Model
         $romawi = [7 => 'VII', 8 => 'VIII', 9 => 'IX', 10 => 'X', 11 => 'XI', 12 => 'XII', 13 => 'XIII'];
 
         return $tingkat ? 'Kelas '.$romawi[$tingkat] : null;
+    }
+
+    // Nama paket yang terisi sendiri, keputusan pemilik produk 28 November
+    // 2026. Semua kelas jenjang yang bisa dituju mapel itu ditulis "Kelas X"
+    // ditambah jurusan atau agama mapelnya, sebagian kelas ditulis nama
+    // kelasnya, supaya paket DPK tiap jurusan tidak lagi tertulis sama. Kembar
+    // dengan namaPaket di resources/js/mapel.js. Dipakai Salin ke jenjang lain
+    // dan migrasi yang mengganti nama paket lama.
+    public static function namaUsulan(string $sebutan, Mapel $mapel, int $tahunAjaranId, int $tingkat, array $kelasIds): string
+    {
+        // Urut nama, sama dengan pilihan kelas di layar.
+        $kelas = Kelas::where('tahun_ajaran_id', $tahunAjaranId)->where('tingkat', $tingkat)
+            ->orderBy('nama')->get(['id', 'nama']);
+        $ringkas = SasaranMapel::ringkasKelas($kelas->pluck('id'));
+        $sasaran = $mapel->jurusan ?? $mapel->agama;
+
+        $bisa = $kelas->filter(fn (Kelas $satu) => $sasaran === null || SasaranMapel::jumlahCocok($ringkas[$satu->id], $mapel) > 0);
+        $dipilih = $bisa->whereIn('id', $kelasIds)->pluck('nama');
+
+        if ($dipilih->isEmpty() || $dipilih->count() === $bisa->count()) {
+            $tujuan = self::namaTingkat($tingkat);
+
+            if ($sasaran !== null && ! str_contains(mb_strtolower($mapel->nama), mb_strtolower($sasaran))) {
+                $tujuan .= ' '.$sasaran;
+            }
+        } else {
+            $tujuan = $dipilih->count() > 3
+                ? $dipilih->take(2)->implode(' + ').' + '.($dipilih->count() - 2).' kelas lain'
+                : $dipilih->implode(' + ');
+        }
+
+        // Kolom nama varchar(150).
+        return mb_substr($sebutan.' - '.$mapel->nama.' - '.$tujuan, 0, 150);
     }
 
     public function adalahUlangan(): bool

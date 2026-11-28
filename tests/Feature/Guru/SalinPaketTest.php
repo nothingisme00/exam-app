@@ -189,6 +189,42 @@ class SalinPaketTest extends TestCase
         $this->assertSame('Ulangan harian - Matematika - Kelas X', PaketUjian::where('tingkat', 10)->value('nama'));
     }
 
+    // Nama salinan menyebut tujuan kelasnya, keputusan pemilik produk 28
+    // November 2026, lewat PaketUjian::namaUsulan yang sama dengan layar.
+    public function test_salinan_untuk_sebagian_kelas_menyebut_kelasnya(): void
+    {
+        $this->kelasBaru('X DKV 1', 10);
+
+        $this->actingAs($this->guru)->post($this->alamat(), ['kelas_ids' => [$this->kelasX->id]])->assertSessionHasNoErrors();
+
+        $this->assertSame('UAS - Matematika - X TKJ 1', PaketUjian::where('tingkat', 10)->value('nama'));
+    }
+
+    public function test_salinan_mapel_jurusan_menyebut_jurusannya(): void
+    {
+        $dpk = Mapel::create(['sekolah_id' => $this->guru->sekolah_id, 'kode' => 'DPK', 'nama' => 'Dasar Program Keahlian', 'jurusan' => 'TKJ']);
+        $this->asal->update(['mapel_id' => $dpk->id]);
+        $tkj2 = $this->kelasBaru('X TKJ 2', 10);
+        $this->siswaDi($this->kelasX, 'ani1', 'TKJ');
+        $this->siswaDi($tkj2, 'budi1', 'TKJ');
+        $this->siswaDi($this->kelasBaru('X DKV 1', 10), 'citra1', 'DKV');
+
+        $this->actingAs($this->guru)->post($this->alamat(), ['kelas_ids' => [$this->kelasX->id, $tkj2->id]])->assertSessionHasNoErrors();
+        $this->actingAs($this->guru)->post($this->alamat(), ['kelas_ids' => [$tkj2->id]])->assertSessionHasNoErrors();
+
+        $this->assertSame(
+            ['UAS - Dasar Program Keahlian - Kelas X TKJ', 'UAS - Dasar Program Keahlian - X TKJ 2'],
+            PaketUjian::where('tingkat', 10)->orderBy('id')->pluck('nama')->all(),
+        );
+    }
+
+    private function siswaDi(Kelas $kelas, string $username, string $jurusan): void
+    {
+        $siswa = $this->buatAkun(Peran::Siswa, $username);
+        $siswa->update(['jurusan' => $jurusan]);
+        $kelas->siswa()->attach($siswa->id);
+    }
+
     private function alamat(): string
     {
         return '/guru/paket/'.$this->asal->id.'/salin';

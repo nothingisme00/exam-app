@@ -1,6 +1,6 @@
 <script setup>
 import { computed, useId, watch } from 'vue'
-import { jumlahCocok, sasaranMapel } from '../mapel.js'
+import { kelasCocok, sasaranMapel } from '../mapel.js'
 import Centang from './Centang.vue'
 import Lencana from './Lencana.vue'
 
@@ -41,18 +41,12 @@ const terpilih = computed(() => props.jenjang.find((satu) => satu.tingkat === ti
 
 // Kelas tanpa siswa yang cocok tidak ditawarkan. Jenjangnya tetap tampil
 // semua, karena jenjang dipilih sebelum mapel.
-function kelasCocok(satu) {
-    return (satu?.kelas ?? [])
-        .map((kelas) => ({ ...kelas, cocok: jumlahCocok(kelas.ringkas, props.mapel) }))
-        .filter((kelas) => ! sasaran.value || kelas.cocok > 0)
-}
-
-const kelasTampil = computed(() => kelasCocok(terpilih.value))
+const kelasTampil = computed(() => kelasCocok(terpilih.value, props.mapel))
 
 // Dibaca dari jenjangnya langsung, bukan dari kelasTampil, karena model
 // tingkat baru berganti sesudah halaman induk menerimanya.
 function centangSemua(satu = terpilih.value) {
-    kelasIds.value = kelasCocok(satu).map((kelas) => kelas.id)
+    kelasIds.value = kelasCocok(satu, props.mapel).map((kelas) => kelas.id)
 }
 
 // Satu paket satu jenjang. Memilih jenjang mencentang semua kelasnya, sesudah

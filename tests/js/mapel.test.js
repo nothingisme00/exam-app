@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { jumlahCocok, kelompokkanMapel, sasaranMapel } from '../../resources/js/mapel.js'
+import { jumlahCocok, kelasCocok, kelompokkanMapel, namaPaket, sasaranMapel } from '../../resources/js/mapel.js'
 
 // Kembaran SasaranMapel::jumlahCocok di server.
 describe('jumlahCocok', () => {
@@ -51,5 +51,73 @@ describe('kelompokkanMapel', () => {
         ])
 
         expect(hasil.map((kelompok) => kelompok.judul)).toEqual(['Umum', 'Agama'])
+    })
+})
+
+// Kelas X sekolah pemilik produk: tiap kelas satu jurusan, Farmasi dua kelas.
+const kelasX = {
+    tingkat: 10,
+    nama: 'Kelas X',
+    kelas: [
+        { id: 1, nama: 'X DKV', ringkas: { jumlah: 30, jurusan: { DKV: 30 }, agama: { Islam: 28, Kristen: 2 } } },
+        { id: 2, nama: 'X FARMASI A', ringkas: { jumlah: 36, jurusan: { FARMASI: 36 }, agama: { Islam: 36 } } },
+        { id: 3, nama: 'X FARMASI B', ringkas: { jumlah: 35, jurusan: { FARMASI: 35 }, agama: { Islam: 33, Kristen: 2 } } },
+        { id: 4, nama: 'X SPA', ringkas: { jumlah: 20, jurusan: { SPA: 20 }, agama: { Islam: 20 } } },
+        { id: 5, nama: 'X TLM', ringkas: { jumlah: 25, jurusan: { TLM: 25 }, agama: { Islam: 25 } } },
+    ],
+}
+
+const matematika = { nama: 'Matematika', jurusan: null, agama: null }
+const dpkFarmasi = { nama: 'Dasar Program Keahlian', jurusan: 'FARMASI', agama: null }
+
+describe('kelasCocok', () => {
+    it('mapel umum semua kelas, mapel jurusan hanya kelas yang punya siswanya', () => {
+        expect(kelasCocok(kelasX, matematika).map((kelas) => kelas.id)).toEqual([1, 2, 3, 4, 5])
+        expect(kelasCocok(kelasX, dpkFarmasi).map((kelas) => [kelas.id, kelas.cocok])).toEqual([[2, 36], [3, 35]])
+        expect(kelasCocok(null, matematika)).toEqual([])
+    })
+})
+
+// Kembaran PaketUjian::namaUsulan, keputusan pemilik produk 28 November 2026.
+describe('namaPaket', () => {
+    it('semua kelas jenjangnya cukup Kelas X', () => {
+        expect(namaPaket('UAS', matematika, kelasX, [1, 2, 3, 4, 5])).toBe('UAS - Matematika - Kelas X')
+    })
+
+    it('sebagian kelas menulis nama kelasnya', () => {
+        expect(namaPaket('UAS', matematika, kelasX, [4, 1])).toBe('UAS - Matematika - X DKV + X SPA')
+        expect(namaPaket('UAS', matematika, kelasX, [1, 2, 3])).toBe('UAS - Matematika - X DKV + X FARMASI A + X FARMASI B')
+    })
+
+    it('lebih dari tiga kelas ditulis dua lalu sisanya', () => {
+        expect(namaPaket('UAS', matematika, kelasX, [1, 2, 3, 4])).toBe('UAS - Matematika - X DKV + X FARMASI A + 2 kelas lain')
+    })
+
+    it('mapel jurusan untuk semua kelas jurusannya menulis jurusan', () => {
+        expect(namaPaket('UAS', dpkFarmasi, kelasX, [2, 3])).toBe('UAS - Dasar Program Keahlian - Kelas X FARMASI')
+    })
+
+    it('mapel jurusan untuk sebagian kelas jurusannya menulis nama kelas', () => {
+        expect(namaPaket('UAS', dpkFarmasi, kelasX, [3])).toBe('UAS - Dasar Program Keahlian - X FARMASI B')
+    })
+
+    it('sasaran yang sudah ada di nama mapel tidak ditulis dua kali', () => {
+        expect(namaPaket('UAS', { nama: 'DPK Farmasi', jurusan: 'FARMASI', agama: null }, kelasX, [2, 3])).toBe('UAS - DPK Farmasi - Kelas X')
+        expect(namaPaket('UTS', { nama: 'Agama Kristen', jurusan: null, agama: 'Kristen' }, kelasX, [1, 3])).toBe('UTS - Agama Kristen - Kelas X')
+    })
+
+    it('mapel agama ikut aturan yang sama', () => {
+        expect(namaPaket('UTS', { nama: 'Pendidikan Agama', jurusan: null, agama: 'Kristen' }, kelasX, [1, 3])).toBe('UTS - Pendidikan Agama - Kelas X Kristen')
+    })
+
+    it('belum ada kelas atau jenjang', () => {
+        expect(namaPaket('UAS', matematika, kelasX, [])).toBe('UAS - Matematika - Kelas X')
+        expect(namaPaket('UAS', matematika, null, [])).toBe('UAS - Matematika')
+        expect(namaPaket('UAS', null, null, [])).toBe('UAS')
+    })
+
+    // Kelas yang dicentang lalu tersaring mapel tidak ikut dihitung.
+    it('kelas yang tidak cocok diabaikan', () => {
+        expect(namaPaket('UAS', dpkFarmasi, kelasX, [1, 2, 3])).toBe('UAS - Dasar Program Keahlian - Kelas X FARMASI')
     })
 })

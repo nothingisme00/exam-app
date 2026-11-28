@@ -6,6 +6,7 @@ import Kosong from '../../Komponen/Kosong.vue'
 import PilihMapel from '../../Komponen/PilihMapel.vue'
 import PilihSasaran from '../../Komponen/PilihSasaran.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { namaPaket } from '../../mapel.js'
 import { sebutUjian } from '../../sebutan.js'
 import { durasiUntuk } from '../../setoran.js'
 import { tulisTipe } from '../../soal/tipe.js'
@@ -45,14 +46,15 @@ const tingkat = ref(null)
 const sasaran = useTemplateRef('sasaran')
 const jumlahSiswa = computed(() => sasaran.value?.jumlahSiswa ?? 0)
 
-// Nama paket terisi sendiri dari jenis, mapel, dan jenjang, misalnya
-// "UTS - Matematika - Kelas X". Begitu guru mengubahnya sendiri, isian
-// otomatis berhenti.
-const namaUsulan = computed(() => [
+// Nama paket terisi sendiri dari jenis, mapel, dan kelas tujuan, misalnya
+// "UTS - Matematika - Kelas X" atau "UAS - Matematika - X DKV + X SPA".
+// Begitu guru mengubahnya sendiri, isian otomatis berhenti.
+const namaUsulan = computed(() => namaPaket(
     sebutUjian(isian.jenis_ujian),
-    mapelTerpilih.value?.nama,
-    props.jenjang.find((satu) => satu.tingkat === tingkat.value)?.nama,
-].filter(Boolean).join(' - '))
+    mapelTerpilih.value,
+    props.jenjang.find((satu) => satu.tingkat === tingkat.value),
+    isian.kelas_ids,
+))
 const namaDiubah = ref(false)
 
 isian.nama = namaUsulan.value

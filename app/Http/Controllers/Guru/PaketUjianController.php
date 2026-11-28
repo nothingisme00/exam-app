@@ -248,10 +248,11 @@ class PaketUjianController extends Controller
         $sebutan = TampilanSekolah::sebutan($request->user()->sekolah)[$paket->jenis_ujian] ?? $paket->jenis_ujian;
 
         $baru = DB::transaction(fn () => $perJenjang->sortKeys()->map(function ($kelas, $tingkat) use ($request, $tahun, $mapel, $paket, $sebutan) {
+            $kelasIds = $kelas->pluck('id')->all();
             $satu = $this->buatPaket(
                 $request, $tahun, $mapel, $paket->jenis_ujian,
-                $sebutan.' - '.$mapel->nama.' - '.PaketUjian::namaTingkat($tingkat),
-                $tingkat, $kelas->pluck('id')->all(),
+                PaketUjian::namaUsulan($sebutan, $mapel, $tahun->id, $tingkat, $kelasIds),
+                $tingkat, $kelasIds,
             );
 
             SoalDalamPaket::salinPaket($paket, $satu, $request->user());

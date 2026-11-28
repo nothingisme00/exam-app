@@ -21,6 +21,31 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-28-2',
+        'versi' => '1.33',
+        'guru' => [
+            [
+                'ikon' => 'paket',
+                'judul' => 'Nama paket lebih jelas',
+                'isi' => [
+                    'Mapel jurusan menyebut jurusannya',
+                    'Paket sebagian kelas menyebut kelasnya',
+                    'Nama yang Anda ketik sendiri tetap',
+                ],
+            ],
+        ],
+        'operator' => [
+            [
+                'ikon' => 'paket',
+                'judul' => 'Nama paket lebih jelas',
+                'isi' => [
+                    'Paket DPK tiap jurusan tidak lagi sama',
+                    'Paket sebagian kelas menyebut kelasnya',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-11-28',
         'versi' => '1.32',
         'guru' => [],

@@ -1,6 +1,7 @@
 <script setup>
 import { useForm } from '@inertiajs/vue3'
 import { computed, ref, watch } from 'vue'
+import { namaPaket } from '../mapel.js'
 import { sebutUjian } from '../sebutan.js'
 import Isian from './Isian.vue'
 import KartuPopup from './KartuPopup.vue'
@@ -35,20 +36,22 @@ const tingkat = ref(props.untuk.tingkat)
 // kelas yang cocok, sama dengan Paket baru.
 const mapelTerpilih = computed(() => props.mapel.find((satu) => satu.id === isian.mapel_id) ?? null)
 
-// Nama ikut berganti mapel dan jenjang hanya kalau masih nama buatan sistem,
-// aturan yang sama dengan Paket baru. Nama yang sudah diketik guru dibiarkan.
-function usulan(namaMapel, tingkatnya) {
-    return [
+// Nama ikut berganti mapel, jenjang, dan kelas hanya kalau masih nama buatan
+// sistem, aturan yang sama dengan Paket baru. Nama yang sudah diketik guru
+// dibiarkan.
+function usulan(mapelnya, tingkatnya, kelasIds) {
+    return namaPaket(
         sebutUjian(props.paket.jenis_ujian),
-        namaMapel,
-        props.jenjang.find((satu) => satu.tingkat === tingkatnya)?.nama,
-    ].filter(Boolean).join(' - ')
+        mapelnya,
+        props.jenjang.find((satu) => satu.tingkat === tingkatnya),
+        kelasIds,
+    )
 }
 
-const ikutUsulan = props.paket.nama === usulan(props.untuk.mapel.nama, props.untuk.tingkat)
-watch([() => mapelTerpilih.value?.nama, tingkat], ([namaMapel, tingkatnya]) => {
+const ikutUsulan = props.paket.nama === usulan(props.untuk.mapel, props.untuk.tingkat, props.untuk.kelas_ids)
+watch(() => usulan(mapelTerpilih.value, tingkat.value, isian.kelas_ids), (baru) => {
     if (ikutUsulan) {
-        isian.nama = usulan(namaMapel, tingkatnya)
+        isian.nama = baru
     }
 })
 
