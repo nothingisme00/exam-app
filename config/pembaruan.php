@@ -29,7 +29,7 @@ return [
                 'ikon' => 'sesi',
                 'judul' => 'Pembagian ruang lebih mudah',
                 'isi' => [
-                    'Tambah kelas ke ruang tanpa diseret',
+                    'Seret kelas ke ruang, atau Tambah kelas',
                     'Tombol x mengeluarkan kelas dari ruang',
                     'Urungkan dan Ulangi untuk membatalkan',
                 ],

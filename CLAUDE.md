@@ -9691,7 +9691,8 @@ jadwal berisi dua paket. Data ujinya sudah dihapus dan paket 20 kembali draf.
 Papan seret pagi itu masih membingungkan operator. Pemilik produk minta tombol
 Urungkan dan Ulangi, lalu memilih dari tiga pratinjau **daftar ruang dengan
 tombol Tambah kelas**, seperti menulis papan pengumuman ruang. Kembali ke tabel
-lama dan tetap papan seret tidak dipilih. Seret dan lepas dibuang seluruhnya.
+lama dan tetap papan seret tidak dipilih. Seretnya sempat ikut dibuang, lalu
+dikembalikan ke dalam daftar ini atas permintaan pemilik produk, lihat butir 9.
 PRD 7.4 sudah diperbarui. Server dan kiriman `simpanJadwal` tidak berubah, tidak
 ada migrasi.
 
@@ -9728,6 +9729,18 @@ lalu satu baris per ruang berisi nama (pensil ganti nama), jumlah siswa,
 7. **Ctrl+Z, Ctrl+Y, dan Ctrl+Shift+Z** lewat pendengar `keydown` di `window`,
    kecuali selagi fokus di isian, supaya urungkan bawaan isian tetap jalan.
 8. Ikon Urungkan `ulang`, Ulangi ikon yang sama dibalik `-scale-x-100`.
+9. **Seret tetap ada,** permintaan pemilik produk di hari yang sama sesudah
+   seretnya sempat ikut terbuang: "saya mau tetap pakai drag n drop, tapi yang
+   jelas dan rapi". Logikanya dari `PapanRuang.vue` versi commit `8ca8b09`
+   (`tekan`, `gerak`, `cariTujuan`, `gulirSendiri`, `lepas`). Tujuannya baris
+   ruang (`data-ruang`), pita Belum dapat ruang (`data-ruang="belum"`, sama
+   dengan x), dan tombol sesi (`data-sesi`, emit `pindah-sesi`). Selama
+   menyeret semua tujuan kecuali asalnya bergaris putus dan bertanda "Lepas di
+   sini", dan pita Belum dapat ruang muncul walaupun kosong. Jari hanya dari
+   pegangan `touch-none`, pointerdown di tombol x (`data-keluarkan`) diabaikan.
+   Tiap seretan lewat `masukkan`, `keluarkan`, atau `pindahSesi` di halaman,
+   jadi tercatat di Urungkan. Variabel penekanan bernama `tekanan`, karena
+   `calon` sudah dipakai daftar lembar Tambah kelas.
 
 Diperiksa lewat browse di 360 dan 1366 piksel di porta 8020 sebagai operator
 SMK Contoh: keluarkan kelas (pita kuning dan Jadwalkan mati), Tambah kelas,

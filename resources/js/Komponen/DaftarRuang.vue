@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import Ikon from './Ikon.vue'
 import KartuPopup from './KartuPopup.vue'
 
@@ -7,6 +7,13 @@ import KartuPopup from './KartuPopup.vue'
 // tiap ruang satu baris berisi kelasnya, kelas ditambahkan lewat tombol dan
 // dikeluarkan lewat x. Keputusan pemilik produk 28 November 2026, menggantikan
 // papan seret pagi itu yang masih membingungkan operator.
+//
+// Pil kelas juga bisa diseret ke ruang lain, ke pita Belum dapat ruang, atau
+// ke tombol sesi lain, permintaan pemilik produk di hari yang sama: seret
+// tetap ada, asal jelas. Selama menyeret semua tujuan menyala bertulisan Lepas
+// di sini. Seret lewat Pointer Events supaya jalan di layar sentuh Chrome lama.
+// Tetikus menyeret dari mana saja di pil, jari hanya dari pegangan supaya
+// menggulir halaman tetap jalan.
 //
 // Daftar ini hanya menampilkan. Halaman yang menulis ruang, sesi, dan nama
 // ruang lewat emit, sekaligus mencatat riwayat Urungkan dan Ulangi.
@@ -25,7 +32,13 @@ const props = defineProps({
     ruangan: { type: Array, default: () => [] },
 })
 
-const emit = defineEmits(['masukkan', 'keluarkan', 'ganti-nama', 'tambah-ruang'])
+const emit = defineEmits(['masukkan', 'keluarkan', 'pindah-sesi', 'ganti-nama', 'tambah-ruang'])
+
+// Jarak penunjuk bergeser sebelum dianggap menyeret, bukan mengetuk.
+const AMBANG_PIKSEL = 5
+
+// Tujuan pita Belum dapat ruang.
+const BELUM = 'belum'
 
 const aktif = ref(0)
 watch(() => props.sesi.length, (jumlah) => {
@@ -42,6 +55,154 @@ const baris = computed(() => [
     ...isi.value.tambahan.map((satu) => ({ ...satu, kartu: [], jumlah: 0, baru: true })),
     ...isi.value.dijadwalkan.map((satu) => ({ ...satu, kartu: [], jumlah: 0, luar: true })),
 ])
+
+// ---- Seret ----
+
+const akar = ref(null)
+const seret = ref(null)
+let tekanan = null
+
+function tekan(peristiwa, kartu, dari) {
+    if (peristiwa.button > 0 || peristiwa.target.closest('[data-keluarkan]')) {
+        return
+    }
+
+    const pegangan = peristiwa.target.closest('[data-pegangan]')
+
+    // Di layar sentuh pil selain pegangan dibiarkan untuk menggulir halaman.
+    if (peristiwa.pointerType !== 'mouse' && ! pegangan) {
+        return
+    }
+
+    peristiwa.preventDefault()
+
+    const kotak = peristiwa.currentTarget.getBoundingClientRect()
+
+    tekanan = {
+        kartu,
+        dari,
+        x0: peristiwa.clientX,
+        y0: peristiwa.clientY,
+        dx: peristiwa.clientX - kotak.left,
+        dy: peristiwa.clientY - kotak.top,
+        lebar: kotak.width,
+    }
+
+    window.addEventListener('pointermove', gerak)
+    window.addEventListener('pointerup', lepas)
+    window.addEventListener('pointercancel', selesaiSeret)
+    window.addEventListener('keydown', escSeret)
+}
+
+function gerak(peristiwa) {
+    if (! tekanan) {
+        return
+    }
+
+    if (! seret.value) {
+        if (Math.hypot(peristiwa.clientX - tekanan.x0, peristiwa.clientY - tekanan.y0) < AMBANG_PIKSEL) {
+            return
+        }
+
+        seret.value = { ...tekanan, x: peristiwa.clientX, y: peristiwa.clientY, tujuan: null }
+        requestAnimationFrame(gulirSendiri)
+    }
+
+    seret.value.x = peristiwa.clientX
+    seret.value.y = peristiwa.clientY
+    cariTujuan()
+}
+
+// Tujuan dibaca dari baris di bawah penunjuk. Bayangan pil tidak menangkap
+// penunjuk, jadi yang terbaca baris di belakangnya.
+function cariTujuan() {
+    const s = seret.value
+    const di = document.elementFromPoint(s.x, s.y)
+
+    if (! di || ! akar.value?.contains(di)) {
+        s.tujuan = null
+
+        return
+    }
+
+    const ruang = di.closest('[data-ruang]')?.dataset.ruang
+    const sesi = di.closest('[data-sesi]')?.dataset.sesi
+
+    s.tujuan = ruang !== undefined ? { ruang } : sesi !== undefined ? { sesi: Number(sesi) } : null
+}
+
+function gulirSendiri() {
+    const s = seret.value
+
+    if (! s) {
+        return
+    }
+
+    const laju = s.y < 96 ? -12 : s.y > window.innerHeight - 150 ? 12 : 0
+
+    if (laju) {
+        window.scrollBy(0, laju)
+        cariTujuan()
+    }
+
+    requestAnimationFrame(gulirSendiri)
+}
+
+function lepas() {
+    const s = seret.value
+
+    selesaiSeret()
+
+    if (! s?.tujuan) {
+        return
+    }
+
+    const { ruang, sesi } = s.tujuan
+
+    if (ruang === BELUM) {
+        if (s.dari !== BELUM) {
+            emit('keluarkan', s.kartu.id)
+        }
+    } else if (ruang !== undefined && ruang !== s.dari) {
+        emit('masukkan', [s.kartu.id], ruang, aktif.value)
+    } else if (sesi !== undefined && sesi !== aktif.value) {
+        // Ruangnya tetap, hanya jamnya yang pindah. Daftar ikut ke sesi itu
+        // supaya kelasnya terlihat di tempat barunya.
+        emit('pindah-sesi', s.kartu.id, sesi)
+        aktif.value = sesi
+    }
+}
+
+function escSeret(peristiwa) {
+    if (peristiwa.key === 'Escape' && seret.value) {
+        peristiwa.preventDefault()
+        selesaiSeret()
+    }
+}
+
+function selesaiSeret() {
+    tekanan = null
+    seret.value = null
+    window.removeEventListener('pointermove', gerak)
+    window.removeEventListener('pointerup', lepas)
+    window.removeEventListener('pointercancel', selesaiSeret)
+    window.removeEventListener('keydown', escSeret)
+}
+
+onBeforeUnmount(selesaiSeret)
+
+// Semua tujuan menyala selama menyeret, kecuali tempat asalnya.
+function tujuanSeret(id) {
+    return Boolean(seret.value) && id !== seret.value.dari
+}
+
+function disorot(id) {
+    return tujuanSeret(id) && seret.value.tujuan?.ruang === id
+}
+
+function sesiDisorot(urut) {
+    return Boolean(seret.value) && urut !== aktif.value && seret.value.tujuan?.sesi === urut
+}
 
 // ---- Tambah kelas ----
 
@@ -116,9 +277,10 @@ function simpanNama() {
 </script>
 
 <template>
-    <div>
-        <!-- Lebih dari satu sesi: satu daftar per sesi. Kelas pindah sesi lewat
-             Tambah kelas di daftar sesi tujuan. -->
+    <div ref="akar">
+        <!-- Lebih dari satu sesi: satu daftar per sesi. Kelas pindah sesi
+             dengan diseret ke tombol sesi lain, atau lewat Tambah kelas di
+             daftar sesi tujuan. -->
         <div
             v-if="banyakSesi"
             role="tablist"
@@ -131,8 +293,13 @@ function simpanNama() {
                 type="button"
                 role="tab"
                 :aria-selected="aktif === urut"
+                :data-sesi="urut"
                 class="tombol tombol-kecil gap-2 px-2 sm:px-4"
-                :class="aktif === urut ? 'tombol-utama' : 'tombol-sekunder'"
+                :class="[
+                    aktif === urut ? 'tombol-utama' : 'tombol-sekunder',
+                    seret && aktif !== urut ? 'border-dashed border-merek-300' : '',
+                    sesiDisorot(urut) ? 'ring-2 ring-merek-700 ring-offset-2' : '',
+                ]"
                 @click="aktif = urut"
             >
                 <span class="size-2.5 shrink-0 rounded-full" :class="satu.titik" aria-hidden="true" />
@@ -140,23 +307,54 @@ function simpanNama() {
             </button>
         </div>
 
+        <p class="mb-3 flex items-center gap-2 text-sm text-slate-600">
+            <Ikon nama="geser" kelas="h-4 w-4 shrink-0" />
+            Seret kelas ke ruang lain, atau tekan + Tambah kelas.
+        </p>
+
+        <!-- Tetap tampil selama menyeret walaupun kosong, sebagai tujuan untuk
+             mengeluarkan kelas dari ruangnya. -->
         <div
-            v-if="isi.belum.length"
-            class="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3"
+            v-if="isi.belum.length || seret"
+            :data-ruang="BELUM"
+            class="relative mb-3 rounded-xl border-2 px-4 py-3 transition-colors motion-reduce:transition-none"
+            :class="disorot(BELUM)
+                ? 'border-merek-700 bg-merek-50'
+                : tujuanSeret(BELUM) ? 'border-dashed border-merek-300 bg-amber-50' : 'border-amber-200 bg-amber-50'"
         >
             <p class="text-base font-semibold text-amber-900">Belum dapat ruang</p>
-            <p class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-base text-amber-900">
-                <span v-for="satu in isi.belum" :key="satu.id" class="whitespace-nowrap">{{ satu.label }} · {{ satu.jumlah }} siswa</span>
-            </p>
+            <span v-if="tujuanSeret(BELUM)" class="absolute -top-3 right-3 rounded-md bg-merek-700 px-2 py-0.5 text-sm font-medium text-white">Lepas di sini</span>
+            <TransitionGroup tag="ul" move-class="transition-transform duration-200 motion-reduce:transition-none" class="mt-2 flex flex-wrap gap-2 empty:hidden">
+                <li
+                    v-for="satu in isi.belum"
+                    :key="satu.id"
+                    class="flex min-h-11 cursor-grab items-center gap-1 rounded-tombol border border-amber-300 bg-white py-1 pr-3 pl-1 select-none active:cursor-grabbing"
+                    :class="seret?.kartu.id === satu.id ? 'opacity-40' : ''"
+                    @pointerdown="tekan($event, satu, BELUM)"
+                >
+                    <span data-pegangan class="flex size-9 shrink-0 touch-none items-center justify-center text-slate-500" aria-hidden="true">
+                        <Ikon nama="geser" kelas="h-5 w-5" />
+                    </span>
+                    <span class="text-base font-semibold text-amber-900">{{ satu.label }}</span>
+                    <span class="text-sm text-slate-600 tabular-nums">· {{ satu.jumlah }}</span>
+                </li>
+            </TransitionGroup>
+            <p v-if="! isi.belum.length" class="mt-1 text-sm text-amber-900">Lepas kelas di sini untuk mengeluarkannya dari ruang.</p>
         </div>
 
         <ul class="space-y-3">
             <li
                 v-for="ruang in baris"
                 :key="ruang.id"
-                class="rounded-2xl border p-3"
-                :class="ruang.kartu.length ? 'border-slate-200 bg-white' : 'border-dashed border-slate-300'"
+                :data-ruang="ruang.id"
+                class="relative rounded-2xl border-2 p-3 transition-colors motion-reduce:transition-none"
+                :class="disorot(ruang.id)
+                    ? 'border-merek-700 bg-merek-50'
+                    : tujuanSeret(ruang.id) ? 'border-dashed border-merek-300 bg-white'
+                        : ruang.kartu.length ? 'border-slate-200 bg-white' : 'border-dashed border-slate-300'"
             >
+                <span v-if="tujuanSeret(ruang.id)" class="absolute -top-3 right-3 rounded-md bg-merek-700 px-2 py-0.5 text-sm font-medium text-white">Lepas di sini</span>
+
                 <div class="flex min-h-11 items-center gap-2">
                     <template v-if="diubah === ruang.id">
                         <label :for="'nama-ruang-' + ruang.id" class="sr-only">Nama ruang</label>
@@ -193,16 +391,22 @@ function simpanNama() {
                 <p v-if="ruang.gabung" class="text-sm text-merek-800">Bergabung dengan {{ ruang.gabung }}</p>
                 <p v-else-if="ruang.isi" class="text-sm text-slate-600">Sudah ada {{ ruang.isi }}</p>
 
-                <ul v-if="ruang.kartu.length" class="mt-2 flex flex-wrap gap-2">
+                <TransitionGroup tag="ul" move-class="transition-transform duration-200 motion-reduce:transition-none" class="mt-2 flex flex-wrap gap-2 empty:hidden">
                     <li
                         v-for="kartu in ruang.kartu"
                         :key="kartu.id"
-                        class="flex min-h-11 items-center gap-1 rounded-tombol border border-merek-200 bg-merek-50 py-1 pr-1 pl-3"
+                        class="flex min-h-11 cursor-grab items-center gap-1 rounded-tombol border border-merek-200 bg-merek-50 py-1 pr-1 pl-1 select-none active:cursor-grabbing"
+                        :class="seret?.kartu.id === kartu.id ? 'opacity-40' : ''"
+                        @pointerdown="tekan($event, kartu, ruang.id)"
                     >
+                        <span data-pegangan class="flex size-9 shrink-0 touch-none items-center justify-center text-merek-700" aria-hidden="true">
+                            <Ikon nama="geser" kelas="h-5 w-5" />
+                        </span>
                         <span class="text-base font-semibold text-merek-800">{{ kartu.label }}</span>
                         <span class="text-sm text-slate-600 tabular-nums">· {{ kartu.jumlah }}</span>
                         <button
                             type="button"
+                            data-keluarkan
                             class="flex size-9 shrink-0 items-center justify-center rounded-tombol text-slate-500 hover:bg-white hover:text-red-700"
                             :aria-label="'Keluarkan ' + kartu.label + ' dari ruang ' + ruang.nama"
                             :title="'Keluarkan ' + kartu.label"
@@ -211,7 +415,7 @@ function simpanNama() {
                             <Ikon nama="tutup" kelas="h-4 w-4" />
                         </button>
                     </li>
-                </ul>
+                </TransitionGroup>
 
                 <button type="button" class="tombol tombol-sekunder tombol-kecil mt-3" @click="bukaTambah(ruang)">
                     <Ikon nama="tambah" kelas="h-5 w-5" />
@@ -224,6 +428,20 @@ function simpanNama() {
             <Ikon nama="tambah" kelas="h-5 w-5" />
             Ruang baru
         </button>
+
+        <!-- Pil yang diseret, melayang di atas halaman jadi boleh berbayangan. -->
+        <div
+            v-if="seret"
+            class="pointer-events-none fixed z-50 flex min-h-11 items-center gap-1 rounded-tombol border border-merek-700 bg-white py-1 pr-3 pl-1 shadow-xl"
+            :style="{ left: seret.x - seret.dx + 'px', top: seret.y - seret.dy + 'px' }"
+            aria-hidden="true"
+        >
+            <span class="flex size-9 shrink-0 items-center justify-center text-merek-700">
+                <Ikon nama="geser" kelas="h-5 w-5" />
+            </span>
+            <span class="text-base font-semibold text-merek-800">{{ seret.kartu.label }}</span>
+            <span class="text-sm text-slate-600 tabular-nums">· {{ seret.kartu.jumlah }}</span>
+        </div>
 
         <datalist id="daftar-ruangan">
             <option v-for="nama in ruangan" :key="nama" :value="nama" />

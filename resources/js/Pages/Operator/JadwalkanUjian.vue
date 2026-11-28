@@ -441,6 +441,12 @@ function masukkan(ids, ruang, sesi) {
     }
 }
 
+// Kelas diseret ke tombol sesi lain: ruangnya tetap, jamnya pindah.
+function pindahSesi(id, sesi) {
+    catat()
+    sesiKelas.value[id] = sesi
+}
+
 function keluarkan(id) {
     catat()
     rumah.value[id] = null
@@ -879,6 +885,7 @@ function simpan() {
                         :ruangan="ruangan"
                         @masukkan="masukkan"
                         @keluarkan="keluarkan"
+                        @pindah-sesi="pindahSesi"
                         @ganti-nama="gantiNama"
                         @tambah-ruang="tambahRuang"
                     />
