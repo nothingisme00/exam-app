@@ -179,6 +179,14 @@
                 <td class="label">Ruang</td>
                 <td colspan="3">: {{ $sesi->ruangan }}</td>
             </tr>
+            {{-- Kelas yang duduk di ruang itu, selebar lembar seperti Ruang,
+                 karena daftar kelas ruang campur jenjang bisa panjang. --}}
+            @if ($satuLembar['kelas'] !== '')
+            <tr>
+                <td class="label">Kelas</td>
+                <td colspan="3">: {{ $satuLembar['kelas'] }}</td>
+            </tr>
+            @endif
         </table>
 
         <table class="daftar" style="--tinggi-baris: {{ $satuLembar['tinggiBaris'] }}mm">

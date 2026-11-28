@@ -8778,6 +8778,15 @@ Hal yang gampang rusak di `daftar-hadir.blade.php`:
    selembar beserta tanda tangan pengawas, 41 siswa dua lembar. Dulu 30 siswa
    dengan kelas XII FARMASI A sudah dua lembar. Nama yang hampir semuanya lebih
    dari 35 huruf tetap dua lembar.
+5. **Baris Kelas di bawah Ruang** sejak 28 November 2026, permintaan pemilik
+   produk, karena nama ruang bisa Lab 1 atau ruang campur jenjang dan tidak
+   lagi menunjukkan kelasnya. Isinya kunci `kelas` tiap lembar dari
+   `SesiController::lembarRuang`, nama kelas peserta lembar itu yang berbeda,
+   urut seperti tabel, digabung koma, tanpa query baru. Per lembar, jadi ruang
+   gabungan dua mapel menulis kelas mapel lembar itu. Selebar lembar seperti
+   Ruang supaya daftar panjang terlipat di tempatnya. Ditakar ulang: 40 siswa
+   dua kelas tetap selembar, 41 dua lembar, jadi `RUANG_BARIS_MM` tidak
+   berubah. Tesnya di `test_dua_kelas_satu_mapel_tetap_selembar`.
 
 **Kolom Username diganti NISN** di hari yang sama atas permintaan pemilik
 produk, membatalkan pilihannya 30 September 2026. Username separuh kunci masuk

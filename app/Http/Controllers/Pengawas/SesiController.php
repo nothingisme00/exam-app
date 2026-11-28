@@ -518,6 +518,11 @@ class SesiController extends Controller
 
                 return [
                     'mapel' => $mapel,
+                    // Kelas yang duduk di ruang itu untuk lembar ini, urut
+                    // seperti tabelnya. Permintaan pemilik produk 28 November
+                    // 2026, karena nama ruang bisa Lab 1 atau ruang campur
+                    // jenjang dan tidak lagi menunjukkan kelasnya.
+                    'kelas' => $isi->pluck('kelas')->filter()->unique()->implode(', '),
                     'peserta' => $isi->values(),
                     'jumlah' => $isi->count(),
                     'hadir' => $hadir,
