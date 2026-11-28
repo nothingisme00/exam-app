@@ -8982,10 +8982,12 @@ Hal yang gampang rusak:
    di `app.css` ditulis `.staf ...`, dan token `--radius-tombol`,
    `--radius-xl`, `--radius-2xl` ditimpa di dalamnya, jadi kelas rounded di
    halaman staf ikut tanpa disentuh. Jangan menulis tampilan staf ke token di
-   `@theme`, nanti layar siswa ikut.
-2. **`.tiruan` mengembalikan token lama** di layar HP `PratinjauSiswa.vue` dan
-   tiruan layar masuk `AturTampilanSekolah.vue`. Tiruan baru di halaman staf
-   wajib memakainya.
+   `@theme`, nanti layar soal siswa ikut. Sejak 28 November 2026 kartu dan
+   token pindah ke kelas `rapi`, lihat bagian layar siswa di luar soal di
+   akhir berkas.
+2. **`.tenang` mengembalikan token lama** di layar HP `PratinjauSiswa.vue`
+   sejak 28 November 2026, dulu `.tiruan`. Tiruan layar masuk ikut gaya baru
+   karena `Masuk.vue` juga.
 3. **Warna bilah atas staf ditulis tetap** `rgb(246 247 251 / 0.9)` dengan
    `backdrop-filter` di `.kepala-staf`, bukan `bg-latar/90`, karena kelas
    tembus Tailwind memakai `color-mix` yang belum dikenal Chrome lama.
@@ -9757,3 +9759,39 @@ Ctrl+Z, Urungkan, Ulangi dua kali, Ruang baru Aula, lalu paket uji kelas X
 ditambahkan ke ruang XII DKV 2 yang sudah dijadwalkan dan Jadwalkan
 menghasilkan satu jadwal berisi dua paket. Data ujinya sudah dihapus dan paket
 20 kembali draf.
+
+## Perubahan 28 November 2026: layar siswa di luar soal ikut gaya staf
+
+Pemilik produk bertanya bagian layar siswa mana yang bisa ikut gaya menu putih
+staf tanpa memberatkan HP, lalu memilih **di luar soal**. Tanpa layar ujian dan
+semua termasuk soal tidak dipilih. Hanya CSS, tanpa JS, server, atau migrasi.
+
+Yang ikut: kartu bergaris 1 piksel berbayangan halus, kartu 16 piksel, tombol
+dan isian 10 piksel, lencana bulat. Tempatnya daftar ujian, layar selesai,
+layar masuk beserta halaman lain yang memakai `Tamu.vue`, halaman pengawas dari
+link, dan kartu keadaan `Siswa/Ujian.vue` (belum ada ujian, berhenti, masuk
+lagi, waktu habis, terkunci dan ketik token, Mulai mengerjakan, memuat, dan
+kotak Kumpulkan sekarang). Bilah atas siswa tetap putih padat tanpa
+`backdrop-filter`, karena buram di bilah yang menempel digambar ulang tiap
+menggulir di HP 2 GB. Latar siswa tetap `latar` dan tanpa mode gelap.
+
+Hal yang gampang rusak:
+
+1. **Bentuknya kelas `rapi`, bukan `staf`.** `rapi` di `app.css` berisi token
+   sudut, kartu, dan lencana. `staf` tinggal latar #f6f7fb dan mode gelap.
+   `Utama.vue` memasang `rapi` untuk semua peran, `Tamu.vue` juga.
+2. **Di `Siswa/Ujian.vue` kelas `rapi` hanya di pembungkus tiap kartu keadaan
+   dan kotak Kumpulkan, bukan di akar.** Layar soal (bilah atas, pilihan,
+   papan nomor, bilah bawah) tetap token `@theme`: pilihan 6 piksel, tombol 8.
+   Keadaan baru di layar itu wajib ikut memasang `rapi`.
+3. **`.rapi .tenang` mengembalikan token `@theme`,** dipakai
+   `PratinjauSiswa.vue` yang meniru layar soal. Dulu lewat `.staf .tiruan`.
+   `.tiruan` sekarang hanya mengembalikan warna terang di mode gelap.
+4. **Tiruan layar masuk di `AturTampilanSekolah.vue` memakai `kartu`,** jadi
+   ikut sama dengan `Masuk.vue`.
+
+Diperiksa lewat browse di 360 piksel di porta 8020 dengan ruang uji sementara
+SMK Contoh yang sudah dihapus: layar masuk, daftar ujian dengan token terbuka,
+kartu Mulai mengerjakan, lalu soal PG yang tetap 6 piksel. Tiruan layar masuk
+di Pengaturan operator dilihat di 1366. Layar terkunci dan kotak Kumpulkan
+hanya lewat kelasnya.

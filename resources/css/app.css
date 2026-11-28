@@ -878,25 +878,34 @@ body {
        Kelas staf dipasang Utama.vue selama ada menu, jadi siswa, pengawas
        dari link, dan layar masuk tetap seperti dulu.
 
-       Token sudut ditimpa di sini, jadi kelas rounded di halaman staf ikut
+       Sejak 28 November 2026 bentuknya lewat kelas rapi, yang juga dipasang
+       layar siswa di luar soal: Utama.vue untuk semua peran, Tamu.vue, dan
+       kartu keadaan di Siswa/Ujian.vue. Soal dan pilihan jawaban tetap
+       memakai token @theme, karena layar pengerjaan dijaga tenang. Kelas
+       staf tinggal latar dan mode gelap. Semuanya hanya CSS tanpa
+       backdrop-filter, jadi tidak memberatkan HP siswa.
+
+       Token sudut ditimpa di sini, jadi kelas rounded di dalamnya ikut
        tanpa disentuh: tombol dan isian 10 piksel, kartu dan dialog 16. */
-    .staf {
+    .rapi {
         --radius-tombol: 10px;
         --radius-xl: 10px;
         --radius-2xl: 16px;
+    }
 
+    .staf {
         background-color: #f6f7fb;
     }
 
-    .staf .kartu,
-    .staf .daftar,
-    .staf .wadah-tabel {
+    .rapi .kartu,
+    .rapi .daftar,
+    .rapi .wadah-tabel {
         border-width: 1px;
         border-color: var(--color-slate-200);
         box-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 20px -8px rgb(15 23 42 / 0.12);
     }
 
-    .staf .lencana {
+    .rapi .lencana {
         border-radius: 9999px;
     }
 
@@ -909,10 +918,9 @@ body {
         backdrop-filter: blur(10px);
     }
 
-    /* Tiruan layar siswa dan layar masuk di halaman staf, yaitu
-       PratinjauSiswa.vue dan AturTampilanSekolah.vue, wajib sama dengan
-       aslinya. Tokennya dikembalikan ke nilai @theme. */
-    .staf .tiruan {
+    /* Bagian soal layar ujian tetap memakai token @theme. Pratinjau HP
+       siswa di PratinjauSiswa.vue meniru bagian itu, jadi ikut kelas ini. */
+    .rapi .tenang {
         --radius-tombol: 8px;
         --radius-xl: 6px;
         --radius-2xl: 8px;

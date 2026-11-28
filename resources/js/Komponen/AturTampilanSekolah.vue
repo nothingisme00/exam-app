@@ -273,7 +273,7 @@ async function hapusTandaTangan() {
                     </div>
 
                     <div class="-mt-10 px-4 pb-4">
-                        <div class="rounded-2xl border-2 border-slate-200/80 bg-white p-4">
+                        <div class="kartu p-4 sm:p-4">
                             <span class="tombol tombol-utama w-full">Masuk</span>
                         </div>
                         <p class="mt-3 text-center text-base text-slate-500">

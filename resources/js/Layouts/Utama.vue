@@ -378,10 +378,10 @@ function tekanUrungkan() {
 </script>
 
 <template>
-    <!-- Kelas staf memasang tampilan menu putih di app.css, keputusan pemilik
-         produk 27 November 2026. Siswa dan pengawas dari link tidak punya
-         menu, jadi layarnya tetap seperti dulu. -->
-    <div class="min-h-screen" :class="{ staf: adaMenu }">
+    <!-- Kelas rapi memasang kartu dan sudut gaya menu putih di app.css untuk
+         semua peran, termasuk beranda dan layar selesai siswa sejak 28
+         November 2026. Kelas staf hanya latar dan mode gelap. -->
+    <div class="rapi min-h-screen" :class="{ staf: adaMenu }">
         <!-- Latar gelap hanya di layar sempit, tempat bilah menutupi halaman.
              Menekannya sama dengan menekan tombol tiga garis. -->
         <Transition

@@ -421,8 +421,11 @@ onUnmounted(() => {
 <template>
     <!-- Salah satu saja. min-h-screen ada di lapisan utilitas dan mengalahkan
          layar-semu kalau keduanya terpasang. -->
+    <!-- Kelas rapi hanya di kartu keadaan dan kotak Kumpulkan sekarang,
+         keputusan pemilik produk 28 November 2026. Soal, pilihan, papan
+         nomor, dan bilah bawah tetap token @theme supaya layar soal tenang. -->
     <div class="bg-white" :class="siap && ! layarPenuhAda ? 'layar-semu' : 'min-h-screen'">
-        <div v-if="kosong" class="mx-auto max-w-lg px-4 py-16 text-center">
+        <div v-if="kosong" class="rapi mx-auto max-w-lg px-4 py-16 text-center">
             <h1 class="text-2xl font-semibold">Belum ada ujian di perangkat ini</h1>
             <p class="mt-2 text-base text-slate-600">
                 {{ pakaiPengawas ? 'Kembali ke daftar ujian lalu masukkan token dari pengawas.' : 'Kembali ke daftar ujian lalu masukkan token ruang.' }}
@@ -433,13 +436,13 @@ onUnmounted(() => {
         <!-- Waktu habis yang ditolak server tanpa jawaban yang tertinggal.
              Tidak ada yang perlu dikerjakan pengawas, jadi tidak disuruh
              memanggilnya. -->
-        <div v-else-if="isi.kodeBerhenti === 'waktu_habis' && isi.tertunda === 0" class="mx-auto max-w-lg px-4 py-16 text-center">
+        <div v-else-if="isi.kodeBerhenti === 'waktu_habis' && isi.tertunda === 0" class="rapi mx-auto max-w-lg px-4 py-16 text-center">
             <h1 class="text-2xl font-semibold">Waktu habis</h1>
             <p class="mt-2 text-base text-slate-600">{{ PESAN_SEMUA_TERSIMPAN }}</p>
             <a href="/siswa" class="tombol tombol-utama mt-6 inline-flex">Kembali ke daftar ujian</a>
         </div>
 
-        <div v-else-if="isi.kodeBerhenti" class="mx-auto max-w-lg px-4 py-16 text-center">
+        <div v-else-if="isi.kodeBerhenti" class="rapi mx-auto max-w-lg px-4 py-16 text-center">
             <h1 class="text-2xl font-semibold">Pengerjaan dihentikan</h1>
             <p class="mt-2 text-base text-slate-600">{{ terjemahkan(isi.kodeBerhenti, pakaiPengawas) }}</p>
             <!-- Jawaban yang masih di HP baru terkirim lewat token sesudah
@@ -462,14 +465,14 @@ onUnmounted(() => {
         <!-- Akunnya dikeluarkan, misalnya kata sandinya diganti operator.
              Soal dan jawaban tetap di perangkat. Daftar ujian mengalihkan ke
              halaman masuk, lalu menawarkan Lanjutkan ujian. -->
-        <div v-else-if="isi.perluMasuk" class="mx-auto max-w-lg px-4 py-16 text-center">
+        <div v-else-if="isi.perluMasuk" class="rapi mx-auto max-w-lg px-4 py-16 text-center">
             <h1 class="text-2xl font-semibold">Masuk lagi</h1>
             <p class="mt-2 text-base text-slate-600">{{ terjemahkan('perlu_masuk') }}</p>
             <p class="mt-2 text-base text-slate-600">{{ pesanSandiBerubah(pakaiPengawas) }}</p>
             <a href="/siswa" class="tombol tombol-utama mt-6 inline-flex">Masuk lagi</a>
         </div>
 
-        <div v-else-if="siap && waktuHabis" class="mx-auto max-w-lg px-4 py-16 text-center">
+        <div v-else-if="siap && waktuHabis" class="rapi mx-auto max-w-lg px-4 py-16 text-center">
             <h1 class="text-2xl font-semibold">Waktu habis</h1>
             <p class="mt-2 text-base text-slate-600">{{ PESAN_WAKTU_HABIS }}</p>
         </div>
@@ -482,7 +485,7 @@ onUnmounted(() => {
         <!-- Dipakai juga HP yang tokennya dicabut pengawas selagi tidak
              terkunci, misalnya Izinkan masuk ulang untuk siswa yang tertulis
              terputus lalu tersambung lagi. Isinya tinggal isian token ruang. -->
-        <div v-else-if="siap && (terkunci || isi.perluToken)" class="mx-auto flex min-h-screen max-w-lg flex-col px-4 py-6">
+        <div v-else-if="siap && (terkunci || isi.perluToken)" class="rapi mx-auto flex min-h-screen max-w-lg flex-col px-4 py-6">
             <div class="flex items-center justify-between gap-3">
                 <p class="text-base font-semibold text-slate-600">{{ terkunci ? 'Soal dikunci' : 'Lanjutkan ujian' }}</p>
                 <p
@@ -547,7 +550,7 @@ onUnmounted(() => {
         <!-- Soal dan tanda air tidak digambar selama kartu ini tampil. Nama
              dan kelas tertulis supaya siswa yang memakai kartu temannya sadar
              sebelum menjawab. -->
-        <div v-else-if="siap && tampilKartuMulai" class="mx-auto max-w-lg px-4 py-16 text-center">
+        <div v-else-if="siap && tampilKartuMulai" class="rapi mx-auto max-w-lg px-4 py-16 text-center">
             <p
                 class="inline-block rounded-md px-2 py-0.5 font-mono text-lg font-semibold tabular-nums"
                 :class="waktuMenipis ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-900'"
@@ -847,7 +850,7 @@ onUnmounted(() => {
             </div>
 
             <div v-if="konfirmasi" class="fixed inset-0 z-30 flex items-center justify-center bg-slate-900/50 p-4">
-                <div class="w-full max-w-sm rounded-2xl bg-white p-6">
+                <div class="rapi w-full max-w-sm rounded-2xl bg-white p-6">
                     <h2 class="text-lg font-semibold">Kumpulkan sekarang</h2>
 
                     <p class="mt-2 text-base">
@@ -924,7 +927,7 @@ onUnmounted(() => {
             </svg>
         </template>
 
-        <div v-else class="mx-auto max-w-lg px-4 py-16 text-center">
+        <div v-else class="rapi mx-auto max-w-lg px-4 py-16 text-center">
             <p class="text-base text-slate-600">Sedang menyiapkan soal.</p>
         </div>
     </div>

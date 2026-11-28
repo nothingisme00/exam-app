@@ -18,7 +18,7 @@ const merek = usePage().props.merek
 </script>
 
 <template>
-    <div class="min-h-screen">
+    <div class="rapi min-h-screen">
         <header class="pita-bulatan px-4 pt-12 pb-24 text-center">
             <div class="mx-auto max-w-sm">
                 <!-- Logo duduk di ubin putih, karena logo transparan yang gelap

@@ -44,7 +44,7 @@ const warna = usePage().props.merek?.warna
     <div class="kartu">
         <p class="text-base font-semibold">Pratinjau · HP siswa</p>
 
-        <div class="tiruan mx-auto mt-4 w-fit rounded-[2.25rem] bg-slate-900 p-2" :data-warna="warna">
+        <div class="tiruan tenang mx-auto mt-4 w-fit rounded-[2.25rem] bg-slate-900 p-2" :data-warna="warna">
             <div
                 class="relative flex h-[640px] w-[360px] flex-col overflow-hidden rounded-[2rem] bg-white text-slate-900"
                 style="zoom: 0.72"
