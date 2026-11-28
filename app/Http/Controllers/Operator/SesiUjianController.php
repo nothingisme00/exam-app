@@ -24,6 +24,7 @@ use App\Support\WewenangPengawas;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -194,19 +195,63 @@ class SesiUjianController extends Controller
                 ])
             : collect();
 
-        // Dari pengalihan sesudah Jadwalkan, untuk mapel berikutnya. Ruangnya
-        // diingat layar, bukan alamat. Isian yang bukan tanggal diabaikan.
-        $mulai = (string) $request->query('mulai', '');
+        // Dari pengalihan sesudah Jadwalkan: jam untuk mapel berikutnya, dan jam
+        // tadi untuk jenjang lain di jam yang sama. Ruangnya diingat layar,
+        // bukan alamat. Isian yang bukan tanggal diabaikan.
+        $jam = function (string $kunci) use ($request) {
+            $isi = (string) $request->query($kunci, '');
+
+            return preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $isi) === 1 ? $isi : '';
+        };
 
         return Inertia::render('Operator/JadwalkanUjian', [
             'tahunAjaran' => $tahun ? ['nama' => $tahun->nama, 'semester' => $tahun->semester] : null,
             'isianAwal' => [
-                'mulai' => preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $mulai) === 1 ? $mulai : '',
+                'mulai' => $jam('mulai'),
+                'sebelumnya' => $jam('sebelumnya'),
             ],
             'paket' => $paket,
             'ruangan' => $tahun
                 ? SesiUjian::where('tahun_ajaran_id', $tahun->id)->bukanUlangan()->distinct()->orderBy('ruangan')->pluck('ruangan')
                 : collect(),
+            // Ruang jenjang lain, keputusan pemilik produk 28 November 2026:
+            // jadwal yang masih bisa ditumpangi, dan semua kelas tahun ini.
+            'jadwalAda' => $tahun ? $this->jadwalAda($tahun) : collect(),
+            'kelasLain' => $tahun
+                ? Kelas::where('tahun_ajaran_id', $tahun->id)->orderBy('tingkat')->orderBy('nama')->get(['id', 'nama', 'tingkat'])
+                : collect(),
+        ]);
+    }
+
+    // Jadwal yang bisa ditumpangi ujian lain di Jadwalkan ujian: belum dibuka,
+    // bukan ulangan harian, dan mulai hari ini ke depan. Mapelnya satu query
+    // untuk semua jadwal, sama dengan daftar Jadwal ujian.
+    private function jadwalAda(TahunAjaran $tahun): Collection
+    {
+        $sesi = SesiUjian::where('tahun_ajaran_id', $tahun->id)
+            ->where('status', 'terjadwal')
+            ->where('jadwal_mulai', '>=', today())
+            ->bukanUlangan()
+            ->withCount('peserta')
+            ->orderBy('jadwal_mulai')
+            ->orderBy('ruangan')
+            ->get();
+
+        $mapel = PesertaUjian::whereIn('sesi_id', $sesi->pluck('id'))
+            ->join('paket_ujian', 'paket_ujian.id', '=', 'peserta_ujian.paket_id')
+            ->join('mapel', 'mapel.id', '=', 'paket_ujian.mapel_id')
+            ->distinct()
+            ->orderBy('mapel.nama')
+            ->toBase()
+            ->get(['peserta_ujian.sesi_id', 'mapel.nama'])
+            ->groupBy('sesi_id');
+
+        return $sesi->map(fn (SesiUjian $satu) => [
+            'ruangan' => $satu->ruangan,
+            // Bentuknya sama dengan isian jam di layar.
+            'mulai' => $satu->jadwal_mulai->format('Y-m-d\TH:i'),
+            'siswa' => $satu->peserta_count,
+            'mapel' => ($mapel->get($satu->id) ?? collect())->pluck('nama')->values()->all(),
         ]);
     }
 
@@ -344,6 +389,13 @@ class SesiUjianController extends Controller
                     $sesi->status = 'terjadwal';
                     $sesi->nama = $this->namaSesi($request, $sesi, $paket->jenis_ujian);
                     $sesi->save();
+                } elseif ($satu['selesai']->gt($sesi->jadwal_selesai)) {
+                    // Ruang berisi dua ujian yang lamanya berbeda, misalnya dua
+                    // jenjang yang duduk berselang, selesai ikut ujian yang
+                    // paling lama apapun urutannya, keputusan pemilik produk 28
+                    // November 2026. Tidak pernah dimajukan. Bentrok dengan
+                    // jadwal berikutnya di ruang ini sudah ditolak ruangTerpakai.
+                    $sesi->update(['jadwal_selesai' => $satu['selesai']]);
                 }
 
                 $sudahAda = $sesi->peserta()->pluck('siswa_id')->all();
@@ -374,6 +426,8 @@ class SesiUjianController extends Controller
 
         $balik = redirect('/operator/sesi/jadwalkan?'.http_build_query([
             'mulai' => $lanjut->format('Y-m-d\TH:i'),
+            // Untuk tombol Jam yang sama, jenjang lain di jam yang sama.
+            'sebelumnya' => collect($susunan)->min(fn (array $satu) => $satu['mulai'])->format('Y-m-d\TH:i'),
         ]))->with('berhasil', $jumlah.' siswa sudah dijadwalkan di '
             .(count($ruang) > 1 ? count($ruang).' ruang' : reset($ruang))
             .($jam > 1 ? ' dalam '.$jam.' sesi' : '').'.');

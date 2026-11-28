@@ -3,10 +3,12 @@ import {
     bagianKelas,
     bagiKelas,
     batasBagian,
+    gabungDengan,
     jamBerikutnya,
     jumlahTanpaPengawas,
     kelompokPaket,
     pakaiSusunanLama,
+    ruangLuar,
     susunJadwal,
     susunJadwalHari,
     susunRuang,
@@ -310,6 +312,66 @@ describe('pakai susunan ruang mapel sebelumnya', () => {
 
     it('bagian baru mulai di ruangnya sendiri', () => {
         expect(pakaiSusunanLama(bagian('12', '12:2'), { rumah: { 12: '12' }, nama: {} }).rumah).toEqual({ 12: '12', '12:2': '12:2' })
+    })
+
+    // Ruang jenjang lain hanya berarti di jam ujian tadi.
+    it('ruang di luar paket tidak diingat', () => {
+        const ingat = { rumah: { 12: '12', '12:2': 'ruang:XI DKV', 13: 'ruang:XI DKV' }, nama: {} }
+
+        expect(pakaiSusunanLama(bagian('12', '12:2', '13'), ingat).rumah).toEqual({ 12: '12', '12:2': '12:2', 13: '13' })
+    })
+})
+
+// Satu ruang berisi dua jenjang yang duduk berselang, keputusan pemilik produk
+// 28 November 2026. Ruang jenjang lain disimpan di rumah sebagai ruang:<nama>.
+describe('ruang di luar paket', () => {
+    const kelas = [
+        { id: '12', nama: 'X DKV (1)', jumlah: 15 },
+        { id: '12:2', nama: 'X DKV (2)', jumlah: 15 },
+        { id: '13', nama: 'X TLM', jumlah: 20 },
+    ]
+
+    it('bernama aslinya, nama ganti diabaikan, dan paling akhir', () => {
+        const ruang = susunRuang({ kelas, rumah: { '12:2': 'ruang:XI DKV', 13: 'ruang:XI DKV' }, nama: { 'ruang:XI DKV': 'Lab 1' } })
+
+        expect(ruang).toEqual([
+            { id: '12', nama: 'X DKV (1)', bawaan: 'X DKV (1)', kelas: ['12'], jumlah: 15 },
+            { id: 'ruang:XI DKV', nama: 'XI DKV', bawaan: 'XI DKV', kelas: ['12:2', '13'], jumlah: 35, luar: true },
+        ])
+    })
+
+    it('dikirim dengan nama aslinya supaya server menumpang jadwal yang ada', () => {
+        const hasil = susunJadwal({
+            kelas: [
+                { nama: 'X DKV (1)', id: '12', siswa: [{ id: 1 }] },
+                { nama: 'X DKV (2)', id: '12:2', siswa: [{ id: 2 }] },
+            ],
+            siswaId: [1, 2],
+            ruang: { 12: 'X DKV', '12:2': 'XI DKV' },
+            sesiKelas: {},
+            jam: ['2026-12-07T07:30'],
+        })
+
+        expect(hasil.map((satu) => [satu.ruangan, satu.siswa_id])).toEqual([['X DKV', [1]], ['XI DKV', [2]]])
+    })
+
+    const ada = [
+        { ruangan: 'X DKV', mulai: '2026-12-07T07:30', siswa: 15, mapel: ['Matematika'] },
+        { ruangan: 'Lab Komputer', mulai: '2026-12-07T07:30', siswa: 20, mapel: ['Matematika', 'Agama Kristen'] },
+        { ruangan: 'X TLM', mulai: '2026-12-07T10:00', siswa: 25, mapel: ['Matematika'] },
+    ]
+    const kelasLain = [{ nama: 'X DKV' }, { nama: 'X TLM' }, { nama: 'XII DKV' }]
+
+    it('menawarkan ruang yang sudah dijadwalkan di jam itu lalu ruang kelas lain tanpa nama ganda', () => {
+        expect(ruangLuar({ ada, kelasLain, jam: '2026-12-07T07:30', sendiri: ['XI DKV', 'Lab Komputer'] })).toEqual({
+            dijadwalkan: [{ id: 'ruang:X DKV', nama: 'X DKV' }],
+            kelas: [{ id: 'ruang:X TLM', nama: 'X TLM' }, { id: 'ruang:XII DKV', nama: 'XII DKV' }],
+        })
+    })
+
+    it('menyebut jadwal yang akan ditumpangi', () => {
+        expect(gabungDengan(ada, 'Lab Komputer', '2026-12-07T07:30')).toBe('20 siswa Matematika, Agama Kristen')
+        expect(gabungDengan(ada, 'X TLM', '2026-12-07T07:30')).toBeNull()
     })
 })
 

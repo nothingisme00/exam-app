@@ -299,7 +299,9 @@ class SesiUjianTest extends TestCase
     {
         $paket = $this->paketTerkunci('UAS Matematika');
         $siswa = $this->isiKelas($this->kelas, ['Ahmad Fauzi']);
-        $lanjut = '/operator/sesi/jadwalkan?'.http_build_query(['mulai' => '2026-12-01T09:30']);
+        // Jam tadi ikut, untuk tombol Jam yang sama: jenjang lain di jam yang
+        // sama, keputusan pemilik produk 28 November 2026.
+        $lanjut = '/operator/sesi/jadwalkan?'.http_build_query(['mulai' => '2026-12-01T09:30', 'sebelumnya' => '2026-12-01T07:30']);
 
         $this->actingAs($this->panitia)->post('/operator/sesi/jadwalkan', [
             'paket_id' => $paket->id,
@@ -308,16 +310,128 @@ class SesiUjianTest extends TestCase
 
         $this->actingAs($this->panitia)->get($lanjut)->assertInertia(
             fn (AssertableInertia $halaman) => $halaman
-                ->where('isianAwal', ['mulai' => '2026-12-01T09:30'])
+                ->where('isianAwal', ['mulai' => '2026-12-01T09:30', 'sebelumnya' => '2026-12-01T07:30'])
         );
     }
 
     public function test_isian_awal_yang_bukan_tanggal_diabaikan(): void
     {
-        $this->actingAs($this->panitia)->get('/operator/sesi/jadwalkan?mulai=besok')->assertInertia(
+        $this->actingAs($this->panitia)->get('/operator/sesi/jadwalkan?mulai=besok&sebelumnya=kemarin')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman
                 ->where('isianAwal.mulai', '')
+                ->where('isianAwal.sebelumnya', '')
         );
+    }
+
+    // Satu ruang berisi dua jenjang yang duduk berselang, keputusan pemilik
+    // produk 28 November 2026. Ujian kedua menumpang jadwal yang ada lewat
+    // nama ruang dan jam mulai yang sama, dan jam selesainya ikut ujian yang
+    // paling lama apapun urutan menjadwalkannya.
+    public function test_ruang_campur_jenjang_satu_jadwal_dan_selesai_ikut_ujian_terlama(): void
+    {
+        [$kelasX, $kelasXi, $matematikaX, $bahasaXi] = $this->duaJenjang();
+
+        foreach ([[$matematikaX, $kelasX, ['Ahmad Fauzi']], [$bahasaXi, $kelasXi, ['Siti Rahma']]] as [$paket, $kelas, $nama]) {
+            $this->actingAs($this->panitia)->post('/operator/sesi/jadwalkan', [
+                'paket_id' => $paket->id,
+                'sesi' => [['ruangan' => 'X DKV', 'jadwal_mulai' => '2026-12-07 07:30', 'siswa_id' => collect($this->isiKelas($kelas, $nama))->pluck('id')->all()]],
+            ])->assertSessionHasNoErrors();
+        }
+
+        $sesi = SesiUjian::sole();
+
+        $this->assertSame('2026-12-07 09:00', $sesi->jadwal_selesai->format('Y-m-d H:i'));
+        $this->assertEqualsCanonicalizing([$matematikaX->id, $bahasaXi->id], $sesi->peserta()->pluck('paket_id')->all());
+    }
+
+    public function test_ujian_lebih_pendek_yang_menumpang_tidak_memajukan_jam_selesai(): void
+    {
+        [$kelasX, $kelasXi, $matematikaX, $bahasaXi] = $this->duaJenjang();
+
+        foreach ([[$bahasaXi, $kelasXi, ['Siti Rahma']], [$matematikaX, $kelasX, ['Ahmad Fauzi']]] as [$paket, $kelas, $nama]) {
+            $this->actingAs($this->panitia)->post('/operator/sesi/jadwalkan', [
+                'paket_id' => $paket->id,
+                'sesi' => [['ruangan' => 'X DKV', 'jadwal_mulai' => '2026-12-07 07:30', 'siswa_id' => collect($this->isiKelas($kelas, $nama))->pluck('id')->all()]],
+            ])->assertSessionHasNoErrors();
+        }
+
+        $this->assertSame('2026-12-07 09:00', SesiUjian::sole()->jadwal_selesai->format('Y-m-d H:i'));
+    }
+
+    // Jam selesai yang dimundurkan tidak boleh menabrak jadwal berikutnya di
+    // ruang yang sama.
+    public function test_menumpang_yang_menabrak_jadwal_berikutnya_ditolak(): void
+    {
+        [$kelasX, $kelasXi, $matematikaX, $bahasaXi] = $this->duaJenjang();
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/jadwalkan', [
+            'paket_id' => $matematikaX->id,
+            'sesi' => [['ruangan' => 'X DKV', 'jadwal_mulai' => '2026-12-07 07:30', 'siswa_id' => collect($this->isiKelas($kelasX, ['Ahmad Fauzi']))->pluck('id')->all()]],
+        ])->assertSessionHasNoErrors();
+
+        $this->actingAs($this->panitia)->post('/operator/sesi', [
+            'ruangan' => 'X DKV', 'jadwal_mulai' => '2026-12-07 08:45', 'jadwal_selesai' => '2026-12-07 09:30',
+        ])->assertSessionHasNoErrors();
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/jadwalkan', [
+            'paket_id' => $bahasaXi->id,
+            'sesi' => [['ruangan' => 'X DKV', 'jadwal_mulai' => '2026-12-07 07:30', 'siswa_id' => collect($this->isiKelas($kelasXi, ['Siti Rahma']))->pluck('id')->all()]],
+        ])->assertSessionHasErrors(['sesi' => 'X DKV sudah dipakai jam 08:45 - 09:30. Pilih ruang atau jam lain.']);
+
+        $pagi = SesiUjian::where('jadwal_mulai', '2026-12-07 07:30')->sole();
+
+        $this->assertSame('08:30', $pagi->jadwal_selesai->format('H:i'));
+        $this->assertSame(0, $pagi->peserta()->where('paket_id', $bahasaXi->id)->count());
+    }
+
+    // Pilihan ruang jenjang lain di layar: jadwal yang bisa ditumpangi dan
+    // semua kelas tahun ajaran aktif.
+    public function test_jadwalkan_menawarkan_jadwal_yang_bisa_ditumpangi_dan_kelas_lain(): void
+    {
+        [$kelasX, $kelasXi, $matematikaX] = $this->duaJenjang();
+        $besok = now()->addDay()->setTime(7, 30);
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/jadwalkan', [
+            'paket_id' => $matematikaX->id,
+            'sesi' => [['ruangan' => 'X DKV', 'jadwal_mulai' => $besok->format('Y-m-d H:i'), 'siswa_id' => collect($this->isiKelas($kelasX, ['Ahmad Fauzi', 'Siti Rahma']))->pluck('id')->all()]],
+        ])->assertSessionHasNoErrors();
+
+        // Yang sudah lewat dan yang sudah dibuka tidak bisa ditumpangi.
+        foreach ([['Ruang Lalu', now()->subDay(), 'terjadwal'], ['Ruang Buka', $besok, 'berjalan']] as [$ruangan, $mulai, $status]) {
+            SesiUjian::forceCreate([
+                'tahun_ajaran_id' => $this->tahun->id, 'nama' => $ruangan, 'ruangan' => $ruangan, 'status' => $status,
+                'jadwal_mulai' => $mulai, 'jadwal_selesai' => $mulai->copy()->addHour(),
+            ]);
+        }
+
+        $this->actingAs($this->panitia)->get('/operator/sesi/jadwalkan')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('jadwalAda', [['ruangan' => 'X DKV', 'mulai' => $besok->format('Y-m-d\TH:i'), 'siswa' => 2, 'mapel' => ['Matematika']]])
+                ->where('kelasLain', [
+                    ['id' => $kelasX->id, 'nama' => 'X DKV', 'tingkat' => 10],
+                    ['id' => $kelasXi->id, 'nama' => 'XI DKV', 'tingkat' => 11],
+                    ['id' => $this->kelas->id, 'nama' => 'XII DKV 1', 'tingkat' => 12],
+                ])
+        );
+    }
+
+    // Kelas X dan XI dengan paket yang lamanya berbeda, 60 dan 90 menit.
+    private function duaJenjang(): array
+    {
+        $kelas = [];
+
+        foreach (['X DKV' => 10, 'XI DKV' => 11] as $nama => $tingkat) {
+            $kelas[] = Kelas::create([
+                'sekolah_id' => $this->guru->sekolah_id, 'tahun_ajaran_id' => $this->tahun->id, 'nama' => $nama, 'tingkat' => $tingkat,
+            ]);
+        }
+
+        $matematika = $this->paketTerkunci('UAS - Matematika - Kelas X', ['tingkat' => 10, 'durasi_menit' => 60]);
+        $bahasa = $this->paketTerkunci('UAS - Bahasa Indonesia - Kelas XI', ['tingkat' => 11, 'durasi_menit' => 90, 'mapel_id' => $this->mapelLain()->id]);
+        $matematika->kelas()->attach($kelas[0]->id);
+        $bahasa->kelas()->attach($kelas[1]->id);
+
+        return [$kelas[0], $kelas[1], $matematika, $bahasa];
     }
 
     // Ruang per kelas, keputusan pemilik produk 21 November 2026: siswa
@@ -480,7 +594,7 @@ class SesiUjianTest extends TestCase
                 ['ruangan' => 'Lab 1', 'jadwal_mulai' => '2026-12-01 07:30', 'siswa_id' => $pagi],
                 ['ruangan' => 'Lab 1', 'jadwal_mulai' => '2026-12-01 09:30', 'siswa_id' => $siang],
             ],
-        ])->assertRedirect('/operator/sesi/jadwalkan?'.http_build_query(['mulai' => '2026-12-01T11:30']))
+        ])->assertRedirect('/operator/sesi/jadwalkan?'.http_build_query(['mulai' => '2026-12-01T11:30', 'sebelumnya' => '2026-12-01T07:30']))
             ->assertSessionHas('berhasil', '3 siswa sudah dijadwalkan di Lab 1 dalam 2 sesi.');
 
         $sesi = SesiUjian::orderBy('jadwal_mulai')->get();

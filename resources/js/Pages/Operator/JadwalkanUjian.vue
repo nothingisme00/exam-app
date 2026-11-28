@@ -11,9 +11,12 @@ import {
     bagianKelas,
     bagiKelas,
     batasBagian,
+    gabungDengan,
     jamBerikutnya,
     kelompokPaket,
     pakaiSusunanLama,
+    RUANG_LUAR,
+    ruangLuar,
     susunJadwal,
     susunRuang,
 } from '../../jadwal.js'
@@ -35,12 +38,22 @@ import { layarXl } from '../../layar.js'
 // kartu bernomor, daftar paket dilipat sesudah memilih, daftar siswa dilipat
 // per kelas, dan Ringkasan bertombol Jadwalkan di kolom kanan mulai 1280
 // piksel. Di bawahnya tombolnya tetap di bilah bawah yang menempel.
+//
+// Satu ruang boleh berisi dua jenjang yang duduk berselang sejak 28 November
+// 2026, keputusan pemilik produk. Kotak Ruang tiap baris juga menawarkan ruang
+// yang sudah dijadwalkan ujian lain di jam itu dan ruang kelas lain, dan
+// server menumpang jadwal yang nama ruang dan jam mulainya sama.
 const props = defineProps({
     tahunAjaran: { type: Object, default: null },
-    // Terisi sesudah Jadwalkan, untuk mapel berikutnya.
-    isianAwal: { type: Object, default: () => ({ mulai: '' }) },
+    // Terisi sesudah Jadwalkan: jam mapel berikutnya, dan jam tadi untuk
+    // jenjang lain di jam yang sama.
+    isianAwal: { type: Object, default: () => ({ mulai: '', sebelumnya: '' }) },
     paket: { type: Array, required: true },
     ruangan: { type: Array, required: true },
+    // Jadwal yang bisa ditumpangi, { ruangan, mulai, siswa, mapel }.
+    jadwalAda: { type: Array, default: () => [] },
+    // Semua kelas tahun ajaran aktif, { id, nama, tingkat }.
+    kelasLain: { type: Array, default: () => [] },
 })
 
 // Batas tombol Tambah sesi.
@@ -300,6 +313,60 @@ function labelBagian(id) {
     return bagianPaket.value.find((bagian) => bagian.id === id)?.label ?? ''
 }
 
+// Jam mulai sesi tempat bagian itu duduk.
+function jamBagian(bagian) {
+    return isian.jam[sesiKelas.value[bagian.id] ?? 0] ?? ''
+}
+
+// Ruang di luar paket untuk kotak Ruang satu baris: yang sudah dijadwalkan di
+// jam baris itu, lalu ruang kelas lain. Pilihan yang sedang terpilih tetap
+// ada walaupun sesinya diganti ke jam lain, supaya kotaknya tidak kosong.
+const kelasDiLuarPaket = computed(() => {
+    const milik = new Set((dipilih.value?.kelas ?? []).map((kelas) => kelas.id))
+
+    return props.kelasLain.filter((kelas) => ! milik.has(kelas.id))
+})
+
+const luarBaris = computed(() => Object.fromEntries(bagianDiRuang.value.map((bagian) => [bagian.id, pilihanLuar(bagian)])))
+
+// Jadwal yang akan ditumpangi baris itu, untuk tulisan Bergabung dengan.
+const gabungBaris = computed(() => Object.fromEntries(bagianDiRuang.value.map((bagian) => [
+    bagian.id,
+    gabungDengan(props.jadwalAda, (ruangBagian.value[bagian.id] ?? '').trim().replace(/\s+/g, ' '), jamBagian(bagian)),
+])))
+
+function pilihanLuar(bagian) {
+    const hasil = ruangLuar({
+        ada: props.jadwalAda,
+        kelasLain: kelasDiLuarPaket.value,
+        jam: jamBagian(bagian),
+        sendiri: pilihanRuang.value.map((satu) => satu.nama),
+    })
+    const sekarang = String(rumah.value[bagian.id] ?? '')
+
+    if (sekarang.startsWith(RUANG_LUAR) && ! [...hasil.dijadwalkan, ...hasil.kelas].some((satu) => satu.id === sekarang)) {
+        hasil.kelas.unshift({ id: sekarang, nama: sekarang.slice(RUANG_LUAR.length) })
+    }
+
+    return hasil
+}
+
+// Ruang di luar paket tidak bisa diganti namanya, karena nama itulah yang
+// menyambungkannya ke jadwal yang ada di server.
+const ruangBisaDiganti = computed(() => ruang.value.filter((satu) => ! satu.luar))
+
+function jamSaja(isi) {
+    return isi ? isi.slice(11, 16) : ''
+}
+
+function pakaiJamSebelumnya() {
+    if (dipilih.value) {
+        ubahJam(0, props.isianAwal.sebelumnya)
+    } else {
+        isian.jam[0] = props.isianAwal.sebelumnya
+    }
+}
+
 // Kelas grid ditulis utuh supaya Tailwind menemukannya. Di HP nama kelas dan
 // jumlahnya di baris pertama, lalu Ruang dan Sesi masing masing selebar baris,
 // karena berdampingan keduanya terlalu sempit dan tulisannya terlipat. Mulai
@@ -475,12 +542,22 @@ function simpan() {
              formulir, jadi formulirnya diberi id dan tombolnya menunjuk ke sini. -->
         <form v-else id="formulir-jadwal" class="space-y-6" @submit.prevent="simpan">
             <!-- Selesai lewat tombol Kembali ke jadwal di celah aksi. -->
-            <p
+            <!-- Jam yang sama untuk jenjang lain yang duduk berselang di ruang
+                 yang sama, keputusan pemilik produk 28 November 2026. -->
+            <div
                 v-if="isianAwal.mulai"
-                class="rounded-xl border border-merek-200 bg-merek-50 px-4 py-3 text-base"
+                class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl border border-merek-200 bg-merek-50 px-4 py-3 text-base"
             >
-                Mapel berikutnya? Pilih paketnya.
-            </p>
+                <p>Mapel berikutnya? Pilih paketnya.</p>
+                <button
+                    v-if="isianAwal.sebelumnya && isian.jam[0] !== isianAwal.sebelumnya"
+                    type="button"
+                    class="tombol tombol-sekunder tombol-kecil"
+                    @click="pakaiJamSebelumnya"
+                >
+                    Jam yang sama, {{ jamSaja(isianAwal.sebelumnya) }}
+                </button>
+            </div>
 
             <section class="kartu">
                 <div class="flex items-start gap-3">
@@ -667,7 +744,7 @@ function simpan() {
                             >
                                 Bagi kelas
                             </button>
-                            <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="aturNama = true">
+                            <button v-if="ruangBisaDiganti.length" type="button" class="tombol tombol-sekunder tombol-kecil" @click="aturNama = true">
                                 Ganti nama ruang
                             </button>
                         </div>
@@ -702,9 +779,21 @@ function simpan() {
                                     v-model="rumah[bagian.id]"
                                     class="isian min-w-0"
                                 >
-                                    <option v-for="pilihan in pilihanRuang" :key="pilihan.id" :value="pilihan.id">
-                                        {{ pilihan.nama }}
-                                    </option>
+                                    <optgroup label="Ruang kelas ujian ini">
+                                        <option v-for="pilihan in pilihanRuang" :key="pilihan.id" :value="pilihan.id">
+                                            {{ pilihan.nama }}
+                                        </option>
+                                    </optgroup>
+                                    <optgroup v-if="luarBaris[bagian.id].dijadwalkan.length" :label="'Sudah dijadwalkan pukul ' + jamSaja(jamBagian(bagian))">
+                                        <option v-for="pilihan in luarBaris[bagian.id].dijadwalkan" :key="pilihan.id" :value="pilihan.id">
+                                            {{ pilihan.nama }}
+                                        </option>
+                                    </optgroup>
+                                    <optgroup v-if="luarBaris[bagian.id].kelas.length" label="Ruang kelas lain">
+                                        <option v-for="pilihan in luarBaris[bagian.id].kelas" :key="pilihan.id" :value="pilihan.id">
+                                            {{ pilihan.nama }}
+                                        </option>
+                                    </optgroup>
                                 </select>
                             </div>
                             <div v-if="banyakSesi" class="col-span-2 flex min-w-0 items-center gap-3 md:order-3 md:col-span-1 md:gap-2">
@@ -726,6 +815,12 @@ function simpan() {
                                     </option>
                                 </select>
                             </div>
+                            <!-- Ruang yang sudah dijadwalkan ujian lain di jam
+                                 ini ditumpangi server, satu token dan satu
+                                 pengawas. -->
+                            <p v-if="gabungBaris[bagian.id]" class="col-span-full text-sm text-merek-800 md:order-4">
+                                Bergabung dengan {{ gabungBaris[bagian.id] }}
+                            </p>
                         </li>
                     </ul>
                 </div>
@@ -862,7 +957,7 @@ function simpan() {
             </template>
 
             <ul class="mt-4 space-y-4">
-                <li v-for="satu in ruang" :key="satu.id">
+                <li v-for="satu in ruangBisaDiganti" :key="satu.id">
                     <label :for="'nama-ruang-' + satu.id" class="label-kecil">
                         {{ satu.kelas.map(labelBagian).join(', ') }} · {{ satu.jumlah }} siswa
                     </label>

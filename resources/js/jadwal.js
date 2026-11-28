@@ -93,6 +93,9 @@ const rentang = (dari, sampai) => (dari === sampai ? String(dari) : dari + '-' +
 // bagian itu kembali ke ruangnya sendiri, jadi X SPA yang duduk di ruang X DKV
 // pindah ke ruang X SPA dengan token dan pengawas sendiri begitu paket Agama
 // Kristen tidak berisi siswa X DKV.
+//
+// Ruang di luar paket (RUANG_LUAR) tidak diingat, karena ruang jenjang lain
+// hanya berarti di jam ujian tadi. Bagian itu kembali ke ruangnya sendiri.
 export function pakaiSusunanLama(bagian, ingat) {
     const ada = new Set(bagian.map((satu) => satu.id))
     const pengganti = {}
@@ -101,7 +104,7 @@ export function pakaiSusunanLama(bagian, ingat) {
     for (const satu of bagian) {
         const lama = String(ingat.rumah[satu.id] ?? satu.id)
 
-        rumah[satu.id] = ada.has(lama) ? lama : (pengganti[lama] ??= satu.id)
+        rumah[satu.id] = ada.has(lama) ? lama : lama.startsWith(RUANG_LUAR) ? satu.id : (pengganti[lama] ??= satu.id)
     }
 
     const nama = { ...ingat.nama }
@@ -115,6 +118,12 @@ export function pakaiSusunanLama(bagian, ingat) {
 
 // Batas kolom sesi_ujian.ruangan.
 const PANJANG_RUANG = 50
+
+// Ruang di luar kelas paket ini, misalnya ruang kelas jenjang lain atau ruang
+// yang sudah dijadwalkan ujian lain di jam yang sama, keputusan pemilik produk
+// 28 November 2026. Disimpan di rumah sebagai ruang:X DKV. Server menyambungnya
+// lewat nama ruang dan jam mulai yang sama, jadi namanya tidak bisa diganti.
+export const RUANG_LUAR = 'ruang:'
 
 // Ruang ujian berisi kelas, atau bagian kelas yang dibagi dua ruang. Tiap
 // bagian duduk di ruang milik satu bagian (rumah), bawaannya ruangnya sendiri,
@@ -147,13 +156,60 @@ export function susunRuang({ kelas, rumah, nama }) {
     }
 
     for (const satu of ruang.values()) {
+        if (String(satu.id).startsWith(RUANG_LUAR)) {
+            satu.bawaan = satu.nama = satu.id.slice(RUANG_LUAR.length)
+            satu.luar = true
+
+            continue
+        }
+
         satu.bawaan = namaBawaan(satu, namaKelas)
         satu.nama = (nama[satu.id] ?? '').trim() || satu.bawaan
     }
 
-    const letak = (id) => kelas.findIndex((satu) => satu.id === id)
+    // Ruang di luar paket tidak punya letak, jadi paling akhir.
+    const letak = (id) => {
+        const urut = kelas.findIndex((satu) => satu.id === id)
+
+        return urut === -1 ? kelas.length : urut
+    }
 
     return [...ruang.values()].sort((a, b) => letak(a.id) - letak(b.id))
+}
+
+// Dua kelompok tambahan di kotak Ruang tiap baris Pembagian kelas: ruang yang
+// sudah dijadwalkan ujian lain di jam mulai baris itu, lalu ruang kelas lain.
+// Nama yang sudah ada di pilihan ruang paket ini (sendiri) atau di kelompok
+// sebelumnya tidak diulang. ada berbentuk { ruangan, mulai, siswa, mapel }
+// dari server, mulai seperti isian datetime-local. kelasLain sudah tanpa kelas
+// paket ini. Isi ruangnya ditulis di bawah baris lewat gabungDengan, bukan di
+// pilihannya, supaya kotak di HP tidak terlipat tiga baris.
+export function ruangLuar({ ada, kelasLain, jam, sendiri }) {
+    const dipakai = new Set(sendiri)
+    const dijadwalkan = ada
+        .filter((satu) => satu.mulai === jam && ! dipakai.has(satu.ruangan))
+        .map((satu) => ({ id: RUANG_LUAR + satu.ruangan, nama: satu.ruangan }))
+
+    for (const satu of dijadwalkan) {
+        dipakai.add(satu.nama)
+    }
+
+    return {
+        dijadwalkan,
+        kelas: kelasLain.filter((satu) => ! dipakai.has(satu.nama)).map((satu) => ({ id: RUANG_LUAR + satu.nama, nama: satu.nama })),
+    }
+}
+
+// Jadwal ujian lain di ruang dan jam mulai yang sama, yang akan ditumpangi
+// server, atau null. Dipakai tulisan Bergabung dengan di baris Pembagian kelas.
+export function gabungDengan(ada, ruangan, jam) {
+    const satu = ada.find((butir) => butir.ruangan === ruangan && butir.mulai === jam)
+
+    return satu ? isiRuang(satu) : null
+}
+
+function isiRuang(satu) {
+    return satu.siswa + ' siswa' + (satu.mapel.length ? ' ' + satu.mapel.join(', ') : '')
 }
 
 function namaBawaan(ruang, namaKelas) {

@@ -5894,6 +5894,8 @@ memundurkan `jadwal_selesai`. Paket XI 30 menit lalu paket X 45 menit di satu
 ruang pukul 07.30 membuat jam selesai ruang 08.00, dan siswa X yang terlambat
 terpotong ke jam itu. Siswa yang sudah mulai tidak terdampak. Membetulkannya
 (jam selesai mundur ke paket terpanjang) ditawarkan dan tidak dipilih.
+**Dikerjakan 28 November 2026** atas pilihan pemilik produk, lihat bagian
+satu ruang berisi dua jenjang di akhir berkas.
 
 Diperiksa lewat browse di 360 dan 1366 piksel di porta 8020: formulir, kotak
 Durasi, dan kartu Terapkan untuk UAS sekolah 3. Akun `operator` di database
@@ -9555,3 +9557,64 @@ belum.
 
 Tesnya di `tests/js/mapel.test.js`, `tests/Feature/NamaPaketTest.php`, dan
 `SalinPaketTest`.
+
+## Perubahan 28 November 2026: satu ruang berisi dua jenjang
+
+Pemilik produk minta pembagian ruang di Jadwalkan ujian bisa antar jenjang, dan
+memastikannya lewat contoh papan pengumuman ruang: Senin 07.30, Ruang X DKV
+berisi X DKV absen 1-15 (Matematika) dan XI DKV absen 1-15 (Bahasa Indonesia)
+duduk berselang, satu pengawas dan satu token. Jam selesai ruang campuran
+**ikut ujian paling lama**, pilihan pemilik produk. Membatalkan catatan "yang
+belum dikerjakan" di bagian durasi per jenjang 17 November 2026. PRD 7.4 sudah
+diperbarui. Tidak ada migrasi.
+
+Pertanyaan "satu ujian sekali atau dua ujian dalam satu formulir" tidak
+dipahami pemilik produk ("masih belum paham saya gimana pembagiannya"). Yang
+berhasil: pratinjau papan pengumuman ruang di atas dengan pertanyaan ya atau
+tidak. Cara menyusunnya, satu ujian sekali, saya pilih sendiri karena server
+sudah menumpang jadwal yang nama ruang dan jam mulainya sama sejak 21 November.
+
+Alurnya: jadwalkan ujian jenjang pertama seperti biasa, tekan **Jam yang sama**
+di pita atas, pilih ujian jenjang kedua, lalu di kotak Ruang tiap baris pilih
+ruang dari kelompok **Sudah dijadwalkan pukul 07:30** atau **Ruang kelas
+lain**. Hal yang gampang rusak:
+
+1. **Ruang di luar paket disimpan di `rumah` sebagai `ruang:<nama>`**
+   (`RUANG_LUAR` di `resources/js/jadwal.js`). `susunRuang` menamainya persis
+   nama itu, menandainya `luar`, menaruhnya paling akhir, dan tidak memakai
+   nama ganti, karena nama itulah yang menyambungkannya ke jadwal yang ada di
+   server. Karena itu ruang luar tidak muncul di kartu Ganti nama ruang
+   (`ruangBisaDiganti`). `susunJadwal` tidak berubah.
+2. **Pilihan ruang luar tidak diingat untuk paket berikutnya.**
+   `pakaiSusunanLama` mengembalikan bagian itu ke ruangnya sendiri, karena
+   ruang jenjang lain hanya berarti di jam ujian tadi.
+3. **Kelompok pilihan disusun `ruangLuar`** dari prop `jadwalAda` (jadwal
+   `terjadwal`, bukan ulangan, mulai hari ini, berisi ruangan, mulai, siswa,
+   mapel) dan `kelasLain` (semua kelas tahun aktif, layar membuang kelas paket
+   ini), menurut jam sesi baris itu (`jamBagian`). `mulai` wajib berbentuk
+   `Y-m-d\TH:i` supaya sama dengan isian `datetime-local`. Nama yang sudah ada
+   di kelompok sebelumnya tidak diulang. Pilihan yang sedang terpilih tetap
+   ditambahkan walaupun sesinya diganti ke jam lain, supaya kotaknya tidak
+   kosong.
+4. **Isi ruang ditulis di bawah baris, bukan di pilihannya,** lewat
+   `gabungDengan`: "Bergabung dengan 15 siswa Matematika". Ini juga muncul
+   kalau nama ruang sendiri kebetulan sama dengan jadwal yang ada, karena
+   server memang menumpangnya. Isi di pilihannya sudah dicoba dan membuat
+   kotak di HP 360 terlipat tiga baris.
+5. **`simpanJadwal` memundurkan `jadwal_selesai` jadwal yang ditumpangi** kalau
+   jam selesai paket ini lebih akhir, di dalam transaksi yang sudah ada, dan
+   tidak pernah memajukannya. Bentrok dengan jadwal berikutnya di ruang itu
+   sudah ditolak `ruangTerpakai`, yang dipanggil dengan jam selesai paket ini.
+   Akibat yang diterima: siswa jenjang yang ujiannya lebih pendek terbaca
+   menempati ruang sampai jam selesai ruang, jadi `JadwalSiswa::sibuk`
+   menolak ujian lain mereka yang mulai sebelum jam itu.
+6. **Pengalihan sesudah Jadwalkan membawa `sebelumnya`,** jam mulai paling awal
+   kiriman tadi, untuk tombol Jam yang sama. Diperiksa bentuknya sama dengan
+   `mulai`.
+
+Diperiksa lewat browse di 360 dan 1366 piksel di porta 8020 sebagai operator
+SMK Contoh: Bahasa Indonesia XII (paket 20 yang dikunci sementara) dijadwalkan
+di XII DKV 1 dan XII DKV 2 pukul 07.30, lalu Jam yang sama, paket uji kelas X
+TKJ 1 memilih XII DKV 2 dari kelompok Sudah dijadwalkan, dan hasilnya satu
+jadwal XII DKV 2 berisi dua paket sampai 09.00. Data ujinya sudah dihapus dan
+paket 20 kembali draf. Tesnya di `SesiUjianTest` dan `tests/js/jadwal.test.js`.
