@@ -62,13 +62,19 @@
 
         p { margin: 0; }
 
-        /* Logo di kiri supaya kop pendek. Pengimbang selebar logo di kanan
-           menjaga tulisan tetap di tengah lembar. */
-        .kop { display: flex; align-items: center; gap: 4mm; margin-bottom: 3mm; padding-bottom: 2mm; border-bottom: 2px solid #0f172a; }
-        .kop img, .kop .pengimbang { flex: none; width: 14mm; height: 14mm; object-fit: contain; }
-        .kop .teks { flex: 1; text-align: center; }
-        .kop .sekolah { font-size: 14px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-        .kop .judul { font-size: 16px; font-weight: 700; }
+        /* Logo sekolah di kiri, logo kedua di kanan. Kalau hanya satu, sisi
+           lainnya pengimbang selebar logo supaya tulisan tetap di tengah.
+           Garis bawah ganda, tebal lalu tipis lewat ::after, karena bayangan
+           tidak selalu ikut tercetak. Kop tidak lagi kembar dengan
+           laporan-nilai sejak 28 November 2026. */
+        .kop { position: relative; display: flex; align-items: center; gap: 4mm; margin-bottom: 3mm; padding-bottom: 1.5mm; border-bottom: 2.5px solid #0f172a; }
+        .kop::after { content: ''; position: absolute; left: 0; right: 0; bottom: -4px; border-bottom: 1px solid #0f172a; }
+        .kop img, .kop .pengimbang { flex: none; width: 16mm; height: 16mm; object-fit: contain; }
+        .kop .teks { flex: 1; min-width: 0; text-align: center; line-height: 1.2; }
+        .kop .sekolah { font-size: 15px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+        .kop .judul { font-size: 17px; font-weight: 700; }
+        .kop .ujian { font-size: 12px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; }
+        .kop .alamat { font-size: 10.5px; color: #334155; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
         table { width: 100%; border-collapse: collapse; }
 
@@ -146,17 +152,22 @@
     {{-- Semua .lembar wajib bersaudara langsung di body, supaya ganti halaman
          lewat .lembar + .lembar dan skrip zoom di bawah tetap jalan saat
          banyak ruang dicetak sekaligus. --}}
-    @foreach ($ruang as ['sesi' => $sesi, 'nomorSesi' => $nomorSesi, 'lembar' => $lembar, 'pengawas' => $pengawas])
+    @foreach ($ruang as ['sesi' => $sesi, 'nomorSesi' => $nomorSesi, 'tahunPelajaran' => $tahunPelajaran, 'lembar' => $lembar, 'pengawas' => $pengawas])
     @foreach ($lembar as $satuLembar)
     <div class="lembar">
         <div class="kop">
-            @if ($logo)<img src="{{ $logo }}" alt="">@endif
+            @if ($logo || $logoKedua)
+                @if ($logo)<img src="{{ $logo }}" alt="">@else<div class="pengimbang"></div>@endif
+            @endif
             <div class="teks">
                 <p class="sekolah">{{ $sekolah }}</p>
                 <p class="judul">DAFTAR HADIR PESERTA UJIAN</p>
-                <p>{{ $sesi->nama }}</p>
+                <p class="ujian">{{ $satuLembar['ujian'] ? $satuLembar['ujian'].' · ' : '' }}Tahun Pelajaran {{ $tahunPelajaran }}</p>
+                @if ($alamat !== '')<p class="alamat">{{ $alamat }}</p>@endif
             </div>
-            @if ($logo)<div class="pengimbang"></div>@endif
+            @if ($logo || $logoKedua)
+                @if ($logoKedua)<img src="{{ $logoKedua }}" alt="">@else<div class="pengimbang"></div>@endif
+            @endif
         </div>
 
         {{-- Ruang di baris sendiri selebar lembar, karena nama ruang gabungan
@@ -177,7 +188,7 @@
             </tr>
             <tr>
                 <td class="label">Ruang</td>
-                <td colspan="3">: {{ $sesi->ruangan }}</td>
+                <td colspan="3">: <strong>{{ $sesi->ruangan }}</strong></td>
             </tr>
             {{-- Kelas yang duduk di ruang itu, selebar lembar seperti Ruang,
                  karena daftar kelas ruang campur jenjang bisa panjang. --}}

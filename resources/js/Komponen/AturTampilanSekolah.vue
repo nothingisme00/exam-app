@@ -13,6 +13,7 @@ const props = defineProps({
     bawaan: { type: Object, required: true },
     pilihanWarna: { type: Object, required: true },
     alamatMasuk: { type: String, required: true },
+    alamatSekolah: { type: String, default: null },
     logoKedua: { type: String, default: null },
     pilihanNomorKepala: { type: Array, required: true },
     ttdKepala: { type: String, default: null },
@@ -26,7 +27,7 @@ const logo = computed(() => halaman.props.merek.logo)
 // Logo kedua hanya tercetak di kiri kartu ujian, sejak 18 November 2026.
 const daftarLogo = computed(() => [
     { judul: 'Logo', alamat: '/operator/tampilan/logo', gambar: logo.value },
-    { judul: 'Logo kedua', keterangan: 'Tercetak di kiri kartu ujian', alamat: '/operator/tampilan/logo-kedua', gambar: props.logoKedua },
+    { judul: 'Logo kedua', keterangan: 'Tercetak di kartu ujian dan daftar hadir', alamat: '/operator/tampilan/logo-kedua', gambar: props.logoKedua },
 ])
 const tahun = new Date().getFullYear()
 
@@ -50,6 +51,7 @@ const isian = useForm({
     kepala_sekolah: props.nilai.kepala_sekolah ?? '',
     nip_kepala_sekolah: props.nilai.nip_kepala_sekolah ?? '',
     kota: props.nilai.kota ?? '',
+    alamat: props.alamatSekolah ?? '',
 })
 
 // Bawaannya nama aplikasi dari Pengaturan superadmin, bukan nama sekolah.
@@ -201,6 +203,10 @@ async function hapusTandaTangan() {
                         </div>
                     </Isian>
                     <Isian v-model="isian.kota" label="Kota" placeholder="Bekasi" :kesalahan="isian.errors.kota" />
+                    <!-- Tercetak di kop daftar hadir sejak 28 November 2026. -->
+                    <Isian v-slot="{ id }" label="Alamat sekolah" class="sm:col-span-2" :kesalahan="isian.errors.alamat">
+                        <input :id="id" v-model="isian.alamat" type="text" maxlength="100" class="isian mt-2" placeholder="Jl. Raya Galang No. 1, Bekasi">
+                    </Isian>
                 </div>
 
                 <!-- Tanda tangan digital kepala sekolah di kartu ujian dan

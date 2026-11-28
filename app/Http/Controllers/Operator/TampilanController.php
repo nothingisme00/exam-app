@@ -26,11 +26,16 @@ class TampilanController extends Controller
         // Isian kosong tidak disimpan, jadi kembali ke nilai bawaan di
         // TampilanSekolah::BAWAAN. Kedua logo dan tanda tangan punya alamatnya
         // sendiri dan dibawa apa adanya.
+        // Alamat tidak ikut jsonb tampilan, karena kolomnya sekolah.alamat
+        // yang juga diisi superadmin.
         $sekolah = $request->user()->sekolah;
-        $sekolah->update(['tampilan' => [
-            ...Arr::only($sekolah->tampilan, ['logo', 'logo_kedua', 'ttd_kepala']),
-            ...array_filter($isian, fn ($nilai) => $nilai !== null),
-        ]]);
+        $sekolah->update([
+            'alamat' => $isian['alamat'] ?? null,
+            'tampilan' => [
+                ...Arr::only($sekolah->tampilan, ['logo', 'logo_kedua', 'ttd_kepala']),
+                ...array_filter(Arr::except($isian, 'alamat'), fn ($nilai) => $nilai !== null),
+            ],
+        ]);
 
         return back()->with('berhasil', 'Tampilan sekolah sudah disimpan.');
     }

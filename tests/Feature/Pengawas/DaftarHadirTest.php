@@ -87,6 +87,30 @@ class DaftarHadirTest extends TestCase
             ->assertSee('/storage/logo/lambang.webp');
     }
 
+    // Kop lebih padat sejak 28 November 2026: logo kedua di kanan, nama ujian
+    // dan tahun pelajaran, lalu alamat yang diisi operator. Ruang tebal.
+    public function test_kop_membawa_ujian_tahun_pelajaran_alamat_dan_logo_kedua(): void
+    {
+        $this->operator->sekolah->update([
+            'alamat' => 'Jl. Galang No. 1, Bekasi',
+            'tampilan' => ['logo' => 'logo/lambang.webp', 'logo_kedua' => 'logo/tutwuri.webp'],
+        ]);
+
+        $this->actingAs($this->operator)->get($this->alamat())
+            ->assertOk()
+            ->assertSeeInOrder(['/storage/logo/lambang.webp', 'DAFTAR HADIR PESERTA UJIAN', 'Ujian Akhir Semester · Tahun Pelajaran 2026/2027', 'Jl. Galang No. 1, Bekasi', '/storage/logo/tutwuri.webp'], false)
+            ->assertSee('<strong>Ruang 3</strong>', false);
+    }
+
+    public function test_kop_tanpa_alamat_dan_logo_kedua_tetap_tercetak(): void
+    {
+        $this->actingAs($this->operator)->get($this->alamat())
+            ->assertOk()
+            ->assertSee('Ujian Akhir Semester · Tahun Pelajaran 2026/2027', false)
+            ->assertDontSee('class="alamat"', false)
+            ->assertDontSee('<img', false);
+    }
+
     public function test_sebelum_sesi_dibuka_kolom_kehadiran_masih_kosong(): void
     {
         $this->sesi->forceFill(['status' => 'terjadwal', 'token' => null])->save();

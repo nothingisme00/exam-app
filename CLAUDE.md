@@ -4105,8 +4105,9 @@ Tombol Cetak daftar nilai di kartu ringkasan `Guru/RekapNilai.vue`, alamatnya
 `GET /guru/hasil/{paket}/cetak` (`HasilController::cetak`), halamannya
 `resources/views/laporan-nilai.blade.php`. Hal yang gampang rusak:
 
-1. **Kop dan kotak keterangan kembar dengan `daftar-hadir.blade.php`.** Kalau
-   satu diubah, ubah yang lain.
+1. **Kotak keterangan kembar dengan `daftar-hadir.blade.php`.** Kalau satu
+   diubah, ubah yang lain. Kopnya tidak lagi kembar sejak kop daftar hadir
+   dibuat lebih padat 28 November 2026.
 2. **Kelas dibaca di tahun ajaran paket,** lewat kunci `kelas` yang ditambah ke
    `AnalisisButir::rekap`, bukan tahun ajaran aktif. Paket semester lalu tetap
    tercetak dengan kelas waktu ujiannya.
@@ -4420,7 +4421,7 @@ Hal yang gampang rusak:
 13. **Kepala sekolah, NIP, dan kota di `sekolah.tampilan`,** tanggal rapor di
     `tahun_ajaran.tanggal_rapor_tengah` dan `tanggal_rapor_akhir`.
 14. **`rapor.blade.php` satu siswa satu `.lembar`.** Kopnya kembar dengan
-    `laporan-nilai.blade.php` dan `daftar-hadir.blade.php`. Ditakar lewat PDF
+    `laporan-nilai.blade.php`. Ditakar lewat PDF
     Chrome tanpa layar: dua mapel muat selembar, 16 mapel dengan kalimat
     capaian tiga baris jadi dua halaman, kepala tabel terulang, dan tanda
     tangan tidak terbelah. Huruf sengaja tidak dikecilkan.
@@ -9874,3 +9875,43 @@ mapel berkolom AGAMA di 1366 (Kategori Agama Kristen, Kepercayaan ditolak di
 barisnya), lalu kalimat dan tombol langkah Data induk di beranda 360 piksel.
 Agama satu siswa sempat dikosongkan untuk uji itu dan sudah dikembalikan.
 Tesnya di `ImporMapelTest` dan `BerandaOperatorTest`.
+
+## Perubahan 28 November 2026: kop daftar hadir lebih padat dan alamat dari operator
+
+Pemilik produk minta kop daftar hadir lebih ramai dan padat, dan baris Ruang
+ditebalkan supaya mudah dibaca. Dari dua pratinjau ia memilih kop yang memuat
+logo kedua, nama ujian, tahun pelajaran, dan alamat sekolah, dengan catatan
+**alamat diisi operator**. Kop yang hanya berisi ujian dan tahun pelajaran tidak
+dipilih. Tidak ada migrasi.
+
+Isi kop dari atas: nama sekolah, DAFTAR HADIR PESERTA UJIAN, lalu nama ujian
+kapital beserta tahun pelajaran ("UJIAN AKHIR SEMESTER · TAHUN PELAJARAN
+2026/2027", ULANGAN HARIAN untuk ruang ulangan), dan alamat sekolah kalau
+terisi. Logo sekolah di kiri dan logo kedua di kanan. Garis bawahnya ganda.
+Baris lama "Ujian Akhir Semester · X FARMASI B · 10:15" dari `sesi_ujian.nama`
+sudah tidak tercetak, karena isinya mengulang kotak keterangan. Hal yang
+gampang rusak:
+
+1. **Alamat ditulis ke kolom `sekolah.alamat`, bukan jsonb `tampilan`,** lewat
+   `TampilanController::update` yang mengeluarkannya dari isian tampilan.
+   Kolom itu sama dengan yang diisi superadmin, jadi tidak ada dua sumber.
+   Isiannya Alamat sekolah di kartu Identitas sekolah Pengaturan, prop
+   `alamatSekolah`, paling banyak 100 huruf.
+2. **Alamat dikunci satu baris** lewat `nowrap` dan `ellipsis` di `.kop
+   .alamat`, beserta `min-width: 0` di `.kop .teks`. Ini menjaga alamat
+   panjang yang diisi superadmin tidak melempar tanda tangan pengawas ke
+   lembar kedua.
+3. **Ditakar lewat PDF Chrome tanpa layar:** 40 siswa dengan dua logo dan
+   alamat masih selembar, dan 41 siswa jadi dua lembar. Itu sama dengan
+   sebelum kop diubah, jadi `RUANG_BARIS_MM` tetap 200. Alamat dua baris
+   sempat dicoba dan menumpahkan 40 siswa ke lembar kedua. Baris tabel sudah
+   di batas bawah 5 mm, jadi kalau kop ditambah lagi, sesuatu yang lain wajib
+   dirapatkan, lalu takar ulang.
+4. **Nama ujian per lembar,** kunci `jenis` dari paket di `lembarRuang` yang
+   ditulis jadi `ujian` di `cetakDaftarHadir` lewat
+   `TampilanSekolah::namaLengkap`. Ruang gabungan bisa berisi UTS dan
+   ulangan. Tahun pelajaran dari relasi `tahunAjaran` sesi yang ikut dimuat.
+5. **Kop tidak lagi kembar dengan `laporan-nilai.blade.php` dan `rapor`.**
+   Kotak keterangan tetap kembar dengan laporan nilai.
+
+Tesnya di `DaftarHadirTest` dan `TampilanTest`.

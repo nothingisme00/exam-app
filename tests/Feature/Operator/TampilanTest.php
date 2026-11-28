@@ -193,6 +193,28 @@ class TampilanTest extends TestCase
         $this->assertSame('Soal PAS dikumpulkan paling lambat 5 Desember.', $isi['pesan_guru']);
     }
 
+    // Alamat tercetak di kop daftar hadir, diisi operator sejak 28 November
+    // 2026, di kolom sekolah.alamat yang juga diisi superadmin.
+    public function test_operator_menyimpan_alamat_sekolah_ke_kolomnya(): void
+    {
+        $operator = $this->buatAkun(Peran::Operator, 'operator');
+
+        $this->actingAs($operator)->put('/operator/tampilan', ['warna' => 'biru', 'alamat' => 'Jl. Galang No. 1'])
+            ->assertSessionHasNoErrors();
+
+        $sekolah = $operator->sekolah->fresh();
+        $this->assertSame('Jl. Galang No. 1', $sekolah->alamat);
+        $this->assertArrayNotHasKey('alamat', $sekolah->tampilan);
+
+        $this->actingAs($operator)->get('/operator/pengaturan')
+            ->assertInertia(fn (AssertableInertia $halaman) => $halaman->where('alamatSekolah', 'Jl. Galang No. 1'));
+
+        $this->actingAs($operator)->put('/operator/tampilan', ['warna' => 'biru', 'alamat' => ''])
+            ->assertSessionHasNoErrors();
+
+        $this->assertNull($operator->sekolah->fresh()->alamat);
+    }
+
     public function test_isian_yang_dikosongkan_kembali_ke_bawaan(): void
     {
         $operator = $this->buatAkun(Peran::Operator, 'operator');

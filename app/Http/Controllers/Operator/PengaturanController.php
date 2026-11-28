@@ -38,6 +38,9 @@ class PengaturanController extends Controller
                     'tanggal_rapor_akhir' => $tahun->tanggal_rapor_akhir?->toDateString(),
                 ]),
             'nilai' => $tampilan = TampilanSekolah::isi($sekolah),
+            // Alamat tercetak di kop daftar hadir, diisi operator sejak 28
+            // November 2026. Kolomnya sama dengan yang diisi superadmin.
+            'alamatSekolah' => $sekolah->alamat,
             'logoKedua' => TampilanSekolah::alamatBerkas($tampilan['logo_kedua']),
             'bawaan' => [...TampilanSekolah::BAWAAN, 'nama_aplikasi' => Pengaturan::ambil('nama_aplikasi')],
             'pilihanWarna' => TampilanSekolah::WARNA,

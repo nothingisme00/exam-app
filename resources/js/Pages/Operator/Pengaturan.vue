@@ -16,6 +16,7 @@ import Utama from '../../Layouts/Utama.vue'
 defineProps({
     tahunAjaran: { type: Array, required: true },
     nilai: { type: Object, required: true },
+    alamatSekolah: { type: String, default: null },
     bawaan: { type: Object, required: true },
     pilihanWarna: { type: Object, required: true },
     alamatMasuk: { type: String, required: true },
@@ -43,6 +44,7 @@ defineProps({
                 :bawaan="bawaan"
                 :pilihan-warna="pilihanWarna"
                 :alamat-masuk="alamatMasuk"
+                :alamat-sekolah="alamatSekolah"
                 :logo-kedua="logoKedua"
                 :pilihan-nomor-kepala="pilihanNomorKepala"
                 :ttd-kepala="ttdKepala"

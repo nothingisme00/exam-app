@@ -460,30 +460,38 @@ class SesiController extends Controller
     {
         $sekolah = $request->user()->sekolah;
 
-        $sesi->load('pengawas:id,nama');
+        $sesi->load(['pengawas:id,nama', 'tahunAjaran:id,nama,semester']);
 
         $peserta = PesertaUjian::whereIn('sesi_id', $sesi->pluck('id'))
             ->with([
                 'siswa:id,nama,nomor_induk',
                 'siswa.kelas' => fn ($kelas) => $kelas->whereIn('tahun_ajaran_id', $sesi->pluck('tahun_ajaran_id')->unique()),
-                'paket:id,mapel_id',
+                'paket:id,mapel_id,jenis_ujian',
                 'paket.mapel:id,nama',
             ])
             ->get()
             ->groupBy('sesi_id');
 
         $nomorSesi = NomorSesi::untuk($sesi);
+        $namaUjian = [...TampilanSekolah::namaLengkap($sekolah), PaketUjian::ULANGAN => 'Ulangan harian'];
 
+        // Kop dibuat lebih padat atas permintaan pemilik produk 28 November
+        // 2026: logo kedua di kanan, nama ujian dan tahun pelajaran, lalu
+        // alamat sekolah yang diisi operator.
         return view('daftar-hadir', [
             'judul' => $judul,
             'sekolah' => $sekolah->nama,
+            'alamat' => trim((string) $sekolah->alamat),
             'logo' => TampilanSekolah::merek($sekolah)['logo'],
+            'logoKedua' => TampilanSekolah::alamatBerkas(TampilanSekolah::isi($sekolah)['logo_kedua']),
             'ruang' => $sesi
                 ->filter(fn (SesiUjian $satu) => $peserta->has($satu->id))
                 ->map(fn (SesiUjian $satu) => [
                     'sesi' => $satu,
                     'nomorSesi' => $nomorSesi[$satu->id],
-                    'lembar' => self::lembarRuang($satu, $peserta[$satu->id], $tanpaPengawas),
+                    'tahunPelajaran' => $satu->tahunAjaran->nama,
+                    'lembar' => self::lembarRuang($satu, $peserta[$satu->id], $tanpaPengawas)
+                        ->map(fn ($lembar) => [...$lembar, 'ujian' => $namaUjian[$lembar['jenis']] ?? '']),
                     'pengawas' => $satu->pengawas?->nama,
                 ])
                 ->values(),
@@ -508,6 +516,7 @@ class SesiController extends Controller
                 'nama' => $satu->siswa->nama,
                 'kelas' => $satu->siswa->kelas->firstWhere('tahun_ajaran_id', $sesi->tahun_ajaran_id)?->nama ?? '',
                 'mapel' => $satu->paket->mapel->nama,
+                'jenis' => $satu->paket->jenis_ujian,
                 'tidak_hadir' => $dibuka && ! $satu->hadir,
                 'dari_rumah' => $satu->dari_rumah,
             ])
@@ -518,6 +527,7 @@ class SesiController extends Controller
 
                 return [
                     'mapel' => $mapel,
+                    'jenis' => $isi->first()['jenis'],
                     // Kelas yang duduk di ruang itu untuk lembar ini, urut
                     // seperti tabelnya. Permintaan pemilik produk 28 November
                     // 2026, karena nama ruang bisa Lab 1 atau ruang campur

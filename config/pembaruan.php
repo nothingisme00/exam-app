@@ -21,6 +21,22 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-28-10',
+        'versi' => '1.41',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'cetak',
+                'judul' => 'Kop daftar hadir baru',
+                'isi' => [
+                    'Kop memuat ujian, tahun pelajaran, dan alamat',
+                    'Alamat sekolah diisi di Pengaturan',
+                    'Ruang tercetak tebal',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-11-28-9',
         'versi' => '1.40',
         'guru' => [],
