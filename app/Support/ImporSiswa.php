@@ -172,8 +172,7 @@ class ImporSiswa
             $agama = SasaranMapel::agama($isiAgama);
 
             if ($isiAgama !== '' && $agama === null) {
-                $pesan[] = 'agama '.$isiAgama.' tidak ada di daftar, tulis '
-                    .implode(', ', array_slice(SasaranMapel::AGAMA, 0, -1)).', atau '.array_slice(SasaranMapel::AGAMA, -1)[0];
+                $pesan[] = SasaranMapel::pesanAgama($isiAgama);
             }
 
             $jurusan = $isiJurusan !== '' ? $isiJurusan : $jurusanKelas($kunci);

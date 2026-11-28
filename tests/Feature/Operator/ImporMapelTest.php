@@ -19,7 +19,9 @@ use Tests\Concerns\MembuatAkun;
 use Tests\TestCase;
 
 // Mata pelajaran dari Excel, permintaan pemilik produk 12 November 2026.
-// Template polos: NAMA, KODE, JURUSAN di baris 1, isi mulai baris 2.
+// Template polos: NAMA, KODE, JURUSAN, AGAMA di baris 1, isi mulai baris 2.
+// AGAMA sejak 28 November 2026, karena mapel agama dari Excel dulu selalu
+// jadi Umum dan tidak menyaring siswanya.
 class ImporMapelTest extends TestCase
 {
     use MembuatAkun;
@@ -48,12 +50,39 @@ class ImporMapelTest extends TestCase
         $buku = IOFactory::load($jalur);
         $kertas = $buku->getSheet(0);
 
-        $this->assertSame(['NAMA', 'KODE', 'JURUSAN'], $kertas->rangeToArray('A1:C1')[0]);
-        $this->assertNull($kertas->getCell('D1')->getValue());
+        $this->assertSame(['NAMA', 'KODE', 'JURUSAN', 'AGAMA'], $kertas->rangeToArray('A1:D1')[0]);
+        $this->assertNull($kertas->getCell('E1')->getValue());
         $this->assertNull($kertas->getCell('A2')->getValue());
 
         $this->assertSame(['DKV', 'TKJ'], array_column($buku->getSheetByName('Daftar jurusan')->toArray(), 0));
         $this->assertSame("'Daftar jurusan'!\$A\$1:\$A\$2", $kertas->getCell('C2')->getDataValidation()->getFormula1());
+
+        $this->assertSame(['Islam', 'Kristen', 'Katolik', 'Hindu', 'Buddha', 'Khonghucu'], array_column($buku->getSheetByName('Daftar agama')->toArray(), 0));
+        $this->assertSame("'Daftar agama'!\$A\$1:\$A\$6", $kertas->getCell('D2')->getDataValidation()->getFormula1());
+    }
+
+    public function test_simpan_mapel_agama_dengan_ejaan_daftar(): void
+    {
+        $this->bacaLaluSimpan([
+            ['Pendidikan Agama Islam', 'PAI', '', 'islam'],
+            ['Pendidikan Agama Buddha', 'PAB', '', 'budha'],
+        ])->assertRedirect('/operator/mapel');
+
+        $this->assertSame('Islam', Mapel::where('kode', 'PAI')->sole()->agama);
+        $this->assertSame('Buddha', Mapel::where('kode', 'PAB')->sole()->agama);
+    }
+
+    public function test_agama_tidak_dikenal_dan_jurusan_bersama_agama_ditolak(): void
+    {
+        $this->baca([
+            ['Kepercayaan', 'KPC', '', 'Kepercayaan'],
+            ['Agama DKV', 'ADKV', 'DKV', 'Islam'],
+        ])->assertInertia(fn (AssertableInertia $halaman) => $halaman
+            ->where('hasil.kesalahan', [
+                ['baris' => 2, 'pesan' => 'agama Kepercayaan tidak ada di daftar, tulis Islam, Kristen, Katolik, Hindu, Buddha, atau Khonghucu', 'berkas' => null],
+                ['baris' => 3, 'pesan' => 'isi JURUSAN atau AGAMA, salah satu saja', 'berkas' => null],
+            ])
+        );
     }
 
     public function test_semua_kesalahan_tampil_sekaligus_dengan_nomor_baris(): void
@@ -116,6 +145,7 @@ class ImporMapelTest extends TestCase
         $this->baca(null, $this->simpanBerkas($lembar))->assertInertia(fn (AssertableInertia $halaman) => $halaman
             ->where('hasil.mapel.0.nama', 'Matematika')
             ->where('hasil.mapel.0.kode', 'MTK')
+            ->where('hasil.mapel.0.agama', null)
         );
     }
 
@@ -154,7 +184,8 @@ class ImporMapelTest extends TestCase
 
         return $this->actingAs($this->operator)->post('/operator/mapel/impor/simpan', [
             'mapel' => array_map(fn ($satu) => [
-                'baris' => $satu['baris'], 'nama' => $satu['nama'], 'kode' => $satu['kode'], 'jurusan' => $satu['jurusan'] ?? '',
+                'baris' => $satu['baris'], 'nama' => $satu['nama'], 'kode' => $satu['kode'],
+                'jurusan' => $satu['jurusan'] ?? '', 'agama' => $satu['agama'] ?? '',
             ], $mapel),
         ]);
     }

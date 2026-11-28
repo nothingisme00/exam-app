@@ -3,6 +3,7 @@
 namespace Tests\Feature\Operator;
 
 use App\Enums\Peran;
+use App\Models\Mapel;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\PeriodeSetoran;
@@ -93,6 +94,40 @@ class BerandaOperatorTest extends TestCase
         $this->assertFalse($this->langkah(1)['selesai']);
         $this->assertSame('Belum ada akun guru.', $this->langkah(1)['keterangan']);
         $this->assertSame('/operator/staf', $this->langkah(1)['alamat']);
+    }
+
+    // Siswa yang agamanya kosong diam diam tidak ikut ujian agama manapun,
+    // permintaan pemilik produk 28 November 2026. Disebut hanya kalau sekolah
+    // punya mapel agama, karena tanpa itu agama siswa tidak dipakai.
+    public function test_agama_siswa_kosong_disebut_kalau_ada_mapel_agama(): void
+    {
+        // Siswa tanpa kelas tahun ini tidak dihitung.
+        Pengguna::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'peran' => Peran::Siswa,
+            'nama' => 'Lulusan Lama',
+            'identitas' => '0059999999',
+            'kata_sandi' => 'rahasia123',
+        ]);
+
+        $this->assertNull($this->beranda()['kurangDataInduk']);
+
+        Mapel::create(['sekolah_id' => $this->guru->sekolah_id, 'kode' => 'PAI', 'nama' => 'Pendidikan Agama Islam', 'agama' => 'Islam']);
+
+        $this->assertFalse($this->langkah(1)['selesai']);
+        $this->assertSame('1 siswa belum diisi agamanya.', $this->langkah(1)['keterangan']);
+        $this->assertSame('/operator/siswa/impor', $this->langkah(1)['alamat']);
+
+        // Kekurangan lain disebut lebih dulu dan tombolnya ke sana.
+        $this->guru->update(['aktif' => false]);
+        $this->assertSame('Belum ada akun guru. 1 siswa belum diisi agamanya.', $this->beranda()['kurangDataInduk']);
+        $this->assertSame('/operator/staf', $this->beranda()['alamatDataInduk']);
+
+        $this->guru->update(['aktif' => true]);
+        Pengguna::where('nama', 'Siti Rahma')->update(['agama' => 'Islam']);
+
+        $this->assertNull($this->beranda()['kurangDataInduk']);
+        $this->assertTrue($this->langkah(1)['selesai']);
     }
 
     public function test_alur_kerja_mengikuti_paket_dan_ketentuan(): void

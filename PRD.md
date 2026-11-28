@@ -205,6 +205,8 @@ Masuk tanpa akun, misalnya hanya mengetik nama atau nama dan kelas, ditolak kare
 
 **Jurusan dan agama menempel di siswa, dan ada mapel agama** (keputusan pemilik produk 13 November 2026). Satu kelas boleh berisi beberapa jurusan, misalnya X TLM/DKV/SPA, jadi jurusan dicatat di tiap siswa, bukan di kelas. Agama juga dicatat di tiap siswa, salah satu dari Islam, Kristen, Katolik, Hindu, Buddha, Khonghucu, lewat kolom AGAMA di template siswa atau formulir Ubah siswa. Operator menandai mapel sebagai Umum, satu Jurusan, atau satu Agama. Mapel umum untuk seluruh kelas. Mapel jurusan dan mapel agama hanya untuk siswa yang jurusan atau agamanya sama persis, dan mereka tetap mengerjakannya di ruang dan jam yang sama dengan teman sekelasnya, hanya soalnya berbeda. Jurusan kelas tetap ada sebagai isi awal jurusan siswa baru di kelas itu.
 
+Satu mapel agama berarti satu agama, jadi sekolah yang memakai satu mapel Pendidikan Agama dan Budi Pekerti untuk semua siswa memecahnya per agama, misalnya Pendidikan Agama Islam dan Budi Pekerti dan Pendidikan Agama Kristen dan Budi Pekerti (keputusan pemilik produk 28 November 2026). Satu mapel untuk semua agama dengan agama dipilih guru saat membuat paket ditawarkan dan tidak dipilih, karena buku nilai satu per mapel per kelas. Mapel bernama agama yang masih Umum bertanda kuning di halaman Mata pelajaran, dan langkah Data induk di beranda operator menyebut siswa yang agamanya masih kosong selama sekolah punya mapel agama, karena siswa itu tidak ikut ujian agama manapun.
+
 ### 7.2 Menulis soal
 
 **Soal ditulis langsung di dalam paket ujian.** Bank soal yang harus diisi lebih dulu baru dirakit jadi paket dihapus pada 21 September 2026 karena membingungkan guru.
@@ -1092,9 +1094,9 @@ Akibatnya satu satunya tanda pengenal guru tinggal namanya. Nama yang sudah terd
 
 **Template mata pelajaran**
 
-`NAMA` · `KODE` · `JURUSAN`
+`NAMA` · `KODE` · `JURUSAN` · `AGAMA`
 
-Keputusan pemilik produk 12 November 2026. Polos seperti template siswa dan guru. JURUSAN berupa daftar pilihan dari jurusan di data siswa dan kelas, dan kosong berarti mapel umum. Mapel agama tidak lewat template ini, cukup lewat formulir karena paling banyak enam. Kolom dikenali lewat judulnya, jadi letaknya boleh tertukar. Kode yang sudah terdaftar atau diulang di unggahan yang sama dilewati, sama dengan NISN dan nama guru, jadi berkas yang sama aman diunggah ulang. Formulir Tambah mata pelajaran tetap ada.
+Keputusan pemilik produk 12 November 2026. Polos seperti template siswa dan guru. JURUSAN berupa daftar pilihan dari jurusan di data siswa dan kelas, AGAMA berupa daftar enam agama, dan keduanya kosong berarti mapel umum. Satu mapel paling banyak satu dari keduanya. Kolom AGAMA ditambah 28 November 2026, karena mapel agama yang masuk lewat Excel dulu selalu jadi Umum dan tidak menyaring siswanya. Kolom dikenali lewat judulnya, jadi letaknya boleh tertukar. Kode yang sudah terdaftar atau diulang di unggahan yang sama dilewati, sama dengan NISN dan nama guru, jadi berkas yang sama aman diunggah ulang. Formulir Tambah mata pelajaran tetap ada.
 
 **Yang tidak ada di dalam berkas soal**
 

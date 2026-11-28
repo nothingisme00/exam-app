@@ -41,8 +41,15 @@ class BerandaOperator
         $bertarget = $paket->whereNotNull('target');
 
         $kurang = self::kurangDataInduk($sekolahId, $tahun);
-        $kalimatKurang = $kurang === [] ? null : 'Belum ada '.self::rangkai(array_keys($kurang)).'.';
-        $alamatKurang = $kurang === [] ? null : reset($kurang);
+        $tanpaAgama = self::siswaTanpaAgama($sekolahId, $tahun);
+        $kalimat = array_filter([
+            $kurang === [] ? null : 'Belum ada '.self::rangkai(array_keys($kurang)).'.',
+            $tanpaAgama > 0 ? $tanpaAgama.' siswa belum diisi agamanya.' : null,
+        ]);
+        $kalimatKurang = $kalimat === [] ? null : implode(' ', $kalimat);
+        // Agama paling cepat diisi lewat unggah ulang Excel siswa, karena siswa
+        // yang sudah terdaftar dilengkapi agamanya.
+        $alamatKurang = $kurang === [] ? ($tanpaAgama > 0 ? '/operator/siswa/impor' : null) : reset($kurang);
 
         return [
             'kurangDataInduk' => $kalimatKurang,
@@ -165,6 +172,22 @@ class BerandaOperator
         }
 
         return $kurang;
+    }
+
+    // Siswa yang agamanya kosong diam diam tidak ikut ujian agama manapun,
+    // permintaan pemilik produk 28 November 2026. Hanya dihitung kalau sekolah
+    // punya mapel agama, karena tanpa itu agama siswa tidak dipakai.
+    private static function siswaTanpaAgama(int $sekolahId, ?TahunAjaran $tahun): int
+    {
+        if ($tahun === null || ! Mapel::where('sekolah_id', $sekolahId)->whereNotNull('agama')->exists()) {
+            return 0;
+        }
+
+        return Pengguna::where('sekolah_id', $sekolahId)
+            ->where('peran', Peran::Siswa)
+            ->whereNull('agama')
+            ->whereHas('kelas', fn ($isi) => $isi->where('kelas.tahun_ajaran_id', $tahun->id))
+            ->count();
     }
 
     // Siswa berbeda di kelas tujuan paket bertarget, untuk dasar hitungan di

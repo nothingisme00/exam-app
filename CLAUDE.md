@@ -9818,3 +9818,52 @@ SMK Contoh yang sudah dihapus: layar masuk, daftar ujian dengan token terbuka,
 kartu Mulai mengerjakan, lalu soal PG yang tetap 6 piksel. Tiruan layar masuk
 di Pengaturan operator dilihat di 1366. Layar terkunci dan kotak Kumpulkan
 hanya lewat kelasnya.
+
+## Perubahan 28 November 2026: mapel agama yang tidak menyaring siswa
+
+Pemilik produk bertanya kenapa mapel agama tidak langsung hanya berisi siswa
+beragama itu, padahal sudah direncanakan 13 November. Penyaringnya benar di
+kode (`SasaranMapel`). Yang belum mendukung datanya, dibaca dari database
+beta: mapel agamanya cuma satu, Pendidikan Agama dan Budi Pekerti, dengan
+kategori Umum, dan agama 401 siswa kosong semua. Template impor mapel juga
+tidak punya kolom AGAMA, jadi mapel agama lewat Excel selalu jadi Umum.
+
+Pemilik produk memilih **satu mapel per agama**, sesuai rencana 13 November.
+Satu mapel untuk semua agama dengan agama dipilih guru di paket ditawarkan dan
+tidak dipilih, karena buku nilai satu per mapel per kelas dan guru Islam serta
+guru Kristen di kelas yang sama akan berebut satu buku. PRD 7.1 dan lampiran
+template mapel sudah diperbarui. Tidak ada migrasi.
+
+**Data yang sudah ada dibetulkan operator, tanpa kode.** Siswa dulu: unggah
+lagi Excel siswa dengan kolom AGAMA terisi, dan siswa yang NISN-nya sudah
+terdaftar hanya dilengkapi agamanya (`lengkapi` di `ImporSiswa::periksa`).
+Lalu mapel: Ubah Pendidikan Agama dan Budi Pekerti jadi Pendidikan Agama Islam
+dan Budi Pekerti berkategori Islam, dan tambah satu mapel per agama lain. Di
+beta mapel itu belum punya paket, soal, maupun buku nilai. Di server, kalau
+barisnya di Mata pelajaran tidak tertulis "0 paket tahun ini", tanyakan dulu,
+karena siswa beragama lain yang sudah dijadwalkan di paket itu tetap tercatat.
+
+Tiga alat bantu yang dipilih pemilik produk. Hal yang gampang rusak:
+
+1. **Template mapel `NAMA | KODE | JURUSAN | AGAMA`**, lembar tersembunyi
+   `Daftar agama` di kolom D. `ImporMapel::periksa` merapikan lewat
+   `SasaranMapel::agama`, menolak tulisan lain lewat `SasaranMapel::pesanAgama`
+   (dipakai juga impor siswa, kalimatnya sama persis), dan menolak JURUSAN dan
+   AGAMA yang terisi keduanya, sama dengan `prohibits:jurusan` di
+   `MapelRequest`. Mapel dengan KODE terdaftar tetap dilewati, tidak
+   dilengkapi agamanya, karena mapel lama cukup diubah lewat formulir.
+2. **Langkah Data induk menyebut "401 siswa belum diisi agamanya."** lewat
+   `BerandaOperator::siswaTanpaAgama`, hanya kalau sekolah punya mapel
+   ber-`agama`, dan hanya siswa di kelas tahun ajaran aktif. Kalimatnya
+   disambung sesudah kekurangan lain, dan tombolnya ke `/operator/siswa/impor`
+   kalau tidak ada kekurangan lain yang lebih dulu.
+3. **Lencana kuning Belum dipilih agamanya** di `Operator/Mapel.vue` untuk
+   mapel tanpa jurusan dan agama yang namanya memuat kata agama, lewat
+   `belumBeragama`. Hanya di layar.
+
+Diperiksa lewat browse di porta 8020 sebagai operator SMK Contoh dengan mapel
+uji yang sudah dihapus lagi: lencana di Mata pelajaran 360 piksel, unggah Excel
+mapel berkolom AGAMA di 1366 (Kategori Agama Kristen, Kepercayaan ditolak di
+barisnya), lalu kalimat dan tombol langkah Data induk di beranda 360 piksel.
+Agama satu siswa sempat dikosongkan untuk uji itu dan sudah dikembalikan.
+Tesnya di `ImporMapelTest` dan `BerandaOperatorTest`.

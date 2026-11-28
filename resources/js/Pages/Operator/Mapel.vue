@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Isian from '../../Komponen/Isian.vue'
 import Kosong from '../../Komponen/Kosong.vue'
+import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { tanya } from '../../tanya.js'
 
@@ -36,6 +37,12 @@ function sebutKategori(mapel) {
     if (mapel.agama) return 'Agama ' + mapel.agama
 
     return 'Umum'
+}
+
+// Mapel agama yang masih Umum tidak menyaring siswanya, jadi diberi tanda,
+// permintaan pemilik produk 28 November 2026.
+function belumBeragama(mapel) {
+    return ! mapel.jurusan && ! mapel.agama && /agama/i.test(mapel.nama)
 }
 
 function tambah() {
@@ -144,7 +151,10 @@ async function hapus(mapel) {
         <ul v-else class="daftar">
             <li v-for="mapel in daftar" :key="mapel.id" class="flex items-center gap-3 p-4">
                 <div class="min-w-0 grow">
-                    <p class="text-base font-semibold">{{ mapel.nama }}</p>
+                    <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-semibold">
+                        <span class="min-w-0 wrap-break-word">{{ mapel.nama }}</span>
+                        <Lencana v-if="belumBeragama(mapel)" warna="kuning">Belum dipilih agamanya</Lencana>
+                    </p>
                     <p class="meta mt-1">
                         <span>Kode {{ mapel.kode }}</span>
                         <span>{{ sebutKategori(mapel) }}</span>

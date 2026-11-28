@@ -7,7 +7,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
-// Mata pelajaran dari Excel berkolom NAMA, KODE, JURUSAN. Tiga langkah
+// Mata pelajaran dari Excel berkolom NAMA, KODE, JURUSAN, AGAMA. Tiga langkah
 // seperti impor guru, dan periksa() dipanggil lagi saat menyimpan karena
 // kiriman dari layar tidak dipercaya.
 class ImporMapel
@@ -30,7 +30,12 @@ class ImporMapel
             : '';
 
         for ($baris = $judul['mulai']; $baris <= $terakhir; $baris++) {
-            $isi = ['nama' => $sel('NAMA', $baris), 'kode' => $sel('KODE', $baris), 'jurusan' => $sel('JURUSAN', $baris)];
+            $isi = [
+                'nama' => $sel('NAMA', $baris),
+                'kode' => $sel('KODE', $baris),
+                'jurusan' => $sel('JURUSAN', $baris),
+                'agama' => $sel('AGAMA', $baris),
+            ];
 
             if (implode('', $isi) !== '') {
                 $hasil[] = ['baris' => $baris, ...$isi];
@@ -60,6 +65,8 @@ class ImporMapel
             $nama = ImporSiswa::rapikan($satu['nama'] ?? '');
             $kode = ImporSiswa::rapikan($satu['kode'] ?? '');
             $jurusan = ImporSiswa::rapikan($satu['jurusan'] ?? '');
+            $isiAgama = ImporSiswa::rapikan($satu['agama'] ?? '');
+            $agama = SasaranMapel::agama($isiAgama);
             $kunci = mb_strtolower($kode);
             $pesan = [];
 
@@ -79,6 +86,15 @@ class ImporMapel
                 $pesan[] = "jurusan {$jurusan} tidak ada di data kelas";
             }
 
+            if ($isiAgama !== '' && $agama === null) {
+                $pesan[] = SasaranMapel::pesanAgama($isiAgama);
+            }
+
+            // Sama dengan prohibits:jurusan di formulir mapel.
+            if ($jurusan !== '' && $isiAgama !== '') {
+                $pesan[] = 'isi JURUSAN atau AGAMA, salah satu saja';
+            }
+
             foreach ($pesan as $isi) {
                 $kesalahan[] = ['baris' => $baris, 'pesan' => $isi, 'berkas' => $satu['berkas'] ?? null];
             }
@@ -90,6 +106,7 @@ class ImporMapel
                 'kode' => $kode,
                 // Ditulis dengan ejaan kelasnya, supaya dkv tetap cocok dengan X DKV 1.
                 'jurusan' => $jurusan === '' ? null : ($jurusanKelas[mb_strtolower($jurusan)] ?? $jurusan),
+                'agama' => $agama,
                 'terdaftar' => $terdaftar[$kunci] ?? null,
                 'kembar' => $kode === '' ? null : ($sudahMuncul[$kunci] ?? null),
                 'salah' => $pesan !== [],
@@ -118,6 +135,7 @@ class ImporMapel
                     'nama' => $satu['nama'],
                     'kode' => $satu['kode'],
                     'jurusan' => $satu['jurusan'],
+                    'agama' => $satu['agama'],
                 ]);
             }
         });

@@ -33,6 +33,13 @@ class SasaranMapel
         return self::EJAAN[$kecil] ?? null;
     }
 
+    // Untuk tulisan yang tidak dikenal agama(), dipakai impor siswa dan mapel.
+    public static function pesanAgama(string $tulisan): string
+    {
+        return 'agama '.$tulisan.' tidak ada di daftar, tulis '
+            .implode(', ', array_slice(self::AGAMA, 0, -1)).', atau '.array_slice(self::AGAMA, -1)[0];
+    }
+
     // Kueri siswa apa saja, misalnya $kelas->siswa(), yang kolom pengguna-nya
     // bisa disaring.
     public static function saring($kueri, Mapel $mapel)

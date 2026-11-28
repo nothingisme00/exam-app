@@ -21,6 +21,29 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-28-8',
+        'versi' => '1.39',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'mapel',
+                'judul' => 'Mapel agama lebih jelas',
+                'isi' => [
+                    'Excel mapel punya kolom AGAMA',
+                    'Mapel agama yang masih Umum bertanda kuning',
+                ],
+            ],
+            [
+                'ikon' => 'siswa',
+                'judul' => 'Agama siswa yang kosong',
+                'isi' => [
+                    'Beranda menyebut siswa yang agamanya kosong',
+                    'Isi lewat unggah ulang Excel siswa',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-11-28-7',
         'versi' => '1.38',
         'guru' => [],
