@@ -1,11 +1,11 @@
 <script setup>
 import { Link, useForm } from '@inertiajs/vue3'
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import KartuPopup from '../../Komponen/KartuPopup.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
-import PapanRuang from '../../Komponen/PapanRuang.vue'
+import DaftarRuang from '../../Komponen/DaftarRuang.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { cocokCari } from '../../hadir.js'
 import {
@@ -16,6 +16,7 @@ import {
     kelompokPaket,
     pakaiSusunanLama,
     papanSesi,
+    riwayatBaru,
     susunJadwal,
 } from '../../jadwal.js'
 import { layarXl } from '../../layar.js'
@@ -156,7 +157,7 @@ function pilihPaket(id) {
     cariPaket.value = ''
     cariSiswa.value = ''
     terbuka.value = new Set()
-    ruangTambahan.value = {}
+    mulaiBaru()
     bagiUlang()
 }
 
@@ -181,13 +182,13 @@ function ubahJam(urut, nilai) {
 
 function tambahSesi() {
     isian.jam.push(jamBerikutnya(isian.jam.at(-1), dipilih.value.durasi_menit))
-    ruangTambahan.value = {}
+    mulaiBaru()
     bagiUlang()
 }
 
 function hapusSesi(urut) {
     isian.jam.splice(urut, 1)
-    ruangTambahan.value = {}
+    mulaiBaru()
     bagiUlang()
 }
 
@@ -291,9 +292,10 @@ function centangKelas(kelas, kejadian) {
     kejadian.target.indeterminate = kelasSebagian(kelas)
 }
 
-// Papan Pembagian ruang, satu per sesi, keputusan pemilik produk 28 November
-// 2026: kartu kelas diseret antar kotak ruang. Bagian yang semua siswanya
-// dilepas tidak berkartu, tetapi ruangnya tetap jadi tujuan kosong.
+// Pembagian ruang berupa daftar ruang seperti papan pengumuman, satu per sesi,
+// keputusan pemilik produk 28 November 2026. Kelas ditambahkan ke ruang lewat
+// tombol dan dikeluarkan lewat x, tanpa diseret. Bagian yang semua siswanya
+// dilepas tidak tampil, tetapi ruangnya tetap bisa dipilih lewat Ruang baru.
 const bagianPapan = computed(() => bagianPaket.value.map((bagian) => ({
     id: bagian.id,
     nama: bagian.nama,
@@ -310,8 +312,8 @@ const kelasDiLuarPaket = computed(() => {
     return props.kelasLain.filter((kelas) => ! milik.has(kelas.id))
 })
 
-// Ruang kelas lain yang ditambahkan lewat + Ruang lain, per nomor sesi. Hilang
-// begitu paket atau jumlah sesinya berganti, dan sesudah Jadwalkan.
+// Ruang kosong yang ditambahkan lewat Ruang baru, per nomor sesi, berupa id
+// ruang kelas paket ini atau ruang:<nama>.
 const ruangTambahan = ref({})
 
 const papan = computed(() => isian.jam.map((jam, sesi) => papanSesi({
@@ -326,7 +328,7 @@ const papan = computed(() => isian.jam.map((jam, sesi) => papanSesi({
     tambahan: ruangTambahan.value[sesi] ?? [],
 })))
 
-// Nama ruang tiap bagian, dari papan sesinya sendiri. Dibaca susunJadwal dan
+// Nama ruang tiap bagian, dari daftar sesinya sendiri. Dibaca susunJadwal dan
 // judul bagian di langkah Peserta.
 const ruangBagian = computed(() => Object.fromEntries(papan.value.flatMap((satu) => satu.terisi.flatMap((ruang) => ruang.kelas.map((id) => [id, ruang.nama])))))
 
@@ -336,17 +338,131 @@ const sesiPapan = computed(() => kelompok.value.map((satu, urut) => ({
     titik: WARNA_SESI[urut].titik,
 })))
 
-// ruang null berarti ruangnya tetap, hanya sesinya yang pindah.
-function pindahKartu(id, ruang, sesi) {
-    if (ruang !== null) {
-        rumah.value[id] = ruang
-    }
+// Untuk lembar Tambah kelas: di mana tiap kelas sekarang.
+const bagianDaftar = computed(() => bagianPapan.value
+    .filter((bagian) => bagian.jumlah > 0)
+    .map((bagian) => {
+        const sesi = sesiKelas.value[bagian.id] ?? 0
+        const ruang = ruangBagian.value[bagian.id]
 
-    sesiKelas.value[id] = sesi
+        return {
+            ...bagian,
+            tempat: (banyakSesi.value ? 'Sesi ' + (sesi + 1) + ' · ' : '') + (ruang ? 'di ' + ruang : 'belum dapat ruang'),
+        }
+    }))
+
+const belumDapatRuang = computed(() => papan.value.flatMap((satu) => satu.belum))
+
+// ---- Urungkan dan Ulangi, keputusan pemilik produk 28 November 2026 ----
+// Yang disimpan hanya susunan ruang. Jam dan centang siswa tidak ikut.
+
+const riwayat = riwayatBaru()
+const bisa = ref({ urungkan: false, ulangi: false })
+
+// Disalin lewat JSON, karena structuredClone menolak objek reaktif Vue.
+function keadaanRuang() {
+    return JSON.parse(JSON.stringify({
+        rumah: rumah.value,
+        sesiKelas: sesiKelas.value,
+        namaRuang: namaRuang.value,
+        batas: batas.value,
+        ruangTambahan: ruangTambahan.value,
+    }))
 }
 
-function tambahRuang(sesi, nama) {
-    ruangTambahan.value[sesi] = [...(ruangTambahan.value[sesi] ?? []), nama]
+function perbaruiRiwayat() {
+    bisa.value = { urungkan: riwayat.bisaUrungkan, ulangi: riwayat.bisaUlangi }
+}
+
+function catat() {
+    riwayat.simpan(keadaanRuang())
+    perbaruiRiwayat()
+}
+
+function pakai(keadaan) {
+    if (keadaan) {
+        rumah.value = keadaan.rumah
+        sesiKelas.value = keadaan.sesiKelas
+        namaRuang.value = keadaan.namaRuang
+        batas.value = keadaan.batas
+        ruangTambahan.value = keadaan.ruangTambahan
+    }
+
+    perbaruiRiwayat()
+}
+
+function urungkan() {
+    pakai(riwayat.urungkan(keadaanRuang()))
+}
+
+function ulangi() {
+    pakai(riwayat.ulangi(keadaanRuang()))
+}
+
+// Susunan ruang mulai dari awal lagi: paket atau jumlah sesi berganti, dan
+// sesudah Jadwalkan.
+function mulaiBaru() {
+    ruangTambahan.value = {}
+    riwayat.kosongkan()
+    perbaruiRiwayat()
+}
+
+// Ctrl+Z dan Ctrl+Y (atau Ctrl+Shift+Z), kecuali selagi mengetik.
+function pintasan(peristiwa) {
+    const sasaran = peristiwa.target
+
+    if (! (peristiwa.ctrlKey || peristiwa.metaKey) || ! dipilih.value
+        || sasaran.closest?.('input, textarea, select, [contenteditable]')) {
+        return
+    }
+
+    const huruf = peristiwa.key.toLowerCase()
+
+    if (huruf === 'z' && ! peristiwa.shiftKey) {
+        peristiwa.preventDefault()
+        urungkan()
+    } else if (huruf === 'y' || (huruf === 'z' && peristiwa.shiftKey)) {
+        peristiwa.preventDefault()
+        ulangi()
+    }
+}
+
+onMounted(() => window.addEventListener('keydown', pintasan))
+onBeforeUnmount(() => window.removeEventListener('keydown', pintasan))
+
+// ---- Perubahan dari daftar ruang, semuanya tercatat di riwayat ----
+
+function masukkan(ids, ruang, sesi) {
+    catat()
+
+    for (const id of ids) {
+        rumah.value[id] = ruang
+        sesiKelas.value[id] = sesi
+    }
+}
+
+function keluarkan(id) {
+    catat()
+    rumah.value[id] = null
+}
+
+function gantiNama(id, nama) {
+    if ((namaRuang.value[id] ?? '') === nama) {
+        return
+    }
+
+    catat()
+    namaRuang.value[id] = nama
+}
+
+function tambahRuang(sesi, id) {
+    catat()
+    ruangTambahan.value[sesi] = [...(ruangTambahan.value[sesi] ?? []), id]
+}
+
+function ubahBagi(kelas, nyala) {
+    catat()
+    alihBagi(kelas, nyala)
 }
 
 function jamSaja(isi) {
@@ -403,7 +519,8 @@ const jadwal = computed(() => susunJadwal({
     jam: isian.jam,
 }))
 
-const banyakRuang = computed(() => new Set(jadwal.value.map((satu) => satu.ruangan)).size)
+// Kelas yang belum dapat ruang tidak dihitung sebagai ruang.
+const banyakRuang = computed(() => new Set(jadwal.value.map((satu) => satu.ruangan).filter(Boolean)).size)
 
 // Galat server tentang ruang dan jam berkunci sesi, dan ditulis di bawah
 // daftar ruang.
@@ -439,7 +556,7 @@ const waktuLengkap = computed(() => kelompok.value.every((satu) => satu.waktu))
 // Bulatan nomor tiap langkah berganti centang begitu langkahnya lengkap.
 const lengkap = computed(() => [
     Boolean(dipilih.value),
-    Boolean(dipilih.value) && waktuLengkap.value && isian.siswa_id.length > 0 && sesiKosong.value === -1,
+    Boolean(dipilih.value) && waktuLengkap.value && isian.siswa_id.length > 0 && sesiKosong.value === -1 && ! belumDapatRuang.value.length,
     isian.siswa_id.length > 0,
 ])
 
@@ -457,6 +574,10 @@ const alasan = computed(() => {
 
     if (! waktuLengkap.value) {
         return 'Isi tanggal dan jam mulainya.'
+    }
+
+    if (belumDapatRuang.value.length) {
+        return belumDapatRuang.value.map((satu) => satu.label).join(', ') + ' belum dapat ruang.'
     }
 
     return sesiKosong.value === -1 ? '' : 'Sesi ' + (sesiKosong.value + 1) + ' belum ada siswanya.'
@@ -498,7 +619,7 @@ function simpan() {
                 gantiPaket.value = false
                 cariSiswa.value = ''
                 terbuka.value = new Set()
-                ruangTambahan.value = {}
+                mulaiBaru()
                 aturBagi.value = false
                 window.scrollTo(0, 0)
             },
@@ -713,13 +834,34 @@ function simpan() {
                     Sesi {{ sesiKosong + 1 }} belum ada siswanya. Pindahkan satu kelas ke sana, atau hapus sesinya.
                 </p>
 
-                <!-- Papan seret, keputusan pemilik produk 28 November 2026.
-                     Satu kartu satu kelas, atau satu bagian kalau kelasnya
-                     dibagi dua ruang lewat Bagi kelas. Bagian tidak pernah
-                     dipotong lagi di antara dua ruang maupun dua sesi. -->
+                <!-- Daftar ruang seperti papan pengumuman, keputusan pemilik
+                     produk 28 November 2026. Satu pil satu kelas, atau satu
+                     bagian kalau kelasnya dibagi dua ruang lewat Bagi kelas.
+                     Bagian tidak pernah dipotong lagi di antara dua ruang
+                     maupun dua sesi. -->
                 <div v-if="adaDiRuang" class="border-t border-slate-200 pt-5">
-                    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <h3 class="text-base font-semibold">Pembagian ruang</h3>
+                    <div class="mb-3 flex flex-wrap items-center gap-2">
+                        <h3 class="mr-auto text-base font-semibold">Pembagian ruang</h3>
+                        <button
+                            type="button"
+                            class="tombol tombol-sekunder tombol-kecil px-3"
+                            :disabled="! bisa.urungkan"
+                            title="Urungkan (Ctrl+Z)"
+                            @click="urungkan"
+                        >
+                            <Ikon nama="ulang" kelas="h-5 w-5" />
+                            Urungkan
+                        </button>
+                        <button
+                            type="button"
+                            class="tombol tombol-sekunder tombol-kecil px-3"
+                            :disabled="! bisa.ulangi"
+                            title="Ulangi (Ctrl+Y)"
+                            @click="ulangi"
+                        >
+                            <Ikon nama="ulang" kelas="h-5 w-5 -scale-x-100" />
+                            Ulangi
+                        </button>
                         <button
                             v-if="kelasBisaDibagi.length"
                             type="button"
@@ -730,12 +872,14 @@ function simpan() {
                         </button>
                     </div>
 
-                    <PapanRuang
+                    <DaftarRuang
                         :papan="papan"
                         :sesi="sesiPapan"
+                        :bagian="bagianDaftar"
                         :ruangan="ruangan"
-                        @pindah="pindahKartu"
-                        @ganti-nama="(id, nama) => (namaRuang[id] = nama)"
+                        @masukkan="masukkan"
+                        @keluarkan="keluarkan"
+                        @ganti-nama="gantiNama"
                         @tambah-ruang="tambahRuang"
                     />
                 </div>
@@ -885,7 +1029,7 @@ function simpan() {
                             role="switch"
                             class="sakelar"
                             :checked="batas[kelas.id] !== undefined"
-                            @change="alihBagi(kelas, $event.target.checked)"
+                            @change="ubahBagi(kelas, $event.target.checked)"
                         >
                     </label>
 

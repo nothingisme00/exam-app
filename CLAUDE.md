@@ -9626,6 +9626,11 @@ paket 20 kembali draf. Tesnya di `SesiUjianTest` dan `tests/js/jadwal.test.js`.
 
 ## Perubahan 28 November 2026: papan Pembagian ruang
 
+**Diganti di hari yang sama oleh daftar ruang dengan Tambah kelas,** lihat
+bagian berikutnya. Papan seret dan `PapanRuang.vue` sudah dibuang. Butir 1
+(`papanSesi`, nama ruang per sesi), 2, 7, dan 8 tetap berlaku untuk
+`DaftarRuang.vue`.
+
 Pemilik produk minta pembagian kelas ke ruang di Jadwalkan ujian cukup diseret,
 dengan tampilan modern dan ramah pengguna. Dipilih dari dua pratinjau: **kotak
 per ruang** berisi kartu kelas yang diseret antar kotak. Dua kolom kelas dan
@@ -9680,3 +9685,53 @@ dengan melepas kartu di tombol Sesi 2, dan paket kelas X yang diseret ke ruang
 XII DKV 2 yang sudah dijadwalkan pukul 07.30, lalu Jadwalkan menghasilkan satu
 jadwal berisi dua paket. Data ujinya sudah dihapus dan paket 20 kembali draf.
 **Belum dicoba menyeret dengan jari sungguhan di HP Android.**
+
+## Perubahan 28 November 2026: daftar ruang dengan Tambah kelas, Urungkan, dan Ulangi
+
+Papan seret pagi itu masih membingungkan operator. Pemilik produk minta tombol
+Urungkan dan Ulangi, lalu memilih dari tiga pratinjau **daftar ruang dengan
+tombol Tambah kelas**, seperti menulis papan pengumuman ruang. Kembali ke tabel
+lama dan tetap papan seret tidak dipilih. Seret dan lepas dibuang seluruhnya.
+PRD 7.4 sudah diperbarui. Server dan kiriman `simpanJadwal` tidak berubah, tidak
+ada migrasi.
+
+Isinya `Komponen/DaftarRuang.vue`: Belum dapat ruang (kuning) di paling atas,
+lalu satu baris per ruang berisi nama (pensil ganti nama), jumlah siswa,
+"Bergabung dengan ..." atau "Sudah ada ...", pil kelas bertombol x, dan tombol
++ Tambah kelas. Di bawahnya + Ruang baru. Hal yang gampang rusak:
+
+1. **`rumah[id] === null` berarti belum dapat ruang.** x di pil menulis null.
+   `susunRuang` melewatinya, `pakaiSusunanLama` mengembalikannya ke ruang
+   sendiri, dan `papanSesi` mengumpulkannya di `belum`. Selama ada, Jadwalkan
+   mati dengan alasan "X TLM belum dapat ruang" (`belumDapatRuang`), dan
+   `banyakRuang` tidak menghitung ruang tanpa nama.
+2. **Tambah kelas memindahkan ke ruang itu dan ke sesi yang sedang dibuka.**
+   Itu satu satunya jalan pindah sesi sekarang. Lembarnya menyebut tempat tiap
+   kelas (`bagianDaftar`, "Sesi 2 · di X TLM" atau "belum dapat ruang").
+3. **Jadwal ujian lain di jam itu tampil sebagai baris ruang** bergaris putus
+   dengan + Tambah kelas, karena itu jalan ruang campur jenjang. Ruang kelas
+   paket ini yang kosong tidak tampil sebagai baris, hanya di lembar Ruang baru.
+4. **`ruangTambahan` sekarang berisi id ruang,** id bagian untuk ruang kelas
+   paket ini atau `ruang:<nama>`, bukan nama. `papanSesi` memindahkan ruang
+   kosong yang dipilih dari `kosong` ke `tambahan`.
+5. **Riwayat lewat `riwayatBaru` di `resources/js/jadwal.js`,** paling banyak
+   50 langkah, diuji `tests/js/jadwal.test.js`. Yang disimpan `rumah`,
+   `sesiKelas`, `namaRuang`, `batas`, dan `ruangTambahan`, lewat `catat()`
+   sebelum Tambah kelas, keluarkan, ganti nama, Ruang baru, dan sakelar Bagi
+   kelas (`ubahBagi`). Isian absen Bagi kelas, jam, dan centang siswa tidak
+   ikut. **Keadaan disalin lewat JSON di `keadaanRuang`,** karena
+   `structuredClone` menolak objek reaktif Vue. Ini sempat membuat semua tombol
+   diam saja tanpa pesan di browser, padahal tes JS lulus.
+6. **Status tombol lewat ref `bisa`** yang diperbarui `perbaruiRiwayat`, karena
+   larik di dalam riwayat tidak reaktif. Riwayat dikosongkan `mulaiBaru` saat
+   paket berganti, jumlah sesi berganti, dan sesudah Jadwalkan.
+7. **Ctrl+Z, Ctrl+Y, dan Ctrl+Shift+Z** lewat pendengar `keydown` di `window`,
+   kecuali selagi fokus di isian, supaya urungkan bawaan isian tetap jalan.
+8. Ikon Urungkan `ulang`, Ulangi ikon yang sama dibalik `-scale-x-100`.
+
+Diperiksa lewat browse di 360 dan 1366 piksel di porta 8020 sebagai operator
+SMK Contoh: keluarkan kelas (pita kuning dan Jadwalkan mati), Tambah kelas,
+Ctrl+Z, Urungkan, Ulangi dua kali, Ruang baru Aula, lalu paket uji kelas X
+ditambahkan ke ruang XII DKV 2 yang sudah dijadwalkan dan Jadwalkan
+menghasilkan satu jadwal berisi dua paket. Data ujinya sudah dihapus dan paket
+20 kembali draf.

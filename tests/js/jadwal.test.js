@@ -9,6 +9,7 @@ import {
     kelompokPaket,
     pakaiSusunanLama,
     papanSesi,
+    riwayatBaru,
     ruangLuar,
     susunJadwal,
     susunJadwalHari,
@@ -386,7 +387,7 @@ describe('ruang di luar paket', () => {
             ada,
             jam: '2026-12-07T07:30',
             kelasLain,
-            tambahan: ['XII DKV', 'X DKV'],
+            tambahan: ['ruang:XII DKV', 'ruang:X DKV', '13'],
         })
 
         expect(papan.terisi.map((satu) => [satu.nama, satu.kartu.map((kartu) => kartu.label), satu.gabung])).toEqual([
@@ -394,14 +395,56 @@ describe('ruang di luar paket', () => {
             ['XI DKV', ['X DKV (2)'], null],
             ['Lab Komputer', ['X TLM'], '20 siswa Matematika, Agama Kristen'],
         ])
-        // Nama ganti ruang kosong tetap dipakai.
-        expect(papan.kosong).toEqual([{ id: '12:2', nama: 'X DKV (2)' }, { id: '13', nama: 'X TLM' }, { id: '14', nama: 'Ruang Seni' }])
+        // Nama ganti ruang kosong tetap dipakai. Ruang X TLM yang ditambahkan
+        // lewat Ruang baru pindah ke tambahan.
+        expect(papan.kosong).toEqual([{ id: '12:2', nama: 'X DKV (2)' }, { id: '14', nama: 'Ruang Seni' }])
         // Jadwal X DKV yang ada bernama lain dari ruang gabungan paket ini,
         // jadi ditawarkan. Lab Komputer sudah terisi, jadi tidak diulang.
         expect(papan.dijadwalkan).toEqual([{ id: 'ruang:X DKV', nama: 'X DKV', isi: '15 siswa Matematika' }])
         // X DKV yang ditambahkan sudah ada di jadwal, jadi tidak diulang.
-        expect(papan.tambahan).toEqual([{ id: 'ruang:XII DKV', nama: 'XII DKV' }])
+        expect(papan.tambahan).toEqual([{ id: '13', nama: 'X TLM' }, { id: 'ruang:XII DKV', nama: 'XII DKV' }])
         expect(papan.lain).toEqual([])
+        expect(papan.belum).toEqual([])
+    })
+
+    // x di pil kelas menulis null, dan kelas itu tertulis Belum dapat ruang.
+    it('kelas yang dikeluarkan belum dapat ruang dan tidak membuat ruang', () => {
+        const bagian = [
+            { id: '1', nama: 'X DKV', label: 'X DKV', jumlah: 30 },
+            { id: '2', nama: 'X TLM', label: 'X TLM', jumlah: 25 },
+        ]
+        const papan = papanSesi({ bagian, rumah: { 2: null }, nama: {}, sesiKelas: {}, sesi: 0, ada: [], jam: '2026-12-07T07:30' })
+
+        expect(papan.belum.map((satu) => satu.label)).toEqual(['X TLM'])
+        expect(papan.terisi.map((satu) => satu.nama)).toEqual(['X DKV'])
+        expect(papan.kosong.map((satu) => satu.nama)).toEqual(['X TLM'])
+    })
+
+    it('urungkan lalu ulangi kembali ke keadaan semula, perubahan baru mengosongkan Ulangi', () => {
+        const riwayat = riwayatBaru(2)
+        let sekarang = { rumah: { 1: '1' } }
+
+        riwayat.simpan(sekarang)
+        sekarang = { rumah: { 1: null } }
+        sekarang = riwayat.urungkan(sekarang)
+        expect(sekarang).toEqual({ rumah: { 1: '1' } })
+        expect(riwayat.bisaUlangi).toBe(true)
+
+        sekarang = riwayat.ulangi(sekarang)
+        expect(sekarang).toEqual({ rumah: { 1: null } })
+
+        riwayat.simpan(sekarang)
+        riwayat.urungkan({ rumah: {} })
+        riwayat.simpan({ rumah: { 1: '2' } })
+        expect(riwayat.bisaUlangi).toBe(false)
+
+        // Batas 2 langkah membuang yang paling lama.
+        riwayat.simpan({ a: 1 })
+        riwayat.simpan({ a: 2 })
+        expect(riwayat.urungkan({})).toEqual({ a: 2 })
+        expect(riwayat.urungkan({})).toEqual({ a: 1 })
+        expect(riwayat.urungkan({})).toBeNull()
+        expect(riwayat.bisaUrungkan).toBe(false)
     })
 
     it('papan dua sesi: tiap sesi hanya kartunya sendiri dan nama ruangnya dari kelas sesi itu', () => {

@@ -141,7 +141,7 @@ export function susunRuang({ kelas, rumah, nama }) {
     const namaKelas = (id) => kelas.find((satu) => satu.id === id)?.nama
 
     for (const satu of kelas) {
-        if (! satu.jumlah) {
+        if (! satu.jumlah || rumah[satu.id] === null) {
             continue
         }
 
@@ -212,18 +212,22 @@ function isiRuang(satu) {
     return satu.siswa + ' siswa' + (satu.mapel.length ? ' ' + satu.mapel.join(', ') : '')
 }
 
-// Isi papan Pembagian ruang untuk satu sesi, yang kartunya diseret antar kotak
-// ruang, keputusan pemilik produk 28 November 2026. bagian berisi semua bagian
-// paket beserta jumlah siswa tercentangnya, sesiKelas nomor sesi tiap bagian,
-// dan jam jam mulai sesi ini.
+// Isi daftar Pembagian ruang untuk satu sesi, seperti papan pengumuman ruang:
+// tiap ruang satu baris berisi kelasnya, keputusan pemilik produk 28 November
+// 2026. bagian berisi semua bagian paket beserta jumlah siswa tercentangnya,
+// sesiKelas nomor sesi tiap bagian, rumah ruang tiap bagian (null berarti
+// belum dapat ruang), dan jam jam mulai sesi ini.
 //
-// - terisi: ruang berkartu. Namanya dihitung hanya dari kelas di sesi ini,
+// - belum: bagian bersiswa di sesi ini yang belum dapat ruang.
+// - terisi: ruang berisi kelas. Namanya dihitung hanya dari kelas di sesi ini,
 //   karena satu ruang di dua jam berarti dua jadwal. Bagian di sesi lain tetap
 //   dikirim ke susunRuang dengan jumlah 0, supaya nama pemiliknya terbaca.
-// - kosong: ruang kelas paket ini yang tidak berisi kartu di sesi ini.
-// - dijadwalkan: jadwal ujian lain di jam ini yang bisa ditumpangi.
-// - tambahan: ruang kelas lain yang ditambahkan lewat + Ruang lain.
-// - lain: ruang kelas lain yang masih bisa ditambahkan.
+// - dijadwalkan: jadwal ujian lain di jam ini, tampil sebagai baris ruang
+//   supaya kelas jenjang lain bisa ditambahkan ke sana.
+// - tambahan: ruang kosong yang ditambahkan lewat + Ruang baru, berupa id
+//   ruang kelas paket ini atau ruang:<nama>.
+// - kosong dan lain: pilihan lembar Ruang baru, yaitu ruang kelas paket ini
+//   yang kosong dan ruang kelas lain.
 //
 // Nama yang sudah ada di kelompok sebelumnya tidak diulang.
 export function papanSesi({ bagian, rumah, nama, sesiKelas, sesi, ada, jam, kelasLain = [], tambahan = [] }) {
@@ -241,26 +245,69 @@ export function papanSesi({ bagian, rumah, nama, sesiKelas, sesi, ada, jam, kela
     }))
 
     const pemilik = new Set(terisi.map((satu) => satu.id))
-    const kosong = bagian
+    const semuaKosong = bagian
         .filter((satu) => ! pemilik.has(satu.id))
         .map((satu) => ({ id: satu.id, nama: (nama[satu.id] ?? '').trim() || satu.nama }))
 
-    const luar = ruangLuar({ ada, kelasLain, jam, sendiri: [...terisi, ...kosong].map((satu) => satu.nama) })
-    const dipakai = new Set([...terisi, ...kosong, ...luar.dijadwalkan].map((satu) => satu.nama))
-    const ditambah = [...new Set(tambahan)]
-        .filter((satu) => ! dipakai.has(satu))
-        .map((satu) => ({ id: RUANG_LUAR + satu, nama: satu }))
+    const luar = ruangLuar({ ada, kelasLain, jam, sendiri: [...terisi, ...semuaKosong].map((satu) => satu.nama) })
+    const dipakai = new Set([...terisi, ...semuaKosong, ...luar.dijadwalkan].map((satu) => satu.nama))
+    const dipilih = new Set(tambahan)
+    const ditambah = [
+        ...semuaKosong.filter((satu) => dipilih.has(satu.id)),
+        ...[...dipilih]
+            .filter((id) => String(id).startsWith(RUANG_LUAR) && ! dipakai.has(id.slice(RUANG_LUAR.length)))
+            .map((id) => ({ id, nama: id.slice(RUANG_LUAR.length) })),
+    ]
 
     for (const satu of ditambah) {
         dipakai.add(satu.nama)
     }
 
     return {
+        belum: bagian.filter((satu) => diSesi(satu) && satu.jumlah > 0 && rumah[satu.id] === null),
         terisi,
-        kosong,
         dijadwalkan: luar.dijadwalkan.map((satu) => ({ ...satu, isi: gabungDengan(ada, satu.nama, jam) })),
         tambahan: ditambah,
+        kosong: semuaKosong.filter((satu) => ! dipilih.has(satu.id)),
         lain: luar.kelas.filter((satu) => ! dipakai.has(satu.nama)),
+    }
+}
+
+// Riwayat Urungkan dan Ulangi di Pembagian ruang, keputusan pemilik produk 28
+// November 2026. Yang disimpan salinan keadaan sebelum tiap perubahan.
+// Perubahan baru mengosongkan Ulangi.
+export function riwayatBaru(batas = 50) {
+    const mundur = []
+    const maju = []
+
+    return {
+        simpan(sekarang) {
+            mundur.push(structuredClone(sekarang))
+            mundur.splice(0, Math.max(0, mundur.length - batas))
+            maju.length = 0
+        },
+        urungkan(sekarang) {
+            if (! mundur.length) return null
+            maju.push(structuredClone(sekarang))
+
+            return mundur.pop()
+        },
+        ulangi(sekarang) {
+            if (! maju.length) return null
+            mundur.push(structuredClone(sekarang))
+
+            return maju.pop()
+        },
+        get bisaUrungkan() {
+            return mundur.length > 0
+        },
+        get bisaUlangi() {
+            return maju.length > 0
+        },
+        kosongkan() {
+            mundur.length = 0
+            maju.length = 0
+        },
     }
 }
 
