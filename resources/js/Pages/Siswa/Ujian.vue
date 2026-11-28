@@ -529,10 +529,10 @@ onUnmounted(() => {
 
             <ol v-else class="kartu mt-4 space-y-4">
                 <li v-for="(langkah, urut) in langkahTerkunci(pakaiPengawas)" :key="urut" class="flex items-start gap-3">
-                    <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-merek-50 text-sm font-semibold text-merek-800">
+                    <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-merek-50 text-base font-semibold text-merek-800">
                         {{ urut + 1 }}
                     </span>
-                    <span class="pt-0.5 text-base">{{ langkah }}</span>
+                    <span class="pt-1 text-base">{{ langkah }}</span>
                 </li>
             </ol>
 
@@ -605,7 +605,7 @@ onUnmounted(() => {
                             :class="isi.tertunda === 0 ? 'bg-emerald-600' : 'bg-amber-500'"
                             aria-hidden="true"
                         ></span>
-                        <span class="text-sm text-slate-600">
+                        <span class="text-base leading-tight text-slate-600">
                             {{ isi.tertunda === 0 ? 'Tersimpan' : 'Sedang dikirim' }}
                         </span>
                     </span>
@@ -642,7 +642,7 @@ onUnmounted(() => {
                         <img
                             :src="soalSekarang.stimulus.gambar"
                             alt="Gambar bacaan, ketuk untuk memperbesar"
-                            class="w-full rounded-xl border border-slate-200"
+                            class="mx-auto block max-h-[60vh] max-w-full rounded-xl border border-slate-200"
                         >
                     </button>
                 </div>
@@ -661,7 +661,7 @@ onUnmounted(() => {
                     <img
                         :src="soalSekarang.gambar"
                         alt="Gambar soal, ketuk untuk memperbesar"
-                        class="w-full rounded-xl border border-slate-200"
+                        class="mx-auto block max-h-[60vh] max-w-full rounded-xl border border-slate-200"
                     >
                     <span class="mt-1 block text-base text-slate-600">Ketuk gambar untuk memperbesar</span>
                 </button>
@@ -825,7 +825,7 @@ onUnmounted(() => {
                         </span>
                     </div>
 
-                    <ul class="mt-4 grid grid-cols-6 gap-2 sm:grid-cols-8">
+                    <ul class="mt-4 grid grid-cols-5 gap-2 min-[360px]:grid-cols-6 sm:grid-cols-8">
                         <li v-for="(satu, urut) in isi.soal" :key="satu.id">
                             <button
                                 type="button"

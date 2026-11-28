@@ -75,7 +75,7 @@ function kabar(satu) {
                 <li v-for="satu in terbaru" :key="satu.id" class="flex items-center gap-3 p-4">
                     <div class="min-w-0 grow">
                         <div class="flex flex-wrap items-center gap-2">
-                            <p class="truncate text-base font-semibold">{{ satu.sekolah }}</p>
+                            <p class="text-base font-semibold wrap-break-word">{{ satu.sekolah }}</p>
                             <Lencana v-if="satu.tripay" warna="biru">Tripay</Lencana>
                         </div>
                         <p class="mt-1 text-sm text-slate-600">

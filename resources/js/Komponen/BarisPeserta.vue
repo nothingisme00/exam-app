@@ -280,26 +280,26 @@ async function bukaKembali() {
         <component
             :is="seluruhnyaTombol ? 'button' : 'div'"
             :type="seluruhnyaTombol ? 'button' : undefined"
-            class="grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-4 py-2.5 text-left @min-[52rem]:grid-cols-[minmax(0,1fr)_9rem_11rem_18rem] @min-[52rem]:items-center @min-[52rem]:gap-x-4"
+            class="grid w-full grid-cols-[minmax(0,1fr)_auto] items-start @max-[20rem]:grid-cols-1 gap-x-3 gap-y-2 px-4 py-2.5 text-left @min-[52rem]:grid-cols-[minmax(0,1fr)_9rem_11rem_18rem] @min-[52rem]:items-center @min-[52rem]:gap-x-4"
             :class="{ 'transition-colors hover:bg-black/3': seluruhnyaTombol }"
             @click="seluruhnyaTombol && bukaLembar()"
         >
             <span class="flex min-w-0 gap-2.5">
                 <span v-if="nomor" class="shrink-0 pt-0.5 text-sm text-slate-600 tabular-nums">{{ nomor }}</span>
                 <span class="block min-w-0">
-                    <span class="block truncate text-base font-semibold @min-[52rem]:whitespace-normal">{{ orang.nama }}</span>
+                    <span class="block text-base font-semibold wrap-break-word">{{ orang.nama }}</span>
                     <span class="block text-sm text-slate-600">{{ orang.identitas }}</span>
                     <span v-if="ruang" class="block text-sm text-slate-600">{{ orang.ruangan }}</span>
                 </span>
             </span>
 
-            <span class="flex flex-col items-end gap-1 @min-[52rem]:items-start">
+            <span class="flex flex-col items-end gap-1 @max-[20rem]:flex-row @max-[20rem]:flex-wrap @max-[20rem]:items-start @min-[52rem]:items-start">
                 <Lencana :warna="lencana.warna">{{ lencana.kata }}</Lencana>
                 <Lencana v-if="terkunci" warna="merah">Terkunci</Lencana>
                 <Lencana v-if="orang.dari_rumah">Dari rumah</Lencana>
             </span>
 
-            <span class="col-span-2 @min-[52rem]:col-span-1" :class="adaRincian ? 'block' : 'hidden @min-[52rem]:block'">
+            <span class="col-span-2 @max-[20rem]:col-span-1 @min-[52rem]:col-span-1" :class="adaRincian ? 'block' : 'hidden @min-[52rem]:block'">
                 <template v-if="orang.keadaan !== 'belum_masuk'">
                     <span class="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
                         <span class="font-semibold text-slate-900 tabular-nums">{{ orang.terjawab }}/{{ orang.jumlah_soal }} jawaban</span>
@@ -331,11 +331,11 @@ async function bukaKembali() {
 
             <!-- Baris yang seluruhnya tombol tidak boleh berisi tombol lagi,
                  jadi Bantu di sini hanya gambar tombolnya. -->
-            <span v-if="seluruhnyaTombol" class="col-span-2 flex justify-end @min-[52rem]:col-span-1">
+            <span v-if="seluruhnyaTombol" class="col-span-2 flex justify-end @max-[20rem]:col-span-1 @min-[52rem]:col-span-1">
                 <span class="tombol tombol-sekunder tombol-kecil" aria-hidden="true">Bantu</span>
             </span>
 
-            <div v-else-if="tindakanLangsung" class="col-span-2 space-y-2 @min-[52rem]:col-span-1">
+            <div v-else-if="tindakanLangsung" class="col-span-2 space-y-2 @max-[20rem]:col-span-1 @min-[52rem]:col-span-1">
                 <div v-if="bisaTandaiHadir && orang.waktu_bisa_dipotong">
                     <p class="mb-2 text-base font-medium @min-[52rem]:text-sm @min-[52rem]:font-semibold">Tandai hadir, beri waktu:</p>
                     <div class="grid grid-cols-2 gap-2">

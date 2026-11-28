@@ -129,24 +129,24 @@ function lihatSandi(guru) {
                 </Kosong>
 
                 <template v-else>
-                    <div class="mt-3 flex flex-col gap-2 lg:flex-row">
+                    <div class="mt-3 flex flex-wrap gap-2">
                         <input
                             v-model="cari"
                             type="search"
-                            class="isian"
+                            class="isian basis-full xl:min-w-0 xl:basis-0 xl:grow"
                             placeholder="Cari nama atau username"
                             aria-label="Cari nama atau username"
                         >
-                        <select v-model="wali" class="isian lg:w-48 lg:shrink-0" aria-label="Wali kelas">
+                        <select v-model="wali" class="isian min-w-40 flex-1 xl:w-48 xl:flex-none" aria-label="Wali kelas">
                             <option value="semua">Semua guru</option>
                             <option value="ya">Wali kelas</option>
                             <option value="bukan">Bukan wali kelas</option>
                         </select>
-                        <select v-model="mapel" class="isian lg:w-52 lg:shrink-0" aria-label="Mata pelajaran">
+                        <select v-model="mapel" class="isian min-w-40 flex-1 xl:w-52 xl:flex-none" aria-label="Mata pelajaran">
                             <option value="semua">Semua mapel</option>
                             <option v-for="nama in mapelAda" :key="nama" :value="nama">{{ nama }}</option>
                         </select>
-                        <select v-model="status" class="isian lg:w-48 lg:shrink-0" aria-label="Status akun">
+                        <select v-model="status" class="isian min-w-40 flex-1 xl:w-48 xl:flex-none" aria-label="Status akun">
                             <option value="semua">Semua status</option>
                             <option value="aktif">Aktif</option>
                             <option value="tidak">Tidak aktif</option>
@@ -159,8 +159,8 @@ function lihatSandi(guru) {
                         Tidak ada guru yang cocok dengan penyaring itu.
                     </p>
 
-                    <div v-else class="wadah-tabel mt-2">
-                        <table class="tabel-hp w-full border-collapse text-left text-base">
+                    <div v-else class="wadah-tabel @container mt-2">
+                        <table class="tabel-hp tabel-hp-lebar w-full border-collapse text-left text-base">
                             <thead>
                                 <tr class="kepala-tabel">
                                     <th class="w-12">No</th>
@@ -181,7 +181,7 @@ function lihatSandi(guru) {
                                     class="align-top [&>td]:px-3 [&>td]:py-3 [&>td:first-child]:pl-5 [&>td:last-child]:pr-5"
                                 >
                                     <td class="tabular-nums text-slate-500" data-label="No">{{ urut + 1 }}</td>
-                                    <td class="font-semibold max-sm:order-first">{{ guru.nama }}</td>
+                                    <td class="font-semibold max-sm:order-first @max-[62rem]:order-first">{{ guru.nama }}</td>
                                     <td class="whitespace-nowrap tabular-nums" data-label="Username">{{ guru.identitas }}</td>
                                     <td class="whitespace-nowrap" data-label="Kata sandi">
                                         <span v-if="! guru.sandi_tersimpan" class="text-slate-500">Tidak tersimpan</span>
@@ -216,7 +216,7 @@ function lihatSandi(guru) {
                                         <Lencana v-if="! guru.aktif" warna="kuning">Tidak aktif</Lencana>
                                         <span v-else>Aktif</span>
                                     </td>
-                                    <td class="whitespace-nowrap text-right max-sm:mt-2">
+                                    <td class="whitespace-nowrap text-right max-sm:mt-2 @max-[62rem]:mt-2">
                                         <Link :href="`/operator/staf/${guru.id}`" class="tombol tombol-sekunder tombol-kecil">
                                             Buka
                                         </Link>

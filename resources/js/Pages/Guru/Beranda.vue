@@ -95,7 +95,7 @@ const lewat = (satu) => typeof satu.sisa_hari === 'number' && satu.sisa_hari < 0
                     <li v-for="satu in paket.daftar" :key="satu.id">
                         <Link :href="satu.alamat" class="kartu flex h-full flex-col gap-2 transition-colors hover:bg-slate-50">
                             <div class="flex items-start justify-between gap-3">
-                                <p class="line-clamp-2 min-w-0 text-base font-semibold">{{ satu.nama }}</p>
+                                <p class="line-clamp-3 min-w-0 text-base font-semibold">{{ satu.nama }}</p>
                                 <Lencana class="shrink-0" :warna="lencanaPaket(satu).warna" :centang="lencanaPaket(satu).centang">{{ lencanaPaket(satu).nama }}</Lencana>
                             </div>
 

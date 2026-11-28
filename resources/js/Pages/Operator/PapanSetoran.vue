@@ -389,7 +389,7 @@ async function hapus() {
                 </ul>
             </section>
 
-            <section>
+            <section class="@container">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <h2 class="judul-kelompok">Pengumpulan</h2>
 
@@ -473,9 +473,10 @@ async function hapus() {
                         <!-- Di HP tiap paket satu kartu, sama dengan
                              TabelPaket. Dulu tabel sembilan kolom yang di HP
                              jadi sembilan baris label per paket. Tabelnya
-                             mulai md, bukan sm, sejak kolom Jenjang kembali,
-                             karena di 700 piksel enam kolom tidak muat. -->
-                        <ul class="daftar mt-3 md:hidden">
+                             mulai wadah 768 piksel sejak 28 November 2026,
+                             bukan layar md, karena di 1024 dengan bilah
+                             samping terbuka wadahnya 688 dan tabelnya meluap. -->
+                        <ul class="daftar mt-3 @3xl:hidden">
                             <li v-for="satu in baris" :key="satu.id" class="p-4">
                                 <div class="flex items-start justify-between gap-3">
                                     <p class="min-w-0 text-base font-semibold">{{ satu.paket }}</p>
@@ -500,7 +501,7 @@ async function hapus() {
                             </li>
                         </ul>
 
-                        <div class="wadah-tabel mt-3 hidden md:block">
+                        <div class="wadah-tabel mt-3 hidden @3xl:block">
                             <table class="w-full border-collapse text-left text-base">
                                 <thead>
                                     <tr class="kepala-tabel [&>th:last-child]:pr-4">

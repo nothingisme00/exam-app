@@ -319,7 +319,7 @@ async function kirim() {
                 <Ikon nama="siswa" kelas="h-5 w-5" />
             </span>
             <div class="min-w-0 grow">
-                <p class="truncate text-base font-semibold">{{ untuk.kelas || 'Belum ada kelas' }}</p>
+                <p class="text-base font-semibold wrap-break-word">{{ untuk.kelas || 'Belum ada kelas' }}</p>
                 <!-- Mapel ikut disebut, supaya guru tahu mapel juga diubah
                      lewat tombol di sebelahnya. -->
                 <p class="text-sm text-slate-600 tabular-nums">

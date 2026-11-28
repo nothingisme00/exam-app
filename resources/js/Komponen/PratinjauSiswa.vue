@@ -86,14 +86,14 @@ const warna = usePage().props.merek?.warna
                 <div class="grow overflow-y-auto px-4 pt-6 pb-6">
                     <div v-if="stimulus" class="mb-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
                         <p class="whitespace-pre-line wrap-break-word text-lg leading-relaxed"><TeksRumus :teks="stimulus.teks" /></p>
-                        <img v-if="stimulus.gambar" :src="stimulus.gambar" alt="" class="mt-3 w-full rounded-xl border border-slate-200">
+                        <img v-if="stimulus.gambar" :src="stimulus.gambar" alt="" class="mx-auto mt-3 block max-h-96 max-w-full rounded-xl border border-slate-200">
                     </div>
 
                     <p v-if="teks.trim()" class="whitespace-pre-line wrap-break-word text-lg leading-relaxed"><TeksRumus :teks="teks" /></p>
                     <p v-else class="text-lg text-slate-400">Soal muncul di sini</p>
 
                     <template v-if="gambar">
-                        <img :src="gambar" alt="" class="mt-4 w-full rounded-xl border border-slate-200">
+                        <img :src="gambar" alt="" class="mx-auto mt-4 block max-h-96 max-w-full rounded-xl border border-slate-200">
                         <span class="mt-1 block text-base text-slate-600">Ketuk gambar untuk memperbesar</span>
                     </template>
 

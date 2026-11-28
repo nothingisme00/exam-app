@@ -9,7 +9,7 @@
     <style>
         body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
                background: #f1f5f9; color: #0f172a; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
-        main { margin: 16px; max-width: 26rem; padding: 24px; background: #fff; border: 2px solid #e2e8f0; border-radius: 8px; }
+        main { box-sizing: border-box; width: calc(100% - 32px); margin: 16px; max-width: 26rem; padding: 24px; background: #fff; border: 2px solid #e2e8f0; border-radius: 8px; }
         p { margin: 0 0 20px; }
         .kode { margin-bottom: 8px; color: #64748b; font-size: 14px; }
         a { display: inline-block; padding: 10px 16px; border-radius: 8px; background: #1d4ed8; color: #fff; text-decoration: none; font-weight: 600; }

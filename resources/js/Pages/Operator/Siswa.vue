@@ -391,7 +391,7 @@ async function hapus(satu) {
 
                 <select
                     id="pilih-kelas"
-                    class="isian mt-2"
+                    class="isian mt-2 sm:max-w-md"
                     :value="kelasTerpilih.id"
                     @change="pindahKelas($event.target.value)"
                 >
@@ -546,7 +546,9 @@ async function hapus(satu) {
                         {{ siswaTampil.length }} dari {{ siswa.length }} siswa
                     </span>
                 </li>
-                <li v-for="satu in siswaTampil" :key="satu.id" class="flex items-center gap-3 p-4">
+                <!-- Jarak dirapatkan di HP dan nama boleh terlipat, karena di 320
+                     piksel kolom nama tinggal 90 piksel dan namanya terpotong. -->
+                <li v-for="satu in siswaTampil" :key="satu.id" class="flex items-center gap-2 px-3 py-4 sm:gap-3 sm:p-4">
                     <label class="-m-2 flex size-11 shrink-0 cursor-pointer items-center justify-center">
                         <input
                             type="checkbox"
@@ -556,14 +558,14 @@ async function hapus(satu) {
                             @change="alihPilih(satu.id)"
                         >
                     </label>
-                    <div class="flex min-w-0 grow items-start gap-3">
+                    <div class="flex min-w-0 grow items-start gap-2 sm:gap-3">
                         <span
-                            class="mt-0.5 w-8 shrink-0 text-base font-semibold tabular-nums text-slate-600"
+                            class="mt-0.5 w-6 shrink-0 text-base font-semibold tabular-nums text-slate-600 sm:w-8"
                         >
                             {{ satu.nomor_absen ?? '-' }}
                         </span>
                         <div class="min-w-0">
-                            <p class="truncate text-base font-semibold">{{ satu.nama }}</p>
+                            <p class="text-base font-semibold wrap-break-word">{{ satu.nama }}</p>
                             <p class="meta">
                                 <span>Username {{ satu.identitas }}</span>
                                 <span v-if="satu.nomor_induk">NISN {{ satu.nomor_induk }}</span>

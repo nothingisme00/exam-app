@@ -167,8 +167,10 @@ function simpanKunci(satu) {
             </p>
 
             <!-- Di HP tiap siswa satu kartu, pola TabelPaket. Tabelnya baru
-                 mulai md, karena di 640 piksel tujuh kolom harus digeser. -->
-            <ul v-if="daftar.length" class="daftar mt-4 md:hidden">
+                 mulai wadah 768 piksel, bukan layar md, sejak 28 November 2026,
+                 karena di 1024 dengan bilah samping terbuka wadahnya 688. -->
+            <div class="@container">
+            <ul v-if="daftar.length" class="daftar mt-4 @3xl:hidden">
                 <li v-for="satu in daftar" :key="satu.id" class="p-4">
                     <div class="flex items-start justify-between gap-3">
                         <p class="min-w-0 text-base font-semibold">{{ satu.nama }}</p>
@@ -192,7 +194,7 @@ function simpanKunci(satu) {
                 </li>
             </ul>
 
-            <div v-if="daftar.length" class="wadah-tabel mt-4 hidden md:block">
+            <div v-if="daftar.length" class="wadah-tabel mt-4 hidden @3xl:block">
                 <table class="w-full border-collapse text-left text-base">
                     <thead>
                         <tr class="kepala-tabel [&>th:last-child]:pr-4">
@@ -234,6 +236,7 @@ function simpanKunci(satu) {
                         </tr>
                     </tbody>
                 </table>
+            </div>
             </div>
         </template>
 

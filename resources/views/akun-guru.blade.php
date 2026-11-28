@@ -33,6 +33,7 @@
             display: inline-block;
             margin-top: 12px;
             padding: 12px 20px;
+            line-height: 20px;
             border: 0;
             border-radius: 8px;
             background: #1d4ed8;

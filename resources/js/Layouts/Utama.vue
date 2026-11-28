@@ -612,9 +612,9 @@ function tekanUrungkan() {
 
                         <!-- Hanya siswa, dan hanya di layar lebar. Di HP
                              tempatnya dipakai judul halaman. -->
-                        <div v-if="! adaMenu" class="hidden w-52 min-w-0 border-r border-slate-200 pr-4 sm:block">
+                        <div v-if="! adaMenu" class="hidden w-52 min-w-0 border-r border-slate-200 pr-4 sm:block lg:w-auto lg:max-w-md xl:max-w-xl">
                             <p class="truncate text-base font-semibold" :title="merek.nama">{{ merek.nama }}</p>
-                            <p class="truncate text-sm text-slate-600">{{ pengguna.nama }} · {{ pengguna.sebutan }}</p>
+                            <p class="truncate text-base text-slate-600" :title="pengguna.nama">{{ pengguna.nama }} · {{ pengguna.sebutan }}</p>
                         </div>
                     </div>
 
@@ -632,16 +632,19 @@ function tekanUrungkan() {
                             <p v-if="navBawah" class="truncate text-sm text-slate-600" :title="merek.nama">{{ merek.nama }}</p>
 
                             <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5" :class="{ 'justify-end': ! adaMenu }">
+                                <!-- Judul staf boleh dua baris dan sedikit lebih
+                                     kecil di HP, supaya nama paket yang panjang
+                                     tidak terpotong titik tiga. -->
                                 <h1
-                                    class="truncate font-bold tracking-tight"
-                                    :class="adaMenu ? 'text-2xl' : 'text-lg leading-snug'"
+                                    class="min-w-0 font-bold tracking-tight"
+                                    :class="adaMenu ? 'line-clamp-2 text-xl leading-tight wrap-break-word sm:text-2xl' : 'truncate text-lg leading-snug'"
                                     :title="judul"
                                 >
                                     {{ judul }}
                                 </h1>
                                 <slot name="status" />
                             </div>
-                            <p v-if="keterangan" class="hidden truncate text-sm text-slate-600 sm:block" :title="keterangan">
+                            <p v-if="keterangan" class="hidden truncate text-slate-600 sm:block" :class="adaMenu ? 'text-sm' : 'text-base'" :title="keterangan">
                                 {{ keterangan }}
                             </p>
                         </div>

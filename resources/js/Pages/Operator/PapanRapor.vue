@@ -118,15 +118,19 @@ async function lepaskan(kelas, buku) {
                 <details v-for="satu in tampil" :key="satu.id" class="group overflow-hidden rounded-2xl border-2 border-slate-200/80 bg-white">
                     <summary class="flex cursor-pointer list-none items-center gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
                         <Ikon nama="panah" kelas="h-5 w-5 shrink-0 text-slate-400 transition-[rotate] group-open:rotate-90" />
-                        <span class="min-w-0 grow">
-                            <span class="block font-medium">{{ satu.nama }}</span>
-                            <span class="block text-base text-slate-600">
-                                {{ satu.wali ?? 'Belum ada wali kelas' }} · {{ satu.terkirim }} dari {{ satu.buku.length }} terkirim
+                        <!-- Lencana turun ke bawah keterangan kalau sempit, supaya
+                             tidak terjepit jadi tiga baris di HP. -->
+                        <span class="flex min-w-0 grow flex-wrap items-center gap-x-3 gap-y-1.5">
+                            <span class="min-w-0 grow">
+                                <span class="block font-medium">{{ satu.nama }}</span>
+                                <span class="block text-base text-slate-600">
+                                    {{ satu.wali ?? 'Belum ada wali kelas' }} · {{ satu.terkirim }} dari {{ satu.buku.length }} terkirim
+                                </span>
                             </span>
+                            <Lencana v-if="satu.siap" warna="hijau">Siap dicetak</Lencana>
+                            <Lencana v-else-if="satu.belum_dipegang.length" warna="kuning">{{ satu.belum_dipegang.length }} belum dipegang</Lencana>
+                            <Lencana v-else-if="! satu.wali" warna="kuning">Tanpa wali kelas</Lencana>
                         </span>
-                        <Lencana v-if="satu.siap" warna="hijau">Siap dicetak</Lencana>
-                        <Lencana v-else-if="satu.belum_dipegang.length" warna="kuning">{{ satu.belum_dipegang.length }} belum dipegang</Lencana>
-                        <Lencana v-else-if="! satu.wali" warna="kuning">Tanpa wali kelas</Lencana>
                     </summary>
 
                     <ul class="divide-y divide-slate-100 border-t border-slate-100">
@@ -141,7 +145,7 @@ async function lepaskan(kelas, buku) {
                                 Lepaskan
                             </button>
                         </li>
-                        <li v-for="nama in satu.belum_dipegang" :key="nama" class="flex items-center justify-between gap-3 px-5 py-3">
+                        <li v-for="nama in satu.belum_dipegang" :key="nama" class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5 py-3">
                             <p>{{ nama }}</p>
                             <Lencana warna="kuning">Belum dipegang guru</Lencana>
                         </li>

@@ -420,7 +420,7 @@ onUnmounted(() => {
                 <div class="min-w-0">
                     <p v-if="sesi.ujian" class="text-sm text-slate-600">{{ sesi.ujian }}</p>
                     <p class="text-xl font-bold text-merek-800">{{ namaMapel || sesi.ruangan }}</p>
-                    <p class="mt-1 text-sm text-slate-600">{{ sesi.ruangan }} · {{ jadwal }}</p>
+                    <p class="mt-1 text-sm text-slate-600">{{ sesi.ruangan }} · {{ sesi.mulai }}&nbsp;-&nbsp;{{ sesi.selesai }}</p>
                 </div>
 
                 <!-- Huruf Inter dengan angka sama lebar, bukan mono. Mono
@@ -555,7 +555,7 @@ onUnmounted(() => {
                                     :checked="hadir.includes(orang.id)"
                                     @change="alih(orang.id)"
                                 >
-                                <span class="min-w-0 grow truncate text-base font-medium">{{ orang.nama }}</span>
+                                <span class="min-w-0 grow text-base font-medium wrap-break-word">{{ orang.nama }}</span>
                                 <span v-if="sebutKelas" class="shrink-0 text-sm text-slate-600">{{ orang.kelas }}</span>
                             </label>
                         </li>
@@ -696,9 +696,9 @@ onUnmounted(() => {
              max-w-2xl di tengah, kalau tidak tombolnya terlempar jauh ke kiri
              di laptop. -->
         <template v-if="perluDaftarHadir" #kaki>
-            <div class="mx-auto max-w-2xl gap-6 sm:flex sm:items-center">
-                <div class="sm:grow">
-                    <div class="flex items-baseline justify-between gap-3">
+            <div class="mx-auto flex max-w-2xl items-center gap-4 sm:gap-6">
+                <div class="min-w-0 grow">
+                    <div class="flex flex-wrap items-baseline justify-between gap-x-3">
                         <p class="text-base text-slate-600">
                             <span class="text-2xl font-bold text-merek-800 tabular-nums">{{ jumlahHadir }}</span>
                             dari {{ peserta.length }} hadir
@@ -709,16 +709,16 @@ onUnmounted(() => {
                         <div class="h-full rounded-full bg-merek-700 transition-[width]" :style="{ width: persenHadir + '%' }" />
                     </div>
                 </div>
-                <div class="mt-3 sm:mt-0 sm:shrink-0">
+                <div class="shrink-0">
                     <button
                         type="button"
-                        class="tombol tombol-utama w-full sm:w-auto"
+                        class="tombol tombol-utama"
                         :disabled="memuat || sedangMembuka || jumlahHadir === 0 || belumWaktunya"
                         @click="bukaSesi"
                     >
                         Buka sesi
                     </button>
-                    <p v-if="belumWaktunya" class="mt-1 text-center text-sm text-slate-600">Bisa dibuka mulai {{ bukaMulai.jam }}</p>
+                    <p v-if="belumWaktunya" class="mt-1 max-w-32 text-center text-sm text-slate-600 sm:max-w-none">Bisa dibuka mulai {{ bukaMulai.jam }}</p>
                 </div>
             </div>
         </template>

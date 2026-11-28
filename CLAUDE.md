@@ -10011,3 +10011,63 @@ tetap ada. Tidak ada migrasi. Hal yang gampang rusak:
 3. **Judul jenjang hanya tampil kalau jenjangnya lebih dari satu.**
 
 Tesnya `test_pilihan_kelas_urut_jenjang_dan_membawa_jenjangnya` di `SimulasiTest`.
+
+## Perubahan 28 November 2026: pemeriksaan ukuran layar semua peran
+
+Pemilik produk minta tiap layar tiap peran diperiksa supaya tidak ada yang
+kekecilan, kebesaran, atau tidak optimal, dan memilih semua temuan langsung
+dibetulkan termasuk yang soal selera. Diperiksa lewat browse di 320, 360, 412,
+768, 1024, 1366, dan 1920 piksel dengan skrip ukur sekali pakai di
+`.gstack/ukur-layar.js` (tidak ikut git): halaman yang bisa digeser, kotak yang
+meluap, huruf di bawah 16 piksel di layar siswa dan 14 di layar staf, yang bisa
+diketuk kurang dari 44 piksel di HP, tulisan terpotong, dan bilah menempel.
+Datanya simulasi dua kelas, siswa bernama 60 huruf, dan nama sekolah serta
+mapel yang panjang, semuanya sudah dihapus lagi. Tidak ada migrasi.
+
+Yang dibetulkan:
+
+1. **Tabel memilih kartu atau tabel menurut lebar wadahnya, bukan layar.** Di
+   1024 dengan bilah samping terbuka isinya hanya 688 piksel, dan daftar paket
+   meluap 204 piksel, tabel Guru 298, Setoran soal 13, Rekap nilai 2.
+   `TabelPaket.vue` lewat `@container` dan `@4xl` (896), Setoran soal dan Rekap
+   nilai `@3xl` (768). Tabel Guru lewat kelas baru `tabel-hp-lebar` di `app.css`
+   yang menumpuk di bawah wadah 62rem, dan wadahnya wajib `@container`. Kelas
+   `tabel-hp` tetap ikut dipasang untuk Chrome lama tanpa container query.
+   Penyaring Guru terlipat di bawah 1280 piksel, dulu kotak cari tinggal 70.
+2. **Titik `.meta` di ujung potongan, bukan di awal potongan berikutnya,**
+   lewat `.meta > *:not(:last-child)::after`. Dulu titiknya pindah ke awal baris
+   begitu terlipat di HP, di enam layar sekaligus. Larangan lama memakai `.meta`
+   di baris siswa tidak perlu lagi.
+3. **Judul staf `line-clamp-2` dan `text-xl` di HP,** `text-2xl` mulai `sm`,
+   bukan `truncate`. Nama paket panjang dulu terpotong di 360. Layar siswa tetap
+   `truncate`.
+4. **Layar siswa 16 piksel:** Tersimpan di bilah atas soal (`leading-tight`,
+   boleh dua baris di 320), angka langkah layar terkunci, dan nama siswa serta
+   keterangan di bilah atas siswa dan pengawas dari 640 piksel.
+5. **Gambar soal dan cerita siswa seukuran aslinya,** paling tinggi `60vh`,
+   bukan `w-full`. Dulu gambar 320 piksel dibesarkan jadi 640 di laptop dan
+   lebih tinggi dari layar. `PratinjauSiswa.vue` meniru dengan `max-h-96`.
+6. **Sentuh 44 piksel di HP:** papan nomor soal siswa lima kolom di bawah 360
+   piksel, tombol keluarkan kelas di `DaftarRuang.vue`, legenda donat beranda
+   operator, tombol Cetak di bilah atas keenam halaman cetak (`line-height`
+   20px), dan pil tenggat beranda operator. **Pil tautan memakai `::after` yang
+   menjulur 10 piksel ke atas dan bawah,** jadi tulisannya dipotong lewat span
+   `truncate` di dalamnya, karena `overflow: hidden` di pil ikut memotong area
+   sentuhnya.
+7. **Nama terlipat, bukan terpotong:** daftar hadir dan kartu siswa papan pantau,
+   daftar Siswa operator, kelas tujuan paket guru, dan Langganan superadmin.
+   Di 320 lencana keadaan `BarisPeserta.vue` turun ke bawah nama lewat
+   `@max-[20rem]`, karena kolom namanya tinggal 85 piksel. Kartu paket beranda
+   guru `line-clamp-3`. Lencana Rapor operator turun ke bawah keterangannya.
+8. **Bilah bawah Buka sesi satu baris di semua lebar,** dulu 129 piksel di HP.
+9. **Blok nama sekolah di bilah atas siswa dan pengawas** melebar sampai
+   `max-w-md` dan `max-w-xl` di layar besar, dulu dipatok 208 piksel walaupun
+   di 1920.
+10. Pemilih kelas Siswa `sm:max-w-md`, kartu halaman galat selebar layar HP,
+    dan jam mulai serta selesai di kartu sesi papan pantau tidak terpisah.
+
+Dicatat dan sengaja tidak diubah: bilah bawah soal siswa dua baris (137 piksel)
+yang di 320x568 bersama bilah atas memakan 36 persen layar, kotak Keadaan siswa
+papan pantau yang terlipat "Belum masuk" di 360, nama sekolah yang terpotong di
+bilah atas guru HP, dan huruf kecil di halaman cetak karena ukurannya untuk
+kertas. Belum dilihat di HP sungguhan.

@@ -791,6 +791,39 @@ body {
         }
     }
 
+    /* Tabel yang terlalu lebar untuk laptop dengan bilah samping terbuka,
+       misalnya tabel guru delapan kolom yang butuh sekitar 990 piksel.
+       Ditumpuk menurut lebar wadahnya, jadi wadahnya wajib @container.
+       Kelas tabel-hp tetap dipasang untuk Chrome lama yang belum mengenal
+       container query. 28 November 2026. */
+    @container (max-width: 61.99rem) {
+        .tabel-hp-lebar thead {
+            @apply sr-only;
+        }
+
+        .tabel-hp-lebar tbody,
+        .tabel-hp-lebar td {
+            display: block !important;
+        }
+
+        .tabel-hp-lebar tr {
+            display: flex !important;
+            flex-direction: column;
+            padding: 0.75rem 1rem !important;
+        }
+
+        .tabel-hp-lebar td {
+            padding: 0.125rem 0 !important;
+            text-align: left !important;
+            white-space: normal !important;
+        }
+
+        .tabel-hp-lebar td[data-label]::before {
+            content: attr(data-label) ' ';
+            @apply text-slate-500;
+        }
+    }
+
     /* Baris judul tabel. Huruf biasa, bukan kapital, sejak Gaya Berwarna. */
     .kepala-tabel {
         @apply bg-slate-50 text-left text-sm font-semibold text-slate-600 [&>th]:border-b [&>th]:border-slate-200 [&>th]:px-3 [&>th]:py-3 [&>th]:whitespace-nowrap [&>th:first-child]:pl-5;
@@ -808,14 +841,18 @@ body {
        seperti "pengawas Pak Rudi". Pemisah titiknya digambar CSS, supaya
        potongan yang disembunyikan tidak meninggalkan titik menggantung.
        Empat belas piksel dengan sengaja, supaya judul barisnya menonjol.
-       Jangan dipakai di layar siswa. */
+       Jangan dipakai di layar siswa.
+
+       Titiknya di ujung potongan, bukan di awal potongan berikutnya, sejak
+       28 November 2026. Dulu titiknya pindah ke awal baris begitu
+       keterangannya terlipat di HP. */
     .meta {
         @apply flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-slate-600;
     }
 
-    .meta > * + *::before {
+    .meta > *:not(:last-child)::after {
         content: '·';
-        @apply mr-3 text-slate-300;
+        @apply ml-3 text-slate-300;
     }
 
     /* Angka utama di kartu ringkasan, misalnya berapa guru belum setor.
@@ -1029,6 +1066,14 @@ body {
        yang panjang seperti tenggat setoran melebarkan halaman ke samping. */
     .kepala-halaman .pil {
         @apply block min-w-0 truncate px-2.5 py-0.5 text-sm;
+    }
+
+    /* Pil yang berupa tautan, misalnya tenggat di beranda operator, hanya 24
+       piksel. Area sentuhnya dilebarkan ke atas dan bawah jadi 44 piksel
+       tanpa menebalkan bilah atas. Tulisannya dipotong lewat span truncate
+       di dalamnya, karena overflow hidden di pil ikut memotong area itu. */
+    .kepala-halaman a.pil {
+        @apply relative overflow-visible after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''];
     }
 
     /* Pop up Mohon tunggu di app.blade.php, dimunculkan resources/js/memuat.js

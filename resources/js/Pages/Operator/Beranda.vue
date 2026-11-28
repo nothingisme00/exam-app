@@ -82,7 +82,7 @@ const keteranganTenggat = computed(() => {
                 class="pil"
                 :class="{ 'bg-red-50 text-red-800': periode.sisa_hari < 0 }"
             >
-                {{ sebutUjian(periode.jenis_ujian) }} · tenggat {{ periode.tenggat }} · {{ keteranganTenggat }}
+                <span class="block truncate">{{ sebutUjian(periode.jenis_ujian) }} · tenggat {{ periode.tenggat }} · {{ keteranganTenggat }}</span>
             </Link>
             <Link v-else href="/operator/setoran" class="pil bg-amber-50 text-amber-900">Tetapkan tenggat</Link>
         </template>

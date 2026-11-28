@@ -411,7 +411,7 @@ function simpanNama() {
                         <button
                             type="button"
                             data-keluarkan
-                            class="flex size-9 shrink-0 items-center justify-center rounded-tombol text-slate-500 hover:bg-white hover:text-red-700"
+                            class="-my-1 flex size-11 shrink-0 items-center justify-center rounded-tombol text-slate-500 hover:bg-white hover:text-red-700 sm:my-0 sm:size-9"
                             :aria-label="'Keluarkan ' + kartu.label + ' dari ruang ' + ruang.nama"
                             :title="'Keluarkan ' + kartu.label"
                             @click="emit('keluarkan', kartu.id)"

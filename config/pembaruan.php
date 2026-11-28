@@ -21,6 +21,38 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-28-14',
+        'versi' => '1.45',
+        'guru' => [
+            [
+                'ikon' => 'ponsel',
+                'judul' => 'Tampilan HP lebih rapi',
+                'isi' => [
+                    'Judul paket panjang tidak terpotong lagi',
+                    'Rekap nilai jadi kartu di layar sedang',
+                ],
+            ],
+        ],
+        'operator' => [
+            [
+                'ikon' => 'ponsel',
+                'judul' => 'Tampilan HP lebih rapi',
+                'isi' => [
+                    'Judul dan nama siswa tidak terpotong lagi',
+                    'Tombol kecil lebih mudah diketuk',
+                ],
+            ],
+            [
+                'ikon' => 'paket',
+                'judul' => 'Tabel tidak meluap',
+                'isi' => [
+                    'Paket, setoran, dan guru jadi kartu bila sempit',
+                    'Juga saat menu samping terbuka di laptop',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-11-28-13',
         'versi' => '1.44',
         'guru' => [],

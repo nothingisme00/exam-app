@@ -218,7 +218,7 @@ const susunan = computed(() => {
                     <li v-for="satu in status" :key="satu.kunci">
                         <button
                             type="button"
-                            class="flex min-h-10 w-full items-center gap-2.5 rounded-tombol px-2.5 text-left text-base transition-colors hover:bg-slate-50 disabled:cursor-default disabled:hover:bg-transparent"
+                            class="flex min-h-11 w-full items-center gap-2.5 rounded-tombol px-2.5 text-left text-base transition-colors lg:min-h-10 hover:bg-slate-50 disabled:cursor-default disabled:hover:bg-transparent"
                             :class="{ 'opacity-40': redup('status', satu.kunci), 'bg-slate-100 hover:bg-slate-100': aktif('status', satu.kunci) }"
                             :disabled="satu.jumlah === 0 && ! aktif('status', satu.kunci)"
                             :aria-pressed="aktif('status', satu.kunci)"

@@ -15,10 +15,13 @@ const status = lencanaPaket
 </script>
 
 <template>
-    <div>
-        <!-- Di HP tiap paket jadi satu kartu. Tabel selebar 896 piksel harus
-             digeser ke samping di HP, dan kolom yang terpotong tidak terbaca. -->
-        <ul class="daftar sm:hidden">
+    <!-- Kartu atau tabel dipilih menurut lebar wadahnya, bukan lebar layar,
+         sejak 28 November 2026. Di 1024 piksel dengan bilah samping terbuka
+         wadahnya hanya 688 piksel dan tabelnya meluap 204 piksel. -->
+    <div class="@container">
+        <!-- Kartu sampai wadah 896 piksel. Tabel selebar itu harus digeser ke
+             samping kalau lebih sempit, dan kolom yang terpotong tidak terbaca. -->
+        <ul class="daftar @4xl:hidden">
             <li v-for="satu in paket" :key="satu.id" class="p-4">
                 <div class="flex items-start justify-between gap-3">
                     <p class="min-w-0 text-base font-semibold">{{ satu.nama }}</p>
@@ -55,7 +58,7 @@ const status = lencanaPaket
              November 2026. Dulu hanya dua kolom yang boleh, dan mapel panjang
              mendorong kolom Soal dan Peserta keluar wadah tanpa terlihat,
              karena batang gulir disembunyikan di seluruh aplikasi. -->
-        <div class="wadah-tabel hidden sm:block">
+        <div class="wadah-tabel hidden @4xl:block">
             <table class="w-full border-collapse text-left text-base">
                 <thead>
                     <tr class="kepala-tabel [&>th:last-child]:pr-4">
