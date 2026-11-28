@@ -109,9 +109,28 @@ const dipilih = computed(() => props.paket.find((satu) => satu.id === isian.pake
 // terjadwal. Tetap di jenjang yang sama sesudah Jadwalkan, untuk mapel
 // berikutnya.
 const kelompokJenjang = computed(() => kelompokPaket(props.paket))
-const jenjang = ref((kelompokJenjang.value.find((satu) => satu.paket.some((butir) => ! butir.penuh)) ?? kelompokJenjang.value[0])?.kunci ?? null)
+const belumPenuh = (kelompok) => kelompok.paket.some((butir) => ! butir.penuh)
+const jenjang = ref((kelompokJenjang.value.find(belumPenuh) ?? kelompokJenjang.value[0])?.kunci ?? null)
 const jenjangAktif = computed(() => kelompokJenjang.value.find((satu) => satu.kunci === jenjang.value) ?? kelompokJenjang.value[0])
 const daftarTerbuka = computed(() => ! dipilih.value || gantiPaket.value)
+
+// Umum, Jurusan, Agama di dalam jenjang, pilihan pemilik produk 28 November
+// 2026. Mulanya kategori pertama yang masih punya paket belum terjadwal.
+function kategoriAwal(kelompok) {
+    return ((kelompok?.kategori ?? []).find(belumPenuh) ?? kelompok?.kategori[0])?.kunci ?? null
+}
+
+const kategori = ref(kategoriAwal(jenjangAktif.value))
+const kategoriAktif = computed(() => {
+    const daftar = jenjangAktif.value?.kategori ?? []
+
+    return daftar.find((satu) => satu.kunci === kategori.value) ?? daftar[0]
+})
+
+function pilihJenjang(kunci) {
+    jenjang.value = kunci
+    kategori.value = kategoriAwal(jenjangAktif.value)
+}
 
 // Sesudah memilih, daftar paket dilipat jadi satu baris paket terpilih. Judulnya
 // nama paket lengkap, karena tombol jenjangnya ikut tersembunyi.
@@ -122,12 +141,13 @@ const paketTampil = computed(() => {
         return [{ ...satu, judul: satu.nama }]
     }
 
+    // Selama mencari, seluruh jenjang tanpa saring kategori, supaya mapel yang
+    // dicari tidak tersembunyi di kategori lain.
     const kata = cariPaket.value.trim().toLowerCase()
-    const daftar = jenjangAktif.value?.paket ?? []
 
     return kata === ''
-        ? daftar
-        : daftar.filter((satu) => (satu.nama + ' ' + satu.mapel).toLowerCase().includes(kata))
+        ? kategoriAktif.value?.paket ?? []
+        : (jenjangAktif.value?.paket ?? []).filter((satu) => (satu.nama + ' ' + satu.judul).toLowerCase().includes(kata))
 })
 
 const siswaPaket = computed(() => (dipilih.value?.kelas ?? []).flatMap((kelas) => kelas.siswa))
@@ -141,6 +161,7 @@ function pilihPaket(id) {
     isian.paket_id = id
     isian.clearErrors()
     jenjang.value = dipilih.value.tingkat_angka ?? null
+    kategori.value = jenjangAktif.value?.paket.find((satu) => satu.id === id)?.kategori ?? null
     isian.siswa_id = siswaPaket.value.filter((satu) => ! sudah.value.has(satu.id)).map((satu) => satu.id)
     isian.jam = [isian.jam[0]]
 
@@ -697,7 +718,7 @@ function simpan() {
                 <p v-if="isian.errors.paket_id" class="mt-2 text-base text-red-700">{{ isian.errors.paket_id }}</p>
 
                 <div
-                    v-if="daftarTerbuka && (kelompokJenjang.length > 1 || paket.length > PAKET_TANPA_CARI)"
+                    v-if="daftarTerbuka && (kelompokJenjang.length > 1 || (jenjangAktif?.kategori.length ?? 0) > 1 || paket.length > PAKET_TANPA_CARI)"
                     class="mt-4 space-y-3"
                 >
                     <!-- Di HP sebaris sama lebar bertulisan X, XI, XII, pola
@@ -717,10 +738,30 @@ function simpan() {
                             class="tombol grow basis-0 px-2 sm:grow-0 sm:basis-auto sm:px-5"
                             :class="jenjangAktif.kunci === satu.kunci ? 'tombol-utama' : 'tombol-sekunder'"
                             :aria-pressed="jenjangAktif.kunci === satu.kunci"
-                            @click="jenjang = satu.kunci"
+                            @click="pilihJenjang(satu.kunci)"
                         >
                             <span v-if="satu.kunci === null">{{ satu.nama }}</span>
                             <span v-else><span class="sr-only sm:not-sr-only">Kelas </span>{{ satu.nama.replace('Kelas ', '') }}</span>
+                        </button>
+                    </div>
+
+                    <div
+                        v-if="jenjangAktif.kategori.length > 1 && cariPaket.trim() === ''"
+                        role="group"
+                        aria-label="Kelompok mapel"
+                        class="flex flex-wrap gap-2"
+                    >
+                        <button
+                            v-for="satu in jenjangAktif.kategori"
+                            :key="satu.kunci"
+                            type="button"
+                            class="tombol tombol-kecil grow basis-0 px-2 sm:grow-0 sm:basis-auto sm:px-4"
+                            :class="kategoriAktif.kunci === satu.kunci ? 'tombol-utama' : 'tombol-sekunder'"
+                            :aria-pressed="kategoriAktif.kunci === satu.kunci"
+                            @click="kategori = satu.kunci"
+                        >
+                            {{ satu.nama }}
+                            <span class="text-sm font-normal opacity-80">{{ satu.paket.length }}</span>
                         </button>
                     </div>
 

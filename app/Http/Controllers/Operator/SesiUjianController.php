@@ -161,6 +161,9 @@ class SesiUjianController extends Controller
                     'id' => $satu->id,
                     'nama' => $satu->nama,
                     'mapel' => $satu->mapel->nama,
+                    // Untuk tombol Umum, Jurusan, Agama di langkah Ujian.
+                    'jurusan' => $satu->mapel->jurusan,
+                    'agama' => $satu->mapel->agama,
                     'jenis_ujian' => $satu->jenis_ujian,
                     'tingkat' => PaketUjian::namaTingkat($satu->tingkat),
                     // Untuk tombol jenjang di langkah Ujian, diurutkan lewat

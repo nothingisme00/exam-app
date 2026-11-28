@@ -436,8 +436,23 @@ export function jumlahTanpaPengawas(daftar) {
 // November 2026. Paket tanpa jenjang (paket lama dan simulasi campur jenjang)
 // di kelompok Lainnya paling akhir. Paket yang siswanya sudah dijadwalkan
 // semua turun ke bawah kelompoknya, urutan server tetap di antara sesamanya.
-// Judulnya nama mapel, atau nama paket kalau mapel itu ada dua di kelompoknya,
-// misalnya UTS dan UAS Matematika yang sama sama terkunci.
+// Judulnya nama mapel. Kalau mapel itu ada dua di kelompoknya, ditambah jurusan
+// atau agamanya (Dasar Program Keahlian · DKV), atau nama paket kalau itu pun
+// kembar, misalnya UTS dan UAS Matematika yang sama sama terkunci.
+//
+// Tiap jenjang dipilah lagi jadi Umum, Jurusan, Agama lewat `kategori`, pilihan
+// pemilik produk 28 November 2026, karena satu jenjang SMK masih belasan baris.
+// Hanya kategori yang berisi. `paket` rata tetap ada untuk pencarian.
+const KATEGORI = [['umum', 'Umum'], ['jurusan', 'Jurusan'], ['agama', 'Agama']]
+
+function kategoriPaket(paket) {
+    if (paket.agama) {
+        return 'agama'
+    }
+
+    return paket.jurusan ? 'jurusan' : 'umum'
+}
+
 export function kelompokPaket(paket) {
     const jenjang = new Map()
 
@@ -463,14 +478,28 @@ export function kelompokPaket(paket) {
     return [...jenjang.values()]
         .sort((a, b) => (a.kunci ?? Infinity) - (b.kunci ?? Infinity))
         .map((satu) => {
+            const lengkap = (butir) => [butir.mapel, butir.jurusan ?? butir.agama].filter(Boolean).join(' · ')
+            const kembar = (daftar, nama) => daftar.filter((lain) => lain === nama).length > 1
             const mapel = satu.paket.map((butir) => butir.mapel)
-            const kembar = (nama) => mapel.filter((lain) => lain === nama).length > 1
+            const sebutan = satu.paket.map(lengkap)
+            const judul = (butir) => {
+                if (! kembar(mapel, butir.mapel)) {
+                    return butir.mapel
+                }
+
+                return kembar(sebutan, lengkap(butir)) ? butir.nama : lengkap(butir)
+            }
+
+            const daftar = satu.paket
+                .map((butir) => ({ ...butir, judul: judul(butir), kategori: kategoriPaket(butir) }))
+                .sort((a, b) => a.penuh - b.penuh)
 
             return {
                 ...satu,
-                paket: satu.paket
-                    .map((butir) => ({ ...butir, judul: kembar(butir.mapel) ? butir.nama : butir.mapel }))
-                    .sort((a, b) => a.penuh - b.penuh),
+                paket: daftar,
+                kategori: KATEGORI
+                    .map(([kunci, nama]) => ({ kunci, nama, paket: daftar.filter((butir) => butir.kategori === kunci) }))
+                    .filter((butir) => butir.paket.length > 0),
             }
         })
 }

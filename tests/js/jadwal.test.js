@@ -622,4 +622,32 @@ describe('kelompok paket per jenjang', () => {
         expect(kelompok[0].paket.map((satu) => satu.judul)).toEqual(['UTS Kimia X', 'UAS Kimia X', 'Fisika'])
         expect(kelompok[1].paket[0].judul).toBe('Kimia')
     })
+
+    it('mapel kembar beda jurusan berjudul mapel dan jurusannya', () => {
+        const [kelas] = kelompokPaket([
+            { ...paket(1, 'DPK', 10, [1], [], 'UAS - DPK - Kelas X DKV'), jurusan: 'DKV' },
+            { ...paket(2, 'DPK', 10, [2], [], 'UAS - DPK - Kelas X TLM'), jurusan: 'TLM' },
+            { ...paket(3, 'DPK', 10, [3], [], 'UTS - DPK - Kelas X TLM'), jurusan: 'TLM' },
+        ])
+
+        expect(kelas.paket.map((satu) => satu.judul))
+            .toEqual(['DPK · DKV', 'UAS - DPK - Kelas X TLM', 'UTS - DPK - Kelas X TLM'])
+    })
+
+    it('tiap jenjang dipilah Umum, Jurusan, Agama tanpa kategori kosong', () => {
+        const [kelas] = kelompokPaket([
+            { ...paket(1, 'Agama Islam', 10, [1]), agama: 'Islam' },
+            paket(2, 'Matematika', 10, [2]),
+            { ...paket(3, 'DPK', 10, [3]), jurusan: 'DKV' },
+            paket(4, 'Fisika', 10, [4], [4]),
+            paket(5, 'Biologi', 10, [5]),
+        ])
+
+        expect(kelas.kategori.map((satu) => [satu.kunci, satu.paket.map((butir) => butir.id)]))
+            .toEqual([['umum', [2, 5, 4]], ['jurusan', [3]], ['agama', [1]]])
+
+        const [polos] = kelompokPaket([paket(1, 'Kimia', 10, [1])])
+
+        expect(polos.kategori.map((satu) => satu.kunci)).toEqual(['umum'])
+    })
 })

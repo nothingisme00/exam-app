@@ -507,6 +507,9 @@ class SesiUjianTest extends TestCase
 
         $this->actingAs($this->panitia)->get('/operator/sesi/jadwalkan')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman
+                // Untuk tombol Umum, Jurusan, Agama di langkah Ujian.
+                ->where('paket.0.agama', 'Kristen')
+                ->where('paket.0.jurusan', null)
                 ->where('paket.0.kelas.0.jumlah', 3)
                 ->has('paket.0.kelas.0.siswa', 1)
                 ->where('paket.0.kelas.0.siswa.0.id', $citra->id)

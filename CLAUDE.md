@@ -9411,6 +9411,29 @@ jenjangnya, dan sesudah Jadwalkan Matematika X turun bertanda Terjadwal di tab
 yang sama. Tanpa geser ke samping di HP. Data ujinya sudah dihapus. Tesnya di
 `tests/js/jadwal.test.js`.
 
+**Sehari kemudian tiap jenjang dipilah lagi jadi Umum, Jurusan, Agama,**
+karena satu jenjang SMK masih sekitar 17 baris dan halaman tetap memanjang.
+Pemilik produk memilih baris tombol kedua ini. Ubin berjajar, DPK satu ubin
+bertombol jurusan, kotak pilihan, kotak bergulir sendiri, dan tabel rapat
+ditawarkan dan tidak dipilih. Hal yang gampang rusak:
+
+1. **Kategori dari mapel paket:** `agama` terisi berarti Agama, `jurusan`
+   terisi berarti Jurusan, selain itu Umum, lewat `kategoriPaket` di
+   `jadwal.js`. `jadwalkan` mengirim `jurusan` dan `agama` dari mapel yang
+   sudah dimuat. Tiap jenjang membawa `kategori` yang hanya berisi kategori
+   tidak kosong, dan `paket` rata tetap ada.
+2. **Judul mapel kembar jadi `mapel · jurusan`** (Dasar Program Keahlian ·
+   DKV), dan baru jatuh ke nama paket kalau gabungan itu pun kembar, misalnya
+   UTS dan UAS yang sama sama terkunci.
+3. **Selama kotak cari terisi, tombol kategori hilang dan hasilnya dari
+   seluruh jenjang,** supaya mapel yang dicari tidak tersembunyi di kategori
+   lain. Cari membaca nama paket dan judul.
+4. **Ganti jenjang kembali ke kategori pertama yang masih punya paket belum
+   terjadwal** (`pilihJenjang`), dan `pilihPaket` menyetel kategori paket
+   terpilih, jadi Ganti dan sesudah Jadwalkan tetap di tab yang sama.
+5. Tombol kategori hanya tampil kalau kategorinya lebih dari satu, jadi sekolah
+   tanpa mapel jurusan dan agama tidak berubah.
+
 ## Perubahan 28 November 2026: simulasi lebih lengkap
 
 Pemilik produk minta Simulasi disesuaikan dengan keadaan sekarang dan menunya
