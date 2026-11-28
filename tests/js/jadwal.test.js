@@ -540,6 +540,13 @@ describe('susun daftar jadwal per hari dan sesi', () => {
         expect(jumat.sesi[0].siswa).toBe(50)
     })
 
+    it('menghitung ruang tanpa pengawas per sesi, ruang yang ditutup tidak', () => {
+        const hari = susunJadwalHari(daftar)
+
+        expect(hari[0].sesi[0].tanpaPengawas).toBe(0)
+        expect(hari[1].sesi.map((satu) => satu.tanpaPengawas)).toEqual([2, 0, 1])
+    })
+
     it('sesi selesai kalau semua ruangnya ditutup', () => {
         const hari = susunJadwalHari(daftar)
 

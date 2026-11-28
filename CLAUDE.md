@@ -10071,3 +10071,52 @@ yang di 320x568 bersama bilah atas memakan 36 persen layar, kotak Keadaan siswa
 papan pantau yang terlipat "Belum masuk" di 360, nama sekolah yang terpotong di
 bilah atas guru HP, dan huruf kecil di halaman cetak karena ukurannya untuk
 kertas. Belum dilihat di HP sungguhan.
+
+## Perubahan 29 November 2026: Jadwal ujian memenuhi layar lebar
+
+Pemilik produk bertanya kenapa layar besar banyak yang kosong. Penyebabnya
+prop `lebar` di `Utama.vue` (bawaan `max-w-3xl`), dan Jadwal ujian memakai
+`max-w-4xl`, jadi di monitor 1920 isinya berhenti di sekitar 816 piksel.
+Pemilik produk memilih **Jadwal ujian dulu sebagai contoh**, halaman lain
+menyusul satu per satu kalau hasilnya disukai (semua halaman daftar sekaligus
+dan semua halaman staf tidak dipilih), dan **daftar di kiri dengan kolom kanan
+yang ikut turun saat digulir** (sesi berdampingan dan lebar penuh saja tidak
+dipilih). Server tidak berubah, tidak ada migrasi.
+
+Isinya di `Pages/Operator/SesiUjian.vue`: `lebar="max-w-none"`, kolom kanan
+berisi Link pengawas bersama atau kotak mode pengawas mati, lalu yang menempel
+yaitu Ringkasan (Hari, Ruang, Siswa dari hasil yang sedang tampil), cari,
+Belum ada pengawas, dan Lompat ke hari. Tiap sesi satu kartu berisi ubin nomor
+sesi, jam, mapel, dan jumlah ruang tanpa pengawas, lalu ruangnya. Pengawas
+kosong ditulis amber. Jadwal susulan pindah ke celah `aksi`, bertulisan
+Susulan di HP supaya sebaris dengan Jadwalkan ujian. Hal yang gampang rusak:
+
+1. **Dua kolom diukur dari lebar wadah, bukan layar,** lewat `@container`
+   dan `@6xl` (1152 piksel), supaya bilah samping ikut dihitung. 1366 bilah
+   tertutup dan 1536 ke atas bilah terbuka mendapat dua kolom, 1366 bilah
+   terbuka dan 1024 satu kolom. Di mode dua kolom daftarnya selalu minimal
+   sekitar 816 piksel.
+2. **Tidak memakai celah `samping` milik `Utama.vue`,** karena di bawah 1280
+   celah itu turun ke bawah isi, padahal cari harus di atas daftar. Kolom
+   kanan ditulis sebelum daftar di DOM lalu dipindah lewat
+   `@6xl:col-start-2 @6xl:row-start-1`.
+3. **Grid tanpa `items-start`,** supaya kolom kanan setinggi daftar dan blok
+   yang menempel ikut turun sampai bawah. Link pengawas di atasnya sengaja
+   tidak menempel, karena isi yang lewat di bawah benda menempel terlihat aneh.
+4. **Baris ruang memilih tabel atau kartu dari lebar kartu sesinya** lewat
+   `@3xl`, aturan 28 November 2026. Di 1024 bilah terbuka barisnya kartu dua
+   baris. `kolomBaris` ditulis utuh dengan awalan `@3xl:`.
+5. **Isi kartu sesi `v-if`, bukan `v-show`,** karena `.daftar` memasang garis
+   `divide-y` ke anak langsungnya dan kartu yang terlipat dapat garis dobel di
+   dasarnya.
+6. **Hitungan tanpa pengawas per sesi dari `susunJadwalHari`** (kunci
+   `tanpaPengawas`), aturan yang sama dengan `jumlahTanpaPengawas`.
+7. **Lompat ke hari membuka harinya dulu,** lalu `nextTick` dan
+   `scrollIntoView` ke `#hari-{tanggal}` yang ber-`scroll-mt-24`, halus kecuali
+   perangkat minta gerak dikurangi.
+
+Diperiksa lewat browse di porta 8020 sebagai operator SMK Contoh dengan ruang
+uji sementara di lima hari yang sudah dihapus lagi: 1920, 1366 bilah terbuka
+dan tertutup, 1024, 360, dan 320 tanpa geser ke samping, Lompat ke hari ke
+hari yang terlipat, mode gelap, mode pengawas mati, dan kartu Batalkan. Tesnya
+di `tests/js/jadwal.test.js`.

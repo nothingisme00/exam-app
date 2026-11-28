@@ -180,7 +180,10 @@ Bentuk dan jarak:
 - Layar pengerjaan soal siswa tidak mendapat pita, motif, maupun gerak baru.
   Siswa sedang tegang, dan layar itu harus setenang mungkin.
 - Jarak memakai skala Tailwind bawaan. Padding kartu p-4 di HP, p-6 di layar besar.
-- Lebar isi maksimal max-w-3xl dan ditengahkan pada layar besar.
+- Lebar isi maksimal max-w-3xl dan ditengahkan pada layar besar. Halaman
+  daftar boleh max-w-none. Sejak 29 November 2026 Jadwal ujian memenuhi
+  layar dengan kolom kanan 288 piksel yang ikut turun saat digulir, mulai
+  lebar isi 1152 piksel. Itu contoh untuk halaman daftar berikutnya.
 
 Bilah samping staf:
 - Semua tombol buka tutup memakai ikon tiga garis. Ikonnya digambar

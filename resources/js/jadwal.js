@@ -455,13 +455,14 @@ export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {
         const kunci = jadwal.jam + '|' + mapel
 
         if (! satuHari.sesi.has(kunci)) {
-            satuHari.sesi.set(kunci, { kunci, mulai: jadwal.mulai, nomor_sesi: jadwal.nomor_sesi, jam: jadwal.jam, mapel, ruang: [], siswa: 0, selesai: true })
+            satuHari.sesi.set(kunci, { kunci, mulai: jadwal.mulai, nomor_sesi: jadwal.nomor_sesi, jam: jadwal.jam, mapel, ruang: [], siswa: 0, tanpaPengawas: 0, selesai: true })
         }
 
         const sesi = satuHari.sesi.get(kunci)
 
         sesi.ruang.push(jadwal)
         sesi.siswa += jadwal.jumlah_peserta
+        sesi.tanpaPengawas += tanpaPengawasBelumDitutup(jadwal) ? 1 : 0
         sesi.selesai = sesi.selesai && jadwal.status === 'ditutup'
         satuHari.ruang += 1
         satuHari.siswa += jadwal.jumlah_peserta
