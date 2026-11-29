@@ -10444,6 +10444,17 @@ di bawah kartu. Baris mapel yang dibuka, `lipatMapel`, `rentangSesi`, dan
    ikut jumlah jam. Baris memakai `display: contents` dengan `role`
    table, row, columnheader, rowheader, cell.
 3. **`siswa` kelas adalah isi terbesar di satu jam,** bukan jumlah semua jam.
+4. **Dibuat rapat di hari yang sama** atas permintaan pemilik produk. Pita
+   jenjang satu baris, kepala kolom jam satu baris, kelas ditulis `XII DKV 1 · 5`.
+   `SelJadwal` menerima `kelas` dan hanya menulis ruang kalau namanya bukan
+   nama kelas itu ("di Lab 1"). Ruang tanpa pengawas titik `bg-amber-500`
+   dengan `sr-only`, dan titik yang sama di depan hitungan di pita sebagai
+   keterangannya. Tiap isi sel tetap `min-h-11`.
+5. **Batalkan ujian satu tombol di pita jenjang,** bukan di tiap kolom jam.
+   `mulaiBatal(tabel)` mengumpulkan `ujianDiSesi` per jam yang `bolehBatal`
+   ke kartu `pilihBatal` berkelompok jam, dan langsung ke `tanya` kalau hanya
+   satu ujian. Di kartu sempit angka pita turun ke baris kedua lewat
+   `@max-3xl:order-last` supaya tombol sebaris dengan judul.
 
 **Kata Sesi diganti jam** di Jadwalkan ujian (`labelJam`: Pukul 07:30, Tambah
 jam, hitungan jam mulai), tombol jam di `DaftarRuang.vue`, beranda Pengawasan,
@@ -10463,5 +10474,8 @@ Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 dengan empat ruang
 uji sementara di SMK Contoh yang sudah dihapus lagi: tiga tabel jenjang
 berpita, kelas X yang duduk di ruang XII, dua kolom jam di Kelas XII, kartu per
 kelas di HP tanpa geser ke samping, kertas daftar hadir tanpa Sesi, dan
-Jadwalkan ujian dengan dua jam. Tesnya di `tests/js/jadwal.test.js`,
+Jadwalkan ujian dengan dua jam. Versi rapat diperiksa lagi dengan ruang Lab 1
+dan satu ruang berpengawas: tabel satu kelas di 1366 turun dari sekitar 290
+jadi 147 piksel, dan kartu Batalkan ujian berkelompok jam ditutup lewat
+Kembali tanpa membatalkan. Tesnya di `tests/js/jadwal.test.js`,
 `token.test.js`, dan `DaftarHadirTest`.

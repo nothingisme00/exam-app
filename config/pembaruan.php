@@ -30,7 +30,7 @@ return [
                 'judul' => 'Jadwal ujian per kelas',
                 'isi' => [
                     'Tiap kelas satu baris, tiap jam satu kolom',
-                    'Ketuk mapel untuk membuka ruangnya',
+                    'Titik kuning untuk ruang tanpa pengawas',
                     'Kata Sesi diganti jam mulainya',
                 ],
             ],
