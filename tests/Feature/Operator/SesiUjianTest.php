@@ -92,9 +92,16 @@ class SesiUjianTest extends TestCase
             'sekolah_id' => $this->guru->sekolah_id, 'kode' => 'PAK', 'nama' => 'Pendidikan Agama Kristen', 'agama' => 'Kristen',
         ])->id])->save();
 
-        $tamu = $this->isiKelas($this->buatKelas('X TKJ 1'), ['Rina Wati', 'Yohanes Putra']);
+        $tkj = $this->buatKelas('X TKJ 1');
+        $tkj->update(['tingkat' => 10]);
+        $tamu = $this->isiKelas($tkj, ['Rina Wati', 'Yohanes Putra']);
 
-        foreach ([[$siswa[0], $mtk], [$siswa[1], $mtk], [$siswa[2], $bin], [$tamu[0], $mtk], [$tamu[1], $pak]] as [$orang, $paket]) {
+        // Siswa yang belum punya kelas tahun ini tetap terhitung.
+        $lepas = Pengguna::create([
+            'sekolah_id' => $this->guru->sekolah_id, 'peran' => Peran::Siswa, 'nama' => 'Dodi Saputra', 'identitas' => 'dodi12345', 'kata_sandi' => 'rahasia123',
+        ]);
+
+        foreach ([[$siswa[0], $mtk], [$siswa[1], $mtk], [$siswa[2], $bin], [$tamu[0], $mtk], [$tamu[1], $pak], [$lepas, $mtk]] as [$orang, $paket]) {
             $sesi->peserta()->create(['siswa_id' => $orang->id, 'paket_id' => $paket->id, 'status' => 'belum_masuk']);
         }
 
@@ -104,15 +111,20 @@ class SesiUjianTest extends TestCase
                 ->where('daftar.0.hari', 'Selasa, 1 Desember 2026')
                 ->where('daftar.0.jam', '07:30 - 09:00')
                 ->where('daftar.0.mapel', ['Bahasa Indonesia', 'Matematika', 'Pendidikan Agama Kristen'])
-                ->where('daftar.0.jumlah_peserta', 5)
-                // Isi tiap mapel di ruang itu sejak 29 November 2026, untuk
-                // baris per mapel di kartu hari. Mapel agama ditulis nama
-                // agamanya, kelasnya hanya siswa mapel itu.
+                ->where('daftar.0.jumlah_peserta', 6)
+                // Isi ruang satu butir per mapel per jenjang kelas siswa sejak
+                // 29 November 2026, untuk tabel per jenjang di kartu hari. Mapel
+                // agama ditulis nama agamanya, kelasnya hanya siswa isi itu, dan
+                // siswa tanpa kelas berjenjang kosong.
                 ->where('daftar.0.isi', [
-                    ['mapel' => 'Bahasa Indonesia', 'label' => 'Bahasa Indonesia', 'siswa' => 1, 'tingkat' => [12], 'kelas' => [['nama' => 'XII DKV 1', 'siswa' => 1]]],
-                    ['mapel' => 'Matematika', 'label' => 'Matematika', 'siswa' => 3, 'tingkat' => [12], 'kelas' => [['nama' => 'X TKJ 1', 'siswa' => 1], ['nama' => 'XII DKV 1', 'siswa' => 2]]],
-                    ['mapel' => 'Pendidikan Agama Kristen', 'label' => 'Kristen', 'siswa' => 1, 'tingkat' => [12], 'kelas' => [['nama' => 'X TKJ 1', 'siswa' => 1]]],
+                    ['mapel' => 'Bahasa Indonesia', 'label' => 'Bahasa Indonesia', 'tingkat' => 12, 'siswa' => 1, 'kelas' => [['nama' => 'XII DKV 1', 'siswa' => 1]]],
+                    ['mapel' => 'Matematika', 'label' => 'Matematika', 'tingkat' => 10, 'siswa' => 1, 'kelas' => [['nama' => 'X TKJ 1', 'siswa' => 1]]],
+                    ['mapel' => 'Matematika', 'label' => 'Matematika', 'tingkat' => 12, 'siswa' => 2, 'kelas' => [['nama' => 'XII DKV 1', 'siswa' => 2]]],
+                    ['mapel' => 'Matematika', 'label' => 'Matematika', 'tingkat' => null, 'siswa' => 1, 'kelas' => []],
+                    ['mapel' => 'Pendidikan Agama Kristen', 'label' => 'Kristen', 'tingkat' => 10, 'siswa' => 1, 'kelas' => [['nama' => 'X TKJ 1', 'siswa' => 1]]],
                 ])
+                // Untuk Batalkan per jenjang.
+                ->where('daftar.0.paket.0.tingkat', 12)
                 // Kelas yang duduk di ruang itu, kolom pertama daftar sejak
                 // 28 November 2026. Urutannya diatur layar.
                 ->where('daftar.0.kelas', fn ($kelas) => collect($kelas)->sortBy('nama')->values()->all()
@@ -1167,7 +1179,7 @@ class SesiUjianTest extends TestCase
         $this->actingAs($this->panitia)->get('/operator/sesi')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman
                 ->where('daftar.0.mulai', '2026-12-10 07:30')
-                ->where('daftar.0.paket', [['id' => $mtk->id, 'nama' => 'UAS Matematika', 'siswa' => 2]])
+                ->where('daftar.0.paket', [['id' => $mtk->id, 'nama' => 'UAS Matematika', 'siswa' => 2, 'tingkat' => 12]])
         );
     }
 

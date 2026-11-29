@@ -10234,6 +10234,9 @@ merah di kode lama.
 
 ## Perubahan 29 November 2026: isi hari Jadwal ujian per mapel
 
+**Malam harinya diganti tabel sesi per jenjang,** lihat bagian berikutnya.
+Butir 1 dan 6 di bawah sudah tidak berlaku, sisanya tetap.
+
 Pemilik produk minta isi kartu hari di Jadwal ujian dibuat per mapel supaya
 ringkas, karena hari dengan 19 kelas dan beberapa mapel di jam yang sama
 berisi puluhan baris ruang campur mapel. Dipilih dari dua pratinjau: **satu
@@ -10273,3 +10276,60 @@ uji sementara di SMK Contoh yang sudah dihapus lagi: baris mapel, ruang campur
 Islam dan Kristen dengan tulisan Bersama, cari Kristen, mode gelap, dan tanpa
 geser ke samping di HP. Tesnya di `tests/js/jadwal.test.js` dan
 `SesiUjianTest`.
+
+## Perubahan 29 November 2026: tabel sesi per jenjang di Jadwal ujian
+
+Pemilik produk mengirim contoh desain "Jadwal Sesi · Kelas X · 4 sesi · 07:45 -
+11:00 · 8 ruang" dan minta isi kartu hari mengikutinya. Ditanya satu hal dan
+memilih **satu tabel per jenjang** di dalam kartu hari, seperti jadwal UAS yang
+diumumkan sekolah per jenjang. Satu tabel per hari untuk semua jenjang tidak
+dipilih. PRD 7.4 sudah diperbarui. Tidak ada migrasi. Kepala kartu hari yang
+terlipat tidak berubah.
+
+Isi kartu yang dibuka: baris alat berisi Cetak daftar hadir saja, lalu satu
+tabel per jenjang berkepala "Kelas X" dengan "4 sesi · 07:45 - 11:00 · 4 ruang
+· 8 siswa" dan keterangan warna mapel paralel, baris judul kolom Sesi dan waktu,
+Mata pelajaran, Ruang, Siswa, lalu satu baris per sesi. Sel sesi berisi pil
+Sesi N, jam, dan "45 menit · 2 mapel paralel". Tiap mapel satu baris yang
+dibuka untuk melihat ruangnya. Baris "Jeda 15 menit · 10:00 - 10:15" di antara
+sesi yang berjarak. Hal yang gampang rusak:
+
+1. **Jenjangnya jenjang kelas siswa, bukan jenjang paket,** karena jenjang
+   paket bisa kosong. `isi` tiap ruang satu butir per mapel per jenjang dari
+   query kelas di `SesiUjianController::index`, yang memakai `leftJoinSub`
+   kelas tahun aktif supaya siswa tanpa kelas tetap terhitung dengan jenjang
+   kosong. Mereka dan ruang tanpa siswa masuk tabel Lainnya paling akhir.
+2. **Pengelompokannya di `susunJadwalHari`, kunci `jenjang`,** diuji
+   `tests/js/jadwal.test.js`. `sesi` per hari tetap untuk kepala kartu yang
+   terlipat. Jam, lama, dan jeda tiap baris sesi dihitung dari ruang jenjang
+   itu saja, jadi nomor sesi di tabel Kelas XII bisa mulai dari Sesi 4. Nomor
+   sesinya tetap nomor sehari, `NomorSesi`.
+3. **Warna titik satu peta per hari, `warna`,** dari mapel yang paralel di
+   tabel manapun. Mapel yang tidak paralel tanpa titik dan diberi pengganjal
+   `invisible` supaya namanya tetap segaris. `TITIK` enam warna tanpa hijau
+   dan merah.
+4. **Sel sesi dan Batalkan merentang semua baris lewat `rentangSesi`,**
+   `grid-row-end: span N` dengan N jumlah mapel ditambah daftar ruang yang
+   terbuka. Tanpa itu daftar ruang yang terbuka tidak duduk di bawah mapelnya.
+   Di HP pembungkusnya `@3xl:contents`.
+5. **Tombol mapel wajib `@3xl:w-auto`,** karena `w-full` menahan margin
+   negatif `-mx-2` dan angka Ruang dan Siswa bergeser 16 piksel dari judul
+   kolomnya. Diukur lewat browse sesudah dibetulkan: tepi kanan keduanya sama.
+6. **Daftar ruang yang terbuka `@container` sendiri,** jadi kolom ruangnya
+   mengikuti lebar kotaknya. Di 1366 kotaknya sekitar 620 piksel dan memakai
+   susunan dua baris.
+7. **Batalkan per jenjang:** `ujianDiSesi(daftar, sesi, tingkat)` hanya
+   menawarkan paket jenjang itu atau paket tanpa jenjang, dari `tingkat` yang
+   ditambahkan ke `paket` di server. Tombolnya sekunder seperti contoh, karena
+   kartu tanyanya sudah merah.
+8. **Bersama dari jenjang lain menyebut jenjangnya,** misalnya "Matematika XII
+   2", karena ruang campur dua jenjang muncul di kedua tabel.
+9. Judul kolom huruf biasa, bukan kapital seperti di contoh, sesuai Gaya
+   Berwarna.
+
+Diperiksa lewat browse di 1366 dan 360 piksel dan mode gelap di porta 8020
+dengan data uji sementara di SMK Contoh yang sudah dihapus lagi: Kelas X empat
+sesi dengan agama paralel dan jeda, Kelas XII dua sesi, ruang campur Matematika
+X dan XII, mapel yang dibuka di tengah sesi, dan Batalkan di tabel Kelas X yang
+hanya menawarkan Matematika Kelas X (kartu tanyanya ditutup lewat Kembali).
+Tesnya di `tests/js/jadwal.test.js` dan `SesiUjianTest`.

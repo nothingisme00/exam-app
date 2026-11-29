@@ -8,7 +8,7 @@ import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import LinkBersama from '../../Komponen/LinkBersama.vue'
 import Utama from '../../Layouts/Utama.vue'
-import { jumlahTanpaPengawas, susunJadwalHari, ujianDiSesi } from '../../jadwal.js'
+import { jumlahTanpaPengawas, lamaWaktu, susunJadwalHari, ujianDiSesi } from '../../jadwal.js'
 import { tanya } from '../../tanya.js'
 
 const props = defineProps({
@@ -51,8 +51,9 @@ const kolomBaris = computed(() => (props.pakaiPengawas
 // ruang yang cocok tidak tersembunyi. Tidak diingat antarhalaman.
 const lipat = ref({})
 
-// Baris mapel di dalam kartu hari, mulai terlipat dengan aturan yang sama,
-// keputusan pemilik produk 29 November 2026. Kuncinya jam mulai dan mapel.
+// Baris mapel di tabel jenjang, mulai terlipat dengan aturan yang sama,
+// keputusan pemilik produk 29 November 2026. Kunci sesinya sudah memuat
+// jenjang dan jam mulai.
 const lipatMapel = ref({})
 
 watch([cari, tanpaPengawas], () => {
@@ -73,6 +74,13 @@ function alihMapel(sesi, ujian) {
     lipatMapel.value[kunciMapel(sesi, ujian)] = ! mapelDibuka(sesi, ujian)
 }
 
+// Sel sesi dan Batalkan merentang semua baris sesinya mulai lebar 768: satu
+// baris per mapel ditambah daftar ruang yang sedang terbuka, jadi daftar ruang
+// duduk tepat di bawah mapelnya.
+const rentangSesi = (sesi) => ({
+    gridRowEnd: 'span ' + (sesi.ujian.length + sesi.ujian.filter((ujian) => mapelDibuka(sesi, ujian)).length),
+})
+
 const lewat = (satu) => satu.tanggal < props.hariIni
 const angka = (nilai) => nilai.toLocaleString('id-ID')
 
@@ -87,16 +95,20 @@ function daftarJam(satu) {
 // Sesi yang semua ruangnya ditutup tidak ditawari Batalkan. Alasan tolak
 // lainnya, misalnya ruang yang sedang berjalan, ditulis server sebagai pesan
 // kuning.
-const bolehBatal = (sesi) => ! sesi.selesai && sesi.ruang.some((jadwal) => jadwal.paket.length)
+const bolehBatal = (sesi) => sesi.ruang.some((jadwal) => jadwal.status !== 'ditutup' && jadwal.paket.length)
 
-// Sesi yang berisi beberapa mapel, misalnya Agama Islam dan Agama Kristen di
-// ruang yang sama, memberi tiap mapel satu warna titik di judul kartu, di
-// baris mapelnya, dan di tulisan Bersama ruang campur. Keputusan pemilik
-// produk 29 November 2026. Warnanya sama dengan warna sesi di Jadwalkan ujian,
-// dan nama mapelnya selalu tertulis.
-const TITIK = ['bg-merek-700', 'bg-orange-500', 'bg-cyan-600', 'bg-slate-500']
+// "2 mapel paralel" di sel sesi, tanpa menghitung ruang yang belum ada siswanya.
+const jumlahMapel = (sesi) => sesi.ujian.filter((ujian) => ujian.mapel).length
 
-const titikMapel = (sesi, mapel) => TITIK[sesi.mapel.indexOf(mapel) % TITIK.length]
+// Mapel yang diujikan bersamaan, misalnya Agama Islam dan Agama Kristen,
+// mendapat satu warna titik per hari dari `warna` di susunJadwalHari, dipakai
+// kepala kartu, keterangan warna tabel, baris mapel, dan tulisan Bersama.
+// Keputusan pemilik produk 29 November 2026. Empat warna pertama sama dengan
+// warna sesi di Jadwalkan ujian, tanpa hijau dan merah, dan nama mapelnya
+// selalu tertulis. Mapel yang tidak paralel tanpa titik.
+const TITIK = ['bg-merek-700', 'bg-orange-500', 'bg-cyan-600', 'bg-slate-500', 'bg-violet-600', 'bg-pink-500']
+
+const titikMapel = (satu, mapel) => (mapel in satu.warna ? TITIK[satu.warna[mapel] % TITIK.length] : null)
 
 // Nama jadwal tidak ditanyakan, server menulisnya dari ruang dan jam.
 // Pengawas juga tidak dipilih di sini. Ia dipasang lewat link pengawas di
@@ -124,11 +136,11 @@ function simpan() {
 // Batalkan ujian yang terlanjur dijadwalkan, di semua ruangnya sekaligus.
 // Keputusan pemilik produk 27 November 2026. Kelompok yang berisi lebih dari
 // satu paket, misalnya Agama Islam dan Agama Kristen di ruang yang sama,
-// menanyakan paket mana dulu.
+// menanyakan paket mana dulu. Dari tabel jenjang hanya paket jenjang itu.
 const pilihBatal = ref(null)
 
-function mulaiBatal(sesi) {
-    const ujian = ujianDiSesi(props.daftar, sesi)
+function mulaiBatal(sesi, tingkat) {
+    const ujian = ujianDiSesi(props.daftar, sesi, tingkat)
 
     if (ujian.length === 1) {
         batalkan(sesi, ujian[0])
@@ -315,7 +327,7 @@ async function batalkan(sesi, ujian) {
                                         <span class="font-semibold whitespace-nowrap">{{ satu.sesi[0].jam }}</span>
                                         <template v-if="satu.sesi[0].mapel.length > 1">
                                             <span v-for="mapel in satu.sesi[0].mapel" :key="mapel" class="inline-flex min-w-0 items-center gap-1.5 wrap-break-word">
-                                                <span class="size-2.5 shrink-0 rounded-full" :class="titikMapel(satu.sesi[0], mapel)" aria-hidden="true" />
+                                                <span v-if="titikMapel(satu, mapel)" class="size-2.5 shrink-0 rounded-full" :class="titikMapel(satu, mapel)" aria-hidden="true" />
                                                 {{ mapel }}
                                             </span>
                                         </template>
@@ -344,8 +356,7 @@ async function batalkan(sesi, ujian) {
                         <div v-if="hariDibuka(satu)" :id="'isi-' + satu.tanggal">
                             <!-- Semua ruang hari itu dicetak sekaligus sebelum
                                  ujian, keputusan pemilik produk 22 November 2026.
-                                 Hari satu jam membawa Batalkan di sini, karena
-                                 kepala Sesi tidak digambar. -->
+                                 Batalkan ada di tiap baris sesi. -->
                             <div class="flex flex-wrap items-center justify-end gap-2 px-4 py-3 @3xl:px-5">
                                 <a
                                     :href="'/pengawas/daftar-hadir/' + satu.tanggal"
@@ -355,166 +366,207 @@ async function batalkan(sesi, ujian) {
                                     <Ikon nama="cetak" kelas="h-5 w-5" />
                                     Cetak daftar hadir
                                 </a>
-                                <button
-                                    v-if="satu.sesi.length === 1 && bolehBatal(satu.sesi[0])"
-                                    type="button"
-                                    class="tombol tombol-bahaya tombol-kecil"
-                                    @click="mulaiBatal(satu.sesi[0])"
-                                >
-                                    Batalkan ujian
-                                </button>
                             </div>
 
-                            <template v-for="(sesi, urutSesi) in satu.sesi" :key="sesi.kunci">
-                                <!-- Kepala Sesi hanya kalau hari itu punya lebih
-                                     dari satu jam, keputusan pemilik produk 29
-                                     November 2026. Nama mapel sudah jadi baris di
-                                     bawahnya, jadi di sini cukup hitungannya. -->
-                                <div v-if="satu.sesi.length > 1" class="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-slate-200 px-4 py-3 @3xl:px-5">
-                                    <span v-if="sesi.nomor_sesi" class="min-w-16 rounded-lg bg-merek-50 px-2.5 py-1 text-center text-sm font-semibold whitespace-nowrap text-merek-700">
-                                        Sesi {{ sesi.nomor_sesi }}
-                                    </span>
-                                    <span class="min-w-0 grow basis-48">
-                                        <span class="block text-base font-semibold whitespace-nowrap">{{ sesi.jam }}</span>
-                                        <span class="block text-sm text-slate-600">
-                                            <template v-if="sesi.mapel.length">
-                                                <span class="whitespace-nowrap">{{ angka(sesi.mapel.length) }} mapel</span> ·
+                            <!-- Satu tabel per jenjang mengikuti contoh desain
+                                 pemilik produk 29 November 2026, seperti jadwal
+                                 UAS yang diumumkan sekolah per jenjang. -->
+                            <section
+                                v-for="tabel in satu.jenjang"
+                                :key="tabel.nama"
+                                class="border-t border-slate-200"
+                                :aria-label="'Jadwal ' + tabel.nama"
+                            >
+                                <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 px-4 py-3 @3xl:px-5">
+                                    <div class="min-w-0">
+                                        <h3 class="text-base font-semibold">{{ tabel.nama }}</h3>
+                                        <p class="text-sm text-slate-600">
+                                            <span class="whitespace-nowrap">{{ angka(tabel.sesi.length) }} sesi</span> ·
+                                            <span class="whitespace-nowrap">{{ tabel.jam }}</span> ·
+                                            <span class="whitespace-nowrap">{{ angka(tabel.ruang) }} ruang</span> ·
+                                            <span class="whitespace-nowrap">{{ angka(tabel.siswa) }} siswa</span>
+                                            <template v-if="pakaiPengawas && tabel.tanpaPengawas">
+                                                · <span class="font-medium whitespace-nowrap text-amber-700">{{ angka(tabel.tanpaPengawas) }} belum ada pengawas</span>
                                             </template>
-                                            <span class="whitespace-nowrap">{{ angka(sesi.ruang.length) }} ruang</span> ·
-                                            <span class="whitespace-nowrap">{{ angka(sesi.siswa) }} siswa</span>
-                                            <template v-if="pakaiPengawas && sesi.tanpaPengawas">
-                                                · <span class="font-medium whitespace-nowrap text-amber-700">{{ angka(sesi.tanpaPengawas) }} belum ada pengawas</span>
-                                            </template>
-                                        </span>
-                                    </span>
-                                    <button
-                                        v-if="bolehBatal(sesi)"
-                                        type="button"
-                                        class="tombol tombol-bahaya tombol-kecil ml-auto shrink-0"
-                                        @click="mulaiBatal(sesi)"
-                                    >
-                                        Batalkan
-                                    </button>
+                                        </p>
+                                    </div>
+                                    <!-- Keterangan warna mapel yang diujikan bersamaan. -->
+                                    <ul v-if="tabel.paralel.length" class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-700">
+                                        <li v-for="mapel in tabel.paralel" :key="mapel" class="inline-flex items-center gap-1.5">
+                                            <span class="size-2.5 shrink-0 rounded-full" :class="titikMapel(satu, mapel)" aria-hidden="true" />
+                                            {{ mapel }}
+                                        </li>
+                                    </ul>
                                 </div>
 
-                                <!-- Satu baris per mapel yang dibuka untuk melihat
-                                     ruangnya, keputusan pemilik produk 29 November
-                                     2026. Semuanya mulai terlipat. -->
-                                <ul class="divide-y divide-slate-100 border-t border-slate-100">
-                                    <li v-for="(ujian, urutUjian) in sesi.ujian" :key="ujian.mapel ?? ''">
-                                        <button
-                                            type="button"
-                                            class="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50 @3xl:px-5"
-                                            :aria-expanded="mapelDibuka(sesi, ujian)"
-                                            :aria-controls="'ruang-' + satu.tanggal + '-' + urutSesi + '-' + urutUjian"
-                                            @click="alihMapel(sesi, ujian)"
-                                        >
-                                            <span
-                                                v-if="sesi.mapel.length > 1 && ujian.mapel"
-                                                class="size-2.5 shrink-0 rounded-full"
-                                                :class="titikMapel(sesi, ujian.mapel)"
-                                                aria-hidden="true"
-                                            />
-                                            <span class="min-w-0 grow">
-                                                <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                                    <span class="text-base font-semibold wrap-break-word" :class="ujian.mapel ? '' : 'text-slate-600'">{{ ujian.mapel ?? 'Belum ada siswa' }}</span>
-                                                    <Lencana v-if="ujian.berjalan" warna="hijau">Sedang berjalan</Lencana>
-                                                    <Lencana v-else-if="ujian.selesai">Selesai</Lencana>
-                                                </span>
-                                                <span class="block text-sm text-slate-600">
-                                                    <template v-if="ujian.jenjang">
-                                                        <span class="whitespace-nowrap">{{ ujian.jenjang }}</span> ·
-                                                    </template>
-                                                    <span class="whitespace-nowrap">{{ angka(ujian.ruang.length) }} ruang</span>
-                                                    <template v-if="ujian.mapel">
-                                                        · <span class="whitespace-nowrap">{{ angka(ujian.siswa) }} siswa</span>
-                                                    </template>
-                                                    <template v-if="pakaiPengawas && ujian.tanpaPengawas">
-                                                        · <span class="font-medium whitespace-nowrap text-amber-700">{{ angka(ujian.tanpaPengawas) }} belum ada pengawas</span>
-                                                    </template>
-                                                </span>
-                                            </span>
-                                            <Ikon
-                                                nama="panah"
-                                                :kelas="'h-5 w-5 shrink-0 text-slate-500 transition-transform motion-reduce:transition-none' + (mapelDibuka(sesi, ujian) ? ' rotate-90' : '')"
-                                            />
-                                        </button>
+                                <!-- Judul kolom huruf biasa, bukan kapital seperti
+                                     di contoh, sesuai Gaya Berwarna. Templat
+                                     kolomnya kembar dengan baris sesi. -->
+                                <div
+                                    aria-hidden="true"
+                                    class="hidden border-t border-slate-200 bg-slate-50 px-5 py-2.5 text-sm font-semibold text-slate-600 @3xl:grid @3xl:grid-cols-[12rem_minmax(0,1fr)_4.5rem_4.5rem_1.25rem_7rem] @3xl:gap-x-4"
+                                >
+                                    <span>Sesi dan waktu</span>
+                                    <span>Mata pelajaran</span>
+                                    <span class="text-right">Ruang</span>
+                                    <span class="text-right">Siswa</span>
+                                </div>
 
-                                        <!-- Seluruh baris ruang satu tautan ke
-                                             rinciannya, menjorok di bawah mapelnya.
-                                             Kelas dan siswanya hanya milik mapel
-                                             itu. Mulai kartu 768 piksel berkolom
-                                             seperti tabel. -->
-                                        <ul
-                                            v-if="mapelDibuka(sesi, ujian)"
-                                            :id="'ruang-' + satu.tanggal + '-' + urutSesi + '-' + urutUjian"
-                                            class="divide-y divide-slate-100 border-t border-slate-100 pl-4 @3xl:pl-9"
-                                        >
-                                            <!-- Kepala kolom Kelas, Ruang, Siswa, keputusan
-                                                 pemilik produk 28 November 2026. Templat
-                                                 kolomnya kembar dengan kolomBaris. -->
-                                            <li aria-hidden="true" class="hidden bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-600 @3xl:flex @3xl:gap-3">
-                                                <span class="grid min-w-0 grow gap-x-4" :class="kolomBaris">
-                                                    <span>Kelas</span>
-                                                    <span>Ruang</span>
-                                                    <span class="text-right">Siswa</span>
-                                                    <span v-if="pakaiPengawas">Pengawas</span>
-                                                    <span>Keadaan</span>
-                                                </span>
-                                                <span class="w-5 shrink-0" />
-                                            </li>
-                                            <li v-for="jadwal in ujian.ruang" :key="jadwal.id">
-                                                <Link
-                                                    :href="'/operator/sesi/' + jadwal.id"
-                                                    class="flex min-h-14 items-center gap-3 px-4 py-3 transition-colors hover:bg-slate-50"
-                                                >
-                                                    <!-- Di kartu sempit dua baris: kelas dan
-                                                         keadaan, lalu ruang, siswa, dan
-                                                         pengawas. Mulai 768 piksel kedua
-                                                         pembungkusnya contents dan tiap
-                                                         isinya ditaruh di kolomnya. -->
-                                                    <span class="grid min-w-0 grow gap-y-1 @3xl:items-center @3xl:gap-x-4" :class="kolomBaris">
-                                                        <span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 @3xl:contents">
-                                                            <span class="min-w-0 @3xl:col-start-1 @3xl:row-start-1">
-                                                                <template v-if="jadwal.kelas.length">
-                                                                    <span v-for="kelas in jadwal.kelas" :key="kelas.nama" class="block text-base font-semibold wrap-break-word">
-                                                                        {{ kelas.nama }}<span v-if="jadwal.kelas.length > 1" class="font-normal text-slate-600"> · {{ kelas.siswa }}</span>
-                                                                    </span>
-                                                                </template>
-                                                                <span v-else class="block text-base text-slate-600">Belum ada siswa</span>
-                                                                <!-- Ruang campur menyebut mapel lain di
-                                                                     ruang yang sama, misalnya Bersama Islam
-                                                                     17, karena token dan pengawasnya satu. -->
-                                                                <span v-if="jadwal.bersama.length" class="mt-1 flex flex-wrap gap-x-3 text-sm text-slate-700">
-                                                                    <span>Bersama</span>
-                                                                    <span v-for="lain in jadwal.bersama" :key="lain.mapel" class="inline-flex items-center gap-1.5 whitespace-nowrap">
-                                                                        <span class="size-2 shrink-0 rounded-full" :class="titikMapel(sesi, lain.mapel)" aria-hidden="true" />
-                                                                        {{ lain.label }} <span class="font-semibold tabular-nums">{{ lain.siswa }}</span>
-                                                                    </span>
-                                                                </span>
-                                                            </span>
-                                                            <Lencana class="@3xl:row-start-1 @3xl:justify-self-start" :class="pakaiPengawas ? '@3xl:col-start-5' : '@3xl:col-start-4'" :warna="lencana(jadwal).warna">{{ lencana(jadwal).kata }}</Lencana>
+                                <ul class="divide-y divide-slate-100 border-t border-slate-100">
+                                    <template v-for="sesi in tabel.sesi" :key="sesi.kunci">
+                                        <!-- Jeda di antara dua sesi yang berjarak. -->
+                                        <li v-if="sesi.jeda" class="flex items-center gap-2 bg-slate-50 px-4 py-2 text-sm text-slate-600 @3xl:px-5">
+                                            <Ikon nama="sesi" kelas="h-4 w-4 shrink-0" />
+                                            Jeda {{ lamaWaktu(sesi.jeda.menit) }} · {{ sesi.jeda.jam }}
+                                        </li>
+
+                                        <!-- Mulai lebar 768 satu baris grid: sel sesi
+                                             dan Batalkan merentang semua baris mapel
+                                             dan daftar ruangnya. Di HP pembungkusnya
+                                             sebaris, lalu mapel bertumpuk. -->
+                                        <li class="px-4 py-3 @3xl:grid @3xl:grid-cols-[12rem_minmax(0,1fr)_4.5rem_4.5rem_1.25rem_7rem] @3xl:gap-x-4 @3xl:px-5">
+                                            <div class="flex items-start justify-between gap-3 @3xl:contents">
+                                                <div class="min-w-0 @3xl:col-start-1 @3xl:row-start-1" :style="rentangSesi(sesi)">
+                                                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                                        <span v-if="sesi.nomor_sesi" class="rounded-lg bg-merek-50 px-2 py-0.5 text-sm font-semibold whitespace-nowrap text-merek-700">
+                                                            Sesi {{ sesi.nomor_sesi }}
                                                         </span>
-                                                        <span class="flex min-w-0 flex-wrap gap-x-1 text-base text-slate-600 @3xl:contents">
-                                                            <span class="min-w-0 wrap-break-word @3xl:col-start-2 @3xl:row-start-1 @3xl:text-slate-900"><span v-if="! jadwal.ruangan.toLowerCase().startsWith('ruang')" class="@3xl:hidden">Ruang </span>{{ jadwal.ruangan }}<span class="@3xl:hidden"> ·</span></span>
-                                                            <span class="whitespace-nowrap @3xl:col-start-3 @3xl:row-start-1 @3xl:text-right @3xl:tabular-nums">{{ jadwal.siswa }}<span class="@3xl:hidden"> siswa</span><span v-if="pakaiPengawas" class="@3xl:hidden"> ·</span></span>
-                                                            <!-- Ruang yang belum dijaga kuning, supaya
-                                                                 terlihat sekilas. Ruang yang ditutup
-                                                                 tidak butuh pengawas lagi. -->
-                                                            <span
-                                                                v-if="pakaiPengawas"
-                                                                class="min-w-0 @3xl:col-start-4 @3xl:row-start-1 @3xl:truncate"
-                                                                :class="! jadwal.pengawas && jadwal.status !== 'ditutup' ? 'font-medium text-amber-700' : ''"
-                                                            >{{ jadwal.pengawas ?? 'Belum ada pengawas' }}</span>
+                                                        <span class="text-base font-semibold whitespace-nowrap tabular-nums">{{ sesi.jam }}</span>
+                                                    </div>
+                                                    <p class="mt-1 text-sm text-slate-600">
+                                                        {{ lamaWaktu(sesi.menit) }}<template v-if="jumlahMapel(sesi) > 1"> · {{ jumlahMapel(sesi) }} mapel paralel</template>
+                                                    </p>
+                                                </div>
+                                                <!-- Sekunder seperti contoh desain, karena
+                                                     kartu tanyanya sudah merah. -->
+                                                <div class="shrink-0 @3xl:col-start-6 @3xl:row-start-1 @3xl:justify-self-end" :style="rentangSesi(sesi)">
+                                                    <button
+                                                        v-if="bolehBatal(sesi)"
+                                                        type="button"
+                                                        class="tombol tombol-sekunder tombol-kecil"
+                                                        @click="mulaiBatal(sesi, tabel.tingkat)"
+                                                    >
+                                                        Batalkan
+                                                    </button>
+                                                </div>
+                                            </div>
+
+                                            <template v-for="(ujian, urutUjian) in sesi.ujian" :key="ujian.mapel ?? ''">
+                                                <button
+                                                    type="button"
+                                                    class="mt-2 flex min-h-11 w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-slate-50 @3xl:col-span-4 @3xl:col-start-2 @3xl:-mx-2 @3xl:mt-0 @3xl:grid @3xl:w-auto @3xl:grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_1.25rem] @3xl:gap-x-4"
+                                                    :aria-expanded="mapelDibuka(sesi, ujian)"
+                                                    :aria-controls="'ruang-' + sesi.kunci + '-' + urutUjian"
+                                                    @click="alihMapel(sesi, ujian)"
+                                                >
+                                                    <span class="flex min-w-0 grow items-start gap-2">
+                                                        <span
+                                                            class="mt-2 size-2.5 shrink-0 rounded-full"
+                                                            :class="titikMapel(satu, ujian.mapel) ?? 'invisible'"
+                                                            aria-hidden="true"
+                                                        />
+                                                        <span class="min-w-0">
+                                                            <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                                                <span class="text-base wrap-break-word" :class="ujian.mapel ? 'text-slate-900' : 'text-slate-600'">{{ ujian.mapel ?? 'Belum ada siswa' }}</span>
+                                                                <Lencana v-if="ujian.berjalan" warna="hijau">Sedang berjalan</Lencana>
+                                                                <Lencana v-else-if="ujian.selesai">Selesai</Lencana>
+                                                            </span>
+                                                            <span class="block text-sm text-slate-600 @3xl:hidden">
+                                                                <span class="whitespace-nowrap">{{ angka(ujian.ruang.length) }} ruang</span>
+                                                                <template v-if="ujian.mapel"> · <span class="whitespace-nowrap">{{ angka(ujian.siswa) }} siswa</span></template>
+                                                            </span>
+                                                            <span v-if="pakaiPengawas && ujian.tanpaPengawas" class="block text-sm font-medium text-amber-700">
+                                                                {{ angka(ujian.tanpaPengawas) }} belum ada pengawas
+                                                            </span>
                                                         </span>
                                                     </span>
-                                                    <Ikon nama="panah" kelas="h-5 w-5 shrink-0 text-slate-400" />
-                                                </Link>
-                                            </li>
-                                        </ul>
-                                    </li>
+                                                    <span class="hidden text-right text-base tabular-nums @3xl:block">{{ angka(ujian.ruang.length) }}</span>
+                                                    <span class="hidden text-right text-base tabular-nums @3xl:block">{{ ujian.mapel ? angka(ujian.siswa) : '' }}</span>
+                                                    <Ikon
+                                                        nama="panah"
+                                                        :kelas="'h-5 w-5 shrink-0 text-slate-500 transition-transform motion-reduce:transition-none' + (mapelDibuka(sesi, ujian) ? ' rotate-90' : '')"
+                                                    />
+                                                </button>
+
+                                                <!-- Ruangnya tepat di bawah baris mapel,
+                                                     dengan kelas dan siswa isi itu saja.
+                                                     Kotaknya @container sendiri, jadi
+                                                     kolomnya mengikuti lebar kotak. -->
+                                                <div
+                                                    v-if="mapelDibuka(sesi, ujian)"
+                                                    :id="'ruang-' + sesi.kunci + '-' + urutUjian"
+                                                    class="@container mt-2 mb-2 overflow-hidden rounded-xl border border-slate-200 @3xl:col-span-4 @3xl:col-start-2"
+                                                >
+                                                    <ul class="divide-y divide-slate-100">
+                                                        <!-- Kepala kolom Kelas, Ruang, Siswa, keputusan
+                                                             pemilik produk 28 November 2026. Templat
+                                                             kolomnya kembar dengan kolomBaris. -->
+                                                        <li aria-hidden="true" class="hidden bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-600 @3xl:flex @3xl:gap-3">
+                                                            <span class="grid min-w-0 grow gap-x-4" :class="kolomBaris">
+                                                                <span>Kelas</span>
+                                                                <span>Ruang</span>
+                                                                <span class="text-right">Siswa</span>
+                                                                <span v-if="pakaiPengawas">Pengawas</span>
+                                                                <span>Keadaan</span>
+                                                            </span>
+                                                            <span class="w-5 shrink-0" />
+                                                        </li>
+                                                        <li v-for="jadwal in ujian.ruang" :key="jadwal.id">
+                                                            <Link
+                                                                :href="'/operator/sesi/' + jadwal.id"
+                                                                class="flex min-h-14 items-center gap-3 px-4 py-3 transition-colors hover:bg-slate-50"
+                                                            >
+                                                                <!-- Di kotak sempit dua baris: kelas dan
+                                                                     keadaan, lalu ruang, siswa, dan
+                                                                     pengawas. Mulai 768 piksel kedua
+                                                                     pembungkusnya contents dan tiap
+                                                                     isinya ditaruh di kolomnya. -->
+                                                                <span class="grid min-w-0 grow gap-y-1 @3xl:items-center @3xl:gap-x-4" :class="kolomBaris">
+                                                                    <span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 @3xl:contents">
+                                                                        <span class="min-w-0 @3xl:col-start-1 @3xl:row-start-1">
+                                                                            <template v-if="jadwal.kelas.length">
+                                                                                <span v-for="kelas in jadwal.kelas" :key="kelas.nama" class="block text-base font-semibold wrap-break-word">
+                                                                                    {{ kelas.nama }}<span v-if="jadwal.kelas.length > 1" class="font-normal text-slate-600"> · {{ kelas.siswa }}</span>
+                                                                                </span>
+                                                                            </template>
+                                                                            <span v-else class="block text-base text-slate-600">{{ ujian.mapel ? 'Belum ada kelas' : 'Belum ada siswa' }}</span>
+                                                                            <!-- Ruang campur menyebut isi lain di
+                                                                                 ruang yang sama, misalnya Bersama Islam
+                                                                                 XII 30, karena token dan pengawasnya
+                                                                                 satu. -->
+                                                                            <span v-if="jadwal.bersama.length" class="mt-1 flex flex-wrap gap-x-3 text-sm text-slate-700">
+                                                                                <span>Bersama</span>
+                                                                                <span v-for="lain in jadwal.bersama" :key="lain.label" class="inline-flex items-center gap-1.5 whitespace-nowrap">
+                                                                                    <span v-if="titikMapel(satu, lain.mapel)" class="size-2 shrink-0 rounded-full" :class="titikMapel(satu, lain.mapel)" aria-hidden="true" />
+                                                                                    {{ lain.label }} <span class="font-semibold tabular-nums">{{ lain.siswa }}</span>
+                                                                                </span>
+                                                                            </span>
+                                                                        </span>
+                                                                        <Lencana class="@3xl:row-start-1 @3xl:justify-self-start" :class="pakaiPengawas ? '@3xl:col-start-5' : '@3xl:col-start-4'" :warna="lencana(jadwal).warna">{{ lencana(jadwal).kata }}</Lencana>
+                                                                    </span>
+                                                                    <span class="flex min-w-0 flex-wrap gap-x-1 text-base text-slate-600 @3xl:contents">
+                                                                        <span class="min-w-0 wrap-break-word @3xl:col-start-2 @3xl:row-start-1 @3xl:text-slate-900"><span v-if="! jadwal.ruangan.toLowerCase().startsWith('ruang')" class="@3xl:hidden">Ruang </span>{{ jadwal.ruangan }}<span class="@3xl:hidden"> ·</span></span>
+                                                                        <span class="whitespace-nowrap @3xl:col-start-3 @3xl:row-start-1 @3xl:text-right @3xl:tabular-nums">{{ jadwal.siswa }}<span class="@3xl:hidden"> siswa</span><span v-if="pakaiPengawas" class="@3xl:hidden"> ·</span></span>
+                                                                        <!-- Ruang yang belum dijaga kuning, supaya
+                                                                             terlihat sekilas. Ruang yang ditutup
+                                                                             tidak butuh pengawas lagi. -->
+                                                                        <span
+                                                                            v-if="pakaiPengawas"
+                                                                            class="min-w-0 @3xl:col-start-4 @3xl:row-start-1 @3xl:truncate"
+                                                                            :class="! jadwal.pengawas && jadwal.status !== 'ditutup' ? 'font-medium text-amber-700' : ''"
+                                                                        >{{ jadwal.pengawas ?? 'Belum ada pengawas' }}</span>
+                                                                    </span>
+                                                                </span>
+                                                                <Ikon nama="panah" kelas="h-5 w-5 shrink-0 text-slate-400" />
+                                                            </Link>
+                                                        </li>
+                                                    </ul>
+                                                </div>
+                                            </template>
+                                        </li>
+                                    </template>
                                 </ul>
-                            </template>
+                            </section>
                         </div>
                     </section>
                 </div>
