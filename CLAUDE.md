@@ -10483,7 +10483,10 @@ di bawah kartu. Baris mapel yang dibuka, `lipatMapel`, `rentangSesi`, dan
    menit saja (`text-sm`) di bawahnya, tanpa jeda. Sempat satu baris
    "07:30 - 09:00 · 90 menit", lalu di hari yang sama pemilik produk minta
    lama ujiannya turun karena di kolom sempit terpotong jadi "45 m...".
-   Kepala kolom tanpa latar abu, hanya garis bawah.
+   Kepala tabel berlatar `merek-50` bertulisan `merek-700` dan `merek-800`,
+   Kelas semibold di tengah tegak, permintaan pemilik produk 29 November 2026.
+   Jangan memakai `text-slate-600` di kepala, kontrasnya turun di atas latar
+   berwarna.
 10. **Jumlah siswa kelas kecil di bawah nama kelas,** "2 siswa", di tabel dan
     kartu HP, permintaan yang sama. Menggantikan "XII DKV 1 · 5" di butir 4.
     Kepala baris tetap `min-h-11`.

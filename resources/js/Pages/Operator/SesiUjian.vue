@@ -414,15 +414,17 @@ async function batalkan(sesi, ujian) {
                                          November 2026. -->
                                     <div role="table" :aria-label="'Jadwal ' + tabel.nama" class="hidden @3xl:grid" :style="kolomTabel(tabel)">
                                         <div role="row" class="contents">
-                                            <span role="columnheader" class="border-b border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-600">Kelas</span>
+                                            <!-- Kepala beraksen warna sekolah, permintaan
+                                                 pemilik produk 29 November 2026. -->
+                                            <span role="columnheader" class="flex items-center border-b border-merek-100 bg-merek-50 px-3 py-2 text-base font-semibold text-merek-700">Kelas</span>
                                             <span
                                                 v-for="sesi in tabel.sesi"
                                                 :key="sesi.kunci"
                                                 role="columnheader"
-                                                class="border-b border-l border-slate-200 px-3 py-2"
+                                                class="border-b border-l border-merek-100 bg-merek-50 px-3 py-2"
                                             >
-                                                <span class="block text-base font-semibold whitespace-nowrap tabular-nums">{{ sesi.jam }}</span>
-                                                <span class="block text-sm text-slate-600">{{ sesi.menit }} menit</span>
+                                                <span class="block text-base font-semibold whitespace-nowrap text-merek-800 tabular-nums">{{ sesi.jam }}</span>
+                                                <span class="block text-sm text-merek-700">{{ sesi.menit }} menit</span>
                                             </span>
                                         </div>
                                         <div v-for="(baris, urut) in tabel.kelas" :key="baris.nama ?? ''" role="row" class="contents">
