@@ -10479,10 +10479,14 @@ di bawah kartu. Baris mapel yang dibuka, `lipatMapel`, `rentangSesi`, dan
 8. **Sel tidak menulis nama ruang sama sekali,** permintaan pemilik produk
    yang sama. Prop `kelas` di `SelJadwal` sudah dibuang. Ruangnya terbaca di
    rincian jadwal lewat tautan sel.
-9. **Kepala kolom jam satu baris,** "07:30 - 09:00 · 90 menit", lama dalam
-   menit saja dan tanpa jeda, `truncate` dengan `title` kalau kolomnya sempit.
-   Kepala kolom tanpa latar abu, hanya garis bawah. Diukur di 1366 dengan
-   bilah terbuka: tabel dua kolom jam tidak meluap.
+9. **Kepala kolom jam dua baris:** rentang jam di atas, lalu lama ujian dalam
+   menit saja (`text-sm`) di bawahnya, tanpa jeda. Sempat satu baris
+   "07:30 - 09:00 · 90 menit", lalu di hari yang sama pemilik produk minta
+   lama ujiannya turun karena di kolom sempit terpotong jadi "45 m...".
+   Kepala kolom tanpa latar abu, hanya garis bawah.
+10. **Jumlah siswa kelas kecil di bawah nama kelas,** "2 siswa", di tabel dan
+    kartu HP, permintaan yang sama. Menggantikan "XII DKV 1 · 5" di butir 4.
+    Kepala baris tetap `min-h-11`.
 
 **Kata Sesi diganti jam** di Jadwalkan ujian (`labelJam`: Pukul 07:30, Tambah
 jam, hitungan jam mulai), tombol jam di `DaftarRuang.vue`, beranda Pengawasan,

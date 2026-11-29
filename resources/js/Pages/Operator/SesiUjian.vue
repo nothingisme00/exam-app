@@ -419,19 +419,19 @@ async function batalkan(sesi, ujian) {
                                                 v-for="sesi in tabel.sesi"
                                                 :key="sesi.kunci"
                                                 role="columnheader"
-                                                class="truncate border-b border-l border-slate-200 px-3 py-2.5 whitespace-nowrap"
-                                                :title="sesi.jam + ' · ' + sesi.menit + ' menit'"
+                                                class="border-b border-l border-slate-200 px-3 py-2"
                                             >
-                                                <span class="text-base font-semibold tabular-nums">{{ sesi.jam }}</span>
-                                                <span class="text-sm text-slate-600"> · {{ sesi.menit }} menit</span>
+                                                <span class="block text-base font-semibold whitespace-nowrap tabular-nums">{{ sesi.jam }}</span>
+                                                <span class="block text-sm text-slate-600">{{ sesi.menit }} menit</span>
                                             </span>
                                         </div>
                                         <div v-for="(baris, urut) in tabel.kelas" :key="baris.nama ?? ''" role="row" class="contents">
                                             <!-- Rata atas, supaya tetap sejajar dengan baris
                                                  pertama sel yang dibuka. -->
                                             <span role="rowheader" class="px-3 pt-0.5" :class="urut ? 'border-t border-slate-200' : ''">
-                                                <span class="flex min-h-11 items-center text-base font-semibold wrap-break-word" :class="baris.nama ? '' : 'text-slate-600'">
-                                                    <span>{{ baris.nama ?? 'Tanpa kelas' }}<span class="font-normal text-slate-600"> · {{ angka(baris.siswa) }}</span></span>
+                                                <span class="flex min-h-11 flex-col justify-center py-1 leading-tight wrap-break-word">
+                                                    <span class="text-base font-semibold" :class="baris.nama ? '' : 'text-slate-600'">{{ baris.nama ?? 'Tanpa kelas' }}</span>
+                                                    <span class="text-sm text-slate-600">{{ angka(baris.siswa) }} siswa</span>
                                                 </span>
                                             </span>
                                             <span
@@ -456,8 +456,9 @@ async function batalkan(sesi, ujian) {
                                          berisi jam yang ada ujiannya saja. -->
                                     <ul class="divide-y divide-slate-200 @3xl:hidden">
                                         <li v-for="baris in tabel.kelas" :key="baris.nama ?? ''" class="px-2 py-2">
-                                            <p class="px-1 text-base font-semibold wrap-break-word" :class="baris.nama ? '' : 'text-slate-600'">
-                                                {{ baris.nama ?? 'Tanpa kelas' }}<span class="font-normal text-slate-600"> · {{ angka(baris.siswa) }}</span>
+                                            <p class="px-1 leading-tight wrap-break-word">
+                                                <span class="block text-base font-semibold" :class="baris.nama ? '' : 'text-slate-600'">{{ baris.nama ?? 'Tanpa kelas' }}</span>
+                                                <span class="block text-sm text-slate-600">{{ angka(baris.siswa) }} siswa</span>
                                             </p>
                                             <ul>
                                                 <template v-for="sesi in tabel.sesi" :key="sesi.kunci">

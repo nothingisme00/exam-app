@@ -30,7 +30,7 @@ return [
                 'judul' => 'Jadwal ujian lebih ringkas',
                 'isi' => [
                     'Pilih jenjang lewat tombol X, XI, XII',
-                    'Jam dan lama ujian dalam satu baris',
+                    'Lama ujian di bawah jam mulai dan selesai',
                     'Nama ruang cukup di rincian jadwal',
                 ],
             ],
