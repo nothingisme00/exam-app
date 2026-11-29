@@ -18,11 +18,11 @@ describe('teks salin semua token', () => {
         expect(teks).toBe([
             'Token ujian Jumat, 27 November 2026',
             '',
-            'Sesi 1 · 07:30',
+            'Pukul 07:30',
             'X TKJ 2: 482913',
             'X TKJ 10: 109283',
             '',
-            'Sesi 2 · 10:00',
+            'Pukul 10:00',
             'XI DKV: 774102',
         ].join('\n'))
     })

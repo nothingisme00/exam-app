@@ -689,6 +689,24 @@ describe('tabel sesi per jenjang', () => {
         expect(tabel('Kelas XII').sesi.map((satu) => [satu.nomor_sesi, satu.jam])).toEqual([[4, '10:30 - 12:00']])
     })
 
+    // Tabel kelas kali jam, keputusan pemilik produk 29 November 2026, supaya
+    // jadwal tiap kelas terbaca tanpa membuka mapel satu per satu.
+    it('satu baris per kelas, sel berkunci jam mulai berisi mapel dan ruangnya', () => {
+        const baris = tabel('Kelas X').kelas
+        const sel = (nama, mulai) => baris.find((satu) => satu.nama === nama).sel[mulai]?.map((isi) => [isi.mapel, isi.ruangan, isi.siswa])
+
+        expect(baris.map((satu) => [satu.nama, satu.siswa])).toEqual([['X FARMASI A', 20], ['X FARMASI B', 25], ['X TLM', 2]])
+        expect(sel('X FARMASI A', '2026-12-04 07:45')).toEqual([['Agama Islam', 'X FARMASI A', 17], ['Agama Kristen', 'X FARMASI A', 3]])
+        // Kelas yang agamanya duduk di dua ruang.
+        expect(sel('X FARMASI B', '2026-12-04 07:45')).toEqual([['Agama Islam', 'X FARMASI B', 20], ['Agama Kristen', 'Lab Agama', 5]])
+        expect(sel('X FARMASI A', '2026-12-04 09:30')).toEqual([['Matematika', 'X FARMASI A', 20]])
+        expect(sel('X FARMASI B', '2026-12-04 08:30')).toBeUndefined()
+        expect(sel('X TLM', '2026-12-04 10:30')).toEqual([['Agama Islam', 'XII DKV', 2]])
+        expect(baris[1].sel['2026-12-04 07:45'][0]).toMatchObject({ id: 2, tanpaPengawas: true, status: 'terjadwal' })
+        // Ruang tanpa siswa satu baris tanpa nama di tabel Lainnya.
+        expect(tabel('Lainnya').kelas.map((satu) => [satu.nama, Object.keys(satu.sel)])).toEqual([[null, ['2026-12-04 07:45']]])
+    })
+
     it('mapel paralel dan peta warna satu untuk sehari', () => {
         const sesi = tabel('Kelas X').sesi[0]
 

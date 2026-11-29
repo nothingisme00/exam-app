@@ -462,6 +462,7 @@ class SimulasiSekolah
                     'nama' => $satu->siswa->nama,
                     'kelas' => $satu->siswa->kelas->firstWhere('tahun_ajaran_id', $satu->sesi->tahun_ajaran_id)?->nama ?? '',
                     'sesi' => $nomor[$satu->sesi_id],
+                    'pukul' => $satu->sesi->jadwal_mulai->format('H.i'),
                     'ruang' => $satu->sesi->ruangan,
                     'catatan' => $catatan($satu),
                 ])

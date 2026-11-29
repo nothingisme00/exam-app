@@ -118,7 +118,7 @@
         </table>
 
         @forelse ($laporan['sesi'] as $sesi)
-            <h2>Sesi {{ $sesi['nomor'] }} · {{ $sesi['jam'] }}</h2>
+            <h2>Pukul {{ $sesi['jam'] }}</h2>
             <table class="daftar">
                 <thead>
                     <tr>
@@ -154,7 +154,7 @@
                     <tr>
                         <th class="no">Nomor</th>
                         <th class="nama">Nama</th>
-                        <th class="sesi">Sesi</th>
+                        <th class="sesi">Pukul</th>
                         <th class="ruang">Ruang</th>
                         <th>Catatan</th>
                     </tr>
@@ -164,7 +164,7 @@
                         <tr>
                             <td class="no">{{ $loop->iteration }}</td>
                             <td class="nama">{{ $baris['nama'] }}@if ($baris['kelas'])<br>{{ $baris['kelas'] }}@endif</td>
-                            <td class="sesi">{{ $baris['sesi'] }}</td>
+                            <td class="sesi">{{ $baris['pukul'] }}</td>
                             <td class="ruang">{{ $baris['ruang'] }}</td>
                             <td>{{ implode(', ', $baris['catatan']) }}</td>
                         </tr>

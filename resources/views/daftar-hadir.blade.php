@@ -179,15 +179,16 @@
             <tr>
                 <td class="label">Mata pelajaran</td>
                 <td>: {{ $satuLembar['mapel'] }}</td>
-                {{-- Ruang ulangan harian tidak bernomor sesi. --}}
-                <td class="label-kanan">{{ $nomorSesi ? 'Sesi' : '' }}</td>
-                <td class="isi-kanan">{{ $nomorSesi ? ': '.$nomorSesi : '' }}</td>
+                {{-- Nomor sesi tidak dicetak sejak 29 November 2026, jamnya
+                     saja, keputusan pemilik produk. --}}
+                <td class="label-kanan">Pukul</td>
+                <td class="isi-kanan">: {{ $sesi->jadwal_mulai->format('H:i') }} - {{ $sesi->jadwal_selesai->format('H:i') }}</td>
             </tr>
             <tr>
                 <td class="label">Hari, tanggal</td>
                 <td>: {{ $sesi->jadwal_mulai->translatedFormat('l, j F Y') }}</td>
-                <td class="label-kanan">Pukul</td>
-                <td class="isi-kanan">: {{ $sesi->jadwal_mulai->format('H:i') }} - {{ $sesi->jadwal_selesai->format('H:i') }}</td>
+                <td class="label-kanan"></td>
+                <td class="isi-kanan"></td>
             </tr>
             <tr>
                 <td class="label">Ruang</td>

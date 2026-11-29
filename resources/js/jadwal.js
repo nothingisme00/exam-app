@@ -514,7 +514,7 @@ export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {
             const mapel = isi?.mapel ?? null
 
             if (! satuHari.jenjang.has(tingkat)) {
-                satuHari.jenjang.set(tingkat, { tingkat, sesi: new Map(), namaRuang: new Set(), idSiswa: new Set(), kosong: new Set() })
+                satuHari.jenjang.set(tingkat, { tingkat, sesi: new Map(), kelas: new Map(), namaRuang: new Set(), idSiswa: new Set(), kosong: new Set() })
             }
 
             const tabel = satuHari.jenjang.get(tingkat)
@@ -560,6 +560,29 @@ export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {
             if (tanpaPengawasBelumDitutup(jadwal)) {
                 tabel.kosong.add(jadwal.id)
             }
+
+            // Tabel kelas kali jam: tiap kelas satu baris, tiap jam mulai satu
+            // kolom. Kelas yang dibagi dua ruang mendapat dua isi di satu sel.
+            // Ruang tanpa kelas masuk baris tanpa nama.
+            const kelasIsi = isi?.kelas?.length ? isi.kelas : [{ nama: null, siswa }]
+
+            for (const kelas of kelasIsi) {
+                if (! tabel.kelas.has(kelas.nama)) {
+                    tabel.kelas.set(kelas.nama, { nama: kelas.nama, sel: new Map() })
+                }
+
+                const sel = tabel.kelas.get(kelas.nama).sel
+
+                sel.set(jadwal.mulai, [...(sel.get(jadwal.mulai) ?? []), {
+                    id: jadwal.id,
+                    mapel,
+                    ruangan: jadwal.ruangan,
+                    siswa: kelas.siswa,
+                    status: jadwal.status,
+                    waktu_habis: jadwal.waktu_habis,
+                    tanpaPengawas: tanpaPengawasBelumDitutup(jadwal),
+                }])
+            }
         }
     }
 
@@ -585,7 +608,7 @@ export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {
     return [...hari.values()].map((satu) => {
         const jenjang = [...satu.jenjang.values()]
             .sort((a, b) => urutNull(a.tingkat, b.tingkat, (x, y) => x - y))
-            .map(({ sesi, namaRuang, idSiswa, kosong, ...tabel }) => {
+            .map(({ sesi, kelas, namaRuang, idSiswa, kosong, ...tabel }) => {
                 const daftarSesi = [...sesi.values()].map(({ jamMulai, jamSelesai, ruang: ruangSesi, ujian, ...baris }, urut, semua) => {
                     const sebelumnya = semua[urut - 1]
                     const jeda = sebelumnya ? menit(jamMulai) - menit(sebelumnya.jamSelesai) : 0
@@ -615,6 +638,15 @@ export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {
                     paralel: [...new Set(daftarSesi.filter((baris) => baris.ujian.filter((isi) => isi.mapel).length > 1)
                         .flatMap((baris) => baris.ujian.map((isi) => isi.mapel)).filter(Boolean))],
                     sesi: daftarSesi.map(({ jamMulai, jamSelesai, ...baris }) => baris),
+                    // Satu baris per kelas urut nama, sel berkunci jam mulai
+                    // kolomnya. siswa adalah isi kelas terbesar di satu jam.
+                    kelas: [...kelas.values()]
+                        .sort((a, b) => urutNull(a.nama, b.nama, banding))
+                        .map((baris) => ({
+                            nama: baris.nama,
+                            siswa: Math.max(...[...baris.sel.values()].map((isi) => isi.reduce((jumlah, satu) => jumlah + satu.siswa, 0))),
+                            sel: Object.fromEntries([...baris.sel].map(([mulai, isi]) => [mulai, isi.sort((a, b) => urutNull(a.mapel, b.mapel, banding))])),
+                        })),
                 }
             })
 

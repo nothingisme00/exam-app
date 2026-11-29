@@ -10412,3 +10412,56 @@ samping di HP. Seret dengan tetikus tiruan ke ruang lain, ke Belum dapat
 ruang, dan dua kelas terpilih sekaligus, lalu sentuhan yang tidak menyeret.
 Pindah ke Sudah dijadwalkan dan pilihan sesi tujuan baru lewat tes. Seret
 dengan tetikus sungguhan belum dicoba. Tesnya di `tests/js/jadwal.test.js`.
+
+## Perubahan 29 November 2026: tabel kelas kali jam dan kata Sesi diganti jam
+
+Pemilik produk masih sulit membedakan jadwal antar kelas di daftar Jadwal
+ujian. Ditanya bagian mana dan memilih tiga: tabel antar jenjang mirip, sesi
+dan mapel bercampur, dan tidak terlihat kelas mana ujian apa. Dari tiga
+pratinjau ia memilih **tabel kelas kali jam** (kartu per kelas dan tetap per
+sesi tidak dipilih), dengan syarat **kata Sesi diganti jamnya saja, di semua
+tempat**. Jam ke-1 dan Gelombang ditawarkan dan tidak dipilih. Ini membatalkan
+keputusan 16 November 2026 bahwa sebutannya Sesi. PRD 7.4 sudah diperbarui.
+Tidak ada migrasi.
+
+**Tabel kelas kali jam** di kartu hari `Operator/SesiUjian.vue`, satu per
+jenjang. Kepala jenjang pita `bg-merek-700` bertulisan putih. Kolom pertama
+kelas beserta jumlah siswanya, lalu satu kolom per jam mulai berisi jam, lama,
+jeda sebelumnya, dan Batalkan. Sel berisi `Komponen/SelJadwal.vue`: mapel
+bertitik warna kalau paralel, ruang, Belum ada pengawas, dan lencana keadaan
+kecuali Terjadwal, masing masing tautan ke rincian ruang. Di bawah 768 piksel
+wadah tiap kelas satu kartu berisi jam yang ada ujiannya, dan Batalkan per jam
+di bawah kartu. Baris mapel yang dibuka, `lipatMapel`, `rentangSesi`, dan
+`kolomBaris` sudah dibuang. Hal yang gampang rusak:
+
+1. **Datanya kunci `kelas` di tiap tabel jenjang `susunJadwalHari`,** satu
+   baris per kelas urut nama, `sel` berkunci `jadwal.mulai` kolomnya. Kelas
+   yang dibagi dua ruang atau satu kelas dua agama mendapat dua isi di satu
+   sel. Ruang tanpa kelas masuk baris tanpa nama (Tanpa kelas). Diuji
+   `tests/js/jadwal.test.js`. `sesi[].ujian` tetap dihasilkan untuk
+   `ujianDiSesi` dan tesnya.
+2. **Templat kolom lewat `kolomTabel`** sebagai style, karena jumlah kolomnya
+   ikut jumlah jam. Baris memakai `display: contents` dengan `role`
+   table, row, columnheader, rowheader, cell.
+3. **`siswa` kelas adalah isi terbesar di satu jam,** bukan jumlah semua jam.
+
+**Kata Sesi diganti jam** di Jadwalkan ujian (`labelJam`: Pukul 07:30, Tambah
+jam, hitungan jam mulai), tombol jam di `DaftarRuang.vue`, beranda Pengawasan,
+link bersama `Jaga.vue`, Salin semua token (`token.js`), halaman dan laporan
+Simulasi (kunci `pukul` di `SimulasiSekolah::laporan`), dan kertas daftar
+hadir (baris Sesi dibuang, Pukul naik ke samping Mata pelajaran). Yang
+sengaja tetap:
+
+1. **`NomorSesi` dan kunci `nomor_sesi` tetap,** untuk mengurutkan dan
+   menyaring ruang ulangan harian. Di kode sebutannya tetap sesi.
+2. **Buka sesi, Tutup sesi, dan Sesi dibuka tetap,** karena artinya membuka
+   dan menutup satu ruang, bukan nomor jam.
+3. **Nama paket simulasi tetap berakhiran `· Sesi 1`** dan `· Sesi 2`, karena
+   jamnya bisa berubah lewat Ulangi. Belum ditanyakan.
+
+Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 dengan empat ruang
+uji sementara di SMK Contoh yang sudah dihapus lagi: tiga tabel jenjang
+berpita, kelas X yang duduk di ruang XII, dua kolom jam di Kelas XII, kartu per
+kelas di HP tanpa geser ke samping, kertas daftar hadir tanpa Sesi, dan
+Jadwalkan ujian dengan dua jam. Tesnya di `tests/js/jadwal.test.js`,
+`token.test.js`, dan `DaftarHadirTest`.

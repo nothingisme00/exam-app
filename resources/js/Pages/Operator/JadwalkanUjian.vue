@@ -349,9 +349,16 @@ const papan = computed(() => isian.jam.map((jam, sesi) => papanSesi({
 // judul bagian di langkah Peserta.
 const ruangBagian = computed(() => Object.fromEntries(papan.value.flatMap((satu) => satu.terisi.flatMap((ruang) => ruang.kelas.map((id) => [id, ruang.nama])))))
 
+// Kata Sesi tidak dipakai di layar sejak 29 November 2026, jamnya saja,
+// keputusan pemilik produk. Di kode tetap bernama sesi.
+function labelJam(urut) {
+    const mulai = kelompok.value[urut]?.waktu?.mulai
+
+    return mulai ? 'Pukul ' + mulai : 'Jam belum diisi'
+}
+
 const sesiPapan = computed(() => kelompok.value.map((satu, urut) => ({
-    judul: 'Sesi ' + (urut + 1),
-    jam: satu.waktu?.mulai ?? '',
+    judul: labelJam(urut),
     titik: WARNA_SESI[urut].titik,
 })))
 
@@ -579,7 +586,7 @@ const alasan = computed(() => {
         return belumDapatRuang.value.map((satu) => satu.label).join(', ') + ' belum dapat ruang.'
     }
 
-    return sesiKosong.value === -1 ? '' : 'Sesi ' + (sesiKosong.value + 1) + ' belum ada siswanya.'
+    return sesiKosong.value === -1 ? '' : labelJam(sesiKosong.value) + ' belum ada siswanya.'
 })
 
 function persenSesi(satu) {
@@ -787,7 +794,7 @@ function simpan() {
                         <!-- Terlipat di antara potongan, bukan di tengahnya. -->
                         <p v-if="kelompok[0].waktu" class="flex flex-wrap gap-x-1.5 text-base text-slate-600">
                             <span class="whitespace-nowrap">{{ kelompok[0].waktu.tanggal }}</span>
-                            <span class="whitespace-nowrap">· {{ kelompok.length }} sesi</span>
+                            <span v-if="banyakSesi" class="whitespace-nowrap">· {{ kelompok.length }} jam mulai</span>
                             <span v-if="banyakRuang" class="whitespace-nowrap">· {{ banyakRuang }} ruang</span>
                         </p>
                     </div>
@@ -802,14 +809,14 @@ function simpan() {
                     >
                         <div class="flex min-h-11 items-center justify-between gap-2">
                             <label :for="'jam-' + urut" class="text-base font-semibold">
-                                {{ banyakSesi ? 'Sesi ' + (urut + 1) : 'Mulai' }}
+                                {{ banyakSesi ? labelJam(urut) : 'Mulai' }}
                             </label>
                             <button
                                 v-if="banyakSesi"
                                 type="button"
                                 class="-mr-1.5 flex size-11 items-center justify-center rounded-tombol text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-                                :aria-label="'Hapus sesi ' + (urut + 1)"
-                                :title="'Hapus sesi ' + (urut + 1)"
+                                :aria-label="'Hapus ' + labelJam(urut).toLowerCase()"
+                                :title="'Hapus ' + labelJam(urut).toLowerCase()"
                                 @click="hapusSesi(urut)"
                             >
                                 <Ikon nama="tutup" kelas="h-5 w-5" />
@@ -836,11 +843,11 @@ function simpan() {
                     @click="tambahSesi"
                 >
                     <Ikon nama="tambah" kelas="h-5 w-5" />
-                    Tambah sesi
+                    Tambah jam
                 </button>
 
                 <p v-if="sesiKosong !== -1 && isian.siswa_id.length" class="text-base text-amber-800">
-                    Sesi {{ sesiKosong + 1 }} belum ada siswanya. Pindahkan satu kelas ke sana, atau hapus sesinya.
+                    {{ labelJam(sesiKosong) }} belum ada siswanya. Pindahkan satu kelas ke sana, atau hapus jam itu.
                 </p>
 
                 <!-- Daftar ruang seperti papan pengumuman. Satu pil satu
@@ -910,7 +917,7 @@ function simpan() {
                 </div>
 
                 <Kosong v-if="siswaPaket.length === 0" judul="Kelas tujuannya belum ada siswanya" ikon="siswa">
-                    Pilih paket lain, atau tempatkan pesertanya sendiri lewat halaman sesi.
+                    Pilih paket lain, atau tempatkan pesertanya sendiri lewat Jadwal susulan.
                 </Kosong>
 
                 <template v-else>
@@ -963,7 +970,7 @@ function simpan() {
                                             :class="WARNA_SESI[sesiKelas[baris.kelas.id] ?? 0].titik"
                                             aria-hidden="true"
                                         />
-                                        Sesi {{ (sesiKelas[baris.kelas.id] ?? 0) + 1 }}
+                                        {{ labelJam(sesiKelas[baris.kelas.id] ?? 0) }}
                                     </span>
                                     <span class="tabular-nums">{{ jumlahDipilih(baris.kelas) }}/{{ baris.kelas.siswa.length }}</span>
                                     <Ikon
@@ -991,7 +998,7 @@ function simpan() {
                                         />
                                         <span class="font-semibold whitespace-nowrap">Absen {{ bagian.absen }}</span>
                                         <span v-if="ruangBagian[bagian.id]" class="whitespace-nowrap">· {{ ruangBagian[bagian.id] }}</span>
-                                        <span v-if="banyakSesi" class="whitespace-nowrap">· Sesi {{ (sesiKelas[bagian.id] ?? 0) + 1 }}</span>
+                                        <span v-if="banyakSesi" class="whitespace-nowrap">· {{ labelJam(sesiKelas[bagian.id] ?? 0) }}</span>
                                     </li>
                                     <li v-for="satu in bagian.siswa" :key="satu.id">
                                         <label class="flex min-h-11 cursor-pointer items-center gap-3 py-2 pr-4 pl-12">
@@ -1091,7 +1098,7 @@ function simpan() {
                             <dd class="angka-besar">{{ banyakRuang }}</dd>
                         </div>
                         <div class="flex flex-col-reverse rounded-xl bg-slate-50 px-3 py-2">
-                            <dt class="text-sm text-slate-600">sesi</dt>
+                            <dt class="text-sm text-slate-600">jam mulai</dt>
                             <dd class="angka-besar">{{ kelompok.length }}</dd>
                         </div>
                     </dl>
@@ -1100,8 +1107,7 @@ function simpan() {
                         <li v-for="(satu, urut) in kelompok" :key="urut">
                             <div class="flex items-center gap-2 text-sm">
                                 <span class="size-2 shrink-0 rounded-full" :class="WARNA_SESI[urut].titik" aria-hidden="true" />
-                                <span class="font-semibold whitespace-nowrap">Sesi {{ urut + 1 }}</span>
-                                <span v-if="satu.waktu" class="min-w-0 text-slate-600">{{ satu.waktu.mulai }} - {{ satu.waktu.selesai }}</span>
+                                <span class="font-semibold whitespace-nowrap">{{ satu.waktu ? satu.waktu.mulai + ' - ' + satu.waktu.selesai : 'Jam belum diisi' }}</span>
                                 <span class="ml-auto font-semibold tabular-nums">{{ satu.siswa.length }}</span>
                             </div>
                             <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">

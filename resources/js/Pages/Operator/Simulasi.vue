@@ -220,7 +220,7 @@ const semuaLink = computed(() => {
     }
 
     for (const sesi of props.latihan?.sesi ?? []) {
-        baris.push('', 'Sesi ' + sesi.nomor + ' · ' + sesi.jam)
+        baris.push('', 'Pukul ' + sesi.jam)
         for (const ruang of sesi.ruang.filter((satu) => satu.link)) {
             baris.push(ruang.nama + ': ' + ruang.link)
         }
@@ -384,7 +384,7 @@ watch(() => props.latihan?.kelas, (kelas) => {
                      Angkanya dihitung server lewat pintu yang sama dengan papan
                      pantau, dan ruang yang belum dibuka cukup jumlah siswanya. -->
                 <section v-for="sesi in latihan.sesi" :key="sesi.nomor + sesi.jam">
-                    <h2 class="judul-kelompok">Sesi {{ sesi.nomor }} · {{ sesi.jam }}</h2>
+                    <h2 class="judul-kelompok">Pukul {{ sesi.jam }}</h2>
                     <ul class="daftar mt-3">
                         <li v-for="ruang in sesi.ruang" :key="ruang.id" class="px-4 py-3">
                             <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
@@ -433,7 +433,7 @@ watch(() => props.latihan?.kelas, (kelas) => {
                     <Kosong v-if="! laporan.sesi.length" judul="Belum ada ruang yang dibuka" ikon="simulasi" />
 
                     <section v-for="sesi in laporan.sesi" :key="sesi.nomor + sesi.jam">
-                        <h2 class="judul-kelompok">Sesi {{ sesi.nomor }} · {{ sesi.jam }}</h2>
+                        <h2 class="judul-kelompok">Pukul {{ sesi.jam }}</h2>
                         <div class="wadah-tabel mt-3">
                             <table class="tabel-hp w-full text-left text-base">
                                 <thead class="kepala-tabel">
@@ -470,7 +470,7 @@ watch(() => props.latihan?.kelas, (kelas) => {
                                 <p class="text-base font-medium">{{ baris.nama }}</p>
                                 <p class="text-sm text-slate-600">
                                     <span v-if="baris.kelas" class="whitespace-nowrap">{{ baris.kelas }}&nbsp;·&nbsp;</span>
-                                    <span class="whitespace-nowrap">Sesi {{ baris.sesi }} · {{ baris.ruang }}</span>
+                                    <span class="whitespace-nowrap">Pukul {{ baris.pukul }} · {{ baris.ruang }}</span>
                                 </p>
                                 <ul class="mt-1 flex flex-wrap gap-1.5">
                                     <li v-for="catatan in baris.catatan" :key="catatan">
@@ -588,7 +588,7 @@ watch(() => props.latihan?.kelas, (kelas) => {
                             aria-hidden="true"
                         >
                             <span>Ruang</span>
-                            <span v-for="sesi in latihan.sesi" :key="sesi.nomor + sesi.jam">Sesi {{ sesi.nomor }} · {{ sesi.jam.split(' ')[0] }}</span>
+                            <span v-for="sesi in latihan.sesi" :key="sesi.nomor + sesi.jam">Pukul {{ sesi.jam.split(' ')[0] }}</span>
                         </li>
                         <li
                             v-for="baris in barisRuang"
@@ -599,7 +599,7 @@ watch(() => props.latihan?.kelas, (kelas) => {
                                 <p class="text-base font-medium">{{ baris.nama }}</p>
                                 <template v-for="(ruang, urut) in baris.sesi" :key="urut">
                                     <Lencana v-if="ruang && WARNA[ruang.keadaan]" :warna="WARNA[ruang.keadaan]">
-                                        Sesi {{ latihan.sesi[urut].nomor }} {{ ruang.keadaan.toLowerCase() }}
+                                        Pukul {{ latihan.sesi[urut].jam.split(" ")[0] }} {{ ruang.keadaan.toLowerCase() }}
                                     </Lencana>
                                 </template>
                             </div>
@@ -612,7 +612,7 @@ watch(() => props.latihan?.kelas, (kelas) => {
                                     @click="salin('ruang-' + baris.sesi[urut].id, baris.sesi[urut].link)"
                                 >
                                     <template v-if="tersalin === 'ruang-' + baris.sesi[urut].id">Tersalin</template>
-                                    <template v-else><span class="sm:hidden">Sesi {{ sesi.nomor }}</span><span class="max-sm:hidden">Salin</span></template>
+                                    <template v-else><span class="sm:hidden">{{ sesi.jam.split(" ")[0] }}</span><span class="max-sm:hidden">Salin</span></template>
                                 </button>
                                 <span v-else class="text-center text-sm text-slate-500">-</span>
                             </template>

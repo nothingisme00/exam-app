@@ -19,7 +19,7 @@ export function teksToken(sesi, hariIni) {
 
     for (const satu of ruang) {
         if (satu.nomor_sesi !== sesiTerakhir) {
-            baris.push('', 'Sesi ' + satu.nomor_sesi + ' · ' + satu.mulai)
+            baris.push('', 'Pukul ' + satu.mulai)
             sesiTerakhir = satu.nomor_sesi
         }
 

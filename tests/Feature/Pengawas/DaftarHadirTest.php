@@ -53,7 +53,7 @@ class DaftarHadirTest extends TestCase
         $this->actingAs($this->operator)->get($this->alamat())
             ->assertOk()
             ->assertSee('DAFTAR HADIR PESERTA UJIAN')
-            ->assertSeeInOrder(['Mata pelajaran', 'Matematika', 'Sesi', 'Pukul', $jam, 'Ruang', 'Ruang 3'])
+            ->assertSeeInOrder(['Mata pelajaran', 'Matematika', 'Pukul', $jam, 'Ruang', 'Ruang 3'])
             ->assertDontSee(' sampai ')
             ->assertSeeInOrder(['Nomor', 'NISN', 'Nama', 'Kelas', 'Tanda tangan', 'Keterangan'])
             ->assertSeeInOrder(['0099887766', 'Siti Rahma', 'XII DKV 1'])

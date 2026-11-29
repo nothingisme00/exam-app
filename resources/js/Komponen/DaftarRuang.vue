@@ -25,7 +25,7 @@ import { tujuanPindah } from '../jadwal.js'
 const props = defineProps({
     // Satu butir per sesi, hasil papanSesi di resources/js/jadwal.js.
     papan: { type: Array, required: true },
-    // Satu butir per sesi, { judul, jam, titik }.
+    // Satu butir per sesi, { judul, titik }, judulnya jam mulai.
     sesi: { type: Array, required: true },
     // Nama ruang yang pernah dipakai tahun ini, usulan isian nama.
     ruangan: { type: Array, default: () => [] },
@@ -317,7 +317,7 @@ function simpanNama() {
         <div
             v-if="banyakSesi"
             role="tablist"
-            aria-label="Sesi"
+            aria-label="Jam mulai"
             class="mb-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap"
         >
             <button
@@ -331,7 +331,7 @@ function simpanNama() {
                 @click="aktif = urut"
             >
                 <span class="size-2.5 shrink-0 rounded-full" :class="satu.titik" aria-hidden="true" />
-                {{ satu.judul }}<template v-if="satu.jam"> · {{ satu.jam }}</template>
+                {{ satu.judul }}
             </button>
         </div>
 
@@ -494,7 +494,7 @@ function simpanNama() {
             </template>
 
             <div class="mt-3 space-y-4">
-                <div v-if="banyakSesi" role="group" aria-label="Sesi" class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                <div v-if="banyakSesi" role="group" aria-label="Jam mulai" class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                     <button
                         v-for="(satu, urut) in sesi"
                         :key="urut"
@@ -505,7 +505,7 @@ function simpanNama() {
                         @click="pilihSesiTujuan(urut)"
                     >
                         <span class="size-2.5 shrink-0 rounded-full" :class="satu.titik" aria-hidden="true" />
-                        {{ satu.judul }}<template v-if="satu.jam"> · {{ satu.jam }}</template>
+                        {{ satu.judul }}
                     </button>
                 </div>
 
