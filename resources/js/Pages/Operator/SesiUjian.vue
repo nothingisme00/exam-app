@@ -407,9 +407,11 @@ async function batalkan(sesi, ujian) {
                                             </span>
                                         </div>
                                         <div v-for="baris in tabel.kelas" :key="baris.nama ?? ''" role="row" class="contents">
-                                            <span role="rowheader" class="flex min-h-11 items-center border-t border-slate-200 px-3 py-1">
-                                                <span class="text-base font-semibold wrap-break-word" :class="baris.nama ? '' : 'text-slate-600'">
-                                                    {{ baris.nama ?? 'Tanpa kelas' }}<span class="font-normal text-slate-600"> · {{ angka(baris.siswa) }}</span>
+                                            <!-- Rata atas, supaya tetap sejajar dengan baris
+                                                 pertama sel yang dibuka. -->
+                                            <span role="rowheader" class="border-t border-slate-200 px-3 pt-0.5">
+                                                <span class="flex min-h-11 items-center text-base font-semibold wrap-break-word" :class="baris.nama ? '' : 'text-slate-600'">
+                                                    <span>{{ baris.nama ?? 'Tanpa kelas' }}<span class="font-normal text-slate-600"> · {{ angka(baris.siswa) }}</span></span>
                                                 </span>
                                             </span>
                                             <span
@@ -439,7 +441,7 @@ async function batalkan(sesi, ujian) {
                                             </p>
                                             <ul>
                                                 <template v-for="sesi in tabel.sesi" :key="sesi.kunci">
-                                                    <li v-if="baris.sel[sesi.mulai]" class="flex gap-1">
+                                                    <li v-if="baris.sel[sesi.mulai]" class="flex items-start gap-1">
                                                         <span class="flex min-h-11 w-13 shrink-0 items-center px-1 text-sm font-semibold tabular-nums">{{ jamMulai(sesi) }}</span>
                                                         <SelJadwal
                                                             class="min-w-0 grow"

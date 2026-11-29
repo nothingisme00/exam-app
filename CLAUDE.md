@@ -10455,6 +10455,13 @@ di bawah kartu. Baris mapel yang dibuka, `lipatMapel`, `rentangSesi`, dan
    ke kartu `pilihBatal` berkelompok jam, dan langsung ke `tanya` kalau hanya
    satu ujian. Di kartu sempit angka pita turun ke baris kedua lewat
    `@max-3xl:order-last` supaya tombol sebaris dengan judul.
+6. **Sel berisi lebih dari satu mulai tertutup,** permintaan pemilik produk
+   di hari yang sama. `SelJadwal` menggambar satu tombol ringkas
+   `aria-expanded`: mapel berbeda, "· 2 ruang" atau "· 2 bagian", titik
+   kuning kalau salah satunya belum dijaga, dan lencana berjalan, waktu habis,
+   atau ditutup kalau semuanya ditutup. Diketuk membuka tautan tiap bagian.
+   Keadaannya `ref` lokal per sel, tidak diingat. Nama kelas dan jam di HP
+   rata atas supaya sejajar dengan baris pertama sel yang dibuka.
 
 **Kata Sesi diganti jam** di Jadwalkan ujian (`labelJam`: Pukul 07:30, Tambah
 jam, hitungan jam mulai), tombol jam di `DaftarRuang.vue`, beranda Pengawasan,
