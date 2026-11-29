@@ -314,10 +314,10 @@ function centangKelas(kelas, kejadian) {
     kejadian.target.indeterminate = kelasSebagian(kelas)
 }
 
-// Pembagian ruang berupa daftar ruang seperti papan pengumuman, satu per sesi,
-// keputusan pemilik produk 28 November 2026. Kelas ditambahkan ke ruang lewat
-// tombol dan dikeluarkan lewat x, tanpa diseret. Bagian yang semua siswanya
-// dilepas tidak tampil, tetapi ruangnya tetap bisa dipilih lewat Ruang baru.
+// Pembagian ruang berupa daftar ruang seperti papan pengumuman, satu per sesi.
+// Kelas diketuk lalu dipindahkan lewat satu lembar, tanpa diseret, keputusan
+// pemilik produk 29 November 2026. Bagian yang semua siswanya dilepas tidak
+// tampil, tetapi ruangnya tetap bisa dipilih di lembar Pindahkan.
 const bagianPapan = computed(() => bagianPaket.value.map((bagian) => ({
     id: bagian.id,
     nama: bagian.nama,
@@ -334,10 +334,6 @@ const kelasDiLuarPaket = computed(() => {
     return props.kelasLain.filter((kelas) => ! milik.has(kelas.id))
 })
 
-// Ruang kosong yang ditambahkan lewat Ruang baru, per nomor sesi, berupa id
-// ruang kelas paket ini atau ruang:<nama>.
-const ruangTambahan = ref({})
-
 const papan = computed(() => isian.jam.map((jam, sesi) => papanSesi({
     bagian: bagianPapan.value,
     rumah: rumah.value,
@@ -347,7 +343,6 @@ const papan = computed(() => isian.jam.map((jam, sesi) => papanSesi({
     ada: props.jadwalAda,
     jam,
     kelasLain: kelasDiLuarPaket.value,
-    tambahan: ruangTambahan.value[sesi] ?? [],
 })))
 
 // Nama ruang tiap bagian, dari daftar sesinya sendiri. Dibaca susunJadwal dan
@@ -359,19 +354,6 @@ const sesiPapan = computed(() => kelompok.value.map((satu, urut) => ({
     jam: satu.waktu?.mulai ?? '',
     titik: WARNA_SESI[urut].titik,
 })))
-
-// Untuk lembar Tambah kelas: di mana tiap kelas sekarang.
-const bagianDaftar = computed(() => bagianPapan.value
-    .filter((bagian) => bagian.jumlah > 0)
-    .map((bagian) => {
-        const sesi = sesiKelas.value[bagian.id] ?? 0
-        const ruang = ruangBagian.value[bagian.id]
-
-        return {
-            ...bagian,
-            tempat: (banyakSesi.value ? 'Sesi ' + (sesi + 1) + ' · ' : '') + (ruang ? 'di ' + ruang : 'belum dapat ruang'),
-        }
-    }))
 
 const belumDapatRuang = computed(() => papan.value.flatMap((satu) => satu.belum))
 
@@ -388,7 +370,6 @@ function keadaanRuang() {
         sesiKelas: sesiKelas.value,
         namaRuang: namaRuang.value,
         batas: batas.value,
-        ruangTambahan: ruangTambahan.value,
     }))
 }
 
@@ -407,7 +388,6 @@ function pakai(keadaan) {
         sesiKelas.value = keadaan.sesiKelas
         namaRuang.value = keadaan.namaRuang
         batas.value = keadaan.batas
-        ruangTambahan.value = keadaan.ruangTambahan
     }
 
     perbaruiRiwayat()
@@ -424,7 +404,6 @@ function ulangi() {
 // Susunan ruang mulai dari awal lagi: paket atau jumlah sesi berganti, dan
 // sesudah Jadwalkan.
 function mulaiBaru() {
-    ruangTambahan.value = {}
     riwayat.kosongkan()
     perbaruiRiwayat()
 }
@@ -463,15 +442,12 @@ function masukkan(ids, ruang, sesi) {
     }
 }
 
-// Kelas diseret ke tombol sesi lain: ruangnya tetap, jamnya pindah.
-function pindahSesi(id, sesi) {
+function keluarkan(ids) {
     catat()
-    sesiKelas.value[id] = sesi
-}
 
-function keluarkan(id) {
-    catat()
-    rumah.value[id] = null
+    for (const id of ids) {
+        rumah.value[id] = null
+    }
 }
 
 function gantiNama(id, nama) {
@@ -481,11 +457,6 @@ function gantiNama(id, nama) {
 
     catat()
     namaRuang.value[id] = nama
-}
-
-function tambahRuang(sesi, id) {
-    catat()
-    ruangTambahan.value[sesi] = [...(ruangTambahan.value[sesi] ?? []), id]
 }
 
 function ubahBagi(kelas, nyala) {
@@ -872,11 +843,10 @@ function simpan() {
                     Sesi {{ sesiKosong + 1 }} belum ada siswanya. Pindahkan satu kelas ke sana, atau hapus sesinya.
                 </p>
 
-                <!-- Daftar ruang seperti papan pengumuman, keputusan pemilik
-                     produk 28 November 2026. Satu pil satu kelas, atau satu
-                     bagian kalau kelasnya dibagi dua ruang lewat Bagi kelas.
-                     Bagian tidak pernah dipotong lagi di antara dua ruang
-                     maupun dua sesi. -->
+                <!-- Daftar ruang seperti papan pengumuman. Satu pil satu
+                     kelas, atau satu bagian kalau kelasnya dibagi dua ruang
+                     lewat Bagi kelas. Pil diketuk lalu dipindahkan lewat
+                     lembar, keputusan pemilik produk 29 November 2026. -->
                 <div v-if="adaDiRuang" class="border-t border-slate-200 pt-5">
                     <div class="mb-3 flex flex-wrap items-center gap-2">
                         <h3 class="mr-auto text-base font-semibold">Pembagian ruang</h3>
@@ -913,13 +883,10 @@ function simpan() {
                     <DaftarRuang
                         :papan="papan"
                         :sesi="sesiPapan"
-                        :bagian="bagianDaftar"
                         :ruangan="ruangan"
                         @masukkan="masukkan"
                         @keluarkan="keluarkan"
-                        @pindah-sesi="pindahSesi"
                         @ganti-nama="gantiNama"
-                        @tambah-ruang="tambahRuang"
                     />
                 </div>
 

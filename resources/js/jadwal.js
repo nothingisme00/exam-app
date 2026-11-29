@@ -273,15 +273,13 @@ function isiRuang(satu) {
 // - terisi: ruang berisi kelas. Namanya dihitung hanya dari kelas di sesi ini,
 //   karena satu ruang di dua jam berarti dua jadwal. Bagian di sesi lain tetap
 //   dikirim ke susunRuang dengan jumlah 0, supaya nama pemiliknya terbaca.
-// - dijadwalkan: jadwal ujian lain di jam ini, tampil sebagai baris ruang
-//   supaya kelas jenjang lain bisa ditambahkan ke sana.
-// - tambahan: ruang kosong yang ditambahkan lewat + Ruang baru, berupa id
-//   ruang kelas paket ini atau ruang:<nama>.
-// - kosong dan lain: pilihan lembar Ruang baru, yaitu ruang kelas paket ini
-//   yang kosong dan ruang kelas lain.
+// - dijadwalkan: jadwal ujian lain di jam ini, supaya kelas bisa dipindah ke
+//   ruang campur jenjang.
+// - kosong dan lain: ruang kelas paket ini yang kosong dan ruang kelas lain.
 //
-// Nama yang sudah ada di kelompok sebelumnya tidak diulang.
-export function papanSesi({ bagian, rumah, nama, sesiKelas, sesi, ada, jam, kelasLain = [], tambahan = [] }) {
+// dijadwalkan, kosong, dan lain hanya pilihan lembar Pindahkan, lewat
+// tujuanPindah. Nama yang sudah ada di kelompok sebelumnya tidak diulang.
+export function papanSesi({ bagian, rumah, nama, sesiKelas, sesi, ada, jam, kelasLain = [] }) {
     const diSesi = (satu) => (sesiKelas[satu.id] ?? 0) === sesi
     const ruang = susunRuang({
         kelas: bagian.map((satu) => ({ id: satu.id, nama: satu.nama, jumlah: diSesi(satu) ? satu.jumlah : 0 })),
@@ -301,30 +299,34 @@ export function papanSesi({ bagian, rumah, nama, sesiKelas, sesi, ada, jam, kela
         .map((satu) => ({ id: satu.id, nama: (nama[satu.id] ?? '').trim() || satu.nama }))
 
     const luar = ruangLuar({ ada, kelasLain, jam, sendiri: [...terisi, ...semuaKosong].map((satu) => satu.nama) })
-    const dipakai = new Set([...terisi, ...semuaKosong, ...luar.dijadwalkan].map((satu) => satu.nama))
-    const dipilih = new Set(tambahan)
-    const ditambah = [
-        ...semuaKosong.filter((satu) => dipilih.has(satu.id)),
-        ...[...dipilih]
-            .filter((id) => String(id).startsWith(RUANG_LUAR) && ! dipakai.has(id.slice(RUANG_LUAR.length)))
-            .map((id) => ({ id, nama: id.slice(RUANG_LUAR.length) })),
-    ]
-
-    for (const satu of ditambah) {
-        dipakai.add(satu.nama)
-    }
 
     return {
         belum: bagian.filter((satu) => diSesi(satu) && satu.jumlah > 0 && rumah[satu.id] === null),
         terisi,
         dijadwalkan: luar.dijadwalkan.map((satu) => ({ ...satu, isi: gabungDengan(ada, satu.nama, jam) })),
-        tambahan: ditambah,
-        kosong: semuaKosong.filter((satu) => ! dipilih.has(satu.id)),
-        lain: luar.kelas.filter((satu) => ! dipakai.has(satu.nama)),
+        kosong: semuaKosong,
+        lain: luar.kelas,
     }
 }
 
-// Ruang kelas lain di lembar Ruang baru dipilah per jenjang, keputusan pemilik
+// Pilihan lembar Pindahkan untuk satu sesi, dari satu butir papanSesi,
+// keputusan pemilik produk 29 November 2026 yang menggantikan seret. Dipilah
+// jadi Ujian ini (ruang yang dipakai dan ruang kelas paket ini yang kosong),
+// Sudah dijadwalkan (ruang campur jenjang), lalu ruang kelas lain per jenjang,
+// supaya pindah ke jenjang lain cukup dua ketukan. kelas berisi bagian yang
+// sudah duduk di ruang itu, untuk tanda Sekarang di sini.
+export function tujuanPindah(isi) {
+    return {
+        ujian: [
+            ...isi.terisi.map((satu) => ({ id: satu.id, nama: satu.nama, kelas: satu.kelas, isi: satu.jumlah + ' siswa' })),
+            ...isi.kosong.map((satu) => ({ id: satu.id, nama: satu.nama, kelas: [], isi: 'Kosong' })),
+        ],
+        dijadwalkan: isi.dijadwalkan.map((satu) => ({ id: satu.id, nama: satu.nama, kelas: [], isi: satu.isi })),
+        jenjang: ruangPerJenjang(isi.lain),
+    }
+}
+
+// Ruang kelas lain di lembar Pindahkan dipilah per jenjang, keputusan pemilik
 // produk 28 November 2026, supaya 19 kelas tidak berderet sekaligus. Urut
 // tingkat, kelas tanpa jenjang di Lainnya paling akhir.
 const ROMAWI = { 7: 'VII', 8: 'VIII', 9: 'IX', 10: 'X', 11: 'XI', 12: 'XII', 13: 'XIII' }

@@ -9725,6 +9725,11 @@ jadwal berisi dua paket. Data ujinya sudah dihapus dan paket 20 kembali draf.
 
 ## Perubahan 28 November 2026: daftar ruang dengan Tambah kelas, Urungkan, dan Ulangi
 
+**Diganti 29 November 2026 oleh ketuk kelas lalu pindahkan,** lihat bagian
+pembagian ruang ketuk lalu pindahkan di akhir berkas. Tombol Tambah kelas,
+Ruang baru, x di pil, seret (butir 9), dan `ruangTambahan` sudah dibuang.
+Butir 1, 5 sampai 8, dan 10 tetap berlaku.
+
 Papan seret pagi itu masih membingungkan operator. Pemilik produk minta tombol
 Urungkan dan Ulangi, lalu memilih dari tiga pratinjau **daftar ruang dengan
 tombol Tambah kelas**, seperti menulis papan pengumuman ruang. Kembali ke tabel
@@ -10341,3 +10346,53 @@ sesi dengan agama paralel dan jeda, Kelas XII dua sesi, ruang campur Matematika
 X dan XII, mapel yang dibuka di tengah sesi, dan Batalkan di tabel Kelas X yang
 hanya menawarkan Matematika Kelas X (kartu tanyanya ditutup lewat Kembali).
 Tesnya di `tests/js/jadwal.test.js` dan `SesiUjianTest`.
+
+## Perubahan 29 November 2026: pembagian ruang ketuk lalu pindahkan
+
+Pemilik produk menilai Pembagian ruang di Jadwalkan ujian masih ribet: seret
+dengan jari sulit, tiap ruang kartu tinggi bertombol Tambah kelas sehingga
+halaman panjang, dan pindah ke ruang jenjang lain butuh empat langkah (Ruang
+baru, jenjang, ruang, Tambah kelas). Dipilih dari dua pratinjau: **ketuk kelas
+lalu pindahkan**, tetap dikelompokkan per ruang. Tabel satu baris per kelas
+tidak dipilih. Menggantikan seret dan Tambah kelas 28 November 2026. PRD 7.4
+sudah diperbarui. Server dan kiriman `simpanJadwal` tidak berubah, tidak ada
+migrasi.
+
+Isinya `Komponen/DaftarRuang.vue`: tombol sesi, satu tempat petunjuk yang
+berganti jadi bilah pilihan, pita Belum dapat ruang, lalu `.daftar` satu baris
+rapat per ruang (nama, jumlah, pensil, pil kelas). Pil adalah
+`<button aria-pressed>`. Bilah berisi x, "2 kelas dipilih", Keluarkan, dan
+Pindahkan. Pindahkan membuka lembar berisi sesi tujuan, tombol kelompok Ujian
+ini, Sudah dijadwalkan, Kelas X, XI, XII, Lainnya, grid ruang, dan isian nama
+ruang. Hal yang gampang rusak:
+
+1. **Petunjuk dan bilah berbagi satu kotak `min-h-14`,** supaya pil yang
+   diketuk tidak bergeser. Kotaknya baru `sticky top-20` selama ada yang
+   dipilih. Menempel di atas, bukan di bawah, karena celah `kaki` di bawah
+   1280 piksel sudah berisi Jadwalkan.
+2. **Pilihan lembar dari `tujuanPindah` di `resources/js/jadwal.js`,** dibaca
+   dari `papan[sesiTujuan]`, bukan sesi yang sedang dibuka, karena jadwal lain
+   dan ruang kosong berbeda tiap jam. Diuji `tests/js/jadwal.test.js`.
+   Mengetuk ruang langsung `masukkan(ids, ruang, sesi)`, lalu daftar ikut ke
+   sesi tujuan.
+3. **Ruang kelas lain dan nama yang diketik masuk sebagai `ruang:<nama>`,**
+   ruang kosong kelas ujian ini sebagai id bagiannya, keduanya langsung lewat
+   `rumah`. Karena itu `ruangTambahan`, `tambahan` di `papanSesi`, Ruang baru,
+   dan `pindahSesi` sudah dibuang. Pindah sesi saja berarti memilih sesi
+   tujuan di lembar lalu ruang yang sama.
+4. **Ruang yang berisi semua kelas terpilih di sesi itu tertulis Sekarang di
+   sini dan mati,** lewat `kelas` di tiap pilihan.
+5. **Pilihan yang sudah tidak tampil dibuang lewat `terpilih`,** misalnya
+   siswanya dilepas, supaya tidak ikut terpindah tanpa terlihat. Berganti sesi
+   dan Esc mengosongkan pilihan. Esc tidak berlaku selama lembar terbuka atau
+   nama sedang diganti.
+6. **`keluarkan` di halaman menerima larik** dan mencatat riwayat sekali,
+   jadi satu Urungkan mengembalikan semua kelas yang dikeluarkan sekaligus.
+7. **Judul ruang tidak ditulis "Ruang Ruang 2"** untuk nama yang sudah
+   diawali Ruang.
+
+Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 sebagai operator
+SMK Contoh dengan paket 21 tanpa menyimpan: pilih dua kelas, pindah ke ruang
+X TKJ 1 lewat tombol Kelas X, Keluarkan, Esc, dan Urungkan, tanpa geser ke
+samping di HP. Pindah ke Sudah dijadwalkan dan pilihan sesi tujuan baru lewat
+tes. Tesnya di `tests/js/jadwal.test.js`.
