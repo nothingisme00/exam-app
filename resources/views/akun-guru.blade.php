@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Akun guru {{ $sekolah }}</title>
+    <title>Akun guru{{ $simulasi ? ' simulasi' : '' }} {{ $sekolah }}</title>
     {{-- Halaman cetak berdiri sendiri tanpa Tailwind, sama seperti kartu
          ujian dan daftar hadir. Kopnya kembar dengan laporan-nilai.blade.php,
          daftar-hadir.blade.php, dan rapor.blade.php, kalau satu diubah ubah

@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Kartu {{ $sebutanUjian }} {{ $judulHalaman }}</title>
+    <title>Kartu {{ $simulasi ? 'simulasi ' : '' }}{{ $sebutanUjian }} {{ $judulHalaman }}</title>
     {{-- Halaman cetak berdiri sendiri tanpa Tailwind supaya hasil di kertas
          tidak berubah kalau kelas tampilan aplikasi berubah. --}}
     <style>

@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Daftar nilai {{ $paket->nama }}</title>
+    <title>Daftar nilai {{ $simulasi ? 'simulasi ' : '' }}{{ $paket->nama }}</title>
     {{-- Halaman cetak berdiri sendiri tanpa Tailwind, sama seperti daftar
          hadir. Kop dan kotak keterangannya kembar dengan daftar-hadir.blade.php,
          dan kopnya juga dengan rapor.blade.php, kalau satu diubah ubah yang

@@ -10486,3 +10486,35 @@ dan satu ruang berpengawas: tabel satu kelas di 1366 turun dari sekitar 290
 jadi 147 piksel, dan kartu Batalkan ujian berkelompok jam ditutup lewat
 Kembali tanpa membatalkan. Tesnya di `tests/js/jadwal.test.js`,
 `token.test.js`, dan `DaftarHadirTest`.
+
+## Perubahan 29 November 2026: nama berkas unduhan simulasi
+
+Atas permintaan pemilik produk, berkas yang diunduh dari simulasi menyebut
+simulasi di namanya, supaya kartu latihan tidak tertukar dengan kartu
+sungguhan di folder Unduhan atau grup WA. Tidak ada migrasi.
+
+| Unduhan | Nama di simulasi |
+| --- | --- |
+| Kartu ujian | Kartu simulasi UTS XII DKV 1 |
+| Akun guru | Akun guru simulasi SMK Contoh |
+| Daftar hadir | Daftar hadir simulasi X DKV |
+| Daftar nilai guru | Daftar nilai simulasi ... |
+| Rapor wali kelas | Rapor simulasi XII DKV 1 |
+| Laporan gladi | Laporan simulasi SMK Contoh |
+| Rekap nilai Excel | Rekap_Nilai_Simulasi_... |
+| Unduh soal Excel | Soal_Pilihan_Ganda_Simulasi_... |
+| Data sekolah | Data simulasi SMK Contoh.xlsx |
+
+Hal yang gampang rusak:
+
+1. **Nama PDF datang dari `<title>` halaman cetak,** karena Simpan sebagai PDF
+   di browser memakainya. Yang diubah hanya `<title>`, bukan isi kertas.
+2. **Satu penanda `Sekolah::adalahLatihan()`,** dipakai juga `KartuController`,
+   `StafController::tampilkanAkun`, dan `PengaturanController`. Unduhan atau
+   halaman cetak baru wajib ikut menyebut simulasi untuk sekolah latihan.
+3. **Data sekolah memakai nama sekolah asli,** karena sekolah latihan bernama
+   "Latihan · ...".
+4. Template kosong siswa, guru, mapel, dan soal tidak berubah, karena isinya
+   sama di mana pun. Berkas sekolah sungguhan tidak berubah satu huruf.
+
+Tesnya `test_nama_berkas_unduhan_simulasi_menyebut_simulasi` di `SimulasiTest`.

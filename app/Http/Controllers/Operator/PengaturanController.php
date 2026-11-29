@@ -57,7 +57,7 @@ class PengaturanController extends Controller
                 'username' => $request->user()->identitas,
             ],
             // Operator latihan simulasi tidak melihat Langganan.
-            'adalahLatihan' => $sekolah->latihan_untuk_id !== null,
+            'adalahLatihan' => $sekolah->adalahLatihan(),
             // Sakelar mode pengawas, disimpan lewat /pengawas/mode.
             'pakaiPengawas' => $sekolah->pakaiPengawas(),
         ]);

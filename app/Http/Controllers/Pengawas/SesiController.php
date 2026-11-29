@@ -24,6 +24,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -479,7 +480,9 @@ class SesiController extends Controller
         // 2026: logo kedua di kanan, nama ujian dan tahun pelajaran, lalu
         // alamat sekolah yang diisi operator.
         return view('daftar-hadir', [
-            'judul' => $judul,
+            // Judul jadi nama berkas PDF, jadi daftar hadir simulasi
+            // menyebutnya, keputusan pemilik produk 29 November 2026.
+            'judul' => $sekolah->adalahLatihan() ? Str::replaceFirst('Daftar hadir', 'Daftar hadir simulasi', $judul) : $judul,
             'sekolah' => $sekolah->nama,
             'alamat' => trim((string) $sekolah->alamat),
             'logo' => TampilanSekolah::merek($sekolah)['logo'],

@@ -52,7 +52,7 @@ class EksporSoal
 
         return response()->streamDownload(
             fn () => (new Xlsx($lembar))->save('php://output'),
-            'Soal_'.self::SEBUTAN[$jenis].'_'.Str::slug($paket->nama, '_').'.xlsx',
+            'Soal_'.self::SEBUTAN[$jenis].'_'.($paket->sekolah->adalahLatihan() ? 'Simulasi_' : '').Str::slug($paket->nama, '_').'.xlsx',
             ['content-type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
         );
     }

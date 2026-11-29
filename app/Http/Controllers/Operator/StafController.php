@@ -161,7 +161,7 @@ class StafController extends Controller
     // guru itu, supaya tiap guru tahu kelas mana yang ia koreksi.
     public static function tampilkanAkun(Sekolah $sekolah): View
     {
-        $simulasi = $sekolah->latihan_untuk_id !== null;
+        $simulasi = $sekolah->adalahLatihan();
         $kop = $simulasi ? Sekolah::findOrFail($sekolah->latihan_untuk_id) : $sekolah;
         $merek = TampilanSekolah::merek($kop);
         $tahun = TahunAjaran::aktif($sekolah->id);

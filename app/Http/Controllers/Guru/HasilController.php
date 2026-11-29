@@ -471,6 +471,7 @@ class HasilController extends Controller
 
         return view('laporan-nilai', [
             'sekolah' => $sekolah->nama,
+            'simulasi' => $sekolah->adalahLatihan(),
             'logo' => TampilanSekolah::merek($sekolah)['logo'],
             'paket' => $paket,
             'jenis' => TampilanSekolah::sebutan($sekolah)[$paket->jenis_ujian] ?? $paket->jenis_ujian,

@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Rapor {{ $kelas->nama }}</title>
+    <title>Rapor {{ $sekolah->adalahLatihan() ? 'simulasi ' : '' }}{{ $kelas->nama }}</title>
     {{-- Rapor wali kelas, PRD bagian 7.11, format umum Kurikulum Merdeka.
          Berdiri sendiri tanpa Tailwind seperti daftar nilai. Kopnya kembar
          dengan laporan-nilai.blade.php dan daftar-hadir.blade.php, kalau satu

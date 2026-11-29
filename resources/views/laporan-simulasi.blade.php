@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Laporan gladi bersih {{ $sekolah }}</title>
+    <title>Laporan simulasi {{ $sekolah }}</title>
     {{-- Laporan gladi, keputusan pemilik produk 28 November 2026. Halaman
          cetak berdiri sendiri tanpa Tailwind. Kop dan kotak keterangannya
          kembar dengan laporan-nilai.blade.php, kalau satu diubah ubah yang

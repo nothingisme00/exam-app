@@ -26,7 +26,10 @@ class EksporSekolah
 {
     public static function namaBerkas(Sekolah $sekolah): string
     {
-        return 'Data '.$sekolah->nama.'.xlsx';
+        // Sekolah latihan bernama "Latihan · ...", jadi dipakai nama aslinya.
+        return $sekolah->adalahLatihan()
+            ? 'Data simulasi '.Sekolah::findOrFail($sekolah->latihan_untuk_id)->nama.'.xlsx'
+            : 'Data '.$sekolah->nama.'.xlsx';
     }
 
     public static function buat(Sekolah $sekolah): Spreadsheet

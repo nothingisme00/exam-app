@@ -12,7 +12,9 @@ use App\Models\Sekolah;
 use App\Models\SesiUjian;
 use App\Models\TahunAjaran;
 use App\Support\DaftarSekolah;
+use App\Support\EksporSoal;
 use App\Support\HapusSekolah;
+use App\Support\RekapNilaiExcel;
 use App\Support\SimulasiSekolah;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Arr;
@@ -769,6 +771,31 @@ class SimulasiTest extends TestCase
         $kelasLain = $lain->kelas()->create(['tahun_ajaran_id' => $tahun->id, 'nama' => 'X A', 'tingkat' => 10]);
 
         $this->get('/operator/simulasi/kartu?kelas='.$kelasLain->id)->assertNotFound();
+    }
+
+    // Nama berkas yang diunduh dari simulasi menyebut simulasi, supaya tidak
+    // tertukar dengan berkas sungguhan. Keputusan pemilik produk 29 November
+    // 2026. PDF dinamai browser dari <title>.
+    public function test_nama_berkas_unduhan_simulasi_menyebut_simulasi(): void
+    {
+        $this->guruAsli('Bu Rina', $this->kelasSatu);
+        $latihan = $this->buat();
+
+        $this->get('/operator/simulasi/kartu')->assertSee('<title>Kartu simulasi UTS XII DKV 1</title>', false);
+        $this->get('/operator/kartu/'.$this->kelasSatu->id)->assertSee('<title>Kartu UTS XII DKV 1</title>', false);
+        $this->get('/operator/simulasi/akun-guru')->assertSee('<title>Akun guru simulasi SMK Uji</title>', false);
+        $this->get('/operator/staf/akun-guru')->assertSee('<title>Akun guru SMK Uji</title>', false);
+        $this->get('/operator/simulasi/laporan')->assertSee('<title>Laporan simulasi SMK Uji</title>', false);
+
+        $sesi = $this->sesi($latihan)->first();
+        $this->actingAs($this->operatorLatihan($latihan))
+            ->get('/pengawas/sesi/'.$sesi->id.'/daftar-hadir')
+            ->assertSee('<title>Daftar hadir simulasi '.$sesi->ruangan.'</title>', false);
+        $this->get('/operator/unduh-data')->assertDownload('Data simulasi SMK Uji.xlsx');
+
+        $paket = PaketUjian::where('sekolah_id', $latihan->id)->where('status', 'terkunci')->orderBy('id')->first();
+        $this->assertStringStartsWith('Rekap_Nilai_Simulasi_', RekapNilaiExcel::namaBerkas($paket));
+        $this->assertStringContainsString('Soal_Pilihan_Ganda_Simulasi_', EksporSoal::unduh($paket, 'pg')->headers->get('content-disposition'));
     }
 
     public function test_mengarsipkan_sekolah_asli_mematikan_sekolah_latihannya(): void

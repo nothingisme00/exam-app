@@ -80,6 +80,6 @@ class RekapNilaiExcel
     {
         $bersih = preg_replace('/[^A-Za-z0-9]+/', '_', $paket->nama);
 
-        return 'Rekap_Nilai_'.trim($bersih, '_').'.xlsx';
+        return 'Rekap_Nilai_'.($paket->sekolah->adalahLatihan() ? 'Simulasi_' : '').trim($bersih, '_').'.xlsx';
     }
 }

@@ -64,6 +64,13 @@ class Sekolah extends Model
         $query->whereNull('latihan_untuk_id');
     }
 
+    // Sekolah latihan untuk simulasi. Nama berkas yang diunduh dari sini
+    // selalu menyebut simulasi, keputusan pemilik produk 29 November 2026.
+    public function adalahLatihan(): bool
+    {
+        return $this->latihan_untuk_id !== null;
+    }
+
     // Sekolah latihan milik sekolah ini, untuk gladi bersih.
     public function latihan(): HasOne
     {
