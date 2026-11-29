@@ -9727,8 +9727,9 @@ jadwal berisi dua paket. Data ujinya sudah dihapus dan paket 20 kembali draf.
 
 **Diganti 29 November 2026 oleh ketuk kelas lalu pindahkan,** lihat bagian
 pembagian ruang ketuk lalu pindahkan di akhir berkas. Tombol Tambah kelas,
-Ruang baru, x di pil, seret (butir 9), dan `ruangTambahan` sudah dibuang.
-Butir 1, 5 sampai 8, dan 10 tetap berlaku.
+Ruang baru, x di pil, seret jari dan pegangan (butir 9), dan `ruangTambahan`
+sudah dibuang. Seret kembali hanya untuk tetikus. Butir 1, 5 sampai 8, dan 10
+tetap berlaku.
 
 Papan seret pagi itu masih membingungkan operator. Pemilik produk minta tombol
 Urungkan dan Ulangi, lalu memilih dari tiga pratinjau **daftar ruang dengan
@@ -10390,9 +10391,24 @@ ruang. Hal yang gampang rusak:
    jadi satu Urungkan mengembalikan semua kelas yang dikeluarkan sekaligus.
 7. **Judul ruang tidak ditulis "Ruang Ruang 2"** untuk nama yang sudah
    diawali Ruang.
+8. **Seret hanya dengan tetikus,** lewat `pointerType === 'mouse'` di
+   `tekan`, pilihan saya yang disetujui pemilik produk di hari yang sama.
+   Seret jari sudah ditolak karena ribet, dan dropdown per kelas ditolak
+   karena sama dengan lembar Pindahkan tetapi tanpa pilahan jenjang dan
+   membuat baris tinggi. Pil terpilih membawa semua kelas terpilih. Tujuannya
+   baris ruang di daftar (`data-ruang`) dan pita Belum dapat ruang kalau sudah
+   ada isinya. Ruang yang tidak tampil di daftar tetap lewat lembar.
+9. **Pita Belum dapat ruang tidak dimunculkan selama menyeret,** dan sorotan
+   tujuan ada di dalam baris `.daftar`, karena apapun yang muncul atau
+   bergeser saat seret dimulai memindahkan baris di bawah penunjuk.
+10. **Klik yang menyusul seret diabaikan** lewat `baruDiseret`, yang dibuang
+    `setTimeout` sesudahnya karena klik tidak menyusul kalau dilepas di luar
+    pil asalnya.
 
 Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 sebagai operator
 SMK Contoh dengan paket 21 tanpa menyimpan: pilih dua kelas, pindah ke ruang
 X TKJ 1 lewat tombol Kelas X, Keluarkan, Esc, dan Urungkan, tanpa geser ke
-samping di HP. Pindah ke Sudah dijadwalkan dan pilihan sesi tujuan baru lewat
-tes. Tesnya di `tests/js/jadwal.test.js`.
+samping di HP. Seret dengan tetikus tiruan ke ruang lain, ke Belum dapat
+ruang, dan dua kelas terpilih sekaligus, lalu sentuhan yang tidak menyeret.
+Pindah ke Sudah dijadwalkan dan pilihan sesi tujuan baru lewat tes. Seret
+dengan tetikus sungguhan belum dicoba. Tesnya di `tests/js/jadwal.test.js`.

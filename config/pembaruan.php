@@ -31,7 +31,7 @@ return [
                 'isi' => [
                     'Ketuk kelas, lalu tekan Pindahkan',
                     'Ruang kelas lain dipilah per jenjang',
-                    'Tidak perlu diseret lagi',
+                    'Di laptop kelas juga bisa diseret',
                 ],
             ],
         ],
