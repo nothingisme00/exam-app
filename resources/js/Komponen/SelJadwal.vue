@@ -9,16 +9,14 @@ import Lencana from './Lencana.vue'
 // Agama Islam dan Agama Kristen, atau kelas yang dibagi dua ruang. Dipakai
 // tabel di laptop dan kartu kelas di HP.
 //
-// Dibuat rapat atas permintaan pemilik produk 29 November 2026: ruang hanya
-// ditulis kalau namanya bukan nama kelas itu, dan ruang tanpa pengawas cukup
-// titik kuning yang keterangannya ada di pita jenjang. Sel berisi lebih dari
-// satu mulai tertutup sebagai satu baris ringkas, dan bagiannya baru tampil
-// sesudah diketuk, permintaan pemilik produk di hari yang sama. Keadaan buka
-// tutupnya hanya milik sel itu dan tidak diingat.
+// Dibuat rapat atas permintaan pemilik produk 29 November 2026: nama ruang
+// tidak ditulis sama sekali (ada di rinciannya), dan ruang tanpa pengawas
+// cukup titik kuning yang keterangannya ada di ringkasan jenjang. Sel berisi
+// lebih dari satu mulai tertutup sebagai satu baris ringkas, dan bagiannya baru
+// tampil sesudah diketuk. Keadaan buka tutupnya hanya milik sel itu dan tidak
+// diingat.
 const props = defineProps({
     isi: { type: Array, required: true },
-    // Nama baris kelasnya, untuk menyembunyikan ruang yang bernama sama.
-    kelas: { type: String, default: null },
     // Warna titik mapel paralel, atau null.
     titik: { type: Function, required: true },
     pakaiPengawas: { type: Boolean, default: true },
@@ -33,7 +31,6 @@ const KEADAAN = {
 
 const kunciKeadaan = (satu) => (satu.waktu_habis ? 'waktu_habis' : satu.status)
 const keadaan = (satu) => KEADAAN[kunciKeadaan(satu)] ?? null
-const ruangLain = (satu) => satu.ruangan !== props.kelas
 
 const dibuka = ref(false)
 const dibagi = computed(() => props.isi.length > 1)
@@ -90,7 +87,6 @@ const ringkas = computed(() => {
                     <span v-if="titik(satu.mapel)" class="size-2.5 shrink-0 rounded-full" :class="titik(satu.mapel)" aria-hidden="true" />
                     <span class="min-w-0 text-base font-semibold wrap-break-word" :class="satu.mapel ? '' : 'text-slate-600'">{{ satu.mapel ?? 'Belum ada siswa' }}</span>
                     <span v-if="dibagi && satu.mapel" class="text-sm whitespace-nowrap text-slate-600">· {{ satu.siswa }}</span>
-                    <span v-if="ruangLain(satu)" class="min-w-0 text-sm text-slate-600 wrap-break-word">· di {{ satu.ruangan }}</span>
                     <span v-if="pakaiPengawas && satu.tanpaPengawas" class="size-2.5 shrink-0 rounded-full bg-amber-500" title="Belum ada pengawas">
                         <span class="sr-only">Belum ada pengawas</span>
                     </span>

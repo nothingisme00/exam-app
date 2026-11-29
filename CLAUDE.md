@@ -10465,6 +10465,24 @@ di bawah kartu. Baris mapel yang dibuka, `lipatMapel`, `rentangSesi`, dan
    atau ditutup kalau semuanya ditutup. Diketuk membuka tautan tiap bagian.
    Keadaannya `ref` lokal per sel, tidak diingat. Nama kelas dan jam di HP
    rata atas supaya sejajar dengan baris pertama sel yang dibuka.
+7. **Malam hari yang sama pita biru jenjang diganti tab,** karena pemilik
+   produk menilainya kuno dan memilih dari tiga pendekatan baru (lencana
+   jenjang di kolom kiri dan kotak bergaris kiri warna tidak dipilih). Kartu
+   hari yang dibuka berisi tombol X, XI, XII berangka siswa, meniru tombol
+   jenjang Jadwalkan ujian, lalu satu baris ringkasan jenjang itu bersama
+   Cetak daftar hadir dan Batalkan ujian, lalu satu tabel saja. Pilihannya
+   `jenjangDipilih` berkunci tanggal, dikosongkan bersama `lipat` begitu cari
+   atau penyaring berubah, dan `tabelTampil` jatuh ke jenjang pertama kalau
+   jenjang pilihan tersaring keluar. Hari satu jenjang tanpa tombol, nama
+   jenjangnya ditulis di depan ringkasan. Butir 5 tetap, hanya tombolnya
+   pindah ke baris ringkasan.
+8. **Sel tidak menulis nama ruang sama sekali,** permintaan pemilik produk
+   yang sama. Prop `kelas` di `SelJadwal` sudah dibuang. Ruangnya terbaca di
+   rincian jadwal lewat tautan sel.
+9. **Kepala kolom jam satu baris,** "07:30 - 09:00 · 90 menit", lama dalam
+   menit saja dan tanpa jeda, `truncate` dengan `title` kalau kolomnya sempit.
+   Kepala kolom tanpa latar abu, hanya garis bawah. Diukur di 1366 dengan
+   bilah terbuka: tabel dua kolom jam tidak meluap.
 
 **Kata Sesi diganti jam** di Jadwalkan ujian (`labelJam`: Pukul 07:30, Tambah
 jam, hitungan jam mulai), tombol jam di `DaftarRuang.vue`, beranda Pengawasan,

@@ -9,7 +9,7 @@ import Lencana from '../../Komponen/Lencana.vue'
 import LinkBersama from '../../Komponen/LinkBersama.vue'
 import SelJadwal from '../../Komponen/SelJadwal.vue'
 import Utama from '../../Layouts/Utama.vue'
-import { jumlahTanpaPengawas, lamaWaktu, susunJadwalHari, ujianDiSesi } from '../../jadwal.js'
+import { jumlahTanpaPengawas, susunJadwalHari, ujianDiSesi } from '../../jadwal.js'
 import { tanya } from '../../tanya.js'
 
 const props = defineProps({
@@ -45,9 +45,18 @@ const ringkasan = computed(() => [
 // ruang yang cocok tidak tersembunyi. Tidak diingat antarhalaman.
 const lipat = ref({})
 
+// Satu jenjang tampil sekali lewat tombol X, XI, XII di tiap kartu hari,
+// keputusan pemilik produk 29 November 2026 yang menggantikan pita biru per
+// jenjang. Kuncinya tanggal, isinya nama tabel. Jenjang yang belum dipilih
+// atau sudah tersaring keluar jatuh ke jenjang pertama.
+const jenjangDipilih = ref({})
+
 watch([cari, tanpaPengawas], () => {
     lipat.value = {}
+    jenjangDipilih.value = {}
 })
+
+const tabelTampil = (satu) => satu.jenjang.find((tabel) => tabel.nama === jenjangDipilih.value[satu.tanggal]) ?? satu.jenjang[0]
 
 const hariDibuka = (satu) => lipat.value[satu.tanggal] ?? menyaring.value
 
@@ -105,8 +114,8 @@ function simpan() {
 // satu paket, misalnya Agama Islam dan Agama Kristen di ruang yang sama,
 // menanyakan paket mana dulu. Dari tabel jenjang hanya paket jenjang itu.
 //
-// Sejak 29 November 2026 satu tombol Batalkan ujian per jenjang di pitanya,
-// bukan di tiap kolom jam, supaya tabelnya rapat. Kartunya mengelompokkan
+// Sejak 29 November 2026 satu tombol Batalkan ujian untuk jenjang yang sedang
+// tampil, bukan di tiap kolom jam, supaya tabelnya rapat. Kartunya mengelompokkan
 // ujian per jam, dan langsung ke kartu tanya kalau hanya satu.
 const pilihBatal = ref(null)
 
@@ -327,50 +336,53 @@ async function batalkan(sesi, ujian) {
                             </button>
                         </h2>
 
-                        <div v-if="hariDibuka(satu)" :id="'isi-' + satu.tanggal">
-                            <!-- Semua ruang hari itu dicetak sekaligus sebelum
-                                 ujian, keputusan pemilik produk 22 November 2026.
-                                 Batalkan ada di tiap baris sesi. -->
-                            <div class="flex flex-wrap items-center justify-end gap-2 px-4 py-3 @3xl:px-5">
-                                <a
-                                    :href="'/pengawas/daftar-hadir/' + satu.tanggal"
-                                    target="_blank"
-                                    class="tombol tombol-sekunder tombol-kecil"
-                                >
-                                    <Ikon nama="cetak" kelas="h-5 w-5" />
-                                    Cetak daftar hadir
-                                </a>
-                            </div>
-
-                            <!-- Satu tabel per jenjang: tiap kelas satu baris dan
-                                 tiap jam mulai satu kolom, seperti jadwal ujian yang
-                                 ditempel di papan sekolah, keputusan pemilik produk
-                                 29 November 2026. Kepala jenjang berpita warna
-                                 sekolah supaya tabel X, XI, dan XII langsung beda.
-                                 Di kartu hari yang sempit tiap kelas jadi satu kartu. -->
-                            <div class="space-y-3 px-4 pb-4 @3xl:px-5 @3xl:pb-5">
-                                <section
+                        <div v-if="hariDibuka(satu)" :id="'isi-' + satu.tanggal" class="space-y-3 px-4 pb-4 @3xl:px-5 @3xl:pb-5">
+                            <!-- Satu jenjang tampil sekali lewat tombol X, XI,
+                                 XII, keputusan pemilik produk 29 November 2026,
+                                 menggantikan pita biru per jenjang yang dinilai
+                                 kuno. Tombolnya meniru tombol jenjang Jadwalkan
+                                 ujian. -->
+                            <div v-if="satu.jenjang.length > 1" class="flex flex-wrap gap-2 pt-1" role="group" aria-label="Jenjang">
+                                <button
                                     v-for="tabel in satu.jenjang"
                                     :key="tabel.nama"
-                                    class="overflow-hidden rounded-xl border border-slate-200"
-                                    :aria-label="'Jadwal ' + tabel.nama"
+                                    type="button"
+                                    class="tombol grow basis-0 px-2 sm:grow-0 sm:basis-auto sm:px-5"
+                                    :class="tabelTampil(satu).nama === tabel.nama ? 'tombol-utama' : 'tombol-sekunder'"
+                                    :aria-pressed="tabelTampil(satu).nama === tabel.nama"
+                                    @click="jenjangDipilih[satu.tanggal] = tabel.nama"
                                 >
-                                    <!-- Pita satu baris, dan satu tombol Batalkan
-                                         ujian per jenjang, supaya tabelnya rapat. -->
-                                    <!-- Di kartu sempit angkanya turun ke baris kedua,
-                                         supaya tombol tetap sebaris dengan judul. -->
-                                    <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 bg-merek-700 py-1.5 pr-2 pl-4 text-white">
-                                        <h3 class="text-base font-bold @max-3xl:mr-auto">{{ tabel.nama }}</h3>
-                                        <p class="text-sm text-white @3xl:mr-auto @max-3xl:order-last @max-3xl:basis-full @max-3xl:pb-1">
-                                            <span class="whitespace-nowrap">{{ tabel.jam }}</span> ·
-                                            <span class="whitespace-nowrap">{{ angka(tabel.ruang) }} ruang</span> ·
-                                            <span class="whitespace-nowrap">{{ angka(tabel.siswa) }} siswa</span>
-                                            <!-- Titiknya sama dengan titik di sel ruang
-                                                 yang belum ada pengawasnya. -->
-                                            <template v-if="pakaiPengawas && tabel.tanpaPengawas">
-                                                · <span class="inline-flex items-center gap-1.5 font-semibold whitespace-nowrap"><span class="size-2.5 rounded-full bg-amber-500" aria-hidden="true" />{{ angka(tabel.tanpaPengawas) }} belum ada pengawas</span>
-                                            </template>
-                                        </p>
+                                    <span v-if="tabel.nama.startsWith('Kelas ')"><span class="sr-only sm:not-sr-only">Kelas </span>{{ tabel.nama.replace('Kelas ', '') }}</span>
+                                    <span v-else>{{ tabel.nama }}</span>
+                                    <span class="text-sm font-normal opacity-80">{{ angka(tabel.siswa) }}</span>
+                                </button>
+                            </div>
+
+                            <template v-for="tabel in [tabelTampil(satu)]" :key="tabel.nama">
+                                <!-- Ringkasan jenjang yang tampil, lalu Cetak
+                                     daftar hadir semua ruang hari itu (22 November
+                                     2026) dan Batalkan ujian jenjang ini. -->
+                                <div class="flex flex-wrap items-center gap-x-3 gap-y-2" :class="satu.jenjang.length > 1 ? '' : 'pt-1'">
+                                    <p class="mr-auto text-sm text-slate-600">
+                                        <span v-if="satu.jenjang.length === 1" class="font-semibold text-slate-900">{{ tabel.nama }} · </span>
+                                        <span class="whitespace-nowrap tabular-nums">{{ tabel.jam }}</span> ·
+                                        <span class="whitespace-nowrap">{{ angka(tabel.ruang) }} ruang</span> ·
+                                        <span class="whitespace-nowrap">{{ angka(tabel.siswa) }} siswa</span>
+                                        <!-- Titiknya sama dengan titik di sel ruang
+                                             yang belum ada pengawasnya. -->
+                                        <template v-if="pakaiPengawas && tabel.tanpaPengawas">
+                                            · <span class="inline-flex items-center gap-1.5 font-medium whitespace-nowrap text-amber-700"><span class="size-2.5 rounded-full bg-amber-500" aria-hidden="true" />{{ angka(tabel.tanpaPengawas) }} belum ada pengawas</span>
+                                        </template>
+                                    </p>
+                                    <div class="flex flex-wrap gap-2">
+                                        <a
+                                            :href="'/pengawas/daftar-hadir/' + satu.tanggal"
+                                            target="_blank"
+                                            class="tombol tombol-sekunder tombol-kecil"
+                                        >
+                                            <Ikon nama="cetak" kelas="h-5 w-5" />
+                                            Cetak daftar hadir
+                                        </a>
                                         <button
                                             v-if="tabel.sesi.some(bolehBatal)"
                                             type="button"
@@ -380,9 +392,15 @@ async function batalkan(sesi, ujian) {
                                             Batalkan ujian
                                         </button>
                                     </div>
+                                </div>
 
+                                <!-- Tiap kelas satu baris dan tiap jam mulai satu
+                                     kolom, seperti jadwal ujian yang ditempel di
+                                     papan sekolah. Di kartu hari yang sempit tiap
+                                     kelas jadi satu kartu. -->
+                                <section class="overflow-hidden rounded-xl border border-slate-200" :aria-label="'Jadwal ' + tabel.nama">
                                     <!-- Keterangan warna mapel yang diujikan bersamaan. -->
-                                    <ul v-if="tabel.paralel.length" class="flex flex-wrap gap-x-4 gap-y-1 border-b border-slate-200 px-4 py-1.5 text-sm text-slate-700">
+                                    <ul v-if="tabel.paralel.length" class="flex flex-wrap gap-x-4 gap-y-1 border-b border-slate-200 px-4 py-2 text-sm text-slate-700">
                                         <li v-for="mapel in tabel.paralel" :key="mapel" class="inline-flex items-center gap-1.5">
                                             <span class="size-2.5 shrink-0 rounded-full" :class="titikMapel(satu, mapel)" aria-hidden="true" />
                                             {{ mapel }}
@@ -390,26 +408,28 @@ async function batalkan(sesi, ujian) {
                                     </ul>
 
                                     <!-- Mulai 768 piksel: tabel. Templat kolomnya
-                                         dari kolomTabel, satu kolom per jam. -->
+                                         dari kolomTabel, satu kolom per jam. Kepala
+                                         kolom jam satu baris, rentang dan lamanya,
+                                         tanpa jeda, keputusan pemilik produk 29
+                                         November 2026. -->
                                     <div role="table" :aria-label="'Jadwal ' + tabel.nama" class="hidden @3xl:grid" :style="kolomTabel(tabel)">
                                         <div role="row" class="contents">
-                                            <span role="columnheader" class="bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-600">Kelas</span>
+                                            <span role="columnheader" class="border-b border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-600">Kelas</span>
                                             <span
                                                 v-for="sesi in tabel.sesi"
                                                 :key="sesi.kunci"
                                                 role="columnheader"
-                                                class="flex flex-wrap items-baseline gap-x-2 border-l border-slate-200 bg-slate-50 px-3 py-2"
+                                                class="truncate border-b border-l border-slate-200 px-3 py-2.5 whitespace-nowrap"
+                                                :title="sesi.jam + ' · ' + sesi.menit + ' menit'"
                                             >
-                                                <span class="text-base font-semibold whitespace-nowrap tabular-nums">{{ sesi.jam }}</span>
-                                                <span class="text-sm whitespace-nowrap text-slate-600">
-                                                    {{ lamaWaktu(sesi.menit) }}<template v-if="sesi.jeda"> · jeda {{ lamaWaktu(sesi.jeda.menit) }}</template>
-                                                </span>
+                                                <span class="text-base font-semibold tabular-nums">{{ sesi.jam }}</span>
+                                                <span class="text-sm text-slate-600"> · {{ sesi.menit }} menit</span>
                                             </span>
                                         </div>
-                                        <div v-for="baris in tabel.kelas" :key="baris.nama ?? ''" role="row" class="contents">
+                                        <div v-for="(baris, urut) in tabel.kelas" :key="baris.nama ?? ''" role="row" class="contents">
                                             <!-- Rata atas, supaya tetap sejajar dengan baris
                                                  pertama sel yang dibuka. -->
-                                            <span role="rowheader" class="border-t border-slate-200 px-3 pt-0.5">
+                                            <span role="rowheader" class="px-3 pt-0.5" :class="urut ? 'border-t border-slate-200' : ''">
                                                 <span class="flex min-h-11 items-center text-base font-semibold wrap-break-word" :class="baris.nama ? '' : 'text-slate-600'">
                                                     <span>{{ baris.nama ?? 'Tanpa kelas' }}<span class="font-normal text-slate-600"> · {{ angka(baris.siswa) }}</span></span>
                                                 </span>
@@ -418,12 +438,12 @@ async function batalkan(sesi, ujian) {
                                                 v-for="sesi in tabel.sesi"
                                                 :key="sesi.kunci"
                                                 role="cell"
-                                                class="min-w-0 border-t border-l border-slate-200 p-0.5"
+                                                class="min-w-0 border-l border-slate-200 p-0.5"
+                                                :class="urut ? 'border-t' : ''"
                                             >
                                                 <SelJadwal
                                                     v-if="baris.sel[sesi.mulai]"
                                                     :isi="baris.sel[sesi.mulai]"
-                                                    :kelas="baris.nama"
                                                     :titik="(mapel) => titikMapel(satu, mapel)"
                                                     :pakai-pengawas="pakaiPengawas"
                                                 />
@@ -446,7 +466,6 @@ async function batalkan(sesi, ujian) {
                                                         <SelJadwal
                                                             class="min-w-0 grow"
                                                             :isi="baris.sel[sesi.mulai]"
-                                                            :kelas="baris.nama"
                                                             :titik="(mapel) => titikMapel(satu, mapel)"
                                                             :pakai-pengawas="pakaiPengawas"
                                                         />
@@ -456,7 +475,7 @@ async function batalkan(sesi, ujian) {
                                         </li>
                                     </ul>
                                 </section>
-                            </div>
+                            </template>
                         </div>
                     </section>
                 </div>
