@@ -30,7 +30,7 @@ class TampilanRequest extends Isian
             'kepala_sekolah' => ['nullable', 'string', 'max:150'],
             'nip_kepala_sekolah' => ['nullable', 'string', 'max:30'],
             'kota' => ['nullable', 'string', 'max:50'],
-            'alamat' => ['nullable', 'string', 'max:100'],
+            'alamat' => ['nullable', 'string', 'max:255'],
         ];
     }
 

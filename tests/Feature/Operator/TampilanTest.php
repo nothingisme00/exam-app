@@ -215,6 +215,26 @@ class TampilanTest extends TestCase
         $this->assertNull($operator->sekolah->fresh()->alamat);
     }
 
+    // Superadmin menulis alamat yang sama di kotak dua baris. Dulu operator
+    // dibatasi 100 huruf, jadi alamat panjang dari superadmin membuat Simpan
+    // tampilan ditolak walaupun yang diganti hanya warna. Audit 29 November
+    // 2026.
+    public function test_alamat_panjang_dua_baris_tetap_bisa_disimpan(): void
+    {
+        $operator = $this->buatAkun(Peran::Operator, 'operator');
+        $alamat = "Jl. Raya Galang Insan Mandiri No. 123, RT 01/RW 02, Kelurahan Sukamaju,\n"
+            .'Kecamatan Cibitung, Kabupaten Bekasi, Jawa Barat 17520';
+        $operator->sekolah->update(['alamat' => $alamat]);
+
+        $this->actingAs($operator)->put('/operator/tampilan', ['warna' => 'ungu', 'alamat' => $alamat])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($alamat, $operator->sekolah->fresh()->alamat);
+
+        $this->actingAs($operator)->put('/operator/tampilan', ['warna' => 'ungu', 'alamat' => str_repeat('a', 256)])
+            ->assertSessionHasErrors('alamat');
+    }
+
     public function test_isian_yang_dikosongkan_kembali_ke_bawaan(): void
     {
         $operator = $this->buatAkun(Peran::Operator, 'operator');

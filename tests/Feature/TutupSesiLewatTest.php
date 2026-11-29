@@ -170,6 +170,9 @@ class TutupSesiLewatTest extends TestCase
         $this->assertNotNull($tugas, 'Tanpa jadwal, sesi yang lupa ditutup tetap tertahan selamanya.');
         $this->assertSame('* * * * *', $tugas->expression);
         $this->assertTrue($tugas->withoutOverlapping);
+        // Bawaan Laravel 24 jam. Proses yang mati paksa di tengah jalan dulu
+        // menahan penutup ruang sehari penuh. Audit 29 November 2026.
+        $this->assertSame(10, $tugas->expiresAt);
     }
 
     // Selama jeda sejam sebelum ditutup sendiri, daftar menulis Waktu habis,

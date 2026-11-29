@@ -94,9 +94,11 @@ const rentang = (dari, sampai) => (dari === sampai ? String(dari) : dari + '-' +
 // nama ruang yang diganti, dan batas kelas yang dibagi dua ruang.
 //
 // - Kelas yang siswanya di satu ruang duduk utuh di ruang itu. Siswa di dua
-//   ruang atau lebih berarti kelas dibagi: batasnya urut terbesar di ruang
-//   berisi urut terkecil, dan bagian kedua di ruang yang paling banyak dipakai
-//   sisanya.
+//   ruang atau lebih berarti kelas dibagi, kalau absen tiap ruangnya
+//   berurutan: batasnya urut terbesar di ruang berisi urut terkecil, dan
+//   bagian kedua di ruang yang paling banyak dipakai sisanya. Yang tercecer,
+//   misalnya diatur sendiri di rincian jadwal, duduk utuh di ruang yang paling
+//   banyak siswanya (audit 29 November 2026).
 // - Bagian yang ruangnya bernama sama digabung jadi satu ruang. Pemiliknya
 //   bagian yang namanya sama dengan nama ruang, kalau ada. Nama ruang hanya
 //   dicatat sebagai nama yang diganti kalau bukan nama bawaannya, supaya ruang
@@ -126,12 +128,16 @@ export function susunanTerakhir(kelas, ruangTerakhir) {
         }
 
         const urut = [...per.entries()].sort((a, b) => Math.min(...a[1]) - Math.min(...b[1]))
-        tempat.push({ id: String(satu.id), nama: satu.nama, ruang: urut[0][0] })
+        const berurutan = urut.every(([, isi], ke) => ke === 0 || Math.min(...isi) > Math.max(...urut[ke - 1][1]))
 
-        if (urut.length > 1 && satu.jumlah >= 2) {
+        if (urut.length > 1 && berurutan && satu.jumlah >= 2) {
+            tempat.push({ id: String(satu.id), nama: satu.nama, ruang: urut[0][0] })
             batas[satu.id] = Math.max(...urut[0][1])
             const kedua = urut.slice(1).sort((a, b) => b[1].length - a[1].length)[0][0]
             tempat.push({ id: satu.id + ':2', nama: satu.nama + ' (2)', ruang: kedua })
+        } else {
+            const terbanyak = urut.reduce((paling, butir) => (butir[1].length > paling[1].length ? butir : paling))
+            tempat.push({ id: String(satu.id), nama: satu.nama, ruang: terbanyak[0] })
         }
     }
 

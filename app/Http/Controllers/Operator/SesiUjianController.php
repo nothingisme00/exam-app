@@ -274,11 +274,12 @@ class SesiUjianController extends Controller
             // Ruang jenjang lain, keputusan pemilik produk 28 November 2026:
             // jadwal yang masih bisa ditumpangi, dan semua kelas tahun ini.
             'jadwalAda' => $tahun ? $this->jadwalAda($tahun) : collect(),
-            // Ruang terakhir tiap siswa di UTS atau UAS semester ini, supaya
-            // kelas yang sudah diatur ruangnya tidak diatur lagi untuk mapel
-            // berikutnya, keputusan pemilik produk 28 November 2026. Satu
-            // baris per siswa lewat DISTINCT ON. Disusun jadi ruang per kelas
-            // oleh susunanTerakhir di resources/js/jadwal.js.
+            // Ruang terakhir tiap siswa di UTS atau UAS mapel umum semester
+            // ini, tanpa jadwal susulan, supaya kelas yang sudah diatur
+            // ruangnya tidak diatur lagi untuk mapel berikutnya, keputusan
+            // pemilik produk 28 November 2026. Satu baris per siswa lewat
+            // DISTINCT ON. Disusun jadi ruang per kelas oleh susunanTerakhir
+            // di resources/js/jadwal.js.
             'ruangTerakhir' => $tahun ? $this->ruangTerakhir($tahun) : (object) [],
             'kelasLain' => $tahun
                 ? Kelas::where('tahun_ajaran_id', $tahun->id)->orderBy('tingkat')->orderBy('nama')->get(['id', 'nama', 'tingkat'])
@@ -286,17 +287,41 @@ class SesiUjianController extends Controller
         ]);
     }
 
+    // Hanya ujian mapel umum, dan hanya jam yang diikuti paling sedikit
+    // seperempat kelas siswa itu, audit 29 November 2026. Jadwal susulan yang
+    // berisi beberapa siswa dan ruang ujian agama atau jurusan bukan susunan
+    // ruang kelasnya. Dulu dua siswa susulan membuat kelasnya terbaca dibagi
+    // dua ruang, dan siswa absen terakhir ditaruh di Ruang Susulan untuk mapel
+    // berikutnya.
     private function ruangTerakhir(TahunAjaran $tahun): object
     {
-        return (object) PesertaUjian::join('sesi_ujian as s', 's.id', '=', 'peserta_ujian.sesi_id')
+        $ukuran = DB::table('anggota_kelas')
+            ->join('kelas', 'kelas.id', '=', 'anggota_kelas.kelas_id')
+            ->where('kelas.tahun_ajaran_id', $tahun->id)
+            ->groupBy('anggota_kelas.kelas_id')
+            ->select('anggota_kelas.kelas_id', DB::raw('count(*) as ukuran'));
+
+        $jam = PesertaUjian::join('sesi_ujian as s', 's.id', '=', 'peserta_ujian.sesi_id')
             ->join('paket_ujian as p', 'p.id', '=', 'peserta_ujian.paket_id')
+            ->join('mapel as m', 'm.id', '=', 'p.mapel_id')
+            ->join('anggota_kelas as ak', 'ak.siswa_id', '=', 'peserta_ujian.siswa_id')
+            ->joinSub($ukuran, 'u', 'u.kelas_id', '=', 'ak.kelas_id')
             ->where('s.tahun_ajaran_id', $tahun->id)
             ->whereIn('p.jenis_ujian', PaketUjian::JENIS_UJIAN)
-            ->select(DB::raw('distinct on (peserta_ujian.siswa_id) peserta_ujian.siswa_id, s.ruangan'))
-            ->orderBy('peserta_ujian.siswa_id')
-            ->orderByDesc('s.jadwal_mulai')
-            ->orderByDesc('s.id')
+            ->whereNull('m.agama')
+            ->whereNull('m.jurusan')
             ->toBase()
+            ->select([
+                'peserta_ujian.siswa_id', 's.id as sesi_id', 's.ruangan', 's.jadwal_mulai', 'u.ukuran',
+                DB::raw('count(*) over (partition by ak.kelas_id, s.jadwal_mulai) as sekelas'),
+            ]);
+
+        return (object) DB::query()->fromSub($jam, 'j')
+            ->whereRaw('j.sekelas * 4 >= j.ukuran')
+            ->select(DB::raw('distinct on (j.siswa_id) j.siswa_id, j.ruangan'))
+            ->orderBy('j.siswa_id')
+            ->orderByDesc('j.jadwal_mulai')
+            ->orderByDesc('j.sesi_id')
             ->pluck('ruangan', 'siswa_id')
             ->all();
     }

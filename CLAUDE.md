@@ -5242,11 +5242,12 @@ ada yang membuka halaman, dan selama jeda sejam lencananya Waktu habis. PRD
 
 Hal yang gampang rusak:
 
-1. **`ujian:tutup-sesi-lewat` tiap menit dengan `withoutOverlapping`** di
+1. **`ujian:tutup-sesi-lewat` tiap menit dengan `withoutOverlapping(10)`** di
    `routes/console.php`. `schedule:work` memanggil `schedule:run` baru tiap
    menit, jadi jadwal baru langsung terpakai tanpa memulai ulang beta. Jeda
    sejam `TutupSesi::JEDA_MENIT` tidak berubah. Tesnya mencocokkan ekspresi
-   `* * * * *` di `TutupSesiLewatTest`.
+   `* * * * *` di `TutupSesiLewatTest`. Kuncinya 10 menit sejak 29 November
+   2026, lihat bagian audit ketujuh di akhir berkas.
 2. **`jalankan.bat` ikut menyalakan penjadwal,** jendela bernama sama dengan
    milik `beta.bat` supaya `matikan.bat` ikut mematikannya. Dulu database dev
    tidak pernah menutup ruang sendiri.
@@ -9910,11 +9911,13 @@ gampang rusak:
    `TampilanController::update` yang mengeluarkannya dari isian tampilan.
    Kolom itu sama dengan yang diisi superadmin, jadi tidak ada dua sumber.
    Isiannya Alamat sekolah di kartu Identitas sekolah Pengaturan, prop
-   `alamatSekolah`, paling banyak 100 huruf.
+   `alamatSekolah`. Sejak 29 November 2026 kotak tiga baris paling banyak 255
+   huruf, batasnya sama dengan kotak dua baris superadmin, lihat bagian audit
+   ketujuh di akhir berkas. Dulu isian satu baris 100 huruf.
 2. **Alamat dikunci satu baris** lewat `nowrap` dan `ellipsis` di `.kop
    .alamat`, beserta `min-width: 0` di `.kop .teks`. Ini menjaga alamat
    panjang yang diisi superadmin tidak melempar tanda tangan pengawas ke
-   lembar kedua.
+   lembar kedua. Ganti baris di alamat dua baris ikut jadi spasi.
 3. **Ditakar lewat PDF Chrome tanpa layar:** 40 siswa dengan dua logo dan
    alamat masih selembar, dan 41 siswa jadi dua lembar. Itu sama dengan
    sebelum kop diubah, jadi `RUANG_BARIS_MM` tetap 200. Alamat dua baris
@@ -9983,13 +9986,17 @@ Hal yang gampang rusak:
    `siswa_id → ruangan` berisi ruang terakhir tiap siswa di UTS atau UAS
    tahun ajaran aktif. Satu query `DISTINCT ON (siswa_id)` urut `jadwal_mulai`
    lalu id sesi turun, jadi paling banyak satu baris per siswa. Ulangan harian
-   tidak ikut, karena ruangnya ruang kelas guru.
+   tidak ikut, karena ruangnya ruang kelas guru. Sejak 29 November 2026 hanya
+   mapel umum dan hanya jam yang diikuti paling sedikit seperempat kelas,
+   lihat bagian audit ketujuh di akhir berkas.
 2. **`susunanTerakhir` di `resources/js/jadwal.js`** menggantikan
    `pakaiSusunanLama` dan `diingat`, dan menghasilkan `rumah`, `nama`, dan
    `batas` untuk `pilihPaket`. Siswa satu kelas di satu ruang berarti kelas
    utuh. Di dua ruang berarti dibagi, dengan batas urut terbesar di ruang
-   berisi urut terkecil. Urutnya dari daftar kelas paket, yang dihitung
-   sebelum disaring sasaran mapel.
+   berisi urut terkecil, tetapi hanya kalau absen tiap ruangnya berurutan
+   sejak 29 November 2026. Yang tercecer utuh di ruang yang paling banyak
+   siswanya. Urutnya dari daftar kelas paket, yang dihitung sebelum disaring
+   sasaran mapel.
 3. **Bagian yang ruangnya bernama sama digabung jadi satu ruang.** Pemiliknya
    bagian yang namanya sama dengan nama ruang, kalau ada, selain itu bagian
    pertama. Nama ruang dicatat sebagai nama yang diganti hanya kalau bukan
@@ -10546,3 +10553,81 @@ Hal yang gampang rusak:
    sama di mana pun. Berkas sekolah sungguhan tidak berubah satu huruf.
 
 Tesnya `test_nama_berkas_unduhan_simulasi_menyebut_simulasi` di `SimulasiTest`.
+
+## Perubahan 29 November 2026: audit ketujuh
+
+Pemilik produk minta seluruh aplikasi diperiksa: bug, celah keamanan, query dan
+kode yang boros, dan apa saja yang membuat lambat. Yang dibaca utuh seluruh
+diff server sesudah audit keenam (commit `8d006dd`, 36 commit), ditambah
+penyisiran seluruh aplikasi: SQL mentah, `v-html` dan `{!! !!}`, penyimpanan
+massal dari kiriman utuh, jalur panas mesin ujian dan pengawas, indeks, dan
+ukuran berkas build. **Tidak ada celah keamanan baru.** Tiap perbaikan dimulai
+dari tes yang merah di kode lama. Tidak ada migrasi.
+
+**1. Ruang terakhir tidak lagi terbaca dari jadwal susulan.** Dulu
+`ruangTerakhir` mengambil ruang UTS atau UAS terakhir tiap siswa apa adanya.
+Sesudah UTS, dua siswa X DKV absen 7 dan 22 ikut susulan di Ruang Susulan,
+lalu saat UAS dijadwalkan kelasnya terbaca dibagi dua ruang dan siswa absen 30
+ditaruh di Ruang Susulan. Siswa Kristen yang duduk di ruang lain untuk ujian
+agama membuat hal yang sama. Hal yang gampang rusak:
+
+1. **`ruangTerakhir` hanya membaca ujian mapel umum, dan hanya jam yang
+   diikuti paling sedikit seperempat kelas siswa itu.** Jumlah anggota kelas
+   tahun ajaran aktif lewat subquery `u`, jumlah sekelas di jam itu lewat
+   `count(*) over (partition by ak.kelas_id, s.jadwal_mulai)`, lalu
+   `distinct on (siswa_id)` di luar, tetap satu query. Seperempat, bukan
+   separuh, supaya kelas yang dibagi dua ruang di jam berbeda tetap teringat.
+   Kelas kecil dua siswa dengan satu siswa di ujian lain tetap terhitung,
+   tesnya `test_layar_jadwalkan_membawa_ruang_terakhir_tiap_siswa`.
+2. **`susunanTerakhir` hanya membagi kelas kalau absen tiap ruangnya
+   berurutan,** yaitu absen terkecil tiap ruang lebih besar dari absen
+   terbesar ruang sebelumnya. Yang tercecer, misalnya diatur sendiri di rincian
+   jadwal, utuh di ruang yang paling banyak siswanya.
+3. Akibat yang diterima: susunan ruang ujian agama atau jurusan tidak diingat
+   untuk ujian agama atau jurusan berikutnya. Paketnya mulai dari ruang kelas
+   seperti biasa.
+
+**2. Kunci penjadwal lepas sesudah 10 menit.** `ujian:tutup-sesi-lewat` dan
+`ujian:buka-ruang-sendiri` memakai `withoutOverlapping(10)`,
+`ujian:cadangan-telegram` `withoutOverlapping(120)`. Bawaannya 1440 menit.
+Laravel melepas kunci kalau prosesnya dihentikan baik baik (butuh pcntl),
+tetapi tidak kalau mati paksa: listrik padam, kehabisan memori, atau jendela
+penjadwal di laptop beta yang ditutup tepat saat perintah jalan, karena
+Windows tanpa pcntl. Dulu sehari penuh ruang yang lewat tidak ditutup, koreksi
+esai dan rilis nilai tertahan, dan ruang sekolah tanpa pengawas hanya terbuka
+lewat layar Pengawasan operator. Pemantau server tidak melihatnya, karena tanda
+penjadwal tetap disentuh. Perintah baru yang tiap menit memakai
+`withoutOverlapping` wajib diberi angka juga.
+
+**3. Alamat sekolah satu batas untuk operator dan superadmin.** Dulu superadmin
+menulis alamat di kotak dua baris tanpa batas, sedangkan operator di isian satu
+baris 100 huruf. Alamat panjang membuat Simpan tampilan ditolak walaupun yang
+diganti hanya warna, dan alamat dua baris tampil menempel lalu tersimpan
+menempel begitu disunting. Sekarang `max:255` di `TampilanRequest`,
+`SekolahBaruRequest`, dan `UbahSekolahRequest`, dan keduanya `textarea`
+`maxlength="255"`. Kop daftar hadir tetap satu baris.
+
+**4. Jadwal ikut agama tidak memakai ruang yang jamnya sudah lewat.**
+`JadwalSiswa::ikutiSasaran` dan `ikutiSasaranSemua` memeriksa
+`jadwal_selesai > now()` di keempat pembacaan ruang, sama dengan `sudahIkut`.
+Dulu ruang kemarin yang tidak pernah dibuka bisa dipilih sebagai ruang teman
+sekelas, dengan kabar daftar hadir yang sudah tidak berguna.
+
+Dicatat dan tidak diubah:
+
+1. Beranda Pengawasan operator membaca daftar lengkap semua siswa hari itu
+   hanya untuk angka per ruang, kira kira 0,15 detik tiap 30 detik. Sengaja
+   satu pintu dengan papan pantau.
+2. Aturan `exists` per siswa di Jadwalkan ujian, sekitar 200 query, di bawah
+   0,1 detik.
+3. Tiap kiriman jawaban menulis satu baris `sessions`, bawaan sesi Laravel.
+4. Batas bawah browser nyata Chrome 99, karena CSS Tailwind 4 memakai
+   `@layer`. `.at()` (Chrome 92) dan `structuredClone` (98) jadi tidak
+   menurunkannya.
+5. **Uji beban belum diulang sejak HP mengirim tiap 5 detik (18 November).**
+   k6 belum terpasang di laptop, dan ujinya harus ke server tanpa data
+   sungguhan. Pemilik produk yang memutuskan kapan.
+
+Tesnya di `SesiUjianTest`, `tests/js/jadwal.test.js`, `TutupSesiLewatTest`,
+`TanpaPengawasTest`, `CadanganTelegramTest`, `TampilanTest`,
+`BanyakSekolahTest`, dan `JadwalIkutSasaranTest`.

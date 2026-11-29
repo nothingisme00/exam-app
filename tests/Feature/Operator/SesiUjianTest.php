@@ -548,6 +548,41 @@ class SesiUjianTest extends TestCase
         );
     }
 
+    // Jadwal susulan dan ruang ujian agama bukan susunan ruang kelasnya, audit
+    // 29 November 2026. Dulu siswa susulan membuat kelasnya terbaca dibagi dua
+    // ruang, dan layar menaruh siswa absen terakhir di Ruang Susulan untuk
+    // mapel berikutnya.
+    public function test_ruang_terakhir_tidak_terbaca_dari_jadwal_susulan_dan_ujian_agama(): void
+    {
+        $siswa = $this->isiKelas($this->kelas, ['Andi Saputra', 'Budi Pratama', 'Citra Lestari', 'Dewi Anggraini', 'Eka Putri']);
+        $uts = $this->paketTerkunci('UTS Matematika', ['jenis_ujian' => 'UTS']);
+        $susulan = $this->paketTerkunci('UTS Bahasa', ['jenis_ujian' => 'UTS', 'mapel_id' => $this->mapelLain()->id]);
+        $agama = $this->paketTerkunci('UTS Agama Kristen', ['jenis_ujian' => 'UTS', 'mapel_id' => Mapel::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'kode' => 'PAK',
+            'nama' => 'Pendidikan Agama Kristen',
+            'agama' => 'Kristen',
+        ])->id]);
+
+        $isi = function (SesiUjian $sesi, array $daftar, PaketUjian $paket) {
+            foreach ($daftar as $satu) {
+                $sesi->peserta()->create(['siswa_id' => $satu->id, 'paket_id' => $paket->id, 'status' => 'belum_masuk']);
+            }
+        };
+
+        $isi($this->sesiPada('XII DKV 1', '2026-12-01 07:30', '2026-12-01 09:00'), $siswa, $uts);
+        // Dua siswa Kristen di ruang sendiri, sesudah ujian kelasnya.
+        $isi($this->sesiPada('Lab Agama', '2026-12-03 07:30', '2026-12-03 09:00'), [$siswa[2], $siswa[4]], $agama);
+        // Satu dari lima siswa, kurang dari seperempat kelas.
+        $isi($this->sesiPada('Ruang Susulan', '2026-12-05 07:30', '2026-12-05 09:00'), [$siswa[1]], $susulan);
+
+        $this->actingAs($this->panitia)->get('/operator/sesi/jadwalkan')->assertInertia(function (AssertableInertia $halaman) use ($siswa) {
+            foreach ($siswa as $satu) {
+                $halaman->where('ruangTerakhir.'.$satu->id, 'XII DKV 1');
+            }
+        });
+    }
+
     // Absen untuk membagi kelas ke dua ruang dihitung dari seisi kelas sebelum
     // disaring sasaran mapel, supaya siswa paket agama duduk di ruang yang sama
     // dengan teman sekelasnya. Nomor absen dulu, lalu abjad nama untuk siswa

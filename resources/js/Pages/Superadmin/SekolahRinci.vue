@@ -440,7 +440,7 @@ async function hapusSekolah() {
                 </Isian>
 
                 <Isian v-slot="{ id }" label="Alamat" :kesalahan="data.errors.alamat">
-                    <textarea :id="id" v-model="data.alamat" rows="2" placeholder="Tidak wajib" class="isian mt-2" />
+                    <textarea :id="id" v-model="data.alamat" rows="2" maxlength="255" placeholder="Tidak wajib" class="isian mt-2" />
                 </Isian>
 
                 <Isian v-slot="{ id }" label="Catatan" :kesalahan="data.errors.catatan_langganan">

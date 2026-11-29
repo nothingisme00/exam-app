@@ -13,7 +13,7 @@ class SekolahBaruRequest extends Isian
         return [
             'nama' => ['required', 'string', 'max:150'],
             'npsn' => ['nullable', 'string', 'max:20'],
-            'alamat' => ['nullable', 'string'],
+            'alamat' => ['nullable', 'string', 'max:255'],
             // Wajib sejak 13 Oktober 2026, keputusan pemilik produk. Kosong
             // dulu berarti tanpa batas, jadi sekolah baru tidak pernah perlu membayar.
             'berlangganan_sampai' => ['required', 'date', 'after_or_equal:today'],

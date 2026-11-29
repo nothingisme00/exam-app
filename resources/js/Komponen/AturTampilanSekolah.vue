@@ -203,9 +203,12 @@ async function hapusTandaTangan() {
                         </div>
                     </Isian>
                     <Isian v-model="isian.kota" label="Kota" placeholder="Bekasi" :kesalahan="isian.errors.kota" />
-                    <!-- Tercetak di kop daftar hadir sejak 28 November 2026. -->
+                    <!-- Tercetak di kop daftar hadir sejak 28 November 2026.
+                         Kotak tiga baris dengan batas yang sama dengan isian
+                         superadmin, karena kolomnya satu. Isian satu baris dulu
+                         membuang ganti baris tanpa spasi. Audit 29 November 2026. -->
                     <Isian v-slot="{ id }" label="Alamat sekolah" class="sm:col-span-2" :kesalahan="isian.errors.alamat">
-                        <input :id="id" v-model="isian.alamat" type="text" maxlength="100" class="isian mt-2" placeholder="Jl. Raya Galang No. 1, Bekasi">
+                        <textarea :id="id" v-model="isian.alamat" rows="3" maxlength="255" class="isian mt-2" placeholder="Jl. Raya Galang No. 1, Bekasi" />
                     </Isian>
                 </div>
 

@@ -100,7 +100,10 @@ class JadwalSiswa
     // agama atau jurusan siswa wajib ikut memanggilnya.
     //
     // Yang diubah hanya siswa yang belum masuk di ruang yang belum dibuka, sama
-    // dengan bagian Peserta di rinci jadwal. Agama atau jurusan yang kosong
+    // dengan bagian Peserta di rinci jadwal. Ruang yang jamnya sudah lewat
+    // tanpa pernah dibuka tidak dibaca sama sekali, sama dengan sudahIkut,
+    // karena siswanya ikut jadwal susulan (audit 29 November 2026). Dulu siswa
+    // bisa dipindah ke ruang kemarin. Agama atau jurusan yang kosong
     // tidak dianggap berbeda, supaya sekolah yang belum mengisinya tidak
     // kehilangan jadwal. Siswa pindah ke ruang tempat teman sekelasnya duduk
     // untuk ujian agama atau jurusannya. Kalau di kelasnya hanya dia, ia tetap
@@ -121,7 +124,9 @@ class JadwalSiswa
         return DB::transaction(function () use ($siswa, $tahun, $hasil, $bersasaran) {
             $salah = PesertaUjian::whereIn('siswa_id', $siswa->keys())
                 ->where('status', 'belum_masuk')
-                ->whereHas('sesi', fn ($q) => $q->where('tahun_ajaran_id', $tahun->id)->where('status', '!=', 'ditutup'))
+                ->whereHas('sesi', fn ($q) => $q->where('tahun_ajaran_id', $tahun->id)
+                    ->where('status', '!=', 'ditutup')
+                    ->where('jadwal_selesai', '>', now()))
                 ->whereHas('paket.mapel', $bersasaran)
                 ->with('paket.mapel')
                 ->get()
@@ -166,6 +171,7 @@ class JadwalSiswa
                 ->whereIn('peserta_ujian.paket_id', $calon->modelKeys())
                 ->whereIn('ak.kelas_id', $kelas->pluck('id')->unique())
                 ->where('s.status', 'terjadwal')
+                ->where('s.jadwal_selesai', '>', now())
                 ->groupBy('peserta_ujian.paket_id', 'peserta_ujian.sesi_id', 'ak.kelas_id', 's.jadwal_mulai')
                 ->orderByDesc('jumlah')
                 ->orderBy('s.jadwal_mulai')
@@ -179,6 +185,7 @@ class JadwalSiswa
             $jamPaket = $lepas->isEmpty() ? collect() : PesertaUjian::join('sesi_ujian as s', 's.id', '=', 'peserta_ujian.sesi_id')
                 ->whereIn('peserta_ujian.paket_id', $calon->modelKeys())
                 ->where('s.status', 'terjadwal')
+                ->where('s.jadwal_selesai', '>', now())
                 ->distinct()
                 ->toBase()
                 ->get(['peserta_ujian.paket_id', 's.jadwal_mulai'])
@@ -257,6 +264,7 @@ class JadwalSiswa
             ->join('pengguna as g', 'g.id', '=', 'peserta_ujian.siswa_id')
             ->where('s.tahun_ajaran_id', $tahun->id)
             ->where('s.status', '!=', 'ditutup')
+            ->where('s.jadwal_selesai', '>', now())
             ->where('peserta_ujian.status', 'belum_masuk')
             ->where(fn ($q) => $q
                 ->where(fn ($q) => $q->whereNotNull('g.agama')->whereColumn('m.agama', '!=', 'g.agama'))

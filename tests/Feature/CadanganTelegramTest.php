@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Support\KeadaanServer;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Client\Request;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Http;
@@ -123,5 +124,16 @@ class CadanganTelegramTest extends TestCase
 
         $this->assertSame([], $this->berkasTerkirim());
         $this->assertSame([], $this->perintah);
+    }
+
+    // Kunci 24 jam bawaan Laravel membuat cadangan yang mati paksa ikut
+    // menahan cadangan malam berikutnya. Audit 29 November 2026.
+    public function test_kunci_cadangan_lepas_sebelum_malam_berikutnya(): void
+    {
+        $tugas = collect(app(Schedule::class)->events())
+            ->first(fn ($satu) => str_contains($satu->command, 'ujian:cadangan-telegram'));
+
+        $this->assertTrue($tugas->withoutOverlapping);
+        $this->assertSame(120, $tugas->expiresAt);
     }
 }

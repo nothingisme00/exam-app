@@ -311,6 +311,22 @@ describe('susunan ruang dari jadwal terakhir', () => {
         })
     })
 
+    // Audit 29 November 2026: siswa yang duduk di ruang lain tanpa urutan absen,
+    // misalnya diatur sendiri di rincian jadwal, tidak membagi kelasnya.
+    it('siswa yang tercecer di ruang lain tidak membagi kelasnya', () => {
+        const a = kelas(1, 'X DKV', 6)
+        const ruang = { ...ruangSiswa(a, 1, 6, 'X DKV'), ...ruangSiswa(a, 3, 3, 'Lab 1') }
+
+        expect(susunanTerakhir([a], ruang)).toEqual({ rumah: { 1: '1' }, nama: {}, batas: {} })
+    })
+
+    it('kelas yang tercecer duduk di ruang yang paling banyak siswanya', () => {
+        const a = kelas(1, 'X DKV', 6)
+        const ruang = { ...ruangSiswa(a, 1, 6, 'Lab 2'), ...ruangSiswa(a, 2, 2, 'X DKV'), ...ruangSiswa(a, 5, 5, 'X DKV') }
+
+        expect(susunanTerakhir([a], ruang)).toEqual({ rumah: { 1: '1' }, nama: { 1: 'Lab 2' }, batas: {} })
+    })
+
     // X SPA duduk di ruang X DKV kemarin. Pemilik ruangnya kelas bernama sama,
     // dan nama gabungan tidak dicatat sebagai nama yang diganti.
     it('kelas yang seruang tergabung lagi dengan pemilik bernama kelas itu', () => {

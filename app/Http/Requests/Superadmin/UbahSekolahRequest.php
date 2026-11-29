@@ -21,7 +21,7 @@ class UbahSekolahRequest extends Isian
         return [
             'nama' => ['required', 'string', 'max:150'],
             'npsn' => ['nullable', 'string', 'max:20'],
-            'alamat' => ['nullable', 'string'],
+            'alamat' => ['nullable', 'string', 'max:255'],
             'aktif' => ['required', 'boolean'],
             // Tanggal berlaku sengaja tidak di sini, hanya lewat riwayat di
             // PerpanjangLangganan. Formulir ini bisa terbuka lama, dan dulu

@@ -116,6 +116,25 @@ class JadwalIkutSasaranTest extends TestCase
         $this->assertSame($this->islam->id, PesertaUjian::where('siswa_id', $siti->id)->sole()->paket_id);
     }
 
+    // Ruang yang jamnya sudah lewat tanpa pernah dibuka tidak dipakai lagi,
+    // audit 29 November 2026. Dulu Siti dipindah ke Lab Agama kemarin dengan
+    // kabar daftar hadir yang sudah tidak berguna, dan baris lamanya dihapus.
+    public function test_ruang_yang_jamnya_sudah_lewat_tidak_dipakai(): void
+    {
+        $siti = $this->siswa($this->kelas, 'Siti Rahma', 'Islam');
+        $yohanes = $this->siswa($this->kelas, 'Yohanes Putra', 'Kristen');
+        $kemarin = now()->subDay()->setTime(7, 45);
+
+        $lama = $this->tempatkan($this->ruang('XII DKV 1', $kemarin), $siti, $this->islam);
+        $this->tempatkan($this->ruang('Lab Agama', $kemarin), $yohanes, $this->kristen);
+
+        $this->ubah($siti, ['agama' => 'Kristen'])
+            ->assertSessionHas('berhasil', 'Data siswa sudah diperbarui.')
+            ->assertSessionMissing('pesan');
+
+        $this->assertSame([$lama->id], PesertaUjian::where('siswa_id', $siti->id)->pluck('id')->all());
+    }
+
     public function test_agama_dikosongkan_jadwal_tetap(): void
     {
         $siti = $this->siswa($this->kelas, 'Siti Rahma', 'Islam');

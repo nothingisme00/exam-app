@@ -121,6 +121,9 @@ class TanpaPengawasTest extends TestCase
         $this->assertNotNull($tugas, 'Tanpa jadwal, ruang tanpa pengawas tidak pernah terbuka kalau operator tidak membuka layar Pengawasan.');
         $this->assertSame('* * * * *', $tugas->expression);
         $this->assertTrue($tugas->withoutOverlapping);
+        // Kunci yang tertinggal dari proses yang mati paksa lepas sendiri
+        // sesudah 10 menit, bukan 24 jam bawaan Laravel.
+        $this->assertSame(10, $tugas->expiresAt);
     }
 
     public function test_sekolah_yang_memakai_pengawas_tidak_terbuka_sendiri(): void

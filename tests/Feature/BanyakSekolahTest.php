@@ -276,6 +276,24 @@ class BanyakSekolahTest extends TestCase
         $this->assertSame('Dibayar tunai 20 September 2026.', $sekolah->fresh()->catatan_langganan);
     }
 
+    // Alamat yang sama diisi operator di Pengaturan, jadi batasnya wajib sama.
+    // Dulu superadmin tanpa batas dan operator 100 huruf, dan alamat panjang
+    // dari sini membuat operator tidak bisa menyimpan tampilan sekolahnya.
+    // Audit 29 November 2026.
+    public function test_alamat_sekolah_dibatasi_sama_dengan_operator(): void
+    {
+        $sekolah = $this->sekolah('SMK Aaa');
+        $pemilik = $this->akun(null, Peran::Superadmin, 'pemilik');
+        $kirim = fn (string $alamat) => $this->actingAs($pemilik)->put('/superadmin/sekolah/'.$sekolah->id, [
+            'nama' => $sekolah->nama,
+            'aktif' => true,
+            'alamat' => $alamat,
+        ]);
+
+        $kirim(str_repeat('a', 255))->assertSessionHasNoErrors();
+        $kirim(str_repeat('a', 256))->assertSessionHasErrors('alamat');
+    }
+
     // Operator yang lupa kata sandinya tidak punya siapapun di sekolahnya yang
     // bisa menolong, jadi hanya lewat superadmin jalannya.
     public function test_superadmin_mengganti_kata_sandi_operator(): void
