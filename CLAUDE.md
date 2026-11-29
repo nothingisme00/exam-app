@@ -10125,7 +10125,9 @@ Susulan di HP supaya sebaris dengan Jadwalkan ujian. Hal yang gampang rusak:
    untuk mapel agama). Warna titik dari urutan mapel di kotak itu (`TITIK`,
    sama dengan warna sesi Jadwalkan ujian). Kotak satu mapel tanpa penanda.
    Tulisan "Hanya Agama Islam" untuk ruang yang tidak lengkap ditawarkan dan
-   tidak dipilih.
+   tidak dipilih. **Sore harinya isi hari dipilah per mapel,** jadi penanda di
+   baris ruang diganti tulisan Bersama, lihat bagian isi hari per mapel di
+   akhir berkas.
 10. **Satu kartu per hari, semuanya mulai terlipat termasuk hari ini,**
     permintaan pemilik produk malam hari yang sama, karena judul hari, baris
     jumlah, tombol Cetak, dan kartu sesi dulu bertumpuk tiga tingkat. Kepala
@@ -10229,3 +10231,45 @@ sudah jalan di database laptop. Beta menjalankannya sendiri lewat `beta.bat`.
 
 Tesnya di `tests/Feature/Operator/JadwalIkutSasaranTest.php`, sudah dibuktikan
 merah di kode lama.
+
+## Perubahan 29 November 2026: isi hari Jadwal ujian per mapel
+
+Pemilik produk minta isi kartu hari di Jadwal ujian dibuat per mapel supaya
+ringkas, karena hari dengan 19 kelas dan beberapa mapel di jam yang sama
+berisi puluhan baris ruang campur mapel. Dipilih dari dua pratinjau: **satu
+baris per mapel yang diketuk untuk melihat ruangnya**. Ruang di bawah judul
+mapel yang selalu terbuka tidak dipilih. PRD 7.4 sudah diperbarui. Tidak ada
+migrasi.
+
+Kartu hari yang dibuka sekarang: baris alat, kepala Sesi kalau jamnya lebih dari
+satu (berisi hitungan "2 mapel · 3 ruang · 14 siswa", bukan nama mapel lagi),
+lalu satu baris per mapel berisi titik warna, nama mapel, lencana keadaan, dan
+"Kelas XI, XII · 3 ruang · 13 siswa · 2 belum ada pengawas". Dibuka, ruangnya
+tampil dengan kolom yang sama seperti dulu, menjorok di bawah mapelnya. Hal
+yang gampang rusak:
+
+1. **Pengelompokannya di `susunJadwalHari`,** kunci `ujian` di tiap sesi,
+   diuji `tests/js/jadwal.test.js`. `sesi.ruang`, angka hari, Ringkasan, dan
+   `ujianDiSesi` tetap per ruang. Ruang tanpa siswa di butir mapel `null`
+   paling akhir.
+2. **Kelas dan siswa ruang di bawah satu mapel hanya milik mapel itu.**
+   Datanya dari `isi[].kelas` dan `isi[].tingkat` di `SesiUjianController::index`,
+   yang query kelasnya sekarang dikelompokkan per sesi, mapel, dan kelas. Kunci
+   `kelas` ruang dijumlah dari situ. Masih dua query untuk semua jadwal.
+3. **Ruang campur muncul di tiap mapelnya** dengan tulisan "Bersama ● Islam 9"
+   dari `bersama`, karena token dan pengawasnya satu. Penanda "● Islam 17 ●
+   Kristen 3" di baris ruang sudah diganti tulisan ini.
+4. **Cari dicocokkan per pasangan ruang dan mapel** lewat `pasangan`, jadi cari
+   Kristen tidak menampilkan ruang campur di bawah Agama Islam. Penyaring Belum
+   ada pengawas tetap per ruang.
+5. **Lipat baris mapel `lipatMapel`,** berkunci jam mulai dan mapel, mulai
+   terlipat, dikosongkan bersama `lipat` begitu cari atau penyaring berubah,
+   dan selama menyaring semuanya terbuka.
+6. Batalkan tetap di kepala Sesi atau baris alat hari satu jam, dan tetap
+   menanyakan paket mana kalau sesinya berisi lebih dari satu.
+
+Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 dengan dua sesi
+uji sementara di SMK Contoh yang sudah dihapus lagi: baris mapel, ruang campur
+Islam dan Kristen dengan tulisan Bersama, cari Kristen, mode gelap, dan tanpa
+geser ke samping di HP. Tesnya di `tests/js/jadwal.test.js` dan
+`SesiUjianTest`.

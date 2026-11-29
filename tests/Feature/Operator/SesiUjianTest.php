@@ -105,12 +105,13 @@ class SesiUjianTest extends TestCase
                 ->where('daftar.0.jam', '07:30 - 09:00')
                 ->where('daftar.0.mapel', ['Bahasa Indonesia', 'Matematika', 'Pendidikan Agama Kristen'])
                 ->where('daftar.0.jumlah_peserta', 5)
-                // Penanda tiap mapel di baris ruang sejak 29 November 2026.
-                // Mapel agama ditulis nama agamanya.
+                // Isi tiap mapel di ruang itu sejak 29 November 2026, untuk
+                // baris per mapel di kartu hari. Mapel agama ditulis nama
+                // agamanya, kelasnya hanya siswa mapel itu.
                 ->where('daftar.0.isi', [
-                    ['mapel' => 'Bahasa Indonesia', 'label' => 'Bahasa Indonesia', 'siswa' => 1],
-                    ['mapel' => 'Matematika', 'label' => 'Matematika', 'siswa' => 3],
-                    ['mapel' => 'Pendidikan Agama Kristen', 'label' => 'Kristen', 'siswa' => 1],
+                    ['mapel' => 'Bahasa Indonesia', 'label' => 'Bahasa Indonesia', 'siswa' => 1, 'tingkat' => [12], 'kelas' => [['nama' => 'XII DKV 1', 'siswa' => 1]]],
+                    ['mapel' => 'Matematika', 'label' => 'Matematika', 'siswa' => 3, 'tingkat' => [12], 'kelas' => [['nama' => 'X TKJ 1', 'siswa' => 1], ['nama' => 'XII DKV 1', 'siswa' => 2]]],
+                    ['mapel' => 'Pendidikan Agama Kristen', 'label' => 'Kristen', 'siswa' => 1, 'tingkat' => [12], 'kelas' => [['nama' => 'X TKJ 1', 'siswa' => 1]]],
                 ])
                 // Kelas yang duduk di ruang itu, kolom pertama daftar sejak
                 // 28 November 2026. Urutannya diatur layar.

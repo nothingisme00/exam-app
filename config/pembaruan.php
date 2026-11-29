@@ -21,6 +21,22 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-29-3',
+        'versi' => '1.48',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'sesi',
+                'judul' => 'Jadwal ujian per mapel',
+                'isi' => [
+                    'Tiap mapel satu baris di kartu hari',
+                    'Ketuk mapelnya untuk melihat ruang',
+                    'Ruang campur menyebut mapel yang bersamanya',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-11-29-2',
         'versi' => '1.47',
         'guru' => [],

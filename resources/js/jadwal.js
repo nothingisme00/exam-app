@@ -441,11 +441,23 @@ export function susunJadwal({ kelas, siswaId, ruang, sesiKelas, jam }) {
 // ganda karena ruang campur Islam Kristen dan ruang Islam saja jadi dua kotak
 // Sesi 1. Mapel kelompok gabungan semua ruangnya, urut abjad, dan jamnya jam
 // mulai sampai jam selesai paling akhir.
+//
+// Tiap sesi juga dipilah per mapel lewat `ujian` sejak 29 November 2026, satu
+// baris per mapel yang dibuka untuk melihat ruangnya, karena puluhan ruang
+// campur mapel sulit dibaca. Ruang campur Islam dan Kristen muncul di kedua
+// mapel dengan kelas dan siswa mapel itu saja, dan `bersama` menyebut mapel
+// lain di ruang yang sama. Cari dicocokkan per pasangan ruang dan mapel, jadi
+// cari Kristen tidak ikut menampilkan ruang campur di bawah Agama Islam.
 export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {}) {
     const kata = cari.trim().toLowerCase()
+    const memuat = (...teks) => kata === '' || teks.some((satu) => satu.toLowerCase().includes(kata))
     const cocok = (jadwal) => (! tanpaPengawas || tanpaPengawasBelumDitutup(jadwal))
-        && (kata === '' || [jadwal.ruangan, ...jadwal.mapel, ...(jadwal.kelas ?? []).map((satu) => satu.nama)]
-            .some((teks) => teks.toLowerCase().includes(kata)))
+        && memuat(jadwal.ruangan, ...jadwal.mapel, ...(jadwal.kelas ?? []).map((satu) => satu.nama))
+
+    // Ruang tanpa siswa satu pasangan tanpa mapel.
+    const pasangan = (jadwal) => (jadwal.isi?.length
+        ? jadwal.isi.filter((isi) => memuat(jadwal.ruangan, isi.mapel, ...isi.kelas.map((satu) => satu.nama)))
+        : [null])
 
     const hari = new Map()
 
@@ -468,7 +480,7 @@ export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {
         const [jamMulai, jamSelesai] = jadwal.jam.split(' - ')
 
         if (! satuHari.sesi.has(jadwal.mulai)) {
-            satuHari.sesi.set(jadwal.mulai, { kunci: jadwal.mulai, mulai: jadwal.mulai, nomor_sesi: jadwal.nomor_sesi, jamMulai, jamSelesai, mapel: new Set(), ruang: [], siswa: 0, tanpaPengawas: 0, selesai: true })
+            satuHari.sesi.set(jadwal.mulai, { kunci: jadwal.mulai, mulai: jadwal.mulai, nomor_sesi: jadwal.nomor_sesi, jamMulai, jamSelesai, mapel: new Set(), ruang: [], ujian: new Map(), siswa: 0, tanpaPengawas: 0, selesai: true })
         }
 
         const sesi = satuHari.sesi.get(jadwal.mulai)
@@ -480,6 +492,30 @@ export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {
 
         jadwal.mapel.forEach((satu) => sesi.mapel.add(satu))
         sesi.ruang.push(jadwal)
+
+        for (const isi of pasangan(jadwal)) {
+            const mapel = isi?.mapel ?? null
+
+            if (! sesi.ujian.has(mapel)) {
+                sesi.ujian.set(mapel, { mapel, tingkat: new Set(), ruang: [], siswa: 0, tanpaPengawas: 0, berjalan: false, selesai: true })
+            }
+
+            const ujian = sesi.ujian.get(mapel)
+            const siswa = isi?.siswa ?? jadwal.jumlah_peserta
+
+            isi?.tingkat.forEach((satu) => ujian.tingkat.add(satu))
+            ujian.ruang.push({
+                ...jadwal,
+                kelas: isi?.kelas ?? jadwal.kelas ?? [],
+                siswa,
+                bersama: (jadwal.isi ?? []).filter((lain) => lain.mapel !== mapel)
+                    .map(({ mapel: nama, label, siswa: jumlah }) => ({ mapel: nama, label, siswa: jumlah })),
+            })
+            ujian.siswa += siswa
+            ujian.tanpaPengawas += tanpaPengawasBelumDitutup(jadwal) ? 1 : 0
+            ujian.berjalan = ujian.berjalan || (jadwal.status === 'berjalan' && ! jadwal.waktu_habis)
+            ujian.selesai = ujian.selesai && jadwal.status === 'ditutup'
+        }
         sesi.siswa += jadwal.jumlah_peserta
         sesi.tanpaPengawas += tanpaPengawasBelumDitutup(jadwal) ? 1 : 0
         sesi.selesai = sesi.selesai && jadwal.status === 'ditutup'
@@ -504,6 +540,10 @@ export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {
         return banding(kelasPertama(a), kelasPertama(b))
     }
 
+    // Mapel urut abjad, ruang tanpa siswa paling akhir.
+    const urutUjian = (a, b) => (a.mapel === null || b.mapel === null ? (a.mapel === null) - (b.mapel === null) : banding(a.mapel, b.mapel))
+    const jenjang = (tingkat) => (tingkat.size ? 'Kelas ' + [...tingkat].sort((a, b) => a - b).map((satu) => ROMAWI[satu] ?? satu).join(', ') : null)
+
     return [...hari.values()].map((satu) => ({
         ...satu,
         sesi: [...satu.sesi.values()].map(({ jamMulai, jamSelesai, ...sesi }) => ({
@@ -511,6 +551,11 @@ export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {
             jam: jamMulai + ' - ' + jamSelesai,
             mapel: [...sesi.mapel].sort(banding),
             ruang: sesi.ruang.map(urutKelas).sort(urutRuang),
+            ujian: [...sesi.ujian.values()].sort(urutUjian).map(({ tingkat, ...ujian }) => ({
+                ...ujian,
+                jenjang: jenjang(tingkat),
+                ruang: ujian.ruang.map(urutKelas).sort(urutRuang),
+            })),
         })),
     }))
 }

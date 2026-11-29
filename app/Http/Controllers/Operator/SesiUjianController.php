@@ -61,25 +61,29 @@ class SesiUjianController extends Controller
         $paket = PesertaUjian::whereIn('sesi_id', $sesi->pluck('id'))
             ->join('paket_ujian', 'paket_ujian.id', '=', 'peserta_ujian.paket_id')
             ->join('mapel', 'mapel.id', '=', 'paket_ujian.mapel_id')
-            ->groupBy('peserta_ujian.sesi_id', 'paket_ujian.id', 'paket_ujian.nama', 'mapel.nama', 'mapel.agama')
+            ->groupBy('peserta_ujian.sesi_id', 'paket_ujian.id', 'paket_ujian.nama', 'paket_ujian.tingkat', 'mapel.nama', 'mapel.agama')
             ->orderBy('mapel.nama')
             ->orderBy('paket_ujian.nama')
             ->toBase()
-            ->get(['peserta_ujian.sesi_id', 'paket_ujian.id', 'paket_ujian.nama', 'mapel.nama as mapel', 'mapel.agama', DB::raw('count(*) as siswa')])
+            ->get(['peserta_ujian.sesi_id', 'paket_ujian.id', 'paket_ujian.nama', 'paket_ujian.tingkat', 'mapel.nama as mapel', 'mapel.agama', DB::raw('count(*) as siswa')])
             ->groupBy('sesi_id');
 
         // Kelas yang duduk di tiap ruang, kolom pertama daftar sejak 28
         // November 2026, karena nama ruang belum tentu nama kelasnya. Satu
-        // query untuk semua jadwal, kelas di tahun ajaran aktif. Urutannya
-        // diatur layar lewat susunJadwalHari, karena urutan alami PHP
-        // mengabaikan spasi dan menaruh XII DKV 1 sebelum X TKJ 1.
+        // query untuk semua jadwal, kelas di tahun ajaran aktif. Dipilah per
+        // mapel sejak 29 November 2026 untuk baris per mapel di kartu hari.
+        // Urutannya diatur layar lewat susunJadwalHari, karena urutan alami
+        // PHP mengabaikan spasi dan menaruh XII DKV 1 sebelum X TKJ 1.
         $kelas = PesertaUjian::whereIn('sesi_id', $sesi->pluck('id'))
+            ->join('paket_ujian', 'paket_ujian.id', '=', 'peserta_ujian.paket_id')
+            ->join('mapel', 'mapel.id', '=', 'paket_ujian.mapel_id')
             ->join('anggota_kelas', 'anggota_kelas.siswa_id', '=', 'peserta_ujian.siswa_id')
             ->join('kelas', 'kelas.id', '=', 'anggota_kelas.kelas_id')
             ->where('kelas.tahun_ajaran_id', $tahun?->id)
-            ->groupBy('peserta_ujian.sesi_id', 'kelas.nama')
+            ->groupBy('peserta_ujian.sesi_id', 'mapel.nama', 'kelas.nama')
+            ->orderBy('kelas.nama')
             ->toBase()
-            ->get(['peserta_ujian.sesi_id', 'kelas.nama', DB::raw('count(*) as siswa')])
+            ->get(['peserta_ujian.sesi_id', 'mapel.nama as mapel', 'kelas.nama', DB::raw('count(*) as siswa')])
             ->groupBy('sesi_id');
 
         $nomorSesi = NomorSesi::untuk($sesi);
@@ -96,16 +100,29 @@ class SesiUjianController extends Controller
             'jam' => $satu->jadwal_mulai->format('H:i').' - '.$satu->jadwal_selesai->format('H:i'),
             'mulai' => $satu->jadwal_mulai->format('Y-m-d H:i'),
             'kelas' => $kelas->get($satu->id, collect())
-                ->map(fn ($isi) => ['nama' => $isi->nama, 'siswa' => (int) $isi->siswa])
+                ->groupBy('nama')
+                ->map(fn ($isi, $nama) => ['nama' => $nama, 'siswa' => (int) $isi->sum('siswa')])
                 ->values()
                 ->all(),
             'mapel' => $paket->get($satu->id, collect())->pluck('mapel')->unique()->values()->all(),
-            // Penanda tiap mapel di baris ruang, keputusan pemilik produk 29
-            // November 2026: ruang campur Islam dan Kristen menulis jumlah
-            // siswa tiap agama. Mapel agama ditulis nama agamanya saja.
+            // Isi tiap mapel di ruang itu, untuk baris per mapel di kartu hari
+            // (29 November 2026): jumlah siswa, jenjang paketnya, dan kelas
+            // yang mengerjakan mapel itu saja, jadi ruang campur Islam dan
+            // Kristen menulis siswa tiap agama. Mapel agama ditulis nama
+            // agamanya saja.
             'isi' => $paket->get($satu->id, collect())
                 ->groupBy('mapel')
-                ->map(fn ($isi, $mapel) => ['mapel' => $mapel, 'label' => $isi->first()->agama ?? $mapel, 'siswa' => (int) $isi->sum('siswa')])
+                ->map(fn ($isi, $mapel) => [
+                    'mapel' => $mapel,
+                    'label' => $isi->first()->agama ?? $mapel,
+                    'siswa' => (int) $isi->sum('siswa'),
+                    'tingkat' => $isi->pluck('tingkat')->filter()->map(fn ($tingkat) => (int) $tingkat)->unique()->sort()->values()->all(),
+                    'kelas' => $kelas->get($satu->id, collect())
+                        ->where('mapel', $mapel)
+                        ->map(fn ($baris) => ['nama' => $baris->nama, 'siswa' => (int) $baris->siswa])
+                        ->values()
+                        ->all(),
+                ])
                 ->values()
                 ->all(),
             'paket' => $paket->get($satu->id, collect())
