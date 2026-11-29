@@ -10326,6 +10326,14 @@ sesi yang berjarak. Hal yang gampang rusak:
    2", karena ruang campur dua jenjang muncul di kedua tabel.
 9. Judul kolom huruf biasa, bukan kapital seperti di contoh, sesuai Gaya
    Berwarna.
+10. **Ruang dihitung lewat namanya dan siswa lewat nomornya,** di kepala
+    tabel jenjang, kepala kartu hari, dan Ringkasan. Pemilik produk melihat
+    "Kelas X · 5 sesi · 40 ruang · 719 siswa" padahal hanya 8 ruang dan
+    sekitar 144 siswa, karena tiap ruang di tiap sesi adalah jadwal sendiri
+    dan dulu dijumlah. Nomor siswanya `isi[].siswa_id` dari `json_agg` di query
+    kelas yang sama, dan hari membawa `namaRuang` serta `idSiswa` untuk
+    Ringkasan. Angka per sesi dan per mapel tetap jumlah biasa, dan "belum ada
+    pengawas" tetap per ruang per sesi, karena tiap sesi butuh pengawasnya.
 
 Diperiksa lewat browse di 1366 dan 360 piksel dan mode gelap di porta 8020
 dengan data uji sementara di SMK Contoh yang sudah dihapus lagi: Kelas X empat

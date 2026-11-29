@@ -90,7 +90,9 @@ class SesiUjianController extends Controller
             ->orderByRaw('kk.tingkat nulls last')
             ->orderBy('kk.nama')
             ->toBase()
-            ->get(['peserta_ujian.sesi_id', 'mapel.nama as mapel', 'mapel.agama', 'kk.tingkat', 'kk.nama', DB::raw('count(*) as siswa')])
+            // Nomor siswanya ikut, supaya layar menghitung siswa satu hari dan
+            // satu jenjang sekali walaupun ia ikut beberapa sesi.
+            ->get(['peserta_ujian.sesi_id', 'mapel.nama as mapel', 'mapel.agama', 'kk.tingkat', 'kk.nama', DB::raw('count(*) as siswa'), DB::raw('json_agg(peserta_ujian.siswa_id) as siswa_id')])
             ->groupBy('sesi_id');
 
         $nomorSesi = NomorSesi::untuk($sesi);
@@ -125,6 +127,7 @@ class SesiUjianController extends Controller
                     'label' => $isi->first()->agama ?? $isi->first()->mapel,
                     'tingkat' => $isi->first()->tingkat === null ? null : (int) $isi->first()->tingkat,
                     'siswa' => (int) $isi->sum('siswa'),
+                    'siswa_id' => $isi->flatMap(fn ($baris) => json_decode($baris->siswa_id))->sort()->values()->all(),
                     'kelas' => $isi->whereNotNull('nama')
                         ->map(fn ($baris) => ['nama' => $baris->nama, 'siswa' => (int) $baris->siswa])
                         ->values()

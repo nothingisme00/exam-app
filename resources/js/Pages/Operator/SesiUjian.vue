@@ -31,10 +31,11 @@ const kosongPengawas = computed(() => jumlahTanpaPengawas(props.daftar))
 const menyaring = computed(() => cari.value.trim() !== '' || tanpaPengawas.value)
 
 // Angka kolom kanan dari yang sedang tampil, jadi ikut cari dan penyaring.
+// Ruang dan siswa dihitung sekali walaupun muncul di beberapa hari.
 const ringkasan = computed(() => [
     ['Hari', hari.value.length],
-    ['Ruang', hari.value.reduce((jumlah, satu) => jumlah + satu.ruang, 0)],
-    ['Siswa', hari.value.reduce((jumlah, satu) => jumlah + satu.siswa, 0)],
+    ['Ruang', new Set(hari.value.flatMap((satu) => satu.namaRuang)).size],
+    ['Siswa', new Set(hari.value.flatMap((satu) => satu.idSiswa)).size],
 ])
 
 // Kolom Kelas, Ruang, Siswa, Pengawas, Keadaan begitu kartu sesinya 768

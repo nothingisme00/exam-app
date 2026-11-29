@@ -471,8 +471,10 @@ export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {
                 tanggal: jadwal.tanggal,
                 hari: jadwal.hari,
                 ubin: ubinTanggal(jadwal.hari),
-                ruang: 0,
-                siswa: 0,
+                // Ruang dihitung lewat namanya dan siswa lewat nomornya, karena
+                // satu ruang dan satu siswa muncul di beberapa sesi sehari.
+                namaRuang: new Set(),
+                idSiswa: new Set(),
                 tanpaPengawas: 0,
                 berjalan: false,
                 selesai: true,
@@ -500,8 +502,7 @@ export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {
         sesi.siswa += jadwal.jumlah_peserta
         sesi.tanpaPengawas += tanpaPengawasBelumDitutup(jadwal) ? 1 : 0
         sesi.selesai = sesi.selesai && jadwal.status === 'ditutup'
-        satuHari.ruang += 1
-        satuHari.siswa += jadwal.jumlah_peserta
+        satuHari.namaRuang.add(jadwal.ruangan)
         satuHari.tanpaPengawas += tanpaPengawasBelumDitutup(jadwal) ? 1 : 0
         satuHari.berjalan = satuHari.berjalan || berjalan(jadwal)
         satuHari.selesai = satuHari.selesai && jadwal.status === 'ditutup'
@@ -511,7 +512,7 @@ export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {
             const mapel = isi?.mapel ?? null
 
             if (! satuHari.jenjang.has(tingkat)) {
-                satuHari.jenjang.set(tingkat, { tingkat, sesi: new Map(), ruang: new Set(), kosong: new Set(), siswa: 0 })
+                satuHari.jenjang.set(tingkat, { tingkat, sesi: new Map(), namaRuang: new Set(), idSiswa: new Set(), kosong: new Set() })
             }
 
             const tabel = satuHari.jenjang.get(tingkat)
@@ -548,8 +549,11 @@ export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {
             ujian.berjalan = ujian.berjalan || berjalan(jadwal)
             ujian.selesai = ujian.selesai && jadwal.status === 'ditutup'
             baris.ruang.set(jadwal.id, jadwal)
-            tabel.ruang.add(jadwal.id)
-            tabel.siswa += siswa
+            tabel.namaRuang.add(jadwal.ruangan)
+            isi?.siswa_id.forEach((id) => {
+                tabel.idSiswa.add(id)
+                satuHari.idSiswa.add(id)
+            })
 
             if (tanpaPengawasBelumDitutup(jadwal)) {
                 tabel.kosong.add(jadwal.id)
@@ -579,7 +583,7 @@ export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {
     return [...hari.values()].map((satu) => {
         const jenjang = [...satu.jenjang.values()]
             .sort((a, b) => urutNull(a.tingkat, b.tingkat, (x, y) => x - y))
-            .map(({ sesi, ruang, kosong, ...tabel }) => {
+            .map(({ sesi, namaRuang, idSiswa, kosong, ...tabel }) => {
                 const daftarSesi = [...sesi.values()].map(({ jamMulai, jamSelesai, ruang: ruangSesi, ujian, ...baris }, urut, semua) => {
                     const sebelumnya = semua[urut - 1]
                     const jeda = sebelumnya ? menit(jamMulai) - menit(sebelumnya.jamSelesai) : 0
@@ -601,7 +605,8 @@ export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {
                 return {
                     ...tabel,
                     nama: tabel.tingkat === null ? 'Lainnya' : 'Kelas ' + (ROMAWI[tabel.tingkat] ?? tabel.tingkat),
-                    ruang: ruang.size,
+                    ruang: namaRuang.size,
+                    siswa: idSiswa.size,
                     tanpaPengawas: kosong.size,
                     jam: daftarSesi[0].jamMulai + ' - ' + daftarSesi.reduce((akhir, baris) => (baris.jamSelesai > akhir ? baris.jamSelesai : akhir), ''),
                     // Mapel yang diujikan bersamaan di satu sesi jenjang ini.
@@ -613,6 +618,11 @@ export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {
 
         return {
             ...satu,
+            ruang: satu.namaRuang.size,
+            siswa: satu.idSiswa.size,
+            // Untuk Ringkasan, yang menggabung semua hari yang tampil.
+            namaRuang: [...satu.namaRuang],
+            idSiswa: [...satu.idSiswa],
             sesi: [...satu.sesi.values()].map(({ jamMulai, jamSelesai, ...sesi }) => ({
                 ...sesi,
                 jam: jamMulai + ' - ' + jamSelesai,

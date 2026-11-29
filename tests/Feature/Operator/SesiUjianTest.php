@@ -117,11 +117,11 @@ class SesiUjianTest extends TestCase
                 // agama ditulis nama agamanya, kelasnya hanya siswa isi itu, dan
                 // siswa tanpa kelas berjenjang kosong.
                 ->where('daftar.0.isi', [
-                    ['mapel' => 'Bahasa Indonesia', 'label' => 'Bahasa Indonesia', 'tingkat' => 12, 'siswa' => 1, 'kelas' => [['nama' => 'XII DKV 1', 'siswa' => 1]]],
-                    ['mapel' => 'Matematika', 'label' => 'Matematika', 'tingkat' => 10, 'siswa' => 1, 'kelas' => [['nama' => 'X TKJ 1', 'siswa' => 1]]],
-                    ['mapel' => 'Matematika', 'label' => 'Matematika', 'tingkat' => 12, 'siswa' => 2, 'kelas' => [['nama' => 'XII DKV 1', 'siswa' => 2]]],
-                    ['mapel' => 'Matematika', 'label' => 'Matematika', 'tingkat' => null, 'siswa' => 1, 'kelas' => []],
-                    ['mapel' => 'Pendidikan Agama Kristen', 'label' => 'Kristen', 'tingkat' => 10, 'siswa' => 1, 'kelas' => [['nama' => 'X TKJ 1', 'siswa' => 1]]],
+                    ['mapel' => 'Bahasa Indonesia', 'label' => 'Bahasa Indonesia', 'tingkat' => 12, 'siswa' => 1, 'siswa_id' => [$siswa[2]->id], 'kelas' => [['nama' => 'XII DKV 1', 'siswa' => 1]]],
+                    ['mapel' => 'Matematika', 'label' => 'Matematika', 'tingkat' => 10, 'siswa' => 1, 'siswa_id' => [$tamu[0]->id], 'kelas' => [['nama' => 'X TKJ 1', 'siswa' => 1]]],
+                    ['mapel' => 'Matematika', 'label' => 'Matematika', 'tingkat' => 12, 'siswa' => 2, 'siswa_id' => [$siswa[0]->id, $siswa[1]->id], 'kelas' => [['nama' => 'XII DKV 1', 'siswa' => 2]]],
+                    ['mapel' => 'Matematika', 'label' => 'Matematika', 'tingkat' => null, 'siswa' => 1, 'siswa_id' => [$lepas->id], 'kelas' => []],
+                    ['mapel' => 'Pendidikan Agama Kristen', 'label' => 'Kristen', 'tingkat' => 10, 'siswa' => 1, 'siswa_id' => [$tamu[1]->id], 'kelas' => [['nama' => 'X TKJ 1', 'siswa' => 1]]],
                 ])
                 // Untuk Batalkan per jenjang.
                 ->where('daftar.0.paket.0.tingkat', 12)

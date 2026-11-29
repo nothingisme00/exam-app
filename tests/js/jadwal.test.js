@@ -548,10 +548,10 @@ describe('susun daftar jadwal per hari dan sesi', () => {
         ])
     })
 
-    it('menghitung ruang dan siswa per hari dan per sesi', () => {
+    it('menghitung ruang per hari lewat namanya dan siswa per sesi', () => {
         const jumat = susunJadwalHari(daftar)[1]
 
-        expect([jumat.ruang, jumat.siswa]).toEqual([4, 70])
+        expect(jumat.ruang).toBe(4)
         expect(jumat.sesi[0].siswa).toBe(70)
     })
 
@@ -620,7 +620,13 @@ describe('susun daftar jadwal per hari dan sesi', () => {
 // Isi hari satu tabel per jenjang mengikuti contoh desain pemilik produk, 29
 // November 2026: baris sesi, mapel paralel bertitik, dan jeda antarsesi.
 describe('tabel sesi per jenjang', () => {
-    const isi = (mapel, tingkat, siswa, kelas, label = mapel) => ({ mapel, label, tingkat, siswa, kelas: [{ nama: kelas, siswa }] })
+    // Nomor siswa sungguhan, supaya siswa yang ikut beberapa sesi bisa
+    // dihitung sekali. X FARMASI A nomor 1-20, X FARMASI B 21-45, X TLM 46-47,
+    // XII DKV 101-130.
+    const nomor = (dari, sampai) => Array.from({ length: sampai - dari + 1 }, (_, urut) => dari + urut)
+    const isi = (mapel, tingkat, siswaId, kelas, label = mapel) => ({
+        mapel, label, tingkat, siswa: siswaId.length, siswa_id: siswaId, kelas: [{ nama: kelas, siswa: siswaId.length }],
+    })
     const ruang = (id, nomor, jam, ruangan, daftarIsi, lain = {}) => ({
         id,
         tanggal: '2026-12-04',
@@ -640,17 +646,17 @@ describe('tabel sesi per jenjang', () => {
 
     const daftar = [
         ruang(1, 1, '07:45 - 08:30', 'X FARMASI A', [
-            isi('Agama Islam', 10, 17, 'X FARMASI A', 'Islam'),
-            isi('Agama Kristen', 10, 3, 'X FARMASI A', 'Kristen'),
+            isi('Agama Islam', 10, nomor(1, 17), 'X FARMASI A', 'Islam'),
+            isi('Agama Kristen', 10, nomor(18, 20), 'X FARMASI A', 'Kristen'),
         ]),
-        ruang(2, 1, '07:45 - 08:30', 'X FARMASI B', [isi('Agama Islam', 10, 20, 'X FARMASI B', 'Islam')], { pengawas: null }),
-        ruang(3, 1, '07:45 - 08:30', 'Lab Agama', [isi('Agama Kristen', 10, 5, 'X FARMASI B', 'Kristen')]),
-        ruang(4, 2, '08:30 - 09:15', 'X FARMASI A', [isi('Bahasa Indonesia', 10, 20, 'X FARMASI A')]),
-        ruang(5, 3, '09:30 - 10:15', 'X FARMASI A', [isi('Matematika', 10, 20, 'X FARMASI A')]),
+        ruang(2, 1, '07:45 - 08:30', 'X FARMASI B', [isi('Agama Islam', 10, nomor(21, 40), 'X FARMASI B', 'Islam')], { pengawas: null }),
+        ruang(3, 1, '07:45 - 08:30', 'Lab Agama', [isi('Agama Kristen', 10, nomor(41, 45), 'X FARMASI B', 'Kristen')]),
+        ruang(4, 2, '08:30 - 09:15', 'X FARMASI A', [isi('Bahasa Indonesia', 10, nomor(1, 20), 'X FARMASI A')]),
+        ruang(5, 3, '09:30 - 10:15', 'X FARMASI A', [isi('Matematika', 10, nomor(1, 20), 'X FARMASI A')]),
         // Ruang campur dua jenjang yang duduk berselang.
         ruang(6, 4, '10:30 - 12:00', 'XII DKV', [
-            isi('Agama Islam', 10, 2, 'X TLM', 'Islam'),
-            isi('Agama Islam', 12, 30, 'XII DKV', 'Islam'),
+            isi('Agama Islam', 10, nomor(46, 47), 'X TLM', 'Islam'),
+            isi('Agama Islam', 12, nomor(101, 130), 'XII DKV', 'Islam'),
         ]),
         ruang(7, 1, '07:45 - 08:30', 'Aula', [], { pengawas: null }),
     ]
@@ -691,10 +697,21 @@ describe('tabel sesi per jenjang', () => {
         expect(tabel('Kelas X').sesi[0].ujian[1].ruang[0].bersama).toEqual([{ mapel: 'Agama Islam', label: 'Islam', siswa: 17 }])
     })
 
+    // Dulu tiap ruang di tiap sesi dihitung sendiri, jadi Kelas X yang 8 ruang
+    // dan 144 siswa tertulis 40 ruang dan 719 siswa.
+    it('ruang dihitung lewat namanya dan siswa dihitung orangnya', () => {
+        const x = tabel('Kelas X')
+
+        expect([x.ruang, x.siswa]).toEqual([4, 47])
+        expect([tabel('Kelas XII').ruang, tabel('Kelas XII').siswa]).toEqual([1, 30])
+        expect([hari.ruang, hari.siswa]).toEqual([5, 77])
+        expect([hari.namaRuang.length, hari.idSiswa.length]).toEqual([5, 77])
+    })
+
     it('menghitung ruang, siswa, dan pengawas per tabel dan per mapel', () => {
         const x = tabel('Kelas X')
 
-        expect([x.ruang, x.siswa, x.tanpaPengawas, x.jam]).toEqual([6, 87, 1, '07:45 - 12:00'])
+        expect([x.tanpaPengawas, x.jam]).toEqual([1, '07:45 - 12:00'])
         expect([x.sesi[0].ruang.length, x.sesi[0].ujian[0].siswa, x.sesi[0].ujian[0].tanpaPengawas]).toEqual([3, 37, 1])
         expect(tabel('Lainnya').sesi[0].ujian.map((satu) => [satu.mapel, satu.ruang.map((r) => r.id)])).toEqual([[null, [7]]])
     })
