@@ -8851,10 +8851,9 @@ menambah prop `hariIni`. Hal yang gampang rusak:
 1. **Satu kelompok satu jam mulai sejak 29 November 2026,** lihat bagian
    Jadwal ujian memenuhi layar lebar di akhir berkas. Dulu satu jam dan satu
    susunan mapel, dan pemilik produk mengira jadwalnya ganda.
-2. **Lipat lewat `<h2>` dan `<h3>` berisi `<button aria-expanded>`,** bukan
-   `<details>`, karena tombol Cetak daftar hadir duduk di samping judul hari.
-   Bawaannya hari sebelum `hariIni` dan sesi yang semua ruangnya `ditutup`
-   terlipat. Pilihan operator disimpan di `lipat` dan **dikosongkan setiap kotak
+2. **Sejak 29 November 2026 satu kartu per hari dan semuanya mulai terlipat,**
+   lihat bagian Jadwal ujian memenuhi layar lebar di akhir berkas. Sesi tidak
+   dilipat sendiri lagi. Pilihan operator disimpan di `lipat` dan **dikosongkan setiap kotak
    cari atau penyaring berubah,** lalu selama menyaring semuanya terbuka, supaya
    ruang yang cocok tidak tersembunyi di hari yang pernah dilipat. Tidak diingat
    antarhalaman.
@@ -10085,10 +10084,9 @@ dipilih). Server tidak berubah, tidak ada migrasi.
 
 Isinya di `Pages/Operator/SesiUjian.vue`: `lebar="max-w-none"`, kolom kanan
 berisi Link pengawas bersama atau kotak mode pengawas mati, lalu yang menempel
-yaitu Ringkasan (Hari, Ruang, Siswa dari hasil yang sedang tampil), cari,
-Belum ada pengawas, dan Lompat ke hari. Tiap sesi satu kartu berisi ubin nomor
-sesi, jam, mapel, dan jumlah ruang tanpa pengawas, lalu ruangnya. Pengawas
-kosong ditulis amber. Jadwal susulan pindah ke celah `aksi`, bertulisan
+yaitu Ringkasan (Hari, Ruang, Siswa dari hasil yang sedang tampil), cari, dan
+Belum ada pengawas. Tiap hari satu kartu, lihat butir 10. Pengawas kosong
+ditulis amber. Jadwal susulan pindah ke celah `aksi`, bertulisan
 Susulan di HP supaya sebaris dengan Jadwalkan ujian. Hal yang gampang rusak:
 
 1. **Dua kolom diukur dari lebar wadah, bukan layar,** lewat `@container`
@@ -10111,9 +10109,8 @@ Susulan di HP supaya sebaris dengan Jadwalkan ujian. Hal yang gampang rusak:
    dasarnya.
 6. **Hitungan tanpa pengawas per sesi dari `susunJadwalHari`** (kunci
    `tanpaPengawas`), aturan yang sama dengan `jumlahTanpaPengawas`.
-7. **Lompat ke hari membuka harinya dulu,** lalu `nextTick` dan
-   `scrollIntoView` ke `#hari-{tanggal}` yang ber-`scroll-mt-24`, halus kecuali
-   perangkat minta gerak dikurangi.
+7. **Lompat ke hari sudah dibuang** di hari yang sama, karena daftar hari yang
+   terlipat semua sudah menjadi daftar harinya sendiri (butir 10).
 8. **Satu kotak satu jam mulai,** kunci kelompok `jadwal.mulai`, sama dengan
    nomor Sesi. Sore hari yang sama pemilik produk melihat dua kotak Sesi 1
    07:45, satu untuk ruang campur Agama Islam dan Kristen dan satu untuk ruang
@@ -10128,11 +10125,30 @@ Susulan di HP supaya sebaris dengan Jadwalkan ujian. Hal yang gampang rusak:
    sama dengan warna sesi Jadwalkan ujian). Kotak satu mapel tanpa penanda.
    Tulisan "Hanya Agama Islam" untuk ruang yang tidak lengkap ditawarkan dan
    tidak dipilih.
+10. **Satu kartu per hari, semuanya mulai terlipat termasuk hari ini,**
+    permintaan pemilik produk malam hari yang sama, karena judul hari, baris
+    jumlah, tombol Cetak, dan kartu sesi dulu bertumpuk tiga tingkat. Kepala
+    kartu satu `<button aria-expanded>` berisi kalender kecil (`ubin` dari
+    `susunJadwalHari`, dipotong dari tulisan hari server `'l, j F Y'`), judul
+    hari, lencana Hari ini, Sedang berjalan, atau Selesai, lalu jam dan mapel
+    (satu jam) atau "2 sesi · 07:30 dan 10:15", lalu jumlah dan ruang tanpa
+    pengawas. Jadi hari bisa dinilai tanpa dibuka. Hal yang gampang rusak:
+    - **"Sesi N" hanya kalau hari itu punya lebih dari satu jam mulai.** Hari
+      satu jam langsung berisi daftar ruang, dan Batalkan ujian pindah ke baris
+      alat di samping Cetak daftar hadir.
+    - **Cetak daftar hadir ada di dalam kartu yang dibuka,** bukan di kepala,
+      supaya seluruh kepala bisa jadi satu tombol.
+    - **Isi kartu `v-if`,** sama alasannya dengan butir 5.
+    - Di kartu sempit HP judul hari `text-base` dan jarak dirapatkan lewat
+      `@md`. Hari berbulan panjang seperti November tetap terlipat dua baris di
+      360, dan itu diterima.
 
 Diperiksa lewat browse di porta 8020 sebagai operator SMK Contoh dengan ruang
 uji sementara di lima hari yang sudah dihapus lagi: 1920, 1366 bilah terbuka
-dan tertutup, 1024, 360, dan 320 tanpa geser ke samping, Lompat ke hari ke
-hari yang terlipat, mode gelap, mode pengawas mati, dan kartu Batalkan. Kotak
-gabungan dan penanda agama dilihat di 1920 dan 360 dengan mapel Agama Islam
-dan Agama Kristen sementara, dan Batalkan di kotak itu membuka pilihan paket.
-Tesnya di `tests/js/jadwal.test.js` dan `SesiUjianTest`.
+dan tertutup, 1024, 360, dan 320 tanpa geser ke samping, mode gelap, mode
+pengawas mati, dan kartu Batalkan. Kotak gabungan dan penanda agama dilihat di
+1920 dan 360 dengan mapel Agama Islam dan Agama Kristen sementara, dan
+Batalkan di kotak itu membuka pilihan paket. Kartu per hari dilihat di 1920,
+360, dan 320: semua terlipat, hari satu jam tanpa Sesi 1, hari dua jam dengan
+Sesi 1 dan Sesi 2, dan cari Kristen membuka hanya hari yang cocok. Tesnya di
+`tests/js/jadwal.test.js` dan `SesiUjianTest`.

@@ -1,6 +1,6 @@
 <script setup>
 import { Link, router, useForm } from '@inertiajs/vue3'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Isian from '../../Komponen/Isian.vue'
 import KartuPopup from '../../Komponen/KartuPopup.vue'
@@ -45,40 +45,37 @@ const kolomBaris = computed(() => (props.pakaiPengawas
     ? '@3xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_3.5rem_minmax(0,11.5rem)_9rem]'
     : '@3xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_3.5rem_9rem]'))
 
-// Pilihan lipat operator per hari dan per sesi. Bawaannya hari yang sudah
-// lewat dan sesi yang semua ruangnya ditutup terlipat. Selama mencari atau
-// menyaring semua yang tersisa terbuka, dan pilihan lipatnya dimulai lagi
-// supaya ruang yang cocok tidak tersembunyi. Tidak diingat antarhalaman.
+// Satu kartu per hari dan semuanya mulai terlipat, termasuk hari ini,
+// keputusan pemilik produk 29 November 2026. Selama mencari atau menyaring
+// hari yang cocok terbuka sendiri, dan pilihan lipatnya dimulai lagi supaya
+// ruang yang cocok tidak tersembunyi. Tidak diingat antarhalaman.
 const lipat = ref({})
 
 watch([cari, tanpaPengawas], () => {
     lipat.value = {}
 })
 
-function dibuka(kunci, bawaan) {
-    return lipat.value[kunci] ?? (menyaring.value || bawaan)
+const hariDibuka = (satu) => lipat.value[satu.tanggal] ?? menyaring.value
+
+function alih(satu) {
+    lipat.value[satu.tanggal] = ! hariDibuka(satu)
 }
 
-function alih(kunci, bawaan) {
-    lipat.value[kunci] = ! dibuka(kunci, bawaan)
-}
-
-const kunciHari = (satu) => 'h:' + satu.tanggal
-const hariDibuka = (satu) => dibuka(kunciHari(satu), satu.tanggal >= props.hariIni)
-const kunciSesi = (satu, sesi) => 's:' + satu.tanggal + '|' + sesi.kunci
-const sesiDibuka = (satu, sesi) => dibuka(kunciSesi(satu, sesi), ! sesi.selesai)
-
-// Lompat ke hari dari kolom kanan. Hari yang terlipat dibuka dulu.
-async function lompat(satu) {
-    lipat.value[kunciHari(satu)] = true
-    await nextTick()
-
-    const halus = ! window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-
-    document.getElementById('hari-' + satu.tanggal)?.scrollIntoView({ behavior: halus ? 'smooth' : 'auto', block: 'start' })
-}
-
+const lewat = (satu) => satu.tanggal < props.hariIni
 const angka = (nilai) => nilai.toLocaleString('id-ID')
+
+// Kartu hari yang terlipat menulis jam mulai tiap sesinya kalau lebih dari
+// satu, misalnya 07:30 dan 10:15.
+function daftarJam(satu) {
+    const jam = satu.sesi.map((sesi) => sesi.jam.split(' - ')[0])
+
+    return jam.length > 1 ? jam.slice(0, -1).join(', ') + ' dan ' + jam.at(-1) : jam[0]
+}
+
+// Sesi yang semua ruangnya ditutup tidak ditawari Batalkan. Alasan tolak
+// lainnya, misalnya ruang yang sedang berjalan, ditulis server sebagai pesan
+// kuning.
+const bolehBatal = (sesi) => ! sesi.selesai && sesi.ruang.some((jadwal) => jadwal.paket.length)
 
 // Sesi yang berisi beberapa mapel, misalnya Agama Islam dan Agama Kristen di
 // ruang yang sama, memberi tiap mapel satu warna titik di judul kartu dan di
@@ -229,31 +226,10 @@ async function batalkan(sesi, ujian) {
                                 <span class="font-bold tabular-nums">{{ kosongPengawas }}</span>
                             </button>
                         </div>
-
-                        <nav v-if="hari.length > 1" class="hidden @6xl:block" aria-labelledby="judul-lompat">
-                            <h2 id="judul-lompat" class="mb-2 text-sm font-semibold text-slate-600">Lompat ke hari</h2>
-                            <ul class="daftar">
-                                <li v-for="satu in hari" :key="satu.tanggal">
-                                    <!-- Jumlah ruang di baris kedua, kalau di
-                                         samping nama hari terlipat di kolom 288
-                                         piksel. -->
-                                    <button
-                                        type="button"
-                                        class="block min-h-11 w-full px-4 py-2 text-left transition-colors hover:bg-slate-50"
-                                        @click="lompat(satu)"
-                                    >
-                                        <span class="block text-base" :class="satu.tanggal < hariIni ? 'text-slate-600' : 'font-medium'">{{ satu.hari }}</span>
-                                        <span class="block text-sm text-slate-600">
-                                            <template v-if="satu.tanggal === hariIni"><span class="font-semibold text-merek-700">Hari ini</span> · </template>{{ angka(satu.ruang) }} ruang · {{ angka(satu.siswa) }} siswa
-                                        </span>
-                                    </button>
-                                </li>
-                            </ul>
-                        </nav>
                     </div>
                 </aside>
 
-                <div class="min-w-0 space-y-8 @6xl:col-start-1 @6xl:row-start-1">
+                <div class="min-w-0 space-y-4 @6xl:col-start-1 @6xl:row-start-1">
                     <form v-if="terbuka" class="kartu space-y-4" @submit.prevent="simpan">
                         <h2 class="text-lg font-semibold">Jadwal susulan atau ruang campuran</h2>
 
@@ -285,111 +261,139 @@ async function batalkan(sesi, ujian) {
 
                     <p v-else-if="hari.length === 0" class="text-base text-slate-600">Tidak ada ruang yang cocok.</p>
 
-                    <section v-for="satu in hari" :id="'hari-' + satu.tanggal" :key="satu.tanggal" class="scroll-mt-24">
-                        <!-- Semua ruang hari itu dicetak sekaligus sebelum ujian,
-                             supaya kertasnya sudah beredar selagi pengawas
-                             mencentang. Keputusan pemilik produk 22 November 2026.
-                             Judul hari sekaligus tombol lipat, bukan details,
-                             karena tombol Cetak duduk di sampingnya. -->
-                        <div class="flex min-h-11 items-center justify-between gap-3">
-                            <h2 class="judul-kelompok min-w-0" :class="{ 'text-slate-600': satu.tanggal < hariIni }">
-                                <button
-                                    type="button"
-                                    class="flex min-h-11 items-center gap-2 text-left"
-                                    :aria-expanded="hariDibuka(satu)"
-                                    @click="alih(kunciHari(satu), satu.tanggal >= hariIni)"
-                                >
-                                    <Ikon
-                                        nama="panah"
-                                        :kelas="'h-5 w-5 shrink-0 text-slate-500 transition-transform motion-reduce:transition-none' + (hariDibuka(satu) ? ' rotate-90' : '')"
-                                    />
-                                    {{ satu.hari }}
-                                </button>
-                            </h2>
-                            <!-- Di HP cukup ikon, kalau tidak judul hari beserta
-                                 panah lipatnya terlipat dua baris di 360 piksel. -->
-                            <a
-                                :href="'/pengawas/daftar-hadir/' + satu.tanggal"
-                                target="_blank"
-                                class="tombol tombol-sekunder tombol-kecil shrink-0"
-                                :aria-label="'Cetak daftar hadir ' + satu.hari"
-                                title="Cetak daftar hadir"
+                    <!-- Satu kartu per hari, semuanya mulai terlipat, keputusan
+                         pemilik produk 29 November 2026. Kepala kartu yang
+                         terlipat sudah menyebut jam, mapel, jumlah, dan ruang
+                         tanpa pengawas, jadi hari bisa dinilai tanpa dibuka.
+                         Isinya v-if supaya garis pemisah .daftar tidak dobel di
+                         dasar kartu yang terlipat. -->
+                    <section v-for="satu in hari" :key="satu.tanggal" class="daftar @container">
+                        <h2>
+                            <button
+                                type="button"
+                                class="flex w-full items-center gap-3 p-3 text-left transition-colors hover:bg-slate-50 @md:gap-4 @md:p-4 @3xl:px-5"
+                                :aria-expanded="hariDibuka(satu)"
+                                :aria-controls="'isi-' + satu.tanggal"
+                                @click="alih(satu)"
                             >
-                                <Ikon nama="cetak" kelas="h-5 w-5" />
-                                <span class="hidden sm:inline">Cetak daftar hadir</span>
-                            </a>
-                        </div>
-                        <!-- Hari ini di baris ini, bukan di samping judul, supaya
-                             judul hari tidak terlipat di HP. -->
-                        <p class="pl-7 text-base text-slate-600">
-                            <template v-if="satu.tanggal === hariIni"><span class="font-semibold text-merek-700">Hari ini</span> · </template>
-                            <span class="whitespace-nowrap">{{ angka(satu.ruang) }} ruang</span> ·
-                            <span class="whitespace-nowrap">{{ angka(satu.siswa) }} siswa</span>
-                        </p>
+                                <!-- Kalender kecil supaya hari terbaca sekilas. -->
+                                <span
+                                    class="flex w-14 shrink-0 flex-col items-center rounded-xl py-1.5 leading-tight"
+                                    :class="lewat(satu) ? 'bg-slate-100 text-slate-600' : 'bg-merek-50 text-merek-700'"
+                                    aria-hidden="true"
+                                >
+                                    <span class="text-sm font-semibold">{{ satu.ubin.hari }}</span>
+                                    <span class="text-2xl font-bold tabular-nums">{{ satu.ubin.tanggal }}</span>
+                                    <span class="text-sm">{{ satu.ubin.bulan }}</span>
+                                </span>
 
-                        <div v-show="hariDibuka(satu)" class="mt-3 space-y-4">
-                            <!-- Satu kartu per sesi: kepala sesi lalu ruangnya.
-                                 Isinya v-if, bukan v-show, supaya garis pemisah
-                                 daftar tidak dobel di dasar kartu yang terlipat. -->
-                            <section v-for="sesi in satu.sesi" :key="sesi.kunci" class="daftar @container">
-                                <h3 class="flex flex-wrap items-start gap-x-2 gap-y-1 px-3 py-3 @3xl:px-4">
-                                    <button
-                                        type="button"
-                                        class="flex min-h-11 min-w-0 grow basis-64 items-center gap-3 text-left"
-                                        :aria-expanded="sesiDibuka(satu, sesi)"
-                                        @click="alih(kunciSesi(satu, sesi), ! sesi.selesai)"
-                                    >
-                                        <Ikon
-                                            nama="panah"
-                                            :kelas="'h-5 w-5 shrink-0 text-slate-500 transition-transform motion-reduce:transition-none' + (sesiDibuka(satu, sesi) ? ' rotate-90' : '')"
-                                        />
-                                        <span
-                                            class="flex size-14 shrink-0 flex-col items-center justify-center rounded-xl leading-none"
-                                            :class="sesi.selesai ? 'bg-slate-100 text-slate-600' : 'bg-merek-50 text-merek-700'"
-                                        >
-                                            <template v-if="sesi.nomor_sesi">
-                                                <span class="text-sm font-semibold">Sesi</span>
-                                                <span class="mt-1 text-xl font-bold tabular-nums">{{ sesi.nomor_sesi }}</span>
-                                            </template>
-                                            <Ikon v-else nama="sesi" kelas="h-6 w-6" />
-                                        </span>
-                                        <span class="min-w-0">
-                                            <span class="block text-base font-semibold whitespace-nowrap">{{ sesi.jam }}</span>
-                                            <span v-if="sesi.mapel.length > 1" class="flex flex-wrap gap-x-3 text-base font-normal">
+                                <span class="min-w-0 grow">
+                                    <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                        <!-- Di kartu sempit HP sedikit lebih kecil, supaya
+                                             nama hari dan tanggal muat satu baris. -->
+                                        <span class="text-base font-bold @md:text-lg" :class="lewat(satu) ? 'text-slate-600' : 'text-slate-900'">{{ satu.hari }}</span>
+                                        <Lencana v-if="satu.tanggal === hariIni" warna="biru">Hari ini</Lencana>
+                                        <Lencana v-if="satu.berjalan" warna="hijau">Sedang berjalan</Lencana>
+                                        <Lencana v-else-if="satu.selesai">Selesai</Lencana>
+                                    </span>
+
+                                    <!-- Satu jam: jam dan mapelnya. Lebih dari satu:
+                                         jumlah sesi dan jam mulainya. -->
+                                    <span v-if="satu.sesi.length === 1" class="mt-0.5 flex flex-wrap items-center gap-x-3 text-base font-normal text-slate-800">
+                                        <span class="font-semibold whitespace-nowrap">{{ satu.sesi[0].jam }}</span>
+                                        <template v-if="satu.sesi[0].mapel.length > 1">
+                                            <span v-for="mapel in satu.sesi[0].mapel" :key="mapel" class="inline-flex min-w-0 items-center gap-1.5 wrap-break-word">
+                                                <span class="size-2.5 shrink-0 rounded-full" :class="titikMapel(satu.sesi[0], mapel)" aria-hidden="true" />
+                                                {{ mapel }}
+                                            </span>
+                                        </template>
+                                        <span v-else class="wrap-break-word">{{ satu.sesi[0].mapel[0] ?? 'Belum ada siswa' }}</span>
+                                    </span>
+                                    <span v-else class="mt-0.5 block text-base font-normal text-slate-800">
+                                        <span class="font-semibold">{{ satu.sesi.length }} sesi</span> · {{ daftarJam(satu) }}
+                                    </span>
+
+                                    <span class="mt-0.5 block text-sm font-normal text-slate-600">
+                                        <span class="whitespace-nowrap">{{ angka(satu.ruang) }} ruang</span> ·
+                                        <span class="whitespace-nowrap">{{ angka(satu.siswa) }} siswa</span>
+                                        <template v-if="pakaiPengawas && satu.tanpaPengawas">
+                                            · <span class="font-medium whitespace-nowrap text-amber-700">{{ angka(satu.tanpaPengawas) }} belum ada pengawas</span>
+                                        </template>
+                                    </span>
+                                </span>
+
+                                <Ikon
+                                    nama="panah"
+                                    :kelas="'h-5 w-5 shrink-0 text-slate-500 transition-transform motion-reduce:transition-none' + (hariDibuka(satu) ? ' rotate-90' : '')"
+                                />
+                            </button>
+                        </h2>
+
+                        <div v-if="hariDibuka(satu)" :id="'isi-' + satu.tanggal">
+                            <!-- Semua ruang hari itu dicetak sekaligus sebelum
+                                 ujian, keputusan pemilik produk 22 November 2026.
+                                 Hari satu jam membawa Batalkan di sini, karena
+                                 kepala Sesi tidak digambar. -->
+                            <div class="flex flex-wrap items-center justify-end gap-2 px-4 py-3 @3xl:px-5">
+                                <a
+                                    :href="'/pengawas/daftar-hadir/' + satu.tanggal"
+                                    target="_blank"
+                                    class="tombol tombol-sekunder tombol-kecil"
+                                >
+                                    <Ikon nama="cetak" kelas="h-5 w-5" />
+                                    Cetak daftar hadir
+                                </a>
+                                <button
+                                    v-if="satu.sesi.length === 1 && bolehBatal(satu.sesi[0])"
+                                    type="button"
+                                    class="tombol tombol-bahaya tombol-kecil"
+                                    @click="mulaiBatal(satu.sesi[0])"
+                                >
+                                    Batalkan ujian
+                                </button>
+                            </div>
+
+                            <template v-for="sesi in satu.sesi" :key="sesi.kunci">
+                                <!-- Kepala Sesi hanya kalau hari itu punya lebih
+                                     dari satu jam, keputusan pemilik produk 29
+                                     November 2026. -->
+                                <div v-if="satu.sesi.length > 1" class="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-slate-200 px-4 py-3 @3xl:px-5">
+                                    <span v-if="sesi.nomor_sesi" class="min-w-16 rounded-lg bg-merek-50 px-2.5 py-1 text-center text-sm font-semibold whitespace-nowrap text-merek-700">
+                                        Sesi {{ sesi.nomor_sesi }}
+                                    </span>
+                                    <span class="min-w-0 grow basis-48">
+                                        <span class="flex flex-wrap items-center gap-x-3 text-base">
+                                            <span class="font-semibold whitespace-nowrap">{{ sesi.jam }}</span>
+                                            <template v-if="sesi.mapel.length > 1">
                                                 <span v-for="mapel in sesi.mapel" :key="mapel" class="inline-flex min-w-0 items-center gap-1.5 wrap-break-word">
                                                     <span class="size-2.5 shrink-0 rounded-full" :class="titikMapel(sesi, mapel)" aria-hidden="true" />
                                                     {{ mapel }}
                                                 </span>
-                                            </span>
-                                            <span v-else class="block text-base font-normal wrap-break-word">{{ sesi.mapel[0] ?? 'Belum ada siswa' }}</span>
-                                            <span class="block text-sm font-normal text-slate-600">
-                                                <span class="whitespace-nowrap">{{ angka(sesi.ruang.length) }} ruang</span> ·
-                                                <span class="whitespace-nowrap">{{ angka(sesi.siswa) }} siswa</span>
-                                                <template v-if="pakaiPengawas && sesi.tanpaPengawas">
-                                                    · <span class="font-medium whitespace-nowrap text-amber-700">{{ angka(sesi.tanpaPengawas) }} belum ada pengawas</span>
-                                                </template>
-                                            </span>
+                                            </template>
+                                            <span v-else class="wrap-break-word">{{ sesi.mapel[0] ?? 'Belum ada siswa' }}</span>
                                         </span>
-                                    </button>
-                                    <!-- Sesi yang semua ruangnya ditutup tidak
-                                         ditawari. Alasan tolak lainnya, misalnya
-                                         ruang yang sedang berjalan, ditulis server
-                                         sebagai pesan kuning. Di kartu sempit ia
-                                         turun ke baris kedua. -->
+                                        <span class="block text-sm text-slate-600">
+                                            <span class="whitespace-nowrap">{{ angka(sesi.ruang.length) }} ruang</span> ·
+                                            <span class="whitespace-nowrap">{{ angka(sesi.siswa) }} siswa</span>
+                                            <template v-if="pakaiPengawas && sesi.tanpaPengawas">
+                                                · <span class="font-medium whitespace-nowrap text-amber-700">{{ angka(sesi.tanpaPengawas) }} belum ada pengawas</span>
+                                            </template>
+                                        </span>
+                                    </span>
                                     <button
-                                        v-if="! sesi.selesai && sesi.ruang.some((jadwal) => jadwal.paket.length)"
+                                        v-if="bolehBatal(sesi)"
                                         type="button"
                                         class="tombol tombol-bahaya tombol-kecil ml-auto shrink-0"
                                         @click="mulaiBatal(sesi)"
                                     >
                                         Batalkan
                                     </button>
-                                </h3>
+                                </div>
 
                                 <!-- Seluruh baris satu tautan ke rincian ruang,
                                      tanpa tombol Buka di tiap baris. Mulai kartu
                                      768 piksel berkolom seperti tabel. -->
-                                <ul v-if="sesiDibuka(satu, sesi)" class="divide-y divide-slate-100">
+                                <ul class="divide-y divide-slate-100 border-t border-slate-100">
                                     <!-- Kepala kolom Kelas, Ruang, Siswa, keputusan
                                          pemilik produk 28 November 2026. Templat
                                          kolomnya kembar dengan kolomBaris. -->
@@ -452,7 +456,7 @@ async function batalkan(sesi, ujian) {
                                         </Link>
                                     </li>
                                 </ul>
-                            </section>
+                            </template>
                         </div>
                     </section>
                 </div>

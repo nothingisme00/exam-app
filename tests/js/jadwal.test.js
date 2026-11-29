@@ -561,6 +561,24 @@ describe('susun daftar jadwal per hari dan sesi', () => {
         expect(hari[1].sesi.map((satu) => satu.tanpaPengawas)).toEqual([2, 1])
     })
 
+    // Kartu per hari yang terlipat, keputusan pemilik produk 29 November 2026.
+    it('kartu hari membawa kalender kecil dan keadaannya', () => {
+        const [kamis, jumat] = susunJadwalHari([
+            ...daftar,
+            ruang(6, '2026-12-04', '10:15 - 11:00', 'Lab', ['Matematika'], { status: 'berjalan' }),
+        ])
+
+        expect(kamis.ubin).toEqual({ hari: 'Kam', tanggal: '3', bulan: 'Des' })
+        expect([kamis.tanpaPengawas, kamis.berjalan, kamis.selesai]).toEqual([0, false, true])
+        expect([jumat.tanpaPengawas, jumat.berjalan, jumat.selesai]).toEqual([4, true, false])
+    })
+
+    it('ruang yang waktunya habis tidak dihitung sedang berjalan', () => {
+        const [hari] = susunJadwalHari([ruang(1, '2026-12-04', '07:30 - 09:00', 'Lab', ['Matematika'], { status: 'berjalan', waktu_habis: true })])
+
+        expect(hari.berjalan).toBe(false)
+    })
+
     it('sesi selesai kalau semua ruangnya ditutup', () => {
         const hari = susunJadwalHari(daftar)
 

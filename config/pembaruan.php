@@ -30,7 +30,7 @@ return [
                 'judul' => 'Jadwal ujian lebih lega',
                 'isi' => [
                     'Memenuhi layar laptop dan monitor besar',
-                    'Ringkasan, cari, dan lompat ke hari di kanan',
+                    'Satu kartu per hari, buka untuk melihat ruang',
                     'Satu sesi satu kotak, bertanda agama tiap ruang',
                 ],
             ],

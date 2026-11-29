@@ -451,7 +451,17 @@ export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {
 
     for (const jadwal of daftar.filter(cocok)) {
         if (! hari.has(jadwal.tanggal)) {
-            hari.set(jadwal.tanggal, { tanggal: jadwal.tanggal, hari: jadwal.hari, ruang: 0, siswa: 0, sesi: new Map() })
+            hari.set(jadwal.tanggal, {
+                tanggal: jadwal.tanggal,
+                hari: jadwal.hari,
+                ubin: ubinTanggal(jadwal.hari),
+                ruang: 0,
+                siswa: 0,
+                tanpaPengawas: 0,
+                berjalan: false,
+                selesai: true,
+                sesi: new Map(),
+            })
         }
 
         const satuHari = hari.get(jadwal.tanggal)
@@ -475,6 +485,9 @@ export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {
         sesi.selesai = sesi.selesai && jadwal.status === 'ditutup'
         satuHari.ruang += 1
         satuHari.siswa += jadwal.jumlah_peserta
+        satuHari.tanpaPengawas += tanpaPengawasBelumDitutup(jadwal) ? 1 : 0
+        satuHari.berjalan = satuHari.berjalan || (jadwal.status === 'berjalan' && ! jadwal.waktu_habis)
+        satuHari.selesai = satuHari.selesai && jadwal.status === 'ditutup'
     }
 
     // Kelas di tiap ruang urut nama, lalu ruang di satu sesi urut kelas
@@ -500,6 +513,15 @@ export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {
             ruang: sesi.ruang.map(urutKelas).sort(urutRuang),
         })),
     }))
+}
+
+// Kalender kecil di kartu hari, misalnya Rab, 2, Des, dipotong dari tulisan
+// hari server yang bentuknya tetap 'l, j F Y' (Rabu, 2 Desember 2026).
+function ubinTanggal(hari) {
+    const [nama, sisa = ''] = hari.split(', ')
+    const [tanggal = '', bulan = ''] = sisa.split(' ')
+
+    return { hari: nama.slice(0, 3), tanggal, bulan: bulan.slice(0, 3) }
 }
 
 // Ujian yang bisa dibatalkan dari satu kelompok sesi, satu butir per paket.
