@@ -271,8 +271,9 @@ class SimulasiTest extends TestCase
         $sesi = $this->sesi($latihan);
         $this->assertSame(['XII DKV 1', 'XII DKV 2', 'XII DKV 1', 'XII DKV 2'], $sesi->pluck('ruangan')->all());
         $this->assertTrue($sesi[0]->jadwal_mulai->eq($mulai));
-        $this->assertTrue($sesi[0]->jadwal_selesai->eq($mulai->copy()->addMinutes(35)));
-        $this->assertTrue($sesi[2]->jadwal_mulai->eq($mulai->copy()->addMinutes(50)));
+        // Jam ruang sama dengan durasi 20 menit, lalu jeda 15 menit.
+        $this->assertTrue($sesi[0]->jadwal_selesai->eq($mulai->copy()->addMinutes(20)));
+        $this->assertTrue($sesi[2]->jadwal_mulai->eq($mulai->copy()->addMinutes(35)));
         $this->assertCount(4, $sesi->pluck('kunci_pengawas')->filter()->unique());
 
         $siswa = $kelas[1]->siswa()->firstOrFail();

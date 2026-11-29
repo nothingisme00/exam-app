@@ -44,11 +44,7 @@ class SimulasiSekolah
 
     public const DURASI_PALING_LAMA = 120;
 
-    // Ruang tetap terbuka sesudah durasi habis, supaya siswa latihan yang
-    // terlambat masih bisa masuk.
-    public const LONGGAR_MENIT = 15;
-
-    // Antara ruang Sesi 1 ditutup dan Sesi 2 mulai.
+    // Antara ruang Sesi 1 selesai dan Sesi 2 mulai.
     public const JEDA_SESI_MENIT = 15;
 
     // Masuk lebih dari sekian menit sesudah jam mulai ruang ditulis terlambat
@@ -219,10 +215,11 @@ class SimulasiSekolah
             // Nama berkas gambar adalah sidik isinya, jadi semua paket dan
             // simulasi berikutnya memakai berkas yang sama.
             $gambar = collect(range(1, 4))->mapWithKeys(fn (int $diwarnai) => [$diwarnai => self::gambarKue($diwarnai)]);
-            $lamaRuang = $durasi + self::LONGGAR_MENIT;
-
+            // Jam ruang sama dengan durasi, seperti Jadwalkan ujian sungguhan.
+            // Dulu ditambah 15 menit untuk siswa terlambat, dan pemilik produk
+            // membaca durasi 75 menit dengan jam 14.45 - 16.15 sebagai salah.
             foreach (self::SOAL as $urut => $isi) {
-                $jam = $mulai->copy()->addMinutes($urut * ($lamaRuang + self::JEDA_SESI_MENIT));
+                $jam = $mulai->copy()->addMinutes($urut * ($durasi + self::JEDA_SESI_MENIT));
 
                 foreach ($kelas as $satu) {
                     $pemegang = $guruAktif->get($satu->wali_kelas_id) ?? $guru;
@@ -240,7 +237,7 @@ class SimulasiSekolah
                         'nama' => SesiUjian::susunNama($sebutan['UTS'], $satu->nama, $jam),
                         'ruangan' => $satu->nama,
                         'jadwal_mulai' => $jam,
-                        'jadwal_selesai' => $jam->copy()->addMinutes($lamaRuang),
+                        'jadwal_selesai' => $jam->copy()->addMinutes($durasi),
                         'status' => 'terjadwal',
                     ]);
 

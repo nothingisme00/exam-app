@@ -8172,8 +8172,11 @@ ditawarkan dan tidak dipilih. PRD 7.13 sudah diperbarui. Tidak ada migrasi.
 Isinya di `SimulasiSekolah`: kelas X Latihan, atau X Latihan 1 dan 2 kalau dua
 ruang dengan sisa pembagian di kelas pertama, satu ruang per kelas bernama
 kelasnya, dua paket UTS Pengetahuan Umum (`SOAL_SESI_1` dan `SOAL_SESI_2`),
-dan dua jam per ruang. Ruang terbuka selama durasi ditambah `LONGGAR_MENIT`,
-lalu Sesi 2 mulai `JEDA_SESI_MENIT` sesudahnya.
+dan dua jam per ruang. Jam ruang sama persis dengan durasi, lalu Sesi 2 mulai
+`JEDA_SESI_MENIT` sesudahnya. Sampai 29 November 2026 ruang ditambah 15 menit
+untuk siswa terlambat, dan pemilik produk membaca durasi 75 menit dengan jam
+14.45 - 16.15 sebagai salah. Jangan menambah kelonggaran lagi: siswa yang
+mulai terlambat tetap mendapat waktu penuh, sama dengan hari ujian sungguhan.
 
 **Simulasi menu sendiri di Data induk, sebelum Pengaturan,** permintaan
 pemilik produk di hari yang sama, karena kartunya di tengah Pengaturan
