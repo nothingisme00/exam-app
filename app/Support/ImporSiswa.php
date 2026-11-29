@@ -331,7 +331,12 @@ class ImporSiswa
             }
         });
 
-        return ['baru' => count($baru), 'dilengkapi' => count($lengkapi)];
+        // Jadwal dan daftar hadir ikut agama dan jurusan yang baru diisi, 29
+        // November 2026.
+        $jadwal = JadwalSiswa::ikutiSasaran($lengkapi === [] ? collect() : Pengguna::where('sekolah_id', $sekolahId)
+            ->whereIn('nomor_induk', array_column($lengkapi, 'nisn'))->get());
+
+        return ['baru' => count($baru), 'dilengkapi' => count($lengkapi), 'jadwal' => $jadwal];
     }
 
     public static function namaKelas(int $sekolahId): array

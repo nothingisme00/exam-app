@@ -9849,9 +9849,10 @@ lagi Excel siswa dengan kolom AGAMA terisi, dan siswa yang NISN-nya sudah
 terdaftar hanya dilengkapi agamanya (`lengkapi` di `ImporSiswa::periksa`).
 Lalu mapel: Ubah Pendidikan Agama dan Budi Pekerti jadi Pendidikan Agama Islam
 dan Budi Pekerti berkategori Islam, dan tambah satu mapel per agama lain. Di
-beta mapel itu belum punya paket, soal, maupun buku nilai. Di server, kalau
-barisnya di Mata pelajaran tidak tertulis "0 paket tahun ini", tanyakan dulu,
-karena siswa beragama lain yang sudah dijadwalkan di paket itu tetap tercatat.
+beta mapel itu belum punya paket, soal, maupun buku nilai. Sejak 29 November
+2026 siswa beragama lain yang sudah dijadwalkan di paket itu ikut pindah
+begitu kategorinya diganti, lihat bagian jadwal ikut agama siswa di akhir
+berkas.
 
 Tiga alat bantu yang dipilih pemilik produk. Hal yang gampang rusak:
 
@@ -10152,3 +10153,79 @@ Batalkan di kotak itu membuka pilihan paket. Kartu per hari dilihat di 1920,
 360, dan 320: semua terlipat, hari satu jam tanpa Sesi 1, hari dua jam dengan
 Sesi 1 dan Sesi 2, dan cari Kristen membuka hanya hari yang cocok. Tesnya di
 `tests/js/jadwal.test.js` dan `SesiUjianTest`.
+
+## Perubahan 29 November 2026: jadwal ikut agama dan jurusan siswa
+
+Pemilik produk melaporkan siswa yang agamanya sudah diubah tetap di daftar
+hadir lama. Penyebabnya: daftar hadir (kertas, papan pantau, daftar Jadwal
+ujian) membaca mapel dari `peserta_ujian.paket_id`, yang dibuat sekali saat
+Jadwalkan ujian lalu tidak pernah disentuh lagi. Siswa yang diubah dari Islam
+ke Kristen tetap tercetak di lembar Agama Islam dan akan mengerjakan soalnya.
+Database laptop dan beta belum punya mapel agama, jadi kejadiannya di server.
+Pemilik produk memilih tiga hal: siswa **ikut teman sekelasnya** yang seagama
+(dikeluarkan saja tidak dipilih), **tidak ada pengecualian** seperti siswa
+Katolik yang sengaja ikut Agama Kristen, dan data lama **dibetulkan otomatis**.
+Pita kuning bertombol Sesuaikan di Jadwal ujian dan simpan ulang siswa satu per
+satu ditawarkan dan tidak dipilih. PRD 7.1 dan 7.4 sudah diperbarui. Migrasi
+datanya `2026_11_29_000100_jadwal_ikut_agama_siswa`.
+
+Satu pintunya `JadwalSiswa::ikutiSasaran`, dengan `kabar` untuk kalimat
+sesudah menyimpan. Dipanggil empat tempat: `SiswaController::update` di tiap
+simpan, `ImporSiswa::simpan` untuk siswa yang dilengkapi,
+`MapelController::update` kalau kategori berubah, dan migrasinya lewat
+`ikutiSasaranSemua`. Hal yang gampang rusak:
+
+1. **Pintu baru yang mengubah agama atau jurusan siswa wajib memanggil
+   `ikutiSasaran`.** Tanpa itu daftar hadirnya tertinggal lagi.
+2. **Agama atau jurusan yang kosong tidak dianggap berbeda,** lewat `berbeda`.
+   Sekolah yang mengganti mapel jadi Islam sebelum mengisi agama siswanya
+   tidak kehilangan jadwal ratusan siswa. Akibatnya siswa yang agamanya
+   dikosongkan tetap di ujian lamanya.
+3. **Hanya baris `belum_masuk` di ruang `terjadwal` yang diubah,** sama
+   dengan bagian Peserta di rinci jadwal. Ruang yang sudah dibuka masuk
+   `tertahan` dan disebut di kartu kuning. Ruangnya dikunci `lockForUpdate`
+   urut id seperti Hapus jadwal, dan barisnya dihapus bersyarat.
+4. **Ikut teman sekelas lebih dulu:** tiap paket terkunci bermapel agama atau
+   jurusan yang cocok, yang punya ruang `terjadwal` berisi teman sekelasnya
+   (`anggota_kelas` tahun aktif), dengan teman terbanyak. Ini juga menangani
+   jurusan yang punya dua mapel (DPK TLM dan KK TLM) dan siswa yang agamanya
+   baru diisi dari kosong. Dilewati kalau `sudahIkut` sudah memuatnya atau
+   `sibuk` menolak jamnya. `sibuk` itulah yang menjaga siswa yang sudah
+   mengerjakan Agama Islam di jam yang sama tidak ikut Agama Kristen juga.
+5. **Cadangan tanpa teman sekelas di `tetapDiRuangnya`:** paket sejenis
+   (agama ke agama, jurusan ke jurusan, jenis ujian sama) yang dijadwalkan di
+   jam mulai yang persis sama, lalu siswanya tetap di ruang lamanya. Lebih dari
+   satu paket berarti jenjang yang sama, dan kalau tetap ganda tidak menebak.
+   Jam selesai ruang mundur seperti `simpanJadwal`. Ulangan harian tidak ikut
+   cadangan ini karena ruangnya milik guru.
+6. **Tiap paket yang baru dimasuki menggantikan satu baris lama yang sejenis.**
+   Sisanya masuk `keluar` dan jadi kartu kuning. Ruang yang jadi kosong
+   dihapus, sama dengan Batalkan.
+7. **Ganti kategori mapel ditanyakan dulu** di `Operator/Mapel.vue`, dari
+   `jumlah_terjadwal` per mapel yang dihitung satu query di
+   `MapelController::index`, karena satu salah pilih bisa mengeluarkan seluruh
+   siswa mapel itu dari jadwal dan tidak kembali sendiri. Ganti ke Umum tidak
+   ditanyakan karena tidak memindah siapa pun.
+8. **Rinci jadwal tetap boleh menempatkan siswa yang tidak cocok,** tetapi
+   karena tidak ada pengecualian, siswa itu ikut dipindah begitu agamanya,
+   jurusannya, atau kategori mapelnya diubah.
+9. `kabar` mengembalikan larik untuk `back()->with(...)`, tanpa kunci `pesan`
+   kalau tidak ada yang perlu ditindaklanjuti. Tes memakai
+   `assertSessionMissing('pesan')`, karena `assertSessionHas('pesan', null)`
+   gagal untuk kunci yang tidak ada.
+
+Siswa yang dulu agamanya kosong lalu diisi tanpa ikut ujian agamanya tidak
+terdeteksi migrasi, karena tidak ada baris yang salah. Karena itu Ubah siswa
+merapikan jadwal di tiap simpan, bukan hanya kalau agamanya berubah: siswa itu
+cukup dibuka lalu disimpan sekali lagi.
+
+Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 dengan mapel dan
+paket agama sementara di SMK Contoh yang sudah dihapus lagi: Citra diubah ke
+Kristen lalu tertulis masuk daftar hadir Agama Kristen di ruang Joko, cetak
+daftar hadir ruang itu memuat keduanya di lembar Agama Kristen, Siti diubah ke
+Katolik tanpa jadwal pengganti memunculkan kartu kuning, dan ganti kategori
+mapel memunculkan kartu tanya yang Batal-nya tidak mengubah apa pun. Migrasinya
+sudah jalan di database laptop. Beta menjalankannya sendiri lewat `beta.bat`.
+
+Tesnya di `tests/Feature/Operator/JadwalIkutSasaranTest.php`, sudah dibuktikan
+merah di kode lama.

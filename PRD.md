@@ -207,6 +207,8 @@ Masuk tanpa akun, misalnya hanya mengetik nama atau nama dan kelas, ditolak kare
 
 Satu mapel agama berarti satu agama, jadi sekolah yang memakai satu mapel Pendidikan Agama dan Budi Pekerti untuk semua siswa memecahnya per agama, misalnya Pendidikan Agama Islam dan Budi Pekerti dan Pendidikan Agama Kristen dan Budi Pekerti (keputusan pemilik produk 28 November 2026). Satu mapel untuk semua agama dengan agama dipilih guru saat membuat paket ditawarkan dan tidak dipilih, karena buku nilai satu per mapel per kelas. Mapel bernama agama yang masih Umum bertanda kuning di halaman Mata pelajaran, dan langkah Data induk di beranda operator menyebut siswa yang agamanya masih kosong selama sekolah punya mapel agama, karena siswa itu tidak ikut ujian agama manapun.
 
+Jadwal ujian yang sudah tersusun ikut berubah begitu agama atau jurusan siswa diubah, lihat bagian 7.4 (keputusan pemilik produk 29 November 2026).
+
 ### 7.2 Menulis soal
 
 **Soal ditulis langsung di dalam paket ujian.** Bank soal yang harus diisi lebih dulu baru dirakit jadi paket dihapus pada 21 September 2026 karena membingungkan guru.
@@ -310,6 +312,8 @@ Sesi ujian berarti **satu ruang pada satu waktu**, bukan satu kelas. Siswa keban
 Karena itu paket ujian menempel di baris peserta, bukan di baris sesi. Siswa DKV dan TKJ bisa duduk di ruang yang sama mengerjakan paket jurusan masing masing, dengan satu token untuk seluruh ruang. Begitu juga siswa Islam dan Kristen di jam ujian agama.
 
 Paket mapel jurusan dan mapel agama hanya menawarkan siswa yang cocok di layar Jadwalkan ujian, dan langkah Peserta dilipat per kelas dengan kotak centang di kepala tiap kelas untuk melepas atau mencentang satu kelas sekaligus. Di rinci jadwal, Pilih semua dan Ambil rentang melewati siswa yang tidak cocok, tetapi siswa itu tetap bisa dicentang sendiri karena ujian susulan itu sah.
+
+**Jadwal ikut agama dan jurusan siswa** (keputusan pemilik produk 29 November 2026). Siswa yang agama atau jurusannya diubah, lewat Ubah siswa, impor yang melengkapi, atau kategori mapel yang diganti, keluar dari daftar hadir ujian agama atau jurusan lamanya dan masuk ujian yang baru di ruang tempat teman sekelasnya duduk. Kalau di kelasnya hanya dia yang seagama, ia tetap di ruangnya dengan soal yang baru, asal ujian itu dijadwalkan di jam yang sama. Kalau tidak ada, ia dikeluarkan dan operator diberi tahu untuk menjadwalkannya. Ruang yang jadi kosong ikut terhapus. Yang diubah hanya siswa yang belum masuk di ruang yang belum dibuka, dan agama atau jurusan yang dikosongkan tidak memindah siapa pun. Tidak ada pengecualian, karena ujian agama siswa selalu sama dengan agamanya. Siswa yang terlanjur diubah sebelum tanggal itu dibetulkan sekali saat pembaruannya dipasang. Ganti kategori mapel yang sudah dijadwalkan ditanyakan dulu, karena bisa memindah ratusan siswa.
 
 Panitia menempatkan peserta secara massal, misalnya ambil 20 siswa pertama kelas XII DKV 1 lalu 15 siswa kelas XII TKJ, dan memilih paket untuk masing masing kelompok. Paket yang kelas tujuannya cocok naik ke atas. Paket untuk kelas lain hanya diperingatkan, bukan dilarang, karena ujian susulan dan kelas gabungan itu sah.
 

@@ -6,10 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Operator\MapelRequest;
 use App\Models\BukuNilai;
 use App\Models\Mapel;
+use App\Models\Pengguna;
+use App\Models\PesertaUjian;
 use App\Models\TahunAjaran;
+use App\Support\JadwalSiswa;
 use App\Support\SasaranMapel;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -19,6 +23,18 @@ class MapelController extends Controller
     {
         $sekolahId = $request->user()->sekolah_id;
         $tahun = TahunAjaran::aktif($sekolahId);
+
+        // Siswa yang sudah dijadwalkan dan belum masuk, per mapel, untuk kartu
+        // tanya sebelum kategori diganti.
+        $terjadwal = PesertaUjian::join('paket_ujian as p', 'p.id', '=', 'peserta_ujian.paket_id')
+            ->join('sesi_ujian as s', 's.id', '=', 'peserta_ujian.sesi_id')
+            ->where('p.sekolah_id', $sekolahId)
+            ->where('s.status', 'terjadwal')
+            ->where('peserta_ujian.status', 'belum_masuk')
+            ->groupBy('p.mapel_id')
+            ->select('p.mapel_id', DB::raw('count(distinct peserta_ujian.siswa_id) as jumlah'))
+            ->toBase()
+            ->pluck('jumlah', 'mapel_id');
 
         $daftar = Mapel::where('sekolah_id', $sekolahId)
             ->withCount(['soal', 'paketUjian' => fn ($kueri) => $kueri->where('tahun_ajaran_id', $tahun?->id)])
@@ -32,6 +48,7 @@ class MapelController extends Controller
                 'agama' => $mapel->agama,
                 'jumlah_soal' => $mapel->soal_count,
                 'jumlah_paket' => $mapel->paket_ujian_count,
+                'jumlah_terjadwal' => (int) ($terjadwal[$mapel->id] ?? 0),
             ]);
 
         return Inertia::render('Operator/Mapel', [
@@ -57,7 +74,15 @@ class MapelController extends Controller
     {
         $mapel->update($request->validated());
 
-        return back()->with('berhasil', 'Mata pelajaran sudah diperbarui.');
+        // Siswa yang sudah dijadwalkan ikut kategori yang baru, 29 November
+        // 2026. Layar menanyakannya dulu, karena bisa memindah ratusan siswa.
+        $jadwal = JadwalSiswa::ikutiSasaran($mapel->wasChanged(['jurusan', 'agama'])
+            ? Pengguna::whereIn('id', PesertaUjian::where('status', 'belum_masuk')
+                ->whereIn('paket_id', $mapel->paketUjian()->select('id'))
+                ->select('siswa_id'))->get()
+            : collect());
+
+        return back()->with(JadwalSiswa::kabar($jadwal, 'Mata pelajaran sudah diperbarui.'));
     }
 
     public function destroy(Request $request, Mapel $mapel): RedirectResponse

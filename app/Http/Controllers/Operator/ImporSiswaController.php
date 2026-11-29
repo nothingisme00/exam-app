@@ -7,6 +7,7 @@ use App\Http\Requests\Operator\SimpanImporSiswaRequest;
 use App\Http\Requests\Operator\UnggahExcelSiswaRequest;
 use App\Models\TahunAjaran;
 use App\Support\ImporSiswa;
+use App\Support\JadwalSiswa;
 use App\Support\TemplateSiswa;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -83,7 +84,7 @@ class ImporSiswaController extends Controller
             $jumlah['dilengkapi'] ? $jumlah['dilengkapi'].' siswa dilengkapi agama atau jurusannya.' : null,
         ]);
 
-        return redirect('/operator/siswa')->with('berhasil', implode(' ', $kabar));
+        return redirect('/operator/siswa')->with(JadwalSiswa::kabar($jumlah['jadwal'], implode(' ', $kabar)));
     }
 
     // Kelas baru selalu dibuat di tahun ajaran aktif, jadi tanpa itu impor

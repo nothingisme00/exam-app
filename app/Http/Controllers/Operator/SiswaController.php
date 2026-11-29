@@ -10,6 +10,7 @@ use App\Models\Kelas;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\TahunAjaran;
+use App\Support\JadwalSiswa;
 use App\Support\KataSandiKartu;
 use App\Support\SasaranMapel;
 use Illuminate\Http\RedirectResponse;
@@ -113,7 +114,12 @@ class SiswaController extends Controller
             $siswa->kelas()->attach($kelas->id, ['nomor_absen' => $isian['nomor_absen'] ?? null]);
         });
 
-        return back()->with('berhasil', 'Data siswa sudah diperbarui.');
+        // Jadwal dan daftar hadir ikut agama dan jurusan yang baru, 29
+        // November 2026. Jalan di tiap simpan, bukan hanya kalau agamanya
+        // berubah, supaya siswa yang dulu terlewat cukup disimpan sekali lagi.
+        $jadwal = JadwalSiswa::ikutiSasaran(collect([$siswa]));
+
+        return back()->with(JadwalSiswa::kabar($jadwal, 'Data siswa sudah diperbarui.'));
     }
 
     // Beberapa siswa pindah kelas sekaligus, keputusan pemilik produk 16

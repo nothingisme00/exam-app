@@ -69,12 +69,28 @@ function tutup() {
     isian.clearErrors()
 }
 
-function simpan() {
+async function simpan() {
     const sesudah = { onSuccess: tutup }
 
-    sunting.value
-        ? isian.put(`/operator/mapel/${sunting.value.id}`, sesudah)
-        : isian.post('/operator/mapel', sesudah)
+    if (! sunting.value) {
+        isian.post('/operator/mapel', sesudah)
+
+        return
+    }
+
+    // Siswa yang sudah dijadwalkan ikut kategori yang baru sejak 29 November
+    // 2026, jadi ditanyakan dulu karena bisa memindah ratusan siswa.
+    const { nama, jurusan, agama, jumlah_terjadwal: jumlah } = sunting.value
+    const akibat = isian.agama
+        ? `Siswa yang agamanya bukan ${isian.agama} pindah ke ujian agamanya atau keluar dari jadwal.`
+        : `Siswa yang jurusannya bukan ${isian.jurusan} pindah ke ujian jurusannya atau keluar dari jadwal.`
+    const perluTanya = jumlah > 0 && (isian.agama || isian.jurusan) && (isian.agama !== agama || isian.jurusan !== jurusan)
+
+    if (perluTanya && ! await tanya(`${nama} sudah dijadwalkan untuk ${jumlah} siswa. ${akibat}`, { tombol: 'Simpan' })) {
+        return
+    }
+
+    isian.put(`/operator/mapel/${sunting.value.id}`, sesudah)
 }
 
 async function hapus(mapel) {
