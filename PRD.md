@@ -571,6 +571,8 @@ Sekolah latihan tidak pernah muncul di layar masuk sekolah sungguhan, tidak dihi
 
 Simulasi mengikuti mode pengawas sekolah asli saat dibuat dan saat diulang, supaya gladi bersihnya sama dengan hari ujian sungguhan (bagian 7.14).
 
+Ruang latihan yang salah dipegang atau tidak sengaja ditutup pengawas dipulihkan operator dari tab Gladi, dengan lencana Ditutup lebih awal dan tombol Pulihkan ruang yang sama persis dengan beranda Pengawasan (bagian 7.4, keputusan pemilik produk 30 November 2026).
+
 ### 7.14 Ujian tanpa pengawas
 
 Keputusan pemilik produk 27 November 2026, untuk sekolah yang tidak punya cukup pengawas. Operator mematikan **mode pengawas** lewat satu sakelar Ujian dijaga pengawas di menu Pengaturan, berlaku untuk seluruh sekolah sampai dinyalakan lagi. Sakelarnya tetap bisa diganti walaupun masa berlangganan habis, karena biasanya diganti di pagi ujian. Yang ditanyakan dan dipilih: tanpa pengawas tetapi tetap memakai token, satu sakelar untuk seluruh sekolah, siswa yang keluar halaman tetap terkunci lalu dibuka operator, siswa yang mulai telat tetap mendapat waktu penuh, layar Semua siswa hari ini tetap tanpa bunyi, dan tombol Salin semua token untuk grup WA guru. Tanpa pengawas dan tanpa token sama sekali, sakelar per jadwal, dan waktu yang ikut jam ruang ditawarkan dan tidak dipilih.

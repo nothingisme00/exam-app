@@ -10846,6 +10846,18 @@ Hal yang gampang rusak:
    memutuskan. Tombol Buka lagi di kartu Sesi sudah ditutup sudah diganti
    Pulihkan ruang. Alamat `buka` untuk ruang ditutup tetap diterima untuk papan
    lama yang masih terbuka.
+6. **Tab Gladi simulasi lewat alamat sendiri,**
+   `POST /operator/simulasi/ruang/{sesi}/pulihkan`
+   (`SimulasiController::pulihkan`, `PulihkanRuangSimulasiRequest`), ditambah
+   pemilik produk di hari yang sama karena menu Simulasi masih sama saja.
+   Ruang latihan milik sekolah latihan, jadi `bolehBukaLagi` menolak operator
+   asli. Penjaganya: ruangnya wajib milik sekolah latihan operator itu, selain
+   itu 404, dan operator latihan 404 lewat `SimulasiController::latihan`.
+   `SimulasiSekolah::ringkasan` mengirim `ditutup_awal`, `sudah_mulai`, dan
+   `pulihkan` tiap ruang tanpa query baru. `keadaan` sengaja tidak diganti,
+   karena teksnya dipakai urutan, Laporan, dan penyegaran tab Gladi.
+   `PulihkanRuang.vue` menerima prop `alamat`. Akun Operator Latihan yang masuk
+   lewat `/latihan-{id}` memakai beranda Pengawasan seperti sekolah biasa.
 
 Diperiksa lewat browse di 360 piksel (beranda, bentuk ulang) dan 1366 piksel
 (papan pantau, bentuk buka lagi) di porta 8020 dengan ruang uji SMK Contoh

@@ -21,6 +21,21 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-30-5',
+        'versi' => '1.58',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'simulasi',
+                'judul' => 'Pulihkan ruang simulasi',
+                'isi' => [
+                    'Tab Gladi menandai ruang yang ditutup lebih awal',
+                    'Tombol Pulihkan ruang di tiap ruang latihan',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-11-30-4',
         'versi' => '1.57',
         'guru' => [

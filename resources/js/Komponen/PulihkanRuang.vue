@@ -13,6 +13,9 @@ const props = defineProps({
     mode: { type: String, required: true },
     pengawas: { type: String, default: null },
     sudahMulai: { type: Number, default: 0 },
+    // Tab Gladi simulasi lewat alamatnya sendiri, karena ruang latihan bukan
+    // milik sekolah operator asli.
+    alamat: { type: String, default: null },
 })
 
 const emit = defineEmits(['tutup'])
@@ -23,7 +26,7 @@ const sedang = ref(false)
 function pulihkan() {
     sedang.value = true
 
-    router.post('/pengawas/sesi/' + props.sesi.id + '/pulihkan', { kosongkan_pengawas: lepas.value }, {
+    router.post(props.alamat ?? '/pengawas/sesi/' + props.sesi.id + '/pulihkan', { kosongkan_pengawas: lepas.value }, {
         preserveScroll: true,
         onSuccess: () => emit('tutup'),
         onFinish: () => { sedang.value = false },

@@ -226,6 +226,7 @@ Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix(
     Route::get('simulasi', [SimulasiController::class, 'index']);
     Route::post('simulasi', [SimulasiController::class, 'store']);
     Route::post('simulasi/ulangi', [SimulasiController::class, 'ulangi']);
+    Route::post('simulasi/ruang/{sesi}/pulihkan', [SimulasiController::class, 'pulihkan']);
     Route::delete('simulasi', [SimulasiController::class, 'destroy']);
     Route::get('simulasi/kartu', [SimulasiController::class, 'kartu']);
     Route::get('simulasi/laporan', [SimulasiController::class, 'laporan']);

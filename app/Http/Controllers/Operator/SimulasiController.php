@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Operator;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Operator\BuatSimulasiRequest;
+use App\Http\Requests\Operator\PulihkanRuangSimulasiRequest;
 use App\Http\Requests\Operator\UlangiSimulasiRequest;
 use App\Models\Kelas;
 use App\Models\PaketUjian;
 use App\Models\Sekolah;
 use App\Models\SesiUjian;
 use App\Support\HapusSekolah;
+use App\Support\PulihkanRuang;
 use App\Support\SimulasiSekolah;
 use App\Support\TampilanSekolah;
 use Illuminate\Contracts\View\View;
@@ -148,6 +150,12 @@ class SimulasiController extends Controller
         }
 
         return [$mulai, $selesai];
+    }
+
+    // Satu pintu dengan beranda Pengawasan, lihat App\Support\PulihkanRuang.
+    public function pulihkan(PulihkanRuangSimulasiRequest $request, SesiUjian $sesi): RedirectResponse
+    {
+        return back()->with(PulihkanRuang::pulihkan($sesi, $request->boolean('kosongkan_pengawas', true)));
     }
 
     public function destroy(Request $request): RedirectResponse

@@ -6,6 +6,7 @@ import Isian from '../../Komponen/Isian.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import PilihUrutan from '../../Komponen/PilihUrutan.vue'
+import PulihkanRuang from '../../Komponen/PulihkanRuang.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { salinTeks } from '../../salin.js'
 import { muatUlang, segarBerkala } from '../../segar.js'
@@ -186,6 +187,9 @@ const WARNA = { 'Sedang berjalan': 'hijau', 'Waktu habis': 'kuning', 'Sudah ditu
 // produk 30 November 2026. Isi tiap jam yang diurutkan, jamnya tetap.
 const KEADAAN_RUANG = { 'Sedang berjalan': 'berjalan', 'Waktu habis': 'waktu_habis', 'Belum dibuka': 'terjadwal', 'Sudah ditutup': 'ditutup' }
 const urut = ref('kelas')
+
+// Ruang yang kartu Pulihkan ruangnya sedang terbuka.
+const dipulihkan = ref(null)
 
 // Gladi: siswa terputus dan terkunci dulu, lalu ruang yang belum ada pengawas.
 const kunciGladi = (ruang) => ({
@@ -456,7 +460,8 @@ watch(() => props.latihan?.kelas, (kelas) => {
                         <li v-for="ruang in urutkanRuang(sesi.ruang, urut, kunciGladi)" :key="ruang.id" class="px-4 py-3">
                             <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                                 <p class="min-w-0 text-base font-medium wrap-break-word">{{ ruang.nama }}</p>
-                                <Lencana :warna="WARNA[ruang.keadaan] ?? 'netral'">{{ ruang.keadaan }}</Lencana>
+                                <Lencana v-if="ruang.ditutup_awal" warna="kuning">Ditutup lebih awal</Lencana>
+                                <Lencana v-else :warna="WARNA[ruang.keadaan] ?? 'netral'">{{ ruang.keadaan }}</Lencana>
                             </div>
                             <p class="mt-0.5 text-sm text-slate-600">
                                 <span class="whitespace-nowrap">{{ ruang.siswa }} siswa</span>
@@ -471,6 +476,18 @@ watch(() => props.latihan?.kelas, (kelas) => {
                                     <Lencana :warna="warna"><span class="tabular-nums">{{ ruang.angka[kunci] }}</span>&nbsp;{{ kata }}</Lencana>
                                 </li>
                             </ul>
+                            <!-- Ruang yang salah dipegang atau tidak sengaja
+                                 ditutup pengawas latihan, sama dengan beranda
+                                 Pengawasan. 30 November 2026. -->
+                            <button
+                                v-if="ruang.pulihkan"
+                                type="button"
+                                class="tombol tombol-kecil mt-2"
+                                :class="ruang.ditutup_awal ? 'tombol-utama' : 'tombol-sekunder'"
+                                @click="dipulihkan = ruang"
+                            >
+                                {{ ruang.pulihkan === 'lepas' ? 'Lepas pengawas' : 'Pulihkan ruang' }}
+                            </button>
                         </li>
                     </ul>
                 </section>
@@ -731,5 +748,15 @@ watch(() => props.latihan?.kelas, (kelas) => {
                 <button type="button" class="tombol tombol-bahaya tombol-kecil mt-4" @click="hapus">Hapus simulasi</button>
             </section>
         </div>
+
+        <PulihkanRuang
+            v-if="dipulihkan"
+            :sesi="{ id: dipulihkan.id, ruangan: dipulihkan.nama }"
+            :mode="dipulihkan.pulihkan"
+            :pengawas="dipulihkan.pengawas"
+            :sudah-mulai="dipulihkan.sudah_mulai"
+            :alamat="'/operator/simulasi/ruang/' + dipulihkan.id + '/pulihkan'"
+            @tutup="dipulihkan = null"
+        />
     </Utama>
 </template>

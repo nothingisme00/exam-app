@@ -885,4 +885,57 @@ class SimulasiTest extends TestCase
 
         $this->assertFalse($latihan->fresh()->aktif);
     }
+
+    // Pulihkan ruang juga di tab Gladi, keputusan pemilik produk 30 November
+    // 2026. Ruang latihan bukan milik sekolah operator asli, jadi lewat alamat
+    // simulasi sendiri.
+    public function test_operator_asli_memulihkan_ruang_latihan_yang_ditutup_lebih_awal(): void
+    {
+        $latihan = $this->buat();
+        $ruang = $this->sesi($latihan)->first();
+        $pengawas = Pengguna::create([
+            'sekolah_id' => $latihan->id,
+            'peran' => Peran::Pengawas,
+            'nama' => 'Bu Rina',
+            'identitas' => 'pengawas-salahruang1',
+            'kata_sandi' => 'rahasia12345',
+        ]);
+        $ruang->forceFill(['status' => 'ditutup', 'token' => null, 'token_dibuka_pada' => now(), 'pengawas_id' => $pengawas->id])->save();
+
+        $this->get('/operator/simulasi')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('latihan.sesi.0.ruang.0.ditutup_awal', true)
+                ->where('latihan.sesi.0.ruang.0.sudah_mulai', 0)
+                ->where('latihan.sesi.0.ruang.0.pulihkan', 'ulang')
+        );
+
+        $this->post('/operator/simulasi/ruang/'.$ruang->id.'/pulihkan')->assertSessionHas('berhasil');
+
+        $this->assertSame('terjadwal', $ruang->fresh()->status);
+        $this->assertNull($ruang->fresh()->pengawas_id);
+    }
+
+    public function test_alamat_pulihkan_simulasi_hanya_untuk_ruang_latihan(): void
+    {
+        $latihan = $this->buat();
+        $ruang = $this->sesi($latihan)->first();
+        $ruang->forceFill(['status' => 'ditutup', 'token' => null])->save();
+
+        $ruangAsli = SesiUjian::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'nama' => 'UAS · XII DKV 1',
+            'ruangan' => 'XII DKV 1',
+            'jadwal_mulai' => now(),
+            'jadwal_selesai' => now()->addHour(),
+            'status' => 'ditutup',
+        ]);
+
+        $this->post('/operator/simulasi/ruang/'.$ruangAsli->id.'/pulihkan')->assertNotFound();
+        $this->assertSame('ditutup', $ruangAsli->fresh()->status);
+
+        $this->actingAs($this->operatorLatihan($latihan))
+            ->post('/operator/simulasi/ruang/'.$ruang->id.'/pulihkan')
+            ->assertNotFound();
+        $this->assertSame('ditutup', $ruang->fresh()->status);
+    }
 }

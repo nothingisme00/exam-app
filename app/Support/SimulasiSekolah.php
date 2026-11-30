@@ -287,6 +287,18 @@ class SimulasiSekolah
             'selesai' => $baris->where('keadaan', 'selesai')->count(),
         ];
 
+        // Tombol Pulihkan ruang di tab Gladi, aturan yang sama dengan beranda
+        // Pengawasan, keputusan pemilik produk 30 November 2026. Simulasi
+        // tidak punya ulangan harian.
+        $sudahMulai = fn (SesiUjian $satu) => $keadaan->get($satu->id, collect())
+            ->whereIn('keadaan', ['mengerjakan', 'terputus', 'selesai'])
+            ->count();
+        $pulihkan = function (SesiUjian $satu) use ($sudahMulai, $latihan): ?string {
+            $mode = PulihkanRuang::mode($satu, $sudahMulai($satu) > 0);
+
+            return $mode === 'lepas' && ($satu->pengawas_id === null || ! $latihan->pakaiPengawas()) ? null : $mode;
+        };
+
         $kelas = Kelas::where('sekolah_id', $latihan->id)
             ->whereRelation('tahunAjaran', 'aktif', true)
             ->withCount('siswa')
@@ -327,6 +339,9 @@ class SimulasiSekolah
                         'pengawas' => $satu->pengawas?->nama,
                         'siswa' => $satu->peserta_count,
                         'angka' => $satu->status === 'terjadwal' ? null : $angka($keadaan->get($satu->id, collect())),
+                        'ditutup_awal' => $satu->status === 'ditutup' && now()->lt($satu->jadwal_selesai),
+                        'sudah_mulai' => $sudahMulai($satu),
+                        'pulihkan' => $pulihkan($satu),
                     ])->values(),
                 ])
                 ->values(),
