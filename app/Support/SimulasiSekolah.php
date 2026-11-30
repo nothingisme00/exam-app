@@ -23,10 +23,12 @@ use Illuminate\Validation\ValidationException;
 
 // Gladi bersih untuk operator, guru, pengawas, dan siswa, dibuat operator dari
 // menu Simulasi. Keputusan pemilik produk 18 November 2026, diperluas 22
-// November 2026 jadi dua sesi, operator latihan, dan siswa yang disalin dari
-// kelas asli pilihan operator. Sejak 28 November 2026 tiap guru dapat akun
-// latihan, tiap kelas punya paket sendiri yang dipegang wali kelasnya, soal
-// contohnya memuat cerita bergambar dan rumus, dan ada pantau serta laporan.
+// November 2026 jadi operator latihan dan siswa yang disalin dari kelas asli
+// pilihan operator. Sejak 28 November 2026 tiap guru dapat akun latihan, tiap
+// kelas punya paket sendiri yang dipegang wali kelasnya, soal contohnya memuat
+// cerita bergambar dan rumus, dan ada pantau serta laporan. Sejak 30 November
+// 2026 tiap kelas satu ruang di satu jam, supaya pengawas tidak bingung link
+// mana yang dipakai. Dulu dua jam per kelas.
 //
 // Isinya sekolah tersendiri, bukan kelas tiruan di sekolah asli, jadi daftar
 // siswa, paket, buku nilai, dan rapor sekolah asli tidak tersentuh. Karena
@@ -43,9 +45,6 @@ class SimulasiSekolah
     public const DURASI_PALING_SEDIKIT = 5;
 
     public const DURASI_PALING_LAMA = 120;
-
-    // Antara ruang Sesi 1 selesai dan Sesi 2 mulai.
-    public const JEDA_SESI_MENIT = 15;
 
     // Masuk lebih dari sekian menit sesudah jam mulai ruang ditulis terlambat
     // di Laporan gladi.
@@ -218,40 +217,36 @@ class SimulasiSekolah
             // Jam ruang sama dengan durasi, seperti Jadwalkan ujian sungguhan.
             // Dulu ditambah 15 menit untuk siswa terlambat, dan pemilik produk
             // membaca durasi 75 menit dengan jam 14.45 - 16.15 sebagai salah.
-            foreach (self::SOAL as $urut => $isi) {
-                $jam = $mulai->copy()->addMinutes($urut * ($durasi + self::JEDA_SESI_MENIT));
+            foreach ($kelas as $satu) {
+                $pemegang = $guruAktif->get($satu->wali_kelas_id) ?? $guru;
+                $paket = $baru('UTS', $sebutan['UTS'].' - '.$mapel->nama.' - '.$satu->nama, $satu->tingkat, $pemegang, collect([$satu]), [
+                    'tampilkan_nilai' => true,
+                    'jumlah_soal_ditulis' => count(self::SOAL['soal']) + count(self::SOAL['cerita']['soal']),
+                    'jumlah_soal_dikerjakan' => self::SOAL_DIKERJAKAN,
+                ]);
 
-                foreach ($kelas as $satu) {
-                    $pemegang = $guruAktif->get($satu->wali_kelas_id) ?? $guru;
-                    $paket = $baru('UTS', $sebutan['UTS'].' - '.$mapel->nama.' - '.$satu->nama.' · Sesi '.($urut + 1), $satu->tingkat, $pemegang, collect([$satu]), [
-                        'tampilkan_nilai' => true,
-                        'jumlah_soal_ditulis' => count($isi['soal']) + count($isi['cerita']['soal']),
-                        'jumlah_soal_dikerjakan' => self::SOAL_DIKERJAKAN,
+                self::tulisSoal($paket, $pemegang, self::SOAL, $gambar);
+                KunciPaket::kunci($paket, $pemegang);
+
+                $sesi = SesiUjian::create([
+                    'tahun_ajaran_id' => $tahun->id,
+                    'nama' => SesiUjian::susunNama($sebutan['UTS'], $satu->nama, $mulai),
+                    'ruangan' => $satu->nama,
+                    'jadwal_mulai' => $mulai,
+                    'jadwal_selesai' => $mulai->copy()->addMinutes($durasi),
+                    'status' => 'terjadwal',
+                ]);
+
+                // Link pengawas langsung siap, supaya operator latihan
+                // tinggal membagikannya.
+                $sesi->forceFill(['kunci_pengawas' => LinkPengawas::kunciRuang()])->save();
+
+                foreach ($satu->siswa as $siswa) {
+                    $sesi->peserta()->create([
+                        'siswa_id' => $siswa->id,
+                        'paket_id' => $paket->id,
+                        'status' => 'belum_masuk',
                     ]);
-
-                    self::tulisSoal($paket, $pemegang, $isi, $gambar);
-                    KunciPaket::kunci($paket, $pemegang);
-
-                    $sesi = SesiUjian::create([
-                        'tahun_ajaran_id' => $tahun->id,
-                        'nama' => SesiUjian::susunNama($sebutan['UTS'], $satu->nama, $jam),
-                        'ruangan' => $satu->nama,
-                        'jadwal_mulai' => $jam,
-                        'jadwal_selesai' => $jam->copy()->addMinutes($durasi),
-                        'status' => 'terjadwal',
-                    ]);
-
-                    // Link pengawas langsung siap, supaya operator latihan
-                    // tinggal membagikannya.
-                    $sesi->forceFill(['kunci_pengawas' => LinkPengawas::kunciRuang()])->save();
-
-                    foreach ($satu->siswa as $siswa) {
-                        $sesi->peserta()->create([
-                            'siswa_id' => $siswa->id,
-                            'paket_id' => $paket->id,
-                            'status' => 'belum_masuk',
-                        ]);
-                    }
                 }
             }
         });
@@ -421,7 +416,9 @@ class SimulasiSekolah
         $perSesi = $peserta->groupBy('sesi_id');
 
         return [
-            // Siswa berbeda, karena satu siswa ada di Sesi 1 dan Sesi 2.
+            // Siswa berbeda, karena satu siswa bisa punya beberapa ruang:
+            // simulasi dari sebelum 30 November 2026 masih dua jam sampai
+            // diulang, dan operator latihan boleh menambah jadwal sendiri.
             'jumlah' => [
                 'siswa' => $perSiswa->count(),
                 'tidak_masuk' => $perSiswa->filter(fn ($baris) => $baris->contains($tidakMasuk))->count(),
@@ -592,48 +589,26 @@ class SimulasiSekolah
     // 28 November 2026 ditambah dua soal satu cerita bergambar, pilihan
     // bergambar, pecahan, dan pangkat, supaya semua bentuk layar yang ada
     // sekarang ikut terlihat. Angka di gambar_kue dan diwarnai adalah berapa
-    // potong dari empat yang berwarna di gambarKue.
+    // potong dari empat yang berwarna di gambarKue. Sampai 30 November 2026 ada
+    // set kedua untuk jam kedua.
     private const SOAL = [
-        [
-            'soal' => [
-                ['jenis' => 'pg', 'teks' => 'Lambang negara Indonesia adalah ...', 'pilihan' => ['Garuda Pancasila', 'Elang Jawa', 'Komodo', 'Harimau Sumatra', 'Burung Merak'], 'kunci' => 0],
-                ['jenis' => 'pg', 'teks' => 'Hari Kemerdekaan Indonesia diperingati setiap tanggal ...', 'pilihan' => ['1 Juni', '17 Agustus', '28 Oktober', '10 November', '2 Mei'], 'kunci' => 1],
-                ['jenis' => 'pg', 'teks' => 'Hasil dari 2^(3) adalah ...', 'pilihan' => ['5', '6', '8', '9', '12'], 'kunci' => 2],
-                ['jenis' => 'pg', 'teks' => 'Warna bendera Indonesia adalah ...', 'pilihan' => ['Merah biru', 'Putih hijau', 'Kuning merah', 'Merah putih', 'Biru putih'], 'kunci' => 3],
-                ['jenis' => 'pg', 'teks' => 'Hewan yang bernapas dengan insang adalah ...', 'pilihan' => ['Kucing', 'Ayam', 'Sapi', 'Kambing', 'Ikan'], 'kunci' => 4],
-                ['jenis' => 'pgk', 'teks' => 'Manakah yang termasuk buah? Pilih semua yang benar.', 'pilihan' => ['Mangga', 'Bayam', 'Pisang', 'Wortel', 'Jeruk'], 'kunci' => [0, 2, 4]],
-                ['jenis' => 'kategori', 'teks' => 'Matahari terbit dari arah timur.', 'kunci' => 0],
-                ['jenis' => 'kategori', 'teks' => 'Air membeku pada suhu 100 °C.', 'kunci' => 1],
-                ['jenis' => 'esai', 'teks' => 'Sebutkan dua kegiatan yang biasa dilakukan saat upacara bendera.'],
-            ],
-            'cerita' => [
-                'teks' => 'Ibu memotong kue bolu menjadi 4 bagian sama besar. Bagian yang berwarna kuning sudah dimakan Budi dan adiknya.',
-                'diwarnai' => 3,
-                'soal' => [
-                    ['jenis' => 'pg', 'teks' => 'Berapa bagian kue yang sudah dimakan?', 'pilihan' => ['[[1/4]]', '[[2/4]]', '[[3/4]]', '[[4/4]]'], 'kunci' => 2],
-                    ['jenis' => 'pg', 'teks' => 'Manakah gambar yang menunjukkan [[1/2]] bagian berwarna?', 'pilihan' => ['', '', '', ''], 'gambar_kue' => [1, 2, 3, 4], 'kunci' => 1],
-                ],
-            ],
+        'soal' => [
+            ['jenis' => 'pg', 'teks' => 'Lambang negara Indonesia adalah ...', 'pilihan' => ['Garuda Pancasila', 'Elang Jawa', 'Komodo', 'Harimau Sumatra', 'Burung Merak'], 'kunci' => 0],
+            ['jenis' => 'pg', 'teks' => 'Hari Kemerdekaan Indonesia diperingati setiap tanggal ...', 'pilihan' => ['1 Juni', '17 Agustus', '28 Oktober', '10 November', '2 Mei'], 'kunci' => 1],
+            ['jenis' => 'pg', 'teks' => 'Hasil dari 2^(3) adalah ...', 'pilihan' => ['5', '6', '8', '9', '12'], 'kunci' => 2],
+            ['jenis' => 'pg', 'teks' => 'Warna bendera Indonesia adalah ...', 'pilihan' => ['Merah biru', 'Putih hijau', 'Kuning merah', 'Merah putih', 'Biru putih'], 'kunci' => 3],
+            ['jenis' => 'pg', 'teks' => 'Hewan yang bernapas dengan insang adalah ...', 'pilihan' => ['Kucing', 'Ayam', 'Sapi', 'Kambing', 'Ikan'], 'kunci' => 4],
+            ['jenis' => 'pgk', 'teks' => 'Manakah yang termasuk buah? Pilih semua yang benar.', 'pilihan' => ['Mangga', 'Bayam', 'Pisang', 'Wortel', 'Jeruk'], 'kunci' => [0, 2, 4]],
+            ['jenis' => 'kategori', 'teks' => 'Matahari terbit dari arah timur.', 'kunci' => 0],
+            ['jenis' => 'kategori', 'teks' => 'Air membeku pada suhu 100 °C.', 'kunci' => 1],
+            ['jenis' => 'esai', 'teks' => 'Sebutkan dua kegiatan yang biasa dilakukan saat upacara bendera.'],
         ],
-        [
+        'cerita' => [
+            'teks' => 'Ibu memotong kue bolu menjadi 4 bagian sama besar. Bagian yang berwarna kuning sudah dimakan Budi dan adiknya.',
+            'diwarnai' => 3,
             'soal' => [
-                ['jenis' => 'pg', 'teks' => 'Hari Sumpah Pemuda diperingati setiap tanggal ...', 'pilihan' => ['17 Agustus', '28 Oktober', '10 November', '21 April', '1 Oktober'], 'kunci' => 1],
-                ['jenis' => 'pg', 'teks' => 'Lagu kebangsaan Indonesia adalah ...', 'pilihan' => ['Indonesia Raya', 'Garuda Pancasila', 'Halo-Halo Bandung', 'Tanah Airku', 'Bagimu Negeri'], 'kunci' => 0],
-                ['jenis' => 'pg', 'teks' => 'Hasil dari 3^(2) adalah ...', 'pilihan' => ['5', '6', '9', '12', '27'], 'kunci' => 2],
-                ['jenis' => 'pg', 'teks' => 'Dasar negara Indonesia adalah ...', 'pilihan' => ['Bhinneka Tunggal Ika', 'Sumpah Pemuda', 'Proklamasi', 'Pancasila', 'Garuda'], 'kunci' => 3],
-                ['jenis' => 'pg', 'teks' => 'Alat untuk mengukur suhu badan adalah ...', 'pilihan' => ['Penggaris', 'Timbangan', 'Jam', 'Kompas', 'Termometer'], 'kunci' => 4],
-                ['jenis' => 'pgk', 'teks' => 'Manakah yang termasuk hewan berkaki empat? Pilih semua yang benar.', 'pilihan' => ['Kucing', 'Ayam', 'Kambing', 'Bebek', 'Sapi'], 'kunci' => [0, 2, 4]],
-                ['jenis' => 'kategori', 'teks' => 'Januari adalah bulan pertama dalam setahun.', 'kunci' => 0],
-                ['jenis' => 'kategori', 'teks' => 'Ikan bernapas dengan paru-paru.', 'kunci' => 1],
-                ['jenis' => 'esai', 'teks' => 'Ceritakan secara singkat cara menjaga kebersihan kelas.'],
-            ],
-            'cerita' => [
-                'teks' => 'Sebuah pizza dipotong menjadi 4 bagian sama besar. Bagian yang berwarna kuning sudah dimakan Siti.',
-                'diwarnai' => 1,
-                'soal' => [
-                    ['jenis' => 'pg', 'teks' => 'Berapa bagian pizza yang sudah dimakan Siti?', 'pilihan' => ['[[1/4]]', '[[2/4]]', '[[3/4]]', '[[4/4]]'], 'kunci' => 0],
-                    ['jenis' => 'pg', 'teks' => 'Manakah gambar yang menunjukkan [[3/4]] bagian berwarna?', 'pilihan' => ['', '', '', ''], 'gambar_kue' => [1, 2, 3, 4], 'kunci' => 2],
-                ],
+                ['jenis' => 'pg', 'teks' => 'Berapa bagian kue yang sudah dimakan?', 'pilihan' => ['[[1/4]]', '[[2/4]]', '[[3/4]]', '[[4/4]]'], 'kunci' => 2],
+                ['jenis' => 'pg', 'teks' => 'Manakah gambar yang menunjukkan [[1/2]] bagian berwarna?', 'pilihan' => ['', '', '', ''], 'gambar_kue' => [1, 2, 3, 4], 'kunci' => 1],
             ],
         ],
     ];

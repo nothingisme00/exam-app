@@ -8173,8 +8173,9 @@ ditawarkan dan tidak dipilih. PRD 7.13 sudah diperbarui. Tidak ada migrasi.
 Isinya di `SimulasiSekolah`: kelas X Latihan, atau X Latihan 1 dan 2 kalau dua
 ruang dengan sisa pembagian di kelas pertama, satu ruang per kelas bernama
 kelasnya, dua paket UTS Pengetahuan Umum (`SOAL_SESI_1` dan `SOAL_SESI_2`),
-dan dua jam per ruang. Jam ruang sama persis dengan durasi, lalu Sesi 2 mulai
-`JEDA_SESI_MENIT` sesudahnya. Sampai 29 November 2026 ruang ditambah 15 menit
+dan dua jam per ruang. **Sejak 30 November 2026 satu jam saja dan satu set
+soal,** `JEDA_SESI_MENIT` sudah dibuang, lihat bagian simulasi satu jam di
+akhir berkas. Jam ruang sama persis dengan durasi. Sampai 29 November 2026 ruang ditambah 15 menit
 untuk siswa terlambat, dan pemilik produk membaca durasi 75 menit dengan jam
 14.45 - 16.15 sebagai salah. Jangan menambah kelonggaran lagi: siswa yang
 mulai terlambat tetap mendapat waktu penuh, sama dengan hari ujian sungguhan.
@@ -9458,7 +9459,7 @@ nih?"). Yang berhasil: tumpukan lembar jawaban gladi yang hanya boleh dikoreksi
 pemiliknya, dan Bu Rina yang masuk dengan akunnya sendiri lalu menu Hasil-nya
 kosong.
 
-**Soal contoh** di `SimulasiSekolah::SOAL`: tiap sesi sembilan soal lama
+**Soal contoh** di `SimulasiSekolah::SOAL`, satu set sejak 30 November 2026: sembilan soal lama
 (satu PG diganti pangkat `2^(3)`) ditambah dua soal satu cerita bergambar,
 jadi guru menulis 11 dan siswa mengerjakan 9 (`SOAL_DIKERJAKAN`). Hal yang
 gampang rusak:
@@ -9482,7 +9483,7 @@ gampang rusak:
 2. **Guru Latihan selalu guru pertama** (`orderBy('id')`), karena dibuat
    `siapkan` sebelum siswa dan salinan guru. Ia pemegang kelas tanpa wali dan
    paket UAS kosong.
-3. **Satu paket UTS per kelas per sesi**, `dibuat_oleh` wali aktif kelas itu,
+3. **Satu paket UTS per kelas** (dulu per kelas per sesi), `dibuat_oleh` wali aktif kelas itu,
    `paket_kelas` kelas itu saja. Koreksi esai dan rilis lewat
    `Guru\MemilikiPaket` yang tidak diubah. Paket UAS kosong tetap dibuat
    paling dulu supaya judul kartu tetap UTS.
@@ -10509,8 +10510,8 @@ sengaja tetap:
    menyaring ruang ulangan harian. Di kode sebutannya tetap sesi.
 2. **Buka sesi, Tutup sesi, dan Sesi dibuka tetap,** karena artinya membuka
    dan menutup satu ruang, bukan nomor jam.
-3. **Nama paket simulasi tetap berakhiran `· Sesi 1`** dan `· Sesi 2`, karena
-   jamnya bisa berubah lewat Ulangi. Belum ditanyakan.
+3. ~~Nama paket simulasi tetap berakhiran `· Sesi 1` dan `· Sesi 2`.~~ Sejak
+   30 November 2026 simulasi satu jam dan akhiran itu dibuang.
 
 Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 dengan empat ruang
 uji sementara di SMK Contoh yang sudah dihapus lagi: tiga tabel jenjang
@@ -10631,3 +10632,26 @@ Dicatat dan tidak diubah:
 Tesnya di `SesiUjianTest`, `tests/js/jadwal.test.js`, `TutupSesiLewatTest`,
 `TanpaPengawasTest`, `CadanganTelegramTest`, `TampilanTest`,
 `BanyakSekolahTest`, dan `JadwalIkutSasaranTest`.
+
+## Perubahan 30 November 2026: simulasi satu jam
+
+Pemilik produk minta simulasi tidak lagi dua jam per kelas, supaya pengawas
+tidak bingung link mana yang dipakai dan kapan ganti. Dipilih **satu jam saja
+tanpa pilihan**. Sakelar jam kedua yang mati sebagai bawaan ditawarkan dan
+tidak dipilih. PRD 7.13 sudah diperbarui. Tidak ada migrasi.
+
+Tiap kelas sekarang satu ruang di jam mulai yang diisi operator, satu paket UTS
+bernama `UTS - Pengetahuan Umum - XII DKV 1` tanpa akhiran `· Sesi N`, dan satu
+link pengawas. Hal yang gampang rusak:
+
+1. **`SimulasiSekolah::SOAL` satu set,** berisi `soal` dan `cerita` langsung,
+   bukan larik dua set. Set kedua (Sumpah Pemuda dan cerita pizza) dan
+   `JEDA_SESI_MENIT` sudah dibuang.
+2. **Simulasi yang sudah ada tetap dua jam sampai Ulangi ujian ditekan,**
+   karena Ulangi membuang semua ruang lalu membuat ulang. Karena itu halaman
+   Simulasi, laporan, dan hitungan siswa berbeda di `laporan` tetap generik
+   terhadap jumlah jam. Jangan menyederhanakannya jadi satu jam.
+3. **Tombol Salin link ruang di HP menulis Salin** kalau jamnya satu, dan
+   jamnya kalau lebih dari satu.
+
+Tesnya di `SimulasiTest`.

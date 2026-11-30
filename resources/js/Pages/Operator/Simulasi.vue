@@ -612,6 +612,7 @@ watch(() => props.latihan?.kelas, (kelas) => {
                                     @click="salin('ruang-' + baris.sesi[urut].id, baris.sesi[urut].link)"
                                 >
                                     <template v-if="tersalin === 'ruang-' + baris.sesi[urut].id">Tersalin</template>
+                                    <template v-else-if="latihan.sesi.length === 1">Salin</template>
                                     <template v-else><span class="sm:hidden">{{ sesi.jam.split(" ")[0] }}</span><span class="max-sm:hidden">Salin</span></template>
                                 </button>
                                 <span v-else class="text-center text-sm text-slate-500">-</span>
