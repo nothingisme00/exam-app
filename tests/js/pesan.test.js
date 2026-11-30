@@ -3,6 +3,7 @@ import {
     LANGKAH_TERKUNCI,
     PESAN_KODE,
     PESAN_KODE_TANPA_PENGAWAS,
+    PESAN_LAYAR_BISA_MATI,
     PESAN_PERLU_TOKEN,
     PESAN_SANDI_BERUBAH,
     PESAN_SEBELUM_MULAI,
@@ -33,6 +34,7 @@ const TANPA_PENGAWAS = [
     mintaTolong(false),
     // Dipakai kedua mode, jadi juga tidak boleh menyebut pengawas.
     PESAN_SEBELUM_MULAI,
+    PESAN_LAYAR_BISA_MATI,
 ]
 
 // Satu siswa yang melihat kata gagal akan membuat satu ruangan ikut panik

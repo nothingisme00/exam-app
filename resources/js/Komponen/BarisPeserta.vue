@@ -482,6 +482,10 @@ async function bukaKembali() {
                 <p class="mt-4 text-base">
                     Lanjut <span class="font-semibold tabular-nums">{{ orang.menit_buka_kembali }} menit</span> lagi
                 </p>
+                <!-- Dipotong server saat siswa masuk lagi, keputusan pemilik
+                     produk 30 November 2026. Lihat waktuSelesai di
+                     Api\UjianController. -->
+                <p class="mt-1 text-sm text-slate-600">Waktu yang tetap dipakai mengerjakan selama terputus tidak dikembalikan.</p>
 
                 <label v-if="isian.alasan === 'lainnya'" class="mt-4 block">
                     <span class="block text-base font-semibold">Catatan</span>

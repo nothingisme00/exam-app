@@ -28,24 +28,20 @@ class UjianController extends Controller
     {
         $peserta = $this->peserta($request);
 
+        // Keluar halaman yang belum sempat terlapor sengaja tidak dicatat di
+        // sini. Dulu dicatat tanpa mengunci, jadi keluar saat jaringan mati
+        // atau di layar Ketik token ruang tidak pernah membuat alarm pengawas
+        // berbunyi. HP tetap terkunci dan sinkron berikutnya yang melaporkan.
+        // Keputusan pemilik produk 30 November 2026.
         $peserta->forceFill([
             'status' => 'mengerjakan',
             'token_sesi' => Str::random(32),
             'seed_acak' => $peserta->seed_acak ?? random_int(1, 2000000000),
             'mulai_pada' => $peserta->mulai_pada ?? now(),
-            // Milik server dan tidak pernah dihitung ulang. Kalau dihitung
-            // ulang saat masuk kembali, siswa bisa memperpanjang waktunya
-            // sendiri cukup dengan memuat ulang halaman.
-            'waktu_selesai' => $peserta->waktu_selesai ?? $this->waktuSelesaiBaru($peserta),
-            // Keluar halaman yang belum sempat terlapor, misalnya saat jaringan
-            // mati, dibawa HP waktu masuk lagi. Dicatat tanpa mengunci, karena
-            // pengawas baru saja mengizinkannya masuk. Kalau baru dilaporkan
-            // lewat sinkron, siswa terkunci di server padahal HP-nya terbuka.
-            // Nomor pesertanya ikut, supaya hitungan ujian lain yang masih
-            // tersimpan di HP tidak menempel di sini.
-            'jumlah_keluar' => $request->integer('peserta_id') === $peserta->id
-                ? $this->jumlahKeluar($request, $peserta)
-                : $peserta->jumlah_keluar,
+            // Milik server dan tidak pernah diperpanjang dari sini. Kalau
+            // dihitung ulang saat masuk kembali, siswa bisa memperpanjang
+            // waktunya sendiri cukup dengan memuat ulang halaman.
+            'waktu_selesai' => $this->waktuSelesai($request, $peserta),
         ])->save();
 
         PengundiSoal::tetapkan($peserta);
@@ -62,6 +58,43 @@ class UjianController extends Controller
             // Perangkat baru melanjutkan hitungan, bukan mulai dari nol.
             'jumlah_keluar' => $peserta->jumlah_keluar,
         ]);
+    }
+
+    // Buka kembali mengembalikan sisa waktu sejak kabar terakhir HP, dengan
+    // anggapan HP mati sejak itu. Budi yang menyalakan mode pesawat lalu tetap
+    // mengerjakan sampai waktunya habis dulu mendapat sisa waktu itu lagi.
+    // Keputusan pemilik produk 30 November 2026: yang dikembalikan hanya waktu
+    // ketika halaman ujian di HP tidak berjalan, misalnya HP mati.
+    //
+    // HP mengirim batas waktu yang diketahuinya, jam server saat kabar
+    // terakhirnya diterima, dan berapa detik ujiannya tetap berjalan sejak itu.
+    // Batas di server yang lebih lambat dari yang diketahui HP berarti Buka
+    // kembali terjadi sejak kabar itu, jadi Izinkan masuk ulang tidak pernah
+    // dipotong. Hasilnya tidak pernah melewati waktu dari pengawas, jadi
+    // kiriman buatan hanya bisa memotong waktunya sendiri, dan paling cepat
+    // semenit lagi supaya jawaban yang tertinggal di HP sempat terkirim.
+    private function waktuSelesai(Request $request, PesertaUjian $peserta): Carbon
+    {
+        $sekarang = $peserta->waktu_selesai;
+
+        if ($sekarang === null) {
+            return $this->waktuSelesaiBaru($peserta);
+        }
+
+        $diketahui = $request->date('waktu_selesai');
+        $kabar = $request->date('kabar_server');
+
+        if ($request->integer('peserta_id') !== $peserta->id
+            || $diketahui === null || $kabar === null || $sekarang->lte($diketahui)) {
+            return $sekarang;
+        }
+
+        $tidakBerjalan = max(0, (int) $kabar->diffInSeconds(now(), false) - max(0, $request->integer('luring_detik')));
+
+        return $diketahui->addSeconds($tidakBerjalan)
+            ->setTimezone($sekarang->getTimezone())
+            ->max(now()->addMinute())
+            ->min($sekarang);
     }
 
     // Waktu penuh, kecuali siswa terlambat yang oleh pengawas diberi waktu

@@ -15,6 +15,7 @@ import { pesanGagal } from '../../pertolongan.js'
 import { segarBerkala } from '../../segar.js'
 import { tanya } from '../../tanya.js'
 import { ambil } from '../../ujian/kirim.js'
+import { buatPenahanLayar } from '../../ujian/layarMenyala.js'
 
 const props = defineProps({
     sesi: { type: Object, required: true },
@@ -350,26 +351,19 @@ async function tutupSesi() {
 }
 
 // Layar HP pengawas ditahan menyala, karena papan yang tersembunyi tidak
-// menyegar dan tidak bisa berbunyi. Hanya jalan lewat https, dan browser
-// melepasnya sendiri setiap halaman tersembunyi. Sama dengan layar ujian.
-let penahanLayar = null
-
-async function tahanLayar() {
-    if (! navigator.wakeLock || document.visibilityState !== 'visible') {
-        return
-    }
-
-    try {
-        penahanLayar = await navigator.wakeLock.request('screen')
-    } catch {
-        // Ditolak, misalnya baterai hemat daya. Papan tetap jalan.
-    }
-}
+// menyegar dan tidak bisa berbunyi. Modulnya sama dengan layar ujian, dan
+// sejak 30 November 2026 diminta lagi tiap 15 detik kalau HP sempat menolak
+// atau melepasnya, misalnya mode hemat baterai.
+const penahanLayar = buatPenahanLayar()
+const tahanLayar = () => penahanLayar.tahan()
 
 onMounted(() => {
     segarkan()
     hentikan = segarBerkala(denyutPantau, JEDA_PANTAU_DETIK)
-    detak = setInterval(() => (sekarang.value = Date.now()), 15000)
+    detak = setInterval(() => {
+        sekarang.value = Date.now()
+        tahanLayar()
+    }, 15000)
 
     document.addEventListener('visibilitychange', tahanLayar)
     document.addEventListener('visibilitychange', periksaIzin)
@@ -390,7 +384,7 @@ onUnmounted(() => {
     document.removeEventListener('visibilitychange', tahanLayar)
     document.removeEventListener('visibilitychange', periksaIzin)
     navigator.serviceWorker?.removeEventListener('message', saatKabarPush)
-    penahanLayar?.release().catch(() => {})
+    penahanLayar.lepas()
 })
 </script>
 

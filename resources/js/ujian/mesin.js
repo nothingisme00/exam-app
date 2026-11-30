@@ -108,6 +108,15 @@ export function buatMesin({ acak = Math.random } = {}) {
     let hentikanSinkron = null
     let kumpulanBerjalan = null
 
+    // Detik halaman ujian berjalan di HP ini dengan hitung mundur di atas nol
+    // sejak kabar terakhir yang diterima server, dihitung jam monoton supaya
+    // jam HP yang diubah tidak berpengaruh. Dikirim saat masuk lagi, supaya
+    // Buka kembali tidak mengembalikan waktu yang tetap dipakai mengerjakan
+    // tanpa sinyal. Waktu saat HP mati tidak terhitung, karena halamannya
+    // tidak berjalan. Keputusan pemilik produk 30 November 2026.
+    let luringTersimpan = 0
+    let luringAsal = null
+
     function kabarkan() {
         pendengar({ ...keadaan, jawaban: new Map(keadaan.jawaban) })
     }
@@ -159,9 +168,41 @@ export function buatMesin({ acak = Math.random } = {}) {
 
     // Ketiga kode berhenti hanya bisa dilanjutkan lewat mulai, yang memuat ulang
     // paketnya dari server, jadi teks soal di perangkat ini tidak berguna lagi.
+    // Hitungan waktu tanpa sinyal tetap disimpan untuk mulai itu.
     async function berhenti(kode) {
         keadaan.kodeBerhenti = kode
+        await bekukanLuring()
         await buangSoal().catch(() => {})
+    }
+
+    // Pengawas sudah mencabut token HP ini. Layar meminta token ruang, dan
+    // selama itu siswa tidak bisa mengerjakan.
+    async function mintaToken() {
+        keadaan.perluToken = true
+        await bekukanLuring()
+    }
+
+    function luringDetik() {
+        if (luringAsal === null) {
+            return luringTersimpan
+        }
+
+        const lewat = Math.round((jamMonoton() - luringAsal.jam) / 1000)
+
+        return luringTersimpan + Math.max(0, Math.min(lewat, luringAsal.sisa))
+    }
+
+    // Berhenti sendiri di 00:00 lewat sisa waktu saat mulai dihitung, karena
+    // sesudahnya siswa tidak bisa mengerjakan lagi.
+    function hitungLuring(dari) {
+        luringTersimpan = dari
+        luringAsal = { jam: jamMonoton(), sisa: sisaDetik() ?? 0 }
+    }
+
+    async function bekukanLuring() {
+        luringTersimpan = luringDetik()
+        luringAsal = null
+        await perbaruiSesi({ luring_detik: luringTersimpan }).catch(() => {})
     }
 
     function perluKabar() {
@@ -188,7 +229,7 @@ export function buatMesin({ acak = Math.random } = {}) {
     // berhenti mencoba supaya pembatas mulai tidak habis oleh token basi.
     async function bukaKunci(token = keadaan.sesi.token_ruang) {
         if (token === undefined) {
-            keadaan.perluToken = true
+            await mintaToken()
             kabarkan()
 
             return { berhasil: false, kode: null }
@@ -198,7 +239,7 @@ export function buatMesin({ acak = Math.random } = {}) {
 
         if (! hasil.berhasil) {
             if (hasil.kode === 'token_salah') {
-                keadaan.perluToken = true
+                await mintaToken()
                 kabarkan()
 
                 return hasil
@@ -223,6 +264,13 @@ export function buatMesin({ acak = Math.random } = {}) {
         gagalBerturut = 0
         keadaan.perluToken = false
         await mesin.muatDariPerangkat(keadaan.sesi.siswa_id)
+
+        // Jeda yang sudah memanjang selama jaringan mati tidak ditunggu lagi,
+        // supaya kabar pertama dengan token baru langsung sampai di papan
+        // pantau.
+        if (denyut !== null) {
+            jadwalkan()
+        }
 
         return hasil
     }
@@ -264,8 +312,14 @@ export function buatMesin({ acak = Math.random } = {}) {
 
         // Setiap sinkronisasi yang berhasil menyetel ulang patokannya, jadi
         // selisih jam yang meleset terkoreksi sendiri paling lama 10 detik.
+        // Hitungan waktu tanpa sinyal mulai lagi dari kabar ini.
         setelPatokan(isi.waktu_server)
-        await perbaruiSesi({ selisih_jam: keadaan.selisihJam })
+        hitungLuring(0)
+        await perbaruiSesi({
+            selisih_jam: keadaan.selisihJam,
+            luring_detik: 0,
+            ...(isi.waktu_server ? { kabar_server: isi.waktu_server } : {}),
+        })
 
         if (isi.status && isi.status !== keadaan.sesi.status) {
             keadaan.sesi.status = isi.status
@@ -308,7 +362,11 @@ export function buatMesin({ acak = Math.random } = {}) {
     }
 
     async function sinkron({ paksa = false } = {}) {
-        if (sedangKirim || keadaan.kodeBerhenti) {
+        // Selama meminta token ruang, token HP ini sudah dicabut. Kiriman
+        // dengan token lama yang masih di jalan saat siswa mengetik token
+        // dibalas sesi_pindah begitu mulai berhasil, lalu ujiannya berhenti.
+        // Ditemukan lewat browse 30 November 2026.
+        if (sedangKirim || keadaan.kodeBerhenti || keadaan.perluToken) {
             return false
         }
 
@@ -345,13 +403,19 @@ export function buatMesin({ acak = Math.random } = {}) {
             // Layar meminta token ruang. Dulu HP ini mencoba mengirim selamanya
             // dan jawabannya tidak pernah dinilai.
             if (hasil.kode === 'token_salah') {
-                keadaan.perluToken = true
+                await mintaToken()
             }
 
             gagalBerturut += 1
 
             if (KODE_BERHENTI.includes(hasil.kode)) {
                 await berhenti(hasil.kode)
+            }
+
+            // Biasanya jaringan mati. Hitungan waktu tanpa sinyal disimpan
+            // tiap percobaan, supaya HP yang ditutup paksa tidak kehilangannya.
+            if (! keadaan.perluToken && ! keadaan.kodeBerhenti) {
+                await perbaruiSesi({ luring_detik: luringDetik() }).catch(() => {})
             }
 
             hitungTertunda()
@@ -386,6 +450,12 @@ export function buatMesin({ acak = Math.random } = {}) {
     // Urutannya tidak boleh dibalik. Kirim dulu, tunggu konfirmasi, baru
     // layar selesai muncul dan data lokal dihapus.
     async function kirimKumpulan() {
+        // Sama dengan sinkron. Denyut mengumpulkan lagi sesudah token ruang
+        // diketik dan HP masuk dengan token baru.
+        if (keadaan.perluToken) {
+            return { berhasil: false, kode: 'token_salah' }
+        }
+
         const hasil = await kirimMesin('/api/ujian/kumpulkan', { perubahan: antrian(), keluar: jumlahKeluar() }, {
             'X-Token-Sesi': keadaan.sesi.token_sesi,
         }, { batasMs: BATAS_KUMPULKAN_MS })
@@ -402,13 +472,17 @@ export function buatMesin({ acak = Math.random } = {}) {
             }
 
             if (hasil.kode === 'token_salah') {
-                keadaan.perluToken = true
+                await mintaToken()
             }
 
             gagalBerturut += 1
 
             if (KODE_BERHENTI.includes(hasil.kode)) {
                 await berhenti(hasil.kode)
+            }
+
+            if (! keadaan.perluToken && ! keadaan.kodeBerhenti) {
+                await perbaruiSesi({ luring_detik: luringDetik() }).catch(() => {})
             }
 
             kabarkan()
@@ -476,14 +550,26 @@ export function buatMesin({ acak = Math.random } = {}) {
         // yang punya dua ujian sehari tidak masuk ke ujian yang salah.
         async mulai(token, tujuan) {
             const lama = await bacaSesi().catch(() => null)
+            const masihDiHalaman = keadaan.sesi !== null && keadaan.sesi.peserta_id === lama?.peserta_id
 
-            // Keluar halaman yang belum sempat terlapor ikut dibawa, supaya
-            // server mencatatnya tanpa mengunci lagi siswa yang baru diizinkan
-            // masuk. Server hanya memakainya kalau nomor pesertanya sama.
+            // Catatan untuk Buka kembali: berapa lama ujian tetap berjalan di
+            // HP ini tanpa sinyal, kapan server terakhir menerima kabarnya, dan
+            // batas waktu yang diketahui HP saat itu. Server hanya memakainya
+            // kalau nomor pesertanya sama.
+            //
+            // Hitungan keluar sengaja tidak ikut sejak 30 November 2026. Dulu
+            // dicatat di sini tanpa mengunci, jadi keluar saat jaringan mati
+            // atau di layar Ketik token ruang tidak pernah membuat alarm
+            // pengawas berbunyi.
             const hasil = await kirimMesin('/api/ujian/mulai', {
                 token,
                 tujuan,
-                ...(lama?.jumlah_keluar > 0 ? { keluar: lama.jumlah_keluar, peserta_id: lama.peserta_id } : {}),
+                ...(lama?.peserta_id ? {
+                    peserta_id: lama.peserta_id,
+                    luring_detik: Math.max(lama.luring_detik ?? 0, masihDiHalaman ? luringDetik() : 0),
+                    waktu_selesai: lama.waktu_selesai,
+                    kabar_server: lama.kabar_server,
+                } : {}),
             })
 
             if (! hasil.berhasil) {
@@ -491,11 +577,13 @@ export function buatMesin({ acak = Math.random } = {}) {
             }
 
             const { jawaban: dariServer = [], ...paket } = hasil.isi
+            const sama = lama?.peserta_id === paket.peserta_id
+            const keluarDiPerangkat = sama ? lama.jumlah_keluar ?? 0 : 0
 
             // Masuk lagi lewat token di perangkat yang sama tidak boleh
             // membuang jawaban yang belum sempat terkirim. Milik peserta lain,
             // misalnya siswa sebelumnya di PC lab yang sama, tetap dibuang.
-            const lokal = lama?.peserta_id === paket.peserta_id ? await bacaJawaban() : []
+            const lokal = sama ? await bacaJawaban() : []
 
             // Selisih jam ikut disimpan sejak awal. Tanpa itu, halaman yang
             // dimuat ulang tidak punya acuan jam server dan sisa waktunya
@@ -508,13 +596,14 @@ export function buatMesin({ acak = Math.random } = {}) {
                     // bisa masuk lagi sendiri sesudah pengawas mengizinkan.
                     // Kosong untuk siswa dari rumah.
                     token_ruang: token,
-                    terkunci: false,
                     // Hitungan di perangkat ini bisa lebih besar dari server
-                    // kalau kiriman terakhirnya belum sempat sampai.
-                    jumlah_keluar: Math.max(
-                        paket.jumlah_keluar ?? 0,
-                        lama?.peserta_id === paket.peserta_id ? lama.jumlah_keluar ?? 0 : 0,
-                    ),
+                    // kalau kiriman terakhirnya belum sempat sampai. HP lalu
+                    // tetap terkunci, dan sinkron berikutnya melaporkannya
+                    // supaya server mengunci dan pengawas dikabari.
+                    terkunci: keluarDiPerangkat > (paket.jumlah_keluar ?? 0),
+                    jumlah_keluar: Math.max(paket.jumlah_keluar ?? 0, keluarDiPerangkat),
+                    luring_detik: 0,
+                    kabar_server: paket.waktu_server,
                 },
                 gabungkan(dariServer, lokal),
             )
@@ -560,6 +649,7 @@ export function buatMesin({ acak = Math.random } = {}) {
             // terakhir yang tersimpan, lalu dipertajam sinkronisasi pertama.
             keadaan.selisihJam = sesi.selisih_jam ?? 0
             setelPatokan(null)
+            hitungLuring(sesi.luring_detik ?? 0)
 
             // Halaman yang baru dibuka dianggap belum berkabar, jadi denyut
             // pertama langsung bertanya ke server tanpa ditunggu. Chrome yang

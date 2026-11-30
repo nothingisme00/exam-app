@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PAKET, balasanSinkron, bersihkanBasis, buatJaringan } from './bantuan.js'
 
 // Mesin ujian berjalan seluruhnya di perangkat siswa, jadi tidak bisa dijaga
@@ -843,7 +843,8 @@ describe('mesin ujian', () => {
         expect(mesin.keadaan.kodeBerhenti).toBeNull()
         expect(mesin.keadaan.sesi.terkunci).toBe(true)
 
-        jaringan.aturBalasan('/api/ujian/mulai', { ...PAKET, token_sesi: 'token-baru' })
+        // Kabar keluarnya sudah sampai, jadi server menyebut hitungan yang sama.
+        jaringan.aturBalasan('/api/ujian/mulai', { ...PAKET, token_sesi: 'token-baru', jumlah_keluar: 1 })
         await mesin.sinkronSekarang()
 
         expect(mesin.keadaan.sesi.terkunci).toBe(false)
@@ -855,11 +856,10 @@ describe('mesin ujian', () => {
     it('terbuka sendiri sesudah pengawas mengizinkan dan jawaban tetap dibawa', async () => {
         const mesin = await mesinBerjalan()
 
-        jaringan.matikan()
+        // Kabar keluar tidak membawa jawaban, jadi jawaban ini masih tertunda.
         await mesin.jawab(101, { pilihan_ids: [9011] })
         await mesin.catatKeluar()
         await tuntaskan()
-        jaringan.hidupkan()
 
         jaringan.aturBalasan('/api/ujian/sinkron', { kode: 'token_salah' }, 409)
         jaringan.aturBalasan('/api/ujian/mulai', { ...PAKET, token_sesi: 'token-baru', jumlah_keluar: 1 })
@@ -868,7 +868,14 @@ describe('mesin ujian', () => {
 
         const masuk = jaringan.panggilan.filter((satu) => satu.alamat === '/api/ujian/mulai')
 
-        expect(masuk.at(-1).isi).toEqual({ token: '482913', tujuan: PAKET.peserta_id, keluar: 1, peserta_id: PAKET.peserta_id })
+        expect(masuk.at(-1).isi).toEqual({
+            token: '482913',
+            tujuan: PAKET.peserta_id,
+            peserta_id: PAKET.peserta_id,
+            luring_detik: 0,
+            waktu_selesai: PAKET.waktu_selesai,
+            kabar_server: PAKET.waktu_server,
+        })
         expect(mesin.keadaan.sesi.terkunci).toBe(false)
         expect(mesin.keadaan.sesi.token_sesi).toBe('token-baru')
         expect(mesin.keadaan.jawaban.get(101).pilihan_ids).toEqual([9011])
@@ -908,11 +915,18 @@ describe('mesin ujian', () => {
         expect(lagi.keadaan.perluToken).toBe(true)
         expect(masuk()).toHaveLength(1)
 
-        jaringan.aturBalasan('/api/ujian/mulai', { ...PAKET, token_sesi: 'token-baru' })
+        jaringan.aturBalasan('/api/ujian/mulai', { ...PAKET, token_sesi: 'token-baru', jumlah_keluar: 1 })
         const hasil = await lagi.bukaDenganToken('363181')
 
         expect(hasil.berhasil).toBe(true)
-        expect(masuk().at(-1).isi).toEqual({ token: '363181', tujuan: PAKET.peserta_id, keluar: 1, peserta_id: PAKET.peserta_id })
+        expect(masuk().at(-1).isi).toEqual({
+            token: '363181',
+            tujuan: PAKET.peserta_id,
+            peserta_id: PAKET.peserta_id,
+            luring_detik: 0,
+            waktu_selesai: PAKET.waktu_selesai,
+            kabar_server: PAKET.waktu_server,
+        })
         expect(lagi.keadaan.perluToken).toBe(false)
         expect(lagi.keadaan.sesi.terkunci).toBe(false)
         expect(lagi.keadaan.sesi.token_ruang).toBe('363181')
@@ -946,7 +960,10 @@ describe('mesin ujian', () => {
 
     // Masuk lagi di perangkat yang sama tidak boleh kehilangan hitungan yang
     // belum terkirim, dan perangkat baru melanjutkan hitungan dari server.
-    it('masuk lagi memakai jumlah keluar terbesar dari server dan perangkat', async () => {
+    // Sejak 30 November 2026 hitungan itu tidak lagi dibawa diam diam lewat
+    // mulai. HP tetap terkunci dan sinkron berikutnya yang melaporkannya,
+    // supaya alarm pengawas berbunyi.
+    it('masuk lagi dengan keluar yang belum terlapor tetap terkunci', async () => {
         const mesin = await mesinBerjalan()
 
         jaringan.matikan()
@@ -960,7 +977,14 @@ describe('mesin ujian', () => {
         await lagi.mulai('482913')
         await lagi.muatDariPerangkat(PAKET.siswa_id)
 
+        expect(jaringan.panggilan.at(-1).isi.keluar).toBeUndefined()
         expect(lagi.keadaan.sesi.jumlah_keluar).toBe(1)
+        expect(lagi.keadaan.sesi.terkunci).toBe(true)
+
+        jaringan.aturBalasan('/api/ujian/sinkron', balasanSinkron([], { terkunci: true }))
+        await lagi.sinkronSekarang()
+
+        expect(jaringan.panggilan.at(-1).isi.keluar).toBe(1)
     })
 
     it('perangkat baru melanjutkan jumlah keluar dari server', async () => {
@@ -1118,6 +1142,80 @@ describe('token perangkat dicabut selagi HP masih hidup', () => {
         expect(mesin.keadaan.tertunda).toBe(1)
     })
 
+    // Ditemukan lewat browse 30 November 2026. Kiriman dengan token lama yang
+    // masih di jalan saat siswa mengetik token ruang dibalas sesi_pindah begitu
+    // mulai berhasil, lalu ujiannya berhenti dan siswa harus memanggil pengawas
+    // lagi. Selama meminta token, kiriman apapun dengan token lama tidak berguna.
+    it('tidak mengirim apa pun selama meminta token ruang', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+
+        const mesin = await mesinBerjalan({ acak: () => 0 })
+        const kiriman = () => jaringan.panggilan.filter((satu) => satu.alamat !== '/api/ujian/mulai')
+
+        try {
+            jaringan.aturBalasan('/api/ujian/sinkron', { kode: 'token_salah' }, 422)
+            mesin.nyalakan()
+            await tuntaskan()
+
+            expect(mesin.keadaan.perluToken).toBe(true)
+
+            const awal = kiriman().length
+
+            await vi.advanceTimersByTimeAsync(120000)
+            await tuntaskan()
+            await mesin.sinkronSekarang()
+            await mesin.kumpulkan()
+
+            expect(kiriman()).toHaveLength(awal)
+        } finally {
+            mesin.matikan()
+            vi.useRealTimers()
+        }
+    })
+
+    // Sesudah jaringan lama mati, jeda coba ulang sudah memanjang sampai 40
+    // detik lebih. Begitu token diketik dan HP masuk lagi, kabar pertamanya
+    // tidak boleh menunggu sisa jeda itu, supaya papan pantau langsung segar.
+    it('sesudah token diketik langsung berkabar tanpa menunggu jeda lama', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+
+        const mesin = await mesinBerjalan({ acak: () => 0 })
+        const kiriman = () => jaringan.panggilan.filter((satu) => satu.alamat === '/api/ujian/sinkron')
+
+        try {
+            mesin.nyalakan()
+            await tuntaskan()
+            jaringan.matikan()
+
+            // Bertahap, karena penyimpanan tiruan memakai detak sungguhan dan
+            // jeda berikutnya baru dijadwalkan sesudah tulisannya selesai.
+            for (let detik = 0; detik < 90; detik += 5) {
+                await vi.advanceTimersByTimeAsync(5000)
+                await tuntaskan()
+            }
+
+            jaringan.hidupkan()
+
+            jaringan.aturBalasan('/api/ujian/sinkron', { kode: 'token_salah' }, 422)
+            await mesin.sinkronSekarang()
+            jaringan.aturBalasan('/api/ujian/mulai', { ...PAKET, token_sesi: 'token-baru' })
+            await mesin.bukaDenganToken('482913')
+            await tuntaskan()
+
+            jaringan.aturBalasan('/api/ujian/sinkron', balasanSinkron([]))
+            const awal = kiriman().length
+
+            await vi.advanceTimersByTimeAsync(6000)
+            await tuntaskan()
+
+            expect(kiriman().length).toBeGreaterThan(awal)
+            expect(kiriman().at(-1).kepala['X-Token-Sesi']).toBe('token-baru')
+        } finally {
+            mesin.matikan()
+            vi.useRealTimers()
+        }
+    })
+
     it('mengumpulkan yang ditolak juga meminta token ruang', async () => {
         const mesin = await mesinBerjalan()
 
@@ -1138,10 +1236,9 @@ describe('token perangkat dicabut selagi HP masih hidup', () => {
         expect(mesin.keadaan.kodeBerhenti).toBe('sesi_pindah')
     })
 
-    // Keluar halaman saat jaringan mati belum sampai ke server. Kalau baru
-    // dilaporkan sesudah pengawas mengizinkan masuk lagi, server mengunci siswa
-    // yang HP-nya sudah terbuka. Jadi hitungannya ikut dibawa saat masuk.
-    it('masuk lagi membawa hitungan keluar yang belum terkirim', async () => {
+    // Sejak 30 November 2026 mulai tidak membawa hitungan keluar. Yang dibawa
+    // catatan untuk Buka kembali, lihat bagian waktu tanpa sinyal di bawah.
+    it('masuk lagi tidak membawa hitungan keluar', async () => {
         const mesin = await mesinBerjalan()
 
         jaringan.matikan()
@@ -1151,6 +1248,152 @@ describe('token perangkat dicabut selagi HP masih hidup', () => {
 
         await buatMesin().mulai('482913')
 
-        expect(masuk().at(-1).isi).toEqual({ token: '482913', keluar: 1, peserta_id: PAKET.peserta_id })
+        expect(masuk().at(-1).isi).toEqual({
+            token: '482913',
+            peserta_id: PAKET.peserta_id,
+            luring_detik: 0,
+            waktu_selesai: PAKET.waktu_selesai,
+            kabar_server: PAKET.waktu_server,
+        })
+    })
+
+    // Pengawas menekan Izinkan masuk ulang untuk siswa yang tertulis
+    // terputus. Selama layar meminta token ruang, keluar halaman dulu tidak
+    // pernah mengunci, karena hitungannya hanya terkirim lewat mulai yang
+    // mencatatnya tanpa mengunci. Pemeriksaan kecurangan 30 November 2026.
+    it('keluar di layar Ketik token ruang tetap terkunci sesudah token diketik', async () => {
+        const mesin = await mesinBerjalan()
+
+        jaringan.aturBalasan('/api/ujian/sinkron', { kode: 'token_salah' }, 422)
+        await mesin.sinkronSekarang()
+        await mesin.catatKeluar()
+        await tuntaskan()
+
+        expect(mesin.keadaan.perluToken).toBe(true)
+
+        jaringan.aturBalasan('/api/ujian/mulai', { ...PAKET, token_sesi: 'token-baru', jumlah_keluar: 0 })
+        await mesin.bukaDenganToken('482913')
+
+        expect(mesin.keadaan.perluToken).toBe(false)
+        expect(mesin.keadaan.sesi.terkunci).toBe(true)
+
+        jaringan.aturBalasan('/api/ujian/sinkron', balasanSinkron([], { terkunci: true }))
+        await mesin.sinkronSekarang()
+
+        expect(jaringan.panggilan.at(-1).alamat).toBe('/api/ujian/sinkron')
+        expect(jaringan.panggilan.at(-1).isi.keluar).toBe(1)
+    })
+})
+
+// Buka kembali mengembalikan sisa waktu sejak kabar terakhir HP, dengan
+// anggapan HP mati sejak itu. Budi yang menyalakan mode pesawat lalu tetap
+// mengerjakan sampai waktunya habis dulu mendapat sisa waktu itu lagi. HP
+// sekarang mencatat berapa lama ujiannya tetap berjalan tanpa sinyal, supaya
+// server tidak mengembalikan waktu yang sudah dipakai. Keputusan pemilik
+// produk 30 November 2026.
+describe('waktu tanpa sinyal', () => {
+    beforeEach(async () => {
+        await siapkan()
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+    })
+
+    afterEach(() => {
+        vi.useRealTimers()
+    })
+
+    const masuk = () => jaringan.panggilan.filter((satu) => satu.alamat === '/api/ujian/mulai')
+
+    it('dihitung selama jaringan mati dan berhenti begitu HP meminta token', async () => {
+        const mesin = await mesinBerjalan({ acak: () => 0 })
+
+        jaringan.matikan()
+        await vi.advanceTimersByTimeAsync(60000)
+        jaringan.hidupkan()
+
+        jaringan.aturBalasan('/api/ujian/sinkron', { kode: 'token_salah' }, 422)
+        await mesin.sinkronSekarang()
+        await tuntaskan()
+
+        // Selama menunggu token siswa tidak bisa mengerjakan.
+        await vi.advanceTimersByTimeAsync(30000)
+
+        jaringan.aturBalasan('/api/ujian/mulai', { ...PAKET, token_sesi: 'token-baru' })
+        await mesin.bukaDenganToken('482913')
+
+        expect(masuk().at(-1).isi.luring_detik).toBe(60)
+        expect((await penyimpanan.bacaSesi()).luring_detik).toBe(0)
+    })
+
+    it('kembali nol sesudah server menerima kabar', async () => {
+        const mesin = await mesinBerjalan({ acak: () => 0 })
+
+        jaringan.matikan()
+        await vi.advanceTimersByTimeAsync(30000)
+        await mesin.sinkronSekarang()
+        await tuntaskan()
+
+        expect((await penyimpanan.bacaSesi()).luring_detik).toBe(30)
+
+        jaringan.hidupkan()
+        jaringan.aturBalasan('/api/ujian/sinkron', balasanSinkron([]))
+        await mesin.sinkronSekarang()
+        await tuntaskan()
+
+        const sesi = await penyimpanan.bacaSesi()
+
+        expect(sesi.luring_detik).toBe(0)
+        expect(sesi.kabar_server).toBe('2026-12-08T02:05:00+07:00')
+    })
+
+    // Sesudah 00:00 siswa tidak bisa mengerjakan lagi, jadi waktu menunggu
+    // pengawas tidak ikut dihitung.
+    it('berhenti dihitung saat hitung mundur di HP habis', async () => {
+        const mesin = await mesinBerjalan({ acak: () => 0 }, { ...PAKET, waktu_selesai: '2026-12-08T02:01:00+07:00' })
+
+        jaringan.matikan()
+        await vi.advanceTimersByTimeAsync(300000)
+        await mesin.sinkronSekarang()
+        await tuntaskan()
+
+        expect((await penyimpanan.bacaSesi()).luring_detik).toBe(60)
+    })
+
+    // Jalan Budi: kirimannya ditolak karena waktu habis, layar menyuruh
+    // memanggil pengawas, lalu ia masuk lagi dari daftar ujian sesudah Buka
+    // kembali.
+    it('tetap tersimpan sesudah ujian dihentikan lalu ikut terkirim saat masuk lagi', async () => {
+        const mesin = await mesinBerjalan({ acak: () => 0 })
+
+        jaringan.matikan()
+        await vi.advanceTimersByTimeAsync(40000)
+        jaringan.hidupkan()
+
+        jaringan.aturBalasan('/api/ujian/sinkron', { kode: 'waktu_habis' }, 422)
+        await mesin.sinkronSekarang()
+        await tuntaskan()
+
+        expect(mesin.keadaan.kodeBerhenti).toBe('waktu_habis')
+
+        jaringan.aturBalasan('/api/ujian/mulai', { ...PAKET, token_sesi: 'token-baru' })
+        await buatMesin().mulai('482913')
+
+        expect(masuk().at(-1).isi.luring_detik).toBe(40)
+    })
+
+    it('berlanjut sesudah halaman dimuat ulang', async () => {
+        await mesinBerjalan({ acak: () => 0 })
+        await penyimpanan.perbaruiSesi({ luring_detik: 100 })
+
+        const lagi = buatMesin({ acak: () => 0 })
+
+        await lagi.muatDariPerangkat(PAKET.siswa_id)
+        await vi.advanceTimersByTimeAsync(20000)
+
+        jaringan.aturBalasan('/api/ujian/sinkron', { kode: 'token_salah' }, 422)
+        await lagi.sinkronSekarang()
+        jaringan.aturBalasan('/api/ujian/mulai', { ...PAKET, token_sesi: 'token-baru' })
+        await lagi.bukaDenganToken('482913')
+
+        expect(masuk().at(-1).isi.luring_detik).toBe(120)
     })
 })

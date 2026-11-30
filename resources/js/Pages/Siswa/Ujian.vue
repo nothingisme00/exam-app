@@ -4,6 +4,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import TeksRumus from '../../Komponen/TeksRumus.vue'
 import { buatPenjaga } from '../../ujian/fokus.js'
+import { buatPenahanLayar } from '../../ujian/layarMenyala.js'
 import * as layarPenuh from '../../ujian/layarPenuh.js'
 import { buatMesin } from '../../ujian/mesin.js'
 import { simpanGambarSoal } from '../../ujian/penyimpanan.js'
@@ -11,6 +12,7 @@ import {
     bentukWaktu,
     langkahTerkunci,
     mintaTolong,
+    PESAN_LAYAR_BISA_MATI,
     PESAN_SEBELUM_MULAI,
     PESAN_SEMUA_TERSIMPAN,
     PESAN_TERKUNCI,
@@ -205,6 +207,8 @@ function detik() {
     if (penjaga(soalTampil.value)) {
         catatKeluar()
     }
+
+    penahanLayar.tahan()
 }
 
 // Halaman ujian yang ditinggalkan, misalnya pindah ke aplikasi lain, lepas dari
@@ -216,21 +220,12 @@ let keluarTerakhir = -Infinity
 const terkunci = computed(() => isi.value.sesi?.terkunci === true)
 
 // Layar yang mati sendiri ikut mengunci, jadi layarnya ditahan tetap menyala
-// selama soal tampil. Hanya ada di https dan Chrome yang cukup baru, dan
-// browser melepasnya sendiri setiap halaman tersembunyi.
-let penahanLayar = null
-
-async function tahanLayar() {
-    if (! navigator.wakeLock || document.visibilityState !== 'visible') {
-        return
-    }
-
-    try {
-        penahanLayar = await navigator.wakeLock.request('screen')
-    } catch {
-        // Ditolak, misalnya baterai hemat daya. Ujian tetap jalan.
-    }
-}
+// selama halaman ujian terbuka. Diminta lagi tiap detik di detik() kalau HP
+// sempat menolak atau melepasnya, misalnya mode hemat baterai. HP yang tetap
+// tidak bisa, termasuk alamat http, diberi tahu di kartu Mulai mengerjakan.
+// Permintaan pemilik produk 30 November 2026.
+const penahanLayar = buatPenahanLayar({ saatBerubah: (nilai) => (layarBisaMenyala.value = nilai) })
+const layarBisaMenyala = ref(penahanLayar.bisaMenyala())
 
 // Layar Masuk lagi tidak menghitung keluar halaman. Tombolnya sendiri
 // meninggalkan halaman ini, dan hitungan yang terbawa akan mengunci siswa
@@ -258,7 +253,7 @@ function saatTersembunyi() {
     if (document.visibilityState === 'hidden') {
         catatKeluar()
     } else {
-        tahanLayar()
+        penahanLayar.tahan()
     }
 }
 
@@ -314,6 +309,7 @@ function tolakSalin(peristiwa) {
 // tampilan. Penjaganya tetap kunci keluar halaman.
 function mulaiMengerjakan() {
     dimulai.value = true
+    penahanLayar.tahan()
 
     if (layarPenuhAda) {
         mintaLayarPenuh()
@@ -329,7 +325,15 @@ function mulaiMengerjakan() {
 // sejak token diketik, dan pemiliknya masuk lewat Izinkan masuk ulang dari
 // pengawas. Isi perangkat tidak dibuang: siswa berikutnya yang masuk membuat
 // beranda membuangnya, dan pemilik yang salah tekan cukup Lanjutkan ujian.
-const bolehKeluarAkun = computed(() => jumlah.value > 0 && belumTerjawab.value === jumlah.value)
+//
+// Hanya sebelum pernah keluar halaman. Setiap jalan dari soal kembali ke
+// kartu ini melewati keluar halaman, jadi tombolnya tinggal di kartu pertama
+// sebelum soal tampil. Dulu siswa bisa membaca semua soal tanpa menjawab,
+// keluar layar penuh, minta dibuka pengawas, lalu keluar akun tanpa terkunci
+// dan mencari jawabannya. Pemeriksaan kecurangan 30 November 2026.
+const bolehKeluarAkun = computed(() => jumlah.value > 0
+    && belumTerjawab.value === jumlah.value
+    && (isi.value.sesi?.jumlah_keluar ?? 0) === 0)
 const keluarAkun = ref(false)
 const halaman = usePage()
 
@@ -445,7 +449,7 @@ onMounted(async () => {
     document.addEventListener('visibilitychange', saatTersembunyi)
     PERISTIWA_SALIN.forEach((nama) => document.addEventListener(nama, tolakSalin))
     lepasLayarPenuh = layarPenuhAda ? layarPenuh.dengarkan(saatLayarPenuhBerubah) : null
-    tahanLayar()
+    penahanLayar.tahan()
 })
 
 onUnmounted(() => {
@@ -456,7 +460,7 @@ onUnmounted(() => {
     document.removeEventListener('visibilitychange', saatTersembunyi)
     PERISTIWA_SALIN.forEach((nama) => document.removeEventListener(nama, tolakSalin))
     lepasLayarPenuh?.()
-    penahanLayar?.release().catch(() => {})
+    penahanLayar.lepas()
     aturTarikSegarkan('')
 })
 </script>
@@ -612,6 +616,7 @@ onUnmounted(() => {
             </h1>
             <p class="mt-2 text-base text-slate-600">Jawaban Anda tetap tersimpan.</p>
             <p class="mt-2 text-base text-slate-600">{{ PESAN_SEBELUM_MULAI }}</p>
+            <p v-if="! layarBisaMenyala" class="mt-2 text-base font-semibold text-amber-900">{{ PESAN_LAYAR_BISA_MATI }}</p>
 
             <div class="mt-6 rounded-xl bg-merek-700 px-4 py-3 text-white">
                 <p class="text-lg font-semibold">{{ nama }}</p>

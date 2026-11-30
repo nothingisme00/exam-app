@@ -2655,7 +2655,9 @@ Hal yang gampang rusak:
    `null` berarti tidak bisa dibuka, yaitu siswa yang belum masuk atau yang
    HP-nya masih mengirim. `BarisPeserta.vue` membaca kunci itu, jangan
    menghitung ulang di layar. Wewenang siapa yang boleh tetap di
-   `WewenangPengawas` dan tidak berubah.
+   `WewenangPengawas` dan tidak berubah. Sejak 30 November 2026 waktu yang
+   tetap dipakai HP tanpa sinyal dipotong saat siswa masuk lagi, lihat bagian
+   pemeriksaan kecurangan siswa di akhir berkas.
 2. **`terakhir_sinkron` dipindah ke jam tombol ditekan** saat dibuka. Tanpa
    itu membuka sekali lagi sebelum siswanya sempat masuk menghitung ulang dari
    jam HP-nya mati, dan menitnya bertambah tiap tombol ditekan. Akibatnya baris
@@ -5052,6 +5054,9 @@ membaca itu sebagai tanda diizinkan lalu memanggil `mulai` sendiri dengan
    siap dan setiap halaman terlihat lagi, dibungkus `try`. Hanya di https dan
    Chrome yang cukup baru. Laptop yang melayani lewat http di jaringan sekolah
    tidak mendapatkannya, jadi di sana layar yang mati sendiri tetap mengunci.
+   Sejak 30 November 2026 lewat `resources/js/ujian/layarMenyala.js` yang
+   meminta lagi tiap detik, lihat bagian pemeriksaan kecurangan siswa di akhir
+   berkas.
 
 Diperiksa lewat browse di 360 piksel di server porta 8020 dengan ruang uji
 sementara yang sudah dihapus lagi: lepas layar penuh mengunci dan server
@@ -5216,7 +5221,9 @@ Hal yang gampang rusak:
    lewat `postMessage` supaya papan pantau langsung menyegar. Mengetuk
    notifikasi memfokuskan papan pantau ruang itu atau membukanya.
 10. **Layar HP pengawas ditahan menyala** lewat `navigator.wakeLock` di
-    `PapanPantau.vue`, disalin dari layar ujian. Hanya lewat https.
+    `PapanPantau.vue`, disalin dari layar ujian. Hanya lewat https. Sejak 30
+    November 2026 lewat modul yang sama dengan layar ujian,
+    `resources/js/ujian/layarMenyala.js`, yang meminta lagi tiap 15 detik.
 
 Diperiksa lewat browse di 360 piksel di server porta 8020 dengan ruang uji
 sementara yang sudah dihapus lagi: tanpa sakelar, tanya ringkas tiap sekitar
@@ -5710,7 +5717,9 @@ tetap tujuh.
    layar terkunci dengan judul Ketik token ruang. **Sengaja tidak masuk
    sendiri** seperti HP terkunci, karena siswanya mungkin sudah pindah ke HP
    lain dan HP lama akan merebut tokennya lagi. HP yang kalah cepat menerima
-   `sesi_pindah`.
+   `sesi_pindah`. Sejak 30 November 2026 HP tidak mengirim apa pun selama
+   layar itu, dan keluar halaman di sana tetap mengunci sesudah token
+   diketik, lihat bagian pemeriksaan kecurangan siswa di akhir berkas.
 2. **`waktuHabis` di `Ujian.vue` tidak berlaku selama `perluToken`.** Tanpa itu
    layar Waktu habis menutupi isian token dan kumpulannya ditolak terus.
 3. **Hitungan keluar yang belum terlapor dibawa saat masuk lagi.** `mesin.mulai`
@@ -5720,7 +5729,9 @@ tetap tujuh.
    diizinkan masuk ulang terkunci di server begitu hitungannya sampai lewat
    sinkron, padahal HP-nya terbuka. Alarm pengawas berbunyi, dan Izinkan
    lanjut sesudahnya membuat HP itu macet. `bacaSesi` di `mesin.mulai` wajib
-   sebelum kiriman.
+   sebelum kiriman. **Dibalik 30 November 2026:** cara ini membuat keluar saat
+   jaringan mati dan di layar Ketik token ruang tidak pernah mengunci, lihat
+   bagian pemeriksaan kecurangan siswa di akhir berkas.
 4. **Izinkan masuk ulang dan Tandai hadir ditolak 422 di ruang yang ditutup,**
    di `Api\PengawasController::izinkanMasukUlang`. Tombolnya memang tidak
    digambar, tapi kiriman langsung dulu mencabut token HP yang masih
@@ -8339,7 +8350,8 @@ Hal yang gampang rusak:
    berganti, mengunci ujian akun itu dan membunyikan alarm pengawas.
 3. **Patokan tombol keluar adalah jawaban, bukan `pernahPenuh`,** karena
    `pernahPenuh` kosong lagi saat halaman dimuat ulang dan iPhone tidak
-   pernah penuh.
+   pernah penuh. Sejak 30 November 2026 juga jumlah keluar halaman yang masih
+   nol, lihat bagian pemeriksaan kecurangan siswa di akhir berkas.
 4. **Soal wajib digulir halaman, bukan kotak di dalamnya,** supaya menggulir
    soal ikut menjaga bilah alamat terlipat.
 5. **Isi perangkat tidak dibuang saat keluar akun.** Siswa berikutnya yang
@@ -11005,3 +11017,161 @@ Satu pintunya tetap `App\Support\TerapkanKetentuan`. Hal yang gampang rusak:
 
 Tesnya di `tests/Feature/Operator/PapanSetoranTest.php`, sudah dibuktikan
 merah di kode lama. Belum dilihat lewat browser.
+
+## Perubahan 30 November 2026: pemeriksaan kecurangan siswa
+
+Pemilik produk minta potensi kecurangan siswa diperiksa. Kunci jawaban tetap
+aman: kunci dan urutan guru tidak pernah dikirim, PG yang dikirim dengan
+beberapa pilihan dinilai nol, pilihan milik soal lain dibuang, dan akun siswa
+tidak bisa memanggil alamat pengawas. Yang ditemukan tiga celah di cara layar
+ujian dan tombol pengawas bekerja sama, ketiganya tanpa alat pengembang.
+Pemilik produk memilih membetulkan ketiganya dan membiarkan buka kunci
+berkali kali sebagai keputusan pengawas (keluar ketiga hanya dibuka operator
+ditawarkan dan tidak dipilih), lalu menambah permintaan layar HP siswa tetap
+menyala. PRD 7.6, 9.5, 9.6, dan 11.2 sudah diperbarui. Tidak ada migrasi dan
+alamat API tetap tujuh.
+
+Pertanyaan yang berhasil: kejadian bernama dengan dua pilihan, yaitu Budi
+yang menyalakan mode pesawat, Siti yang keluar membuka galeri, dan Rudi yang
+memakai Circle to Search. "HP siswa selalu hidup" ditanyakan lagi lewat
+kejadian Siti yang layarnya redup saat membaca soal cerita.
+
+**1. Bukan akun saya hanya sebelum pernah keluar halaman.** `bolehKeluarAkun`
+di `Siswa/Ujian.vue` juga mensyaratkan `isi.sesi.jumlah_keluar` nol. Dulu
+siswa membaca semua soal tanpa menjawab, keluar layar penuh, minta dibuka
+pengawas, lalu kartu Kembali ke layar penuh menampilkan tombol itu lagi, dan
+keluar akun tidak terhitung keluar halaman. Setiap jalan dari soal kembali ke
+kartu melewati keluar halaman yang terhitung, jadi tombolnya tinggal di kartu
+pertama sebelum soal tampil.
+
+**2. Keluar yang belum terlapor mengunci sesudah masuk lagi.** Membalik butir 3
+pemeriksaan 17 November 2026. Hal yang gampang rusak:
+
+1. **`Api\UjianController::mulai` tidak mencatat `keluar` sama sekali.** HP
+   dengan skrip lama yang masih mengirimnya diabaikan, lalu melaporkannya di
+   sinkron berikutnya dan ikut terkunci lewat `terkunci` di balasan sinkron.
+2. **`mesin.mulai` tidak mengirim `keluar`,** dan menyimpan `terkunci` true
+   kalau pesertanya sama dan hitungan di HP lebih besar dari `jumlah_keluar`
+   balasan mulai. HP yang terkunci selalu mengirim, jadi server mengunci
+   (`baruTerkunci`) dan notifikasi pengawas terkirim dalam beberapa detik.
+   Izinkan lanjut sesudahnya lewat `bukaKunci` seperti biasa, karena
+   hitungannya sudah sama.
+3. Ini menutup dua jalan: keluar saat data mati lalu minta Izinkan masuk ulang
+   karena tertulis Terputus, dan keluar di layar Ketik token ruang, yang dulu
+   tidak pernah mengunci sama sekali.
+4. Akibat yang diterima: siswa jujur yang layarnya mati sendiri saat sinyal
+   putus lalu diizinkan masuk ulang perlu dibuka pengawas sekali lagi.
+5. **Tes mesin yang membalas mulai wajib menyebut `jumlah_keluar`** kalau
+   ceritanya kabar keluar sudah sampai, kalau tidak HP tetap terkunci.
+
+**3. Buka kembali tidak mengembalikan waktu yang dipakai tanpa sinyal.**
+Membatalkan akibat yang diterima sadar di PRD 9.6 (16 Oktober 2026). Budi
+yang mematikan data di menit ke-10 lalu tetap mengerjakan sampai waktunya
+habis dulu mendapat 80 menit lagi. Hal yang gampang rusak:
+
+1. **`luring_detik` di catatan sesi IndexedDB:** detik halaman ujian berjalan
+   dengan hitung mundur di atas nol sejak sinkron terakhir yang berhasil,
+   dihitung `jamMonoton()` di `mesin.js` lewat `luringDetik`, `hitungLuring`,
+   dan `bekukanLuring`. Disetel nol di `terapkanBalasan` bersama `selisih_jam`
+   dan `kabar_server` (jam server dari balasan itu), dilanjutkan dari angka
+   tersimpan di `muatDariPerangkat`, ditulis tiap sinkron atau kumpulkan yang
+   gagal, dan dibekukan di `berhenti()` dan `mintaToken()` karena saat itu
+   siswa tidak bisa mengerjakan. Waktu saat HP mati tidak terhitung karena
+   halamannya tidak berjalan. Kabar keluar `keepalive` sengaja tidak
+   menyetelnya ulang, karena rumusnya hanya memakai catatan HP sendiri.
+2. **`mesin.mulai` mengirim `peserta_id`, `luring_detik`, `waktu_selesai`, dan
+   `kabar_server` dari catatan sesi** kalau ada. Dalam halaman yang sama
+   memakai angka di memori (`masihDiHalaman`).
+3. **`UjianController::waktuSelesai`** hanya memotong kalau pesertanya sama
+   dan `waktu_selesai` server lebih lambat dari yang diketahui HP, yaitu ada
+   Buka kembali sejak kabar terakhir HP. Batasnya batas lama yang diketahui HP
+   ditambah waktu HP tidak berjalan (sekarang dikurangi `kabar_server`
+   dikurangi `luring_detik`), paling cepat semenit lagi, dan tidak pernah
+   lebih lambat dari `waktu_selesai` server. Izinkan masuk ulang tidak
+   mengubah `waktu_selesai`, jadi tidak pernah dipotong. Kiriman buatan hanya
+   bisa memotong waktunya sendiri.
+4. **Rumusnya tidak membaca jam tombol Buka kembali,** jadi Buka kembali dua
+   kali, HP yang baru tahu sesudah tombol ditekan, dan HP yang mati sebagian
+   waktu tetap benar. Waktu menunggu token ruang ikut dikembalikan.
+5. `menit_buka_kembali` di papan pantau dan catatan buka kembali tetap menit
+   dari kabar terakhir. Lembar Buka kembali di `BarisPeserta.vue` menulis satu
+   kalimat bahwa waktu yang tetap dipakai tidak dikembalikan.
+6. HP dengan skrip lama dan pindah HP tidak membawa catatan, jadi tetap
+   mendapat waktu Buka kembali utuh.
+
+**4. Layar HP tetap menyala.** Membuat layar mati tidak mengunci ditawarkan
+dan tidak dipilih, karena HP tidak bisa membedakannya dari tombol daya lalu
+membuka WA. Hal yang gampang rusak:
+
+1. **Satu modul `resources/js/ujian/layarMenyala.js`** (`buatPenahanLayar`)
+   untuk layar ujian dan papan pantau. `tahan()` dipanggil berulang: layar
+   ujian tiap detik di `detik()`, saat terlihat lagi, dan saat Mulai
+   mengerjakan diketuk, papan pantau tiap 15 detik dan saat terlihat lagi.
+   Tidak meminta dua kali selama masih dipegang, meminta lagi sesudah
+   peristiwa `release`, dan sesudah ditolak mencoba lagi tiap 10 detik.
+2. **`bisaMenyala()` false kalau fiturnya tidak ada atau permintaan terakhir
+   ditolak,** lalu kartu Mulai mengerjakan menulis `PESAN_LAYAR_BISA_MATI`
+   berwarna kuning dari `ujian/pesan.js`.
+3. Video kecil tanpa suara sebagai cadangan (cara NoSleep) sengaja tidak
+   dibuat. Alamat http di laptop sekolah dan peramban yang sangat lama hanya
+   mendapat kalimat itu.
+4. Belum dicoba di HP sungguhan: soal yang dibiarkan tanpa disentuh melewati
+   waktu layar mati HP, dengan dan tanpa mode hemat baterai.
+
+**5. HP yang menunggu token ruang tidak mengirim apa pun.** Ditemukan lewat
+browse di hari yang sama, dan sudah ada sejak layar Ketik token ruang dibuat
+17 November 2026. Denyut tetap mengirim dengan token lama selama layar itu,
+dan kiriman yang masih di jalan saat siswa mengetik token dibalas `sesi_pindah`
+begitu mulai berhasil, jadi ujiannya berhenti dengan kalimat terbuka di
+perangkat lain dan siswa harus memanggil pengawas lagi. Hal yang gampang rusak:
+
+1. **`sinkron()` dan `kirimKumpulan()` di `mesin.js` langsung kembali selama
+   `keadaan.perluToken`.** Kumpulkan dibalas `token_salah` tanpa kiriman, dan
+   denyut mengumpulkan lagi sesudah HP masuk dengan token baru.
+2. **`bukaKunci` menjadwal ulang denyut sesudah berhasil,** supaya kabar pertama
+   dengan token baru tidak menunggu sisa jeda yang memanjang selama jaringan
+   mati.
+3. **Tes jam palsu yang menunggu jeda coba ulang wajib memajukan waktunya
+   bertahap** dengan `tuntaskan()` di antaranya, karena penyimpanan tiruan
+   memakai detak sungguhan dan jeda berikutnya baru dijadwalkan sesudah
+   tulisannya selesai. Dimajukan sekaligus, jedanya tidak pernah memanjang dan
+   tesnya lulus kosong. Itu sempat terjadi.
+
+Diperiksa lewat browse di 360 piksel di porta 8020 dengan siswa dan ruang uji
+sementara di SMK Contoh yang sudah dihapus lagi. Jaringan mati ditiru dengan
+menimpa `window.fetch` di halaman, dan tombol pengawas lewat skrip PHP yang
+menulis kolom yang sama. Hasilnya: kartu pertama menawarkan Bukan akun saya,
+dan sesudah keluar layar penuh lalu Izinkan lanjut kartu Kembali ke layar
+penuh tidak lagi menawarkannya; keluar saat jaringan mati lalu Izinkan masuk
+ulang membuat HP tetap terkunci dan server mencatat terkunci dengan jumlah
+keluar 1, dan papan pantau operator menulis Terkunci beserta Keluar halaman 1
+kali; Buka kembali sesudah 20 detik kerja tanpa sinyal memberi sampai 23:21:29
+dari batas 23:21:02, lalu sesudah token diketik batasnya 23:21:05 dan soal
+tampil lagi. Chromium tanpa layar menolak penahan layar, jadi kalimat layar
+bisa mati juga terlihat di kartu pertama.
+
+**Sisa risiko yang tidak bisa ditutup kode,** disampaikan ke pemilik produk
+sebagai saran untuk pengawas dan operator: HP kedua, jam pintar, earphone,
+telepon yang tersambung sejak awal, dan berbagi layar; jendela melayang atau
+layar dibelah yang disiapkan sebelum halaman ujian dibuka lalu hanya dibaca;
+Circle to Search dan Gemini yang sempat memotret satu soal sebelum terkunci;
+soal bocor antar jam atau ke susulan bila paketnya sama; joki dengan kartu
+teman; token ke rumah lewat Centang semua, ruang dibuka operator, atau mode
+tanpa pengawas; menunda mulai sambil menerima bocoran; alat pengembang dan
+ekstensi di PC lab (matikan lewat kebijakan Chrome dan Edge
+`DeveloperToolsAvailability` = 2 dan `ExtensionInstallBlocklist` = `*`);
+Firefox Android dengan userscript dan peramban melayang berbasis WebView;
+papan klip dan fitur AI papan ketik untuk esai; akun guru yang tertinggal di
+PC lab, tabel akun guru, dan Excel soal di folder Unduhan; link pengawas yang
+bocor; dan HP lama yang ditinggal saat pindah HP, karena keluarnya tidak
+pernah terlapor.
+
+Ide yang dicatat dan belum dikerjakan: peringatan di Jadwalkan ujian kalau
+satu paket dipakai di dua jam atau susulan, tanda esai yang masuk sekaligus,
+dan menolak WebView atau peramban berekstensi.
+
+Tesnya di `tests/Feature/Api/WaktuLuringTest.php`, `KunciKeluarTest`,
+`tests/js/mesin.test.js` bagian waktu tanpa sinyal dan token perangkat
+dicabut, `tests/js/layarMenyala.test.js`, dan `tests/js/pesan.test.js`, sudah
+dibuktikan merah di kode lama. Tiga tes mesin lama yang membalas mulai tanpa
+`jumlah_keluar` disesuaikan, karena di ceritanya kabar keluar sudah sampai.

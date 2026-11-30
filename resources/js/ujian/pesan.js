@@ -79,6 +79,12 @@ export const PESAN_TERKUNCI = 'Anda membuka aplikasi lain atau keluar dari halam
 // untuk kedua mode.
 export const PESAN_SEBELUM_MULAI = 'Membuka aplikasi lain, jendela melayang, atau layar notifikasi akan mengunci soal.'
 
+// Kartu Mulai mengerjakan, kalau HP tidak bisa menahan layar tetap menyala,
+// misalnya mode hemat baterai, alamat http, atau peramban yang sangat lama.
+// Layar yang mati sendiri terhitung keluar halaman. 30 November 2026.
+export const PESAN_LAYAR_BISA_MATI = 'Layar HP ini bisa mati sendiri dan mengunci soal. '
+    + 'Matikan mode hemat baterai, atau atur waktu layar mati paling lama di pengaturan HP.'
+
 // Pengawas sudah mengizinkan, tapi HP tidak bisa masuk sendiri karena token
 // ruangnya tidak diingat atau sudah berganti.
 export const PESAN_PERLU_TOKEN = 'Pengawas sudah mengizinkan. Ketik token ruang dari papan tulis untuk melanjutkan.'

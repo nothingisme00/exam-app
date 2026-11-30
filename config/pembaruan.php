@@ -21,6 +21,62 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-30-8',
+        'versi' => '1.61',
+        'guru' => [
+            [
+                'ikon' => 'ulang',
+                'judul' => 'Buka kembali lebih adil',
+                'isi' => [
+                    'Waktu yang dipakai tanpa sinyal tidak dikembalikan',
+                    'HP yang mati tetap mendapat sisa waktunya',
+                ],
+            ],
+            [
+                'ikon' => 'gembok',
+                'judul' => 'Keluar saat terputus terkunci',
+                'isi' => [
+                    'Keluar halaman saat sinyal mati tetap mengunci soal',
+                    'Alarm berbunyi begitu HP siswa tersambung lagi',
+                ],
+            ],
+            [
+                'ikon' => 'ponsel',
+                'judul' => 'Layar HP tetap menyala',
+                'isi' => [
+                    'Layar HP siswa dan pengawas tidak mati sendiri',
+                    'Siswa diberi tahu kalau HP-nya tidak bisa',
+                ],
+            ],
+        ],
+        'operator' => [
+            [
+                'ikon' => 'ulang',
+                'judul' => 'Buka kembali lebih adil',
+                'isi' => [
+                    'Waktu yang dipakai tanpa sinyal tidak dikembalikan',
+                    'HP yang mati tetap mendapat sisa waktunya',
+                ],
+            ],
+            [
+                'ikon' => 'gembok',
+                'judul' => 'Keluar saat terputus terkunci',
+                'isi' => [
+                    'Keluar halaman saat sinyal mati tetap mengunci soal',
+                    'Alarm berbunyi begitu HP siswa tersambung lagi',
+                ],
+            ],
+            [
+                'ikon' => 'ponsel',
+                'judul' => 'Layar HP tetap menyala',
+                'isi' => [
+                    'Layar HP siswa dan pengawas tidak mati sendiri',
+                    'Siswa diberi tahu kalau HP-nya tidak bisa',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-11-30-7',
         'versi' => '1.60',
         'guru' => [],

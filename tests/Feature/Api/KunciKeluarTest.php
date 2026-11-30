@@ -132,32 +132,25 @@ class KunciKeluarTest extends TestCase
         $this->assertFalse($this->peserta->fresh()->terkunci);
     }
 
-    // Keluar halaman saat jaringan mati baru dilaporkan sesudah HP masuk lagi.
-    // Dulu laporan itu mengunci siswa di server padahal HP-nya sudah terbuka,
-    // dan Izinkan lanjut sesudahnya membuat HP itu macet tanpa kabar.
-    public function test_hitungan_keluar_yang_dibawa_saat_masuk_tidak_mengunci_lagi(): void
+    // Keluar halaman saat jaringan mati dulu dibawa lewat mulai dan tercatat
+    // tanpa mengunci, jadi siswa yang keluar saat data mati lalu minta Izinkan
+    // masuk ulang tidak pernah membuat alarm berbunyi. Begitu juga keluar di
+    // layar Ketik token ruang. Sejak 30 November 2026 mulai tidak mencatatnya,
+    // HP tetap terkunci, dan sinkron sesudahnya yang melaporkan lalu mengunci.
+    public function test_keluar_yang_belum_terlapor_mengunci_sesudah_masuk_lagi(): void
     {
         $this->izinkan($this->guru)->assertOk();
 
+        // HP dengan skrip lama masih membawa hitungannya di mulai.
         $masuk = $this->actingAs($this->siswa)->postJson('/api/ujian/mulai', [
             'token' => '482913', 'keluar' => 2, 'peserta_id' => $this->peserta->id,
-        ])->assertOk()->assertJsonPath('jumlah_keluar', 2);
+        ])->assertOk()->assertJsonPath('jumlah_keluar', 0);
 
         $this->tokenSesi = $masuk->json('token_sesi');
-        $this->kirimKeluar(2)->assertOk();
+        $this->kirimKeluar(2)->assertOk()->assertJsonPath('terkunci', true);
 
         $this->assertSame(2, $this->peserta->fresh()->jumlah_keluar);
-        $this->assertFalse($this->peserta->fresh()->terkunci);
-    }
-
-    // Hitungan dari ujian lain yang masih tersimpan di HP tidak boleh menempel.
-    public function test_hitungan_keluar_milik_ujian_lain_diabaikan_saat_masuk(): void
-    {
-        $this->izinkan($this->guru)->assertOk();
-
-        $this->actingAs($this->siswa)->postJson('/api/ujian/mulai', [
-            'token' => '482913', 'keluar' => 5, 'peserta_id' => $this->peserta->id + 1,
-        ])->assertOk()->assertJsonPath('jumlah_keluar', 0);
+        $this->assertTrue($this->peserta->fresh()->terkunci);
     }
 
     // Siswa tidak bisa masuk ke ruang yang ditutup, jadi izin di sana hanya
