@@ -10949,3 +10949,18 @@ masuk layar penuh sungguhan, jadi ukuran jendelanya ditiru lewat
 melayang dari recent apps dan dari bilah samping, layar dibelah dua, Gemini,
 Circle to Search, dan layar notifikasi. Tesnya di `tests/js/fokus.test.js` dan
 `tests/js/pesan.test.js`.
+
+## Perubahan 30 November 2026: Simpan jadwal hanya kalau ada yang diubah
+
+Pemilik produk mengira tombol Simpan jadwal di rinci jadwal adalah langkah
+wajib sesudah Jadwalkan ujian, padahal jadwalnya sudah tersimpan dan kartu
+Jadwal dan ruangan hanya untuk mengubah. Dipilih: tombol mati dengan tulisan
+kecil "Belum ada yang diubah" sampai ruang atau jam diganti. Judul Ubah jadwal
+saja dan dibiarkan tidak dipilih. Server tidak berubah, tidak ada migrasi.
+
+Satu computed `bolehSimpan` di `Operator/SesiRinci.vue`, yang membandingkan
+isian dengan `props.sesi`, bukan `isDirty`, supaya sesudah tersimpan ikut
+nilai server yang baru. **Jadwal `ditutup` tetap boleh disimpan apa adanya,**
+karena menyimpannya membuka lagi jadwal itu (keputusan 5 Oktober 2026).
+`simpanJadwal` ikut berhenti selama tombol mati, jadi Enter di isian tidak
+mengirim.

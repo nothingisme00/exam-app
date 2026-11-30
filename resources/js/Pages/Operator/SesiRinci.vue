@@ -73,7 +73,19 @@ const sudahTerdaftar = computed(() =>
 const jumlahPeserta = computed(() =>
     props.kelompok.reduce((jumlah, satu) => jumlah + satu.peserta.length, 0))
 
+// Jadwal sudah tersimpan sejak Jadwalkan ujian, jadi tombolnya baru hidup
+// kalau ada yang diubah. Jadwal yang ditutup tetap boleh disimpan apa adanya,
+// karena menyimpannya membuka lagi jadwal itu.
+const bolehSimpan = computed(() => props.sesi.status === 'ditutup'
+    || jadwal.ruangan !== props.sesi.ruangan
+    || jadwal.jadwal_mulai !== props.sesi.jadwal_mulai
+    || jadwal.jadwal_selesai !== props.sesi.jadwal_selesai)
+
 function simpanJadwal() {
+    if (! bolehSimpan.value) {
+        return
+    }
+
     jadwal.put('/operator/sesi/' + props.sesi.id, { preserveScroll: true })
 }
 
@@ -227,9 +239,13 @@ async function hapusJadwal() {
                     </Isian>
                 </div>
 
-                <button type="submit" class="tombol tombol-utama" :disabled="jadwal.processing">
-                    Simpan jadwal
-                </button>
+                <div class="flex flex-wrap items-center gap-3">
+                    <button type="submit" class="tombol tombol-utama" :disabled="jadwal.processing || ! bolehSimpan">
+                        Simpan jadwal
+                    </button>
+
+                    <span v-if="! bolehSimpan" class="text-sm text-slate-500">Belum ada yang diubah</span>
+                </div>
 
                 <p v-if="sesi.status === 'ditutup' && jadwalBisaDiubah" class="text-base text-slate-600">
                     Jadwal ini sudah ditutup. Menyimpannya membukanya lagi sebagai jadwal baru.
