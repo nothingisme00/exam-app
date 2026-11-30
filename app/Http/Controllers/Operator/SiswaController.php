@@ -10,6 +10,7 @@ use App\Models\Kelas;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\TahunAjaran;
+use App\Support\AbsenKelas;
 use App\Support\JadwalSiswa;
 use App\Support\KataSandiKartu;
 use App\Support\SasaranMapel;
@@ -171,12 +172,12 @@ class SiswaController extends Controller
         return back()->with('berhasil', 'Siswa sudah dihapus.');
     }
 
+    // Urutannya baris buku absen, sama dengan Bagi kelas di Jadwalkan ujian dan
+    // nomor di daftar hadir.
     private function siswa(int $kelasId): array
     {
-        return Kelas::find($kelasId)->siswa()
-            ->orderByRaw('anggota_kelas.nomor_absen nulls last')
-            ->orderBy('nama')
-            ->get(['pengguna.id', 'nama', 'identitas', 'nomor_induk', 'jurusan', 'agama', 'aktif'])
+        return AbsenKelas::urutkan(Kelas::find($kelasId)->siswa()
+            ->get(['pengguna.id', 'nama', 'identitas', 'nomor_induk', 'jurusan', 'agama', 'aktif']))
             ->map(fn (Pengguna $siswa) => [
                 'id' => $siswa->id,
                 'nama' => $siswa->nama,

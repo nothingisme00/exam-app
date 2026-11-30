@@ -13,6 +13,7 @@ use App\Models\Pengguna;
 use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
 use App\Models\TahunAjaran;
+use App\Support\AbsenKelas;
 use App\Support\BukaRuang;
 use App\Support\JadwalSiswa;
 use App\Support\LinkPengawas;
@@ -206,9 +207,7 @@ class SesiUjianController extends Controller
             ? PaketUjian::where('tahun_ajaran_id', $tahun->id)
                 ->where('status', 'terkunci')
                 ->bukanUlangan()
-                // Urutannya sama dengan menu Siswa, karena dari sinilah absen
-                // untuk membagi kelas ke dua ruang dihitung.
-                ->with(['mapel:id,nama,jurusan,agama', 'kelas.siswa' => fn ($q) => $q->orderByRaw('anggota_kelas.nomor_absen nulls last')->orderBy('nama')])
+                ->with(['mapel:id,nama,jurusan,agama', 'kelas.siswa'])
                 ->withCount('peserta')
                 ->orderBy('nama')
                 ->get()
@@ -233,11 +232,13 @@ class SesiUjianController extends Controller
                     // November 2026). Keduanya dihitung sebelum disaring, supaya
                     // siswa Kristen absen 25 tetap di ruang kedua bersama teman
                     // sekelasnya yang ujian Agama Islam di jam yang sama.
+                    // Urutannya lewat AbsenKelas, sama dengan menu Siswa dan
+                    // nomor di daftar hadir.
                     'kelas' => $satu->kelas->map(fn (Kelas $kelas) => [
                         'id' => $kelas->id,
                         'nama' => $kelas->nama,
                         'jumlah' => $kelas->siswa->count(),
-                        'siswa' => $kelas->siswa->values()
+                        'siswa' => AbsenKelas::urutkan($kelas->siswa)
                             ->map(fn (Pengguna $siswa, int $letak) => SasaranMapel::berlaku($satu->mapel, $siswa) ? [
                                 'id' => $siswa->id,
                                 'nama' => $siswa->nama,

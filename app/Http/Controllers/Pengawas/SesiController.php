@@ -9,6 +9,7 @@ use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
+use App\Support\AbsenKelas;
 use App\Support\BukaRuang;
 use App\Support\ImporSiswa;
 use App\Support\KeadaanPeserta;
@@ -475,9 +476,10 @@ class SesiController extends Controller
                 'paket:id,mapel_id,jenis_ujian',
                 'paket.mapel:id,nama',
             ])
-            ->get()
-            ->groupBy('sesi_id');
+            ->get();
 
+        $absen = AbsenKelas::nomor($peserta->flatMap(fn (PesertaUjian $satu) => $satu->siswa->kelas->pluck('id')));
+        $peserta = $peserta->groupBy('sesi_id');
         $nomorSesi = NomorSesi::untuk($sesi);
         $namaUjian = [...TampilanSekolah::namaLengkap($sekolah), PaketUjian::ULANGAN => 'Ulangan harian'];
 
@@ -498,7 +500,7 @@ class SesiController extends Controller
                     'sesi' => $satu,
                     'nomorSesi' => $nomorSesi[$satu->id],
                     'tahunPelajaran' => $satu->tahunAjaran->nama,
-                    'lembar' => self::lembarRuang($satu, $peserta[$satu->id], $tanpaPengawas)
+                    'lembar' => self::lembarRuang($satu, $peserta[$satu->id], $absen, $tanpaPengawas)
                         ->map(fn ($lembar) => [...$lembar, 'ujian' => $namaUjian[$lembar['jenis']] ?? '']),
                     'pengawas' => $satu->pengawas?->nama,
                 ])
@@ -510,25 +512,41 @@ class SesiController extends Controller
     // karena daftar hadir sekolah diarsipkan per mapel yang diujikan. Ruang
     // satu mapel tetap selembar walaupun kelasnya lebih dari satu.
     //
+    // Nomornya baris buku absen seisi kelas lewat AbsenKelas, keputusan pemilik
+    // produk 30 November 2026, jadi siswa yang ujian mapel lain meninggalkan
+    // celah dan ruang kedua kelas yang dibagi melanjutkan nomornya. Dulu tiap
+    // lembar bernomor ulang dari 1, dan kelas yang dibagi di absen 15 tertulis
+    // sampai 14 kalau satu siswa di baris itu ujian agama lain.
+    //
     // Urutannya kembar dengan kelompokkanHadir di resources/js/hadir.js, yang
     // memberi nomor di papan pantau, jadi tanpa membedakan huruf besar dan
     // angka dibaca sebagai angka. Dulu pembanding bawaan PHP menaruh ANDI
     // SAPUTRA sebelum Ahmad Fauzi dan nomornya tertukar.
-    private static function lembarRuang(SesiUjian $sesi, Collection $peserta, bool $tanpaPengawas): Collection
+    private static function lembarRuang(SesiUjian $sesi, Collection $peserta, array $absen, bool $tanpaPengawas): Collection
     {
         $dibuka = ! $tanpaPengawas && $sesi->status !== 'terjadwal';
 
         return $peserta
-            ->map(fn (PesertaUjian $satu) => [
-                'nisn' => $satu->siswa->nomor_induk,
-                'nama' => $satu->siswa->nama,
-                'kelas' => $satu->siswa->kelas->firstWhere('tahun_ajaran_id', $sesi->tahun_ajaran_id)?->nama ?? '',
-                'mapel' => $satu->paket->mapel->nama,
-                'jenis' => $satu->paket->jenis_ujian,
-                'tidak_hadir' => $dibuka && ! $satu->hadir,
-                'dari_rumah' => $satu->dari_rumah,
+            ->map(function (PesertaUjian $satu) use ($sesi, $absen, $dibuka) {
+                $kelas = $satu->siswa->kelas->firstWhere('tahun_ajaran_id', $sesi->tahun_ajaran_id);
+
+                return [
+                    'absen' => $kelas ? ($absen[$kelas->id][$satu->siswa_id] ?? null) : null,
+                    'nisn' => $satu->siswa->nomor_induk,
+                    'nama' => $satu->siswa->nama,
+                    'kelas' => $kelas?->nama ?? '',
+                    'mapel' => $satu->paket->mapel->nama,
+                    'jenis' => $satu->paket->jenis_ujian,
+                    'tidak_hadir' => $dibuka && ! $satu->hadir,
+                    'dari_rumah' => $satu->dari_rumah,
+                ];
+            })
+            ->sortBy([
+                fn ($a, $b) => strnatcasecmp($a['mapel'], $b['mapel']),
+                fn ($a, $b) => strnatcasecmp($a['kelas'], $b['kelas']),
+                fn ($a, $b) => ($a['absen'] ?? PHP_INT_MAX) <=> ($b['absen'] ?? PHP_INT_MAX),
+                fn ($a, $b) => strnatcasecmp($a['nama'], $b['nama']),
             ])
-            ->sortBy([['mapel', 'asc'], ['kelas', 'asc'], ['nama', 'asc']], SORT_NATURAL | SORT_FLAG_CASE)
             ->groupBy('mapel')
             ->map(function ($isi, $mapel) use ($dibuka) {
                 $hadir = $dibuka ? $isi->where('tidak_hadir', false)->count() : null;

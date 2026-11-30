@@ -230,12 +230,14 @@
             <tbody>
                 @foreach ($satuLembar['peserta'] as $satu)
                     <tr>
-                        <td class="no">{{ $loop->iteration }}</td>
+                        {{-- Nomornya baris buku absen, bukan nomor baris lembar ini. --}}
+                        @php($nomor = $satu['absen'] === null ? '' : $satu['absen'].'.')
+                        <td class="no">{{ $satu['absen'] }}</td>
                         <td class="nisn">{{ $satu['nisn'] }}</td>
                         <td>{{ $satu['nama'] }}</td>
                         <td class="kelas">{{ $satu['kelas'] }}</td>
-                        <td class="ttd ttd-kiri">{{ $loop->odd ? $loop->iteration.'.' : '' }}</td>
-                        <td class="ttd ttd-kanan">{{ $loop->even ? $loop->iteration.'.' : '' }}</td>
+                        <td class="ttd ttd-kiri">{{ $loop->odd ? $nomor : '' }}</td>
+                        <td class="ttd ttd-kanan">{{ $loop->even ? $nomor : '' }}</td>
                         <td class="ket">{{ $satu['dari_rumah'] ? 'Dari rumah' : ($satu['tidak_hadir'] ? 'Tidak hadir' : '') }}</td>
                     </tr>
                 @endforeach

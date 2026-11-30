@@ -616,6 +616,25 @@ class SesiUjianTest extends TestCase
         );
     }
 
+    // Absen dihitung satu pembanding dengan daftar hadir, bukan oleh database.
+    // Database tes berurutan C dan menaruh ANDI sebelum Ahmad, jadi absen yang
+    // diketik di Bagi kelas dulu bisa berbeda dari nomor di kertas.
+    public function test_absen_jadwalkan_tidak_membedakan_huruf_besar(): void
+    {
+        $paket = $this->paketTerkunci('UAS Matematika');
+        $paket->kelas()->attach($this->kelas->id);
+        [$andi, $ahmad] = $this->isiKelas($this->kelas, ['ANDI SAPUTRA', 'Ahmad Fauzi']);
+        DB::table('anggota_kelas')->where('kelas_id', $this->kelas->id)->update(['nomor_absen' => null]);
+
+        $this->actingAs($this->panitia)->get('/operator/sesi/jadwalkan')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('paket.0.kelas.0.siswa.0.id', $ahmad->id)
+                ->where('paket.0.kelas.0.siswa.0.urut', 1)
+                ->where('paket.0.kelas.0.siswa.1.id', $andi->id)
+                ->where('paket.0.kelas.0.siswa.1.urut', 2)
+        );
+    }
+
     // Dua kelas kecil yang digabung satu ruang berarti satu jadwal dengan satu
     // token, walaupun layar mengirimnya sebagai dua butir.
     public function test_dua_kelas_di_ruang_yang_sama_jadi_satu_jadwal(): void

@@ -3,6 +3,10 @@
 // mapel tetap satu kelompok walaupun kelasnya lebih dari satu.
 const urut = (a, b) => a.localeCompare(b, 'id', { numeric: true })
 
+// Absen kosong paling akhir. Infinity dikurangi Infinity bernilai NaN, yang
+// dibaca || sebagai seri, lalu nama yang menentukan.
+const urutAbsen = (a, b) => (a.absen ?? Infinity) - (b.absen ?? Infinity)
+
 export function kelompokkanHadir(peserta) {
     const kelompok = new Map()
 
@@ -18,21 +22,19 @@ export function kelompokkanHadir(peserta) {
         .sort(([a], [b]) => urut(a, b))
         .map(([mapel, isi]) => ({
             mapel,
-            peserta: isi.sort((a, b) => urut(a.kelas, b.kelas) || urut(a.nama, b.nama)),
+            peserta: isi.sort((a, b) => urut(a.kelas, b.kelas) || urutAbsen(a, b) || urut(a.nama, b.nama)),
         }))
 }
 
-// Nomor urut papan pantau, sama dengan urutan daftar hadir dan lembar
-// cetaknya (mapel, kelas, nama). Dihitung dari urutan itu, bukan urutan
-// tampil, karena server menaikkan siswa yang terputus ke atas dan nomornya
-// tidak boleh melompat tiap penyegaran.
-//
-// Mulai dari 1 lagi di tiap mapel, sama dengan lembar cetak per mapel, karena
-// sejak 22 November 2026 kertasnya dicetak operator lebih dulu dan pengawas
-// mencentang sambil melihat nomor di kertas. Dulu ruang gabungan bernomor
-// terus di layar.
+// Nomor papan pantau sama dengan nomor di lembar cetak, karena sejak 22
+// November 2026 kertasnya dicetak operator lebih dulu dan pengawas mencentang
+// sambil melihat nomor di kertas. Nomornya baris buku absen seisi kelas yang
+// dihitung server, keputusan pemilik produk 30 November 2026, jadi siswa yang
+// ujian mapel lain meninggalkan celah dan ruang kedua kelas yang dibagi
+// melanjutkan nomornya. Dulu tiap mapel bernomor ulang dari 1. Siswa tanpa
+// kelas tidak bernomor, sama dengan kertasnya.
 export function nomorUrut(peserta) {
-    return new Map(kelompokkanHadir(peserta).flatMap((satu) => satu.peserta.map((orang, i) => [orang.id, i + 1])))
+    return new Map(kelompokkanHadir(peserta).flatMap((satu) => satu.peserta.map((orang) => [orang.id, orang.absen ?? null])))
 }
 
 export function cocokCari(orang, cari) {

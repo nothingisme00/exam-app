@@ -7172,10 +7172,11 @@ migrasi, alamat API tetap tujuh.
    siswa, dipakai bersama saringan keadaan di `tampil`.
 8. **Nomor urut satu sumber `nomorUrut` di `resources/js/hadir.js`,** dari
    urutan `kelompokkanHadir` yang diratakan (mapel, kelas, nama), bukan urutan
-   tampil, karena server menaikkan siswa yang terputus ke atas. Sejak 22
-   November 2026 mulai dari 1 lagi di tiap mapel, sama dengan lembar cetak,
-   lihat bagian daftar hadir dicetak operator di akhir berkas. Dulu ruang
-   gabungan bernomor terus di layar.
+   tampil, karena server menaikkan siswa yang terputus ke atas. Sejak 30
+   November 2026 nomornya baris buku absen dari server, sama dengan lembar
+   cetak, lihat bagian nomor daftar hadir ikut buku absen di akhir berkas.
+   Dulu ruang gabungan bernomor terus, lalu sejak 22 November mulai dari 1
+   lagi di tiap mapel.
    Cari lewat `cocokCari` di berkas yang sama. Tesnya di `tests/js/hadir.test.js`.
 9. **`BarisPeserta.vue` menerima prop `nomor`** dan kartunya dirapatkan
    (`py-2.5`, `gap-y-2`). Hanya papan pantau satu ruang yang mengirim nomor,
@@ -8117,8 +8118,9 @@ Isinya:
 2. **Cetak satu ruang untuk setiap hari ujiannya** lewat tombol Semua hari di
    ruang ini di `Operator/SesiRinci.vue`, alamatnya
    `GET /pengawas/sesi/{sesi}/daftar-hadir/semua-hari` (`daftarHadirRuang`).
-3. **Nomor di HP pengawas sama dengan nomor di kertas,** mulai dari 1 di tiap
-   mapel, lewat `nomorUrut` di `resources/js/hadir.js`.
+3. **Nomor di HP pengawas sama dengan nomor di kertas,** lewat `nomorUrut` di
+   `resources/js/hadir.js`. Sejak 30 November 2026 nomornya baris buku absen,
+   bukan mulai dari 1 di tiap mapel, lihat akhir berkas.
 4. **Pita kuning siswa tidak hadir baru menghitung 15 menit sesudah jam
    mulai,** supaya siswa yang hanya terlambat sebentar tidak ikut tersebut.
 
@@ -8149,11 +8151,12 @@ Hal yang gampang rusak:
    Pengawasan dan `perluKeputusan` di `HariIni.vue`. Lencana Tidak hadir dan
    tombol Izinkan dari rumah sengaja tidak menunggu 15 menit, supaya orang tua
    yang mengabari lebih awal tetap bisa dilayani.
-7. **Kalau siswa ruang berubah sesudah dicetak, nomornya bergeser** dan
-   operator mencetak ulang. Tidak ada penanda di kertas maupun di layar.
-8. **Di ruang gabungan nomor 3 bisa muncul dua kali sesudah sesi dibuka,**
-   satu per mapel, karena daftar siswa sesudah dibuka tidak dikelompokkan per
-   mapel. Diterima, kartunya sudah menyebut kelas.
+7. **Kalau isi kelas berubah sesudah dicetak, nomornya bergeser** dan
+   operator mencetak ulang. Tidak ada penanda di kertas maupun di layar. Sejak
+   30 November 2026 menambah atau mengurangi siswa ruang saja tidak lagi
+   menggeser nomor, karena nomornya baris buku absen.
+8. **Di ruang gabungan dua kelas nomor 3 muncul dua kali,** satu per kelas,
+   sejak nomornya baris buku absen. Diterima, kartunya sudah menyebut kelas.
 
 Tesnya di `tests/Feature/Pengawas/DaftarHadirTest.php`,
 `tests/Feature/Api/DariRumahTest.php`, `IsolasiSekolahTest`, dan
@@ -10741,3 +10744,55 @@ dipilih). Logikanya `resources/js/urutRuang.js`, diuji
 
 Tesnya di `tests/Unit/UrutKelasTest.php`, `SimulasiTest`, `SiswaKartuTest`,
 `DaftarHadirTest`, `HariIniTest`, `JagaTest`, dan `tests/js/urutRuang.test.js`.
+
+## Perubahan 30 November 2026: nomor daftar hadir ikut buku absen
+
+Pemilik produk membagi satu kelas ke dua ruang di absen 15, lalu daftar hadir
+ruang pertama hanya sampai 14. Ujiannya mapel agama atau jurusan. Hitungannya
+ternyata benar: Bagi kelas menghitung baris buku absen seisi kelas (27
+November 2026), dan satu siswa di baris itu ujian mapel lain di lembar
+sendiri. Yang salah nomornya, karena tiap lembar bernomor ulang dari 1.
+Pemilik produk memilih **hitungan tetap seisi kelas** (absen dihitung dari
+siswa ujian itu saja tidak dipilih) dan **nomor di kertas dan HP pengawas ikut
+baris buku absen**: Budi baris 7 yang Kristen tetap nomor 7 di lembar Agama
+Kristen, lembar Agama Islam melompat dari 6 ke 8, dan ruang kedua mulai 16.
+Tetap 1 sampai 14 dengan layar yang menyebut jumlah aslinya tidak dipilih.
+PRD 7.4 dan 11.4 sudah diperbarui. Tidak ada migrasi.
+
+Pertanyaan pertama tentang arti absen tidak dipahami ("Masih belum paham
+saya"). Yang berhasil: buku absen X FARMASI A berisi 30 nama dengan Budi
+Kristen di baris 7, lalu pratinjau daftar hadir kedua pilihan.
+
+Penyebab kedua ikut ditutup. Absen di Jadwalkan ujian dan menu Siswa dulu
+diurutkan database lewat `orderBy('nama')`, sedangkan daftar hadir memakai
+`strnatcasecmp`. Database laptop dan beta berurutan C (ANDI sebelum Ahmad) dan
+database server mengabaikan spasi, jadi baris yang diketik operator bisa lain
+dari nomor di kertas walaupun jumlahnya benar.
+
+Satu pintunya `App\Support\AbsenKelas`. Hal yang gampang rusak:
+
+1. **Satu pembanding untuk empat tempat:** menu Siswa
+   (`SiswaController::siswa`), absen di Bagi kelas (`urut` di
+   `SesiUjianController::jadwalkan`), daftar hadir kertas
+   (`SesiController::lembarRuang`), dan HP pengawas (`KeadaanPeserta::daftar`).
+   `urutkan` untuk siswa satu kelas dari relasi `Kelas::siswa` beserta pivot,
+   `nomor` untuk peta `[kelas_id => [siswa_id => baris]]`. Jangan mengurutkan
+   anggota kelas lewat database lagi di tempat yang menyebut absen.
+2. **Barisnya dari seisi kelas,** termasuk siswa yang ujiannya lain dan siswa
+   yang tidak aktif, sama dengan `urut` di Jadwalkan ujian.
+3. **Absen di HP hanya lewat `denganAbsen`** di `KeadaanPeserta::daftar`, yang
+   hanya dinyalakan alamat `pantau`. Beranda Pengawasan, Semua siswa hari ini,
+   Cari peserta, dan simulasi tidak bertambah query. Selama `denganAbsen`,
+   siswa di keadaan yang sama urut kelas lalu absen.
+4. **`nomorUrut` di `resources/js/hadir.js` membaca `absen` dari server,**
+   tidak menghitung sendiri. Siswa tanpa kelas di tahun ajaran sesi tidak
+   bernomor di HP maupun di kertas.
+5. **Kertas menulis `absen` di kolom Nomor dan kotak tanda tangan.** Selang
+   seling kiri kanan tetap dari `$loop->odd`, jadi nomor di kotak kiri tidak
+   selalu ganjil. Takaran A4 tidak berubah.
+6. Nomor absen kelas yang berlubang, misalnya 1, 2, 4, tetap dibaca sebagai
+   baris ketiga, sama dengan kotak Bagi kelas. Menu Siswa masih menulis kolom
+   nomor absen apa adanya atau strip.
+
+Tesnya di `DaftarHadirTest`, `SesiUjianTest`, `SiswaKartuTest`, dan
+`tests/js/hadir.test.js`. Kelima tes baru sudah dibuktikan merah di kode lama.

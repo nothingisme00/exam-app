@@ -35,39 +35,47 @@ describe('daftar hadir per mapel', () => {
     })
 })
 
+// Nomor ikut baris buku absen seisi kelas yang dikirim server, keputusan
+// pemilik produk 30 November 2026, sama dengan lembar cetaknya.
 describe('nomor urut dan cari', () => {
-    it('nomor mengikuti kelas lalu nama, bukan urutan kiriman', () => {
-        const nomor = nomorUrut([
-            siswa('Siti', 'X DKV 1', 'Matematika'),
-            siswa('Budi', 'X DKV 2', 'Matematika'),
-            siswa('Andi', 'X DKV 1', 'Matematika'),
-        ])
+    const absen = (nama, kelas, mapel, baris) => ({ ...siswa(nama, kelas, mapel), absen: baris })
 
-        expect([...nomor]).toEqual([['Andi', 1], ['Siti', 2], ['Budi', 3]])
+    it('nomor adalah absen, dan urutan ikut kelas lalu absen', () => {
+        const peserta = [
+            absen('Siti', 'X DKV 1', 'Matematika', 4),
+            absen('Budi', 'X DKV 2', 'Matematika', 1),
+            absen('Andi', 'X DKV 1', 'Matematika', 1),
+        ]
+
+        expect([...nomorUrut(peserta)]).toEqual([['Andi', 1], ['Siti', 4], ['Budi', 1]])
+        expect(kelompokkanHadir(peserta)[0].peserta.map((orang) => orang.nama)).toEqual(['Andi', 'Siti', 'Budi'])
     })
 
-    // Sama dengan lembar cetak, yang mulai dari 1 di tiap mapel.
-    it('ruang gabungan mulai dari 1 lagi di tiap mapel', () => {
+    // Kelas dibagi di absen 15 dan Budi baris 7 ujian agama lain: lembar Agama
+    // Islam tidak bernomor ulang, dan ruang kedua melanjutkan nomornya.
+    it('siswa mapel lain meninggalkan celah, nomor tidak diulang dari 1', () => {
         const nomor = nomorUrut([
-            siswa('Siti', 'X DKV 1', 'Matematika'),
-            siswa('Citra', 'XI TKJ 2', 'Bahasa Inggris'),
-            siswa('Dewi', 'XI TKJ 2', 'Bahasa Inggris'),
-            siswa('Andi', 'X DKV 1', 'Matematika'),
+            absen('Fajar', 'X DKV 1', 'Agama Islam', 6),
+            absen('Budi', 'X DKV 1', 'Agama Kristen', 7),
+            absen('Gita', 'X DKV 1', 'Agama Islam', 8),
+            absen('Sari', 'X DKV 1', 'Agama Islam', 16),
         ])
 
-        expect([...nomor]).toEqual([['Citra', 1], ['Dewi', 2], ['Andi', 1], ['Siti', 2]])
+        expect([...nomor]).toEqual([['Fajar', 6], ['Gita', 8], ['Sari', 16], ['Budi', 7]])
     })
 
-    // Kembar dengan test_urutan_nama_tidak_membedakan_huruf_besar di
-    // DaftarHadirTest, supaya nomor papan sama dengan nomor lembar cetak.
-    it('huruf besar tidak mengubah urutan nama', () => {
-        const nomor = nomorUrut([
-            siswa('Siti Rahma', 'XII DKV 1', 'Matematika'),
-            siswa('ANDI SAPUTRA', 'XII DKV 1', 'Matematika'),
-            siswa('Ahmad Fauzi', 'XII DKV 1', 'Matematika'),
+    it('absen sama mengurutkan nama tanpa membedakan huruf besar', () => {
+        const hasil = kelompokkanHadir([
+            absen('Siti Rahma', 'XII DKV 1', 'Matematika', null),
+            absen('ANDI SAPUTRA', 'XII DKV 1', 'Matematika', 2),
+            absen('Ahmad Fauzi', 'XII DKV 1', 'Matematika', 2),
         ])
 
-        expect([...nomor]).toEqual([['Ahmad Fauzi', 1], ['ANDI SAPUTRA', 2], ['Siti Rahma', 3]])
+        expect(hasil[0].peserta.map((orang) => orang.nama)).toEqual(['Ahmad Fauzi', 'ANDI SAPUTRA', 'Siti Rahma'])
+    })
+
+    it('siswa tanpa kelas tidak bernomor', () => {
+        expect(nomorUrut([absen('Siti', '', 'Matematika', null)]).get('Siti')).toBeNull()
     })
 
     it('cari membaca nama di mana saja dan awal username', () => {

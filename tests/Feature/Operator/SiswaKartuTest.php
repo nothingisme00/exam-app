@@ -10,6 +10,7 @@ use App\Models\Pengguna;
 use App\Models\Sekolah;
 use App\Models\TahunAjaran;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\MembuatAkun;
@@ -75,6 +76,27 @@ class SiswaKartuTest extends TestCase
                 ->has('siswa', 2)
                 ->where('siswa.0.nama', 'Ahmad Fauzi')
                 ->where('siswa.1.nama', 'Yusuf Maulana')
+        );
+    }
+
+    // Tanpa nomor absen barisnya urut nama tanpa membedakan huruf besar, sama
+    // dengan absen di Bagi kelas dan nomor daftar hadir. Database tes berurutan
+    // C, yang menaruh ANDI sebelum Ahmad.
+    public function test_daftar_siswa_tanpa_nomor_absen_urut_nama_tanpa_huruf_besar(): void
+    {
+        [$admin, $kelas] = $this->dataAwal();
+
+        foreach (['ANDI SAPUTRA' => '0052', 'Ahmad Fauzi' => '0051'] as $nama => $nisn) {
+            $this->actingAs($admin)->post('/operator/siswa', ['nama' => $nama, 'nomor_induk' => $nisn, 'kelas_id' => $kelas->id]);
+        }
+
+        DB::table('anggota_kelas')->where('kelas_id', $kelas->id)->update(['nomor_absen' => null]);
+
+        $this->actingAs($admin)->get('/operator/siswa')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->has('siswa', 2)
+                ->where('siswa.0.nama', 'Ahmad Fauzi')
+                ->where('siswa.1.nama', 'ANDI SAPUTRA')
         );
     }
 

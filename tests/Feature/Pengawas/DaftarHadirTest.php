@@ -13,6 +13,7 @@ use App\Models\TahunAjaran;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\MembuatSesiUjian;
 use Tests\TestCase;
@@ -218,18 +219,76 @@ class DaftarHadirTest extends TestCase
     // Nomor di papan pantau dihitung lewat localeCompare yang tidak membedakan
     // huruf besar. Lembar cetak dan urutan papan dulu memakai pembanding bawaan
     // PHP, jadi ANDI SAPUTRA mendahului Ahmad Fauzi dan nomornya tertukar.
+    // Database tes berurutan C, jadi tes ini juga menjaga nomor absen tidak
+    // dihitung database, yang menaruh huruf besar lebih dulu.
     public function test_urutan_nama_tidak_membedakan_huruf_besar(): void
     {
         $this->tempatkan('ANDI SAPUTRA');
         $this->tempatkan('Ahmad Fauzi');
+        $this->kosongkanNomorAbsen();
 
-        $this->actingAs($this->operator)->get($this->alamat())
+        $balasan = $this->actingAs($this->operator)->get($this->alamat())
             ->assertOk()
             ->assertSeeInOrder(['Ahmad Fauzi', 'ANDI SAPUTRA', 'Siti Rahma']);
+
+        $this->assertSame([1, 2, 3], $this->lembar($balasan)->first()['peserta']->pluck('absen')->all());
 
         $papan = $this->actingAs($this->operator)->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau');
 
         $this->assertSame(['Ahmad Fauzi', 'ANDI SAPUTRA', 'Siti Rahma'], array_column($papan->json('peserta'), 'nama'));
+        $this->assertSame([1, 2, 3], array_column($papan->json('peserta'), 'absen'));
+    }
+
+    // Nomor daftar hadir ikut baris buku absen seisi kelas, keputusan pemilik
+    // produk 30 November 2026. Dulu lembar tiap mapel bernomor ulang dari 1,
+    // jadi kelas yang dibagi di absen 15 tertulis sampai 14 kalau satu siswa
+    // di baris itu ujian mapel lain, misalnya agama.
+    public function test_nomor_ikut_baris_buku_absen_walaupun_mapelnya_lain(): void
+    {
+        $andi = $this->tempatkan('Andi Saputra');
+        $budi = $this->tempatkan('Budi Santoso', $this->buatPaketDraf(['mapel_id' => $this->mapelLain()->id, 'status' => 'terkunci']));
+        $citra = $this->tempatkan('Citra Lestari');
+        $this->kosongkanNomorAbsen();
+
+        $balasan = $this->actingAs($this->operator)->get($this->alamat())->assertOk();
+
+        $this->assertSame(
+            [['Bahasa Indonesia', [2]], ['Matematika', [1, 3, 4]]],
+            $this->lembar($balasan)->map(fn ($satu) => [$satu['mapel'], $satu['peserta']->pluck('absen')->all()])->all(),
+        );
+        $balasan->assertSeeInOrder(['<td class="no">2</td>', 'Budi Santoso', '<td class="no">1</td>', 'Andi Saputra', '<td class="no">3</td>', 'Citra Lestari'], false);
+
+        $papan = collect($this->actingAs($this->operator)->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')->json('peserta'))
+            ->pluck('absen', 'id');
+
+        $this->assertSame([1, 2, 3, 4], [$papan[$andi->id], $papan[$budi->id], $papan[$citra->id], $papan[$this->peserta->id]]);
+    }
+
+    // Ruang kedua kelas yang dibagi melanjutkan nomor ruang pertama.
+    public function test_ruang_kedua_melanjutkan_nomor_absen(): void
+    {
+        $kedua = SesiUjian::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'nama' => 'Ruang 4',
+            'ruangan' => 'Ruang 4',
+            'jadwal_mulai' => $this->sesi->jadwal_mulai,
+            'jadwal_selesai' => $this->sesi->jadwal_selesai,
+        ]);
+        $this->tempatkan('Andi Saputra', sesi: $kedua);
+        $this->tempatkan('Budi Santoso', sesi: $kedua);
+        $this->tempatkan('Citra Lestari');
+        $this->kosongkanNomorAbsen();
+
+        $balasan = $this->actingAs($this->operator)->get($this->alamat())->assertOk();
+
+        $this->assertSame([3, 4], $this->lembar($balasan)->first()['peserta']->pluck('absen')->all());
+        $balasan->assertSeeInOrder(['<td class="no">3</td>', 'Citra Lestari', '<td class="no">4</td>', 'Siti Rahma'], false);
+    }
+
+    // Siswa hasil impor tidak punya nomor absen, jadi barisnya urut nama.
+    private function kosongkanNomorAbsen(): void
+    {
+        DB::table('anggota_kelas')->where('kelas_id', $this->kelas->id)->update(['nomor_absen' => null]);
     }
 
     // Operator mencetak semua ruang satu hari sebelum ujian, supaya kertasnya

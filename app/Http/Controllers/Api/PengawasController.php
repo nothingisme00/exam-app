@@ -37,7 +37,7 @@ class PengawasController extends Controller
             return response()->json(['penanda' => KeadaanPeserta::penanda($sesi)]);
         }
 
-        $peserta = KeadaanPeserta::daftar($sesi->peserta());
+        $peserta = KeadaanPeserta::daftar($sesi->peserta(), denganAbsen: true);
 
         return response()->json([
             'penanda' => KeadaanPeserta::penanda($sesi),

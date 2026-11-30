@@ -26,11 +26,14 @@ class KeadaanPeserta
     // NISN hanya untuk kotak cari Semua siswa hari ini milik operator. Papan
     // pantau tidak membawanya, karena HP pengawas bisa milik orang luar
     // sekolah. Audit 9 Oktober 2026.
-    public static function daftar(Builder|Relation $query, bool $denganNisn = false): Collection
+    //
+    // Absen hanya untuk papan pantau satu ruang, yang menulis nomor sama
+    // dengan daftar hadir kertas, supaya layar lain tidak bertambah query.
+    public static function daftar(Builder|Relation $query, bool $denganNisn = false, bool $denganAbsen = false): Collection
     {
         $batas = now()->subMinutes(self::DIAM_DIANGGAP_TERPUTUS_MENIT);
 
-        return $query
+        $peserta = $query
             ->with([
                 'siswa:id,nama,identitas,nomor_induk',
                 'siswa.kelas:id,nama,tahun_ajaran_id',
@@ -40,7 +43,13 @@ class KeadaanPeserta
                 'dikumpulkanOleh:id,nama',
             ])
             ->withCount('jawaban')
-            ->get()
+            ->get();
+
+        // Kelas dibaca di tahun ajaran sesi, sama dengan lembar cetaknya.
+        $kelas = fn (PesertaUjian $satu) => $satu->siswa->kelas->firstWhere('tahun_ajaran_id', $satu->sesi->tahun_ajaran_id);
+        $absen = $denganAbsen ? AbsenKelas::nomor($peserta->map(fn (PesertaUjian $satu) => $kelas($satu)?->id)) : [];
+
+        return $peserta
             ->map(fn (PesertaUjian $satu) => [
                 'id' => $satu->id,
                 'sesi_id' => $satu->sesi_id,
@@ -48,12 +57,12 @@ class KeadaanPeserta
                 'nama' => $satu->siswa->nama,
                 'identitas' => $satu->siswa->identitas,
                 ...($denganNisn ? ['nomor_induk' => $satu->siswa->nomor_induk] : []),
+                ...($denganAbsen ? ['absen' => $absen[$kelas($satu)?->id][$satu->siswa_id] ?? null] : []),
                 'paket' => $satu->paket->nama,
-                // Daftar hadir ruang gabungan dikelompokkan per mapel, dan
-                // kelasnya dibaca di tahun ajaran sesi, sama dengan lembar
-                // cetaknya. Sejak 18 November 2026.
+                // Daftar hadir ruang gabungan dikelompokkan per mapel, sama
+                // dengan lembar cetaknya. Sejak 18 November 2026.
                 'mapel' => $satu->paket->mapel->nama,
-                'kelas' => $satu->siswa->kelas->firstWhere('tahun_ajaran_id', $satu->sesi->tahun_ajaran_id)?->nama ?? '',
+                'kelas' => $kelas($satu)?->nama ?? '',
                 'keadaan' => $keadaan = self::keadaan($satu, $batas),
                 // Berapa lama HP siswa yang terputus tidak berkabar, supaya
                 // pengawas bisa membedakan kedipan jaringan dari HP yang mati.
@@ -103,10 +112,13 @@ class KeadaanPeserta
             // Nama tanpa membedakan huruf besar, sama dengan daftar hadir.
             // Siswa yang terkunci keluar halaman paling atas, keputusan pemilik
             // produk 22 November 2026, supaya pengawas yang mendengar alarm
-            // langsung melihat namanya tanpa menggulir.
+            // langsung melihat namanya tanpa menggulir. Papan pantau satu ruang
+            // lalu mengikuti buku absen, supaya nomornya naik berurutan.
             ->sortBy([
                 fn ($a, $b) => $b['terkunci'] <=> $a['terkunci'],
                 fn ($a, $b) => self::URUTAN[$a['keadaan']] <=> self::URUTAN[$b['keadaan']],
+                fn ($a, $b) => $denganAbsen ? strnatcasecmp($a['kelas'], $b['kelas']) : 0,
+                fn ($a, $b) => $denganAbsen ? ($a['absen'] ?? PHP_INT_MAX) <=> ($b['absen'] ?? PHP_INT_MAX) : 0,
                 fn ($a, $b) => strnatcasecmp($a['nama'], $b['nama']),
             ])
             ->values();

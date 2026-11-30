@@ -21,6 +21,31 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-30-2',
+        'versi' => '1.55',
+        'guru' => [
+            [
+                'ikon' => 'cetak',
+                'judul' => 'Nomor daftar hadir',
+                'isi' => [
+                    'Nomor ikut baris buku absen kelas',
+                    'Sama di kertas dan di HP pengawas',
+                ],
+            ],
+        ],
+        'operator' => [
+            [
+                'ikon' => 'cetak',
+                'judul' => 'Nomor daftar hadir',
+                'isi' => [
+                    'Nomor ikut baris buku absen kelas',
+                    'Ruang kedua kelas yang dibagi melanjutkan nomornya',
+                    'Sama di kertas dan di HP pengawas',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-11-30',
         'versi' => '1.54',
         'guru' => [],
