@@ -21,6 +21,22 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-30-3',
+        'versi' => '1.56',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'pantau',
+                'judul' => 'Pulihkan ruang',
+                'isi' => [
+                    'Ruang yang ditutup lebih awal ditandai kuning',
+                    'Tombol Pulihkan ruang di beranda Pengawasan',
+                    'Pengawas yang salah ruang bisa dilepas',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-11-30-2',
         'versi' => '1.55',
         'guru' => [

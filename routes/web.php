@@ -132,6 +132,7 @@ Route::middleware('auth')->prefix('pengawas')->group(function () {
     Route::get('sesi/{sesi}', [PengawasSesiController::class, 'lihat']);
     Route::post('sesi/{sesi}/buka', [PengawasSesiController::class, 'buka']);
     Route::post('sesi/{sesi}/tutup', [PengawasSesiController::class, 'tutup']);
+    Route::post('sesi/{sesi}/pulihkan', [PengawasSesiController::class, 'pulihkan']);
     Route::post('sesi/{sesi}/link', [PengawasSesiController::class, 'link']);
     Route::get('sesi/{sesi}/daftar-hadir', [PengawasSesiController::class, 'daftarHadir']);
     Route::get('sesi/{sesi}/daftar-hadir/semua-hari', [PengawasSesiController::class, 'daftarHadirRuang']);

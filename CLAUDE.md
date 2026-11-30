@@ -10796,3 +10796,59 @@ Satu pintunya `App\Support\AbsenKelas`. Hal yang gampang rusak:
 
 Tesnya di `DaftarHadirTest`, `SesiUjianTest`, `SiswaKartuTest`, dan
 `tests/js/hadir.test.js`. Kelima tes baru sudah dibuktikan merah di kode lama.
+
+## Perubahan 30 November 2026: Pulihkan ruang
+
+Pemilik produk melaporkan guru yang salah memilih ruang lewat link pengawas,
+membuka sesinya, lalu menutupnya, sehingga guru yang seharusnya mengawasi
+ruang itu tidak bisa masuk lagi. Buka lagi milik operator sudah ada sejak 9
+Oktober, tetapi ruangnya tetap dipegang guru yang salah, ruang yang ditutup
+hilang dari link bersama, dan daftar hadirnya tetap centang guru yang salah.
+PRD 7.4 butir 3 sudah ditambah. Tidak ada migrasi.
+
+Perumpamaan untuk pemilik produk: kunci ruang dipegang guru yang salah lalu
+pintunya dikunci. Operator mengambil kuncinya, membuka pintunya, dan menaruh
+kuncinya lagi di meja piket.
+
+Satu pintunya `App\Support\PulihkanRuang`, alamatnya
+`POST /pengawas/sesi/{sesi}/pulihkan` (`SesiController::pulihkan`,
+`PulihkanRuangRequest`, operator saja lewat `bolehBukaLagi`), kartunya
+`Komponen/PulihkanRuang.vue` di beranda Pengawasan dan papan pantau. Tiga
+bentuk menurut `PulihkanRuang::mode`:
+
+1. **ulang**, ruang ditutup tanpa siswa yang mulai: kembali `terjadwal`, token
+   kosong, `hadir`, `sampai_jam_sesi`, dan `dari_rumah` semua peserta false.
+   Pengawas yang benar mencentang daftar hadirnya sendiri lalu Buka sesi.
+2. **buka_lagi**, ruang ditutup yang sudah dikerjakan: lewat `BukaRuang::buka`,
+   daftar hadir lama, token baru, sama dengan Buka lagi.
+3. **lepas**, ruang yang belum ditutup: hanya pengawasnya, token tetap.
+   Tombolnya bertulisan Lepas pengawas.
+
+Hal yang gampang rusak:
+
+1. **Pengawas dilepas sebagai bawaan,** lewat sakelar di kartu
+   (`kosongkan_pengawas`, bawaan true). Yang ditulis `pengawas_id` dan
+   `perangkat_pengawas` null, sama dengan `JagaController::lepas`.
+   `kunci_pengawas` tidak disentuh, jadi link per ruang yang sama bisa dipakai
+   pengawas yang benar. Ruang ulangan harian tidak pernah dilepas.
+2. **Ruang yang belum dikerjakan dan jam selesainya lewat tidak dipulihkan,**
+   karena siswanya ditahan `PesertaUjianAktif::masihBisaMulai`. Pesannya
+   `PulihkanRuang::PESAN_LEWAT`.
+3. **`SesiUjian::sudahDikerjakan`** menggantikan method privat di
+   `Operator\SesiUjianController`, dipakai juga ubah dan hapus jadwal.
+4. **Beranda mengirim `ditutup_awal`, `sudah_mulai`, dan `pulihkan`** dari
+   `KeadaanPeserta::daftar` yang sudah dibaca, tanpa query baru. Ruang
+   ulangan dikenali lewat nomor sesinya yang kosong. Lencana kuning Ditutup
+   lebih awal berarti ditutup sebelum `jadwal_selesai`.
+5. **Papan pantau menghitung bentuknya sendiri** dari daftar siswa dan
+   `sesi.selesai_pada`, karena status ruang di sana berganti tanpa memuat
+   ulang. Aturannya kembar dengan `PulihkanRuang::mode`, server tetap yang
+   memutuskan. Tombol Buka lagi di kartu Sesi sudah ditutup sudah diganti
+   Pulihkan ruang. Alamat `buka` untuk ruang ditutup tetap diterima untuk papan
+   lama yang masih terbuka.
+
+Diperiksa lewat browse di 360 piksel (beranda, bentuk ulang) dan 1366 piksel
+(papan pantau, bentuk buka lagi) di porta 8020 dengan ruang uji SMK Contoh
+yang sudah dihapus lagi. Bentuk lepas baru lewat tes. Tesnya di
+`tests/Feature/Pengawas/PulihkanRuangTest.php` dan `IsolasiSekolahTest`,
+sudah dibuktikan merah di kode lama.

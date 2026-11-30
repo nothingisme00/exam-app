@@ -172,6 +172,7 @@ class IsolasiSekolahTest extends TestCase
             ['get', "/pengawas/sesi/{$sesi}"],
             ['post', "/pengawas/sesi/{$sesi}/buka"],
             ['post', "/pengawas/sesi/{$sesi}/tutup"],
+            ['post', "/pengawas/sesi/{$sesi}/pulihkan"],
             ['post', "/pengawas/sesi/{$sesi}/link"],
             ['get', "/pengawas/sesi/{$sesi}/daftar-hadir"],
             ['get', "/pengawas/sesi/{$sesi}/daftar-hadir/semua-hari"],

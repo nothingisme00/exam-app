@@ -897,7 +897,7 @@ class SesiUjianController extends Controller
     // bisa diubah lewat kiriman langsung.
     public static function alasanJadwalTerkunci(SesiUjian $sesi): ?string
     {
-        if (self::sudahDikerjakan($sesi)) {
+        if ($sesi->sudahDikerjakan()) {
             return 'Jadwal ini sudah dikerjakan siswa, jadi tidak bisa diubah.';
         }
 
@@ -915,7 +915,7 @@ class SesiUjianController extends Controller
     // berparameter kata kerja, karena kalimatnya berbeda.
     private function alasanTidakBisaDihapus(SesiUjian $sesi): ?string
     {
-        if ($this->sudahDikerjakan($sesi)) {
+        if ($sesi->sudahDikerjakan()) {
             return 'Jadwal ini sudah dikerjakan siswa, jadi tidak bisa dihapus.';
         }
 
@@ -925,13 +925,6 @@ class SesiUjianController extends Controller
         }
 
         return null;
-    }
-
-    // Nilai siswa tercatat di jadwal itu, jadi tanggal dan ruangnya tidak
-    // boleh berubah dan jadwalnya tidak boleh dihapus.
-    private static function sudahDikerjakan(SesiUjian $sesi): bool
-    {
-        return $sesi->peserta()->where('status', '!=', 'belum_masuk')->exists();
     }
 
     // Ruang ulangan harian milik gurunya. Operator menolongnya lewat

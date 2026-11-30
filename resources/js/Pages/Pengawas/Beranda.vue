@@ -7,6 +7,7 @@ import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import LinkBersama from '../../Komponen/LinkBersama.vue'
 import PilihUrutan from '../../Komponen/PilihUrutan.vue'
+import PulihkanRuang from '../../Komponen/PulihkanRuang.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { salinTeks } from '../../salin.js'
 import { muatUlang, segarBerkala } from '../../segar.js'
@@ -76,7 +77,17 @@ const LENCANA = {
     // Jeda sejam sesudah jam selesai sebelum ruang ditutup sendiri.
     waktu_habis: { warna: 'kuning', kata: 'Waktu habis' },
     ditutup: { warna: 'biru', kata: 'Ditutup' },
+    // Ditutup sebelum jam selesainya, biasanya tidak sengaja. Operator
+    // memulihkannya lewat tombol di kartu ruang.
+    ditutup_awal: { warna: 'kuning', kata: 'Ditutup lebih awal' },
 }
+
+function lencana(satu) {
+    return LENCANA[satu.waktu_habis ? 'waktu_habis' : satu.ditutup_awal ? 'ditutup_awal' : satu.status]
+}
+
+// Ruang yang kartu Pulihkan ruangnya sedang terbuka.
+const dipulihkan = ref(null)
 
 const WARNA_ANGKA = {
     merah: 'font-semibold text-red-700',
@@ -178,7 +189,7 @@ onUnmounted(() => hentikan?.())
                     <div class="min-w-0 grow">
                         <div class="flex flex-wrap items-center gap-2">
                             <p class="text-base font-semibold">{{ satu.nama }}</p>
-                            <Lencana :warna="LENCANA[satu.waktu_habis ? 'waktu_habis' : satu.status].warna">{{ LENCANA[satu.waktu_habis ? 'waktu_habis' : satu.status].kata }}</Lencana>
+                            <Lencana :warna="lencana(satu).warna">{{ lencana(satu).kata }}</Lencana>
                         </div>
                         <p class="mt-1 text-base text-slate-600">
                             {{ satu.ruangan }} · {{ satu.mulai }} - {{ satu.selesai }} ·
@@ -231,9 +242,30 @@ onUnmounted(() => hentikan?.())
                         >
                             {{ satu.status === 'terjadwal' ? 'Buka sesi' : 'Papan pantau' }}
                         </Link>
+                        <!-- Ruang yang salah dipegang atau tidak sengaja
+                             ditutup pengawas, keputusan pemilik produk 30
+                             November 2026. -->
+                        <button
+                            v-if="satu.pulihkan"
+                            type="button"
+                            class="tombol tombol-kecil"
+                            :class="satu.ditutup_awal ? 'tombol-utama' : 'tombol-sekunder'"
+                            @click="dipulihkan = satu"
+                        >
+                            {{ satu.pulihkan === 'lepas' ? 'Lepas pengawas' : 'Pulihkan ruang' }}
+                        </button>
                     </div>
                 </div>
             </li>
         </ul>
+
+        <PulihkanRuang
+            v-if="dipulihkan"
+            :sesi="dipulihkan"
+            :mode="dipulihkan.pulihkan"
+            :pengawas="dipulihkan.pengawas"
+            :sudah-mulai="dipulihkan.sudah_mulai"
+            @tutup="dipulihkan = null"
+        />
     </Utama>
 </template>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Pengawas;
 use App\Enums\Peran;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Pengawas\NotifikasiRequest;
+use App\Http\Requests\Pengawas\PulihkanRuangRequest;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\PesertaUjian;
@@ -16,6 +17,7 @@ use App\Support\KeadaanPeserta;
 use App\Support\LinkPengawas;
 use App\Support\NomorSesi;
 use App\Support\NotifikasiPengawas;
+use App\Support\PulihkanRuang;
 use App\Support\TampilanSekolah;
 use App\Support\TutupSesi;
 use App\Support\UrutKelas;
@@ -95,6 +97,17 @@ class SesiController extends Controller
         $terkunci = $semua->where('terkunci', true)->countBy('sesi_id');
         $nomorSesi = NomorSesi::untuk($sesi);
 
+        // Tombol Pulihkan ruang milik operator, lihat PulihkanRuang. Ruang
+        // ulangan harian dikenali dari nomor sesinya yang kosong, jadi tanpa
+        // query baru. Melepas pengawas hanya kalau ada pengawasnya.
+        $pulihkan = function (SesiUjian $satu, int $sudahMulai) use ($operator, $pakaiPengawas, $nomorSesi): ?string {
+            $mode = $operator ? PulihkanRuang::mode($satu, $sudahMulai > 0) : null;
+
+            return $mode === 'lepas' && ($satu->pengawas_id === null || $nomorSesi[$satu->id] === null || ! $pakaiPengawas)
+                ? null
+                : $mode;
+        };
+
         return Inertia::render('Pengawas/Beranda', [
             'sesi' => $sesi->map(fn (SesiUjian $satu) => [
                 'id' => $satu->id,
@@ -119,6 +132,13 @@ class SesiController extends Controller
                     && $satu->peserta_count > 0
                     && now()->lte($satu->jadwal_selesai),
                 'ringkasan' => $ringkasan->get($satu->id, []),
+                // Ditutup sebelum jam selesainya, biasanya tidak sengaja.
+                'ditutup_awal' => $satu->status === 'ditutup' && now()->lt($satu->jadwal_selesai),
+                'sudah_mulai' => $sudahMulai = array_sum(array_intersect_key(
+                    $ringkasan->get($satu->id, []),
+                    array_flip(['mengerjakan', 'terputus', 'selesai']),
+                )),
+                'pulihkan' => $pulihkan($satu, $sudahMulai),
                 // Untuk kotak Urutkan operator, keputusan pemilik produk 30
                 // November 2026.
                 'terkunci' => $terkunci->get($satu->id, 0),
@@ -239,6 +259,10 @@ class SesiController extends Controller
                 'token' => $sesi->token,
                 'mulai' => $sesi->jadwal_mulai->translatedFormat('j F Y, H:i'),
                 'selesai' => $sesi->jadwal_selesai->translatedFormat('H:i'),
+                // Untuk kartu Pulihkan ruang operator, yang bentuknya dihitung
+                // layar dari daftar siswa yang menyegar sendiri.
+                'selesai_pada' => $sesi->jadwal_selesai->toIso8601String(),
+                'pengawas' => $orang->peran === Peran::Operator ? $sesi->pengawas?->nama : null,
             ],
             // Tanpa status sesi, karena layar menyegarkan statusnya sendiri.
             'bisaBukaLagi' => WewenangPengawas::bolehBukaLagi($orang, $sesi),
@@ -598,5 +622,12 @@ class SesiController extends Controller
         return back()->with('berhasil', $tertahan->isEmpty()
             ? 'Sesi ditutup. Token sudah tidak berlaku.'
             : 'Sesi ditutup. '.$tertahan->count().' siswa yang waktunya habis ikut dikumpulkan.');
+    }
+
+    // Ruang yang salah dipegang atau tidak sengaja ditutup pengawas, lihat
+    // App\Support\PulihkanRuang.
+    public function pulihkan(PulihkanRuangRequest $request, SesiUjian $sesi): RedirectResponse
+    {
+        return back()->with(PulihkanRuang::pulihkan($sesi, $request->boolean('kosongkan_pengawas', true)));
     }
 }

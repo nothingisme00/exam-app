@@ -43,6 +43,14 @@ class SesiUjian extends Model
         return $this->hasMany(PesertaUjian::class, 'sesi_id');
     }
 
+    // Nilai siswa tercatat di ruang itu begitu ada yang mulai, jadi jadwalnya
+    // tidak boleh diubah atau dihapus dan ruangnya tidak bisa diulang dari
+    // Belum dibuka.
+    public function sudahDikerjakan(): bool
+    {
+        return $this->peserta()->where('status', '!=', 'belum_masuk')->exists();
+    }
+
     // Ruang ulangan harian dikenali lewat paket siswanya, tanpa kolom sendiri.
     // Aman karena guru selalu membuat ruang baru untuk ulangannya, dan
     // operator tidak bisa menumpang ke ruang itu maupun memakai paketnya.

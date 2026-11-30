@@ -5,6 +5,7 @@ import AlarmWajib from '../../Komponen/AlarmWajib.vue'
 import BarisPeserta, { KEADAAN } from '../../Komponen/BarisPeserta.vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import KepalaDaftarPeserta from '../../Komponen/KepalaDaftarPeserta.vue'
+import PulihkanRuang from '../../Komponen/PulihkanRuang.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { bunyikan, hentikanBunyi, siapkanBunyi } from '../../bunyi.js'
 import { cocokCari, kelompokkanHadir, nomorUrut } from '../../hadir.js'
@@ -321,12 +322,23 @@ async function bukaSesi() {
     })
 }
 
-// Daftar hadir yang lama tetap dipakai, jadi siswa yang tidak dicentang
-// tetap tidak bisa masuk lewat token baru.
-async function bukaLagi() {
-    if (await tanya('Buka lagi ' + props.sesi.ruangan + '? Token baru terbit dan siswa yang hadir bisa masuk lagi.', { tombol: 'Buka lagi' })) {
-        router.post('/pengawas/sesi/' + props.sesi.id + '/buka', {}, { preserveScroll: true, onSuccess: segarkan })
+// Ruang yang ditutup dipulihkan operator, keputusan pemilik produk 30
+// November 2026. Bentuknya sama dengan App\Support\PulihkanRuang::mode, tetapi
+// dibaca dari daftar siswa yang menyegar sendiri, karena status ruang di
+// halaman ini juga berganti tanpa memuat ulang. Server tetap yang memutuskan.
+const pulihkanTerbuka = ref(false)
+const sudahMulai = computed(() => peserta.value.filter((orang) => ['mengerjakan', 'terputus', 'selesai'].includes(orang.keadaan)).length)
+const modePulihkan = computed(() => {
+    if (sudahMulai.value > 0) {
+        return 'buka_lagi'
     }
+
+    return sekarang.value + selisihJam.value <= Date.parse(props.sesi.selesai_pada) ? 'ulang' : null
+})
+
+function sesudahPulihkan() {
+    pulihkanTerbuka.value = false
+    segarkan()
 }
 
 async function tutupSesi() {
@@ -405,6 +417,15 @@ onUnmounted(() => {
             @lanjut="lanjutTanpaAlarm = true"
         />
 
+        <PulihkanRuang
+            v-if="pulihkanTerbuka && modePulihkan"
+            :sesi="sesi"
+            :mode="modePulihkan"
+            :pengawas="sesi.pengawas"
+            :sudah-mulai="sudahMulai"
+            @tutup="sesudahPulihkan"
+        />
+
         <p
             v-if="catatanGagal"
             class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-base text-amber-900"
@@ -444,7 +465,10 @@ onUnmounted(() => {
                     class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-100 px-4 py-3 sm:mt-0 sm:shrink-0"
                 >
                     <p class="text-base font-semibold">Sesi sudah ditutup</p>
-                    <button v-if="bisaBukaLagi" type="button" class="tombol tombol-utama tombol-kecil" @click="bukaLagi">Buka lagi</button>
+                    <button v-if="bisaBukaLagi && modePulihkan" type="button" class="tombol tombol-utama tombol-kecil" @click="pulihkanTerbuka = true">
+                        Pulihkan ruang
+                    </button>
+                    <p v-else-if="bisaBukaLagi" class="text-sm text-slate-600">Jam ujian sudah selesai. Pakai jadwal susulan.</p>
                 </div>
 
                 <!-- Token muncul sendiri begitu ruangnya terbuka, karena tanya
