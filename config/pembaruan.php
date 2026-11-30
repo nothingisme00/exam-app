@@ -21,6 +21,32 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-11-30-4',
+        'versi' => '1.57',
+        'guru' => [
+            [
+                'ikon' => 'gembok',
+                'judul' => 'Jendela melayang terkunci',
+                'isi' => [
+                    'Jendela melayang dan layar dibelah mengunci soal',
+                    'Teks soal tidak bisa disalin atau dicari',
+                    'Periksa layar HP siswa sebelum Izinkan lanjut',
+                ],
+            ],
+        ],
+        'operator' => [
+            [
+                'ikon' => 'gembok',
+                'judul' => 'Jendela melayang terkunci',
+                'isi' => [
+                    'Jendela melayang dan layar dibelah mengunci soal',
+                    'Teks soal tidak bisa disalin atau dicari',
+                    'Periksa layar HP siswa sebelum Izinkan lanjut',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-11-30-3',
         'versi' => '1.56',
         'guru' => [],

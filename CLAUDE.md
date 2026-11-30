@@ -10852,3 +10852,88 @@ Diperiksa lewat browse di 360 piksel (beranda, bentuk ulang) dan 1366 piksel
 yang sudah dihapus lagi. Bentuk lepas baru lewat tes. Tesnya di
 `tests/Feature/Pengawas/PulihkanRuangTest.php` dan `IsolasiSekolahTest`,
 sudah dibuktikan merah di kode lama.
+
+## Perubahan 30 November 2026: jendela melayang dan salin teks
+
+Pemilik produk menemukan siswa membuka Google di jendela kecil yang melayang di
+atas soal, lalu menyalin teks soal dan Google langsung terbuka. Penyebabnya:
+kunci keluar halaman hanya punya dua pemicu, halaman tersembunyi dan lepas
+layar penuh, padahal jendela melayang membiarkan halaman ujian tetap terlihat
+dan tetap layar penuh. Teks soal juga bisa dipilih, dan menekan lama teks di
+Chrome Android langsung membuka panel pencarian Google (Touch to Search) di
+dalam Chrome sendiri tanpa pindah aplikasi. PRD 9.3, 11.2, dan 12 sudah
+diperbarui. Server tidak berubah, tidak ada migrasi, alamat API tetap tujuh.
+
+Halaman web tidak bisa melarang HP membuka jendela melayang, hanya tahu. Begitu
+tahu, soalnya hilang dan pengawas dikabari lewat `catatKeluar` yang sama.
+Aplikasi pengunci layar khusus tetap tidak dibuat (PRD 13).
+
+**Pencegahan di `Pages/Siswa/Ujian.vue`:** akar halaman `tanpa-salin
+print:hidden` dan `translate="no"`, pendengar `tolakSalin` di `document` untuk
+`copy`, `cut`, `contextmenu`, `dragstart`, kotak esai `@paste.prevent
+@drop.prevent`, dan `<meta name="google" content="notranslate">` di
+`app.blade.php`. Hal yang gampang rusak:
+
+1. **`.tanpa-salin` wajib mengembalikan `input` dan `textarea` ke
+   `user-select: text`,** kalau tidak iPhone menolak mengetik di sana.
+2. **`tolakSalin` melewati `input`,** supaya kotak token di layar terkunci
+   tetap bisa ditempel dan ditekan lama. Kotak esai tetap menolak tempel lewat
+   `@paste.prevent`.
+3. **`translate="no"` di akar `Ujian.vue`, bukan di `<html>`,** karena
+   `TampilanTest` mencocokkan tag `<html>` utuh. Meta `notranslate` berlaku
+   untuk semua halaman.
+4. Tempel lewat papan klip Gboard tidak memicu `paste` dan tetap lolos.
+
+**Penangkapan:** halaman ujian yang tidak lagi dipegang padahal masih terlihat
+terhitung keluar halaman. Hal yang gampang rusak:
+
+1. **Pemicu baru hanya selama `soalTampil`,** computed yang sama persis dengan
+   cabang soal di template. Di kartu Mulai dan layar terkunci tidak ada soal,
+   jadi tidak dihitung. Pemicu lama (`visibilitychange` dan lepas layar penuh)
+   tidak diubah.
+2. **`window` `blur` langsung memanggil `catatKeluar`.** Chrome Android lama
+   hanya melepas halaman saat aplikasinya dijeda, misalnya recent apps dibuka,
+   jadi jendela melayang dari bilah samping di sebagian HP tidak memberi
+   peristiwa apa pun.
+3. **`buatPenjaga` di `resources/js/ujian/fokus.js`** dipanggil `detik()` tiap
+   detik dengan `soalTampil`, dan baru mengunci kalau dua detik berturut:
+   halaman pernah dipegang (`document.hasFocus()`) lalu tidak lagi, atau luas
+   jendela turun di bawah 80% dari luas terbesar sejak halaman dibuka tanpa
+   kotak tulis yang dipegang. Yang pertama menangkap HP yang dibuka kuncinya
+   oleh pengawas padahal jendela lainnya masih dipegang. Yang kedua menangkap
+   layar dibelah dua dan Chrome yang dijadikan jendela kecil.
+4. **Syarat pernah dipegang jangan dibuang,** supaya peramban yang tidak pernah
+   melapor dipegang, misalnya WebView di aplikasi lain, tidak mengunci semua
+   siswanya.
+5. **Luas dalam titik layar (`innerWidth × innerHeight × devicePixelRatio²`),
+   dibanding luas terbesar, bukan `screen.width`.** Ctrl+ di PC lab dan zoom
+   halaman Chrome Android mengecilkan `innerWidth` tetapi tidak `screen.width`.
+6. **Kotak tulis yang dipegang dikecualikan,** karena papan ketik HP lama
+   mengecilkan jendela. Hitungan berturut dikosongkan selama soal tidak tampil,
+   supaya peralihan dari kartu Kembali ke layar penuh tidak terbaca mengecil.
+
+**Kalimat:** `PESAN_TERKUNCI` menyebut membuka aplikasi lain, kartu Mulai
+mengerjakan memakai `PESAN_SEBELUM_MULAI` yang tidak menyebut pengawas, dan
+pertanyaan Izinkan lanjut di `BarisPeserta.vue` meminta pengawas memeriksa
+layar HP siswanya dulu.
+
+Yang ikut mengunci dan diterima dengan sadar, tergantung merek HP: menarik
+layar notifikasi, tombol Windows, Alt+Tab, dan kotak peringatan antivirus di
+PC lab, papan ketik yang membuka kotak ketik suara sendiri, dan Galaxy Fold
+yang dilipat. Yang tetap tidak tertangkap: HP kedua, notifikasi WA yang muncul
+sekilas, berbagi layar yang dinyalakan sebelum ujian, aplikasi yang menumpang
+tanpa merebut pegangan, dan peramban atau ekstensi yang memalsukan halaman
+tetap aktif. Gemini dan Circle to Search sempat memotret satu soal sebelum
+terkunci.
+
+Diperiksa lewat browse di 360 piksel di porta 8020 dengan ruang uji SMK Contoh
+yang sudah dihapus lagi: salin, tekan lama, seret, dan tempel esai ditolak,
+`blur` mengunci dan server mencatat terkunci, HP yang dibuka kuncinya selagi
+`hasFocus` palsu bernilai false terkunci lagi (hitungan jadi 2), memutar HP dan
+papan ketik saat menulis esai tidak mengunci, jendela separuh tanpa kotak tulis
+yang dipegang mengunci, dan tombol Muat ulang tidak mengunci. Browse headless
+masuk layar penuh sungguhan, jadi ukuran jendelanya ditiru lewat
+`innerWidth` dan `innerHeight`. **Belum dicoba di HP sungguhan:** jendela
+melayang dari recent apps dan dari bilah samping, layar dibelah dua, Gemini,
+Circle to Search, dan layar notifikasi. Tesnya di `tests/js/fokus.test.js` dan
+`tests/js/pesan.test.js`.

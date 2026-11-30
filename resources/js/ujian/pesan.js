@@ -69,8 +69,15 @@ export function pesanTertinggalDiBeranda(jumlah, pakaiPengawas = true) {
 }
 
 // Layar soal terkunci sesudah keluar halaman, sampai pengawas mengizinkan.
-// HP membuka sendiri, jadi siswa cukup menunggu.
-export const PESAN_TERKUNCI = 'Anda keluar dari halaman ujian, jadi soal dikunci sebentar.'
+// HP membuka sendiri, jadi siswa cukup menunggu. Sejak 30 November 2026
+// jendela melayang dan layar notifikasi ikut mengunci, jadi kalimatnya tidak
+// hanya menyebut keluar.
+export const PESAN_TERKUNCI = 'Anda membuka aplikasi lain atau keluar dari halaman ujian, jadi soal dikunci sebentar.'
+
+// Kartu Mulai mengerjakan. Dulu kartu itu tidak memberi tahu sama sekali bahwa
+// keluar halaman mengunci soal. Tidak menyebut pengawas, jadi satu kalimat
+// untuk kedua mode.
+export const PESAN_SEBELUM_MULAI = 'Membuka aplikasi lain, jendela melayang, atau layar notifikasi akan mengunci soal.'
 
 // Pengawas sudah mengizinkan, tapi HP tidak bisa masuk sendiri karena token
 // ruangnya tidak diingat atau sudah berganti.

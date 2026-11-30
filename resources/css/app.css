@@ -1104,6 +1104,23 @@ body {
         }
     }
 
+    /* Layar ujian siswa, keputusan pemilik produk 30 November 2026. Teks soal
+       tidak bisa dipilih, jadi tidak bisa disalin, dan panel pencarian Google
+       yang muncul saat teks ditekan lama di Chrome Android ikut mati. Kotak
+       isian dikembalikan, kalau tidak iPhone menolak mengetik di sana. */
+    .tanpa-salin {
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+    }
+
+    .tanpa-salin input,
+    .tanpa-salin textarea {
+        -webkit-user-select: text;
+        user-select: text;
+        -webkit-touch-callout: default;
+    }
+
     /* Layar penuh semu di layar soal HP tanpa layar penuh, yaitu iPhone,
        keputusan pemilik produk 22 November 2026. Safari baru melipat bilah
        alamatnya saat halaman itu sendiri tergulir, jadi halamannya selalu

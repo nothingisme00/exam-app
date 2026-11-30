@@ -8,6 +8,9 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    {{-- Chrome tidak menawarkan terjemahan. Soal Bahasa Inggris dulu bisa
+         diterjemahkan di tempat tanpa keluar halaman ujian. --}}
+    <meta name="google" content="notranslate">
     <title inertia>{{ $page['props']['merek']['aplikasi'] }}</title>
     {{-- Tanpa logo diisi bulatan huruf oleh merek.js. data:, mencegah browser
          meminta favicon.ico yang kosong. --}}

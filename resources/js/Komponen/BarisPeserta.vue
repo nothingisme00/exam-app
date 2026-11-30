@@ -188,9 +188,14 @@ function izinkanMasukUlang() {
 }
 
 // Alamatnya sama dengan izinkan masuk ulang. HP siswa yang terkunci lalu
-// masuk lagi sendiri dalam sekitar 10 detik.
+// masuk lagi sendiri dalam sekitar 10 detik. Sebagian HP membuka jendela
+// melayang tanpa memberi tahu halaman ujian, jadi layarnya diperiksa dulu,
+// 30 November 2026.
 function izinkanLanjut() {
-    return izinkan('Izinkan ' + props.orang.nama + ' lanjut mengerjakan?', 'Izinkan lanjut')
+    return izinkan(
+        'Izinkan ' + props.orang.nama + ' lanjut mengerjakan? Periksa dulu layar HP-nya, jangan ada jendela lain yang terbuka.',
+        'Izinkan lanjut',
+    )
 }
 
 // Siswa yang datang terlambat. Pengawas memilih waktunya lewat dua tombol

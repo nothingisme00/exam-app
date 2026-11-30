@@ -5,6 +5,7 @@ import {
     PESAN_KODE_TANPA_PENGAWAS,
     PESAN_PERLU_TOKEN,
     PESAN_SANDI_BERUBAH,
+    PESAN_SEBELUM_MULAI,
     PESAN_SEMUA_TERSIMPAN,
     PESAN_TERKUNCI,
     PESAN_TERTUNDA,
@@ -30,6 +31,8 @@ const TANPA_PENGAWAS = [
     pesanTertinggal(3, false),
     pesanTertinggalDiBeranda(3, false),
     mintaTolong(false),
+    // Dipakai kedua mode, jadi juga tidak boleh menyebut pengawas.
+    PESAN_SEBELUM_MULAI,
 ]
 
 // Satu siswa yang melihat kata gagal akan membuat satu ruangan ikut panik

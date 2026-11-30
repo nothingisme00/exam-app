@@ -3,6 +3,7 @@ import { router, usePage } from '@inertiajs/vue3'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import TeksRumus from '../../Komponen/TeksRumus.vue'
+import { buatPenjaga } from '../../ujian/fokus.js'
 import * as layarPenuh from '../../ujian/layarPenuh.js'
 import { buatMesin } from '../../ujian/mesin.js'
 import { simpanGambarSoal } from '../../ujian/penyimpanan.js'
@@ -10,6 +11,7 @@ import {
     bentukWaktu,
     langkahTerkunci,
     mintaTolong,
+    PESAN_SEBELUM_MULAI,
     PESAN_SEMUA_TERSIMPAN,
     PESAN_TERKUNCI,
     PESAN_WAKTU_HABIS,
@@ -52,6 +54,7 @@ const props = defineProps({
 const lebarTandaAir = Math.max(props.nama.length, props.kelas?.length ?? 0) * 11 + 64
 
 const mesin = buatMesin()
+const penjaga = buatPenjaga()
 
 const siap = ref(false)
 const kosong = ref(false)
@@ -198,12 +201,16 @@ function detik() {
         sudahOtomatis = true
         kumpulkan()
     }
+
+    if (penjaga(soalTampil.value)) {
+        catatKeluar()
+    }
 }
 
-// Halaman ujian yang ditinggalkan, misalnya pindah ke aplikasi lain atau lepas
-// dari layar penuh, dicatat untuk pengawas dan mengunci layar soal sampai
-// pengawas mengizinkan. Pindah aplikasi bisa memicu keduanya sekaligus, jadi
-// kejadian kedua dalam 2 detik diabaikan.
+// Halaman ujian yang ditinggalkan, misalnya pindah ke aplikasi lain, lepas dari
+// layar penuh, atau dilepas padahal masih terlihat, dicatat untuk pengawas dan
+// mengunci layar soal sampai pengawas mengizinkan. Pindah aplikasi bisa
+// memicu beberapa sekaligus, jadi kejadian kedua dalam 2 detik diabaikan.
 let keluarTerakhir = -Infinity
 
 const terkunci = computed(() => isi.value.sesi?.terkunci === true)
@@ -269,6 +276,38 @@ const perluLayarPenuh = computed(() => layarPenuhAda && ! sedangPenuh.value && !
 // Dulu hanya di HP yang bisa layar penuh, jadi iPhone langsung ke soal.
 const dimulai = ref(false)
 const tampilKartuMulai = computed(() => ! dimulai.value || perluLayarPenuh.value)
+
+// Sama dengan cabang soal di template. Pemicu keluar halaman yang ditambah 30
+// November 2026 hanya berlaku di sini, karena kartu Mulai dan layar terkunci
+// tidak berisi soal yang bisa dicontek.
+const soalTampil = computed(() => siap.value
+    && ! isi.value.kodeBerhenti
+    && ! isi.value.perluMasuk
+    && ! waktuHabis.value
+    && ! terkunci.value
+    && ! isi.value.perluToken
+    && ! tampilKartuMulai.value)
+
+// Jendela melayang, layar dibelah dua, Gemini, atau Alt+Tab di PC lab
+// membiarkan halaman ujian tetap terlihat, jadi tidak memicu visibilitychange.
+// Yang tidak memberi peristiwa ini ditangkap penjaga tiap detik di detik().
+function saatDilepas() {
+    if (soalTampil.value) {
+        catatKeluar()
+    }
+}
+
+// Teks soal tidak bisa disalin, ditekan lama, atau diseret, keputusan pemilik
+// produk 30 November 2026. Menekan lama gambar dulu menawarkan Google Lens,
+// dan klik kanan di PC lab menawarkan pencarian Google. Kotak token di layar
+// terkunci tetap bisa ditempel.
+const PERISTIWA_SALIN = ['copy', 'cut', 'contextmenu', 'dragstart']
+
+function tolakSalin(peristiwa) {
+    if (! peristiwa.target.closest?.('input')) {
+        peristiwa.preventDefault()
+    }
+}
 
 // Safari iPhone tidak punya layar penuh untuk halaman web, jadi bilah
 // alamatnya dilipat sebisanya dengan menggulir halaman sedikit. Ini hanya
@@ -402,7 +441,9 @@ onMounted(async () => {
 
     history.replaceState({ nomor: 0 }, '')
     window.addEventListener('popstate', tanganiKembali)
+    window.addEventListener('blur', saatDilepas)
     document.addEventListener('visibilitychange', saatTersembunyi)
+    PERISTIWA_SALIN.forEach((nama) => document.addEventListener(nama, tolakSalin))
     lepasLayarPenuh = layarPenuhAda ? layarPenuh.dengarkan(saatLayarPenuhBerubah) : null
     tahanLayar()
 })
@@ -411,7 +452,9 @@ onUnmounted(() => {
     clearInterval(detak)
     mesin.matikan()
     window.removeEventListener('popstate', tanganiKembali)
+    window.removeEventListener('blur', saatDilepas)
     document.removeEventListener('visibilitychange', saatTersembunyi)
+    PERISTIWA_SALIN.forEach((nama) => document.removeEventListener(nama, tolakSalin))
     lepasLayarPenuh?.()
     penahanLayar?.release().catch(() => {})
     aturTarikSegarkan('')
@@ -424,7 +467,14 @@ onUnmounted(() => {
     <!-- Kelas rapi hanya di kartu keadaan dan kotak Kumpulkan sekarang,
          keputusan pemilik produk 28 November 2026. Soal, pilihan, papan
          nomor, dan bilah bawah tetap token @theme supaya layar soal tenang. -->
-    <div class="bg-white" :class="siap && ! layarPenuhAda ? 'layar-semu' : 'min-h-screen'">
+    <!-- Teks tidak bisa dipilih, diterjemahkan Chrome, atau dicetak, 30
+         November 2026. Soal Bahasa Inggris dulu bisa diterjemahkan di tempat
+         tanpa keluar halaman. -->
+    <div
+        class="tanpa-salin bg-white print:hidden"
+        :class="siap && ! layarPenuhAda ? 'layar-semu' : 'min-h-screen'"
+        translate="no"
+    >
         <div v-if="kosong" class="rapi mx-auto max-w-lg px-4 py-16 text-center">
             <h1 class="text-2xl font-semibold">Belum ada ujian di perangkat ini</h1>
             <p class="mt-2 text-base text-slate-600">
@@ -561,6 +611,7 @@ onUnmounted(() => {
                 {{ pernahPenuh ? 'Layar penuh terlepas' : 'Ujian dikerjakan di layar penuh' }}
             </h1>
             <p class="mt-2 text-base text-slate-600">Jawaban Anda tetap tersimpan.</p>
+            <p class="mt-2 text-base text-slate-600">{{ PESAN_SEBELUM_MULAI }}</p>
 
             <div class="mt-6 rounded-xl bg-merek-700 px-4 py-3 text-white">
                 <p class="text-lg font-semibold">{{ nama }}</p>
@@ -671,6 +722,9 @@ onUnmounted(() => {
                     <!-- Sama dengan PenerimaJawaban::BATAS_TEKS. Server memotong
                          di angka yang sama, jadi siswa tidak pernah kehilangan
                          tulisan yang sempat dia ketik di sini. -->
+                    <!-- Jawaban dari luar tidak bisa ditempel atau diseret
+                         masuk, 30 November 2026. Tempel lewat papan klip
+                         Gboard tidak memicu paste dan tetap lolos. -->
                     <textarea
                         id="esai"
                         rows="8"
@@ -678,6 +732,8 @@ onUnmounted(() => {
                         class="isian mt-2 text-lg leading-relaxed"
                         :value="jawabanDari(soalSekarang.id).teks ?? ''"
                         @input="tulisEsai(soalSekarang, $event.target.value)"
+                        @paste.prevent
+                        @drop.prevent
                     ></textarea>
                 </div>
 

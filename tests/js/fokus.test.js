@@ -1,0 +1,133 @@
+import { describe, expect, it } from 'vitest'
+import { buatPenjaga } from '../../resources/js/ujian/fokus.js'
+
+// Jendela dan dokumen tiruan secukupnya. Ukuran, pegangan, dan kotak yang
+// dipegang diubah langsung oleh tes.
+function tiruan({ lebar = 360, tinggi = 740, rasio = 3, dipegang = true } = {}) {
+    const win = { innerWidth: lebar, innerHeight: tinggi, devicePixelRatio: rasio }
+    const dok = {
+        dipegang,
+        activeElement: { tagName: 'BODY' },
+        hasFocus() {
+            return this.dipegang
+        },
+    }
+
+    return { win, dok, dilepas: buatPenjaga({ win, dok }) }
+}
+
+// Satu panggilan sama dengan satu detik.
+function selama(dilepas, detik, soalTampil = true) {
+    let hasil = false
+
+    for (let ke = 0; ke < detik; ke++) {
+        hasil = dilepas(soalTampil)
+    }
+
+    return hasil
+}
+
+describe('halaman ujian yang dilepas padahal masih terlihat', () => {
+    it('halaman yang tetap dipegang tidak pernah mengunci', () => {
+        const { dilepas } = tiruan()
+
+        expect(selama(dilepas, 10)).toBe(false)
+    })
+
+    it('dilepas sedetik belum mengunci, dua detik berturut mengunci', () => {
+        const { dok, dilepas } = tiruan()
+
+        dilepas(true)
+        dok.dipegang = false
+        expect(dilepas(true)).toBe(false)
+
+        dok.dipegang = true
+        expect(dilepas(true)).toBe(false)
+
+        dok.dipegang = false
+        expect(dilepas(true)).toBe(false)
+        expect(dilepas(true)).toBe(true)
+    })
+
+    // Misalnya WebView di dalam aplikasi lain yang tidak pernah melapor
+    // dipegang. Tanpa penjaga ini semua siswanya terkunci begitu mulai.
+    it('peramban yang tidak pernah melapor dipegang tidak mengunci', () => {
+        const { dilepas } = tiruan({ dipegang: false })
+
+        expect(selama(dilepas, 10)).toBe(false)
+    })
+
+    it('layar dibelah dua mengunci', () => {
+        const { win, dilepas } = tiruan()
+
+        dilepas(true)
+        win.innerHeight = 370
+        expect(dilepas(true)).toBe(false)
+        expect(dilepas(true)).toBe(true)
+    })
+
+    it('Chrome yang dijadikan jendela kecil mengunci', () => {
+        const { win, dilepas } = tiruan({ lebar: 1366, tinggi: 768, rasio: 1 })
+
+        dilepas(true)
+        win.innerWidth = 800
+        win.innerHeight = 600
+
+        expect(selama(dilepas, 2)).toBe(true)
+    })
+
+    // Papan ketik HP lama mengecilkan jendela sampai separuh.
+    it('jendela yang mengecil selama kotak esai dipegang tidak mengunci', () => {
+        const { win, dok, dilepas } = tiruan()
+
+        dilepas(true)
+        dok.activeElement = { tagName: 'TEXTAREA' }
+        win.innerHeight = 370
+
+        expect(selama(dilepas, 5)).toBe(false)
+    })
+
+    it('perbesaran halaman tidak terbaca mengecil', () => {
+        const { win, dilepas } = tiruan({ lebar: 1366, tinggi: 768, rasio: 1 })
+
+        dilepas(true)
+        win.innerWidth = 1366 / 1.5
+        win.innerHeight = 768 / 1.5
+        win.devicePixelRatio = 1.5
+
+        expect(selama(dilepas, 5)).toBe(false)
+    })
+
+    it('bilah alamat Safari yang muncul lagi tidak terbaca mengecil', () => {
+        const { win, dilepas } = tiruan({ lebar: 390, tinggi: 750 })
+
+        dilepas(true)
+        win.innerHeight = 664
+
+        expect(selama(dilepas, 5)).toBe(false)
+    })
+
+    // Kartu Kembali ke layar penuh lebih kecil dari layar penuh, dan detik
+    // pertama sesudah soal muncul belum tentu sudah selebar layar.
+    it('selama soal tidak tampil hitungannya tidak berjalan', () => {
+        const { dok, dilepas } = tiruan()
+
+        dilepas(true)
+        dok.dipegang = false
+
+        expect(selama(dilepas, 5, false)).toBe(false)
+        expect(dilepas(true)).toBe(false)
+        expect(dilepas(true)).toBe(true)
+    })
+
+    it('ukuran terbesar ikut tercatat selama soal belum tampil', () => {
+        const { win, dilepas } = tiruan({ tinggi: 640 })
+
+        dilepas(false)
+        win.innerHeight = 800
+        dilepas(false)
+        win.innerHeight = 400
+
+        expect(selama(dilepas, 2)).toBe(true)
+    })
+})
