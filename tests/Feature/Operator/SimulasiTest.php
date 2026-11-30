@@ -329,6 +329,28 @@ class SimulasiTest extends TestCase
         ])->assertSessionHasErrors('jam_selesai');
     }
 
+    // Ruang dan kelas simulasi urut jenjang dulu, keputusan pemilik produk 30
+    // November 2026. Database laptop mengurutkan huruf mentah, jadi tanpa urut
+    // jenjang 10 A sebelum 9 A. Di server yang salah justru XI sesudah XII.
+    public function test_ruang_dan_kelas_simulasi_urut_jenjang_dulu(): void
+    {
+        $sepuluh = $this->kelasAsli('10 A', ['Andi Sepuluh']);
+        $sepuluh->update(['tingkat' => 10]);
+        $sembilan = $this->kelasAsli('9 A', ['Budi Sembilan']);
+        $sembilan->update(['tingkat' => 9]);
+
+        $this->buat([$sepuluh->id, $this->kelasSatu->id, $sembilan->id]);
+
+        $urut = ['9 A', '10 A', 'XII DKV 1'];
+        $this->get('/operator/simulasi')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('latihan.sesi.0.ruang', fn ($ruang) => $ruang->pluck('nama')->all() === $urut)
+                ->where('latihan.sesi.0.ruang.0.tingkat', 9)
+                ->where('latihan.kelas', fn ($kelas) => $kelas->pluck('nama')->all() === $urut)
+        );
+        $this->get('/operator/simulasi/kartu')->assertSee('Budi Sembilan')->assertDontSee('Andi Sepuluh');
+    }
+
     // Tiap guru dapat akun latihan sendiri, dan lembar jawaban tiap kelas
     // dipegang wali kelasnya, keputusan pemilik produk 28 November 2026.
     // Koreksi esai dan rilis nilai hanya milik guru pembuat paket.
@@ -451,8 +473,9 @@ class SimulasiTest extends TestCase
         // Siswa berbeda di ruang yang sudah terjadi.
         $this->assertSame(['siswa' => 3, 'tidak_masuk' => 1, 'terputus' => 1, 'keluar' => 1, 'pindah_hp' => 1], $laporan['jumlah']);
         $this->assertCount(1, $laporan['sesi']);
+        // Perhatian ketiga siswa, untuk kotak Urutkan.
         $this->assertSame(
-            ['ruang' => 'XII DKV 1', 'siswa' => 3, 'masuk' => 2, 'tidak_masuk' => 1, 'selesai' => 2, 'rata_rata' => null, 'menunggu_koreksi' => true],
+            ['ruang' => 'XII DKV 1', 'tingkat' => 12, 'keadaan' => 'Sudah ditutup', 'perhatian' => 3, 'siswa' => 3, 'masuk' => 2, 'tidak_masuk' => 1, 'selesai' => 2, 'rata_rata' => null, 'menunggu_koreksi' => true],
             Arr::except($laporan['sesi'][0]['ruang'][0], 'id'),
         );
 

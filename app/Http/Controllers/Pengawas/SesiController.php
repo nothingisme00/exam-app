@@ -10,12 +10,14 @@ use App\Models\Pengguna;
 use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
 use App\Support\BukaRuang;
+use App\Support\ImporSiswa;
 use App\Support\KeadaanPeserta;
 use App\Support\LinkPengawas;
 use App\Support\NomorSesi;
 use App\Support\NotifikasiPengawas;
 use App\Support\TampilanSekolah;
 use App\Support\TutupSesi;
+use App\Support\UrutKelas;
 use App\Support\WewenangPengawas;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -71,8 +73,8 @@ class SesiController extends Controller
                 ->whereHas('peserta.paket', fn ($paket) => $paket->where('jenis_ujian', PaketUjian::ULANGAN)))
             ->withCount('peserta')
             ->with('pengawas:id,nama')
-            ->orderBy('jadwal_mulai')
             ->get()
+            ->pipe(UrutKelas::ruang(...))
             // Ruang yang jam tugasnya lewat sudah tertutup untuk pengawas dari
             // link, sama dengan ruang yang ditutup. Dulu berandanya menulis
             // bisa dibuka mulai jam yang sudah lewat. Audit 21 November 2026.
@@ -89,6 +91,7 @@ class SesiController extends Controller
             : collect();
 
         $ringkasan = $semua->groupBy('sesi_id')->map(fn ($baris) => $baris->countBy('keadaan')->all());
+        $terkunci = $semua->where('terkunci', true)->countBy('sesi_id');
         $nomorSesi = NomorSesi::untuk($sesi);
 
         return Inertia::render('Pengawas/Beranda', [
@@ -115,6 +118,10 @@ class SesiController extends Controller
                     && $satu->peserta_count > 0
                     && now()->lte($satu->jadwal_selesai),
                 'ringkasan' => $ringkasan->get($satu->id, []),
+                // Untuk kotak Urutkan operator, keputusan pemilik produk 30
+                // November 2026.
+                'terkunci' => $terkunci->get($satu->id, 0),
+                'tingkat' => ImporSiswa::tingkatDariNama($satu->ruangan),
                 // Operator melihat siapa yang memegang tiap ruang, supaya
                 // nama asing dari link bersama yang bocor langsung ketahuan.
                 'pengawas' => $operator ? $satu->pengawas?->nama : null,
@@ -154,7 +161,7 @@ class SesiController extends Controller
         // bisa dipakai dua sesi di hari yang sama.
         return Inertia::render('Pengawas/HariIni', [
             'hariIni' => today()->translatedFormat('l, j F Y'),
-            'sesi' => (clone $sesiHariIni)->orderBy('jadwal_mulai')->get()
+            'sesi' => UrutKelas::ruang((clone $sesiHariIni)->get())
                 ->map(fn (SesiUjian $satu) => [
                     'id' => $satu->id,
                     'nama' => $satu->ruangan.' · '.$satu->jadwal_mulai->format('H:i'),
@@ -417,12 +424,10 @@ class SesiController extends Controller
 
         abort_unless(checkdate($bulan, $hari, $tahun), 404);
 
-        $sesi = SesiUjian::whereHas('tahunAjaran', fn ($isi) => $isi->where('sekolah_id', $orang->sekolah_id))
+        $sesi = UrutKelas::ruang(SesiUjian::whereHas('tahunAjaran', fn ($isi) => $isi->where('sekolah_id', $orang->sekolah_id))
             ->bukanUlangan()
             ->whereDate('jadwal_mulai', $tanggal)
-            ->orderBy('jadwal_mulai')
-            ->orderBy('ruangan')
-            ->get();
+            ->get());
 
         return $this->cetakDaftarHadir(
             $request,

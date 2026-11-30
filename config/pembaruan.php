@@ -34,6 +34,14 @@ return [
                     'Simulasi lama berubah sesudah Ulangi ujian',
                 ],
             ],
+            [
+                'ikon' => 'kelas',
+                'judul' => 'Urutan kelas dan ruang',
+                'isi' => [
+                    'Kelas X dulu, lalu XI dan XII',
+                    'Ruang bisa diurutkan di Pengawasan dan simulasi',
+                ],
+            ],
         ],
     ],
     [

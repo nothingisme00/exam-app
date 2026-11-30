@@ -5,10 +5,12 @@ import Centang from '../../Komponen/Centang.vue'
 import Isian from '../../Komponen/Isian.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
+import PilihUrutan from '../../Komponen/PilihUrutan.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { salinTeks } from '../../salin.js'
 import { muatUlang, segarBerkala } from '../../segar.js'
 import { tanya } from '../../tanya.js'
+import { urutkanRuang } from '../../urutRuang.js'
 
 // Gladi bersih operator, guru, pengawas, dan siswa di sekolah latihan
 // tersendiri, keputusan pemilik produk 18 November 2026. Isinya dibuat
@@ -179,6 +181,24 @@ ikutiJamSelesai(ulang, lamaUlang)
 
 // Warna lencana sama dengan beranda Pengawasan.
 const WARNA = { 'Sedang berjalan': 'hijau', 'Waktu habis': 'kuning', 'Sudah ditutup': 'biru' }
+
+// Kotak Urutkan, satu pilihan untuk tab Gladi dan Laporan, keputusan pemilik
+// produk 30 November 2026. Isi tiap jam yang diurutkan, jamnya tetap.
+const KEADAAN_RUANG = { 'Sedang berjalan': 'berjalan', 'Waktu habis': 'waktu_habis', 'Belum dibuka': 'terjadwal', 'Sudah ditutup': 'ditutup' }
+const urut = ref('kelas')
+
+// Gladi: siswa terputus dan terkunci dulu, lalu ruang yang belum ada pengawas.
+const kunciGladi = (ruang) => ({
+    tingkat: ruang.tingkat,
+    keadaan: KEADAAN_RUANG[ruang.keadaan],
+    perhatian: [
+        (ruang.angka?.terputus ?? 0) + (ruang.angka?.terkunci ?? 0),
+        props.latihan?.pakai_pengawas && ! ruang.pengawas && ruang.keadaan !== 'Sudah ditutup' ? 1 : 0,
+    ],
+})
+
+// Laporan: siswa ruang itu yang ada di daftar perlu diperhatikan.
+const kunciLaporan = (ruang) => ({ tingkat: ruang.tingkat, keadaan: KEADAAN_RUANG[ruang.keadaan], perhatian: [ruang.perhatian] })
 
 const semuaRuang = computed(() => props.latihan?.sesi.flatMap((sesi) => sesi.ruang) ?? [])
 
@@ -428,10 +448,12 @@ watch(() => props.latihan?.kelas, (kelas) => {
                 <!-- Pantau gladi, keputusan pemilik produk 28 November 2026.
                      Angkanya dihitung server lewat pintu yang sama dengan papan
                      pantau, dan ruang yang belum dibuka cukup jumlah siswanya. -->
+                <PilihUrutan v-if="semuaRuang.length > 1" v-model="urut" class="justify-end" />
+
                 <section v-for="sesi in latihan.sesi" :key="sesi.nomor + sesi.jam">
                     <h2 class="judul-kelompok">Pukul {{ sesi.jam }}</h2>
                     <ul class="daftar mt-3">
-                        <li v-for="ruang in sesi.ruang" :key="ruang.id" class="px-4 py-3">
+                        <li v-for="ruang in urutkanRuang(sesi.ruang, urut, kunciGladi)" :key="ruang.id" class="px-4 py-3">
                             <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                                 <p class="min-w-0 text-base font-medium wrap-break-word">{{ ruang.nama }}</p>
                                 <Lencana :warna="WARNA[ruang.keadaan] ?? 'netral'">{{ ruang.keadaan }}</Lencana>
@@ -477,6 +499,8 @@ watch(() => props.latihan?.kelas, (kelas) => {
 
                     <Kosong v-if="! laporan.sesi.length" judul="Belum ada ruang yang dibuka" ikon="simulasi" />
 
+                    <PilihUrutan v-if="laporan.sesi.flatMap((sesi) => sesi.ruang).length > 1" v-model="urut" class="justify-end" />
+
                     <section v-for="sesi in laporan.sesi" :key="sesi.nomor + sesi.jam">
                         <h2 class="judul-kelompok">Pukul {{ sesi.jam }}</h2>
                         <div class="wadah-tabel mt-3">
@@ -492,7 +516,7 @@ watch(() => props.latihan?.kelas, (kelas) => {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <tr v-for="ruang in sesi.ruang" :key="ruang.id" class="border-t border-slate-200">
+                                    <tr v-for="ruang in urutkanRuang(sesi.ruang, urut, kunciLaporan)" :key="ruang.id" class="border-t border-slate-200">
                                         <td class="px-4 py-2 font-medium" data-label="Ruang">{{ ruang.ruang }}</td>
                                         <td class="px-4 py-2 text-right tabular-nums" data-label="Siswa">{{ ruang.siswa }}</td>
                                         <td class="px-4 py-2 text-right tabular-nums" data-label="Masuk">{{ ruang.masuk }}</td>

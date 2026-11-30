@@ -435,6 +435,31 @@ class SiswaKartuTest extends TestCase
         $this->actingAs($lain)->get('/operator/kartu/semua')->assertNotFound();
     }
 
+    // Kelas urut jenjang dulu, keputusan pemilik produk 30 November 2026.
+    // Database laptop mengurutkan huruf mentah, jadi tanpa urut jenjang 10 A
+    // tercetak sebelum 9 A. Di server yang salah justru X, XI, dan XII.
+    public function test_cetak_semua_kartu_urut_jenjang_dulu(): void
+    {
+        [$admin, $kelas] = $this->dataAwal();
+
+        foreach ([['10 A', 10, 'Siswa Sepuluh'], ['9 A', 9, 'Siswa Sembilan'], ['XII DKV 1', null, 'Siti Rahma']] as $urut => [$nama, $tingkat, $siswa]) {
+            $tujuan = $tingkat ? Kelas::create([
+                'sekolah_id' => $admin->sekolah_id, 'tahun_ajaran_id' => $kelas->tahun_ajaran_id, 'nama' => $nama, 'tingkat' => $tingkat,
+            ]) : $kelas;
+
+            $tujuan->siswa()->attach(Pengguna::create([
+                'sekolah_id' => $admin->sekolah_id,
+                'peran' => Peran::Siswa,
+                'nama' => $siswa,
+                'identitas' => 'urut'.$urut,
+                'kata_sandi' => 'rahasia123',
+            ])->id);
+        }
+
+        $this->actingAs($admin)->get('/operator/kartu/semua')->assertOk()
+            ->assertSeeInOrder(['Siswa Sembilan', 'Siswa Sepuluh', 'Siti Rahma']);
+    }
+
     private function dataAwal(): array
     {
         $admin = $this->buatAkun(Peran::Operator, 'admin');

@@ -20,6 +20,7 @@ use App\Support\NomorSesi;
 use App\Support\SasaranMapel;
 use App\Support\TampilanSekolah;
 use App\Support\TutupSesi;
+use App\Support\UrutKelas;
 use App\Support\WewenangPengawas;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -269,7 +270,7 @@ class SesiUjianController extends Controller
             ],
             'paket' => $paket,
             'ruangan' => $tahun
-                ? SesiUjian::where('tahun_ajaran_id', $tahun->id)->bukanUlangan()->distinct()->orderBy('ruangan')->pluck('ruangan')
+                ? SesiUjian::where('tahun_ajaran_id', $tahun->id)->bukanUlangan()->distinct()->pluck('ruangan')->sort(UrutKelas::banding(...))->values()
                 : collect(),
             // Ruang jenjang lain, keputusan pemilik produk 28 November 2026:
             // jadwal yang masih bisa ditumpangi, dan semua kelas tahun ini.
@@ -331,14 +332,12 @@ class SesiUjianController extends Controller
     // untuk semua jadwal, sama dengan daftar Jadwal ujian.
     private function jadwalAda(TahunAjaran $tahun): Collection
     {
-        $sesi = SesiUjian::where('tahun_ajaran_id', $tahun->id)
+        $sesi = UrutKelas::ruang(SesiUjian::where('tahun_ajaran_id', $tahun->id)
             ->where('status', 'terjadwal')
             ->where('jadwal_mulai', '>=', today())
             ->bukanUlangan()
             ->withCount('peserta')
-            ->orderBy('jadwal_mulai')
-            ->orderBy('ruangan')
-            ->get();
+            ->get());
 
         $mapel = PesertaUjian::whereIn('sesi_id', $sesi->pluck('id'))
             ->join('paket_ujian', 'paket_ujian.id', '=', 'peserta_ujian.paket_id')

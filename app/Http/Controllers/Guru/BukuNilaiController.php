@@ -56,7 +56,7 @@ class BukuNilaiController extends Controller
                     'akhir' => $buku->dikirim_akhir_pada !== null,
                 ])->values(),
             'wali' => Kelas::where('tahun_ajaran_id', $tahun->id)->where('wali_kelas_id', $guru->id)
-                ->orderBy('nama')->get(['id', 'nama'])
+                ->orderBy('tingkat')->orderBy('nama')->get(['id', 'nama'])
                 ->map(fn (Kelas $kelas) => [
                     'id' => $kelas->id,
                     'nama' => $kelas->nama,

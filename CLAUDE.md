@@ -10681,3 +10681,63 @@ dipilih operator. Hal yang gampang rusak:
    jadi simulasi sejam bisa menandai banyak siswa terlambat. Belum ditanyakan.
 
 Tesnya di `SimulasiTest`.
+
+## Perubahan 30 November 2026: kelas dan ruang urut dari jenjang terkecil
+
+Pemilik produk mengirim tangkapan tab Gladi simulasi di server yang menaruh
+XI LAYKES A sesudah XII TLM, dengan pesan "selalu biasakan diurut dari kelas
+yang terkecil". Dipilih: dibetulkan di semua tempat, bukan simulasi saja. Lalu
+"dan bisa di sort juga": operator bisa memilih urutan sendiri di tiga layar.
+Tidak ada migrasi.
+
+**Penyebabnya urutan database server.** PostgreSQL server mengurutkan nama
+tanpa memedulikan spasi, jadi `orderBy('nama')` membaca "XI LAYKES A" sebagai
+"XILAYKESA" dan menaruhnya sesudah "XIITLM". Database laptop memakai urutan C
+(`datcollate = C`), jadi X, XI, XII kebetulan benar di laptop dan tes tidak
+pernah menangkapnya. Hal yang gampang rusak:
+
+1. **Daftar kelas wajib `orderBy('tingkat')->orderBy('nama')`.** Dibetulkan di
+   `KartuController::kelasBersiswa` (Cetak semua kartu), kelas simulasi di
+   `SimulasiController` dan `SimulasiSekolah`, kolom Wali kelas tabel Guru dan
+   akun guru simulasi di `StafController`, kelas wali di menu Nilai guru, dan
+   relasi `PaketUjian::kelas()`.
+2. **Daftar ruang lewat `App\Support\UrutKelas::ruang`,** sesudah `get()`,
+   karena nama ruang tidak punya kolom jenjang. Jenjangnya dibaca dari awal nama
+   lewat `ImporSiswa::tingkatDariNama`, lalu nama dibandingkan natural, dan
+   ruang tanpa jenjang seperti Lab 1 paling akhir (`UrutKelas::banding`).
+   Dipakai ringkasan dan laporan simulasi, beranda Pengawasan, pil ruang Semua
+   siswa hari ini, cetak daftar hadir sehari, link pengawas bersama, kelompok
+   Sudah dijadwalkan dan usulan nama ruang di Jadwalkan ujian.
+   `SesiUjianController::index` sengaja tidak ikut, karena layar Jadwal ujian
+   mengurutkan sendiri per jenjang.
+3. **Tes urutan memakai kelas "9 A" dan "10 A",** yang di urutan C pun salah
+   ("10 A" lebih dulu) kalau hanya diurut nama. Tes yang memakai X, XI, XII
+   lulus di laptop walaupun kodenya salah. Kelima tes baru sudah dibuktikan
+   merah dengan membalik perbaikannya.
+4. Layar Vue tidak perlu diubah: `localeCompare` tidak mengabaikan spasi.
+
+**Kotak Urutkan** (`Komponen/PilihUrutan.vue`) di tab Gladi dan Laporan
+simulasi dan beranda Pengawasan, hanya kalau ruangnya lebih dari satu. Pilihan
+pemilik produk: Kelas, Keadaan ruang, Perlu perhatian (jumlah siswa tidak
+dipilih). Logikanya `resources/js/urutRuang.js`, diuji
+`tests/js/urutRuang.test.js`. Hal yang gampang rusak:
+
+1. **Kelas terkecil berarti urutan server apa adanya,** kelas terbesar membalik
+   jenjang dengan nama tetap urut, dan ruang tanpa jenjang paling akhir di
+   kedua arah. Keadaan: berjalan, waktu habis, belum dibuka, ditutup.
+2. **Perlu perhatian berupa larik yang dibandingkan berurutan.** Gladi dan
+   beranda Pengawasan: terputus ditambah terkunci, lalu ruang yang belum ada
+   pengawas (hanya kalau mode pengawas menyala dan ruang belum ditutup).
+   Laporan: jumlah siswa ruang itu di daftar perlu diperhatikan.
+3. **Data tambahan dari server tanpa query baru:** `tingkat` tiap ruang,
+   `keadaan` dan `perhatian` di ruang laporan (`keadaanRuang` dipakai Gladi dan
+   Laporan), dan `terkunci` tiap ruang di beranda Pengawasan dari
+   `KeadaanPeserta::daftar` yang sudah dibaca.
+4. **Pengurutan stabil,** jadi yang setara tetap urut kelas terkecil. Di Gladi
+   dan Laporan yang diurutkan isi tiap jam, satu pilihan untuk kedua tab.
+   Pilihannya tidak diingat antarhalaman.
+5. Di beranda Pengawasan kotaknya hanya untuk operator (`bisaCari`), karena
+   guru dan pengawas tidak menerima angka ruangnya.
+
+Tesnya di `tests/Unit/UrutKelasTest.php`, `SimulasiTest`, `SiswaKartuTest`,
+`DaftarHadirTest`, `HariIniTest`, `JagaTest`, dan `tests/js/urutRuang.test.js`.

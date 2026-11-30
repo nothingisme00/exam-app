@@ -143,6 +143,7 @@ class SimulasiSekolah
             $kelas = Kelas::where('tahun_ajaran_id', $tahun->id)
                 ->whereHas('siswa')
                 ->with('siswa:pengguna.id')
+                ->orderBy('tingkat')
                 ->orderBy('nama')
                 ->get();
 
@@ -264,12 +265,10 @@ class SimulasiSekolah
             ? ['username' => $orang->identitas, 'kata_sandi' => $orang->kata_sandi_kartu]
             : null;
 
-        $sesi = SesiUjian::whereRelation('tahunAjaran', 'sekolah_id', $latihan->id)
+        $sesi = UrutKelas::ruang(SesiUjian::whereRelation('tahunAjaran', 'sekolah_id', $latihan->id)
             ->with('pengawas:id,nama')
             ->withCount('peserta')
-            ->orderBy('jadwal_mulai')
-            ->orderBy('ruangan')
-            ->get();
+            ->get());
         $nomor = NomorSesi::untuk($sesi);
 
         // Pantau gladi, keputusan pemilik produk 28 November 2026. Lewat pintu
@@ -291,6 +290,7 @@ class SimulasiSekolah
         $kelas = Kelas::where('sekolah_id', $latihan->id)
             ->whereRelation('tahunAjaran', 'aktif', true)
             ->withCount('siswa')
+            ->orderBy('tingkat')
             ->orderBy('nama')
             ->get();
 
@@ -319,13 +319,11 @@ class SimulasiSekolah
                     'ruang' => $sejam->map(fn (SesiUjian $satu) => [
                         'id' => $satu->id,
                         'nama' => $satu->ruangan,
+                        // Untuk kotak Urutkan, keputusan pemilik produk 30
+                        // November 2026.
+                        'tingkat' => ImporSiswa::tingkatDariNama($satu->ruangan),
                         'link' => $satu->kunci_pengawas ? url(LinkPengawas::ruang($satu->kunci_pengawas)) : null,
-                        'keadaan' => match (true) {
-                            $satu->status === 'ditutup' => 'Sudah ditutup',
-                            TutupSesi::waktuHabis($satu) => 'Waktu habis',
-                            $satu->status === 'berjalan' => 'Sedang berjalan',
-                            default => 'Belum dibuka',
-                        },
+                        'keadaan' => self::keadaanRuang($satu),
                         'pengawas' => $satu->pengawas?->nama,
                         'siswa' => $satu->peserta_count,
                         'angka' => $satu->status === 'terjadwal' ? null : $angka($keadaan->get($satu->id, collect())),
@@ -335,6 +333,17 @@ class SimulasiSekolah
         ];
     }
 
+    // Tulisan lencana tiap ruang, sama di tab Gladi dan Laporan.
+    private static function keadaanRuang(SesiUjian $sesi): string
+    {
+        return match (true) {
+            $sesi->status === 'ditutup' => 'Sudah ditutup',
+            TutupSesi::waktuHabis($sesi) => 'Waktu habis',
+            $sesi->status === 'berjalan' => 'Sedang berjalan',
+            default => 'Belum dibuka',
+        };
+    }
+
     // Laporan gladi, keputusan pemilik produk 28 November 2026, dipakai tab
     // Laporan dan halaman cetaknya. Isinya hanya yang sudah tercatat server,
     // supaya operator membereskan HP dan jaringan sebelum ujian sungguhan.
@@ -342,10 +351,7 @@ class SimulasiSekolah
     // belum lewat.
     public static function laporan(Sekolah $latihan): array
     {
-        $sesi = SesiUjian::whereRelation('tahunAjaran', 'sekolah_id', $latihan->id)
-            ->orderBy('jadwal_mulai')
-            ->orderBy('ruangan')
-            ->get();
+        $sesi = UrutKelas::ruang(SesiUjian::whereRelation('tahunAjaran', 'sekolah_id', $latihan->id)->get());
         $nomor = NomorSesi::untuk($sesi);
         $terjadi = $sesi->filter(fn (SesiUjian $satu) => $satu->status !== 'terjadwal' || $satu->jadwal_selesai->isPast())->keyBy('id');
 
@@ -436,7 +442,7 @@ class SimulasiSekolah
                 ->map(fn ($sejam) => [
                     'nomor' => $nomor[$sejam->first()->id],
                     'jam' => $sejam->first()->jadwal_mulai->format('H.i').' - '.$sejam->first()->jadwal_selesai->format('H.i'),
-                    'ruang' => $sejam->map(function (SesiUjian $satu) use ($perSesi, $tidakMasuk) {
+                    'ruang' => $sejam->map(function (SesiUjian $satu) use ($perSesi, $tidakMasuk, $catatan) {
                         $baris = $perSesi->get($satu->id, collect());
                         $selesai = $baris->where('status', 'dikumpulkan');
                         // Nilai ditahan selama esai belum dikoreksi guru
@@ -446,6 +452,13 @@ class SimulasiSekolah
                         return [
                             'id' => $satu->id,
                             'ruang' => $satu->ruangan,
+                            // Tiga kunci ini untuk kotak Urutkan, keputusan
+                            // pemilik produk 30 November 2026. Perhatian
+                            // sama dengan jumlah siswa ruang ini di daftar
+                            // siswa yang perlu diperhatikan.
+                            'tingkat' => ImporSiswa::tingkatDariNama($satu->ruangan),
+                            'keadaan' => self::keadaanRuang($satu),
+                            'perhatian' => $baris->filter(fn (PesertaUjian $siswa) => $catatan($siswa) !== [])->count(),
                             'siswa' => $baris->count(),
                             'masuk' => $baris->where('status', '!=', 'belum_masuk')->count(),
                             'tidak_masuk' => $baris->filter($tidakMasuk)->count(),
@@ -469,7 +482,7 @@ class SimulasiSekolah
                 ->filter(fn (array $baris) => $baris['catatan'])
                 ->sortBy([
                     fn ($a, $b) => $a['sesi'] <=> $b['sesi'],
-                    fn ($a, $b) => strnatcasecmp($a['ruang'], $b['ruang']),
+                    fn ($a, $b) => UrutKelas::banding($a['ruang'], $b['ruang']),
                     fn ($a, $b) => strnatcasecmp($a['nama'], $b['nama']),
                 ])
                 ->values()

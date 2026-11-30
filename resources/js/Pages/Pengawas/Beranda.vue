@@ -6,11 +6,13 @@ import Ikon from '../../Komponen/Ikon.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import LinkBersama from '../../Komponen/LinkBersama.vue'
+import PilihUrutan from '../../Komponen/PilihUrutan.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { salinTeks } from '../../salin.js'
 import { muatUlang, segarBerkala } from '../../segar.js'
 import { tanya } from '../../tanya.js'
 import { teksToken } from '../../token.js'
+import { urutkanRuang } from '../../urutRuang.js'
 
 // Operator melihat semua ruang hari ini beserta angka keadaannya. Guru dan
 // pengawas hanya melihat sesi yang dia awasi.
@@ -45,6 +47,20 @@ async function salinToken() {
 function cari() {
     router.get('/pengawas/peserta', { cari: kata.value })
 }
+
+// Kotak Urutkan untuk operator, keputusan pemilik produk 30 November 2026.
+// Bawaannya urutan server: jam lalu kelas terkecil. Perlu perhatian berarti
+// siswa terputus dan terkunci dulu, lalu ruang yang belum ada pengawas.
+const urut = ref('kelas')
+
+const sesiTampil = computed(() => urutkanRuang(props.sesi, urut.value, (satu) => ({
+    tingkat: satu.tingkat,
+    keadaan: satu.waktu_habis ? 'waktu_habis' : satu.status,
+    perhatian: [
+        (satu.ringkasan.terputus ?? 0) + satu.terkunci,
+        props.pakaiPengawas && ! satu.pengawas && satu.status !== 'ditutup' ? 1 : 0,
+    ],
+})))
 
 // Operator membuka dari kantor tanpa daftar hadir, misalnya pengawasnya belum
 // datang. Hak operator sejak 9 Oktober 2026.
@@ -154,8 +170,10 @@ onUnmounted(() => hentikan?.())
             ikon="pantau"
         />
 
-        <ul v-else class="space-y-3">
-            <li v-for="satu in sesi" :key="satu.id" class="kartu">
+        <PilihUrutan v-if="bisaCari && sesi.length > 1" v-model="urut" class="mb-3 justify-end" />
+
+        <ul v-if="sesi.length" class="space-y-3">
+            <li v-for="satu in sesiTampil" :key="satu.id" class="kartu">
                 <div class="sm:flex sm:items-center sm:gap-4">
                     <div class="min-w-0 grow">
                         <div class="flex flex-wrap items-center gap-2">

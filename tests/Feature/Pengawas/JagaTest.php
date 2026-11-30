@@ -101,6 +101,21 @@ class JagaTest extends TestCase
         );
     }
 
+    // Ruang di jam yang sama urut jenjang dulu, lalu ruang tanpa jenjang,
+    // keputusan pemilik produk 30 November 2026.
+    public function test_ruang_di_jam_yang_sama_urut_jenjang_dulu(): void
+    {
+        $this->ruang('10 A');
+        $this->ruang('9 A');
+
+        $this->get($this->alamat())->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('ruang.0.ruangan', '9 A')
+                ->where('ruang.1.ruangan', '10 A')
+                ->where('ruang.2.ruangan', 'Ruang 3')
+        );
+    }
+
     // Pengawas memilih jenjang dulu, keputusan pemilik produk 26 November 2026.
     // Jenjangnya dari kelas siswa di tahun ajaran ruang itu, jadi kelas XI
     // tahun lalu tidak ikut terhitung.

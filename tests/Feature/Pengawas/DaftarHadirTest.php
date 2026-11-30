@@ -266,6 +266,25 @@ class DaftarHadirTest extends TestCase
         $this->assertSame(3, substr_count($balasan->getContent(), 'class="lembar"'));
     }
 
+    // Ruang di jam yang sama urut jenjang dulu, lalu ruang tanpa jenjang,
+    // keputusan pemilik produk 30 November 2026. Database laptop mengurutkan
+    // huruf mentah, jadi tanpa urut jenjang 10 A tercetak sebelum 9 A.
+    public function test_cetak_sehari_ruang_di_jam_yang_sama_urut_jenjang(): void
+    {
+        $pagi = today()->setTime(7, 30);
+        $this->sesi->forceFill(['jadwal_mulai' => $pagi, 'jadwal_selesai' => $pagi->copy()->addMinutes(90)])->save();
+
+        $sepuluh = $this->ruangLain('10 A', $pagi->copy());
+        $sembilan = $this->ruangLain('9 A', $pagi->copy());
+
+        $balasan = $this->actingAs($this->operator)->get('/pengawas/daftar-hadir/'.today()->toDateString())->assertOk();
+
+        $this->assertSame(
+            [$sembilan->id, $sepuluh->id, $this->sesi->id],
+            $balasan->viewData('ruang')->map(fn ($satu) => $satu['sesi']->id)->all(),
+        );
+    }
+
     // Satu ruang untuk setiap hari ujiannya, mulai tanggal jadwal yang dibuka,
     // supaya lembar UTS bulan lalu di ruang yang sama tidak ikut tercetak.
     public function test_operator_mencetak_satu_ruang_untuk_semua_hari(): void

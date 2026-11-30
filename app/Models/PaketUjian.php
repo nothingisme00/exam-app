@@ -130,6 +130,7 @@ class PaketUjian extends Model
     public function kelas(): BelongsToMany
     {
         return $this->belongsToMany(Kelas::class, 'paket_kelas', 'paket_id', 'kelas_id')
+            ->orderBy('kelas.tingkat')
             ->orderBy('kelas.nama');
     }
 

@@ -48,6 +48,39 @@ class HariIniTest extends TestCase
         );
     }
 
+    // Ruang di jam yang sama urut jenjang dulu, keputusan pemilik produk 30
+    // November 2026. Database laptop mengurutkan huruf mentah, jadi tanpa urut
+    // jenjang 10 A sebelum 9 A. Tingkat dan jumlah terkunci untuk kotak
+    // Urutkan operator.
+    public function test_ruang_di_jam_yang_sama_urut_jenjang_dulu(): void
+    {
+        $mulai = now()->subMinutes(5)->startOfMinute();
+        $this->buatSesi('10 A', $mulai, 'Andi Saputra', '0057777777');
+        $sembilan = $this->buatSesi('9 A', $mulai, 'Budi Santoso', '0057777778');
+        $sembilan->update(['status' => 'berjalan', 'token' => '135790', 'token_dibuka_pada' => $mulai]);
+        $sembilan->peserta()->update([
+            'status' => 'mengerjakan', 'terkunci' => true, 'mulai_pada' => now(),
+            'waktu_selesai' => now()->addHour(), 'terakhir_sinkron' => now(),
+        ]);
+
+        $this->actingAs($this->operator)->get('/pengawas')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('sesi.0.ruangan', 'Ruang 3')
+                ->where('sesi.0.tingkat', null)
+                ->where('sesi.1.ruangan', '9 A')
+                ->where('sesi.1.tingkat', 9)
+                ->where('sesi.1.terkunci', 1)
+                ->where('sesi.2.ruangan', '10 A')
+                ->where('sesi.2.terkunci', 0)
+        );
+
+        $this->get('/pengawas/hari-ini')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('sesi.1.nama', '9 A · '.$mulai->format('H:i'))
+                ->where('sesi.2.nama', '10 A · '.$mulai->format('H:i'))
+        );
+    }
+
     public function test_beranda_guru_tetap_hanya_sesi_yang_dia_awasi(): void
     {
         $this->buatSesi('Ruang 7', now()->subMinutes(5), 'Andi Saputra', '0057777777');

@@ -33,13 +33,14 @@ class KartuController extends Controller
         return self::tampilkan($request, self::kelasBersiswa($sekolah), $sekolah);
     }
 
-    // Kelas tahun ajaran aktif yang punya siswa, urut nama. Dipakai juga
-    // Cetak semua kartu di simulasi. Kosong berarti tidak ada yang dicetak.
+    // Kelas tahun ajaran aktif yang punya siswa, urut jenjang lalu nama. Dipakai
+    // juga Cetak semua kartu di simulasi. Kosong berarti tidak ada yang dicetak.
     public static function kelasBersiswa(Sekolah $sekolah): Collection
     {
         $kelas = Kelas::where('sekolah_id', $sekolah->id)
             ->whereRelation('tahunAjaran', 'aktif', true)
             ->whereHas('siswa')
+            ->orderBy('tingkat')
             ->orderBy('nama')
             ->get();
 

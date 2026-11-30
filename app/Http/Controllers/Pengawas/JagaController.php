@@ -13,6 +13,7 @@ use App\Models\Sekolah;
 use App\Models\SesiUjian;
 use App\Support\LinkPengawas;
 use App\Support\NomorSesi;
+use App\Support\UrutKelas;
 use App\Support\WewenangPengawas;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -51,7 +52,7 @@ class JagaController extends Controller
             return $this->halaman('tanpa_pengawas', $kunci);
         }
 
-        $ruang = $this->ruang($sekolah)->get()->filter(fn (SesiUjian $sesi) => $this->belumLewat($sesi))->values();
+        $ruang = UrutKelas::ruang($this->ruang($sekolah)->get()->filter(fn (SesiUjian $sesi) => $this->belumLewat($sesi)));
         $saya = $this->akunPerangkat($request, $sekolah);
         $nomor = NomorSesi::untuk($ruang);
 
@@ -227,8 +228,7 @@ class JagaController extends Controller
             ->whereDate('jadwal_mulai', today())
             ->where('status', '!=', 'ditutup')
             ->with('pengawas:id,nama')
-            ->orderBy('jadwal_mulai')
-            ->orderBy('ruangan');
+            ->orderBy('jadwal_mulai');
     }
 
     private function belumLewat(SesiUjian $sesi): bool

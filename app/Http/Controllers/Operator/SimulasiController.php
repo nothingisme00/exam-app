@@ -92,7 +92,7 @@ class SimulasiController extends Controller
         $induk = $request->induk;
         $isian = $request->validated();
 
-        $kelas = $this->kelasAsli($induk)->whereKey($isian['kelas_ids'])->withCount('siswa')->get();
+        $kelas = $this->kelasAsli($induk)->whereKey($isian['kelas_ids'])->withCount('siswa')->orderBy('tingkat')->orderBy('nama')->get();
 
         // Kelas sekolah lain dan kelas tahun lalu tidak ikut terbaca, jadi
         // jumlahnya kurang dari kiriman.
@@ -117,7 +117,7 @@ class SimulasiController extends Controller
         // Akun latihan dibuat satu per satu lewat bcrypt, sama dengan impor siswa.
         set_time_limit(0);
 
-        SimulasiSekolah::siapkan($induk, $kelas->sortBy('nama')->values(), (int) $isian['durasi_menit'], $mulai, $selesai);
+        SimulasiSekolah::siapkan($induk, $kelas, (int) $isian['durasi_menit'], $mulai, $selesai);
 
         return back()->with('berhasil', 'Simulasi siap.');
     }
@@ -169,6 +169,7 @@ class SimulasiController extends Controller
 
         $kelas = Kelas::where('sekolah_id', $latihan->id)
             ->when($request->query('kelas'), fn ($isi, $id) => $isi->whereKey($id))
+            ->orderBy('tingkat')
             ->orderBy('nama')
             ->firstOrFail();
 

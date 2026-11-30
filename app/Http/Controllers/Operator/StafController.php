@@ -52,6 +52,7 @@ class StafController extends Controller
 
         $wali = $tahun === null ? collect() : Kelas::where('tahun_ajaran_id', $tahun->id)
             ->whereNotNull('wali_kelas_id')
+            ->orderBy('tingkat')
             ->orderBy('nama')
             ->get(['nama', 'wali_kelas_id'])
             ->groupBy('wali_kelas_id');
@@ -179,7 +180,7 @@ class StafController extends Controller
                 ->orderBy('nama')
                 ->get(['id', 'nama', 'identitas', 'kata_sandi_kartu']),
             'kelasPegangan' => $simulasi && $tahun
-                ? Kelas::where('tahun_ajaran_id', $tahun->id)->orderBy('nama')->get(['nama', 'wali_kelas_id'])
+                ? Kelas::where('tahun_ajaran_id', $tahun->id)->orderBy('tingkat')->orderBy('nama')->get(['nama', 'wali_kelas_id'])
                     ->groupBy('wali_kelas_id')
                     ->map(fn ($kelas) => $kelas->pluck('nama')->implode(', '))
                 : collect(),
