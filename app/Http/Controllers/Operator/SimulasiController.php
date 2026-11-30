@@ -112,15 +112,12 @@ class SimulasiController extends Controller
             ]);
         }
 
+        [$mulai, $selesai] = self::jadwal($isian);
+
         // Akun latihan dibuat satu per satu lewat bcrypt, sama dengan impor siswa.
         set_time_limit(0);
 
-        SimulasiSekolah::siapkan(
-            $induk,
-            $kelas->sortBy('nama')->values(),
-            (int) $isian['durasi_menit'],
-            Carbon::parse($isian['jadwal_mulai']),
-        );
+        SimulasiSekolah::siapkan($induk, $kelas->sortBy('nama')->values(), (int) $isian['durasi_menit'], $mulai, $selesai);
 
         return back()->with('berhasil', 'Simulasi siap.');
     }
@@ -128,10 +125,29 @@ class SimulasiController extends Controller
     public function ulangi(UlangiSimulasiRequest $request): RedirectResponse
     {
         $isian = $request->validated();
+        [$mulai, $selesai] = self::jadwal($isian);
 
-        SimulasiSekolah::ulangi($request->latihan, (int) $isian['durasi_menit'], Carbon::parse($isian['jadwal_mulai']));
+        SimulasiSekolah::ulangi($request->latihan, (int) $isian['durasi_menit'], $mulai, $selesai);
 
         return back()->with('berhasil', 'Ujian latihan dimulai dari awal.');
+    }
+
+    // Jam selesai simulasi dipilih operator, keputusan pemilik produk 30
+    // November 2026, misalnya 07.00 sampai 08.00 dengan durasi 30 menit. Di
+    // tanggal jam mulai, dan kosong berarti sama dengan durasi.
+    private static function jadwal(array $isian): array
+    {
+        $mulai = Carbon::parse($isian['jadwal_mulai']);
+        $paling = $mulai->copy()->addMinutes((int) $isian['durasi_menit']);
+        $selesai = filled($isian['jam_selesai'] ?? null)
+            ? $mulai->copy()->setTimeFromTimeString($isian['jam_selesai'])
+            : $paling;
+
+        if ($selesai->lt($paling)) {
+            throw ValidationException::withMessages(['jam_selesai' => 'Jam selesai paling cepat '.$paling->format('H:i').'.']);
+        }
+
+        return [$mulai, $selesai];
     }
 
     public function destroy(Request $request): RedirectResponse

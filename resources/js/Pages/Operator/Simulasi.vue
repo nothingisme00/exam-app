@@ -81,7 +81,37 @@ function sekarang() {
     return d.getFullYear() + '-' + dua(d.getMonth() + 1) + '-' + dua(d.getDate()) + 'T' + dua(d.getHours()) + ':' + dua(d.getMinutes())
 }
 
-const buat = useForm({ kelas_ids: [], durasi_menit: '15', jadwal_mulai: sekarang() })
+// Jam selesai simulasi, keputusan pemilik produk 30 November 2026. Dihitung
+// dari angka jam di tulisan isian, sama alasannya dengan sekarang().
+const menitDari = (jam) => Number(jam.slice(0, 2)) * 60 + Number(jam.slice(3, 5))
+
+function jamSesudah(mulai, menit) {
+    const total = (((menitDari(mulai.slice(11, 16)) + menit) % 1440) + 1440) % 1440
+    const dua = (n) => String(n).padStart(2, '0')
+
+    return dua(Math.floor(total / 60)) + ':' + dua(total % 60)
+}
+
+// Jam selesai terisi sendiri dari jam mulai dan durasi. Sesudah operator
+// mengubahnya, jaraknya dari jam mulai yang diingat di lama, jadi menggeser
+// jam mulai ikut menggeser jam selesai.
+function ikutiJamSelesai(isian, lama) {
+    watch(() => [isian.jadwal_mulai, isian.durasi_menit, lama.value], () => {
+        if (isian.jadwal_mulai) {
+            isian.jam_selesai = jamSesudah(isian.jadwal_mulai, lama.value ?? (Number(isian.durasi_menit) || 0))
+        }
+    }, { immediate: true })
+}
+
+// Dipanggil template, yang membaca ref sebagai nilainya, jadi hasilnya ditulis
+// ke lamaBuat atau lamaUlang di sana.
+const jarakDariMulai = (isian, jam, lama) => (jam && isian.jadwal_mulai
+    ? menitDari(jam) - menitDari(isian.jadwal_mulai.slice(11, 16))
+    : lama)
+
+const buat = useForm({ kelas_ids: [], durasi_menit: '15', jadwal_mulai: sekarang(), jam_selesai: '' })
+const lamaBuat = ref(null)
+ikutiJamSelesai(buat, lamaBuat)
 
 const jumlahSiswa = computed(() => props.pilihanKelas
     .filter((kelas) => buat.kelas_ids.includes(kelas.id))
@@ -132,16 +162,20 @@ function alihJenjang(satu) {
         ? buat.kelas_ids.filter((lain) => ! id.includes(lain))
         : [...new Set([...buat.kelas_ids, ...id])]
 }
-const ulang = useForm({ durasi_menit: String(props.latihan?.durasi ?? 15), jadwal_mulai: sekarang() })
+const ulang = useForm({ durasi_menit: String(props.latihan?.durasi ?? 15), jadwal_mulai: sekarang(), jam_selesai: '' })
+const lamaUlang = ref(null)
 const tersalin = ref('')
 
 // Sesudah Buat simulasi halamannya tidak dipasang ulang, jadi isian Ulangi
-// ikut durasi yang baru dari sini.
-watch(() => props.latihan?.durasi, (durasi) => {
+// ikut durasi dan jam selesai yang baru dari sini. Lama yang sama dengan
+// durasi berarti jam selesai ikut durasi.
+watch(() => [props.latihan?.durasi, props.latihan?.lama], ([durasi, lama]) => {
     if (durasi) {
         ulang.durasi_menit = String(durasi)
     }
-})
+    lamaUlang.value = lama > durasi ? lama : null
+}, { immediate: true })
+ikutiJamSelesai(ulang, lamaUlang)
 
 // Warna lencana sama dengan beranda Pengawasan.
 const WARNA = { 'Sedang berjalan': 'hijau', 'Waktu habis': 'kuning', 'Sudah ditutup': 'biru' }
@@ -302,7 +336,7 @@ watch(() => props.latihan?.kelas, (kelas) => {
                 <p v-for="pesan in galatKelas" :key="pesan" class="mt-1 text-base text-red-700">{{ pesan }}</p>
             </div>
 
-            <div class="grid gap-4 sm:grid-cols-2">
+            <div class="grid gap-4 sm:grid-cols-[1fr_1.5fr_1fr]">
                 <Isian v-slot="{ id, salah }" v-model="buat.durasi_menit" label="Durasi (menit)" :kesalahan="buat.errors.durasi_menit">
                     <input
                         :id="id"
@@ -323,6 +357,17 @@ watch(() => props.latihan?.kelas, (kelas) => {
                         type="datetime-local"
                         class="isian mt-2"
                         :class="{ 'isian-salah': salah }"
+                    >
+                </Isian>
+
+                <Isian v-slot="{ id, salah }" v-model="buat.jam_selesai" label="Jam selesai" :kesalahan="buat.errors.jam_selesai">
+                    <input
+                        :id="id"
+                        v-model="buat.jam_selesai"
+                        type="time"
+                        class="isian mt-2"
+                        :class="{ 'isian-salah': salah }"
+                        @change="lamaBuat = jarakDariMulai(buat, $event.target.value, lamaBuat)"
                     >
                 </Isian>
             </div>
@@ -644,6 +689,16 @@ watch(() => props.latihan?.kelas, (kelas) => {
                             type="datetime-local"
                             class="isian mt-2"
                             :class="{ 'isian-salah': salah }"
+                        >
+                    </Isian>
+                    <Isian v-slot="{ id, salah }" v-model="ulang.jam_selesai" label="Jam selesai" :kesalahan="ulang.errors.jam_selesai" class="w-36">
+                        <input
+                            :id="id"
+                            v-model="ulang.jam_selesai"
+                            type="time"
+                            class="isian mt-2"
+                            :class="{ 'isian-salah': salah }"
+                            @change="lamaUlang = jarakDariMulai(ulang, $event.target.value, lamaUlang)"
                         >
                     </Isian>
                     <button type="submit" class="tombol tombol-sekunder" :disabled="ulang.processing">Ulangi ujian</button>

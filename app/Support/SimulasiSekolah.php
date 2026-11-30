@@ -58,9 +58,9 @@ class SimulasiSekolah
     }
 
     /** @param Collection<int, Kelas> $kelasAsli kelas sekolah asli yang dipilih operator */
-    public static function siapkan(Sekolah $induk, Collection $kelasAsli, int $durasi, CarbonInterface $mulai): Sekolah
+    public static function siapkan(Sekolah $induk, Collection $kelasAsli, int $durasi, CarbonInterface $mulai, CarbonInterface $selesai): Sekolah
     {
-        return DB::transaction(function () use ($induk, $kelasAsli, $durasi, $mulai) {
+        return DB::transaction(function () use ($induk, $kelasAsli, $durasi, $mulai, $selesai) {
             $latihan = Sekolah::create([
                 'nama' => Str::limit('Latihan · '.$induk->nama, 150, ''),
                 'aktif' => true,
@@ -123,7 +123,7 @@ class SimulasiSekolah
                 }
             }
 
-            self::ulangi($latihan, $durasi, $mulai);
+            self::ulangi($latihan, $durasi, $mulai, $selesai);
 
             return $latihan;
         });
@@ -131,9 +131,9 @@ class SimulasiSekolah
 
     // Ujiannya dibuat baru, akunnya tetap, jadi kartu yang sudah dicetak tetap
     // berlaku. Semua yang dibuat guru dan operator latihan ikut terbuang.
-    public static function ulangi(Sekolah $latihan, int $durasi, CarbonInterface $mulai): void
+    public static function ulangi(Sekolah $latihan, int $durasi, CarbonInterface $mulai, CarbonInterface $selesai): void
     {
-        DB::transaction(function () use ($latihan, $durasi, $mulai) {
+        DB::transaction(function () use ($latihan, $durasi, $mulai, $selesai) {
             HapusSekolah::hapusUjian($latihan);
 
             $tahun = $latihan->tahunAjaran()->where('aktif', true)->firstOrFail();
@@ -214,9 +214,13 @@ class SimulasiSekolah
             // Nama berkas gambar adalah sidik isinya, jadi semua paket dan
             // simulasi berikutnya memakai berkas yang sama.
             $gambar = collect(range(1, 4))->mapWithKeys(fn (int $diwarnai) => [$diwarnai => self::gambarKue($diwarnai)]);
-            // Jam ruang sama dengan durasi, seperti Jadwalkan ujian sungguhan.
-            // Dulu ditambah 15 menit untuk siswa terlambat, dan pemilik produk
-            // membaca durasi 75 menit dengan jam 14.45 - 16.15 sebagai salah.
+            // Jam selesai ruang dipilih operator sejak 30 November 2026, paling
+            // cepat sesudah durasi habis, misalnya 07.00 sampai 08.00 dengan
+            // durasi 30 menit. Siswa hanya bisa mulai sampai jam itu, dan yang
+            // sudah mulai tetap mendapat durasi penuh, sama dengan hari ujian.
+            // Bukan kelonggaran diam diam seperti 15 menit sebelum 29
+            // November, yang membuat pemilik produk membaca durasi 75 menit
+            // dengan jam 14.45 - 16.15 sebagai salah.
             foreach ($kelas as $satu) {
                 $pemegang = $guruAktif->get($satu->wali_kelas_id) ?? $guru;
                 $paket = $baru('UTS', $sebutan['UTS'].' - '.$mapel->nama.' - '.$satu->nama, $satu->tingkat, $pemegang, collect([$satu]), [
@@ -233,7 +237,7 @@ class SimulasiSekolah
                     'nama' => SesiUjian::susunNama($sebutan['UTS'], $satu->nama, $mulai),
                     'ruangan' => $satu->nama,
                     'jadwal_mulai' => $mulai,
-                    'jadwal_selesai' => $mulai->copy()->addMinutes($durasi),
+                    'jadwal_selesai' => $selesai,
                     'status' => 'terjadwal',
                 ]);
 
@@ -297,6 +301,8 @@ class SimulasiSekolah
             'jumlah_siswa' => $latihan->pengguna()->where('peran', Peran::Siswa)->count(),
             'jumlah_guru' => $latihan->pengguna()->where('peran', Peran::Guru)->count(),
             'durasi' => PaketUjian::where('sekolah_id', $latihan->id)->where('status', 'terkunci')->orderBy('id')->value('durasi_menit') ?? self::DURASI_MENIT,
+            // Menit dari jam mulai sampai jam selesai ruang, untuk isian Ulangi.
+            'lama' => ($pertama = $sesi->first()) ? (int) $pertama->jadwal_mulai->diffInMinutes($pertama->jadwal_selesai) : null,
             'kelas' => $kelas->map(fn (Kelas $satu) => [
                 'id' => $satu->id,
                 'nama' => $satu->nama,

@@ -27,9 +27,10 @@ return [
         'operator' => [
             [
                 'ikon' => 'simulasi',
-                'judul' => 'Simulasi cukup satu jam',
+                'judul' => 'Simulasi lebih sederhana',
                 'isi' => [
                     'Tiap kelas satu ruang dan satu link pengawas',
+                    'Jam selesai simulasi bisa diatur',
                     'Simulasi lama berubah sesudah Ulangi ujian',
                 ],
             ],

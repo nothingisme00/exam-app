@@ -8179,6 +8179,8 @@ akhir berkas. Jam ruang sama persis dengan durasi. Sampai 29 November 2026 ruang
 untuk siswa terlambat, dan pemilik produk membaca durasi 75 menit dengan jam
 14.45 - 16.15 sebagai salah. Jangan menambah kelonggaran lagi: siswa yang
 mulai terlambat tetap mendapat waktu penuh, sama dengan hari ujian sungguhan.
+Sejak 30 November 2026 operator memilih jam selesai sendiri di formulir, dan
+itu bukan kelonggaran diam diam, lihat bagian simulasi satu jam di akhir berkas.
 
 **Simulasi menu sendiri di Data induk, sebelum Pengaturan,** permintaan
 pemilik produk di hari yang sama, karena kartunya di tengah Pengaturan
@@ -10653,5 +10655,29 @@ link pengawas. Hal yang gampang rusak:
    terhadap jumlah jam. Jangan menyederhanakannya jadi satu jam.
 3. **Tombol Salin link ruang di HP menulis Salin** kalau jamnya satu, dan
    jamnya kalau lebih dari satu.
+
+**Jam selesai simulasi dipilih operator** di hari yang sama, misalnya 07.00
+sampai 08.00 dengan durasi 30 menit. Pemilik produk memilih isian Jam selesai
+di samping Jam mulai (isian lama simulasi dalam menit tidak dipilih), dan
+siswa yang mulai terlambat **tetap mendapat durasi penuh**: Siti yang mulai
+07.50 selesai 08.20, hanya tidak bisa mulai sesudah 08.00. Dipotong di 08.00
+tidak dipilih. Aturan itu sudah jalan tanpa kode baru lewat
+`PesertaUjianAktif::masihBisaMulai` dan `sampai_jam_sesi` yang false. Ini bukan
+kelonggaran diam diam yang ditolak 29 November, karena jamnya terlihat dan
+dipilih operator. Hal yang gampang rusak:
+
+1. **`jam_selesai` nullable** di `UlangiSimulasiRequest::aturanUjian`, dan
+   kosong berarti sama dengan durasi, supaya halaman lama yang masih terbuka
+   dan tes lama tetap jalan.
+2. **Paling cepatnya diperiksa `SimulasiController::jadwal`,** bukan Form
+   Request, karena butuh jam mulai dan durasi yang sudah lolos. Jam selesai
+   dipasang di tanggal jam mulai, jadi simulasi tidak bisa melewati tengah
+   malam.
+3. **Jam selesai terisi sendiri di layar** lewat `ikutiJamSelesai`. Sesudah
+   operator mengubahnya, jaraknya dari jam mulai disimpan di `lamaBuat` atau
+   `lamaUlang`, jadi menggeser jam mulai ikut menggeser jam selesai. Isian
+   Ulangi mulai dari `latihan.lama` di `SimulasiSekolah::ringkasan`.
+4. **Masuk terlambat di Laporan gladi tetap dihitung dari jam mulai ruang,**
+   jadi simulasi sejam bisa menandai banyak siswa terlambat. Belum ditanyakan.
 
 Tesnya di `SimulasiTest`.

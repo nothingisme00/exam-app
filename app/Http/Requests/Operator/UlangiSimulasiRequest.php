@@ -7,7 +7,8 @@ use App\Http\Requests\Isian;
 use App\Models\Sekolah;
 use App\Support\SimulasiSekolah;
 
-// Ulangi ujian latihan. Aturan durasi dan jam dipakai juga BuatSimulasiRequest.
+// Ulangi ujian latihan. Aturan durasi, jam mulai, dan jam selesai dipakai juga
+// BuatSimulasiRequest.
 class UlangiSimulasiRequest extends Isian
 {
     public Sekolah $latihan;
@@ -34,6 +35,9 @@ class UlangiSimulasiRequest extends Isian
         return [
             'durasi_menit' => ['required', 'integer', 'between:'.SimulasiSekolah::DURASI_PALING_SEDIKIT.','.SimulasiSekolah::DURASI_PALING_LAMA],
             'jadwal_mulai' => ['required', 'date', 'after_or_equal:today'],
+            // Kosong berarti sama dengan durasi, untuk halaman lama yang masih
+            // terbuka. Paling cepatnya diperiksa SimulasiController::jadwal.
+            'jam_selesai' => ['nullable', 'date_format:H:i'],
         ];
     }
 
@@ -46,6 +50,7 @@ class UlangiSimulasiRequest extends Isian
             'durasi_menit.required' => 'Tulis durasinya.',
             'durasi_menit.integer' => $durasi,
             'durasi_menit.between' => $durasi,
+            'jam_selesai.date_format' => 'Tulis jam selesai seperti 08:00.',
         ];
     }
 }

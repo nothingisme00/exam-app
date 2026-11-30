@@ -113,20 +113,22 @@ class SimulasiTest extends TestCase
         return $guru;
     }
 
-    private function ulangi(): void
+    private function ulangi(int $durasi = 15, ?string $jamSelesai = null): void
     {
         $this->post('/operator/simulasi/ulangi', [
-            'durasi_menit' => 15,
+            'durasi_menit' => $durasi,
             'jadwal_mulai' => now()->addHours(2)->format('Y-m-d\TH:i'),
+            'jam_selesai' => $jamSelesai,
         ])->assertSessionHas('berhasil');
     }
 
-    private function buat(?array $kelas = null, int $durasi = 15): Sekolah
+    private function buat(?array $kelas = null, int $durasi = 15, ?string $jamSelesai = null): Sekolah
     {
         $this->actingAs($this->operator)->post('/operator/simulasi', [
             'kelas_ids' => $kelas ?? [$this->kelasSatu->id],
             'durasi_menit' => $durasi,
             'jadwal_mulai' => now()->addHour()->format('Y-m-d\TH:i'),
+            'jam_selesai' => $jamSelesai,
         ])->assertSessionHas('berhasil');
 
         return $this->sekolah->fresh()->latihan;
@@ -278,6 +280,53 @@ class SimulasiTest extends TestCase
         $siswa = $kelas[1]->siswa()->firstOrFail();
         $miliknya = PesertaUjian::where('siswa_id', $siswa->id)->with('sesi')->get();
         $this->assertSame(['XII DKV 2'], $miliknya->pluck('sesi.ruangan')->all());
+    }
+
+    // Jam selesai simulasi dipilih operator, keputusan pemilik produk 30
+    // November 2026: simulasi sejam dengan durasi 30 menit. Siswa yang mulai
+    // terlambat tetap mendapat durasi penuh, jadi paketnya tetap 30 menit.
+    public function test_jam_selesai_simulasi_bisa_lebih_lama_dari_durasi(): void
+    {
+        $mulai = now()->addHour()->startOfMinute();
+        $latihan = $this->buat(durasi: 30, jamSelesai: $mulai->copy()->addHour()->format('H:i'));
+
+        $ruang = $this->sesi($latihan)->sole();
+        $this->assertTrue($ruang->jadwal_mulai->eq($mulai));
+        $this->assertTrue($ruang->jadwal_selesai->eq($mulai->copy()->addHour()));
+        $this->assertSame([30], PaketUjian::where('sekolah_id', $latihan->id)->where('status', 'terkunci')->pluck('durasi_menit')->all());
+
+        $this->get('/operator/simulasi')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('latihan.durasi', 30)->where('latihan.lama', 60)
+        );
+
+        $mulaiLagi = now()->addHours(2)->startOfMinute();
+        $this->ulangi(20, $mulaiLagi->copy()->addMinutes(45)->format('H:i'));
+
+        $ruang = $this->sesi($latihan)->sole();
+        $this->assertTrue($ruang->jadwal_selesai->eq($mulaiLagi->copy()->addMinutes(45)));
+        $this->assertSame([20], PaketUjian::where('sekolah_id', $latihan->id)->where('status', 'terkunci')->pluck('durasi_menit')->all());
+    }
+
+    public function test_jam_selesai_sebelum_durasi_habis_ditolak(): void
+    {
+        $mulai = now()->addHour()->startOfMinute();
+        $kiriman = ['kelas_ids' => [$this->kelasSatu->id], 'durasi_menit' => 30, 'jadwal_mulai' => $mulai->format('Y-m-d\TH:i')];
+
+        $this->actingAs($this->operator)
+            ->post('/operator/simulasi', [...$kiriman, 'jam_selesai' => $mulai->copy()->addMinutes(20)->format('H:i')])
+            ->assertSessionHasErrors(['jam_selesai' => 'Jam selesai paling cepat '.$mulai->copy()->addMinutes(30)->format('H:i').'.']);
+        $this->post('/operator/simulasi', [...$kiriman, 'jam_selesai' => 'jam 8'])
+            ->assertSessionHasErrors('jam_selesai');
+
+        $this->assertNull($this->sekolah->fresh()->latihan);
+
+        $this->buat();
+
+        $this->post('/operator/simulasi/ulangi', [
+            'durasi_menit' => 30,
+            'jadwal_mulai' => $mulai->format('Y-m-d\TH:i'),
+            'jam_selesai' => $mulai->copy()->addMinutes(10)->format('H:i'),
+        ])->assertSessionHasErrors('jam_selesai');
     }
 
     // Tiap guru dapat akun latihan sendiri, dan lembar jawaban tiap kelas
