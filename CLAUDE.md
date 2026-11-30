@@ -5838,9 +5838,12 @@ Satu pintunya `App\Support\TerapkanKetentuan`, dipanggil
 Layarnya `simpan` di `Operator/PapanSetoran.vue` lewat `tanya` dengan tombol
 Terapkan dan Hanya paket baru. Hal yang gampang rusak:
 
-1. **Paket yang punya peserta tidak pernah disentuh,** walaupun pesertanya
-   belum mulai. Aturannya sama dengan tombol Kembalikan, dan itu yang menjaga
-   aturan 4 tentang paket yang sudah dipakai. Jangan melonggarkannya.
+1. **Paket yang ujiannya sudah berjalan tidak pernah disentuh,** yaitu ada
+   siswa yang bukan `belum_masuk` atau ruangnya bukan `terjadwal`. Itu yang
+   menjaga aturan 4 tentang paket yang sudah dipakai. Sejak 30 November 2026
+   paket yang baru dijadwalkan ikut, lihat bagian Terapkan ke paket yang
+   sudah dijadwalkan di akhir berkas. Dulu satu siswa terjadwal saja sudah
+   membuatnya dilewati.
 2. **Durasi kosong tidak menghapus durasi paket,** karena paket terkunci
    tanpa durasi tidak bisa diujikan. Target dan dikerjakan diterapkan apa
    adanya, sama dengan paket baru.
@@ -5851,8 +5854,10 @@ Terapkan dan Hanya paket baru. Hal yang gampang rusak:
    `BobotOtomatis::terapkan`, karena bobot ikut jumlah dikerjakan.
 4. **Balasan kuning kalau ada yang dikembalikan,** supaya operator tahu ada
    guru yang harus menulis lagi.
-5. **Hanya ditanya kalau salah satu dari tiga angka berubah** dan
-   `paketLama[jenis].ikut` lebih dari nol. Tenggat saja tidak disalin ke paket.
+5. **Hanya ditanya kalau salah satu dari tiga angka berubah,** atau sejak 30
+   November 2026 masih ada paket yang angkanya berbeda dari ketentuan
+   (`paketLama[jenis].beda`), dan `paketLama[jenis].ikut` lebih dari nol.
+   Tenggat saja tidak disalin ke paket.
 6. `tanya` menerima `batal` untuk tulisan tombol kedua. Menutup kartunya sama
    dengan Hanya paket baru, ketentuannya tetap tersimpan.
 
@@ -10964,3 +10969,39 @@ nilai server yang baru. **Jadwal `ditutup` tetap boleh disimpan apa adanya,**
 karena menyimpannya membuka lagi jadwal itu (keputusan 5 Oktober 2026).
 `simpanJadwal` ikut berhenti selama tombol mati, jadi Enter di isian tidak
 mengirim.
+
+## Perubahan 30 November 2026: Terapkan ke paket yang sudah dijadwalkan
+
+Pemilik produk mengganti durasi Kelas XII di ketentuan UAS, tetapi Jadwalkan
+ujian tetap menulis 30 menit, lalu paketnya terlanjur dijadwalkan di 5 ruang.
+Ada dua penyebab. Kartu Terapkan hanya muncul kalau ketentuannya berubah, jadi
+operator yang dulu memilih Hanya paket baru tidak bisa menyusul. Dan paket yang
+sudah punya satu siswa terjadwal selalu dilewati, sehingga satu-satunya jalan
+adalah Batalkan, Terapkan, lalu jadwalkan ulang. Pemilik produk memilih paket
+terjadwal ikut berubah. PRD 7.9 tidak menyebut aturan peserta, jadi tidak
+diubah. Tidak ada migrasi.
+
+Satu pintunya tetap `App\Support\TerapkanKetentuan`. Hal yang gampang rusak:
+
+1. **Yang dilewati hanya paket yang ujiannya sudah berjalan,** lewat
+   `sudahBerjalan`: siswa yang bukan `belum_masuk`, atau ruang yang bukan
+   `terjadwal`. Dipakai `paketIkut` dan hitungan `dilewati`.
+2. **Paket terjadwal yang soalnya jadi kurang tidak kembali ke draf,** karena
+   paket berpeserta tidak boleh kembali ke guru. Paket itu dilewati utuh lewat
+   `ditahan`, dan nama serta alasannya ditulis di kabar kuning.
+3. **Jam selesai ruang dihitung ulang di `jamRuang`:** jam mulai ditambah
+   durasi paling lama di ruang itu, sama dengan Jadwalkan ujian. Boleh maju
+   dan mundur. Ruang yang jadi lebih lama diperiksa lewat
+   `JadwalSiswa::ruangTerpakai` dan `sibuk` dengan `kecualiSesi`, dan yang
+   bentrok membuat paketnya dilewati utuh. Ruangnya dikunci `lockForUpdate`
+   lalu statusnya diperiksa lagi.
+4. **Hanya kalau durasinya memang berubah** (`isDirty('durasi_menit')`).
+   Target dan dikerjakan yang berubah cukup menghitung ulang bobot lewat
+   `BobotOtomatis::terapkan`, aman karena belum ada siswa yang mulai.
+5. **`paketLama[jenis].beda`** menghitung paket yang ikut tetapi angkanya
+   berbeda dari ketentuan sekarang, lewat `berbeda`. Durasi ketentuan yang
+   kosong tidak dihitung beda. Kartu Terapkan muncul kalau `beda` lebih dari
+   nol walaupun ketentuannya tidak diubah.
+
+Tesnya di `tests/Feature/Operator/PapanSetoranTest.php`, sudah dibuktikan
+merah di kode lama. Belum dilihat lewat browser.

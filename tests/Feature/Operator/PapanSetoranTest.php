@@ -372,21 +372,15 @@ class PapanSetoranTest extends TestCase
         }
     }
 
-    public function test_paket_yang_sudah_punya_peserta_tidak_disentuh(): void
+    public function test_paket_yang_ruangnya_sudah_dibuka_tidak_disentuh(): void
     {
         $paket = $this->buatPaketDraf(['status' => 'terkunci', 'dikunci_pada' => now(), 'jumlah_soal_ditulis' => 3]);
         $this->isiPaket($paket, 3);
-        $sesi = SesiUjian::create([
-            'tahun_ajaran_id' => $this->tahun->id,
-            'nama' => 'UAS Ruang 3',
-            'ruangan' => 'Ruang 3',
-            'jadwal_mulai' => now()->addDay(),
-            'jadwal_selesai' => now()->addDay()->addHours(2),
-        ]);
-        $sesi->peserta()->create(['siswa_id' => $this->buatAkun(Peran::Siswa, 'siswa1')->id, 'paket_id' => $paket->id]);
+        $sesi = $this->jadwalkan($paket, 'Ruang 3', now()->addDay(), 120);
+        $sesi->update(['status' => 'berjalan', 'token' => '123456', 'token_dibuka_pada' => now()]);
 
         $this->actingAs($this->panitia)->get('/operator/setoran')->assertInertia(
-            fn (AssertableInertia $halaman) => $halaman->where('paketLama.UAS', ['ikut' => 0, 'dilewati' => 1])
+            fn (AssertableInertia $halaman) => $halaman->where('paketLama.UAS', ['ikut' => 0, 'dilewati' => 1, 'beda' => 0])
         );
 
         $this->simpanKetentuan(['jumlah_soal_ditulis' => 10, 'terapkan' => true])
@@ -395,6 +389,78 @@ class PapanSetoranTest extends TestCase
         $paket->refresh();
         $this->assertSame('terkunci', $paket->status);
         $this->assertSame(3, $paket->jumlah_soal_ditulis);
+    }
+
+    // Keputusan pemilik produk 30 November 2026: paket yang sudah dijadwalkan
+    // tetapi ruangnya belum dibuka ikut berubah, dan jam selesai ruangnya ikut.
+    public function test_paket_terjadwal_yang_belum_dibuka_ikut_berubah_beserta_jam_selesai_ruang(): void
+    {
+        $paket = $this->buatPaketDraf(['status' => 'terkunci', 'dikunci_pada' => now(), 'tingkat' => 12, 'durasi_menit' => 30, 'jumlah_soal_ditulis' => 3]);
+        $this->isiPaket($paket, 3);
+        $mulai = now()->addDay()->setTime(12, 30);
+        $sesi = $this->jadwalkan($paket, 'XII TLM', $mulai, 30);
+
+        $this->actingAs($this->panitia)->get('/operator/setoran')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('paketLama.UAS', ['ikut' => 1, 'dilewati' => 0, 'beda' => 0])
+        );
+
+        $this->simpanKetentuan(['jumlah_soal_ditulis' => 3, 'durasi_per_tingkat' => ['12' => 90], 'terapkan' => true])
+            ->assertSessionHas('berhasil', 'Ketentuan tersimpan. 1 paket ikut berubah.');
+
+        $this->assertSame(90, $paket->fresh()->durasi_menit);
+        $this->assertSame('terkunci', $paket->fresh()->status);
+        $this->assertSame('14:00', $sesi->fresh()->jadwal_selesai->format('H:i'));
+    }
+
+    // Kartu Terapkan juga muncul kalau ketentuannya sudah benar tetapi masih
+    // ada paket yang angkanya berbeda, jadi operator tidak perlu mengganti
+    // angka lalu mengembalikannya.
+    public function test_paket_yang_angkanya_sudah_sama_tidak_dihitung_beda(): void
+    {
+        PeriodeSetoran::create(['tahun_ajaran_id' => $this->tahun->id, 'jenis_ujian' => 'UAS', 'tenggat' => '2026-12-01', 'jumlah_soal_ditulis' => 3, 'durasi_menit' => 60, 'durasi_per_tingkat' => ['12' => 90]]);
+        $this->buatPaketDraf(['tingkat' => 12, 'durasi_menit' => 90, 'jumlah_soal_ditulis' => 3]);
+        $this->buatPaketDraf(['tingkat' => 10, 'durasi_menit' => 30, 'jumlah_soal_ditulis' => 3]);
+
+        $this->actingAs($this->panitia)->get('/operator/setoran')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('paketLama.UAS', ['ikut' => 2, 'dilewati' => 0, 'beda' => 1])
+        );
+    }
+
+    public function test_ruang_berisi_ujian_lain_selesai_ikut_ujian_paling_lama(): void
+    {
+        $paket = $this->buatPaketDraf(['status' => 'terkunci', 'dikunci_pada' => now(), 'tingkat' => 12, 'durasi_menit' => 90, 'jumlah_soal_ditulis' => 3]);
+        $this->isiPaket($paket, 3);
+        $lain = $this->buatPaketDraf(['jenis_ujian' => 'UTS', 'status' => 'terkunci', 'dikunci_pada' => now(), 'durasi_menit' => 60]);
+        $sesi = $this->jadwalkan($paket, 'Ruang 3', now()->addDay()->setTime(7, 30), 90);
+        $sesi->peserta()->create(['siswa_id' => $this->buatAkun(Peran::Siswa, 'siswa9')->id, 'paket_id' => $lain->id]);
+
+        $this->simpanKetentuan(['jumlah_soal_ditulis' => 3, 'durasi_per_tingkat' => ['12' => 30], 'terapkan' => true]);
+
+        $this->assertSame(30, $paket->fresh()->durasi_menit);
+        $this->assertSame('08:30', $sesi->fresh()->jadwal_selesai->format('H:i'));
+    }
+
+    public function test_paket_terjadwal_yang_bentrok_atau_soalnya_kurang_tidak_ikut(): void
+    {
+        $bentrok = $this->buatPaketDraf(['status' => 'terkunci', 'dikunci_pada' => now(), 'tingkat' => 12, 'durasi_menit' => 30, 'jumlah_soal_ditulis' => 3]);
+        $this->isiPaket($bentrok, 3);
+        $mulai = now()->addDay()->setTime(12, 30);
+        $sesi = $this->jadwalkan($bentrok, 'XII TLM', $mulai, 30);
+        $susulan = SesiUjian::create(['tahun_ajaran_id' => $this->tahun->id, 'nama' => 'Susulan', 'ruangan' => 'XII TLM', 'jadwal_mulai' => $mulai->copy()->addHour(), 'jadwal_selesai' => $mulai->copy()->addHours(2)]);
+
+        $kurang = $this->buatPaketDraf(['status' => 'terkunci', 'dikunci_pada' => now(), 'tingkat' => 11, 'durasi_menit' => 30, 'jumlah_soal_ditulis' => 2]);
+        $this->isiPaket($kurang, 2);
+        $this->jadwalkan($kurang, 'XI TLM', $mulai, 30);
+
+        $this->simpanKetentuan(['jumlah_soal_ditulis' => 3, 'durasi_menit' => 30, 'durasi_per_tingkat' => ['12' => 90], 'terapkan' => true])
+            ->assertSessionHas('pesan', fn (string $pesan) => str_starts_with($pesan, 'Ketentuan tersimpan. 0 paket ikut berubah. 2 paket yang sudah dijadwalkan tidak ikut.')
+                && str_contains($pesan, 'XII TLM sudah dipakai jam 13:30'));
+
+        $this->assertSame(30, $bentrok->fresh()->durasi_menit);
+        $this->assertSame('13:00', $sesi->fresh()->jadwal_selesai->format('H:i'));
+        $this->assertSame('terkunci', $kurang->fresh()->status);
+        $this->assertSame(2, $kurang->fresh()->jumlah_soal_ditulis);
+        $this->assertNotNull($susulan->fresh());
     }
 
     public function test_durasi_kosong_tidak_menghapus_durasi_paket(): void
@@ -482,6 +548,20 @@ class PapanSetoranTest extends TestCase
             'tenggat' => '2026-12-01',
             ...$isian,
         ]);
+    }
+
+    private function jadwalkan(PaketUjian $paket, string $ruangan, $mulai, int $menit): SesiUjian
+    {
+        $sesi = SesiUjian::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'nama' => 'UAS '.$ruangan,
+            'ruangan' => $ruangan,
+            'jadwal_mulai' => $mulai,
+            'jadwal_selesai' => $mulai->copy()->addMinutes($menit),
+        ]);
+        $sesi->peserta()->create(['siswa_id' => $this->buatAkun(Peran::Siswa, 'siswa'.$paket->id)->id, 'paket_id' => $paket->id]);
+
+        return $sesi;
     }
 
     private function paketDenganTarget(string $nama, int $target): PaketUjian

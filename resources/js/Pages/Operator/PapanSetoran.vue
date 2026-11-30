@@ -24,7 +24,7 @@ const props = defineProps({
     periode: { type: Array, required: true },
     jenisUjian: { type: Array, required: true },
     tagihan: { type: Array, required: true },
-    // { UAS: { ikut: 12, dilewati: 2 } }, lihat App\Support\TerapkanKetentuan.
+    // { UAS: { ikut: 12, dilewati: 2, beda: 3 } }, lihat App\Support\TerapkanKetentuan.
     paketLama: { type: Object, default: () => ({}) },
     // Jenjang yang punya kelas tahun ini, [{ tingkat: 10, nama: 'Kelas X' }].
     jenjang: { type: Array, default: () => [] },
@@ -202,18 +202,20 @@ function tutup() {
 
 // Sejak 17 November 2026 angka baru boleh ikut diterapkan ke paket yang sudah
 // ada, dan operator ditanya tiap kali. Tenggat saja yang berubah tidak
-// ditanya, karena tenggat tidak disalin ke paket.
+// ditanya, karena tenggat tidak disalin ke paket. Sejak 30 November 2026 juga
+// ditanya kalau ketentuannya sama tetapi masih ada paket yang angkanya
+// berbeda, supaya operator yang dulu memilih Hanya paket baru bisa menyusul.
 async function simpan() {
     const jenis = isian.jenis_ujian
     const lama = props.periode.find((satu) => satu.jenis_ujian === jenis)
     const berubah = ['jumlah_soal_ditulis', 'jumlah_soal_dikerjakan', 'durasi_menit']
         .some((kolom) => String(lama?.[kolom] ?? '') !== String(isian[kolom] ?? ''))
         || JSON.stringify(petaDurasi(lama?.durasi_per_tingkat)) !== JSON.stringify(petaDurasi(isian.durasi_per_tingkat))
-    const jumlah = props.paketLama[jenis] ?? { ikut: 0, dilewati: 0 }
+    const jumlah = props.paketLama[jenis] ?? { ikut: 0, dilewati: 0, beda: 0 }
     let terapkan = false
 
-    if (berubah && jumlah.ikut > 0) {
-        const dilewati = jumlah.dilewati ? ` ${jumlah.dilewati} paket yang sudah dijadwalkan tidak ikut.` : ''
+    if ((berubah || jumlah.beda > 0) && jumlah.ikut > 0) {
+        const dilewati = jumlah.dilewati ? ` ${jumlah.dilewati} paket yang ujiannya sudah dibuka tidak ikut.` : ''
 
         terapkan = await tanya(
             `Terapkan juga ke ${jumlah.ikut} paket ${sebutUjian(jenis)} yang sudah ada? Paket yang soalnya jadi tidak cukup dikembalikan ke guru.${dilewati}`,

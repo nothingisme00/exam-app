@@ -119,9 +119,18 @@ class PapanSetoranController extends Controller
         $hasil = TerapkanKetentuan::terapkan($ketentuan, $sebutan);
         $kalimat = 'Ketentuan tersimpan. '.$hasil['diubah'].' paket ikut berubah.';
 
-        // Kuning, supaya operator tahu ada guru yang harus menulis lagi.
-        return $hasil['dikembalikan'] > 0
-            ? back()->with('pesan', $kalimat.' '.$hasil['dikembalikan'].' paket dikembalikan ke guru karena soalnya belum cukup.')
+        if ($hasil['dikembalikan'] > 0) {
+            $kalimat .= ' '.$hasil['dikembalikan'].' paket dikembalikan ke guru karena soalnya belum cukup.';
+        }
+
+        if ($hasil['ditahan'] !== []) {
+            $kalimat .= ' '.count($hasil['ditahan']).' paket yang sudah dijadwalkan tidak ikut. '.implode(' ', $hasil['ditahan']);
+        }
+
+        // Kuning, supaya operator tahu ada guru yang harus menulis lagi atau
+        // jadwal yang harus diatur sendiri.
+        return $hasil['dikembalikan'] > 0 || $hasil['ditahan'] !== []
+            ? back()->with('pesan', $kalimat)
             : back()->with('berhasil', $kalimat);
     }
 
