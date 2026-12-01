@@ -72,10 +72,11 @@
         .info td { padding: .3mm 0; vertical-align: top; }
         .info .label { width: 30mm; }
 
-        /* Mendatar supaya mapel dan kelas jarang terlipat dan barisnya tidak
-           perlu dirapatkan. Lebar kolom tetap lewat <colgroup>, jumlahnya 277
-           mm. Tinggi baris dari controller: satu lembar kalau masih lega,
-           selain itu dua lembar. */
+        /* Mendatar supaya kelas jarang terlipat dan barisnya tidak perlu
+           dirapatkan. Lebar kolom tetap lewat <colgroup>, jumlahnya 277 mm.
+           Nama pengawas, mata pelajaran, dan tanda tangan diisi tangan, jadi
+           ketiganya diberi ruang lega. Tinggi baris dari controller: satu
+           lembar kalau masih lega, selain itu dua lembar. */
         .daftar { font-size: 12px; table-layout: fixed; }
         .daftar th, .daftar td { border: 1px solid #0f172a; padding: .6mm 2.5mm; vertical-align: middle; }
         .daftar th { height: 7mm; background: #dbeafe; text-align: center; }
@@ -84,10 +85,11 @@
         tr { break-inside: avoid; }
 
         .no { width: 14mm; text-align: center; }
-        .nama { width: 62mm; }
+        .nama { width: 70mm; }
         .ruang { width: 40mm; }
+        .mapel { width: 45mm; }
         .kelas { width: 48mm; }
-        .ttd { width: 38mm; }
+        .ttd { width: 60mm; }
 
         /* Pemisah jam di dalam tabel, bukan kolom, supaya kolomnya tetap enam. */
         .daftar .jam { height: 6mm; background: #f1f5f9; font-weight: 700; text-align: left; }
@@ -144,7 +146,7 @@
                 <col class="no">
                 <col class="nama">
                 <col class="ruang">
-                <col>
+                <col class="mapel">
                 <col class="kelas">
                 <col class="ttd">
             </colgroup>
@@ -153,7 +155,7 @@
                     <th class="no">Nomor</th>
                     <th class="nama">Nama pengawas</th>
                     <th class="ruang">Ruang</th>
-                    <th>Mata pelajaran</th>
+                    <th class="mapel">Mata pelajaran</th>
                     <th class="kelas">Kelas</th>
                     <th class="ttd">Tanda tangan</th>
                 </tr>
@@ -170,7 +172,7 @@
                             <td class="no">{{ $baris['nomor'] }}</td>
                             <td class="nama"></td>
                             <td class="ruang">{{ $baris['ruang'] }}</td>
-                            <td>{{ $baris['mapel'] }}</td>
+                            <td class="mapel"></td>
                             <td class="kelas">{{ $baris['kelas'] }}</td>
                             <td class="ttd"></td>
                         </tr>

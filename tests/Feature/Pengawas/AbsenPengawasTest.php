@@ -3,6 +3,7 @@
 namespace Tests\Feature\Pengawas;
 
 use App\Enums\Peran;
+use App\Models\Kelas;
 use App\Models\Mapel;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
@@ -42,7 +43,7 @@ class AbsenPengawasTest extends TestCase
         return '/pengawas/absen-pengawas/'.($tanggal ?? today()->toDateString());
     }
 
-    private function ruangLain(string $ruangan, Carbon $mulai, ?PaketUjian $paket = null): SesiUjian
+    private function ruangLain(string $ruangan, Carbon $mulai, ?PaketUjian $paket = null, ?Kelas $kelas = null): SesiUjian
     {
         $sesi = SesiUjian::create([
             'tahun_ajaran_id' => $this->tahun->id,
@@ -52,12 +53,12 @@ class AbsenPengawasTest extends TestCase
             'jadwal_selesai' => $mulai->copy()->addMinutes(90),
         ]);
 
-        $this->tempatkan('Siswa '.$ruangan, $paket, $sesi);
+        $this->tempatkan('Siswa '.$ruangan, $paket, $sesi, $kelas);
 
         return $sesi;
     }
 
-    private function tempatkan(string $nama, ?PaketUjian $paket, SesiUjian $sesi): void
+    private function tempatkan(string $nama, ?PaketUjian $paket, SesiUjian $sesi, ?Kelas $kelas = null): void
     {
         $siswa = Pengguna::create([
             'sekolah_id' => $this->guru->sekolah_id,
@@ -67,13 +68,14 @@ class AbsenPengawasTest extends TestCase
             'kata_sandi' => 'rahasia123',
         ]);
 
-        $this->kelas->siswa()->attach($siswa->id, ['nomor_absen' => 2]);
+        ($kelas ?? $this->kelas)->siswa()->attach($siswa->id, ['nomor_absen' => 2]);
         $sesi->peserta()->create(['siswa_id' => $siswa->id, 'paket_id' => ($paket ?? $this->paket)->id, 'status' => 'belum_masuk']);
     }
 
     // Keputusan pemilik produk 1 Desember 2026: enam kolom, kop berlogo, nama
-    // ujian dan tahun pelajaran, hari tanggal di atas tabel. Nama pengawas
-    // tidak diisi dan nama siswa tidak ikut tercetak.
+    // ujian dan tahun pelajaran, hari tanggal di atas tabel. Nama pengawas,
+    // mata pelajaran, dan tanda tangan diisi tangan, jadi tidak tercetak. Nama
+    // siswa juga tidak.
     public function test_operator_mencetak_absen_pengawas_satu_hari(): void
     {
         $this->operator->sekolah->update([
@@ -86,12 +88,13 @@ class AbsenPengawasTest extends TestCase
             ->assertSeeInOrder(['/storage/logo/tutwuri.webp', 'DAFTAR HADIR PENGAWAS UJIAN', 'Ujian Akhir Semester · Tahun Pelajaran 2026/2027', 'Jl. Galang No. 1, Bekasi', '/storage/logo/lambang.webp'], false)
             ->assertSeeInOrder(['Hari, tanggal', 'Rabu, 25 November 2026'])
             ->assertSeeInOrder(['Nomor', 'Nama pengawas', 'Ruang', 'Mata pelajaran', 'Kelas', 'Tanda tangan'])
-            ->assertSeeInOrder(['Ruang 3', 'Matematika', 'XII DKV 1'])
+            ->assertSeeInOrder(['Ruang 3', 'XII DKV 1'])
+            ->assertDontSee('Matematika')
             ->assertDontSee('Siti Rahma')
             ->assertDontSee('DAFTAR HADIR PESERTA UJIAN');
 
         $this->assertSame(
-            [['nomor' => 1, 'ruang' => 'Ruang 3', 'mapel' => 'Matematika', 'kelas' => 'XII DKV 1']],
+            [['nomor' => 1, 'ruang' => 'Ruang 3', 'kelas' => 'XII DKV 1']],
             $balasan->viewData('kelompok')[0]['baris']->all(),
         );
     }
@@ -133,37 +136,48 @@ class AbsenPengawasTest extends TestCase
         $this->assertEqualsWithDelta(7.9, $tinggi(22), 0.001);
     }
 
-    // Baris yang mapelnya terlipat dua baris lebih tinggi, jadi baris lain
-    // dirapatkan supaya jumlahnya tetap muat.
+    // Baris yang kelasnya terlipat dua baris lebih tinggi, jadi baris lain
+    // dirapatkan supaya jumlahnya tetap muat. Mata pelajaran kosong, jadi
+    // nama mapel yang panjang tidak ikut dihitung.
     public function test_baris_terlipat_membuat_baris_lain_dirapatkan(): void
     {
-        $panjang = Mapel::create([
+        $panjang = Kelas::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'tahun_ajaran_id' => $this->tahun->id,
+            'nama' => 'XII DESAIN KOMUNIKASI VISUAL 1',
+            'tingkat' => 12,
+        ]);
+        $mapelPanjang = Mapel::create([
             'sekolah_id' => $this->guru->sekolah_id,
             'kode' => 'PAI',
             'nama' => 'Pendidikan Agama Islam dan Budi Pekerti, Pendidikan Agama Kristen',
         ]);
-        $paket = $this->buatPaketDraf(['mapel_id' => $panjang->id, 'status' => 'terkunci']);
+        $paket = $this->buatPaketDraf(['mapel_id' => $mapelPanjang->id, 'status' => 'terkunci']);
 
+        // 18 baris, enam di antaranya berkelas panjang. Tanpa itu 8,1 mm
+        // (lihat tes sebelumnya). Kalau mapel panjang ikut dihitung, semua
+        // baris terlipat dan lembarnya jadi dua.
         foreach (range(1, 17) as $nomor) {
-            $this->ruangLain('Ruang '.($nomor + 10), $this->pagi->copy(), $nomor <= 6 ? $paket : null);
+            $this->ruangLain('Ruang '.($nomor + 10), $this->pagi->copy(), $paket, $nomor <= 6 ? $panjang : null);
         }
 
-        $tinggi = $this->actingAs($this->operator)->get($this->alamat())->assertOk()->viewData('tinggiBaris');
-
-        $this->assertLessThan(8.1, $tinggi);
-        $this->assertGreaterThanOrEqual(7, $tinggi);
+        $this->assertEqualsWithDelta(7.5, $this->actingAs($this->operator)->get($this->alamat())->assertOk()->viewData('tinggiBaris'), 0.001);
     }
 
     private int $ruangTambahan = 0;
 
-    public function test_ruang_campur_dua_mapel_digabung_dengan_koma(): void
+    // Ruang gabungan dua mapel tetap satu baris, dan nama mapelnya tidak
+    // tercetak karena kolomnya diisi pengawas.
+    public function test_ruang_campur_dua_mapel_tetap_satu_baris_tanpa_nama_mapel(): void
     {
         $this->tempatkan('Budi', $this->buatPaketDraf(['mapel_id' => $this->mapelLain()->id, 'status' => 'terkunci']), $this->sesi);
 
-        $balasan = $this->actingAs($this->operator)->get($this->alamat())->assertOk();
+        $balasan = $this->actingAs($this->operator)->get($this->alamat())
+            ->assertOk()
+            ->assertDontSee('Bahasa Indonesia')
+            ->assertDontSee('Matematika');
 
-        $this->assertSame('Bahasa Indonesia, Matematika', $balasan->viewData('kelompok')[0]['baris'][0]['mapel']);
-        $this->assertSame('XII DKV 1', $balasan->viewData('kelompok')[0]['baris'][0]['kelas']);
+        $this->assertSame([['nomor' => 1, 'ruang' => 'Ruang 3', 'kelas' => 'XII DKV 1']], $balasan->viewData('kelompok')[0]['baris']->all());
     }
 
     // Ulangan harian dijaga gurunya sendiri, ruang tanpa siswa tidak punya

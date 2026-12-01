@@ -48,10 +48,8 @@ class SesiController extends Controller
 
     private const ABSEN_HALAMAN_KEDUA_MM = 180;
 
-    // Perkiraan huruf satu baris di kolom Mata pelajaran (75 mm) dan Kelas
-    // (48 mm) pada huruf 12 px. Lebih dari itu tulisannya terlipat.
-    private const ABSEN_HURUF_MAPEL = 42;
-
+    // Perkiraan huruf satu baris di kolom Kelas (48 mm) pada huruf 12 px.
+    // Lebih dari itu tulisannya terlipat.
     private const ABSEN_HURUF_KELAS = 26;
 
     private const PESAN_TANPA_PENGAWAS = 'Mode pengawas sedang mati. Nyalakan dulu di Pengaturan.';
@@ -539,8 +537,7 @@ class SesiController extends Controller
             ->with([
                 'siswa:id',
                 'siswa.kelas' => fn ($kelas) => $kelas->whereIn('tahun_ajaran_id', $sesi->pluck('tahun_ajaran_id')->unique()),
-                'paket:id,mapel_id,jenis_ujian',
-                'paket.mapel:id,nama',
+                'paket:id,jenis_ujian',
             ])
             ->get()
             ->groupBy('sesi_id');
@@ -561,7 +558,9 @@ class SesiController extends Controller
                             return [
                                 'nomor' => ++$nomor,
                                 'ruang' => $satu->ruangan,
-                                'mapel' => $murid->pluck('paket.mapel.nama')->unique()->sort(SORT_NATURAL | SORT_FLAG_CASE)->implode(', '),
+                                // Mata pelajaran sengaja tidak dikirim. Kolomnya
+                                // diisi tangan pengawas, keputusan pemilik produk
+                                // 1 Desember 2026.
                                 'kelas' => $murid
                                     ->map(fn (PesertaUjian $siswa) => $siswa->siswa->kelas->firstWhere('tahun_ajaran_id', $satu->tahun_ajaran_id)?->nama)
                                     ->filter()->unique()
@@ -593,7 +592,7 @@ class SesiController extends Controller
 
     // Lega dulu: satu lembar kalau barisnya masih paling pendek 7 mm, selain
     // itu dua lembar dengan baris selega mungkin (paling tinggi 9 mm, paling
-    // pendek 6,5 mm). Baris yang teksnya terlipat lebih tinggi dari yang lain
+    // pendek 6,5 mm). Baris yang kelasnya terlipat lebih tinggi dari yang lain
     // (9,5 mm untuk dua baris tulisan), jadi tinggi bersama dicari yang
     // jumlahnya masih muat. Satu baris disisihkan di dua lembar karena baris
     // yang tidak muat pindah utuh. Semua hitungan dalam persepuluh milimeter.
@@ -601,11 +600,7 @@ class SesiController extends Controller
     {
         $alami = $kelompok
             ->flatMap(fn (array $satu) => $satu['baris'])
-            ->map(fn (array $baris) => 15 + 40 * max(
-                1,
-                (int) ceil(mb_strlen($baris['mapel']) / self::ABSEN_HURUF_MAPEL),
-                (int) ceil(mb_strlen($baris['kelas']) / self::ABSEN_HURUF_KELAS),
-            ));
+            ->map(fn (array $baris) => 15 + 40 * max(1, (int) ceil(mb_strlen($baris['kelas']) / self::ABSEN_HURUF_KELAS)));
         $pemisah = $kelompok->count() > 1 ? $kelompok->count() * 65 : 0;
         $muat = fn (int $tinggi, int $ruang) => $alami->sum(fn (int $dasar) => max($tinggi, $dasar)) + $pemisah <= $ruang;
 

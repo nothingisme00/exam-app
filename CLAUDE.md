@@ -11390,13 +11390,18 @@ halamannya `resources/views/absen-pengawas.blade.php`. Hal yang gampang rusak:
 
 1. **Operator saja,** dan alamatnya di kelompok `/pengawas` supaya tetap bisa
    dicetak saat langganan habis, sama dengan daftar hadir siswa.
-2. **Satu baris per ruang per jam,** mapel dan kelas ruang itu digabung koma
-   kalau lebih dari satu. Kolomnya tetap enam. Jam mulai yang berbeda dipisah
-   baris `Pukul 07:30 - 09:00` di dalam tabel, dan hanya kalau harinya lebih
-   dari satu jam mulai. Nomornya berjalan terus sepanjang hari.
-3. **Nama pengawas sengaja kosong,** diisi tangan. Jangan menulis
-   `pengawas.nama` tanpa bertanya, karena pengawas dari link baru ada setelah
-   ruangnya dibuka.
+2. **Satu baris per ruang per jam,** kelas ruang itu digabung koma kalau lebih
+   dari satu. Kolomnya tetap enam. Jam mulai yang berbeda dipisah baris
+   `Pukul 07:30 - 09:00` di dalam tabel, dan hanya kalau harinya lebih dari
+   satu jam mulai. Nomornya berjalan terus sepanjang hari.
+3. **Nama pengawas, Mata pelajaran, dan Tanda tangan sengaja kosong,** diisi
+   tangan. Jangan menulis `pengawas.nama` tanpa bertanya, karena pengawas dari
+   link baru ada setelah ruangnya dibuka. Mapel dikosongkan di hari yang sama
+   atas keputusan pemilik produk, karena nama mapel ruang campur agama terlalu
+   panjang dan membuat lembar padat. Kolomnya tetap ada dan selebar 45 mm
+   supaya cukup untuk ditulis. Kunci `mapel` tidak dikirim ke view dan
+   `paket.mapel` tidak dimuat. Menulis daftar singkatan mapel hari itu di atas
+   tabel ditawarkan dan tidak dipilih.
 4. **Ruang ulangan harian dan ruang tanpa siswa tidak ikut,** lewat
    `bukanUlangan()` dan penyaring peserta. Ulangan dijaga gurunya sendiri.
 5. **Kop dan dasar CSS kembar dengan `daftar-hadir.blade.php`,** termasuk
@@ -11405,19 +11410,20 @@ halamannya `resources/views/absen-pengawas.blade.php`. Hal yang gampang rusak:
 6. **Mendatar, ringkas tapi lega,** permintaan pemilik produk di hari yang
    sama sesudah versi tegak yang dirapatkan terasa padat (baris 6,5 mm dan
    teks sering terlipat). A4 mendatar, `.lembar` 277 mm, huruf 12 piksel,
-   bingkai penuh tetap. Mendatar membuat kolom Mapel dan Kelas jarang terlipat,
-   jadi baris tidak perlu dirapatkan. Jumlah ruang per hari tentatif tergantung
-   sekolah, jadi tinggi baris dihitung `tinggiBarisAbsen`: **satu lembar kalau
-   barisnya masih paling pendek 7 mm, selain itu dua lembar dengan baris
-   selega mungkin**, paling tinggi 9 mm dan paling pendek 6,5 mm. Baris yang
-   mapel atau kelasnya diperkirakan terlipat (`ABSEN_HURUF_MAPEL` 42 dan
-   `ABSEN_HURUF_KELAS` 26 huruf) dihitung 9,5 mm, jadi baris lain dirapatkan
-   supaya jumlahnya tetap muat. Sisa tinggi `ABSEN_HALAMAN_PERTAMA_MM` 147 dan
-   `ABSEN_HALAMAN_KEDUA_MM` 180 diukur lewat Chrome: kop sampai tabel 33 mm,
-   kepala tabel 7 mm. Ditakar lewat PDF Chrome tanpa layar: 14 ruang satu
-   lembar, 20 sampai 28 ruang dua lembar berbaris 9 mm, 46 ruang tanpa teks
-   terlipat dan 40 ruang dengan banyak teks terlipat masih dua lembar, 46 ruang
-   dengan banyak teks terlipat jadi tiga lembar. Pindah otomatis ke tegak kalau
+   bingkai penuh tetap. Lebar kolom Nomor 14, Nama pengawas 70, Ruang 40, Mata
+   pelajaran 45, Kelas 48, Tanda tangan 60 mm. Mendatar membuat kolom Kelas
+   jarang terlipat, jadi baris tidak perlu dirapatkan. Jumlah ruang per hari
+   tentatif tergantung sekolah, jadi tinggi baris dihitung `tinggiBarisAbsen`:
+   **satu lembar kalau barisnya masih paling pendek 7 mm, selain itu dua lembar
+   dengan baris selega mungkin**, paling tinggi 9 mm dan paling pendek 6,5 mm.
+   Baris yang kelasnya diperkirakan terlipat (`ABSEN_HURUF_KELAS` 26 huruf)
+   dihitung 9,5 mm, jadi baris lain dirapatkan supaya jumlahnya tetap muat.
+   Sisa tinggi `ABSEN_HALAMAN_PERTAMA_MM` 147 dan `ABSEN_HALAMAN_KEDUA_MM` 180
+   diukur lewat Chrome: kop sampai tabel 33 mm, kepala tabel 7 mm. Ditakar
+   lewat PDF Chrome tanpa layar sesudah mapel dikosongkan: 14 ruang satu
+   lembar, 28 ruang dua lembar berbaris 9 mm, 46 ruang berkelas pendek dan 40
+   ruang yang sepertiganya berkelas gabungan panjang masih dua lembar, 46 ruang
+   yang sepertiganya berkelas gabungan panjang jadi tiga lembar. Pindah otomatis ke tegak kalau
    ruangnya lebih dari itu ditawarkan dan belum dibuat. Kalau kop, huruf, atau
    lebar kolom diubah, ukur ulang dua konstanta tinggi itu. Belum dicoba dengan
    logo, data sungguhan, dan printer sekolah.

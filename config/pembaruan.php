@@ -30,8 +30,8 @@ return [
                 'judul' => 'Cetak absen pengawas',
                 'isi' => [
                     'Tombol di tiap hari pada Jadwal ujian',
-                    'Ruang, mapel, dan kelas terisi sendiri',
-                    'Nama dan tanda tangan diisi pengawas',
+                    'Ruang dan kelas terisi sendiri',
+                    'Nama, mapel, dan tanda tangan diisi pengawas',
                 ],
             ],
         ],
