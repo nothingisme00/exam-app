@@ -50,6 +50,7 @@
             padding: 24px;
             border: 1px solid #cbd5e1;
             background: #fff;
+            color: #000;
         }
 
         p { margin: 0; }
@@ -57,14 +58,14 @@
         /* Logo kedua di kiri, logo sekolah di kanan. Kalau hanya satu, sisi
            lainnya pengimbang selebar logo supaya tulisan tetap di tengah. Garis
            bawah ganda lewat ::after, karena bayangan tidak selalu tercetak. */
-        .kop { position: relative; display: flex; align-items: center; gap: 4mm; margin-bottom: 2.5mm; padding-bottom: 1mm; border-bottom: 2.5px solid #0f172a; }
-        .kop::after { content: ''; position: absolute; left: 0; right: 0; bottom: -4px; border-bottom: 1px solid #0f172a; }
+        .kop { position: relative; display: flex; align-items: center; gap: 4mm; margin-bottom: 2.5mm; padding-bottom: 1mm; border-bottom: 2.5px solid #000; }
+        .kop::after { content: ''; position: absolute; left: 0; right: 0; bottom: -4px; border-bottom: 1px solid #000; }
         .kop img, .kop .pengimbang { flex: none; width: 12mm; height: 12mm; object-fit: contain; }
         .kop .teks { flex: 1; min-width: 0; text-align: center; line-height: 1.2; }
         .kop .sekolah { font-size: 14px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
         .kop .judul { font-size: 16px; font-weight: 700; }
         .kop .ujian { font-size: 11px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; }
-        .kop .alamat { font-size: 10px; color: #334155; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .kop .alamat { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
         table { width: 100%; border-collapse: collapse; }
 
@@ -76,19 +77,23 @@
            dirapatkan. Lebar kolom tetap lewat <colgroup>, jumlahnya 277 mm.
            Pengawas, mata pelajaran, dan tanda tangan diisi tangan, jadi
            ketiganya diberi ruang lega. Tinggi baris dari controller: satu
-           lembar kalau masih lega, selain itu dua lembar. Warna dan garis
-           mengikuti gambar contoh pemilik produk 1 Desember 2026. */
-        .daftar { font-size: 12px; table-layout: fixed; }
-        .daftar th, .daftar td { border: 1px solid #94a3b8; padding: .6mm 2.5mm; vertical-align: middle; }
-        .daftar th { height: 7mm; background: #dbeafe; color: #1e3a8a; font-size: 11px; letter-spacing: .04em; text-align: center; }
+           lembar kalau masih lega, selain itu dua lembar.
+
+           Gaya formal hitam semua tanpa latar warna, keputusan pemilik produk
+           1 Desember 2026 yang menggantikan biru dari gambar contohnya. Garis
+           luar dan garis bawah kepala tabel lebih tebal supaya kerangkanya
+           tegas. */
+        .daftar { font-size: 12px; table-layout: fixed; border: 1.5px solid #000; }
+        .daftar th, .daftar td { border: 1px solid #000; padding: .6mm 2.5mm; vertical-align: middle; }
+        .daftar th { height: 7mm; font-size: 11px; letter-spacing: .04em; text-align: center; border-bottom-width: 1.5px; }
         .daftar td { height: var(--tinggi-baris); line-height: 1.25; }
         .daftar thead { display: table-header-group; }
         tr { break-inside: avoid; }
 
         /* Susunan kolom NO, WAKTU, PENGAWAS, KELAS, RUANG, MATA PELAJARAN,
            TTD, permintaan pemilik produk 1 Desember 2026. */
-        .no { width: 14mm; text-align: center; color: #1e3a8a; }
-        .waktu { width: 36mm; white-space: nowrap; text-align: center; color: #1e3a8a; font-family: Consolas, 'Courier New', monospace; }
+        .no { width: 14mm; text-align: center; font-variant-numeric: tabular-nums; }
+        .waktu { width: 36mm; white-space: nowrap; text-align: center; font-variant-numeric: tabular-nums; }
         .nama { width: 72mm; }
         .kelas { width: 46mm; text-align: center; }
         /* Tiap nama kelas terlipat utuh, bukan di tengah namanya. Nama yang
@@ -97,18 +102,15 @@
         .ruang { width: 38mm; text-align: center; }
         .mapel { width: 38mm; }
         .ttd { width: 33mm; }
-        /* Judul kolom tetap memakai huruf judul, bukan huruf mesin ketik. */
-        .daftar th.waktu { font-family: inherit; }
 
         /* Pemisah jenjang di dalam tabel, bukan kolom, supaya kolomnya tetap tujuh. */
-        .daftar .pemisah { height: 6mm; background: #f1f5f9; color: #1e3a8a; font-weight: 700; text-align: left; text-transform: uppercase; }
+        .daftar .pemisah { height: 6mm; font-weight: 700; text-align: left; text-transform: uppercase; letter-spacing: .04em; }
 
         @media print {
             body { background: #fff; padding: 0; }
             .atas { display: none; }
             /* A4 mendatar dikurangi margin 10 mm, tidak mengikuti lebar layar HP. */
             .lembar { width: 277mm; zoom: 1 !important; max-width: none; padding: 0; border: 0; }
-            th, .pemisah { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
 
         @page { size: A4 landscape; margin: 10mm; }

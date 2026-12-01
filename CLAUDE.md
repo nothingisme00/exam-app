@@ -11464,10 +11464,14 @@ halamannya `resources/views/absen-pengawas.blade.php`. Hal yang gampang rusak:
    sama sesudah versi tegak yang dirapatkan terasa padat (baris 6,5 mm dan
    teks sering terlipat). A4 mendatar, `.lembar` 277 mm, huruf 12 piksel,
    bingkai penuh tetap. Lebar kolom NO 14, WAKTU 36 (`nowrap`), PENGAWAS 72,
-   KELAS 46, RUANG 38, MATA PELAJARAN 38, TTD 33 mm. Gaya dari gambar contoh:
-   judul kolom biru tua `#1e3a8a` 11 piksel berjarak huruf di latar biru muda,
-   NO dan jam biru tua, jam huruf mesin ketik (`Consolas`), Kelas dan Ruang
-   rata tengah, garis tabel `#94a3b8`. Mendatar membuat kolom Kelas
+   KELAS 46, RUANG 38, MATA PELAJARAN 38, TTD 33 mm. **Gaya formal hitam
+   semua,** permintaan pemilik produk di malam yang sama: tulisan dan garis
+   `#000` tanpa latar warna, garis luar tabel dan garis bawah kepala tabel 1,5
+   piksel, judul kolom tebal kapital 11 piksel berjarak huruf, NO dan jam huruf
+   Arial biasa dengan `tabular-nums`, Kelas dan Ruang rata tengah. Ini
+   menggantikan gaya gambar contohnya (latar biru muda, tulisan biru tua, jam
+   huruf mesin ketik `Consolas`, garis abu `#94a3b8`). Jangan mengembalikan
+   warna tanpa bertanya. Mendatar membuat kolom Kelas
    jarang terlipat, jadi baris tidak perlu dirapatkan. Jumlah ruang per hari
    tentatif tergantung sekolah, jadi tinggi baris dihitung `tinggiBarisAbsen`:
    **satu lembar kalau barisnya masih paling pendek 7 mm, selain itu dua lembar
