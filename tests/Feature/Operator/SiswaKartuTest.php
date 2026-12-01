@@ -521,6 +521,46 @@ class SiswaKartuTest extends TestCase
         $this->get('/operator/kartu/'.$kelas->id)->assertOk()->assertViewHas('tabJenjang', []);
     }
 
+    // Kartu siswa yang dicentang di menu Siswa, keputusan pemilik produk 1
+    // Desember 2026. Per kelas, jadi nomor siswa kelas lain tidak tercetak.
+    public function test_kartu_hanya_untuk_siswa_yang_dicentang(): void
+    {
+        [$admin, $kelas] = $this->dataAwal();
+        $lain = Kelas::create([
+            'sekolah_id' => $admin->sekolah_id, 'tahun_ajaran_id' => $kelas->tahun_ajaran_id, 'nama' => 'X TKJ 1', 'tingkat' => 10,
+        ]);
+        [$siti, , $andi] = collect([[$kelas, 'Siti Rahma'], [$kelas, 'Budi Santoso'], [$lain, 'Andi Saputra']])
+            ->map(function (array $isi, int $urut) use ($admin) {
+                $siswa = Pengguna::create([
+                    'sekolah_id' => $admin->sekolah_id,
+                    'peran' => Peran::Siswa,
+                    'nama' => $isi[1],
+                    'identitas' => 'pilih'.$urut,
+                    'kata_sandi' => 'rahasia123',
+                ]);
+                $isi[0]->siswa()->attach($siswa->id);
+
+                return $siswa;
+            });
+
+        $this->actingAs($admin)->get("/operator/kartu/{$kelas->id}?siswa={$siti->id}")
+            ->assertOk()
+            ->assertSee('Siti Rahma')
+            ->assertDontSee('Budi Santoso')
+            ->assertSee('1 kartu.')
+            ->assertSee("siswa={$siti->id}", false);
+
+        $this->get("/operator/kartu/{$kelas->id}?siswa={$siti->id},{$andi->id}")
+            ->assertOk()
+            ->assertSee('Siti Rahma')
+            ->assertDontSee('Andi Saputra');
+
+        $this->get("/operator/kartu/{$kelas->id}?siswa={$andi->id}")->assertNotFound();
+        $this->get("/operator/kartu/{$kelas->id}?siswa=abc")->assertNotFound();
+        $this->get("/operator/kartu/{$kelas->id}?siswa[]={$siti->id}")->assertOk()->assertSee('Budi Santoso');
+        $this->get("/operator/kartu/{$kelas->id}")->assertOk()->assertSee('Siti Rahma')->assertSee('Budi Santoso');
+    }
+
     private function dataAwal(): array
     {
         $admin = $this->buatAkun(Peran::Operator, 'admin');

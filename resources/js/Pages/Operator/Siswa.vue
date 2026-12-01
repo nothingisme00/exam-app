@@ -583,16 +583,39 @@ async function hapus(satu) {
         </template>
 
         <template v-if="dipilih.length" #kaki>
+            <!-- Batal berupa silang seperti bilah pilihan Pembagian ruang, supaya
+                 di HP 360 cukup dua baris: hitungan dan Cetak kartu, lalu
+                 pilihan kelas dan Pindahkan. -->
             <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <p class="text-base text-slate-600">{{ dipilih.length }} siswa dipilih</p>
-                <select v-model="tujuan" class="isian w-auto min-w-44 grow sm:grow-0" aria-label="Pindah ke kelas">
-                    <option :value="null" disabled>Pindah ke kelas</option>
-                    <option v-for="satu in kelas.filter((k) => k.id !== kelasTerpilih?.id)" :key="satu.id" :value="satu.id">
-                        {{ satu.nama }}
-                    </option>
-                </select>
-                <div class="ml-auto flex gap-2">
-                    <button type="button" class="tombol tombol-sekunder" @click="dipilih = []">Batal</button>
+                <div class="-ml-2 flex items-center gap-1">
+                    <button
+                        type="button"
+                        class="flex size-11 shrink-0 items-center justify-center rounded-tombol text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                        aria-label="Batal memilih"
+                        title="Batal memilih"
+                        @click="dipilih = []"
+                    >
+                        <Ikon nama="tutup" kelas="h-5 w-5" />
+                    </button>
+                    <p class="text-base text-slate-600">{{ dipilih.length }} siswa dipilih</p>
+                </div>
+                <!-- Kartu siswa yang dicentang saja, keputusan pemilik produk
+                     1 Desember 2026, misalnya kartu yang hilang. -->
+                <a
+                    :href="'/operator/kartu/' + kelasTerpilih.id + '?siswa=' + dipilih.join(',')"
+                    target="_blank"
+                    rel="noopener"
+                    class="tombol tombol-sekunder ml-auto sm:ml-0"
+                >
+                    Cetak kartu
+                </a>
+                <div class="flex basis-full gap-2 sm:ml-auto sm:basis-auto">
+                    <select v-model="tujuan" class="isian w-auto min-w-0 grow sm:min-w-44 sm:grow-0" aria-label="Pindah ke kelas">
+                        <option :value="null" disabled>Pindah ke kelas</option>
+                        <option v-for="satu in kelas.filter((k) => k.id !== kelasTerpilih?.id)" :key="satu.id" :value="satu.id">
+                            {{ satu.nama }}
+                        </option>
+                    </select>
                     <button type="button" class="tombol tombol-utama" :disabled="! tujuan" @click="pindahkan">Pindahkan</button>
                 </div>
             </div>

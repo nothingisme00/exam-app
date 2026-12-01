@@ -11341,3 +11341,33 @@ Diperiksa lewat browse di 320, 360, dan 1366 piksel di porta 8020 dengan ruang
 uji SMK Contoh yang sudah dihapus lagi, sebagai Budi, operator, dan pengawas
 dari link. Tombol Kumpulkan di kartu tanya tidak ditekan. Tesnya di `JagaTest`,
 `LinkPengawasTest`, dan `UlanganHarianTest`.
+
+## Perubahan 1 Desember 2026: cetak kartu siswa terpilih
+
+Pemilik produk minta operator bisa memilih siswa yang dicetak kartunya,
+misalnya kartu Siti yang hilang, tanpa mencetak satu kelas penuh. Dipilih
+**per kelas**: centang di menu Siswa lalu Cetak kartu. Centang yang tetap ada
+saat ganti kelas (lintas kelas) tidak dipilih, karena Pindah kelas bergantung
+pada centang yang dikosongkan tiap ganti kelas. PRD 7.1 sudah diperbarui.
+Tidak ada migrasi.
+
+Tombol Cetak kartu di bilah bawah "3 siswa dipilih" `Operator/Siswa.vue`,
+di antara Batal dan Pindahkan, membuka `/operator/kartu/{kelas}?siswa=12,15`.
+Hal yang gampang rusak:
+
+1. **Saringannya `whereIn` di dalam relasi `siswa` kelas itu,** lewat
+   parameter `hanyaSiswa` di `KartuController::tampilkan`. Nomor siswa kelas
+   lain atau sekolah lain tidak pernah tercetak, dan kelasnya tetap dijaga
+   `pastikanMilikSekolah`.
+2. **Saringan yang tidak menyisakan satu kartu pun dibalas 404,** termasuk
+   `?siswa=abc`. `?siswa[]=` yang bukan teks diabaikan dan tetap mencetak
+   seisi kelas.
+3. **Hanya `cetak` yang membaca `?siswa=`.** Cetak semua kartu dan kartu
+   simulasi tidak berubah.
+4. Tombol UTS dan UAS di halaman cetak membawa `?siswa=` lewat
+   `fullUrlWithQuery` yang sudah ada.
+5. Saringan Jurusan dan Agama ditambah Pilih semua otomatis jadi cara
+   mencetak kartu satu agama di satu kelas.
+
+Tesnya `test_kartu_hanya_untuk_siswa_yang_dicentang` di `SiswaKartuTest`,
+sudah dibuktikan merah di kode lama.

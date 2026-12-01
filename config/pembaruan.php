@@ -21,6 +21,22 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-01-4',
+        'versi' => '1.65',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'cetak',
+                'judul' => 'Cetak kartu siswa terpilih',
+                'isi' => [
+                    'Centang siswa di menu Siswa',
+                    'Tekan Cetak kartu di bilah bawah',
+                    'Cocok untuk kartu yang hilang',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-12-01-3',
         'versi' => '1.64',
         'guru' => [

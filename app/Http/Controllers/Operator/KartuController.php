@@ -21,7 +21,15 @@ class KartuController extends Controller
     {
         $this->pastikanMilikSekolah($request, $kelas);
 
-        return self::tampilkan($request, collect([$kelas]), $request->user()->sekolah);
+        // Hanya siswa yang dicentang di menu Siswa (?siswa=12,15), keputusan
+        // pemilik produk 1 Desember 2026. Disaring di dalam relasi siswa kelas
+        // ini, jadi nomor siswa kelas lain tidak pernah tercetak.
+        $pilihan = $request->query('siswa');
+        $hanyaSiswa = is_string($pilihan)
+            ? array_map('intval', array_filter(explode(',', $pilihan), 'ctype_digit'))
+            : null;
+
+        return self::tampilkan($request, collect([$kelas]), $request->user()->sekolah, $hanyaSiswa);
     }
 
     // Semua kelas tahun ajaran aktif sekaligus, satu lembar per kelas,
@@ -51,7 +59,7 @@ class KartuController extends Controller
 
     // Dipakai juga kartu siswa simulasi, yang kelasnya milik sekolah latihan.
     /** @param Collection<int, Kelas> $kelas */
-    public static function tampilkan(Request $request, Collection $kelas, Sekolah $sekolah): View
+    public static function tampilkan(Request $request, Collection $kelas, Sekolah $sekolah, ?array $hanyaSiswa = null): View
     {
         // Tab jenjang untuk Cetak semua kartu, keputusan pemilik produk 1
         // Desember 2026. Berupa alamat (?jenjang=10), sama dengan daftar hadir.
@@ -81,6 +89,7 @@ class KartuController extends Controller
         $kelompok = $kelas->map(fn (Kelas $satu) => [
             'kelas' => $satu->nama,
             'siswa' => $satu->siswa()
+                ->when($hanyaSiswa !== null, fn ($query) => $query->whereIn('pengguna.id', $hanyaSiswa))
                 ->orderByRaw('anggota_kelas.nomor_absen nulls last')
                 ->orderBy('nama')
                 ->get(['pengguna.id', 'nama', 'identitas', 'nomor_induk', 'kata_sandi_kartu'])
@@ -91,6 +100,9 @@ class KartuController extends Controller
                     'kata_sandi' => $siswa->kata_sandi_kartu,
                 ]),
         ]);
+        $jumlahKartu = $kelompok->sum(fn (array $satu) => $satu['siswa']->count());
+
+        abort_if($hanyaSiswa !== null && $jumlahKartu === 0, 404);
 
         $tampilan = TampilanSekolah::isi($sekolah);
         $sebutan = TampilanSekolah::sebutan($sekolah);
@@ -115,7 +127,7 @@ class KartuController extends Controller
             'judulHalaman' => $kelas->count() === 1 ? $kelas->first()->nama : ($jenjang ? PaketUjian::namaTingkat($jenjang) : 'semua kelas'),
             'tabJenjang' => $tabJenjang,
             'kelompok' => $kelompok,
-            'jumlahKartu' => $kelompok->sum(fn (array $satu) => $satu['siswa']->count()),
+            'jumlahKartu' => $jumlahKartu,
             'tahunAjaran' => $kelas->first()->tahunAjaran->nama,
             'ujian' => $ujian,
             'sebutanUjian' => $sebutan[$ujian],
