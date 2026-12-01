@@ -84,17 +84,20 @@
         .daftar thead { display: table-header-group; }
         tr { break-inside: avoid; }
 
+        /* Susunan kolom Nomor, Waktu, Nama, Kelas, Ruang, Mapel, TTD,
+           permintaan pemilik produk 1 Desember 2026. */
         .no { width: 14mm; text-align: center; }
-        .nama { width: 70mm; }
-        .ruang { width: 40mm; }
-        .mapel { width: 45mm; }
+        .waktu { width: 30mm; white-space: nowrap; text-align: center; }
+        .nama { width: 62mm; }
         .kelas { width: 48mm; }
         /* Tiap nama kelas terlipat utuh, bukan di tengah namanya. Nama yang
            lebih lebar dari kolom tetap terlipat di dalamnya. */
         .satu-kelas { display: inline-block; }
-        .ttd { width: 60mm; }
+        .ruang { width: 40mm; }
+        .mapel { width: 38mm; }
+        .ttd { width: 45mm; }
 
-        /* Pemisah jenjang di dalam tabel, bukan kolom, supaya kolomnya tetap enam. */
+        /* Pemisah jenjang di dalam tabel, bukan kolom, supaya kolomnya tetap tujuh. */
         .daftar .pemisah { height: 6mm; background: #f1f5f9; font-weight: 700; text-align: left; }
 
         @media print {
@@ -109,18 +112,19 @@
     </style>
 </head>
 <body>
-    @php($jumlahRuang = $kelompok->sum(fn ($satu) => $satu['baris']->count()))
+    {{-- Satu baris satu ruang pada satu jam, jadi yang dihitung baris. --}}
+    @php($jumlahBaris = $kelompok->sum(fn ($satu) => $satu['baris']->count()))
     <div class="atas">
         <h1>{{ $judul }}</h1>
-        @if ($jumlahRuang === 0)
+        @if ($jumlahBaris === 0)
             <p>Belum ada ruang berisi siswa di hari ini.</p>
         @else
-            <p>{{ $jumlahRuang }} ruang. Cetak lalu serahkan ke pengawas untuk diisi dan ditandatangani.</p>
+            <p>{{ $jumlahBaris }} baris. Cetak lalu serahkan ke pengawas untuk diisi dan ditandatangani.</p>
             <button type="button" class="tombol" onclick="window.print()">Cetak</button>
         @endif
     </div>
 
-    @if ($jumlahRuang > 0)
+    @if ($jumlahBaris > 0)
     <div class="lembar">
         <div class="kop">
             @if ($logo || $logoKedua)
@@ -147,20 +151,22 @@
         <table class="daftar" style="--tinggi-baris: {{ $tinggiBaris }}mm">
             <colgroup>
                 <col class="no">
+                <col class="waktu">
                 <col class="nama">
+                <col class="kelas">
                 <col class="ruang">
                 <col class="mapel">
-                <col class="kelas">
                 <col class="ttd">
             </colgroup>
             <thead>
                 <tr>
                     <th class="no">Nomor</th>
-                    <th class="nama">Nama pengawas</th>
-                    <th class="ruang">Ruang</th>
-                    <th class="mapel">Mata pelajaran</th>
+                    <th class="waktu">Waktu</th>
+                    <th class="nama">Nama</th>
                     <th class="kelas">Kelas</th>
-                    <th class="ttd">Tanda tangan</th>
+                    <th class="ruang">Ruang</th>
+                    <th class="mapel">Mapel</th>
+                    <th class="ttd">TTD</th>
                 </tr>
             </thead>
             <tbody>
@@ -168,17 +174,18 @@
                     {{-- Satu baris pemisah hanya kalau hari itu lebih dari satu
                          jenjang. --}}
                     @if ($kelompok->count() > 1)
-                        <tr><td class="pemisah" colspan="6">{{ $satuJenjang['nama'] }}</td></tr>
+                        <tr><td class="pemisah" colspan="7">{{ $satuJenjang['nama'] }}</td></tr>
                     @endif
                     @foreach ($satuJenjang['baris'] as $baris)
                         <tr>
                             <td class="no">{{ $baris['nomor'] }}</td>
+                            <td class="waktu">{{ $baris['waktu'] }}</td>
                             <td class="nama"></td>
-                            <td class="ruang">{{ $baris['ruang'] }}</td>
-                            <td class="mapel"></td>
                             {{-- Kelas yang dipecah ke beberapa ruang ditebalkan
                                  beserta nomor bagiannya. --}}
                             <td class="kelas">@foreach ($baris['kelas'] as $kelas)<span class="satu-kelas">@if ($kelas['bagian'])<strong>{{ $kelas['nama'] }} ({{ $kelas['bagian'] }})</strong>@else{{ $kelas['nama'] }}@endif{{ $loop->last ? '' : ',' }}</span>{{ $loop->last ? '' : ' ' }}@endforeach</td>
+                            <td class="ruang">{{ $baris['ruang'] }}</td>
+                            <td class="mapel"></td>
                             <td class="ttd"></td>
                         </tr>
                     @endforeach

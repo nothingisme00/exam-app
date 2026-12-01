@@ -87,14 +87,14 @@ class AbsenPengawasTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder(['/storage/logo/tutwuri.webp', 'DAFTAR HADIR PENGAWAS UJIAN', 'Ujian Akhir Semester · Tahun Pelajaran 2026/2027', 'Jl. Galang No. 1, Bekasi', '/storage/logo/lambang.webp'], false)
             ->assertSeeInOrder(['Hari, tanggal', 'Rabu, 25 November 2026'])
-            ->assertSeeInOrder(['Nomor', 'Nama pengawas', 'Ruang', 'Mata pelajaran', 'Kelas', 'Tanda tangan'])
-            ->assertSeeInOrder(['Ruang 3', 'XII DKV 1'])
+            ->assertSeeInOrder(['<th class="no">Nomor</th>', '>Waktu</th>', '>Nama</th>', '>Kelas</th>', '>Ruang</th>', '>Mapel</th>', '>TTD</th>'], false)
+            ->assertSeeInOrder(['07:30 - 09:00', 'XII DKV 1', 'Ruang 3'])
             ->assertDontSee('Matematika')
             ->assertDontSee('Siti Rahma')
             ->assertDontSee('DAFTAR HADIR PESERTA UJIAN');
 
         $this->assertSame(
-            [['nomor' => 1, 'ruang' => 'Ruang 3', 'kelas' => [['nama' => 'XII DKV 1', 'bagian' => null]]]],
+            [['nomor' => 1, 'waktu' => '07:30 - 09:00', 'ruang' => 'Ruang 3', 'kelas' => [['nama' => 'XII DKV 1', 'bagian' => null]]]],
             $balasan->viewData('kelompok')[0]['baris']->all(),
         );
     }
@@ -125,25 +125,29 @@ class AbsenPengawasTest extends TestCase
         $kelompok = $balasan->viewData('kelompok');
 
         $this->assertSame(['Kelas X', 'Kelas XII'], $kelompok->pluck('nama')->all());
-        $this->assertSame([['nomor' => 1, 'ruang' => 'Ruang 9', 'kelas' => [['nama' => 'X TKJ 1', 'bagian' => null]]]], $kelompok[0]['baris']->all());
+        $this->assertSame([['nomor' => 1, 'waktu' => '10:00 - 11:30', 'ruang' => 'Ruang 9', 'kelas' => [['nama' => 'X TKJ 1', 'bagian' => null]]]], $kelompok[0]['baris']->all());
         $this->assertSame(['Ruang 2', 'Ruang 3'], $kelompok[1]['baris']->pluck('ruang')->all());
         $this->assertSame([2, 3], $kelompok[1]['baris']->pluck('nomor')->all());
     }
 
-    // Satu baris per ruang seharian, pilihan pemilik produk. Ruang yang sama
-    // di dua jam ditulis sekali, kelas keduanya digabung.
-    public function test_ruang_yang_dipakai_dua_jam_satu_baris(): void
+    // Satu baris per ruang per jam, pilihan pemilik produk sejak kolom Waktu
+    // ditambah, supaya pengawas yang berganti antar jam punya tanda tangan
+    // sendiri. Dua baris ruang yang sama bersebelahan.
+    public function test_ruang_yang_dipakai_dua_jam_jadi_dua_baris(): void
     {
-        $this->ruangLain('Ruang 3', today()->setTime(10, 0), null, $this->kelasSepuluh('XII DKV 2'));
+        $this->ruangLain('Ruang 2', $this->pagi->copy());
+        $this->ruangLain('Ruang 3', today()->setTime(10, 0));
 
-        $kelompok = $this->actingAs($this->operator)->get($this->alamat())->assertOk()->viewData('kelompok');
+        $kelompok = $this->actingAs($this->operator)->get($this->alamat())
+            ->assertOk()
+            ->assertSeeInOrder(['Ruang 2', '07:30 - 09:00', 'Ruang 3', '10:00 - 11:30', 'Ruang 3'])
+            ->viewData('kelompok');
 
         $this->assertCount(1, $kelompok);
-        $this->assertSame([[
-            'nomor' => 1,
-            'ruang' => 'Ruang 3',
-            'kelas' => [['nama' => 'XII DKV 1', 'bagian' => null], ['nama' => 'XII DKV 2', 'bagian' => null]],
-        ]], $kelompok[0]['baris']->all());
+        $this->assertSame(
+            [[1, '07:30 - 09:00', 'Ruang 2'], [2, '07:30 - 09:00', 'Ruang 3'], [3, '10:00 - 11:30', 'Ruang 3']],
+            $kelompok[0]['baris']->map(fn ($satu) => [$satu['nomor'], $satu['waktu'], $satu['ruang']])->all(),
+        );
     }
 
     // Ruang campur jenjang masuk jenjang terkecil siswanya, sama dengan tab
@@ -220,7 +224,7 @@ class AbsenPengawasTest extends TestCase
             ->assertDontSee('Bahasa Indonesia')
             ->assertDontSee('Matematika');
 
-        $this->assertSame([['nomor' => 1, 'ruang' => 'Ruang 3', 'kelas' => [['nama' => 'XII DKV 1', 'bagian' => null]]]], $balasan->viewData('kelompok')[0]['baris']->all());
+        $this->assertSame([['nomor' => 1, 'waktu' => '07:30 - 09:00', 'ruang' => 'Ruang 3', 'kelas' => [['nama' => 'XII DKV 1', 'bagian' => null]]]], $balasan->viewData('kelompok')[0]['baris']->all());
     }
 
     // Kelas yang dipecah ke dua ruang di jam yang sama ditandai (1) dan (2)
@@ -279,6 +283,34 @@ class AbsenPengawasTest extends TestCase
             ->assertDontSee('<strong>X FARMASI A', false);
 
         $this->assertSame([[null], [null]], $balasan->viewData('kelompok')[0]['baris']->map(fn ($satu) => array_column($satu['kelas'], 'bagian'))->all());
+    }
+
+    // Tanda dihitung per jam: kelas yang dibagi pukul 07:30 tetapi utuh pukul
+    // 10:00 di ruang yang sama hanya bertanda di baris 07:30.
+    public function test_tanda_bagi_kelas_hanya_di_jam_yang_dibagi(): void
+    {
+        $farmasi = $this->kelasSepuluh('X FARMASI A');
+        $this->ruangLain('X FARMASI A', $this->pagi->copy(), null, $farmasi);
+        $this->ruangLain('Ruang 9', $this->pagi->copy(), null, $farmasi);
+
+        $siang = SesiUjian::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'nama' => 'X FARMASI A · 10:00',
+            'ruangan' => 'X FARMASI A',
+            'jadwal_mulai' => today()->setTime(10, 0),
+            'jadwal_selesai' => today()->setTime(11, 30),
+        ]);
+        $paketSiang = $this->buatPaketDraf(['mapel_id' => $this->mapelLain()->id, 'status' => 'terkunci']);
+        foreach ($farmasi->siswa as $siswa) {
+            $siang->peserta()->create(['siswa_id' => $siswa->id, 'paket_id' => $paketSiang->id, 'status' => 'belum_masuk']);
+        }
+
+        $baris = $this->actingAs($this->operator)->get($this->alamat())->assertOk()->viewData('kelompok')[0]['baris'];
+
+        $this->assertSame(
+            [['07:30 - 09:00', 'X FARMASI A', 1], ['10:00 - 11:30', 'X FARMASI A', null], ['07:30 - 09:00', 'Ruang 9', 2]],
+            $baris->map(fn ($satu) => [$satu['waktu'], $satu['ruang'], $satu['kelas'][0]['bagian']])->all(),
+        );
     }
 
     // Kelas utuh yang pindah ruang di jam lain bukan dipecah, jadi tanpa tanda.

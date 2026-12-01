@@ -11390,17 +11390,20 @@ halamannya `resources/views/absen-pengawas.blade.php`. Hal yang gampang rusak:
 
 1. **Operator saja,** dan alamatnya di kelompok `/pengawas` supaya tetap bisa
    dicetak saat langganan habis, sama dengan daftar hadir siswa.
-2. **Satu baris per ruang seharian, dikelompokkan per jenjang,** keputusan
-   pemilik produk di hari yang sama yang menggantikan pembagian per jam. Sesi
-   dikelompokkan lewat nama ruang, jadi ruang yang dipakai di dua jam ditulis
-   sekali dengan kelas kedua jamnya digabung koma. Dua baris dengan jam di
-   kolom Ruang ditawarkan dan tidak dipilih, jadi kalau pengawas berganti antar
-   jam hanya ada satu tempat tanda tangan. Jenjang baris adalah jenjang
-   terkecil siswanya, sama dengan tab jenjang daftar hadir siswa, jadi ruang
-   campur jenjang dan ruang bernama sama yang dipakai dua jenjang (misalnya
-   Lab 1) masuk jenjang terkecil. Ruang tanpa kelas di Lainnya paling akhir.
-   Kolomnya tetap enam. Baris pemisah `Kelas X` hanya kalau harinya lebih dari
-   satu jenjang. Nomornya berjalan terus sepanjang hari.
+2. **Kolom Nomor, Waktu, Nama, Kelas, Ruang, Mapel, TTD,** judulnya ditulis
+   persis seperti permintaan pemilik produk di hari yang sama. **Satu baris per
+   ruang per jam,** pilihan pemilik produk saat kolom Waktu ditambah, supaya
+   pengawas yang berganti antar jam punya tanda tangan sendiri. Ini membatalkan
+   satu baris per ruang seharian yang sempat dipilih beberapa jam sebelumnya
+   (jam digabung dalam satu baris dan Waktu kosong ditawarkan dan tidak
+   dipilih). Baris dikelompokkan per jenjang terkecil kelas di sesi itu, sama
+   dengan tab jenjang daftar hadir siswa, jadi ruang campur jenjang masuk
+   jenjang terkecil, dan ruang yang sama bisa muncul di dua jenjang kalau dua
+   jamnya berisi jenjang berbeda. Di dalam jenjang urut nama ruang lalu jam,
+   jadi dua baris ruang yang sama bersebelahan. Ruang tanpa kelas di Lainnya
+   paling akhir. Baris pemisah `Kelas X` hanya kalau harinya lebih dari satu
+   jenjang. Nomornya berjalan terus sepanjang hari, dan tulisan di bilah atas
+   menghitung baris, bukan ruang.
 2a. **Kelas yang dipecah ke beberapa ruang ditulis tebal dengan nomor
    bagian,** `<strong>X FARMASI A (1)</strong>`, keputusan pemilik produk di
    hari yang sama sesudah dipastikan yang dimaksud satu kelas dipecah ke dua
@@ -11419,18 +11422,19 @@ halamannya `resources/views/absen-pengawas.blade.php`. Hal yang gampang rusak:
      tanpa peduli huruf besar dan spasi tepi, pilihan pemilik produk sesudah
      kejadian itu. Ruang lain diurut menurut absen terkecil siswanya di ruang
      itu lewat `AbsenKelas::nomor`, yang hanya dibaca untuk kelas yang dibagi.
-     Yang dinomori hanya ruang yang ikut terbagi, jadi ruang tempat kelas itu
-     duduk utuh di jam lain tanpa tanda.
+   - **Nomor bagian dihitung per jam,** peta `$bagian['kelas_id|jam'][ruang]`,
+     dan tiap baris membaca jamnya sendiri. Kelas yang dibagi pukul 07:30
+     tetapi utuh pukul 10:00 di ruang yang sama hanya bertanda di baris 07:30.
    - Kolom `kelas` tiap baris berupa larik `['nama', 'bagian']`, dan
      `tinggiBarisAbsen` menghitung panjang tulisannya termasuk " (1)". Tiap
      nama kelas dibungkus `.satu-kelas` (`inline-block`) supaya terlipat utuh,
      bukan di tengah nama.
-3. **Nama pengawas, Mata pelajaran, dan Tanda tangan sengaja kosong,** diisi
-   tangan. Jangan menulis `pengawas.nama` tanpa bertanya, karena pengawas dari
-   link baru ada setelah ruangnya dibuka. Mapel dikosongkan di hari yang sama
-   atas keputusan pemilik produk, karena nama mapel ruang campur agama terlalu
-   panjang dan membuat lembar padat. Kolomnya tetap ada dan selebar 45 mm
-   supaya cukup untuk ditulis. Kunci `mapel` tidak dikirim ke view dan
+3. **Nama, Mapel, dan TTD sengaja kosong,** diisi tangan. Waktu, Kelas, dan
+   Ruang terisi dari jadwal. Jangan menulis `pengawas.nama` tanpa bertanya,
+   karena pengawas dari link baru ada setelah ruangnya dibuka. Mapel
+   dikosongkan di hari yang sama atas keputusan pemilik produk, karena nama
+   mapel ruang campur agama terlalu panjang dan membuat lembar padat. Kolomnya
+   tetap ada, lebarnya jangan terlalu sempit. Kunci `mapel` tidak dikirim ke view dan
    `paket.mapel` tidak dimuat. Menulis daftar singkatan mapel hari itu di atas
    tabel ditawarkan dan tidak dipilih.
 4. **Ruang ulangan harian dan ruang tanpa siswa tidak ikut,** lewat
@@ -11441,8 +11445,8 @@ halamannya `resources/views/absen-pengawas.blade.php`. Hal yang gampang rusak:
 6. **Mendatar, ringkas tapi lega,** permintaan pemilik produk di hari yang
    sama sesudah versi tegak yang dirapatkan terasa padat (baris 6,5 mm dan
    teks sering terlipat). A4 mendatar, `.lembar` 277 mm, huruf 12 piksel,
-   bingkai penuh tetap. Lebar kolom Nomor 14, Nama pengawas 70, Ruang 40, Mata
-   pelajaran 45, Kelas 48, Tanda tangan 60 mm. Mendatar membuat kolom Kelas
+   bingkai penuh tetap. Lebar kolom Nomor 14, Waktu 30 (`nowrap`), Nama 62,
+   Kelas 48, Ruang 40, Mapel 38, TTD 45 mm. Mendatar membuat kolom Kelas
    jarang terlipat, jadi baris tidak perlu dirapatkan. Jumlah ruang per hari
    tentatif tergantung sekolah, jadi tinggi baris dihitung `tinggiBarisAbsen`:
    **satu lembar kalau barisnya masih paling pendek 7 mm, selain itu dua lembar
@@ -11451,11 +11455,11 @@ halamannya `resources/views/absen-pengawas.blade.php`. Hal yang gampang rusak:
    dihitung 9,5 mm, jadi baris lain dirapatkan supaya jumlahnya tetap muat.
    Sisa tinggi `ABSEN_HALAMAN_PERTAMA_MM` 147 dan `ABSEN_HALAMAN_KEDUA_MM` 180
    diukur lewat Chrome: kop sampai tabel 33 mm, kepala tabel 7 mm. Ditakar
-   lewat PDF Chrome tanpa layar sesudah dibagi per jenjang (tiga pemisah): 15
-   ruang satu lembar berbaris 8,5 mm, 27 ruang dua lembar berbaris 9 mm, 45
-   ruang berkelas pendek dan 39 ruang yang sepertiganya berkelas gabungan
-   panjang masih dua lembar, 45 ruang yang sepertiganya berkelas gabungan
-   panjang jadi tiga lembar. Pindah otomatis ke tegak kalau
+   lewat PDF Chrome tanpa layar dengan tujuh kolom dan tiga pemisah jenjang:
+   15 baris satu lembar berbaris 8,2 mm, 27 baris dua lembar berbaris 9 mm, 45
+   baris masih dua lembar, 54 baris tiga lembar. Karena satu baris satu ruang
+   per jam, sekolah yang ruangnya dipakai di dua jam mencapai batas dua lembar
+   lebih cepat. Pindah otomatis ke tegak kalau
    ruangnya lebih dari itu ditawarkan dan belum dibuat. Kalau kop, huruf, atau
    lebar kolom diubah, ukur ulang dua konstanta tinggi itu. Belum dicoba dengan
    logo, data sungguhan, dan printer sekolah.
