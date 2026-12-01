@@ -11401,6 +11401,26 @@ halamannya `resources/views/absen-pengawas.blade.php`. Hal yang gampang rusak:
    Lab 1) masuk jenjang terkecil. Ruang tanpa kelas di Lainnya paling akhir.
    Kolomnya tetap enam. Baris pemisah `Kelas X` hanya kalau harinya lebih dari
    satu jenjang. Nomornya berjalan terus sepanjang hari.
+2a. **Kelas yang dipecah ke beberapa ruang ditulis tebal dengan nomor
+   bagian,** `<strong>X FARMASI A (1)</strong>`, keputusan pemilik produk di
+   hari yang sama sesudah dipastikan yang dimaksud satu kelas dipecah ke dua
+   ruang, bukan satu ruang berisi dua kelas. Rentang absen, bagian 1, bintang,
+   latar warna, tulisan kecil, dan menyebut ruang pasangannya ditawarkan dan
+   tidak dipilih. Yang gampang rusak:
+   - **Dipecah berarti di satu jam mulai yang sama** siswa kelas itu duduk di
+     lebih dari satu ruang, dari kelompok `kelas.id|jam` di `$duduk`. Kelas
+     utuh yang pindah ruang di jam lain tidak ditandai.
+   - **Nomor bagian menurut absen terkecil siswanya di ruang itu,** lewat
+     `AbsenKelas::nomor` yang hanya dibaca untuk kelas yang dipecah. Jadi
+     absen 1-15 selalu (1) walaupun nama ruangnya urut belakangan. Ruangnya
+     dihitung seharian, jadi ruang tempat kelas itu duduk utuh di jam lain ikut
+     bernomor.
+   - Kelas yang terpecah karena agama di jam yang sama ikut tertanda, karena
+     siswanya memang di dua ruang. Diterima.
+   - Kolom `kelas` tiap baris berupa larik `['nama', 'bagian']`, dan
+     `tinggiBarisAbsen` menghitung panjang tulisannya termasuk " (1)". Tiap
+     nama kelas dibungkus `.satu-kelas` (`inline-block`) supaya terlipat utuh,
+     bukan di tengah nama.
 3. **Nama pengawas, Mata pelajaran, dan Tanda tangan sengaja kosong,** diisi
    tangan. Jangan menulis `pengawas.nama` tanpa bertanya, karena pengawas dari
    link baru ada setelah ruangnya dibuka. Mapel dikosongkan di hari yang sama

@@ -89,6 +89,9 @@
         .ruang { width: 40mm; }
         .mapel { width: 45mm; }
         .kelas { width: 48mm; }
+        /* Tiap nama kelas terlipat utuh, bukan di tengah namanya. Nama yang
+           lebih lebar dari kolom tetap terlipat di dalamnya. */
+        .satu-kelas { display: inline-block; }
         .ttd { width: 60mm; }
 
         /* Pemisah jenjang di dalam tabel, bukan kolom, supaya kolomnya tetap enam. */
@@ -173,7 +176,9 @@
                             <td class="nama"></td>
                             <td class="ruang">{{ $baris['ruang'] }}</td>
                             <td class="mapel"></td>
-                            <td class="kelas">{{ $baris['kelas'] }}</td>
+                            {{-- Kelas yang dipecah ke beberapa ruang ditebalkan
+                                 beserta nomor bagiannya. --}}
+                            <td class="kelas">@foreach ($baris['kelas'] as $kelas)<span class="satu-kelas">@if ($kelas['bagian'])<strong>{{ $kelas['nama'] }} ({{ $kelas['bagian'] }})</strong>@else{{ $kelas['nama'] }}@endif{{ $loop->last ? '' : ',' }}</span>{{ $loop->last ? '' : ' ' }}@endforeach</td>
                             <td class="ttd"></td>
                         </tr>
                     @endforeach

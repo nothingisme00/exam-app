@@ -94,7 +94,7 @@ class AbsenPengawasTest extends TestCase
             ->assertDontSee('DAFTAR HADIR PESERTA UJIAN');
 
         $this->assertSame(
-            [['nomor' => 1, 'ruang' => 'Ruang 3', 'kelas' => 'XII DKV 1']],
+            [['nomor' => 1, 'ruang' => 'Ruang 3', 'kelas' => [['nama' => 'XII DKV 1', 'bagian' => null]]]],
             $balasan->viewData('kelompok')[0]['baris']->all(),
         );
     }
@@ -125,7 +125,7 @@ class AbsenPengawasTest extends TestCase
         $kelompok = $balasan->viewData('kelompok');
 
         $this->assertSame(['Kelas X', 'Kelas XII'], $kelompok->pluck('nama')->all());
-        $this->assertSame([['nomor' => 1, 'ruang' => 'Ruang 9', 'kelas' => 'X TKJ 1']], $kelompok[0]['baris']->all());
+        $this->assertSame([['nomor' => 1, 'ruang' => 'Ruang 9', 'kelas' => [['nama' => 'X TKJ 1', 'bagian' => null]]]], $kelompok[0]['baris']->all());
         $this->assertSame(['Ruang 2', 'Ruang 3'], $kelompok[1]['baris']->pluck('ruang')->all());
         $this->assertSame([2, 3], $kelompok[1]['baris']->pluck('nomor')->all());
     }
@@ -139,7 +139,11 @@ class AbsenPengawasTest extends TestCase
         $kelompok = $this->actingAs($this->operator)->get($this->alamat())->assertOk()->viewData('kelompok');
 
         $this->assertCount(1, $kelompok);
-        $this->assertSame([['nomor' => 1, 'ruang' => 'Ruang 3', 'kelas' => 'XII DKV 1, XII DKV 2']], $kelompok[0]['baris']->all());
+        $this->assertSame([[
+            'nomor' => 1,
+            'ruang' => 'Ruang 3',
+            'kelas' => [['nama' => 'XII DKV 1', 'bagian' => null], ['nama' => 'XII DKV 2', 'bagian' => null]],
+        ]], $kelompok[0]['baris']->all());
     }
 
     // Ruang campur jenjang masuk jenjang terkecil siswanya, sama dengan tab
@@ -152,7 +156,7 @@ class AbsenPengawasTest extends TestCase
         $kelompok = $balasan->viewData('kelompok');
 
         $this->assertSame(['Kelas X'], $kelompok->pluck('nama')->all());
-        $this->assertSame('X TKJ 1, XII DKV 1', $kelompok[0]['baris'][0]['kelas']);
+        $this->assertSame(['X TKJ 1', 'XII DKV 1'], array_column($kelompok[0]['baris'][0]['kelas'], 'nama'));
         $this->assertStringNotContainsString('class="pemisah"', $balasan->getContent());
     }
 
@@ -216,7 +220,61 @@ class AbsenPengawasTest extends TestCase
             ->assertDontSee('Bahasa Indonesia')
             ->assertDontSee('Matematika');
 
-        $this->assertSame([['nomor' => 1, 'ruang' => 'Ruang 3', 'kelas' => 'XII DKV 1']], $balasan->viewData('kelompok')[0]['baris']->all());
+        $this->assertSame([['nomor' => 1, 'ruang' => 'Ruang 3', 'kelas' => [['nama' => 'XII DKV 1', 'bagian' => null]]]], $balasan->viewData('kelompok')[0]['baris']->all());
+    }
+
+    // Kelas yang dipecah ke dua ruang di jam yang sama ditandai (1) dan (2)
+    // dan ditebalkan, keputusan pemilik produk 1 Desember 2026. Nomornya
+    // menurut absen terkecil di ruang itu, bukan nama ruang: Ruang 9 berisi
+    // absen 1, jadi (1), walaupun Ruang 2 urut lebih dulu.
+    public function test_kelas_dipecah_dua_ruang_ditandai_menurut_absen(): void
+    {
+        $farmasi = $this->kelasSepuluh('X FARMASI A');
+        $sembilan = $this->ruangLain('Ruang 9', $this->pagi->copy(), null, $farmasi);
+        $this->tempatkan('Ani', null, $sembilan, $farmasi);
+        $dua = $this->ruangLain('Ruang 2', $this->pagi->copy(), null, $farmasi);
+        $this->tempatkan('Zaki', null, $dua, $farmasi);
+
+        $balasan = $this->actingAs($this->operator)->get($this->alamat())
+            ->assertOk()
+            ->assertSee('<strong>X FARMASI A (1)</strong>', false)
+            ->assertSee('<strong>X FARMASI A (2)</strong>', false);
+
+        $baris = $balasan->viewData('kelompok')[0]['baris'];
+
+        $this->assertSame(['Ruang 2', 'Ruang 9'], $baris->pluck('ruang')->all());
+        $this->assertSame([['nama' => 'X FARMASI A', 'bagian' => 2]], $baris[0]['kelas']);
+        $this->assertSame([['nama' => 'X FARMASI A', 'bagian' => 1]], $baris[1]['kelas']);
+    }
+
+    // Kelas utuh yang pindah ruang di jam lain bukan dipecah, jadi tanpa tanda.
+    public function test_kelas_utuh_pindah_ruang_di_jam_lain_tidak_ditandai(): void
+    {
+        $farmasi = $this->kelasSepuluh('X FARMASI A');
+        $this->ruangLain('Ruang 9', $this->pagi->copy(), null, $farmasi);
+
+        $siang = SesiUjian::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'nama' => 'Lab 1 · 10:00',
+            'ruangan' => 'Lab 1',
+            'jadwal_mulai' => today()->setTime(10, 0),
+            'jadwal_selesai' => today()->setTime(11, 30),
+        ]);
+        $siswa = $farmasi->siswa()->first();
+        $siang->peserta()->create([
+            'siswa_id' => $siswa->id,
+            'paket_id' => $this->buatPaketDraf(['mapel_id' => $this->mapelLain()->id, 'status' => 'terkunci'])->id,
+            'status' => 'belum_masuk',
+        ]);
+
+        $balasan = $this->actingAs($this->operator)->get($this->alamat())
+            ->assertOk()
+            ->assertDontSee('<strong>X FARMASI A', false);
+
+        $farmasiBaris = $balasan->viewData('kelompok')[0]['baris'];
+
+        $this->assertSame(['Lab 1', 'Ruang 9'], $farmasiBaris->pluck('ruang')->all());
+        $this->assertSame([null, null], $farmasiBaris->map(fn ($satu) => $satu['kelas'][0]['bagian'])->all());
     }
 
     // Ulangan harian dijaga gurunya sendiri, ruang tanpa siswa tidak punya

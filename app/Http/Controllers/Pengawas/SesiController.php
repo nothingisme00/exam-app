@@ -6,6 +6,7 @@ use App\Enums\Peran;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Pengawas\NotifikasiRequest;
 use App\Http\Requests\Pengawas\PulihkanRuangRequest;
+use App\Models\Kelas;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\PesertaUjian;
@@ -545,6 +546,41 @@ class SesiController extends Controller
         $namaUjian = TampilanSekolah::namaLengkap($sekolah);
         $nomor = 0;
 
+        // Tiap siswa berkelas: ruang, jam mulai, dan kelasnya di tahun ajaran
+        // sesi itu. Siswa tanpa kelas tidak ikut, ruangnya tetap jadi baris.
+        $duduk = $ruang
+            ->flatMap(fn (SesiUjian $satu) => $peserta[$satu->id]->map(function (PesertaUjian $siswa) use ($satu) {
+                $kelas = $siswa->siswa->kelas->firstWhere('tahun_ajaran_id', $satu->tahun_ajaran_id);
+
+                return $kelas ? ['ruang' => $satu->ruangan, 'mulai' => $satu->jadwal_mulai->format('H:i'), 'kelas' => $kelas, 'siswa' => $siswa->siswa_id] : null;
+            }))
+            ->filter()
+            ->values();
+
+        // Kelas yang dipecah ke beberapa ruang di jam yang sama ditandai (1),
+        // (2), keputusan pemilik produk 1 Desember 2026. Nomornya menurut absen
+        // terkecil siswanya di ruang itu, jadi bagian absen 1-15 selalu (1).
+        // Kelas utuh yang pindah ruang di jam lain bukan dipecah.
+        $dipecah = $duduk
+            ->groupBy(fn (array $satu) => $satu['kelas']->id.'|'.$satu['mulai'])
+            ->filter(fn (Collection $isi) => $isi->pluck('ruang')->unique()->count() > 1)
+            ->map(fn (Collection $isi) => $isi->first()['kelas']->id)
+            ->unique()
+            ->values();
+        $absen = AbsenKelas::nomor($dipecah);
+        $bagian = $duduk
+            ->filter(fn (array $satu) => $dipecah->contains($satu['kelas']->id))
+            ->groupBy(fn (array $satu) => $satu['kelas']->id)
+            ->map(fn (Collection $isi, int $kelasId) => $isi
+                ->groupBy('ruang')
+                ->map(fn (Collection $diRuang) => $diRuang->min(fn (array $satu) => $absen[$kelasId][$satu['siswa']] ?? PHP_INT_MAX))
+                ->sort()
+                ->keys()
+                ->flip()
+                ->map(fn (int $letak) => $letak + 1)
+                ->all())
+            ->all();
+
         // Satu baris per ruang seharian, walaupun ruangnya dipakai di beberapa
         // jam, lalu dikelompokkan per jenjang terkecil siswanya (sama dengan tab
         // jenjang daftar hadir siswa). Keduanya keputusan pemilik produk 1
@@ -552,16 +588,17 @@ class SesiController extends Controller
         // tidak dikirim, karena kolomnya diisi tangan pengawas.
         $kelompok = $ruang
             ->groupBy('ruangan')
-            ->map(function (Collection $sesiRuang) use ($peserta) {
-                $kelas = $sesiRuang
-                    ->flatMap(fn (SesiUjian $satu) => $peserta[$satu->id]
-                        ->map(fn (PesertaUjian $siswa) => $siswa->siswa->kelas->firstWhere('tahun_ajaran_id', $satu->tahun_ajaran_id)))
-                    ->filter()
-                    ->unique('id');
+            ->map(function (Collection $sesiRuang) use ($duduk, $bagian) {
+                $nama = $sesiRuang->first()->ruangan;
+                $kelas = $duduk->where('ruang', $nama)->pluck('kelas')->unique('id');
 
                 return [
-                    'ruang' => $sesiRuang->first()->ruangan,
-                    'kelas' => $kelas->pluck('nama')->unique()->sort(fn (string $a, string $b) => UrutKelas::banding($a, $b))->implode(', '),
+                    'ruang' => $nama,
+                    'kelas' => $kelas
+                        ->sort(fn (Kelas $a, Kelas $b) => UrutKelas::banding($a->nama, $b->nama))
+                        ->map(fn (Kelas $satu) => ['nama' => $satu->nama, 'bagian' => $bagian[$satu->id][$nama] ?? null])
+                        ->values()
+                        ->all(),
                     'tingkat' => $kelas->min('tingkat'),
                 ];
             })
@@ -606,7 +643,9 @@ class SesiController extends Controller
     {
         $alami = $kelompok
             ->flatMap(fn (array $satu) => $satu['baris'])
-            ->map(fn (array $baris) => 15 + 40 * max(1, (int) ceil(mb_strlen($baris['kelas']) / self::ABSEN_HURUF_KELAS)));
+            ->map(fn (array $baris) => 15 + 40 * max(1, (int) ceil(mb_strlen(collect($baris['kelas'])
+                ->map(fn (array $kelas) => $kelas['nama'].($kelas['bagian'] ? ' ('.$kelas['bagian'].')' : ''))
+                ->implode(', ')) / self::ABSEN_HURUF_KELAS)));
         $pemisah = $kelompok->count() > 1 ? $kelompok->count() * 65 : 0;
         $muat = fn (int $tinggi, int $ruang) => $alami->sum(fn (int $dasar) => max($tinggi, $dasar)) + $pemisah <= $ruang;
 
