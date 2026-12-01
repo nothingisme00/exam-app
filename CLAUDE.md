@@ -11407,16 +11407,20 @@ halamannya `resources/views/absen-pengawas.blade.php`. Hal yang gampang rusak:
    ruang, bukan satu ruang berisi dua kelas. Rentang absen, bagian 1, bintang,
    latar warna, tulisan kecil, dan menyebut ruang pasangannya ditawarkan dan
    tidak dipilih. Yang gampang rusak:
-   - **Dipecah berarti di satu jam mulai yang sama** siswa kelas itu duduk di
-     lebih dari satu ruang, dari kelompok `kelas.id|jam` di `$duduk`. Kelas
-     utuh yang pindah ruang di jam lain tidak ditandai.
-   - **Nomor bagian menurut absen terkecil siswanya di ruang itu,** lewat
-     `AbsenKelas::nomor` yang hanya dibaca untuk kelas yang dipecah. Jadi
-     absen 1-15 selalu (1) walaupun nama ruangnya urut belakangan. Ruangnya
-     dihitung seharian, jadi ruang tempat kelas itu duduk utuh di jam lain ikut
-     bernomor.
-   - Kelas yang terpecah karena agama di jam yang sama ikut tertanda, karena
-     siswanya memang di dua ruang. Diterima.
+   - **Dibagi berarti ujian yang sama di jam yang sama,** dari kelompok
+     `kelas.id|jam|paket_id` di `$duduk` yang ruangnya lebih dari satu. Siswa
+     yang pindah ruang karena mapel lain (agama, jurusan) tidak membuat
+     kelasnya bertanda, dan kelas utuh yang pindah ruang di jam lain juga
+     tidak. Versi pertama hanya membaca kelas dan jam, dan di hari yang sama
+     pemilik produk bingung melihat XI LAYKES A (2) di ruang XI LAYKES A:
+     siswa Kristen dengan absen kecil duduk di ruang lain untuk Agama Kristen,
+     jadi ruang itu yang mendapat (1). Jangan membuang `paket` dari kuncinya.
+   - **Ruang yang namanya sama dengan kelasnya selalu (1),** dibandingkan
+     tanpa peduli huruf besar dan spasi tepi, pilihan pemilik produk sesudah
+     kejadian itu. Ruang lain diurut menurut absen terkecil siswanya di ruang
+     itu lewat `AbsenKelas::nomor`, yang hanya dibaca untuk kelas yang dibagi.
+     Yang dinomori hanya ruang yang ikut terbagi, jadi ruang tempat kelas itu
+     duduk utuh di jam lain tanpa tanda.
    - Kolom `kelas` tiap baris berupa larik `['nama', 'bagian']`, dan
      `tinggiBarisAbsen` menghitung panjang tulisannya termasuk " (1)". Tiap
      nama kelas dibungkus `.satu-kelas` (`inline-block`) supaya terlipat utuh,

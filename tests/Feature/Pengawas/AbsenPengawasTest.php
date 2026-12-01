@@ -247,6 +247,40 @@ class AbsenPengawasTest extends TestCase
         $this->assertSame([['nama' => 'X FARMASI A', 'bagian' => 1]], $baris[1]['kelas']);
     }
 
+    // Ruang yang namanya sama dengan kelasnya selalu (1), walaupun absen
+    // terkecil duduk di ruang lain. Pemilik produk bingung melihat XI LAYKES A
+    // (2) di ruang XI LAYKES A, 1 Desember 2026.
+    public function test_ruang_bernama_kelas_itu_selalu_bagian_satu(): void
+    {
+        $farmasi = $this->kelasSepuluh('X FARMASI A');
+        $sendiri = $this->ruangLain('X FARMASI A', $this->pagi->copy(), null, $farmasi);
+        $this->tempatkan('Zaki', null, $sendiri, $farmasi);
+        $lab = $this->ruangLain('Lab 1', $this->pagi->copy(), null, $farmasi);
+        $this->tempatkan('Ani', null, $lab, $farmasi);
+
+        $baris = $this->actingAs($this->operator)->get($this->alamat())->assertOk()->viewData('kelompok')[0]['baris'];
+
+        $this->assertSame(['X FARMASI A', 'Lab 1'], $baris->pluck('ruang')->all());
+        $this->assertSame([['nama' => 'X FARMASI A', 'bagian' => 1]], $baris[0]['kelas']);
+        $this->assertSame([['nama' => 'X FARMASI A', 'bagian' => 2]], $baris[1]['kelas']);
+    }
+
+    // Siswa yang pindah ruang karena ujian mapel lain di jam yang sama,
+    // misalnya Agama Kristen, bukan hasil Bagi kelas, jadi tanpa tanda.
+    public function test_pindah_ruang_untuk_mapel_lain_tidak_ditandai(): void
+    {
+        $farmasi = $this->kelasSepuluh('X FARMASI A');
+        $sendiri = $this->ruangLain('X FARMASI A', $this->pagi->copy(), null, $farmasi);
+        $this->tempatkan('Zaki', null, $sendiri, $farmasi);
+        $this->ruangLain('Ruang 9', $this->pagi->copy(), $this->buatPaketDraf(['mapel_id' => $this->mapelLain()->id, 'status' => 'terkunci']), $farmasi);
+
+        $balasan = $this->actingAs($this->operator)->get($this->alamat())
+            ->assertOk()
+            ->assertDontSee('<strong>X FARMASI A', false);
+
+        $this->assertSame([[null], [null]], $balasan->viewData('kelompok')[0]['baris']->map(fn ($satu) => array_column($satu['kelas'], 'bagian'))->all());
+    }
+
     // Kelas utuh yang pindah ruang di jam lain bukan dipecah, jadi tanpa tanda.
     public function test_kelas_utuh_pindah_ruang_di_jam_lain_tidak_ditandai(): void
     {

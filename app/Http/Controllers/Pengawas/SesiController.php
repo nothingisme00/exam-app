@@ -552,28 +552,40 @@ class SesiController extends Controller
             ->flatMap(fn (SesiUjian $satu) => $peserta[$satu->id]->map(function (PesertaUjian $siswa) use ($satu) {
                 $kelas = $siswa->siswa->kelas->firstWhere('tahun_ajaran_id', $satu->tahun_ajaran_id);
 
-                return $kelas ? ['ruang' => $satu->ruangan, 'mulai' => $satu->jadwal_mulai->format('H:i'), 'kelas' => $kelas, 'siswa' => $siswa->siswa_id] : null;
+                return $kelas ? [
+                    'ruang' => $satu->ruangan,
+                    'mulai' => $satu->jadwal_mulai->format('H:i'),
+                    'paket' => $siswa->paket_id,
+                    'kelas' => $kelas,
+                    'siswa' => $siswa->siswa_id,
+                ] : null;
             }))
             ->filter()
             ->values();
 
-        // Kelas yang dipecah ke beberapa ruang di jam yang sama ditandai (1),
-        // (2), keputusan pemilik produk 1 Desember 2026. Nomornya menurut absen
-        // terkecil siswanya di ruang itu, jadi bagian absen 1-15 selalu (1).
-        // Kelas utuh yang pindah ruang di jam lain bukan dipecah.
-        $dipecah = $duduk
-            ->groupBy(fn (array $satu) => $satu['kelas']->id.'|'.$satu['mulai'])
+        // Kelas yang dibagi lewat Bagi kelas ditandai (1), (2), keputusan
+        // pemilik produk 1 Desember 2026. Dibagi berarti siswa satu kelas
+        // mengerjakan ujian yang sama (paket yang sama) di lebih dari satu ruang
+        // pada jam yang sama. Siswa yang pindah ruang karena mapel lain,
+        // misalnya Agama Kristen, tidak membuat kelasnya bertanda. Dulu itu
+        // ikut, dan ruang XI LAYKES A tertulis XI LAYKES A (2) karena siswa
+        // Kristen dengan absen kecil duduk di ruang lain.
+        $terbagi = $duduk
+            ->groupBy(fn (array $satu) => $satu['kelas']->id.'|'.$satu['mulai'].'|'.$satu['paket'])
             ->filter(fn (Collection $isi) => $isi->pluck('ruang')->unique()->count() > 1)
-            ->map(fn (Collection $isi) => $isi->first()['kelas']->id)
-            ->unique()
-            ->values();
-        $absen = AbsenKelas::nomor($dipecah);
-        $bagian = $duduk
-            ->filter(fn (array $satu) => $dipecah->contains($satu['kelas']->id))
+            ->flatten(1);
+        $absen = AbsenKelas::nomor($terbagi->map(fn (array $satu) => $satu['kelas']->id));
+
+        // Bagian yang duduk di ruang bernama sama dengan kelasnya selalu (1),
+        // sisanya menurut absen terkecil siswanya di ruang itu.
+        $bagian = $terbagi
             ->groupBy(fn (array $satu) => $satu['kelas']->id)
             ->map(fn (Collection $isi, int $kelasId) => $isi
                 ->groupBy('ruang')
-                ->map(fn (Collection $diRuang) => $diRuang->min(fn (array $satu) => $absen[$kelasId][$satu['siswa']] ?? PHP_INT_MAX))
+                ->map(fn (Collection $diRuang, int|string $nama) => [
+                    strcasecmp(trim((string) $nama), trim($diRuang->first()['kelas']->nama)) !== 0,
+                    $diRuang->min(fn (array $satu) => $absen[$kelasId][$satu['siswa']] ?? PHP_INT_MAX),
+                ])
                 ->sort()
                 ->keys()
                 ->flip()
