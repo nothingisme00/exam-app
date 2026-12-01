@@ -350,12 +350,36 @@ class SesiUjianController extends Controller
             ->get(['peserta_ujian.sesi_id', 'mapel.nama'])
             ->groupBy('sesi_id');
 
+        // Kelas yang duduk di tiap jadwal beserta rentang absennya, supaya siswa
+        // yang ujiannya lain di jam yang sama, misalnya Agama Kristen, ikut ruang
+        // kelasnya lewat susunanDiJam di resources/js/jadwal.js. Keputusan
+        // pemilik produk 1 Desember 2026. Absennya baris buku absen seisi
+        // kelas, sama dengan urut siswa paket.
+        $duduk = PesertaUjian::whereIn('sesi_id', $sesi->pluck('id'))
+            ->join('anggota_kelas', 'anggota_kelas.siswa_id', '=', 'peserta_ujian.siswa_id')
+            ->join('kelas', 'kelas.id', '=', 'anggota_kelas.kelas_id')
+            ->where('kelas.tahun_ajaran_id', $tahun->id)
+            ->toBase()
+            ->get(['peserta_ujian.sesi_id', 'kelas.id as kelas_id', 'peserta_ujian.siswa_id']);
+        $absen = AbsenKelas::nomor($duduk->pluck('kelas_id'));
+        $kelas = $duduk->groupBy('sesi_id')->map(fn (Collection $isi) => $isi
+            ->groupBy('kelas_id')
+            ->map(function (Collection $siswa, int $kelasId) use ($absen) {
+                $baris = $siswa->map(fn ($satu) => $absen[$kelasId][$satu->siswa_id] ?? null)->filter();
+
+                return ['id' => $kelasId, 'siswa' => $siswa->count(), 'dari' => $baris->min(), 'sampai' => $baris->max()];
+            })
+            ->sortBy('dari')
+            ->values()
+            ->all());
+
         return $sesi->map(fn (SesiUjian $satu) => [
             'ruangan' => $satu->ruangan,
             // Bentuknya sama dengan isian jam di layar.
             'mulai' => $satu->jadwal_mulai->format('Y-m-d\TH:i'),
             'siswa' => $satu->peserta_count,
             'mapel' => ($mapel->get($satu->id) ?? collect())->pluck('nama')->values()->all(),
+            'kelas' => $kelas->get($satu->id) ?? [],
         ]);
     }
 

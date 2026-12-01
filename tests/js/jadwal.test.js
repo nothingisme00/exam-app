@@ -13,6 +13,7 @@ import {
     riwayatBaru,
     ruangLuar,
     ruangPerJenjang,
+    susunanDiJam,
     susunanTerakhir,
     susunJadwal,
     susunJadwalHari,
@@ -943,5 +944,78 @@ describe('bagi kelas yang sudah terlanjur dijadwalkan', () => {
 
     it('kosong kalau tidak ada yang pindah', () => {
         expect(rencanaBagi(bagi, 7, 4, 'Lab 2')).toEqual([])
+    })
+})
+
+// Siswa yang ujiannya lain di jam yang sama, misalnya Agama Kristen, ikut ruang
+// tempat kelasnya ditempatkan operator, keputusan pemilik produk 1 Desember
+// 2026. Ruang kelas di jam itu adalah jadwal yang berisi paling sedikit
+// seperempat kelasnya.
+describe('siswa ujian lain ikut ruang kelasnya di jam itu', () => {
+    const jam = '2026-12-07T07:45'
+    const jadwal = (ruangan, kelas, mulai = jam) => ({ ruangan, mulai, siswa: 0, mapel: [], kelas })
+    const farmasi = { id: 1, nama: 'XI FARMASI A', jumlah: 30 }
+
+    it('kelas utuh ikut ruang tempat teman sekelasnya duduk', () => {
+        const ada = [jadwal('X TLM', [{ id: 1, siswa: 28, dari: 1, sampai: 30 }])]
+
+        expect(susunanDiJam([farmasi], ada, jam)).toEqual({ rumah: { 1: 'ruang:X TLM' }, batas: {} })
+    })
+
+    it('kelas yang dibagi dua ruang ikut terbagi di absen yang sama', () => {
+        const ada = [
+            jadwal('X LAYKES B', [{ id: 1, siswa: 14, dari: 16, sampai: 30 }]),
+            jadwal('X LAYKES A', [{ id: 1, siswa: 14, dari: 1, sampai: 15 }]),
+        ]
+
+        expect(susunanDiJam([farmasi], ada, jam)).toEqual({
+            rumah: { 1: 'ruang:X LAYKES A', '1:2': 'ruang:X LAYKES B' },
+            batas: { 1: 15 },
+        })
+    })
+
+    // Rina yang terlanjur dijadwalkan di ruang lain bukan tempat kelasnya.
+    it('kelompok kecil di bawah seperempat kelas tidak dihitung', () => {
+        const ada = [
+            jadwal('XI FARMASI A', [{ id: 1, siswa: 2, dari: 3, sampai: 25 }, { id: 2, siswa: 30, dari: 1, sampai: 30 }]),
+            jadwal('X TLM', [{ id: 1, siswa: 28, dari: 1, sampai: 30 }]),
+        ]
+
+        expect(susunanDiJam([farmasi], ada, jam)).toEqual({ rumah: { 1: 'ruang:X TLM' }, batas: {} })
+    })
+
+    it('dua ruang yang absennya bertumpuk tidak membagi kelas, ikut yang terbanyak', () => {
+        const ada = [
+            jadwal('Lab 1', [{ id: 1, siswa: 10, dari: 2, sampai: 29 }]),
+            jadwal('X TLM', [{ id: 1, siswa: 18, dari: 1, sampai: 30 }]),
+        ]
+
+        expect(susunanDiJam([farmasi], ada, jam)).toEqual({ rumah: { 1: 'ruang:X TLM' }, batas: {} })
+    })
+
+    it('jam lain dan kelas yang tidak duduk di mana pun tidak masuk hasil', () => {
+        const ada = [jadwal('X TLM', [{ id: 1, siswa: 28, dari: 1, sampai: 30 }], '2026-12-07T10:00')]
+
+        expect(susunanDiJam([farmasi, { id: 2, nama: 'XI LAYKES A', jumlah: 30 }], ada, jam)).toEqual({ rumah: {}, batas: {} })
+    })
+
+    // Kelas yang ikut ruang lain meninggalkan ruangnya sendiri kosong. Ruang
+    // kosong yang namanya sama dengan ruang terisi tidak ditawarkan lagi.
+    it('ruang kosong yang namanya sama dengan ruang terisi tidak ditulis dua kali', () => {
+        const papan = papanSesi({
+            bagian: [
+                { id: '1', nama: 'XI FARMASI A', label: 'XI FARMASI A', jumlah: 2 },
+                { id: '2', nama: 'XI LAYKES A', label: 'XI LAYKES A', jumlah: 1 },
+            ],
+            rumah: { 1: 'ruang:X TLM', 2: 'ruang:XI FARMASI A' },
+            nama: {},
+            sesiKelas: {},
+            sesi: 0,
+            ada: [],
+            jam,
+        })
+
+        expect(papan.terisi.map((satu) => satu.nama)).toEqual(['X TLM', 'XI FARMASI A'])
+        expect(papan.kosong.map((satu) => satu.nama)).toEqual(['XI LAYKES A'])
     })
 })

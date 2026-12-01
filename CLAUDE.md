@@ -11436,6 +11436,17 @@ halamannya `resources/views/absen-pengawas.blade.php`. Hal yang gampang rusak:
      `tinggiBarisAbsen` menghitung panjang tulisannya termasuk " (1)". Tiap
      nama kelas dibungkus `.satu-kelas` (`inline-block`) supaya terlipat utuh,
      bukan di tengah nama.
+2b. **Kolom Kelas hanya menulis kelas yang ditempatkan operator di ruang itu,**
+   keputusan pemilik produk di malam yang sama sesudah melihat ruang XI
+   FARMASI A tertulis "XI FARMASI A, XI LAYKES A". Ujian utama kelas di satu jam
+   adalah paket yang dikerjakan paling sedikit seperempat siswa kelas itu di jam
+   itu, peta `$utama[kelas_id|jam]` dari `$duduk`, tanpa query baru. Kelas hanya
+   ditulis di ruang tempat siswanya mengerjakan paket itu, jadi satu siswa
+   Kristen di ruang lain tidak membuat kelasnya tertulis di sana. **Cadangan:**
+   ruang yang tidak berisi ujian utama kelas manapun, misalnya Lab 1 khusus
+   agama lain, tetap menulis semua kelasnya. Bagi kelas tetap tertulis di kedua
+   ruang karena paketnya sama. Siswa yang tercecer itu tetap tercatat di daftar
+   hadir ruang tempat ia dijadwalkan, jadi jadwalnya yang dibetulkan operator.
 3. **Pengawas, Mata pelajaran, dan TTD sengaja kosong,** diisi tangan. Waktu,
    Kelas, dan Ruang terisi dari jadwal. Jangan menulis `pengawas.nama` tanpa bertanya,
    karena pengawas dari link baru ada setelah ruangnya dibuka. Mapel
@@ -11536,3 +11547,57 @@ di kedua hari, lalu batas 4 menumpang ruang itu dengan tulisan bergabung, tanpa
 geser ke samping di HP. Daftar hadir ruang baru bernomor 5 sampai 10. Tesnya di
 `tests/Feature/Operator/BagiKelasTerjadwalTest.php`, `IsolasiSekolahTest`, dan
 `tests/js/jadwal.test.js`, sudah dibuktikan merah sebelum kodenya ada.
+
+## Perubahan 1 Desember 2026: siswa ujian lain ikut ruang kelasnya
+
+Pemilik produk melihat ruang XI FARMASI A di absen pengawas tertulis "XI
+FARMASI A, XI LAYKES A", padahal pembagian ruangnya menaruh XI LAYKES A di sana
+dan XI FARMASI A di ruang lain. Dugaan penyebabnya siswa Kristen XI FARMASI A:
+saat Agama Kristen dijadwalkan, mereka ditaruh di ruang yang namanya sama
+dengan kelasnya. Data server belum dilihat. Pemilik produk memutuskan siswa yang
+ujiannya lain mengikuti ruang tempat kelasnya ditempatkan operator, dan absen
+hanya menulis kelas yang ditempatkan operator (butir 2b bagian absen pengawas).
+PRD 7.4 sudah diperbarui. Tidak ada migrasi.
+
+Perumpamaan yang berhasil sesudah penjelasan pertama tidak dipahami: lembar
+absen menyalin daftar nama di pintu ruang, dan Rina dari XI FARMASI A yang ujian
+Agama Kristen terdaftar di pintu ruang XI FARMASI A walaupun teman sekelasnya di
+ruang lain.
+
+Hal yang gampang rusak:
+
+1. **`jadwalAda` membawa `kelas` tiap jadwal,** `{ id, siswa, dari, sampai }`,
+   jumlah siswa kelas itu di ruang itu dan rentang absennya, dari satu query
+   peserta join `anggota_kelas` tahun aktif lalu `AbsenKelas::nomor`. Absennya
+   baris buku absen seisi kelas, sama dengan `urut` siswa paket.
+2. **`susunanDiJam` di `resources/js/jadwal.js`:** ruang kelas di jam itu adalah
+   jadwal berisi paling sedikit seperempat kelas (`siswa * 4 >= jumlah`), sama
+   dengan `ruangTerakhir`, jadi siswa yang terlanjur tercecer tidak dihitung.
+   Dua ruang berabsen berurutan berarti dibagi dengan batas absen terbesar ruang
+   pertama, selain itu utuh di ruang terbanyak. Ruangnya `RUANG_LUAR`, jadi
+   server menumpang jadwal itu (satu token, Bergabung dengan). Diuji
+   `tests/js/jadwal.test.js`.
+3. **`pakaiSusunanAwal` di `JadwalkanUjian.vue`** memakai `susunanTerakhir` lalu
+   menimpa kelas yang ditemukan `susunanDiJam`, dengan ruang dan batas lamanya
+   dibuang dulu. Nama ruang yang diganti tidak dibuang, supaya teman seruang
+   yang menunjuk kelas itu tetap memakai nama ruangnya. Hanya kalau jamnya satu
+   dan sudah terisi.
+4. **Mengubah jam pertama, termasuk Jam yang sama, menghitung ulang susunan
+   hanya selama Urungkan masih mati,** lewat `ubahJam`. Pindahan operator tidak
+   pernah ditimpa.
+5. **`papanSesi` tidak menawarkan ruang kosong yang namanya sama dengan ruang
+   terisi,** karena ruang bernama kelas itu kini bisa dipakai kelas lain.
+
+Yang diterima dengan sadar: jadwal yang sudah tersimpan tidak berubah sendiri,
+jadi siswa yang terlanjur tercecer dibetulkan operator dengan Batalkan lalu
+jadwalkan lagi. Kalau ujian agama dijadwalkan lebih dulu dari ujian kelasnya,
+tidak ada ruang yang bisa diikuti. Bagian Bagi kelas yang isinya kurang dari
+seperempat kelas tidak dihitung. Jadwalkan dengan lebih dari satu jam tidak
+memakai aturan ini.
+
+Diperiksa lewat browse di 1366 piksel di porta 8020 dengan jadwal uji Lab Uji
+berisi XII DKV 1 untuk Matematika dan paket 20 yang dikunci sementara: XII DKV 1
+langsung di Ruang Lab Uji dengan tulisan Bergabung dengan 10 siswa Matematika,
+pindah jam ke 10:00 melepasnya, dan kembali ke 07:45 memasangnya lagi. Data
+ujinya sudah dihapus dan paket 20 kembali draf. Tesnya di `SesiUjianTest`,
+`AbsenPengawasTest`, dan `tests/js/jadwal.test.js`.

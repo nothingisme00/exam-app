@@ -16,6 +16,7 @@ import {
     kelompokPaket,
     papanSesi,
     riwayatBaru,
+    susunanDiJam,
     susunanTerakhir,
     susunJadwal,
 } from '../../jadwal.js'
@@ -165,22 +166,41 @@ function pilihPaket(id) {
     kategori.value = jenjangAktif.value?.paket.find((satu) => satu.id === id)?.kategori ?? null
     isian.siswa_id = siswaPaket.value.filter((satu) => ! sudah.value.has(satu.id)).map((satu) => satu.id)
     isian.jam = [isian.jam[0]]
-
-    // Kelas yang dibagi dua ruang di jadwal terakhirnya tetap dibagi, lalu
-    // tiap bagian kembali ke ruang terakhirnya.
-    const susunan = susunanTerakhir(kelasPaket.value, props.ruangTerakhir)
-    batas.value = Object.fromEntries(kelasPaket.value
-        .map((kelas) => [kelas.id, batasBagian(kelas, susunan.batas[kelas.id])])
-        .filter(([, akhir]) => akhir !== null))
-
-    rumah.value = susunan.rumah
-    namaRuang.value = susunan.nama
+    pakaiSusunanAwal()
     gantiPaket.value = false
     cariPaket.value = ''
     cariSiswa.value = ''
     terbuka.value = new Set()
     mulaiBaru()
     bagiUlang()
+}
+
+// Kelas yang dibagi dua ruang di jadwal terakhirnya tetap dibagi, lalu tiap
+// bagian kembali ke ruang terakhirnya. Kelas yang di jam ini sudah ditempatkan
+// operator untuk ujian lain, misalnya siswa Kristen yang teman sekelasnya
+// ujian Agama Islam, ikut ruang kelasnya itu (1 Desember 2026). Yang kedua
+// hanya kalau jamnya satu dan sudah terisi.
+function pakaiSusunanAwal() {
+    const susunan = susunanTerakhir(kelasPaket.value, props.ruangTerakhir)
+    const diJam = isian.jam.length === 1 && isian.jam[0]
+        ? susunanDiJam(kelasPaket.value, props.jadwalAda, isian.jam[0])
+        : { rumah: {}, batas: {} }
+
+    for (const kelas of kelasPaket.value) {
+        if (diJam.rumah[kelas.id]) {
+            delete susunan.rumah[kelas.id]
+            delete susunan.rumah[kelas.id + ':2']
+            delete susunan.batas[kelas.id]
+        }
+    }
+
+    const semuaBatas = { ...susunan.batas, ...diJam.batas }
+
+    batas.value = Object.fromEntries(kelasPaket.value
+        .map((kelas) => [kelas.id, batasBagian(kelas, semuaBatas[kelas.id])])
+        .filter(([, akhir]) => akhir !== null))
+    rumah.value = { ...susunan.rumah, ...diJam.rumah }
+    namaRuang.value = susunan.nama
 }
 
 const banyakSesi = computed(() => isian.jam.length > 1)
@@ -199,6 +219,13 @@ function ubahJam(urut, nilai) {
 
     for (let berikut = urut + 1; berikut < isian.jam.length; berikut++) {
         isian.jam[berikut] = jamBerikutnya(isian.jam[berikut - 1], dipilih.value.durasi_menit)
+    }
+
+    // Jam lain bisa berarti ruang kelas lain di jam itu. Pindahan operator
+    // tidak pernah ditimpa, jadi hanya selama Urungkan masih mati.
+    if (isian.jam.length === 1 && ! bisa.value.urungkan) {
+        pakaiSusunanAwal()
+        bagiUlang()
     }
 }
 

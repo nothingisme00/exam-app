@@ -606,10 +606,23 @@ class SesiController extends Controller
         // jenjang terkecil siswanya (sama dengan tab jenjang daftar hadir
         // siswa), lalu urut nama ruang dan jam. Mata pelajaran sengaja tidak
         // dikirim, karena kolomnya diisi tangan pengawas.
+        //
+        // Kelas hanya ditulis di ruang tempat operator menaruhnya, keputusan
+        // pemilik produk 1 Desember 2026. Ujian utama kelas di satu jam adalah
+        // paket yang dikerjakan paling sedikit seperempat siswanya di jam itu,
+        // misalnya Agama Islam. Siswa Kristen yang ujian di ruang lain tidak
+        // membuat kelasnya tertulis di sana. Ruang yang isinya hanya siswa
+        // seperti itu tetap menulis kelas mereka, supaya kolomnya tidak kosong.
+        $utama = $duduk
+            ->groupBy(fn (array $satu) => $satu['kelas']->id.'|'.$satu['mulai'])
+            ->map(fn (Collection $isi) => $isi->countBy('paket')->filter(fn (int $jumlah) => $jumlah * 4 >= $isi->count())->keys()->all());
+
         $kelompok = $ruang
-            ->map(function (SesiUjian $satu) use ($duduk, $bagian) {
+            ->map(function (SesiUjian $satu) use ($duduk, $bagian, $utama) {
                 $mulai = $satu->jadwal_mulai->format('H:i');
-                $kelas = $duduk->where('sesi', $satu->id)->pluck('kelas')->unique('id');
+                $diRuang = $duduk->where('sesi', $satu->id);
+                $ditempatkan = $diRuang->filter(fn (array $siswa) => in_array($siswa['paket'], $utama[$siswa['kelas']->id.'|'.$mulai]));
+                $kelas = ($ditempatkan->isEmpty() ? $diRuang : $ditempatkan)->pluck('kelas')->unique('id');
 
                 return [
                     'mulai' => $satu->jadwal_mulai,

@@ -424,15 +424,19 @@ class SesiUjianTest extends TestCase
     }
 
     // Pilihan ruang jenjang lain di layar: jadwal yang bisa ditumpangi dan
-    // semua kelas tahun ajaran aktif.
+    // semua kelas tahun ajaran aktif. Tiap jadwal membawa kelas yang duduk di
+    // sana beserta rentang absennya, supaya siswa ujian lain di jam itu bisa
+    // ikut ruang kelasnya (1 Desember 2026). Ahmad absen 1 tidak dijadwalkan,
+    // jadi rentangnya 2 sampai 3.
     public function test_jadwalkan_menawarkan_jadwal_yang_bisa_ditumpangi_dan_kelas_lain(): void
     {
         [$kelasX, $kelasXi, $matematikaX] = $this->duaJenjang();
         $besok = now()->addDay()->setTime(7, 30);
+        $siswaX = collect($this->isiKelas($kelasX, ['Ahmad Fauzi', 'Siti Rahma', 'Zaki']))->pluck('id');
 
         $this->actingAs($this->panitia)->post('/operator/sesi/jadwalkan', [
             'paket_id' => $matematikaX->id,
-            'sesi' => [['ruangan' => 'X DKV', 'jadwal_mulai' => $besok->format('Y-m-d H:i'), 'siswa_id' => collect($this->isiKelas($kelasX, ['Ahmad Fauzi', 'Siti Rahma']))->pluck('id')->all()]],
+            'sesi' => [['ruangan' => 'X DKV', 'jadwal_mulai' => $besok->format('Y-m-d H:i'), 'siswa_id' => $siswaX->slice(1)->values()->all()]],
         ])->assertSessionHasNoErrors();
 
         // Yang sudah lewat dan yang sudah dibuka tidak bisa ditumpangi.
@@ -445,7 +449,13 @@ class SesiUjianTest extends TestCase
 
         $this->actingAs($this->panitia)->get('/operator/sesi/jadwalkan')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman
-                ->where('jadwalAda', [['ruangan' => 'X DKV', 'mulai' => $besok->format('Y-m-d\TH:i'), 'siswa' => 2, 'mapel' => ['Matematika']]])
+                ->where('jadwalAda', [[
+                    'ruangan' => 'X DKV',
+                    'mulai' => $besok->format('Y-m-d\TH:i'),
+                    'siswa' => 2,
+                    'mapel' => ['Matematika'],
+                    'kelas' => [['id' => $kelasX->id, 'siswa' => 2, 'dari' => 2, 'sampai' => 3]],
+                ]])
                 ->where('kelasLain', [
                     ['id' => $kelasX->id, 'nama' => 'X DKV', 'tingkat' => 10],
                     ['id' => $kelasXi->id, 'nama' => 'XI DKV', 'tingkat' => 11],

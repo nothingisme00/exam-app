@@ -188,6 +188,47 @@ export function susunanTerakhir(kelas, ruangTerakhir) {
     return { rumah, nama, batas }
 }
 
+// Ruang tempat kelas sudah ditempatkan operator di jam ini untuk ujian lain,
+// supaya siswa yang ujiannya lain, misalnya Agama Kristen, ikut ruang teman
+// sekelasnya, keputusan pemilik produk 1 Desember 2026. Dulu mereka ditaruh di
+// ruang bernama kelasnya, yang bisa sudah dipakai kelas lain. ada dari server
+// membawa kelas tiap jadwal, { id, siswa, dari, sampai }, dengan absen baris
+// buku absen seperti urut siswa paket. Bentuk hasilnya rumah dan batas seperti
+// susunanTerakhir, hanya untuk kelas yang ditemukan.
+//
+// - Ruang kelas adalah jadwal berisi paling sedikit seperempat kelas itu, aturan
+//   yang sama dengan ruangTerakhir, jadi siswa yang terlanjur tercecer tidak
+//   dihitung.
+// - Dua ruang yang absennya berurutan berarti kelas dibagi, jadi siswa ujian
+//   lain ikut terbagi di absen yang sama. Selain itu utuh di ruang terbanyak.
+export function susunanDiJam(kelas, ada, jam) {
+    const rumah = {}
+    const batas = {}
+
+    for (const satu of kelas) {
+        const tempat = ada
+            .filter((jadwal) => jadwal.mulai === jam)
+            .flatMap((jadwal) => (jadwal.kelas ?? [])
+                .filter((isi) => isi.id === satu.id && isi.siswa * 4 >= satu.jumlah)
+                .map((isi) => ({ ...isi, ruangan: jadwal.ruangan })))
+            .sort((a, b) => a.dari - b.dari)
+
+        if (! tempat.length) {
+            continue
+        }
+
+        if (tempat.length === 2 && tempat[1].dari > tempat[0].sampai) {
+            rumah[satu.id] = RUANG_LUAR + tempat[0].ruangan
+            rumah[satu.id + ':2'] = RUANG_LUAR + tempat[1].ruangan
+            batas[satu.id] = tempat[0].sampai
+        } else {
+            rumah[satu.id] = RUANG_LUAR + tempat.reduce((paling, isi) => (isi.siswa > paling.siswa ? isi : paling)).ruangan
+        }
+    }
+
+    return { rumah, batas }
+}
+
 // Bukan Map.groupBy, karena Chrome lama di HP operator belum mengenalnya.
 function kelompokkan(tempat) {
     const hasil = new Map()
@@ -327,10 +368,15 @@ export function papanSesi({ bagian, rumah, nama, sesiKelas, sesi, ada, jam, kela
         gabung: gabungDengan(ada, rapikanNama(satu.nama), jam),
     }))
 
+    // Ruang kosong yang namanya sama dengan ruang terisi tidak ditawarkan,
+    // misalnya ruang XI FARMASI A yang kini dipakai kelas lain sesudah siswa
+    // XI FARMASI A ikut ruang kelasnya lewat susunanDiJam.
     const pemilik = new Set(terisi.map((satu) => satu.id))
+    const namaTerisi = new Set(terisi.map((satu) => satu.nama))
     const semuaKosong = bagian
         .filter((satu) => ! pemilik.has(satu.id))
         .map((satu) => ({ id: satu.id, nama: (nama[satu.id] ?? '').trim() || satu.nama }))
+        .filter((satu) => ! namaTerisi.has(satu.nama))
 
     const luar = ruangLuar({ ada, kelasLain, jam, sendiri: [...terisi, ...semuaKosong].map((satu) => satu.nama) })
 

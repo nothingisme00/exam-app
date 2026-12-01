@@ -26,6 +26,8 @@ class AbsenPengawasTest extends TestCase
 
     private Carbon $pagi;
 
+    private int $urutSiswa = 0;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -64,7 +66,8 @@ class AbsenPengawasTest extends TestCase
             'sekolah_id' => $this->guru->sekolah_id,
             'peran' => Peran::Siswa,
             'nama' => $nama,
-            'identitas' => '00599'.random_int(10000, 99999),
+            // Berurutan, bukan acak: dengan 40 siswa identitas acak sempat kembar.
+            'identitas' => '00599'.(10000 + ++$this->urutSiswa),
             'kata_sandi' => 'rahasia123',
         ]);
 
@@ -301,6 +304,59 @@ class AbsenPengawasTest extends TestCase
             ->assertDontSee('<strong>X FARMASI A', false);
 
         $this->assertSame([[null], [null]], $balasan->viewData('kelompok')[0]['baris']->map(fn ($satu) => array_column($satu['kelas'], 'bagian'))->all());
+    }
+
+    // Ruang tempat empat siswa kelas itu mengerjakan ujian utamanya. Siswa
+    // pertama dibuat ruangLain, sisanya tempatkan.
+    private function ruangKelas(string $ruangan, Kelas $kelas, int $jumlah = 4): SesiUjian
+    {
+        $sesi = $this->ruangLain($ruangan, $this->pagi->copy(), null, $kelas);
+
+        foreach (range(2, $jumlah) as $ke) {
+            $this->tempatkan('Siswa '.$kelas->nama.' '.$ke, null, $sesi, $kelas);
+        }
+
+        return $sesi;
+    }
+
+    // Kelas hanya ditulis di ruang tempat operator menaruhnya, keputusan
+    // pemilik produk 1 Desember 2026. Rina dari X FARMASI A yang ujian agama
+    // lain di ruang X FARMASI A tidak membuat kelasnya tertulis di sana, karena
+    // teman sekelasnya mengerjakan ujian utamanya di X TLM.
+    public function test_kelas_hanya_ditulis_di_ruang_ujian_utamanya(): void
+    {
+        $farmasi = $this->kelasSepuluh('X FARMASI A');
+        $this->ruangKelas('X TLM', $farmasi);
+        $ruangFarmasi = $this->ruangKelas('X FARMASI A', $this->kelasSepuluh('X LAYKES A'));
+        $this->tempatkan('Rina', $this->buatPaketDraf(['mapel_id' => $this->mapelLain()->id, 'status' => 'terkunci']), $ruangFarmasi, $farmasi);
+
+        $baris = $this->actingAs($this->operator)->get($this->alamat())->assertOk()->viewData('kelompok')[0]['baris'];
+
+        $this->assertSame(
+            [['X FARMASI A', ['X LAYKES A']], ['X TLM', ['X FARMASI A']]],
+            $baris->map(fn ($satu) => [$satu['ruang'], array_column($satu['kelas'], 'nama')])->all(),
+        );
+    }
+
+    // Ruang yang isinya hanya siswa ujian lain, misalnya Lab 1 khusus agama
+    // lain, tetap menulis kelas mereka supaya kolom Kelas tidak kosong.
+    public function test_ruang_berisi_siswa_ujian_lain_saja_tetap_menulis_kelasnya(): void
+    {
+        $farmasi = $this->kelasSepuluh('X FARMASI A');
+        $laykes = $this->kelasSepuluh('X LAYKES A');
+        $this->ruangKelas('X FARMASI A', $farmasi);
+        $this->ruangKelas('X LAYKES A', $laykes);
+
+        $agama = $this->buatPaketDraf(['mapel_id' => $this->mapelLain()->id, 'status' => 'terkunci']);
+        $lab = $this->ruangLain('Lab 1', $this->pagi->copy(), $agama, $farmasi);
+        $this->tempatkan('Sinta', $agama, $lab, $laykes);
+
+        $baris = $this->actingAs($this->operator)->get($this->alamat())->assertOk()->viewData('kelompok')[0]['baris'];
+
+        $this->assertSame(
+            [['X FARMASI A', ['X FARMASI A']], ['X LAYKES A', ['X LAYKES A']], ['Lab 1', ['X FARMASI A', 'X LAYKES A']]],
+            $baris->map(fn ($satu) => [$satu['ruang'], array_column($satu['kelas'], 'nama')])->all(),
+        );
     }
 
     // Tanda dihitung per jam: kelas yang dibagi pukul 07:30 tetapi utuh pukul
