@@ -47,7 +47,7 @@
             text-decoration: none;
         }
 
-        /* Tab jenjang dan jam, sama dengan pilihan ujian di kartu ujian. Yang
+        /* Tab jenjang dan hari, sama dengan pilihan ujian di kartu ujian. Yang
            tidak terpilih berbingkai. */
         .pilihan { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
         .label-pilihan { flex-basis: 100%; color: #475569; font-size: 16px; }
@@ -161,7 +161,7 @@
                 <div class="pilihan">
                     <span class="label-pilihan">{{ $baris['label'] }}</span>
                     @foreach ($baris['pilihan'] as $satu)
-                        <a href="{{ $satu['alamat'] }}" class="tombol {{ $satu['aktif'] ? '' : 'lain' }}" @if ($satu['aktif']) aria-current="true" @endif>{{ $satu['label'] }}<span class="hitung">{{ $satu['lembar'] }} lembar</span></a>
+                        <a href="{{ $satu['alamat'] }}" class="tombol {{ $satu['aktif'] ? '' : 'lain' }}" @if ($satu['aktif']) aria-current="true" @endif>{{ $satu['label'] }}@if ($satu['lembar'] !== null)<span class="hitung">{{ $satu['lembar'] }} lembar</span>@endif</a>
                     @endforeach
                 </div>
             @endforeach

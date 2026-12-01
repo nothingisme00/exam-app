@@ -461,16 +461,40 @@ class SesiController extends Controller
 
         abort_unless(checkdate($bulan, $hari, $tahun), 404);
 
-        $sesi = UrutKelas::ruang(SesiUjian::whereHas('tahunAjaran', fn ($isi) => $isi->where('sekolah_id', $orang->sekolah_id))
-            ->bukanUlangan()
-            ->whereDate('jadwal_mulai', $tanggal)
-            ->get());
+        $tanggal = sprintf('%04d-%02d-%02d', $tahun, $bulan, $hari);
+        $milikSekolah = fn () => SesiUjian::whereHas('tahunAjaran', fn ($isi) => $isi->where('sekolah_id', $orang->sekolah_id))->bukanUlangan();
+
+        $sesi = UrutKelas::ruang($milikSekolah()->whereDate('jadwal_mulai', $tanggal)->get());
+
+        // Tab Hari pindah ke hari ujian lain dengan jenjang yang sama,
+        // keputusan pemilik produk 1 Desember 2026. Tiap hari tetap dicetak
+        // sendiri. Isinya hari ujian mulai hari ini, ditambah hari yang sedang
+        // dibuka kalau sudah lewat.
+        $jenjang = $request->query('jenjang');
+        $daftarHari = $milikSekolah()
+            ->whereHas('peserta')
+            ->where('jadwal_mulai', '>=', today())
+            ->get(['jadwal_mulai'])
+            ->map(fn (SesiUjian $satu) => $satu->jadwal_mulai->toDateString())
+            ->push($tanggal)
+            ->unique()
+            ->sort()
+            ->values();
 
         return $this->cetakDaftarHadir(
             $request,
             'Daftar hadir '.Carbon::parse($tanggal)->translatedFormat('l, j F Y'),
             $sesi,
             ! $orang->sekolah->pakaiPengawas(),
+            $daftarHari->count() > 1 ? [
+                'label' => 'Hari',
+                'pilihan' => $daftarHari->map(fn (string $satu) => [
+                    'label' => Carbon::parse($satu)->translatedFormat('l, j M'),
+                    'lembar' => null,
+                    'alamat' => url('/pengawas/daftar-hadir/'.$satu).(is_string($jenjang) && $jenjang !== '' ? '?jenjang='.urlencode($jenjang) : ''),
+                    'aktif' => $satu === $tanggal,
+                ])->all(),
+            ] : null,
         );
     }
 
@@ -499,7 +523,7 @@ class SesiController extends Controller
     // Ruang tanpa pengawas terbuka sendiri dengan semua siswa dianggap hadir,
     // padahal tidak ada yang melihat siapa yang datang. Kolom kehadirannya
     // dibiarkan kosong untuk diisi tangan, sama dengan sebelum sesi dibuka.
-    private function cetakDaftarHadir(Request $request, string $judul, EloquentCollection $sesi, bool $tanpaPengawas): View
+    private function cetakDaftarHadir(Request $request, string $judul, EloquentCollection $sesi, bool $tanpaPengawas, ?array $tabHari = null): View
     {
         $sekolah = $request->user()->sekolah;
 
@@ -523,7 +547,6 @@ class SesiController extends Controller
             ->filter(fn (SesiUjian $satu) => $peserta->has($satu->id))
             ->map(fn (SesiUjian $satu) => [
                 'sesi' => $satu,
-                'jam' => $satu->jadwal_mulai->format('H:i'),
                 'nomorSesi' => $nomorSesi[$satu->id],
                 'tahunPelajaran' => $satu->tahunAjaran->nama,
                 'lembar' => self::lembarRuang($satu, $peserta[$satu->id], $absen, $tanpaPengawas)
@@ -532,32 +555,22 @@ class SesiController extends Controller
             ])
             ->values();
 
-        // Tab jenjang dan jam, keputusan pemilik produk 1 Desember 2026, supaya
-        // operator bisa mencetak Kelas X dulu lalu XI. Berupa alamat (?jenjang=,
-        // ?jam=), bukan menyembunyikan lembar di layar, jadi yang tercetak
-        // memang hanya yang dikirim. Tab jam hanya untuk halaman sehari.
-        $jenjang = self::kunciJenjang($ruang)->containsStrict($request->query('jenjang')) ? $request->query('jenjang') : null;
-        $denganJenjang = self::saringJenjang($ruang, $jenjang);
-        $jamAda = $ruang->map(fn ($satu) => $satu['sesi']->jadwal_mulai->toDateString())->unique()->count() > 1
-            ? collect()
-            : $denganJenjang->pluck('jam')->unique()->sort()->values();
-        $jam = $jamAda->containsStrict($request->query('jam')) ? $request->query('jam') : null;
-        $denganJam = $jam === null ? $ruang : $ruang->where('jam', $jam)->values();
-        $tabJenjang = self::kunciJenjang($denganJam);
+        // Tab jenjang, keputusan pemilik produk 1 Desember 2026, supaya
+        // operator bisa mencetak Kelas X dulu lalu XI. Berupa alamat
+        // (?jenjang=), bukan menyembunyikan lembar di layar, jadi yang
+        // tercetak memang hanya yang dikirim.
+        $kunci = self::kunciJenjang($ruang);
+        $jenjang = $kunci->containsStrict($request->query('jenjang')) ? $request->query('jenjang') : null;
 
-        $tab = fn (string $kunci, ?string $nilai, string $label, Collection $isi, ?string $aktif) => [
+        $tab = fn (?string $nilai, string $label) => [
             'label' => $label,
-            'lembar' => $isi->sum(fn ($satu) => $satu['lembar']->count()),
-            'alamat' => $nilai === null ? $request->fullUrlWithoutQuery([$kunci]) : $request->fullUrlWithQuery([$kunci => $nilai]),
-            'aktif' => $nilai === $aktif,
+            'lembar' => self::saringJenjang($ruang, $nilai)->sum(fn ($satu) => $satu['lembar']->count()),
+            'alamat' => $nilai === null ? $request->fullUrlWithoutQuery(['jenjang']) : $request->fullUrlWithQuery(['jenjang' => $nilai]),
+            'aktif' => $nilai === $jenjang,
         ];
 
         if ($jenjang !== null) {
             $judul .= ' '.self::namaJenjang($jenjang);
-        }
-
-        if ($jam !== null) {
-            $judul .= ' pukul '.str_replace(':', '.', $jam);
         }
 
         // Kop dibuat lebih padat atas permintaan pemilik produk 28 November
@@ -572,22 +585,16 @@ class SesiController extends Controller
             'logo' => TampilanSekolah::merek($sekolah)['logo'],
             'logoKedua' => TampilanSekolah::alamatBerkas(TampilanSekolah::isi($sekolah)['logo_kedua']),
             'tab' => array_values(array_filter([
-                $tabJenjang->count() > 1 ? [
+                $kunci->count() > 1 ? [
                     'label' => 'Jenjang',
                     'pilihan' => [
-                        $tab('jenjang', null, 'Semua', $denganJam, $jenjang),
-                        ...$tabJenjang->map(fn (string $kunci) => $tab('jenjang', $kunci, self::namaJenjang($kunci), self::saringJenjang($denganJam, $kunci), $jenjang)),
+                        $tab(null, 'Semua'),
+                        ...$kunci->map(fn (string $satu) => $tab($satu, self::namaJenjang($satu))),
                     ],
                 ] : null,
-                $jamAda->count() > 1 ? [
-                    'label' => 'Pukul',
-                    'pilihan' => [
-                        $tab('jam', null, 'Semua', $denganJenjang, $jam),
-                        ...$jamAda->map(fn (string $kunci) => $tab('jam', $kunci, $kunci, $denganJenjang->where('jam', $kunci), $jam)),
-                    ],
-                ] : null,
+                $tabHari,
             ])),
-            'ruang' => self::saringJenjang($denganJam, $jenjang),
+            'ruang' => self::saringJenjang($ruang, $jenjang),
         ]);
     }
 

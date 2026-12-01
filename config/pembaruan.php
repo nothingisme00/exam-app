@@ -29,9 +29,9 @@ return [
                 'ikon' => 'cetak',
                 'judul' => 'Cetak per jenjang',
                 'isi' => [
-                    'Daftar hadir bisa dicetak per jenjang atau per jam',
+                    'Daftar hadir bisa dicetak per jenjang',
+                    'Tab Hari pindah ke hari ujian lain',
                     'Cetak semua kartu bisa per jenjang',
-                    'Cetak dari Jadwal ujian langsung ke jenjangnya',
                 ],
             ],
         ],

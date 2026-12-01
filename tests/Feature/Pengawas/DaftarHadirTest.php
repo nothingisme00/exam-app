@@ -346,40 +346,58 @@ class DaftarHadirTest extends TestCase
         );
     }
 
-    // Tab jenjang dan jam di halaman cetak, keputusan pemilik produk 1 Desember
-    // 2026, supaya operator mencetak Kelas X dulu lalu XI. Berupa alamat, jadi
-    // yang tercetak memang hanya ruang yang dipilih.
-    public function test_cetak_sehari_bisa_dipilih_per_jenjang_dan_jam(): void
+    // Tab jenjang di halaman cetak, keputusan pemilik produk 1 Desember 2026,
+    // supaya operator mencetak Kelas X dulu lalu XI. Berupa alamat, jadi yang
+    // tercetak memang hanya ruang yang dipilih.
+    public function test_cetak_sehari_bisa_dipilih_per_jenjang(): void
     {
         $pagi = today()->setTime(7, 30);
         $this->sesi->forceFill(['jadwal_mulai' => $pagi, 'jadwal_selesai' => $pagi->copy()->addMinutes(90)])->save();
         $sepuluh = $this->ruangLain('Ruang 1', $pagi->copy(), null, $this->kelasSepuluh());
         $siang = $this->ruangLain('Ruang 2', today()->setTime(10, 0));
         $alamat = '/pengawas/daftar-hadir/'.today()->toDateString();
-        $hari = 'Daftar hadir '.today()->translatedFormat('l, j F Y');
 
         $semua = $this->actingAs($this->operator)->get($alamat)->assertOk();
         $this->assertSame([$sepuluh->id, $this->sesi->id, $siang->id], $this->idRuang($semua));
-        $this->assertSame(['Jenjang' => ['Semua', 'Kelas X', 'Kelas XII'], 'Pukul' => ['Semua', '07:30', '10:00']], $this->labelTab($semua));
+        $this->assertSame(['Jenjang' => ['Semua', 'Kelas X', 'Kelas XII']], $this->labelTab($semua));
         $this->assertSame([3, 1, 2], array_column($semua->viewData('tab')[0]['pilihan'], 'lembar'));
 
-        // Kelas X hanya ujian 07:30, jadi tab jam tidak perlu.
-        $x = $this->get($alamat.'?jenjang=10')->assertOk()->assertViewHas('judul', $hari.' Kelas X');
+        $x = $this->get($alamat.'?jenjang=10')->assertOk()
+            ->assertViewHas('judul', 'Daftar hadir '.today()->translatedFormat('l, j F Y').' Kelas X');
         $this->assertSame([$sepuluh->id], $this->idRuang($x));
-        $this->assertSame(['Jenjang' => ['Semua', 'Kelas X', 'Kelas XII']], $this->labelTab($x));
         $pilihan = $x->viewData('tab')[0]['pilihan'];
         $this->assertSame([false, true, false], array_column($pilihan, 'aktif'));
         $this->assertStringNotContainsString('jenjang=', $pilihan[0]['alamat']);
         $this->assertStringContainsString('jenjang=12', $pilihan[2]['alamat']);
 
-        $sesudahnya = $this->get($alamat.'?jam=10:00')->assertOk()->assertViewHas('judul', $hari.' pukul 10.00');
-        $this->assertSame([$siang->id], $this->idRuang($sesudahnya));
-        $this->assertSame(['Pukul' => ['Semua', '07:30', '10:00']], $this->labelTab($sesudahnya));
-
         // Pilihan yang tidak ada dianggap Semua.
-        $this->assertSame([$sepuluh->id], $this->idRuang($this->get($alamat.'?jenjang=10&jam=10:00')));
-        $this->assertSame($this->idRuang($semua), $this->idRuang($this->get($alamat.'?jenjang=9&jam=08:00')));
+        $this->assertSame($this->idRuang($semua), $this->idRuang($this->get($alamat.'?jenjang=9')));
         $this->assertSame($this->idRuang($semua), $this->idRuang($this->get($alamat.'?jenjang[]=10')));
+    }
+
+    // Tab Hari pindah ke hari ujian lain dengan jenjang yang sama, pilihan
+    // pemilik produk 1 Desember 2026. Tiap hari tetap dicetak sendiri. Hari
+    // yang sudah lewat hanya ikut kalau sedang dibuka.
+    public function test_tab_hari_pindah_ke_hari_ujian_lain(): void
+    {
+        $pagi = today()->setTime(7, 30);
+        $this->sesi->forceFill(['jadwal_mulai' => $pagi, 'jadwal_selesai' => $pagi->copy()->addMinutes(90)])->save();
+        $this->ruangLain('Ruang 3', $pagi->copy()->addDay());
+        $this->ruangLain('Ruang 3', $pagi->copy()->subDay());
+        $this->ruangLain('Ruang 7', $pagi->copy()->addDays(2), $this->buatPaketDraf(['jenis_ujian' => PaketUjian::ULANGAN, 'status' => 'terkunci']));
+        $this->ruangSekolahLain($pagi->copy()->addDays(3));
+        $label = fn (Carbon $hari) => $hari->translatedFormat('l, j M');
+        $besok = today()->addDay()->toDateString();
+
+        $hariIni = $this->actingAs($this->operator)->get('/pengawas/daftar-hadir/'.today()->toDateString().'?jenjang=12')->assertOk();
+        $this->assertSame(['Hari' => [$label(today()), $label(today()->addDay())]], $this->labelTab($hariIni));
+        $pilihan = $hariIni->viewData('tab')[0]['pilihan'];
+        $this->assertSame([true, false], array_column($pilihan, 'aktif'));
+        $this->assertStringEndsWith('/pengawas/daftar-hadir/'.$besok.'?jenjang=12', $pilihan[1]['alamat']);
+
+        $kemarin = $this->get('/pengawas/daftar-hadir/'.today()->subDay()->toDateString())->assertOk();
+        $this->assertSame([$label(today()->subDay()), $label(today()), $label(today()->addDay())], $this->labelTab($kemarin)['Hari']);
+        $this->assertStringEndsWith('/pengawas/daftar-hadir/'.$besok, $kemarin->viewData('tab')[0]['pilihan'][2]['alamat']);
     }
 
     // Lembar berisi dua jenjang di mapel yang sama masuk tab jenjang
@@ -399,9 +417,9 @@ class DaftarHadirTest extends TestCase
         $this->assertSame([$sebelah->id], $this->idRuang($this->get($alamat.'?jenjang=12')));
     }
 
-    // Satu ruang di beberapa hari tidak mendapat tab jam, karena 07:30 hari
-    // ini dan 07:30 besok bukan satu tumpukan kertas.
-    public function test_cetak_satu_ruang_semua_hari_tanpa_tab_jam(): void
+    // Cetak satu ruang untuk semua hari tidak mendapat tab Hari, karena
+    // halamannya memang berisi semua hari ruang itu.
+    public function test_cetak_satu_ruang_semua_hari_tanpa_tab_hari(): void
     {
         $pagi = today()->setTime(7, 30);
         $this->sesi->forceFill(['jadwal_mulai' => $pagi, 'jadwal_selesai' => $pagi->copy()->addMinutes(90)])->save();

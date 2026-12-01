@@ -11229,36 +11229,45 @@ Hal yang gampang rusak:
 Tesnya di `BukaSesiTest`, `LinkPengawasTest`, `JagaTest`, `DaftarHadirTest`,
 `KumpulkanOlehPengawasTest`, dan `PulihkanRuangTest`.
 
-## Perubahan 1 Desember 2026: tab jenjang dan jam di halaman cetak
+## Perubahan 1 Desember 2026: tab jenjang dan hari di halaman cetak
 
 Pemilik produk minta halaman cetak punya tab per jenjang supaya operator bisa
 mencetak Kelas X dulu, lalu XI, lalu XII. Dari pertanyaan lanjutan dipilih juga
-tab jam, tombol Cetak daftar hadir di Jadwal ujian yang membuka jenjang yang
-sedang dilihat, dan tab jenjang di Cetak semua kartu. Daftar ruang untuk lompat
+tombol Cetak daftar hadir di Jadwal ujian yang membuka jenjang yang sedang
+dilihat, dan tab jenjang di Cetak semua kartu. Daftar ruang untuk lompat
 ditawarkan dan tidak dipilih. Tidak ada migrasi.
 
-Tab berada di bilah atas yang tidak tercetak: Semua lalu satu tombol per
-jenjang beserta jumlah lembarnya, lalu baris Pukul. Hal yang gampang rusak:
+Tab jam sempat dibuat di hari yang sama, lalu diganti tab Hari atas ralat
+pemilik produk. Ditanya lewat kejadian Bu Ani yang mencetak Kelas X untuk
+Senin sampai Jumat, pemilik produk memilih **cetak per hari**: halaman tetap
+berisi satu hari, dan tab Hari hanya pindah ke hari ujian lain. Satu halaman
+berisi semua hari tidak dipilih.
 
-1. **Tab berupa alamat (`?jenjang=10`, `?jenjang=lainnya`, `?jam=07:30`),
-   bukan menyembunyikan lembar di layar.** Lembar yang tercetak memang hanya
-   yang dikirim server, jadi Ctrl+P, memuat ulang, dan `.lembar + .lembar`
-   tetap benar. Alamatnya lewat `fullUrlWithQuery` dan `fullUrlWithoutQuery`,
-   jadi `?ujian=` kartu dan `?kelas=semua` simulasi tidak hilang.
+Tab berada di bilah atas yang tidak tercetak: Semua lalu satu tombol per
+jenjang beserta jumlah lembarnya, lalu baris Hari. Hal yang gampang rusak:
+
+1. **Tab jenjang berupa alamat (`?jenjang=10`, `?jenjang=lainnya`), bukan
+   menyembunyikan lembar di layar.** Lembar yang tercetak memang hanya yang
+   dikirim server, jadi Ctrl+P, memuat ulang, dan `.lembar + .lembar` tetap
+   benar. Alamatnya lewat `fullUrlWithQuery` dan `fullUrlWithoutQuery`, jadi
+   `?ujian=` kartu dan `?kelas=semua` simulasi tidak hilang.
 2. **Lembar campur jenjang masuk tab jenjang terkecil pesertanya,** kunci
    `tingkat` tiap lembar di `SesiController::lembarRuang`. Itu hanya terjadi
    kalau mapelnya sama di satu ruang. Tiap lembar tepat satu tab, jadi mencetak
    X, XI, XII berurutan tidak menggandakan kertas.
 3. **Jenjangnya jenjang kelas siswa,** sama dengan tab jenjang Jadwal ujian,
    bukan jenjang paket.
-4. **Tab jam hanya kalau semua ruang satu tanggal,** jadi cetak satu ruang
-   untuk semua hari tidak mendapatnya. Pilihan jam dihitung sesudah saringan
-   jenjang dan sebaliknya, dan tab hanya tampil kalau pilihannya lebih dari
-   satu.
-5. **Nilai yang tidak ada di pilihan dianggap Semua,** dibandingkan lewat
-   `containsStrict` supaya larik di alamat tidak membuat galat.
-6. **Judul halaman ditambah "Kelas X" dan "pukul 07.30"** kalau tersaring,
-   karena judul jadi nama berkas PDF.
+4. **Tab Hari hanya di cetak sehari** (`daftarHadirHari`), berupa tautan ke
+   `/pengawas/daftar-hadir/{tanggal}` lain yang membawa `?jenjang=` apa adanya.
+   Isinya hari ujian sekolah itu mulai hari ini yang berisi siswa, tanpa ruang
+   ulangan harian, ditambah hari yang sedang dibuka kalau sudah lewat. Tanpa
+   jumlah lembar, karena menghitungnya berarti membaca siswa semua hari. Cetak
+   satu ruang untuk semua hari tidak mendapatnya.
+5. **Nilai jenjang yang tidak ada di pilihan dianggap Semua,** dibandingkan
+   lewat `containsStrict` supaya larik di alamat tidak membuat galat. Jadi
+   jenjang yang tidak ujian di hari tujuan tab Hari jatuh ke Semua.
+6. **Judul halaman ditambah "Kelas X"** kalau tersaring, karena judul jadi
+   nama berkas PDF.
 7. **Kartu:** `KartuController::tampilkan` hanya membuat tab kalau kelasnya
    lebih dari satu jenjang, jumlah kartunya dari `loadCount('siswa')`, dan
    kelasnya disaring sebelum tebakan judul ujian dibaca.
@@ -11266,6 +11275,11 @@ jenjang beserta jumlah lembarnya, lalu baris Pukul. Hal yang gampang rusak:
    `?jenjang=` dari `tabelTampil(satu)` kalau hari itu lebih dari satu
    jenjang.
 
-Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 dengan tiga ruang
-uji sementara SMK Contoh (X, XI, XII, dua jam) yang sudah dihapus lagi. Tesnya
-di `DaftarHadirTest`, `SiswaKartuTest`, dan `SimulasiTest`.
+Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 dengan ruang uji
+sementara SMK Contoh yang sudah dihapus lagi. Tesnya di `DaftarHadirTest`,
+`SiswaKartuTest`, dan `SimulasiTest`.
+
+Di hari yang sama `SesiUjianTest` mulai gagal karena tanggal jadwalnya ditulis
+tetap 1 Desember 2026 pukul 07.30 dan jam itu sudah lewat. Jamnya sekarang
+ditambatkan ke 25 November 2026 di `setUp`. Berkas tes lain yang menulis
+tanggal Desember tetap bisa menyusul gagal sesudah tanggalnya lewat.
