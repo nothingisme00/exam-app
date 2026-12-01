@@ -41,10 +41,10 @@
         }
 
         .lembar {
-            /* Selebar isi kertas A4, juga di layar. Di HP lembar ini diperkecil
-               utuh lewat skrip di akhir halaman, jadi tampilannya sama dengan
-               hasil cetak dan tidak ada yang terlipat. */
-            width: 190mm;
+            /* Selebar isi kertas A4 mendatar, juga di layar. Di HP lembar ini
+               diperkecil utuh lewat skrip di akhir halaman, jadi tampilannya
+               sama dengan hasil cetak dan tidak ada yang terlipat. */
+            width: 277mm;
             box-sizing: content-box;
             margin: 0 auto;
             padding: 24px;
@@ -59,10 +59,10 @@
            bawah ganda lewat ::after, karena bayangan tidak selalu tercetak. */
         .kop { position: relative; display: flex; align-items: center; gap: 4mm; margin-bottom: 2.5mm; padding-bottom: 1mm; border-bottom: 2.5px solid #0f172a; }
         .kop::after { content: ''; position: absolute; left: 0; right: 0; bottom: -4px; border-bottom: 1px solid #0f172a; }
-        .kop img, .kop .pengimbang { flex: none; width: 13mm; height: 13mm; object-fit: contain; }
+        .kop img, .kop .pengimbang { flex: none; width: 12mm; height: 12mm; object-fit: contain; }
         .kop .teks { flex: 1; min-width: 0; text-align: center; line-height: 1.2; }
-        .kop .sekolah { font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-        .kop .judul { font-size: 15px; font-weight: 700; }
+        .kop .sekolah { font-size: 14px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+        .kop .judul { font-size: 16px; font-weight: 700; }
         .kop .ujian { font-size: 11px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; }
         .kop .alamat { font-size: 10px; color: #334155; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -72,35 +72,35 @@
         .info td { padding: .3mm 0; vertical-align: top; }
         .info .label { width: 30mm; }
 
-        /* Ringkas, satu lembar kalau bisa dan paling banyak dua. Lebar kolom
-           tetap lewat <colgroup>, supaya mapel dan kelas yang panjang terlipat
-           di kolomnya sendiri. Tinggi baris dari controller, dibagi rata supaya
-           satu lembar muat, paling pendek 6,5 mm. */
-        .daftar { font-size: 11px; table-layout: fixed; }
-        .daftar th, .daftar td { border: 1px solid #0f172a; padding: .2mm 1.5mm; vertical-align: middle; }
-        .daftar th { height: 6.5mm; background: #dbeafe; text-align: center; }
-        .daftar td { height: var(--tinggi-baris); line-height: 1.15; }
+        /* Mendatar supaya mapel dan kelas jarang terlipat dan barisnya tidak
+           perlu dirapatkan. Lebar kolom tetap lewat <colgroup>, jumlahnya 277
+           mm. Tinggi baris dari controller: satu lembar kalau masih lega,
+           selain itu dua lembar. */
+        .daftar { font-size: 12px; table-layout: fixed; }
+        .daftar th, .daftar td { border: 1px solid #0f172a; padding: .6mm 2.5mm; vertical-align: middle; }
+        .daftar th { height: 7mm; background: #dbeafe; text-align: center; }
+        .daftar td { height: var(--tinggi-baris); line-height: 1.25; }
         .daftar thead { display: table-header-group; }
         tr { break-inside: avoid; }
 
-        .no { width: 12mm; text-align: center; }
-        .nama { width: 42mm; }
-        .ruang { width: 24mm; }
-        .kelas { width: 34mm; }
-        .ttd { width: 28mm; }
+        .no { width: 14mm; text-align: center; }
+        .nama { width: 62mm; }
+        .ruang { width: 40mm; }
+        .kelas { width: 48mm; }
+        .ttd { width: 38mm; }
 
         /* Pemisah jam di dalam tabel, bukan kolom, supaya kolomnya tetap enam. */
-        .daftar .jam { height: 5.5mm; background: #f1f5f9; font-weight: 700; text-align: left; }
+        .daftar .jam { height: 6mm; background: #f1f5f9; font-weight: 700; text-align: left; }
 
         @media print {
             body { background: #fff; padding: 0; }
             .atas { display: none; }
-            /* A4 dikurangi margin 10 mm, tidak mengikuti lebar layar HP. */
-            .lembar { width: 190mm; zoom: 1 !important; max-width: none; padding: 0; border: 0; }
+            /* A4 mendatar dikurangi margin 10 mm, tidak mengikuti lebar layar HP. */
+            .lembar { width: 277mm; zoom: 1 !important; max-width: none; padding: 0; border: 0; }
             th, .jam { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
 
-        @page { size: A4 portrait; margin: 10mm; }
+        @page { size: A4 landscape; margin: 10mm; }
     </style>
 </head>
 <body>

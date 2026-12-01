@@ -11402,15 +11402,25 @@ halamannya `resources/views/absen-pengawas.blade.php`. Hal yang gampang rusak:
 5. **Kop dan dasar CSS kembar dengan `daftar-hadir.blade.php`,** termasuk
    logo kedua di kiri dan logo sekolah di kanan. Kalau kop daftar hadir
    berubah, ubah juga di sini.
-6. **Ringkas, satu lembar kalau bisa dan paling banyak dua,** permintaan
-   pemilik produk di hari yang sama. Tinggi baris dibagi rata dari
-   `ABSEN_PENGAWAS_MM` (212 mm, sisa lembar pertama sesudah kop) lewat
-   `tinggiBaris`, paling pendek 6,5 mm dan paling tinggi 9 mm. Huruf 11 piksel,
-   kop dan logo dikecilkan. Ditakar lewat PDF Chrome tanpa layar: 28 ruang
-   dengan mapel dan kelas terlipat tetap satu lembar, 40 ruang dua lembar
-   dengan kepala tabel terulang. Sekitar 70 ruang batas dua lembar. Kalau kop,
-   huruf, atau lebar kolom diubah, takar ulang. Belum dicoba dengan logo,
-   data sungguhan, dan printer sekolah.
+6. **Mendatar, ringkas tapi lega,** permintaan pemilik produk di hari yang
+   sama sesudah versi tegak yang dirapatkan terasa padat (baris 6,5 mm dan
+   teks sering terlipat). A4 mendatar, `.lembar` 277 mm, huruf 12 piksel,
+   bingkai penuh tetap. Mendatar membuat kolom Mapel dan Kelas jarang terlipat,
+   jadi baris tidak perlu dirapatkan. Jumlah ruang per hari tentatif tergantung
+   sekolah, jadi tinggi baris dihitung `tinggiBarisAbsen`: **satu lembar kalau
+   barisnya masih paling pendek 7 mm, selain itu dua lembar dengan baris
+   selega mungkin**, paling tinggi 9 mm dan paling pendek 6,5 mm. Baris yang
+   mapel atau kelasnya diperkirakan terlipat (`ABSEN_HURUF_MAPEL` 42 dan
+   `ABSEN_HURUF_KELAS` 26 huruf) dihitung 9,5 mm, jadi baris lain dirapatkan
+   supaya jumlahnya tetap muat. Sisa tinggi `ABSEN_HALAMAN_PERTAMA_MM` 147 dan
+   `ABSEN_HALAMAN_KEDUA_MM` 180 diukur lewat Chrome: kop sampai tabel 33 mm,
+   kepala tabel 7 mm. Ditakar lewat PDF Chrome tanpa layar: 14 ruang satu
+   lembar, 20 sampai 28 ruang dua lembar berbaris 9 mm, 46 ruang tanpa teks
+   terlipat dan 40 ruang dengan banyak teks terlipat masih dua lembar, 46 ruang
+   dengan banyak teks terlipat jadi tiga lembar. Pindah otomatis ke tegak kalau
+   ruangnya lebih dari itu ditawarkan dan belum dibuat. Kalau kop, huruf, atau
+   lebar kolom diubah, ukur ulang dua konstanta tinggi itu. Belum dicoba dengan
+   logo, data sungguhan, dan printer sekolah.
 
 Tesnya di `tests/Feature/Pengawas/AbsenPengawasTest.php`, sudah dibuktikan
 merah sebelum kodenya ada.

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Pengawas;
 
 use App\Enums\Peran;
+use App\Models\Mapel;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\Sekolah;
@@ -113,21 +114,47 @@ class AbsenPengawasTest extends TestCase
         $this->assertSame([3], $kelompok[1]['baris']->pluck('nomor')->all());
     }
 
-    // Ringkas, satu lembar kalau bisa dan paling banyak dua. Baris dibagi rata
-    // dari sisa lembar pertama, paling pendek 6,5 mm dan paling tinggi 9 mm.
-    public function test_tinggi_baris_dirapatkan_mengikuti_jumlah_ruang(): void
+    // Mendatar, satu lembar kalau barisnya masih lega (paling pendek 7 mm),
+    // selain itu dua lembar dengan baris selega mungkin, paling tinggi 9 mm.
+    public function test_tinggi_baris_lega_dulu_lalu_dua_lembar(): void
     {
-        $sedikit = $this->actingAs($this->operator)->get($this->alamat())->assertOk()->viewData('tinggiBaris');
+        $tinggi = function (int $tambahan) {
+            foreach (range(1, $tambahan) as $nomor) {
+                $this->ruangLain('Ruang '.($nomor + 10 + $this->ruangTambahan), $this->pagi->copy());
+            }
+            $this->ruangTambahan += $tambahan;
 
-        foreach (range(1, 30) as $nomor) {
-            $this->ruangLain('Ruang '.($nomor + 10), $this->pagi->copy());
+            return $this->actingAs($this->operator)->get($this->alamat())->assertOk()->viewData('tinggiBaris');
+        };
+
+        // 1 baris, 18 baris (satu lembar), 40 baris (dua lembar).
+        $this->assertEqualsWithDelta(9, $this->actingAs($this->operator)->get($this->alamat())->viewData('tinggiBaris'), 0.001);
+        $this->assertEqualsWithDelta(8.1, $tinggi(17), 0.001);
+        $this->assertEqualsWithDelta(7.9, $tinggi(22), 0.001);
+    }
+
+    // Baris yang mapelnya terlipat dua baris lebih tinggi, jadi baris lain
+    // dirapatkan supaya jumlahnya tetap muat.
+    public function test_baris_terlipat_membuat_baris_lain_dirapatkan(): void
+    {
+        $panjang = Mapel::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'kode' => 'PAI',
+            'nama' => 'Pendidikan Agama Islam dan Budi Pekerti, Pendidikan Agama Kristen',
+        ]);
+        $paket = $this->buatPaketDraf(['mapel_id' => $panjang->id, 'status' => 'terkunci']);
+
+        foreach (range(1, 17) as $nomor) {
+            $this->ruangLain('Ruang '.($nomor + 10), $this->pagi->copy(), $nomor <= 6 ? $paket : null);
         }
 
-        $banyak = $this->actingAs($this->operator)->get($this->alamat())->assertOk()->viewData('tinggiBaris');
+        $tinggi = $this->actingAs($this->operator)->get($this->alamat())->assertOk()->viewData('tinggiBaris');
 
-        $this->assertSame(9, $sedikit);
-        $this->assertSame(6.8, $banyak);
+        $this->assertLessThan(8.1, $tinggi);
+        $this->assertGreaterThanOrEqual(7, $tinggi);
     }
+
+    private int $ruangTambahan = 0;
 
     public function test_ruang_campur_dua_mapel_digabung_dengan_koma(): void
     {

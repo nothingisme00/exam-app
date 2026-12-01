@@ -42,8 +42,17 @@ class SesiController extends Controller
     // lewat Chrome: ruang sampai 40 siswa muat selembar.
     private const RUANG_BARIS_MM = 200;
 
-    // Tinggi tabel absen pengawas yang tersisa di lembar pertama sesudah kop.
-    private const ABSEN_PENGAWAS_MM = 212;
+    // Absen pengawas dicetak mendatar. Tinggi yang tersisa untuk baris tabel di
+    // lembar pertama (sesudah kop) dan di lembar berikutnya (hanya kepala tabel).
+    private const ABSEN_HALAMAN_PERTAMA_MM = 147;
+
+    private const ABSEN_HALAMAN_KEDUA_MM = 180;
+
+    // Perkiraan huruf satu baris di kolom Mata pelajaran (75 mm) dan Kelas
+    // (48 mm) pada huruf 12 px. Lebih dari itu tulisannya terlipat.
+    private const ABSEN_HURUF_MAPEL = 42;
+
+    private const ABSEN_HURUF_KELAS = 26;
 
     private const PESAN_TANPA_PENGAWAS = 'Mode pengawas sedang mati. Nyalakan dulu di Pengaturan.';
 
@@ -578,10 +587,44 @@ class SesiController extends Controller
             'ujian' => $ujian,
             'tahunPelajaran' => $ruang->first()?->tahunAjaran->nama,
             'kelompok' => $kelompok,
-            // Ringkas: baris dirapatkan sampai satu lembar, dan paling pendek
-            // 6,5 mm sehingga sekitar 70 ruang tetap dua lembar.
-            'tinggiBaris' => max(6.5, min(9, floor(self::ABSEN_PENGAWAS_MM / max(1, $nomor + ($kelompok->count() > 1 ? $kelompok->count() : 0)) * 10) / 10)),
+            'tinggiBaris' => self::tinggiBarisAbsen($kelompok),
         ]);
+    }
+
+    // Lega dulu: satu lembar kalau barisnya masih paling pendek 7 mm, selain
+    // itu dua lembar dengan baris selega mungkin (paling tinggi 9 mm, paling
+    // pendek 6,5 mm). Baris yang teksnya terlipat lebih tinggi dari yang lain
+    // (9,5 mm untuk dua baris tulisan), jadi tinggi bersama dicari yang
+    // jumlahnya masih muat. Satu baris disisihkan di dua lembar karena baris
+    // yang tidak muat pindah utuh. Semua hitungan dalam persepuluh milimeter.
+    private static function tinggiBarisAbsen(Collection $kelompok): float
+    {
+        $alami = $kelompok
+            ->flatMap(fn (array $satu) => $satu['baris'])
+            ->map(fn (array $baris) => 15 + 40 * max(
+                1,
+                (int) ceil(mb_strlen($baris['mapel']) / self::ABSEN_HURUF_MAPEL),
+                (int) ceil(mb_strlen($baris['kelas']) / self::ABSEN_HURUF_KELAS),
+            ));
+        $pemisah = $kelompok->count() > 1 ? $kelompok->count() * 65 : 0;
+        $muat = fn (int $tinggi, int $ruang) => $alami->sum(fn (int $dasar) => max($tinggi, $dasar)) + $pemisah <= $ruang;
+
+        $satuLembar = self::ABSEN_HALAMAN_PERTAMA_MM * 10;
+        $duaLembar = (self::ABSEN_HALAMAN_PERTAMA_MM + self::ABSEN_HALAMAN_KEDUA_MM - 9) * 10;
+
+        foreach (range(90, 70) as $tinggi) {
+            if ($muat($tinggi, $satuLembar)) {
+                return $tinggi / 10;
+            }
+        }
+
+        foreach (range(90, 65) as $tinggi) {
+            if ($muat($tinggi, $duaLembar)) {
+                return $tinggi / 10;
+            }
+        }
+
+        return 6.5;
     }
 
     // Mulai tanggal jadwal ini ke depan, bukan semua jadwal ruang itu, supaya
