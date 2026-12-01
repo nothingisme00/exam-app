@@ -21,6 +21,31 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-01-3',
+        'versi' => '1.64',
+        'guru' => [
+            [
+                'ikon' => 'pantau',
+                'judul' => 'Layar pengawas lebih jelas',
+                'isi' => [
+                    'Kumpulkan sekarang pindah paling bawah',
+                    'Jam daftar hadir dan token tertulis terpisah',
+                    'Ulangan hari ini bertombol Buka token',
+                ],
+            ],
+        ],
+        'operator' => [
+            [
+                'ikon' => 'pantau',
+                'judul' => 'Kumpulkan sekarang di bawah',
+                'isi' => [
+                    'Pindah ke paling bawah lembar Bantu',
+                    'Guru diingatkan tidak bisa membatalkannya',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-12-01-2',
         'versi' => '1.63',
         'guru' => [],

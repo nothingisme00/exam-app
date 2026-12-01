@@ -232,15 +232,18 @@ onUnmounted(() => hentikan?.())
                             <p v-if="satu.belum_bisa_dibuka" class="w-full text-sm text-slate-600">Bisa dibuka mulai {{ satu.bisa_dibuka_pada }}</p>
                         </template>
                         <p v-else-if="satu.bisa_dibuka_mulai" class="text-base text-slate-600">
-                            Bisa dibuka mulai {{ satu.bisa_dibuka_mulai }}
+                            <span class="whitespace-nowrap">Daftar hadir mulai {{ satu.bisa_dibuka_mulai }}&nbsp;·</span> <span class="whitespace-nowrap">Token mulai {{ satu.bisa_dibuka_pada }}</span>
                         </p>
+                        <!-- Bagi guru dan pengawas tombol ini hanya membuka papan
+                             pantau, jadi tidak bertulisan Buka sesi seperti
+                             tombol operator di atas. 1 Desember 2026. -->
                         <Link
                             v-else
                             :href="'/pengawas/sesi/' + satu.id"
                             class="tombol tombol-kecil"
                             :class="satu.status === 'ditutup' ? 'tombol-sekunder' : 'tombol-utama'"
                         >
-                            {{ satu.status === 'terjadwal' ? 'Buka sesi' : 'Papan pantau' }}
+                            Papan pantau
                         </Link>
                         <!-- Ruang yang salah dipegang atau tidak sengaja
                              ditutup pengawas, keputusan pemilik produk 30

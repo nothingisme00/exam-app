@@ -83,6 +83,8 @@ class JadwalUlanganController extends Controller
                 'jumlah_siswa' => $sesi->peserta_count,
                 'terkumpul' => $sesi->terkumpul_count,
                 'bisa_dibatalkan' => $sesi->status === 'terjadwal',
+                // Ulangan hari ini yang belum dibuka bertombol Buka token.
+                'hari_ini' => $sesi->jadwal_mulai->isToday(),
             ]),
         ]);
     }

@@ -11,6 +11,7 @@ use App\Models\Pengguna;
 use App\Models\PesertaUjian;
 use App\Models\Sekolah;
 use App\Models\SesiUjian;
+use App\Support\BukaRuang;
 use App\Support\LinkPengawas;
 use App\Support\NomorSesi;
 use App\Support\UrutKelas;
@@ -115,6 +116,9 @@ class JagaController extends Controller
             // Hanya dibaca kartu Ruang Anda.
             'bisa_dibuka' => WewenangPengawas::dalamJamTugas($sesi, pemegang: true),
             'bisa_dibuka_mulai' => self::jamBuka($sesi),
+            // Jam Buka sesi di papan pantau, ditulis terpisah dari jam daftar
+            // hadir di atas. 1 Desember 2026.
+            'token_mulai' => BukaRuang::bisaDibukaMulai($sesi)->format('H:i'),
         ])->all(), $jenjang);
     }
 

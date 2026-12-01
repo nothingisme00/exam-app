@@ -117,6 +117,23 @@ class UlanganHarianTest extends TestCase
         $this->assertSame(2, $sesi->peserta()->where('paket_id', $paket->id)->count());
     }
 
+    // Ulangan hari ini yang belum dibuka mendapat tombol Buka token,
+    // keputusan pemilik produk 1 Desember 2026.
+    public function test_jadwal_menandai_ulangan_hari_ini(): void
+    {
+        $this->travelTo(today()->setTime(9, 0));
+        $paket = $this->ulangan();
+        $this->jadwalkan($paket, ['jadwal_mulai' => now()->setTime(11, 0)->format('Y-m-d\TH:i')]);
+
+        $this->actingAs($this->guru)->get('/guru/paket/'.$paket->id.'/jadwal')
+            ->assertInertia(fn ($halaman) => $halaman->where('jadwal.0.hari_ini', true));
+
+        $this->travelTo(today()->subDay()->setTime(9, 0));
+
+        $this->actingAs($this->guru)->get('/guru/paket/'.$paket->id.'/jadwal')
+            ->assertInertia(fn ($halaman) => $halaman->where('jadwal.0.hari_ini', false));
+    }
+
     public function test_ruang_ulangan_yang_lewat_ditulis_waktu_habis(): void
     {
         $paket = $this->ulangan();

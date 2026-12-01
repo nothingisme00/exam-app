@@ -349,7 +349,10 @@ class LinkPengawasTest extends TestCase
         $kunci = $this->pasangLink();
 
         $this->get($this->alamat($kunci))->assertInertia(
-            fn (AssertableInertia $halaman) => $halaman->where('keadaan', 'belum_jamnya')
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('keadaan', 'belum_jamnya')
+                ->where('sesi.bisa_dibuka', $this->sesi->jadwal_mulai->copy()->subMinutes(30)->format('H:i'))
+                ->where('sesi.token_mulai', $this->sesi->jadwal_mulai->copy()->subMinutes(10)->format('H:i'))
         );
 
         $this->klaim($kunci, 'Pak Andi');

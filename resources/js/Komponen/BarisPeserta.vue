@@ -91,6 +91,10 @@ const bisaBukaKembali = computed(() => props.orang.menit_buka_kembali !== null
     && (operator.value || props.orang.pengawas_boleh_buka_kembali))
 const bisaLanjut = computed(() => terkunci.value && bisaMasukUlang.value)
 
+// Guru dan pengawas tidak bisa membuka siswa yang sudah dikumpulkan, jadi
+// alasan itu hanya untuk operator. 1 Desember 2026.
+const alasanTampil = computed(() => props.alasan.filter((satu) => operator.value || satu !== 'salah_tekan_kumpulkan'))
+
 // Siswa terkunci, terputus, dan tidak hadir hampir pasti butuh pertolongan,
 // jadi tombolnya langsung tampil. Siswa lain lewat lembar Bantu, supaya ruang
 // 30 siswa tidak berisi 90 tombol. Dibaca dari keadaan tiap penyegaran, jadi
@@ -227,8 +231,12 @@ async function kumpulkan() {
 
     lembar.value = false
 
+    // Hanya operator yang bisa Buka kembali siswa yang sudah dikumpulkan,
+    // jadi guru dan pengawas diingatkan dulu. 1 Desember 2026.
+    const akibat = operator.value ? '' : ' Tidak bisa dibatalkan. Hanya operator yang bisa membukanya lagi.'
+
     const setuju = await tanya(
-        'Kumpulkan ujian ' + nama + '? ' + terjawab + ' dari ' + jumlah + ' jawaban tersimpan.',
+        'Kumpulkan ujian ' + nama + '? ' + terjawab + ' dari ' + jumlah + ' jawaban tersimpan.' + akibat,
         { tombol: 'Kumpulkan', bahaya: true },
     )
 
@@ -321,6 +329,9 @@ async function bukaKembali() {
                 <span v-if="orang.jumlah_keluar" class="mt-1.5 flex items-center gap-1.5 text-sm font-semibold" :class="terkunci ? 'text-red-700' : 'text-amber-800'">
                     <Ikon nama="peringatan" kelas="h-4 w-4 shrink-0" />
                     Keluar halaman {{ orang.jumlah_keluar }} kali
+                </span>
+                <span v-if="hanyaOperator" class="mt-1 block text-sm text-slate-600">
+                    Hanya operator yang bisa membuka kuncinya
                 </span>
                 <span v-if="orang.pernah_dibuka_kembali" class="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-amber-800">
                     <Ikon nama="peringatan" kelas="h-4 w-4 shrink-0" />
@@ -421,22 +432,18 @@ async function bukaKembali() {
                 </div>
             </template>
 
+            <!-- Kumpulkan sekarang selalu paling bawah, karena tidak bisa
+                 dibatalkan guru dan pengawas. Dulu di tengah dan gampang
+                 tersentuh, 1 Desember 2026. Siswa terkunci tidak mendapat
+                 Izinkan masuk ulang di sini, karena tombol Izinkan lanjut di
+                 kartunya memakai alamat yang sama beserta peringatan memeriksa
+                 layar HP. -->
             <div v-if="langkah === 'pilih'" class="space-y-2">
-                <button v-if="bisaMasukUlang" type="button" class="pilihan-tindakan" @click="izinkanMasukUlang">
+                <button v-if="bisaMasukUlang && ! terkunci" type="button" class="pilihan-tindakan" @click="izinkanMasukUlang">
                     <span class="ubin-tindakan bg-merek-50 text-merek-700"><Ikon nama="ponsel" /></span>
                     <span class="block min-w-0 grow">
                         <span class="block font-semibold">Izinkan masuk ulang</span>
                         <span class="block text-sm text-slate-600">Bisa masuk lagi dari HP lain</span>
-                    </span>
-                </button>
-
-                <button v-if="bisaKumpulkan" type="button" class="pilihan-tindakan" @click="kumpulkan">
-                    <span class="ubin-tindakan bg-red-50 text-red-700"><Ikon nama="kumpulkan" /></span>
-                    <span class="block min-w-0 grow">
-                        <span class="block font-semibold text-red-700">Kumpulkan sekarang</span>
-                        <span class="block text-sm text-slate-600">
-                            {{ orang.terjawab }} dari {{ orang.jumlah_soal }} jawaban tersimpan ikut dinilai
-                        </span>
                     </span>
                 </button>
 
@@ -454,6 +461,16 @@ async function bukaKembali() {
                 <Link v-if="ruang" :href="'/pengawas/sesi/' + orang.sesi_id" class="tombol tombol-sekunder tombol-kecil w-full">
                     Buka {{ orang.ruangan }}
                 </Link>
+
+                <button v-if="bisaKumpulkan" type="button" class="pilihan-tindakan" @click="kumpulkan">
+                    <span class="ubin-tindakan bg-red-50 text-red-700"><Ikon nama="kumpulkan" /></span>
+                    <span class="block min-w-0 grow">
+                        <span class="block font-semibold text-red-700">Kumpulkan sekarang</span>
+                        <span class="block text-sm text-slate-600">
+                            {{ orang.terjawab }} dari {{ orang.jumlah_soal }} jawaban tersimpan ikut dinilai
+                        </span>
+                    </span>
+                </button>
             </div>
 
             <div v-else>
@@ -466,7 +483,7 @@ async function bukaKembali() {
                     <legend class="text-base font-semibold">Alasan</legend>
                     <div class="mt-2 flex flex-wrap gap-2">
                         <button
-                            v-for="satu in alasan"
+                            v-for="satu in alasanTampil"
                             :key="satu"
                             type="button"
                             class="tombol tombol-kecil"

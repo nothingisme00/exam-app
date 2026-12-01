@@ -405,6 +405,26 @@ class JagaTest extends TestCase
             fn (AssertableInertia $halaman) => $halaman
                 ->has('sesi', 1)
                 ->where('sesi.0.bisa_dibuka_mulai', $siang->jadwal_mulai->copy()->subMinutes(30)->format('H:i'))
+                ->where('sesi.0.bisa_dibuka_pada', $siang->jadwal_mulai->copy()->subMinutes(10)->format('H:i'))
+        );
+    }
+
+    // Daftar hadir dan token punya jam sendiri, 30 dan 10 menit sebelum mulai.
+    // Dulu kartu hanya menulis jam pertama, dan pengawas yang datang di jam itu
+    // bingung kenapa Buka sesi masih mati. 1 Desember 2026.
+    public function test_ruang_anda_menyebut_jam_daftar_hadir_dan_token(): void
+    {
+        $siang = $this->ruang('Ruang 3', ['jadwal_mulai' => now()->addHours(3), 'jadwal_selesai' => now()->addHours(5)]);
+        $perangkat = $this->perangkat($this->pilih($siang, 'Bu Rina'));
+
+        $this->withCookie('perangkat_pengawas', $perangkat)->get($this->alamat())->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('ruang', function ($ruang) use ($siang) {
+                $saya = collect($ruang)->firstWhere('id', $siang->id);
+
+                return $saya['keadaan'] === 'milik_saya'
+                    && $saya['bisa_dibuka_mulai'] === $siang->jadwal_mulai->copy()->subMinutes(30)->format('H:i')
+                    && ($saya['token_mulai'] ?? null) === $siang->jadwal_mulai->copy()->subMinutes(10)->format('H:i');
+            })
         );
     }
 

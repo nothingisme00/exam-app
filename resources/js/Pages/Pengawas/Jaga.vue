@@ -161,8 +161,11 @@ function ganti(satu) {
                                 {{ satu.mulai }} - {{ satu.selesai }}
                             </p>
                             <p v-if="satu.mapel.length" class="text-base text-slate-600">{{ satu.mapel.join(', ') }}</p>
+                            <!-- Dua jam berbeda: papan pantau 30 menit dan token
+                                 10 menit sebelum mulai. Dulu hanya jam pertama
+                                 yang tertulis, 1 Desember 2026. -->
                             <p v-if="! satu.bisa_dibuka" class="mt-1 text-base text-merek-800">
-                                Bisa dibuka mulai {{ satu.bisa_dibuka_mulai }}.
+                                <span class="whitespace-nowrap">Daftar hadir mulai {{ satu.bisa_dibuka_mulai }}&nbsp;·</span> <span class="whitespace-nowrap">Token mulai {{ satu.token_mulai }}</span>
                             </p>
 
                             <div class="mt-3 flex flex-wrap gap-2">

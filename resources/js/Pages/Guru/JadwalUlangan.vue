@@ -97,6 +97,10 @@ function simpan() {
         })
 }
 
+function bukaToken(satu) {
+    return satu.hari_ini && satu.status === 'terjadwal'
+}
+
 async function batal(satu) {
     const sisa = props.jadwal.length === 1 ? ' Soalnya bisa diperbaiki lagi.' : ''
 
@@ -140,7 +144,15 @@ function ubahNilai() {
                         </div>
 
                         <div class="mt-3 flex flex-wrap gap-2 sm:mt-0 sm:shrink-0">
-                            <Link :href="'/pengawas/sesi/' + satu.id" class="tombol tombol-sekunder tombol-kecil">Papan pantau</Link>
+                            <!-- Ulangan hari ini yang belum dibuka langsung
+                                 menyebut tujuannya, 1 Desember 2026. -->
+                            <Link
+                                :href="'/pengawas/sesi/' + satu.id"
+                                class="tombol tombol-kecil"
+                                :class="bukaToken(satu) ? 'tombol-utama' : 'tombol-sekunder'"
+                            >
+                                {{ bukaToken(satu) ? 'Buka token' : 'Papan pantau' }}
+                            </Link>
                             <button
                                 v-if="satu.bisa_dibatalkan"
                                 type="button"

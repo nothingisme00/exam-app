@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Pengawas\KlaimLinkRequest;
 use App\Models\Pengguna;
 use App\Models\SesiUjian;
+use App\Support\BukaRuang;
 use App\Support\LinkPengawas;
 use App\Support\WewenangPengawas;
 use Illuminate\Http\RedirectResponse;
@@ -171,6 +172,9 @@ class LinkController extends Controller
                 'bisa_dibuka' => $sesi->jadwal_mulai->copy()
                     ->subMinutes(WewenangPengawas::JEDA_SEBELUM_MULAI_MENIT)
                     ->translatedFormat('H:i'),
+                // Jam Buka sesi di papan pantau, ditulis terpisah dari jam link
+                // bisa dibuka. 1 Desember 2026.
+                'token_mulai' => BukaRuang::bisaDibukaMulai($sesi)->format('H:i'),
             ],
         ]);
     }

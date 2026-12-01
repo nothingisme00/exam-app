@@ -56,7 +56,7 @@ function masuk() {
             </form>
 
             <p v-else-if="keadaan === 'belum_jamnya'" class="text-base">
-                Link ini baru bisa dibuka mulai pukul {{ sesi.bisa_dibuka }}.
+                Link ini baru bisa dibuka mulai pukul {{ sesi.bisa_dibuka }}. Token mulai {{ sesi.token_mulai }}.
             </p>
 
             <p v-else class="text-base">{{ HALANGAN[keadaan] }}</p>

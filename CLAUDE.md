@@ -11283,3 +11283,61 @@ Di hari yang sama `SesiUjianTest` mulai gagal karena tanggal jadwalnya ditulis
 tetap 1 Desember 2026 pukul 07.30 dan jam itu sudah lewat. Jamnya sekarang
 ditambatkan ke 25 November 2026 di `setUp`. Berkas tes lain yang menulis
 tanggal Desember tetap bisa menyusul gagal sesudah tanggalnya lewat.
+
+## Perubahan 1 Desember 2026: Kumpulkan sekarang dan jam di layar pengawas
+
+Pemilik produk bertanya bagian mana di sisi guru yang bisa dibuat lebih mudah
+dan lebih aman saat guru menjadi pengawas. Ada empat temuan, dijelaskan ulang
+lewat contoh layar sebelum dan sesudah karena daftar pilihan pertama tidak
+dipahami. Dua tidak dipilih:
+
+1. Guru yang membuka link pengawas di Chrome yang sedang masuk akun guru tetap
+   dibuatkan akun pengawas terpisah, dan akun gurunya keluar. Memakai akun guru
+   langsung ditawarkan dan tidak dipilih. Jangan diubah tanpa bertanya.
+2. Kartu ruang di link bersama tetap tanpa kelas dan jumlah siswa.
+
+Yang dipilih dikerjakan. PRD tidak berubah, tidak ada migrasi, alamat API
+tetap tujuh.
+
+**Kumpulkan sekarang paling bawah di lembar Bantu** (`BarisPeserta.vue`),
+sesudah Izinkan masuk ulang, Buka kembali, dan tautan Buka ruangan. Dulu di
+tengah. Pertanyaannya untuk guru dan pengawas ditambah "Tidak bisa dibatalkan.
+Hanya operator yang bisa membukanya lagi." Ikut dirapikan di lembar yang sama:
+siswa terkunci tidak lagi punya Izinkan masuk ulang di lembar, siswa dari rumah
+yang terkunci menulis "Hanya operator yang bisa membuka kuncinya" di kartunya
+untuk bukan operator, dan alasan Salah tekan kumpulkan hanya ditawarkan ke
+operator (`alasanTampil`). Hal yang gampang rusak:
+
+1. **Kalimat tidak bisa dibatalkan hanya untuk bukan operator,** karena operator
+   memang bisa Buka kembali siswa yang sudah dikumpulkan
+   (`WewenangPengawas::bolehBukaKembali`).
+2. **Izinkan masuk ulang di lembar disembunyikan untuk siswa terkunci,** karena
+   alamatnya sama dengan Izinkan lanjut di kartu tetapi tanpa peringatan
+   memeriksa layar HP. Syaratnya `bisaMasukUlang && ! terkunci`.
+
+**Dua jam ditulis terpisah: "Daftar hadir mulai 07:00 · Token mulai 07:20".**
+Dulu keduanya tertulis "Bisa dibuka mulai", dan pengawas yang datang di jam
+pertama bingung kenapa Buka sesi masih mati. Tempatnya kartu Ruang Anda di link
+bersama (`token_mulai` dari `JagaController::buka`), beranda pengawas dari link
+sebelum jam tugas (`bisa_dibuka_pada` yang sudah ada), dan halaman link per
+ruang yang dibuka terlalu awal (`token_mulai` dari `LinkController::halaman`).
+Hal yang gampang rusak:
+
+1. **Jam daftar hadir dari `JagaController::jamBuka`
+   (`WewenangPengawas::JEDA_SEBELUM_MULAI_MENIT`), jam token dari
+   `BukaRuang::bisaDibukaMulai`.** Jangan digabung.
+2. **Dua potongannya `whitespace-nowrap` dan ditulis di satu baris template.**
+   Vue membuang spasi di antara dua elemen yang ditulis di baris berbeda, dan
+   tanpa spasi itu halaman di HP 320 piksel meluap 37 piksel. Ketahuan lewat
+   browse.
+
+**Nama tombol.** Tombol guru dan pengawas di beranda Pengawasan selalu
+bertulisan Papan pantau, bukan Buka sesi, karena isinya hanya membuka papan.
+Tombol Buka sesi milik operator tidak berubah. Di halaman Jadwal ulangan,
+ulangan hari ini yang belum dibuka bertombol utama Buka token, dari kunci
+`hari_ini` di `JadwalUlanganController`.
+
+Diperiksa lewat browse di 320, 360, dan 1366 piksel di porta 8020 dengan ruang
+uji SMK Contoh yang sudah dihapus lagi, sebagai Budi, operator, dan pengawas
+dari link. Tombol Kumpulkan di kartu tanya tidak ditekan. Tesnya di `JagaTest`,
+`LinkPengawasTest`, dan `UlanganHarianTest`.
