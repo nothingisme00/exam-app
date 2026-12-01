@@ -44,7 +44,16 @@
             font-size: 16px;
             font-weight: 600;
             cursor: pointer;
+            text-decoration: none;
         }
+
+        /* Tab jenjang dan jam, sama dengan pilihan ujian di kartu ujian. Yang
+           tidak terpilih berbingkai. */
+        .pilihan { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+        .label-pilihan { flex-basis: 100%; color: #475569; font-size: 16px; }
+        .pilihan .tombol { margin-top: 0; }
+        .pilihan .lain { background: #fff; color: #1d4ed8; box-shadow: inset 0 0 0 2px #1d4ed8; }
+        .pilihan .hitung { margin-left: 4px; font-size: 14px; font-weight: 400; opacity: .85; }
 
         .lembar {
             /* Selebar isi kertas A4, juga di layar. Di HP lembar ini
@@ -147,7 +156,15 @@
         @if ($ruang->isEmpty())
             <p>Belum ada siswa di jadwal ini.</p>
         @else
-            <p>{{ $ruang->sum(fn ($satu) => $satu['lembar']->sum('jumlah')) }} peserta{{ $jumlahLembar > 1 ? ', '.$jumlahLembar.' lembar' : '' }}. Cetak lalu edarkan untuk ditandatangani siswa.</p>
+            <p>{{ $ruang->count() > 1 ? $ruang->count().' ruang, ' : '' }}{{ $ruang->sum(fn ($satu) => $satu['lembar']->sum('jumlah')) }} peserta{{ $jumlahLembar > 1 ? ', '.$jumlahLembar.' lembar' : '' }}. Cetak lalu edarkan untuk ditandatangani siswa.</p>
+            @foreach ($tab as $baris)
+                <div class="pilihan">
+                    <span class="label-pilihan">{{ $baris['label'] }}</span>
+                    @foreach ($baris['pilihan'] as $satu)
+                        <a href="{{ $satu['alamat'] }}" class="tombol {{ $satu['aktif'] ? '' : 'lain' }}" @if ($satu['aktif']) aria-current="true" @endif>{{ $satu['label'] }}<span class="hitung">{{ $satu['lembar'] }} lembar</span></a>
+                    @endforeach
+                </div>
+            @endforeach
             <button type="button" class="tombol" onclick="window.print()">Cetak</button>
         @endif
     </div>

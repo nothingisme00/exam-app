@@ -346,6 +346,73 @@ class DaftarHadirTest extends TestCase
         );
     }
 
+    // Tab jenjang dan jam di halaman cetak, keputusan pemilik produk 1 Desember
+    // 2026, supaya operator mencetak Kelas X dulu lalu XI. Berupa alamat, jadi
+    // yang tercetak memang hanya ruang yang dipilih.
+    public function test_cetak_sehari_bisa_dipilih_per_jenjang_dan_jam(): void
+    {
+        $pagi = today()->setTime(7, 30);
+        $this->sesi->forceFill(['jadwal_mulai' => $pagi, 'jadwal_selesai' => $pagi->copy()->addMinutes(90)])->save();
+        $sepuluh = $this->ruangLain('Ruang 1', $pagi->copy(), null, $this->kelasSepuluh());
+        $siang = $this->ruangLain('Ruang 2', today()->setTime(10, 0));
+        $alamat = '/pengawas/daftar-hadir/'.today()->toDateString();
+        $hari = 'Daftar hadir '.today()->translatedFormat('l, j F Y');
+
+        $semua = $this->actingAs($this->operator)->get($alamat)->assertOk();
+        $this->assertSame([$sepuluh->id, $this->sesi->id, $siang->id], $this->idRuang($semua));
+        $this->assertSame(['Jenjang' => ['Semua', 'Kelas X', 'Kelas XII'], 'Pukul' => ['Semua', '07:30', '10:00']], $this->labelTab($semua));
+        $this->assertSame([3, 1, 2], array_column($semua->viewData('tab')[0]['pilihan'], 'lembar'));
+
+        // Kelas X hanya ujian 07:30, jadi tab jam tidak perlu.
+        $x = $this->get($alamat.'?jenjang=10')->assertOk()->assertViewHas('judul', $hari.' Kelas X');
+        $this->assertSame([$sepuluh->id], $this->idRuang($x));
+        $this->assertSame(['Jenjang' => ['Semua', 'Kelas X', 'Kelas XII']], $this->labelTab($x));
+        $pilihan = $x->viewData('tab')[0]['pilihan'];
+        $this->assertSame([false, true, false], array_column($pilihan, 'aktif'));
+        $this->assertStringNotContainsString('jenjang=', $pilihan[0]['alamat']);
+        $this->assertStringContainsString('jenjang=12', $pilihan[2]['alamat']);
+
+        $sesudahnya = $this->get($alamat.'?jam=10:00')->assertOk()->assertViewHas('judul', $hari.' pukul 10.00');
+        $this->assertSame([$siang->id], $this->idRuang($sesudahnya));
+        $this->assertSame(['Pukul' => ['Semua', '07:30', '10:00']], $this->labelTab($sesudahnya));
+
+        // Pilihan yang tidak ada dianggap Semua.
+        $this->assertSame([$sepuluh->id], $this->idRuang($this->get($alamat.'?jenjang=10&jam=10:00')));
+        $this->assertSame($this->idRuang($semua), $this->idRuang($this->get($alamat.'?jenjang=9&jam=08:00')));
+        $this->assertSame($this->idRuang($semua), $this->idRuang($this->get($alamat.'?jenjang[]=10')));
+    }
+
+    // Lembar berisi dua jenjang di mapel yang sama masuk tab jenjang
+    // terkecilnya saja, supaya mencetak X, XI, XII berurutan tidak
+    // menggandakan kertas.
+    public function test_lembar_campur_jenjang_masuk_tab_jenjang_terkecil(): void
+    {
+        $pagi = today()->setTime(7, 30);
+        $this->sesi->forceFill(['jadwal_mulai' => $pagi, 'jadwal_selesai' => $pagi->copy()->addMinutes(90)])->save();
+        $this->tempatkan('Andi Saputra', null, null, $this->kelasSepuluh());
+        $sebelah = $this->ruangLain('Ruang 2', $pagi->copy());
+        $alamat = '/pengawas/daftar-hadir/'.today()->toDateString();
+
+        $this->actingAs($this->operator);
+
+        $this->assertSame([$this->sesi->id], $this->idRuang($this->get($alamat.'?jenjang=10')));
+        $this->assertSame([$sebelah->id], $this->idRuang($this->get($alamat.'?jenjang=12')));
+    }
+
+    // Satu ruang di beberapa hari tidak mendapat tab jam, karena 07:30 hari
+    // ini dan 07:30 besok bukan satu tumpukan kertas.
+    public function test_cetak_satu_ruang_semua_hari_tanpa_tab_jam(): void
+    {
+        $pagi = today()->setTime(7, 30);
+        $this->sesi->forceFill(['jadwal_mulai' => $pagi, 'jadwal_selesai' => $pagi->copy()->addMinutes(90)])->save();
+        $this->ruangLain('Ruang 3', today()->setTime(10, 0));
+        $this->ruangLain('Ruang 3', $pagi->copy()->addDay());
+
+        $this->actingAs($this->operator)->get('/pengawas/sesi/'.$this->sesi->id.'/daftar-hadir/semua-hari')
+            ->assertOk()
+            ->assertViewHas('tab', []);
+    }
+
     // Satu ruang untuk setiap hari ujiannya, mulai tanggal jadwal yang dibuka,
     // supaya lembar UTS bulan lalu di ruang yang sama tidak ikut tercetak.
     public function test_operator_mencetak_satu_ruang_untuk_semua_hari(): void
@@ -398,7 +465,7 @@ class DaftarHadirTest extends TestCase
         return $balasan->viewData('ruang')[0]['lembar'];
     }
 
-    private function ruangLain(string $ruangan, Carbon $mulai, ?PaketUjian $paket = null): SesiUjian
+    private function ruangLain(string $ruangan, Carbon $mulai, ?PaketUjian $paket = null, ?Kelas $kelas = null): SesiUjian
     {
         $sesi = SesiUjian::create([
             'tahun_ajaran_id' => $this->tahun->id,
@@ -408,9 +475,33 @@ class DaftarHadirTest extends TestCase
             'jadwal_selesai' => $mulai->copy()->addMinutes(90),
         ]);
 
-        $this->tempatkan('Siswa '.$ruangan, $paket, $sesi);
+        $this->tempatkan('Siswa '.$ruangan, $paket, $sesi, $kelas);
 
         return $sesi;
+    }
+
+    private function kelasSepuluh(): Kelas
+    {
+        return Kelas::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'tahun_ajaran_id' => $this->tahun->id,
+            'nama' => 'X TKJ 1',
+            'tingkat' => 10,
+        ]);
+    }
+
+    /** @return array<int, int> */
+    private function idRuang(TestResponse $balasan): array
+    {
+        return $balasan->viewData('ruang')->map(fn ($satu) => $satu['sesi']->id)->all();
+    }
+
+    /** @return array<string, array<int, string>> */
+    private function labelTab(TestResponse $balasan): array
+    {
+        return collect($balasan->viewData('tab'))
+            ->mapWithKeys(fn ($baris) => [$baris['label'] => array_column($baris['pilihan'], 'label')])
+            ->all();
     }
 
     private function ruangSekolahLain(Carbon $mulai): void
@@ -443,7 +534,7 @@ class DaftarHadirTest extends TestCase
         return $pengawas;
     }
 
-    private function tempatkan(string $nama, ?PaketUjian $paket = null, ?SesiUjian $sesi = null): PesertaUjian
+    private function tempatkan(string $nama, ?PaketUjian $paket = null, ?SesiUjian $sesi = null, ?Kelas $kelas = null): PesertaUjian
     {
         $siswa = Pengguna::create([
             'sekolah_id' => $this->guru->sekolah_id,
@@ -453,7 +544,7 @@ class DaftarHadirTest extends TestCase
             'kata_sandi' => 'rahasia123',
         ]);
 
-        $this->kelas->siswa()->attach($siswa->id, ['nomor_absen' => 2]);
+        ($kelas ?? $this->kelas)->siswa()->attach($siswa->id, ['nomor_absen' => 2]);
 
         return ($sesi ?? $this->sesi)->peserta()->create([
             'siswa_id' => $siswa->id,

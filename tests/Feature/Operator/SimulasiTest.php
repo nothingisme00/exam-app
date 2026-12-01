@@ -844,6 +844,22 @@ class SimulasiTest extends TestCase
         $this->get('/operator/simulasi/kartu?kelas='.$kelasLain->id)->assertNotFound();
     }
 
+    // Tab jenjang di Cetak semua kartu simulasi tetap membawa ?kelas=semua.
+    public function test_kartu_simulasi_semua_kelas_bisa_per_jenjang(): void
+    {
+        $sepuluh = $this->kelasAsli('X DKV 1', ['Andi Saputra']);
+        $sepuluh->update(['tingkat' => 10]);
+        $this->buat([$this->kelasSatu->id, $sepuluh->id]);
+
+        $semua = $this->get('/operator/simulasi/kartu?kelas=semua')->assertOk();
+        $this->assertSame(['Semua', 'Kelas X', 'Kelas XII'], array_column($semua->viewData('tabJenjang'), 'label'));
+        $this->assertStringContainsString('kelas=semua', $semua->viewData('tabJenjang')[1]['alamat']);
+
+        $this->get('/operator/simulasi/kartu?kelas=semua&jenjang=10')->assertOk()
+            ->assertSee('Andi Saputra')
+            ->assertDontSee('Siti Rahma');
+    }
+
     // Nama berkas yang diunduh dari simulasi menyebut simulasi, supaya tidak
     // tertukar dengan berkas sungguhan. Keputusan pemilik produk 29 November
     // 2026. PDF dinamai browser dari <title>.

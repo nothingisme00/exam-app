@@ -375,8 +375,10 @@ async function batalkan(sesi, ujian) {
                                         </template>
                                     </p>
                                     <div class="flex flex-wrap gap-2">
+                                        <!-- Membuka tab jenjang yang sedang dilihat
+                                             di halaman cetak, 1 Desember 2026. -->
                                         <a
-                                            :href="'/pengawas/daftar-hadir/' + satu.tanggal"
+                                            :href="'/pengawas/daftar-hadir/' + satu.tanggal + (satu.jenjang.length > 1 ? '?jenjang=' + (tabel.tingkat ?? 'lainnya') : '')"
                                             target="_blank"
                                             class="tombol tombol-sekunder tombol-kecil"
                                         >

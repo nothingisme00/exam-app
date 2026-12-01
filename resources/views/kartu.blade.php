@@ -50,6 +50,7 @@
         .label-pilihan { flex-basis: 100%; color: #475569; }
         .pilihan .tombol { margin-top: 0; }
         .pilihan .lain { background: #fff; color: #1d4ed8; box-shadow: inset 0 0 0 2px #1d4ed8; }
+        .pilihan .hitung { margin-left: 4px; font-size: 14px; font-weight: 400; opacity: .85; }
 
         /* Delapan kartu per lembar A4, dua kolom empat baris. */
         .lembar {
@@ -190,6 +191,14 @@
         @unless ($kepala)
             <p class="ingat">Nama kepala sekolah belum diisi di Pengaturan, jadi tempat namanya dikosongkan.</p>
         @endunless
+        @if ($tabJenjang)
+            <div class="pilihan">
+                <span class="label-pilihan">Jenjang</span>
+                @foreach ($tabJenjang as $satu)
+                    <a href="{{ $satu['alamat'] }}" class="tombol {{ $satu['aktif'] ? '' : 'lain' }}" @if ($satu['aktif']) aria-current="true" @endif>{{ $satu['label'] }}<span class="hitung">{{ $satu['kartu'] }} kartu</span></a>
+                @endforeach
+            </div>
+        @endif
         <div class="pilihan">
             <span class="label-pilihan">Judul kartu</span>
             @foreach ($pilihan as $jenis => $satu)

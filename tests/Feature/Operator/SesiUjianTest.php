@@ -27,6 +27,13 @@ class SesiUjianTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // Tanggal jadwal di berkas ini ditulis tetap, Desember 2026. Tanpa jam
+        // yang ditambatkan, tesnya mulai gagal begitu tanggal itu lewat,
+        // karena jadwal yang jamnya sudah lewat tidak dihitung lagi. Ketahuan
+        // 1 Desember 2026 pukul 11.
+        $this->travelTo(now()->setDate(2026, 11, 25)->setTime(9, 0));
+
         $this->siapkanGuru();
         $this->panitia = $this->buatAkun(Peran::Operator, 'panitia');
     }

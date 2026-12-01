@@ -519,6 +519,47 @@ class SesiController extends Controller
         $nomorSesi = NomorSesi::untuk($sesi);
         $namaUjian = [...TampilanSekolah::namaLengkap($sekolah), PaketUjian::ULANGAN => 'Ulangan harian'];
 
+        $ruang = $sesi
+            ->filter(fn (SesiUjian $satu) => $peserta->has($satu->id))
+            ->map(fn (SesiUjian $satu) => [
+                'sesi' => $satu,
+                'jam' => $satu->jadwal_mulai->format('H:i'),
+                'nomorSesi' => $nomorSesi[$satu->id],
+                'tahunPelajaran' => $satu->tahunAjaran->nama,
+                'lembar' => self::lembarRuang($satu, $peserta[$satu->id], $absen, $tanpaPengawas)
+                    ->map(fn ($lembar) => [...$lembar, 'ujian' => $namaUjian[$lembar['jenis']] ?? '']),
+                'pengawas' => $satu->pengawas?->nama,
+            ])
+            ->values();
+
+        // Tab jenjang dan jam, keputusan pemilik produk 1 Desember 2026, supaya
+        // operator bisa mencetak Kelas X dulu lalu XI. Berupa alamat (?jenjang=,
+        // ?jam=), bukan menyembunyikan lembar di layar, jadi yang tercetak
+        // memang hanya yang dikirim. Tab jam hanya untuk halaman sehari.
+        $jenjang = self::kunciJenjang($ruang)->containsStrict($request->query('jenjang')) ? $request->query('jenjang') : null;
+        $denganJenjang = self::saringJenjang($ruang, $jenjang);
+        $jamAda = $ruang->map(fn ($satu) => $satu['sesi']->jadwal_mulai->toDateString())->unique()->count() > 1
+            ? collect()
+            : $denganJenjang->pluck('jam')->unique()->sort()->values();
+        $jam = $jamAda->containsStrict($request->query('jam')) ? $request->query('jam') : null;
+        $denganJam = $jam === null ? $ruang : $ruang->where('jam', $jam)->values();
+        $tabJenjang = self::kunciJenjang($denganJam);
+
+        $tab = fn (string $kunci, ?string $nilai, string $label, Collection $isi, ?string $aktif) => [
+            'label' => $label,
+            'lembar' => $isi->sum(fn ($satu) => $satu['lembar']->count()),
+            'alamat' => $nilai === null ? $request->fullUrlWithoutQuery([$kunci]) : $request->fullUrlWithQuery([$kunci => $nilai]),
+            'aktif' => $nilai === $aktif,
+        ];
+
+        if ($jenjang !== null) {
+            $judul .= ' '.self::namaJenjang($jenjang);
+        }
+
+        if ($jam !== null) {
+            $judul .= ' pukul '.str_replace(':', '.', $jam);
+        }
+
         // Kop dibuat lebih padat atas permintaan pemilik produk 28 November
         // 2026: logo kedua di kanan, nama ujian dan tahun pelajaran, lalu
         // alamat sekolah yang diisi operator.
@@ -530,18 +571,55 @@ class SesiController extends Controller
             'alamat' => trim((string) $sekolah->alamat),
             'logo' => TampilanSekolah::merek($sekolah)['logo'],
             'logoKedua' => TampilanSekolah::alamatBerkas(TampilanSekolah::isi($sekolah)['logo_kedua']),
-            'ruang' => $sesi
-                ->filter(fn (SesiUjian $satu) => $peserta->has($satu->id))
-                ->map(fn (SesiUjian $satu) => [
-                    'sesi' => $satu,
-                    'nomorSesi' => $nomorSesi[$satu->id],
-                    'tahunPelajaran' => $satu->tahunAjaran->nama,
-                    'lembar' => self::lembarRuang($satu, $peserta[$satu->id], $absen, $tanpaPengawas)
-                        ->map(fn ($lembar) => [...$lembar, 'ujian' => $namaUjian[$lembar['jenis']] ?? '']),
-                    'pengawas' => $satu->pengawas?->nama,
-                ])
-                ->values(),
+            'tab' => array_values(array_filter([
+                $tabJenjang->count() > 1 ? [
+                    'label' => 'Jenjang',
+                    'pilihan' => [
+                        $tab('jenjang', null, 'Semua', $denganJam, $jenjang),
+                        ...$tabJenjang->map(fn (string $kunci) => $tab('jenjang', $kunci, self::namaJenjang($kunci), self::saringJenjang($denganJam, $kunci), $jenjang)),
+                    ],
+                ] : null,
+                $jamAda->count() > 1 ? [
+                    'label' => 'Pukul',
+                    'pilihan' => [
+                        $tab('jam', null, 'Semua', $denganJenjang, $jam),
+                        ...$jamAda->map(fn (string $kunci) => $tab('jam', $kunci, $kunci, $denganJenjang->where('jam', $kunci), $jam)),
+                    ],
+                ] : null,
+            ])),
+            'ruang' => self::saringJenjang($denganJam, $jenjang),
         ]);
+    }
+
+    // Kunci jenjang tiap lembar: tingkatnya sebagai teks, atau lainnya untuk
+    // lembar tanpa siswa berkelas. Urut jenjang, lainnya paling akhir.
+    private static function kunciJenjang(Collection $ruang): Collection
+    {
+        return $ruang
+            ->flatMap(fn ($satu) => $satu['lembar']->pluck('tingkat'))
+            ->unique()
+            ->sortBy(fn (?int $tingkat) => $tingkat ?? PHP_INT_MAX)
+            ->map(fn (?int $tingkat) => $tingkat === null ? 'lainnya' : (string) $tingkat)
+            ->values();
+    }
+
+    private static function saringJenjang(Collection $ruang, ?string $jenjang): Collection
+    {
+        if ($jenjang === null) {
+            return $ruang;
+        }
+
+        return $ruang
+            ->map(fn ($satu) => [...$satu, 'lembar' => $satu['lembar']
+                ->filter(fn ($lembar) => ($lembar['tingkat'] === null ? 'lainnya' : (string) $lembar['tingkat']) === $jenjang)
+                ->values()])
+            ->filter(fn ($satu) => $satu['lembar']->isNotEmpty())
+            ->values();
+    }
+
+    private static function namaJenjang(string $kunci): string
+    {
+        return $kunci === 'lainnya' ? 'Lainnya' : PaketUjian::namaTingkat((int) $kunci);
     }
 
     // Satu mapel satu lembar, keputusan pemilik produk 18 November 2026,
@@ -571,6 +649,7 @@ class SesiController extends Controller
                     'nisn' => $satu->siswa->nomor_induk,
                     'nama' => $satu->siswa->nama,
                     'kelas' => $kelas?->nama ?? '',
+                    'tingkat' => $kelas?->tingkat,
                     'mapel' => $satu->paket->mapel->nama,
                     'jenis' => $satu->paket->jenis_ujian,
                     'tidak_hadir' => $dibuka && ! $satu->hadir,
@@ -595,6 +674,10 @@ class SesiController extends Controller
                     // 2026, karena nama ruang bisa Lab 1 atau ruang campur
                     // jenjang dan tidak lagi menunjukkan kelasnya.
                     'kelas' => $isi->pluck('kelas')->filter()->unique()->implode(', '),
+                    // Jenjang terkecil pesertanya untuk tab jenjang halaman
+                    // cetak. Lembar campur jenjang masuk satu tab saja, supaya
+                    // mencetak X, XI, XII berurutan tidak menggandakan kertas.
+                    'tingkat' => $isi->pluck('tingkat')->filter()->min(),
                     'peserta' => $isi->values(),
                     'jumlah' => $isi->count(),
                     'hadir' => $hadir,

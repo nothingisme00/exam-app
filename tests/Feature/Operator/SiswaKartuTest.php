@@ -482,6 +482,45 @@ class SiswaKartuTest extends TestCase
             ->assertSeeInOrder(['Siswa Sembilan', 'Siswa Sepuluh', 'Siti Rahma']);
     }
 
+    // Tab jenjang di Cetak semua kartu, keputusan pemilik produk 1 Desember
+    // 2026. Pilihan judul ujian tetap terbawa saat berganti jenjang.
+    public function test_cetak_semua_kartu_bisa_per_jenjang(): void
+    {
+        [$admin, $kelas] = $this->dataAwal();
+        $sepuluh = Kelas::create([
+            'sekolah_id' => $admin->sekolah_id, 'tahun_ajaran_id' => $kelas->tahun_ajaran_id, 'nama' => 'X TKJ 1', 'tingkat' => 10,
+        ]);
+
+        foreach ([[$kelas, 'Siti Rahma'], [$sepuluh, 'Andi Saputra']] as $urut => [$tujuan, $nama]) {
+            $tujuan->siswa()->attach(Pengguna::create([
+                'sekolah_id' => $admin->sekolah_id,
+                'peran' => Peran::Siswa,
+                'nama' => $nama,
+                'identitas' => 'jenjang'.$urut,
+                'kata_sandi' => 'rahasia123',
+            ])->id);
+        }
+
+        $semua = $this->actingAs($admin)->get('/operator/kartu/semua?ujian=UAS')->assertOk()
+            ->assertSee('Siti Rahma')
+            ->assertSee('Andi Saputra');
+        $this->assertSame(['Semua', 'Kelas X', 'Kelas XII'], array_column($semua->viewData('tabJenjang'), 'label'));
+        $this->assertSame([2, 1, 1], array_column($semua->viewData('tabJenjang'), 'kartu'));
+        $this->assertStringContainsString('ujian=UAS', $semua->viewData('tabJenjang')[1]['alamat']);
+
+        $this->get('/operator/kartu/semua?ujian=UAS&jenjang=10')->assertOk()
+            ->assertViewHas('judulHalaman', 'X TKJ 1')
+            ->assertSee('Andi Saputra')
+            ->assertDontSee('Siti Rahma');
+
+        // Jenjang yang tidak ada dianggap Semua.
+        $this->get('/operator/kartu/semua?jenjang=9')->assertOk()->assertSee('Siti Rahma')->assertSee('Andi Saputra');
+        $this->get('/operator/kartu/semua?jenjang[]=10')->assertOk()->assertSee('Siti Rahma');
+
+        // Satu kelas tidak punya tab.
+        $this->get('/operator/kartu/'.$kelas->id)->assertOk()->assertViewHas('tabJenjang', []);
+    }
+
     private function dataAwal(): array
     {
         $admin = $this->buatAkun(Peran::Operator, 'admin');

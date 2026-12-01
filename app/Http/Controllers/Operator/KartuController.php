@@ -53,6 +53,30 @@ class KartuController extends Controller
     /** @param Collection<int, Kelas> $kelas */
     public static function tampilkan(Request $request, Collection $kelas, Sekolah $sekolah): View
     {
+        // Tab jenjang untuk Cetak semua kartu, keputusan pemilik produk 1
+        // Desember 2026. Berupa alamat (?jenjang=10), sama dengan daftar hadir.
+        $tingkat = $kelas->pluck('tingkat')->unique()->sort()->values();
+        $diminta = $request->query('jenjang');
+        $jenjang = $tingkat->count() > 1 && is_string($diminta) && ctype_digit($diminta) && $tingkat->containsStrict((int) $diminta)
+            ? (int) $diminta
+            : null;
+        $tabJenjang = [];
+
+        if ($tingkat->count() > 1) {
+            $kelas->loadCount('siswa');
+            $tab = fn (?int $nilai, string $label) => [
+                'label' => $label,
+                'kartu' => $kelas->when($nilai !== null, fn ($isi) => $isi->where('tingkat', $nilai))->sum('siswa_count'),
+                'alamat' => $nilai === null ? $request->fullUrlWithoutQuery(['jenjang']) : $request->fullUrlWithQuery(['jenjang' => $nilai]),
+                'aktif' => $nilai === $jenjang,
+            ];
+            $tabJenjang = [$tab(null, 'Semua'), ...$tingkat->map(fn (int $satu) => $tab($satu, PaketUjian::namaTingkat($satu)))];
+        }
+
+        if ($jenjang !== null) {
+            $kelas = $kelas->where('tingkat', $jenjang)->values();
+        }
+
         // Satu kelompok per kelas, dicetak satu lembar sendiri.
         $kelompok = $kelas->map(fn (Kelas $satu) => [
             'kelas' => $satu->nama,
@@ -88,7 +112,8 @@ class KartuController extends Controller
             'sekolah' => $simulasi ? $induk->nama : $sekolah->nama,
             'logo' => TampilanSekolah::alamatBerkas($kop['logo']),
             'logoKedua' => TampilanSekolah::alamatBerkas($kop['logo_kedua']),
-            'judulHalaman' => $kelas->count() === 1 ? $kelas->first()->nama : 'semua kelas',
+            'judulHalaman' => $kelas->count() === 1 ? $kelas->first()->nama : ($jenjang ? PaketUjian::namaTingkat($jenjang) : 'semua kelas'),
+            'tabJenjang' => $tabJenjang,
             'kelompok' => $kelompok,
             'jumlahKartu' => $kelompok->sum(fn (array $satu) => $satu['siswa']->count()),
             'tahunAjaran' => $kelas->first()->tahunAjaran->nama,

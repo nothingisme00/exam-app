@@ -21,6 +21,22 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-01-2',
+        'versi' => '1.63',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'cetak',
+                'judul' => 'Cetak per jenjang',
+                'isi' => [
+                    'Daftar hadir bisa dicetak per jenjang atau per jam',
+                    'Cetak semua kartu bisa per jenjang',
+                    'Cetak dari Jadwal ujian langsung ke jenjangnya',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-12-01',
         'versi' => '1.62',
         'guru' => [
