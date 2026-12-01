@@ -8818,7 +8818,9 @@ Hal yang gampang rusak di `daftar-hadir.blade.php`:
    gabungan dua mapel menulis kelas mapel lembar itu. Selebar lembar seperti
    Ruang supaya daftar panjang terlipat di tempatnya. Ditakar ulang: 40 siswa
    dua kelas tetap selembar, 41 dua lembar, jadi `RUANG_BARIS_MM` tidak
-   berubah. Tesnya di `test_dua_kelas_satu_mapel_tetap_selembar`.
+   berubah. Tesnya di `test_dua_kelas_satu_mapel_tetap_selembar`. Isinya
+   tebal seperti Ruang sejak 1 Desember 2026, permintaan pemilik produk
+   supaya pasangan ruang dan kelas terbaca sekilas. Labelnya tetap biasa.
 
 **Kolom Username diganti NISN** di hari yang sama atas permintaan pemilik
 produk, membatalkan pilihannya 30 September 2026. Username separuh kunci masuk
@@ -10966,9 +10968,10 @@ papan ketik saat menulis esai tidak mengunci, jendela separuh tanpa kotak tulis
 yang dipegang mengunci, dan tombol Muat ulang tidak mengunci. Browse headless
 masuk layar penuh sungguhan, jadi ukuran jendelanya ditiru lewat
 `innerWidth` dan `innerHeight`. **Belum dicoba di HP sungguhan:** jendela
-melayang dari recent apps dan dari bilah samping, layar dibelah dua, Gemini,
-Circle to Search, dan layar notifikasi. Tesnya di `tests/js/fokus.test.js` dan
-`tests/js/pesan.test.js`.
+melayang dari recent apps dan dari bilah samping, Gemini, Circle to Search, dan
+layar notifikasi. Dicoba pemilik produk di HP Android 1 Desember 2026: layar
+yang sudah dibelah dua sebelum masuk ujian tetap mengunci. Tesnya di
+`tests/js/fokus.test.js` dan `tests/js/pesan.test.js`.
 
 ## Perubahan 30 November 2026: Simpan jadwal hanya kalau ada yang diubah
 
@@ -11155,8 +11158,9 @@ bisa mati juga terlihat di kartu pertama.
 
 **Sisa risiko yang tidak bisa ditutup kode,** disampaikan ke pemilik produk
 sebagai saran untuk pengawas dan operator: HP kedua, jam pintar, earphone,
-telepon yang tersambung sejak awal, dan berbagi layar; jendela melayang atau
-layar dibelah yang disiapkan sebelum halaman ujian dibuka lalu hanya dibaca;
+telepon yang tersambung sejak awal, dan berbagi layar; jendela melayang yang
+disiapkan sebelum halaman ujian dibuka lalu hanya dibaca (layar dibelah dua
+yang disiapkan lebih dulu tetap mengunci, dicoba di HP 1 Desember 2026);
 Circle to Search dan Gemini yang sempat memotret satu soal sebelum terkunci;
 soal bocor antar jam atau ke susulan bila paketnya sama; joki dengan kartu
 teman; token ke rumah lewat Centang semua, ruang dibuka operator, atau mode

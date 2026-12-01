@@ -199,7 +199,7 @@
             @if ($satuLembar['kelas'] !== '')
             <tr>
                 <td class="label">Kelas</td>
-                <td colspan="3">: {{ $satuLembar['kelas'] }}</td>
+                <td colspan="3">: <strong>{{ $satuLembar['kelas'] }}</strong></td>
             </tr>
             @endif
         </table>

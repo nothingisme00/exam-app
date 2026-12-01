@@ -215,7 +215,7 @@ class DaftarHadirTest extends TestCase
         // pemilik produk 28 November 2026, karena nama ruang bisa Lab 1 atau
         // ruang campur jenjang.
         $this->assertSame('XII DKV 1, XII DKV 2', $this->lembar($balasan)->first()['kelas']);
-        $balasan->assertSeeInOrder(['Ruang', 'Kelas', ': XII DKV 1, XII DKV 2', 'Nomor']);
+        $balasan->assertSeeInOrder(['Ruang', 'Kelas', '<strong>XII DKV 1, XII DKV 2</strong>', 'Nomor'], false);
     }
 
     // Nomor di papan pantau dihitung lewat localeCompare yang tidak membedakan
