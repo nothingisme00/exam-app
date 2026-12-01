@@ -498,6 +498,86 @@ class SesiController extends Controller
         );
     }
 
+    // Absen pengawas kertas, keputusan pemilik produk 1 Desember 2026: operator
+    // mencetak satu hari semua ruang, satu baris per ruang per jam. Nama
+    // pengawas dan tanda tangan dikosongkan untuk diisi tangan. Ruang ulangan
+    // harian tidak ikut, karena dijaga gurunya sendiri.
+    public function absenPengawasHari(Request $request, string $tanggal): View
+    {
+        $orang = $request->user();
+
+        abort_unless($orang->peran === Peran::Operator, 403);
+
+        [$tahun, $bulan, $hari] = array_map('intval', explode('-', $tanggal));
+
+        abort_unless(checkdate($bulan, $hari, $tahun), 404);
+
+        $tanggal = Carbon::create($tahun, $bulan, $hari);
+        $sekolah = $orang->sekolah;
+
+        $sesi = UrutKelas::ruang(
+            SesiUjian::whereHas('tahunAjaran', fn ($isi) => $isi->where('sekolah_id', $orang->sekolah_id))
+                ->bukanUlangan()
+                ->whereDate('jadwal_mulai', $tanggal)
+                ->with('tahunAjaran:id,nama')
+                ->get()
+        );
+
+        $peserta = PesertaUjian::whereIn('sesi_id', $sesi->pluck('id'))
+            ->with([
+                'siswa:id',
+                'siswa.kelas' => fn ($kelas) => $kelas->whereIn('tahun_ajaran_id', $sesi->pluck('tahun_ajaran_id')->unique()),
+                'paket:id,mapel_id,jenis_ujian',
+                'paket.mapel:id,nama',
+            ])
+            ->get()
+            ->groupBy('sesi_id');
+
+        $ruang = $sesi->filter(fn (SesiUjian $satu) => $peserta->has($satu->id));
+        $namaUjian = TampilanSekolah::namaLengkap($sekolah);
+        $nomor = 0;
+
+        $kelompok = $ruang
+            ->groupBy(fn (SesiUjian $satu) => $satu->jadwal_mulai->format('H:i'))
+            ->map(function (Collection $isi, string $mulai) use ($peserta, &$nomor) {
+                return [
+                    'jam' => $mulai.' - '.$isi->max('jadwal_selesai')->format('H:i'),
+                    'baris' => $isi
+                        ->map(function (SesiUjian $satu) use ($peserta, &$nomor) {
+                            $murid = $peserta[$satu->id];
+
+                            return [
+                                'nomor' => ++$nomor,
+                                'ruang' => $satu->ruangan,
+                                'mapel' => $murid->pluck('paket.mapel.nama')->unique()->sort(SORT_NATURAL | SORT_FLAG_CASE)->implode(', '),
+                                'kelas' => $murid
+                                    ->map(fn (PesertaUjian $siswa) => $siswa->siswa->kelas->firstWhere('tahun_ajaran_id', $satu->tahun_ajaran_id)?->nama)
+                                    ->filter()->unique()
+                                    ->sort(fn (string $a, string $b) => UrutKelas::banding($a, $b))
+                                    ->implode(', '),
+                            ];
+                        })
+                        ->values(),
+                ];
+            })
+            ->values();
+
+        $ujian = $peserta->flatten(1)->pluck('paket.jenis_ujian')->unique()->map(fn (string $jenis) => $namaUjian[$jenis] ?? null)->filter()->implode(' / ');
+        $judul = 'Absen pengawas '.$tanggal->translatedFormat('l, j F Y');
+
+        return view('absen-pengawas', [
+            'judul' => $sekolah->adalahLatihan() ? Str::replaceFirst('Absen pengawas', 'Absen pengawas simulasi', $judul) : $judul,
+            'sekolah' => $sekolah->nama,
+            'alamat' => trim((string) $sekolah->alamat),
+            'logo' => TampilanSekolah::merek($sekolah)['logo'],
+            'logoKedua' => TampilanSekolah::alamatBerkas(TampilanSekolah::isi($sekolah)['logo_kedua']),
+            'hari' => $tanggal->translatedFormat('l, j F Y'),
+            'ujian' => $ujian,
+            'tahunPelajaran' => $ruang->first()?->tahunAjaran->nama,
+            'kelompok' => $kelompok,
+        ]);
+    }
+
     // Mulai tanggal jadwal ini ke depan, bukan semua jadwal ruang itu, supaya
     // lembar UTS bulan lalu di ruang yang sama tidak ikut tercetak saat
     // mencetak UAS. Ruangnya dicocokkan lewat nama yang sama persis.

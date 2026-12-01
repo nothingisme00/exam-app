@@ -11371,3 +11371,41 @@ Hal yang gampang rusak:
 
 Tesnya `test_kartu_hanya_untuk_siswa_yang_dicentang` di `SiswaKartuTest`,
 sudah dibuktikan merah di kode lama.
+
+## Perubahan 1 Desember 2026: absen pengawas
+
+Pemilik produk minta format absen untuk pengawas ujian dengan kolom Nomor,
+Nama pengawas, Ruang, Mata Pelajaran, Kelas, dan Tanda tangan, beserta judul
+dan hari di atas tabel. Dipilih dari pertanyaan: operator yang mencetak dengan
+baris terisi dari jadwal (nama pengawas ikut terisi tidak dipilih, kertas
+kosong tidak dipilih), satu lembar satu hari semua ruang (per jenjang dan per
+jam tidak dipilih), kop berlogo dengan nama ujian dan tahun pelajaran, dan
+judul DAFTAR HADIR PENGAWAS UJIAN. PRD 7.4 sudah diperbarui. Tidak ada
+migrasi dan alamat API tetap tujuh.
+
+Tombol Cetak absen pengawas di kartu hari `Operator/SesiUjian.vue`, di samping
+Cetak daftar hadir, hanya kalau sekolah memakai pengawas. Alamatnya
+`GET /pengawas/absen-pengawas/{tanggal}` (`SesiController::absenPengawasHari`),
+halamannya `resources/views/absen-pengawas.blade.php`. Hal yang gampang rusak:
+
+1. **Operator saja,** dan alamatnya di kelompok `/pengawas` supaya tetap bisa
+   dicetak saat langganan habis, sama dengan daftar hadir siswa.
+2. **Satu baris per ruang per jam,** mapel dan kelas ruang itu digabung koma
+   kalau lebih dari satu. Kolomnya tetap enam. Jam mulai yang berbeda dipisah
+   baris `Pukul 07:30 - 09:00` di dalam tabel, dan hanya kalau harinya lebih
+   dari satu jam mulai. Nomornya berjalan terus sepanjang hari.
+3. **Nama pengawas sengaja kosong,** diisi tangan. Jangan menulis
+   `pengawas.nama` tanpa bertanya, karena pengawas dari link baru ada setelah
+   ruangnya dibuka.
+4. **Ruang ulangan harian dan ruang tanpa siswa tidak ikut,** lewat
+   `bukanUlangan()` dan penyaring peserta. Ulangan dijaga gurunya sendiri.
+5. **Kop dan dasar CSS kembar dengan `daftar-hadir.blade.php`,** termasuk
+   logo kedua di kiri dan logo sekolah di kanan. Kalau kop daftar hadir
+   berubah, ubah juga di sini.
+6. **Ditakar lewat PDF Chrome tanpa layar:** 28 ruang dengan beberapa baris
+   mapel dan kelas terlipat tiga baris jadi dua halaman, kepala tabel terulang.
+   Baris dasar setinggi 9 mm, jadi satu lembar muat sekitar 25 ruang.
+   Belum dicoba dengan logo, data sungguhan, dan printer sekolah.
+
+Tesnya di `tests/Feature/Pengawas/AbsenPengawasTest.php`, sudah dibuktikan
+merah sebelum kodenya ada.

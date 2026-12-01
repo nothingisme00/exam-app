@@ -137,6 +137,7 @@ Route::middleware('auth')->prefix('pengawas')->group(function () {
     Route::get('sesi/{sesi}/daftar-hadir', [PengawasSesiController::class, 'daftarHadir']);
     Route::get('sesi/{sesi}/daftar-hadir/semua-hari', [PengawasSesiController::class, 'daftarHadirRuang']);
     Route::get('daftar-hadir/{tanggal}', [PengawasSesiController::class, 'daftarHadirHari'])->where('tanggal', '\d{4}-\d{2}-\d{2}');
+    Route::get('absen-pengawas/{tanggal}', [PengawasSesiController::class, 'absenPengawasHari'])->where('tanggal', '\d{4}-\d{2}-\d{2}');
     Route::post('sesi/{sesi}/notifikasi', [PengawasSesiController::class, 'notifikasi']);
 });
 

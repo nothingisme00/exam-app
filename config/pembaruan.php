@@ -21,6 +21,22 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-01-5',
+        'versi' => '1.66',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'cetak',
+                'judul' => 'Cetak absen pengawas',
+                'isi' => [
+                    'Tombol di tiap hari pada Jadwal ujian',
+                    'Ruang, mapel, dan kelas terisi sendiri',
+                    'Nama dan tanda tangan diisi pengawas',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-12-01-4',
         'versi' => '1.65',
         'guru' => [],

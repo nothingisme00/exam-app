@@ -385,6 +385,17 @@ async function batalkan(sesi, ujian) {
                                             <Ikon nama="cetak" kelas="h-5 w-5" />
                                             Cetak daftar hadir
                                         </a>
+                                        <!-- Absen pengawas satu hari semua ruang,
+                                             1 Desember 2026. Tanpa jenjang. -->
+                                        <a
+                                            v-if="pakaiPengawas"
+                                            :href="'/pengawas/absen-pengawas/' + satu.tanggal"
+                                            target="_blank"
+                                            class="tombol tombol-sekunder tombol-kecil"
+                                        >
+                                            <Ikon nama="cetak" kelas="h-5 w-5" />
+                                            Cetak absen pengawas
+                                        </a>
                                         <button
                                             v-if="tabel.sesi.some(bolehBatal)"
                                             type="button"

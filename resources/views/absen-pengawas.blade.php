@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ $judul }}</title>
+    {{-- Halaman cetak berdiri sendiri tanpa Tailwind, sama seperti daftar hadir
+         siswa, supaya hasil di kertas tidak berubah kalau kelas tampilan
+         aplikasi berubah. Kop dan dasar CSS-nya kembar dengan daftar-hadir. --}}
+    <style>
+        * { box-sizing: border-box; }
+
+        html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+        body {
+            margin: 0;
+            padding: 16px;
+            background: #f8fafc;
+            color: #0f172a;
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 13px;
+        }
+
+        .atas { max-width: 800px; margin: 0 auto 16px; }
+        .atas h1 { margin: 0 0 4px; font-size: 20px; }
+        .atas p { margin: 0; color: #475569; font-size: 16px; }
+
+        .tombol {
+            display: inline-block;
+            margin-top: 12px;
+            padding: 12px 20px;
+            line-height: 20px;
+            border: 0;
+            border-radius: 8px;
+            background: #1d4ed8;
+            color: #fff;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        .lembar {
+            /* Selebar isi kertas A4, juga di layar. Di HP lembar ini diperkecil
+               utuh lewat skrip di akhir halaman, jadi tampilannya sama dengan
+               hasil cetak dan tidak ada yang terlipat. */
+            width: 190mm;
+            box-sizing: content-box;
+            margin: 0 auto;
+            padding: 24px;
+            border: 1px solid #cbd5e1;
+            background: #fff;
+        }
+
+        p { margin: 0; }
+
+        /* Logo kedua di kiri, logo sekolah di kanan. Kalau hanya satu, sisi
+           lainnya pengimbang selebar logo supaya tulisan tetap di tengah. Garis
+           bawah ganda lewat ::after, karena bayangan tidak selalu tercetak. */
+        .kop { position: relative; display: flex; align-items: center; gap: 4mm; margin-bottom: 3mm; padding-bottom: 1.5mm; border-bottom: 2.5px solid #0f172a; }
+        .kop::after { content: ''; position: absolute; left: 0; right: 0; bottom: -4px; border-bottom: 1px solid #0f172a; }
+        .kop img, .kop .pengimbang { flex: none; width: 16mm; height: 16mm; object-fit: contain; }
+        .kop .teks { flex: 1; min-width: 0; text-align: center; line-height: 1.2; }
+        .kop .sekolah { font-size: 15px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+        .kop .judul { font-size: 17px; font-weight: 700; }
+        .kop .ujian { font-size: 12px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; }
+        .kop .alamat { font-size: 10.5px; color: #334155; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        table { width: 100%; border-collapse: collapse; }
+
+        .info { margin-bottom: 3mm; }
+        .info td { padding: .3mm 0; vertical-align: top; }
+        .info .label { width: 30mm; }
+
+        /* Lebar kolom tetap lewat <colgroup>, supaya mapel dan kelas yang
+           panjang terlipat di kolomnya sendiri. Baris setinggi 9 mm supaya ada
+           ruang menulis nama dan tanda tangan, sekitar 25 baris per lembar. */
+        .daftar { font-size: 12px; table-layout: fixed; }
+        .daftar th, .daftar td { border: 1px solid #0f172a; padding: .5mm 1.5mm; vertical-align: middle; }
+        .daftar th { height: 8mm; background: #dbeafe; text-align: center; }
+        .daftar td { height: 9mm; line-height: 1.2; }
+        .daftar thead { display: table-header-group; }
+        tr { break-inside: avoid; }
+
+        .no { width: 14mm; text-align: center; }
+        .nama { width: 46mm; }
+        .ruang { width: 26mm; }
+        .kelas { width: 30mm; }
+        .ttd { width: 32mm; }
+
+        /* Pemisah jam di dalam tabel, bukan kolom, supaya kolomnya tetap enam. */
+        .daftar .jam { height: 6.5mm; background: #f1f5f9; font-weight: 700; text-align: left; }
+
+        @media print {
+            body { background: #fff; padding: 0; }
+            .atas { display: none; }
+            /* A4 dikurangi margin 10 mm, tidak mengikuti lebar layar HP. */
+            .lembar { width: 190mm; zoom: 1 !important; max-width: none; padding: 0; border: 0; }
+            th, .jam { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
+
+        @page { size: A4 portrait; margin: 10mm; }
+    </style>
+</head>
+<body>
+    @php($jumlahRuang = $kelompok->sum(fn ($satu) => $satu['baris']->count()))
+    <div class="atas">
+        <h1>{{ $judul }}</h1>
+        @if ($jumlahRuang === 0)
+            <p>Belum ada ruang berisi siswa di hari ini.</p>
+        @else
+            <p>{{ $jumlahRuang }} ruang. Cetak lalu serahkan ke pengawas untuk diisi dan ditandatangani.</p>
+            <button type="button" class="tombol" onclick="window.print()">Cetak</button>
+        @endif
+    </div>
+
+    @if ($jumlahRuang > 0)
+    <div class="lembar">
+        <div class="kop">
+            @if ($logo || $logoKedua)
+                @if ($logoKedua)<img src="{{ $logoKedua }}" alt="">@else<div class="pengimbang"></div>@endif
+            @endif
+            <div class="teks">
+                <p class="sekolah">{{ $sekolah }}</p>
+                <p class="judul">DAFTAR HADIR PENGAWAS UJIAN</p>
+                <p class="ujian">{{ $ujian ? $ujian.' · ' : '' }}Tahun Pelajaran {{ $tahunPelajaran }}</p>
+                @if ($alamat !== '')<p class="alamat">{{ $alamat }}</p>@endif
+            </div>
+            @if ($logo || $logoKedua)
+                @if ($logo)<img src="{{ $logo }}" alt="">@else<div class="pengimbang"></div>@endif
+            @endif
+        </div>
+
+        <table class="info">
+            <tr>
+                <td class="label">Hari, tanggal</td>
+                <td>: <strong>{{ $hari }}</strong></td>
+            </tr>
+        </table>
+
+        <table class="daftar">
+            <colgroup>
+                <col class="no">
+                <col class="nama">
+                <col class="ruang">
+                <col>
+                <col class="kelas">
+                <col class="ttd">
+            </colgroup>
+            <thead>
+                <tr>
+                    <th class="no">Nomor</th>
+                    <th class="nama">Nama pengawas</th>
+                    <th class="ruang">Ruang</th>
+                    <th>Mata pelajaran</th>
+                    <th class="kelas">Kelas</th>
+                    <th class="ttd">Tanda tangan</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach ($kelompok as $satuJam)
+                    {{-- Satu baris pemisah hanya kalau hari itu lebih dari satu
+                         jam mulai. --}}
+                    @if ($kelompok->count() > 1)
+                        <tr><td class="jam" colspan="6">Pukul {{ $satuJam['jam'] }}</td></tr>
+                    @endif
+                    @foreach ($satuJam['baris'] as $baris)
+                        <tr>
+                            <td class="no">{{ $baris['nomor'] }}</td>
+                            <td class="nama"></td>
+                            <td class="ruang">{{ $baris['ruang'] }}</td>
+                            <td>{{ $baris['mapel'] }}</td>
+                            <td class="kelas">{{ $baris['kelas'] }}</td>
+                            <td class="ttd"></td>
+                        </tr>
+                    @endforeach
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+    @endif
+
+    <script>
+        // Lembar selebar kertas diperkecil utuh supaya muat di layar HP.
+        // Cetakan memakai zoom 1 lewat @media print.
+        (function () {
+            function pas() {
+                document.querySelectorAll('.lembar').forEach(function (lembar) {
+                    lembar.style.zoom = ''
+                    var skala = (document.documentElement.clientWidth - 32) / lembar.offsetWidth
+                    lembar.style.zoom = skala < 1 ? skala : ''
+                })
+            }
+
+            pas()
+            window.addEventListener('resize', pas)
+        })()
+    </script>
+</body>
+</html>
