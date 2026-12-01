@@ -42,6 +42,9 @@ class SesiController extends Controller
     // lewat Chrome: ruang sampai 40 siswa muat selembar.
     private const RUANG_BARIS_MM = 200;
 
+    // Tinggi tabel absen pengawas yang tersisa di lembar pertama sesudah kop.
+    private const ABSEN_PENGAWAS_MM = 212;
+
     private const PESAN_TANPA_PENGAWAS = 'Mode pengawas sedang mati. Nyalakan dulu di Pengaturan.';
 
     // Operator melihat semua ruang yang ujian hari ini beserta angka keadaan
@@ -575,6 +578,9 @@ class SesiController extends Controller
             'ujian' => $ujian,
             'tahunPelajaran' => $ruang->first()?->tahunAjaran->nama,
             'kelompok' => $kelompok,
+            // Ringkas: baris dirapatkan sampai satu lembar, dan paling pendek
+            // 6,5 mm sehingga sekitar 70 ruang tetap dua lembar.
+            'tinggiBaris' => max(6.5, min(9, floor(self::ABSEN_PENGAWAS_MM / max(1, $nomor + ($kelompok->count() > 1 ? $kelompok->count() : 0)) * 10) / 10)),
         ]);
     }
 

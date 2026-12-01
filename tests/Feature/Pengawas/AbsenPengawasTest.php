@@ -113,6 +113,22 @@ class AbsenPengawasTest extends TestCase
         $this->assertSame([3], $kelompok[1]['baris']->pluck('nomor')->all());
     }
 
+    // Ringkas, satu lembar kalau bisa dan paling banyak dua. Baris dibagi rata
+    // dari sisa lembar pertama, paling pendek 6,5 mm dan paling tinggi 9 mm.
+    public function test_tinggi_baris_dirapatkan_mengikuti_jumlah_ruang(): void
+    {
+        $sedikit = $this->actingAs($this->operator)->get($this->alamat())->assertOk()->viewData('tinggiBaris');
+
+        foreach (range(1, 30) as $nomor) {
+            $this->ruangLain('Ruang '.($nomor + 10), $this->pagi->copy());
+        }
+
+        $banyak = $this->actingAs($this->operator)->get($this->alamat())->assertOk()->viewData('tinggiBaris');
+
+        $this->assertSame(9, $sedikit);
+        $this->assertSame(6.8, $banyak);
+    }
+
     public function test_ruang_campur_dua_mapel_digabung_dengan_koma(): void
     {
         $this->tempatkan('Budi', $this->buatPaketDraf(['mapel_id' => $this->mapelLain()->id, 'status' => 'terkunci']), $this->sesi);

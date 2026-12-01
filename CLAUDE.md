@@ -11402,10 +11402,15 @@ halamannya `resources/views/absen-pengawas.blade.php`. Hal yang gampang rusak:
 5. **Kop dan dasar CSS kembar dengan `daftar-hadir.blade.php`,** termasuk
    logo kedua di kiri dan logo sekolah di kanan. Kalau kop daftar hadir
    berubah, ubah juga di sini.
-6. **Ditakar lewat PDF Chrome tanpa layar:** 28 ruang dengan beberapa baris
-   mapel dan kelas terlipat tiga baris jadi dua halaman, kepala tabel terulang.
-   Baris dasar setinggi 9 mm, jadi satu lembar muat sekitar 25 ruang.
-   Belum dicoba dengan logo, data sungguhan, dan printer sekolah.
+6. **Ringkas, satu lembar kalau bisa dan paling banyak dua,** permintaan
+   pemilik produk di hari yang sama. Tinggi baris dibagi rata dari
+   `ABSEN_PENGAWAS_MM` (212 mm, sisa lembar pertama sesudah kop) lewat
+   `tinggiBaris`, paling pendek 6,5 mm dan paling tinggi 9 mm. Huruf 11 piksel,
+   kop dan logo dikecilkan. Ditakar lewat PDF Chrome tanpa layar: 28 ruang
+   dengan mapel dan kelas terlipat tetap satu lembar, 40 ruang dua lembar
+   dengan kepala tabel terulang. Sekitar 70 ruang batas dua lembar. Kalau kop,
+   huruf, atau lebar kolom diubah, takar ulang. Belum dicoba dengan logo,
+   data sungguhan, dan printer sekolah.
 
 Tesnya di `tests/Feature/Pengawas/AbsenPengawasTest.php`, sudah dibuktikan
 merah sebelum kodenya ada.
