@@ -99,22 +99,61 @@ class AbsenPengawasTest extends TestCase
         );
     }
 
-    // Nomor berjalan terus sepanjang hari, dan tiap jam mulai diberi satu
-    // baris pemisah di dalam tabel, bukan kolom baru.
-    public function test_dua_jam_mulai_diberi_pemisah_dan_nomor_berlanjut(): void
+    private function kelasSepuluh(string $nama = 'X TKJ 1'): Kelas
     {
+        return Kelas::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'tahun_ajaran_id' => $this->tahun->id,
+            'nama' => $nama,
+            'tingkat' => 10,
+        ]);
+    }
+
+    // Dibagi per jenjang, bukan per jam, keputusan pemilik produk 1 Desember
+    // 2026. Baris pemisah berisi jenjangnya, urut X dulu, dan nomornya
+    // berjalan terus sepanjang hari.
+    public function test_dibagi_per_jenjang_dengan_nomor_berlanjut(): void
+    {
+        $sepuluh = $this->kelasSepuluh();
+        $this->ruangLain('Ruang 9', today()->setTime(10, 0), null, $sepuluh);
         $this->ruangLain('Ruang 2', $this->pagi->copy());
-        $this->ruangLain('Ruang 1', today()->setTime(10, 0));
 
         $balasan = $this->actingAs($this->operator)->get($this->alamat())
             ->assertOk()
-            ->assertSeeInOrder(['Pukul 07:30 - 09:00', 'Ruang 2', 'Ruang 3', 'Pukul 10:00 - 11:30', 'Ruang 1']);
+            ->assertDontSee('Pukul');
 
         $kelompok = $balasan->viewData('kelompok');
 
-        $this->assertSame(['07:30 - 09:00', '10:00 - 11:30'], $kelompok->pluck('jam')->all());
-        $this->assertSame([1, 2], $kelompok[0]['baris']->pluck('nomor')->all());
-        $this->assertSame([3], $kelompok[1]['baris']->pluck('nomor')->all());
+        $this->assertSame(['Kelas X', 'Kelas XII'], $kelompok->pluck('nama')->all());
+        $this->assertSame([['nomor' => 1, 'ruang' => 'Ruang 9', 'kelas' => 'X TKJ 1']], $kelompok[0]['baris']->all());
+        $this->assertSame(['Ruang 2', 'Ruang 3'], $kelompok[1]['baris']->pluck('ruang')->all());
+        $this->assertSame([2, 3], $kelompok[1]['baris']->pluck('nomor')->all());
+    }
+
+    // Satu baris per ruang seharian, pilihan pemilik produk. Ruang yang sama
+    // di dua jam ditulis sekali, kelas keduanya digabung.
+    public function test_ruang_yang_dipakai_dua_jam_satu_baris(): void
+    {
+        $this->ruangLain('Ruang 3', today()->setTime(10, 0), null, $this->kelasSepuluh('XII DKV 2'));
+
+        $kelompok = $this->actingAs($this->operator)->get($this->alamat())->assertOk()->viewData('kelompok');
+
+        $this->assertCount(1, $kelompok);
+        $this->assertSame([['nomor' => 1, 'ruang' => 'Ruang 3', 'kelas' => 'XII DKV 1, XII DKV 2']], $kelompok[0]['baris']->all());
+    }
+
+    // Ruang campur jenjang masuk jenjang terkecil siswanya, sama dengan tab
+    // jenjang daftar hadir siswa. Satu kelompok saja tanpa baris pemisah.
+    public function test_ruang_campur_jenjang_masuk_jenjang_terkecil(): void
+    {
+        $this->tempatkan('Budi', null, $this->sesi, $this->kelasSepuluh());
+
+        $balasan = $this->actingAs($this->operator)->get($this->alamat())->assertOk();
+        $kelompok = $balasan->viewData('kelompok');
+
+        $this->assertSame(['Kelas X'], $kelompok->pluck('nama')->all());
+        $this->assertSame('X TKJ 1, XII DKV 1', $kelompok[0]['baris'][0]['kelas']);
+        $this->assertStringNotContainsString('class="pemisah"', $balasan->getContent());
     }
 
     // Mendatar, satu lembar kalau barisnya masih lega (paling pendek 7 mm),

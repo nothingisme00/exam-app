@@ -91,15 +91,15 @@
         .kelas { width: 48mm; }
         .ttd { width: 60mm; }
 
-        /* Pemisah jam di dalam tabel, bukan kolom, supaya kolomnya tetap enam. */
-        .daftar .jam { height: 6mm; background: #f1f5f9; font-weight: 700; text-align: left; }
+        /* Pemisah jenjang di dalam tabel, bukan kolom, supaya kolomnya tetap enam. */
+        .daftar .pemisah { height: 6mm; background: #f1f5f9; font-weight: 700; text-align: left; }
 
         @media print {
             body { background: #fff; padding: 0; }
             .atas { display: none; }
             /* A4 mendatar dikurangi margin 10 mm, tidak mengikuti lebar layar HP. */
             .lembar { width: 277mm; zoom: 1 !important; max-width: none; padding: 0; border: 0; }
-            th, .jam { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            th, .pemisah { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
 
         @page { size: A4 landscape; margin: 10mm; }
@@ -161,13 +161,13 @@
                 </tr>
             </thead>
             <tbody>
-                @foreach ($kelompok as $satuJam)
+                @foreach ($kelompok as $satuJenjang)
                     {{-- Satu baris pemisah hanya kalau hari itu lebih dari satu
-                         jam mulai. --}}
+                         jenjang. --}}
                     @if ($kelompok->count() > 1)
-                        <tr><td class="jam" colspan="6">Pukul {{ $satuJam['jam'] }}</td></tr>
+                        <tr><td class="pemisah" colspan="6">{{ $satuJenjang['nama'] }}</td></tr>
                     @endif
-                    @foreach ($satuJam['baris'] as $baris)
+                    @foreach ($satuJenjang['baris'] as $baris)
                         <tr>
                             <td class="no">{{ $baris['nomor'] }}</td>
                             <td class="nama"></td>

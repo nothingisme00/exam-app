@@ -353,7 +353,7 @@ Kalau siswa itu ingin mengerjakan di hari lain, operator membuat jadwal susulan 
 
 Siswa dicari lewat kepesertaannya, bukan lewat token. Token hanya enam angka acak, dan dua ruang yang berjalan bersamaan di sekolah manapun bisa saja mendapat token yang sama.
 
-**Absen pengawas** dicetak operator dari daftar Jadwal ujian, satu lembar untuk satu hari semua ruang (keputusan pemilik produk 1 Desember 2026). Kop berlogo, judul DAFTAR HADIR PENGAWAS UJIAN, nama ujian beserta tahun pelajaran, lalu hari dan tanggal. Kolomnya Nomor, Nama pengawas, Ruang, Mata pelajaran, Kelas, dan Tanda tangan. Satu baris untuk satu ruang pada satu jam, dan ruang yang jam mulainya berbeda dipisah baris Pukul. Ruang dan kelas terisi dari jadwal, sedangkan nama pengawas, mata pelajaran, dan tanda tangan dikosongkan untuk diisi tangan. Ruang ulangan harian tidak ikut. Dicetak di kertas A4 mendatar, satu lembar kalau barisnya masih lega dan paling banyak dua lembar untuk sekitar 40 ruang.
+**Absen pengawas** dicetak operator dari daftar Jadwal ujian, satu lembar untuk satu hari semua ruang (keputusan pemilik produk 1 Desember 2026). Kop berlogo, judul DAFTAR HADIR PENGAWAS UJIAN, nama ujian beserta tahun pelajaran, lalu hari dan tanggal. Kolomnya Nomor, Nama pengawas, Ruang, Mata pelajaran, Kelas, dan Tanda tangan. Satu baris untuk satu ruang seharian walaupun ruangnya dipakai di beberapa jam, dikelompokkan per jenjang dengan baris pemisah seperti Kelas X. Ruang dan kelas terisi dari jadwal, sedangkan nama pengawas, mata pelajaran, dan tanda tangan dikosongkan untuk diisi tangan. Ruang ulangan harian tidak ikut. Dicetak di kertas A4 mendatar, satu lembar kalau barisnya masih lega dan paling banyak dua lembar untuk sekitar 40 ruang.
 
 ### 7.5 Mesin ujian
 

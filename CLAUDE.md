@@ -11390,10 +11390,17 @@ halamannya `resources/views/absen-pengawas.blade.php`. Hal yang gampang rusak:
 
 1. **Operator saja,** dan alamatnya di kelompok `/pengawas` supaya tetap bisa
    dicetak saat langganan habis, sama dengan daftar hadir siswa.
-2. **Satu baris per ruang per jam,** kelas ruang itu digabung koma kalau lebih
-   dari satu. Kolomnya tetap enam. Jam mulai yang berbeda dipisah baris
-   `Pukul 07:30 - 09:00` di dalam tabel, dan hanya kalau harinya lebih dari
-   satu jam mulai. Nomornya berjalan terus sepanjang hari.
+2. **Satu baris per ruang seharian, dikelompokkan per jenjang,** keputusan
+   pemilik produk di hari yang sama yang menggantikan pembagian per jam. Sesi
+   dikelompokkan lewat nama ruang, jadi ruang yang dipakai di dua jam ditulis
+   sekali dengan kelas kedua jamnya digabung koma. Dua baris dengan jam di
+   kolom Ruang ditawarkan dan tidak dipilih, jadi kalau pengawas berganti antar
+   jam hanya ada satu tempat tanda tangan. Jenjang baris adalah jenjang
+   terkecil siswanya, sama dengan tab jenjang daftar hadir siswa, jadi ruang
+   campur jenjang dan ruang bernama sama yang dipakai dua jenjang (misalnya
+   Lab 1) masuk jenjang terkecil. Ruang tanpa kelas di Lainnya paling akhir.
+   Kolomnya tetap enam. Baris pemisah `Kelas X` hanya kalau harinya lebih dari
+   satu jenjang. Nomornya berjalan terus sepanjang hari.
 3. **Nama pengawas, Mata pelajaran, dan Tanda tangan sengaja kosong,** diisi
    tangan. Jangan menulis `pengawas.nama` tanpa bertanya, karena pengawas dari
    link baru ada setelah ruangnya dibuka. Mapel dikosongkan di hari yang sama
@@ -11420,10 +11427,11 @@ halamannya `resources/views/absen-pengawas.blade.php`. Hal yang gampang rusak:
    dihitung 9,5 mm, jadi baris lain dirapatkan supaya jumlahnya tetap muat.
    Sisa tinggi `ABSEN_HALAMAN_PERTAMA_MM` 147 dan `ABSEN_HALAMAN_KEDUA_MM` 180
    diukur lewat Chrome: kop sampai tabel 33 mm, kepala tabel 7 mm. Ditakar
-   lewat PDF Chrome tanpa layar sesudah mapel dikosongkan: 14 ruang satu
-   lembar, 28 ruang dua lembar berbaris 9 mm, 46 ruang berkelas pendek dan 40
-   ruang yang sepertiganya berkelas gabungan panjang masih dua lembar, 46 ruang
-   yang sepertiganya berkelas gabungan panjang jadi tiga lembar. Pindah otomatis ke tegak kalau
+   lewat PDF Chrome tanpa layar sesudah dibagi per jenjang (tiga pemisah): 15
+   ruang satu lembar berbaris 8,5 mm, 27 ruang dua lembar berbaris 9 mm, 45
+   ruang berkelas pendek dan 39 ruang yang sepertiganya berkelas gabungan
+   panjang masih dua lembar, 45 ruang yang sepertiganya berkelas gabungan
+   panjang jadi tiga lembar. Pindah otomatis ke tegak kalau
    ruangnya lebih dari itu ditawarkan dan belum dibuat. Kalau kop, huruf, atau
    lebar kolom diubah, ukur ulang dua konstanta tinggi itu. Belum dicoba dengan
    logo, data sungguhan, dan printer sekolah.

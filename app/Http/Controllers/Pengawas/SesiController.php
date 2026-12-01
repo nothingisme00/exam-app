@@ -509,9 +509,10 @@ class SesiController extends Controller
     }
 
     // Absen pengawas kertas, keputusan pemilik produk 1 Desember 2026: operator
-    // mencetak satu hari semua ruang, satu baris per ruang per jam. Nama
-    // pengawas dan tanda tangan dikosongkan untuk diisi tangan. Ruang ulangan
-    // harian tidak ikut, karena dijaga gurunya sendiri.
+    // mencetak satu hari semua ruang, satu baris per ruang seharian,
+    // dikelompokkan per jenjang. Nama pengawas, mata pelajaran, dan tanda
+    // tangan dikosongkan untuk diisi tangan. Ruang ulangan harian tidak ikut,
+    // karena dijaga gurunya sendiri.
     public function absenPengawasHari(Request $request, string $tanggal): View
     {
         $orang = $request->user();
@@ -525,13 +526,11 @@ class SesiController extends Controller
         $tanggal = Carbon::create($tahun, $bulan, $hari);
         $sekolah = $orang->sekolah;
 
-        $sesi = UrutKelas::ruang(
-            SesiUjian::whereHas('tahunAjaran', fn ($isi) => $isi->where('sekolah_id', $orang->sekolah_id))
-                ->bukanUlangan()
-                ->whereDate('jadwal_mulai', $tanggal)
-                ->with('tahunAjaran:id,nama')
-                ->get()
-        );
+        $sesi = SesiUjian::whereHas('tahunAjaran', fn ($isi) => $isi->where('sekolah_id', $orang->sekolah_id))
+            ->bukanUlangan()
+            ->whereDate('jadwal_mulai', $tanggal)
+            ->with('tahunAjaran:id,nama')
+            ->get();
 
         $peserta = PesertaUjian::whereIn('sesi_id', $sesi->pluck('id'))
             ->with([
@@ -546,27 +545,34 @@ class SesiController extends Controller
         $namaUjian = TampilanSekolah::namaLengkap($sekolah);
         $nomor = 0;
 
+        // Satu baris per ruang seharian, walaupun ruangnya dipakai di beberapa
+        // jam, lalu dikelompokkan per jenjang terkecil siswanya (sama dengan tab
+        // jenjang daftar hadir siswa). Keduanya keputusan pemilik produk 1
+        // Desember 2026, menggantikan pembagian per jam. Mata pelajaran sengaja
+        // tidak dikirim, karena kolomnya diisi tangan pengawas.
         $kelompok = $ruang
-            ->groupBy(fn (SesiUjian $satu) => $satu->jadwal_mulai->format('H:i'))
-            ->map(function (Collection $isi, string $mulai) use ($peserta, &$nomor) {
-                return [
-                    'jam' => $mulai.' - '.$isi->max('jadwal_selesai')->format('H:i'),
-                    'baris' => $isi
-                        ->map(function (SesiUjian $satu) use ($peserta, &$nomor) {
-                            $murid = $peserta[$satu->id];
+            ->groupBy('ruangan')
+            ->map(function (Collection $sesiRuang) use ($peserta) {
+                $kelas = $sesiRuang
+                    ->flatMap(fn (SesiUjian $satu) => $peserta[$satu->id]
+                        ->map(fn (PesertaUjian $siswa) => $siswa->siswa->kelas->firstWhere('tahun_ajaran_id', $satu->tahun_ajaran_id)))
+                    ->filter()
+                    ->unique('id');
 
-                            return [
-                                'nomor' => ++$nomor,
-                                'ruang' => $satu->ruangan,
-                                // Mata pelajaran sengaja tidak dikirim. Kolomnya
-                                // diisi tangan pengawas, keputusan pemilik produk
-                                // 1 Desember 2026.
-                                'kelas' => $murid
-                                    ->map(fn (PesertaUjian $siswa) => $siswa->siswa->kelas->firstWhere('tahun_ajaran_id', $satu->tahun_ajaran_id)?->nama)
-                                    ->filter()->unique()
-                                    ->sort(fn (string $a, string $b) => UrutKelas::banding($a, $b))
-                                    ->implode(', '),
-                            ];
+                return [
+                    'ruang' => $sesiRuang->first()->ruangan,
+                    'kelas' => $kelas->pluck('nama')->unique()->sort(fn (string $a, string $b) => UrutKelas::banding($a, $b))->implode(', '),
+                    'tingkat' => $kelas->min('tingkat'),
+                ];
+            })
+            ->sort(fn (array $a, array $b) => ($a['tingkat'] ?? PHP_INT_MAX) <=> ($b['tingkat'] ?? PHP_INT_MAX) ?: UrutKelas::banding($a['ruang'], $b['ruang']))
+            ->groupBy(fn (array $baris) => $baris['tingkat'] ?? 'lainnya')
+            ->map(function (Collection $isi, int|string $tingkat) use (&$nomor) {
+                return [
+                    'nama' => $tingkat === 'lainnya' ? 'Lainnya' : PaketUjian::namaTingkat($tingkat),
+                    'baris' => $isi
+                        ->map(function (array $baris) use (&$nomor) {
+                            return ['nomor' => ++$nomor, 'ruang' => $baris['ruang'], 'kelas' => $baris['kelas']];
                         })
                         ->values(),
                 ];
