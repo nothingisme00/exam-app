@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Operator;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Operator\BagiKelasRequest;
 use App\Http\Requests\Operator\BatalkanUjianRequest;
 use App\Http\Requests\Operator\JadwalkanRequest;
 use App\Http\Requests\Operator\SesiRequest;
@@ -602,6 +603,9 @@ class SesiUjianController extends Controller
             'pakaiPengawas' => $request->user()->sekolah->pakaiPengawas(),
             'terbukaSendiriPada' => BukaRuang::bisaDibukaMulai($sesi)->format('H:i'),
             'kelompok' => $this->kelompokPeserta($sesi),
+            // Bagi kelas yang sudah terlanjur dijadwalkan, keputusan pemilik
+            // produk 1 Desember 2026. Dimuat saat tombolnya diketuk.
+            'bagi' => Inertia::optional(fn () => $this->dataBagi($sesi)),
             'paket' => PaketUjian::where('tahun_ajaran_id', $tahun)
                 ->where('status', 'terkunci')
                 ->bukanUlangan()
@@ -832,6 +836,189 @@ class SesiUjianController extends Controller
         }
 
         return back()->with('berhasil', 'Peserta sudah dikeluarkan dari sesi.');
+    }
+
+    // Kelas yang sudah terlanjur dijadwalkan di satu ruang dibagi ke ruang
+    // lain, keputusan pemilik produk 1 Desember 2026. Diisi sekali di rinci
+    // jadwal lalu berlaku untuk semua jadwal kelas itu di ruang ini yang belum
+    // dimulai, karena UAS biasanya sudah terjadwal seminggu. Absen adalah baris
+    // buku absen seisi kelas, sama dengan Bagi kelas di Jadwalkan ujian.
+    //
+    // Siswa dipindah ke ruang tujuan pada jam yang sama, jadi paket dan jamnya
+    // tidak berubah. Ruang tujuan yang sudah ada di jam itu ditumpangi seperti
+    // Jadwalkan ujian, yang belum ada dibuat dengan jam salinan ruang asal.
+    // Semua atau tidak sama sekali, seperti Batalkan.
+    public function bagiKelas(BagiKelasRequest $request, SesiUjian $sesi): RedirectResponse
+    {
+        $isian = $request->validated();
+        $kelas = Kelas::findOrFail($isian['kelas_id']);
+        $tujuan = $isian['tujuan'];
+
+        if (mb_strtolower($tujuan) === mb_strtolower($sesi->ruangan)) {
+            throw ValidationException::withMessages(['tujuan' => 'Pilih ruang selain '.$sesi->ruangan.'.']);
+        }
+
+        $baris = AbsenKelas::nomor([$kelas->id])[$kelas->id] ?? [];
+        $pindah = array_keys(array_filter($baris, fn (int $ke) => $ke > $isian['batas']));
+
+        if ($pindah === []) {
+            throw ValidationException::withMessages(['batas' => $kelas->nama.' berisi '.count($baris).' siswa. Isi kurang dari itu.']);
+        }
+
+        $hasil = DB::transaction(function () use ($request, $sesi, $tujuan, $pindah) {
+            $tahunId = $sesi->tahun_ajaran_id;
+
+            $calon = SesiUjian::where('tahun_ajaran_id', $tahunId)
+                ->where('ruangan', $sesi->ruangan)
+                ->where('status', 'terjadwal')
+                ->where('jadwal_selesai', '>', now())
+                ->bukanUlangan()
+                ->whereHas('peserta', fn ($q) => $q->whereIn('siswa_id', $pindah)->where('status', 'belum_masuk'))
+                ->get(['id', 'jadwal_mulai']);
+
+            $sudahAda = SesiUjian::where('tahun_ajaran_id', $tahunId)
+                ->where('ruangan', $tujuan)
+                ->whereIn('jadwal_mulai', $calon->pluck('jadwal_mulai'))
+                ->pluck('id')
+                ->all();
+
+            // Dikunci bersama urut nomor seperti ikutiSasaran, supaya pengawas
+            // yang menekan Buka sesi di detik yang sama antre. Jadwal asal yang
+            // keburu dibuka dilewati.
+            $kunci = SesiUjian::whereKey([...$calon->modelKeys(), ...$sudahAda])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $asal = $kunci->only($calon->modelKeys())->where('status', 'terjadwal')->sortBy('jadwal_mulai');
+            $di = fn (SesiUjian $satu) => $kunci->first(
+                fn (SesiUjian $lain) => $lain->ruangan === $tujuan && $lain->jadwal_mulai->eq($satu->jadwal_mulai),
+            );
+
+            if ($asal->isEmpty()) {
+                return 'Tidak ada jadwal yang belum dimulai berisi siswa itu di '.$sesi->ruangan.'.';
+            }
+
+            foreach ($asal as $satu) {
+                $ada = $di($satu);
+                $hari = $satu->jadwal_mulai->translatedFormat('l j F');
+
+                if ($ada && $ada->status !== 'terjadwal') {
+                    return $tujuan.' hari '.$hari.' pukul '.$satu->jadwal_mulai->format('H:i').' sudah dibuka. Pilih ruang lain.';
+                }
+
+                if ($ada?->adalahUlangan()) {
+                    return $tujuan.' hari '.$hari.' pukul '.$satu->jadwal_mulai->format('H:i').' dipakai ulangan harian. Pilih ruang lain.';
+                }
+
+                $selesai = $ada?->jadwal_selesai->max($satu->jadwal_selesai) ?? $satu->jadwal_selesai;
+
+                if ($alasan = JadwalSiswa::ruangTerpakai($tahunId, $tujuan, $satu->jadwal_mulai, $selesai, $ada?->id)) {
+                    return $hari.': '.$alasan;
+                }
+            }
+
+            $siswa = [];
+            $jadwal = 0;
+            $iniDihapus = false;
+
+            foreach ($asal as $satu) {
+                $baris = PesertaUjian::where('sesi_id', $satu->id)
+                    ->whereIn('siswa_id', $pindah)
+                    ->where('status', 'belum_masuk')
+                    ->pluck('id', 'siswa_id');
+
+                if ($baris->isEmpty()) {
+                    continue;
+                }
+
+                $ruang = $di($satu) ?? SesiUjian::create([
+                    'tahun_ajaran_id' => $tahunId,
+                    'nama' => $tujuan,
+                    'ruangan' => $tujuan,
+                    'jadwal_mulai' => $satu->jadwal_mulai,
+                    'jadwal_selesai' => $satu->jadwal_selesai,
+                    'status' => 'terjadwal',
+                ]);
+
+                // Tidak pernah dimajukan, sama dengan simpanJadwal.
+                if ($satu->jadwal_selesai->gt($ruang->jadwal_selesai)) {
+                    $ruang->jadwal_selesai = $satu->jadwal_selesai;
+                }
+
+                PesertaUjian::whereKey($baris->values())->update(['sesi_id' => $ruang->id]);
+                $ruang->nama = $this->namaSesi($request, $ruang);
+                $ruang->save();
+
+                // Ruang yang jadi kosong dihapus, sama dengan Batalkan.
+                if ($satu->peserta()->exists()) {
+                    $satu->update(['nama' => $this->namaSesi($request, $satu)]);
+                } else {
+                    $satu->delete();
+                    $iniDihapus = $iniDihapus || $satu->id === $sesi->id;
+                }
+
+                $siswa = [...$siswa, ...$baris->keys()->all()];
+                $jadwal++;
+            }
+
+            return ['siswa' => count(array_unique($siswa)), 'jadwal' => $jadwal, 'iniDihapus' => $iniDihapus];
+        });
+
+        if (is_string($hasil)) {
+            return back()->with('pesan', $hasil);
+        }
+
+        $kabar = $hasil['siswa'].' siswa '.$kelas->nama.' pindah ke '.$tujuan.' di '.$hasil['jadwal'].' jadwal.';
+
+        return $hasil['iniDihapus']
+            ? redirect('/operator/sesi')->with('berhasil', $kabar)
+            : back()->with('berhasil', $kabar);
+    }
+
+    // Isi kartu Bagi kelas di rinci jadwal: kelas yang duduk di ruang ini,
+    // jadwal ruang ini yang belum dimulai beserta baris absen tiap siswanya,
+    // dan jadwal lain untuk menyebut ruang tujuan yang sudah terisi.
+    // Pratinjaunya disusun rencanaBagi di resources/js/jadwal.js, servernya
+    // tetap memeriksa sendiri di bagiKelas.
+    private function dataBagi(SesiUjian $sesi): array
+    {
+        $tahun = $sesi->tahunAjaran;
+
+        $kelas = Kelas::where('tahun_ajaran_id', $tahun->id)
+            ->whereHas('siswa', fn ($q) => $q->whereIn('pengguna.id', $sesi->peserta()->select('siswa_id')))
+            ->withCount('siswa')
+            ->orderBy('tingkat')->orderBy('nama')
+            ->get();
+
+        $jadwal = SesiUjian::where('tahun_ajaran_id', $tahun->id)
+            ->where('ruangan', $sesi->ruangan)
+            ->where('status', 'terjadwal')
+            ->where('jadwal_selesai', '>', now())
+            ->bukanUlangan()
+            ->with(['peserta' => fn ($q) => $q->where('status', 'belum_masuk'), 'peserta.paket:id,mapel_id', 'peserta.paket.mapel:id,nama'])
+            ->orderBy('jadwal_mulai')
+            ->get();
+
+        $absen = [];
+
+        foreach (AbsenKelas::nomor($kelas->modelKeys()) as $kelasId => $baris) {
+            foreach ($baris as $siswaId => $ke) {
+                $absen[$siswaId] = ['kelas_id' => $kelasId, 'absen' => $ke];
+            }
+        }
+
+        return [
+            'kelas' => $kelas->map(fn (Kelas $satu) => ['id' => $satu->id, 'nama' => $satu->nama, 'jumlah' => $satu->siswa_count])->values(),
+            'jadwal' => $jadwal->map(fn (SesiUjian $satu) => [
+                'id' => $satu->id,
+                'mulai' => $satu->jadwal_mulai->format('Y-m-d\TH:i'),
+                'hari' => $satu->jadwal_mulai->translatedFormat('l, j F'),
+                'jam' => $satu->jadwal_mulai->format('H:i').' - '.$satu->jadwal_selesai->format('H:i'),
+                'siswa' => $satu->peserta
+                    ->filter(fn (PesertaUjian $orang) => isset($absen[$orang->siswa_id]))
+                    ->map(fn (PesertaUjian $orang) => [...$absen[$orang->siswa_id], 'mapel' => $orang->paket->mapel->nama])
+                    ->values(),
+            ])->values(),
+            'ada' => $this->jadwalAda($tahun),
+            'ruangan' => SesiUjian::where('tahun_ajaran_id', $tahun->id)->bukanUlangan()->distinct()->pluck('ruangan')->sort(UrutKelas::banding(...))->values(),
+        ];
     }
 
     private function kelompokPeserta(SesiUjian $sesi): array

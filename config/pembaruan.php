@@ -21,6 +21,22 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-01-6',
+        'versi' => '1.67',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'kelas',
+                'judul' => 'Bagi kelas yang terjadwal',
+                'isi' => [
+                    'Tombol Bagi kelas di rincian jadwal',
+                    'Absen sesudah batas pindah ke ruang lain',
+                    'Semua jadwal yang belum dimulai ikut',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-12-01-5',
         'versi' => '1.66',
         'guru' => [],

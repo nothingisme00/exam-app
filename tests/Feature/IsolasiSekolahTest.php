@@ -92,6 +92,7 @@ class IsolasiSekolahTest extends TestCase
             ['delete', "/operator/sesi/{$sesi}"],
             ['post', "/operator/sesi/{$sesi}/peserta"],
             ['delete', "/operator/sesi/{$sesi}/peserta/{$this->peserta->id}"],
+            ['post', "/operator/sesi/{$sesi}/bagi"],
             ['put', "/operator/siswa/{$this->siswa->id}"],
             ['delete', "/operator/siswa/{$this->siswa->id}"],
             ['put', "/operator/siswa/{$this->siswa->id}/kata-sandi"],

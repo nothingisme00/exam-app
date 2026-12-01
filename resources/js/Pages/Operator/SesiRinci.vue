@@ -3,7 +3,9 @@ import { Link, router, useForm } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Isian from '../../Komponen/Isian.vue'
+import KartuPopup from '../../Komponen/KartuPopup.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { batasBagian, rencanaBagi } from '../../jadwal.js'
 import { tanya } from '../../tanya.js'
 
 const props = defineProps({
@@ -23,6 +25,8 @@ const props = defineProps({
     kelompok: { type: Array, required: true },
     paket: { type: Array, required: true },
     kelas: { type: Array, required: true },
+    // Isi kartu Bagi kelas, dimuat saat tombolnya diketuk.
+    bagi: { type: Object, default: null },
 })
 
 // Nama jadwal tidak ditanyakan, server menulisnya ulang dari ruang dan jam.
@@ -179,6 +183,73 @@ async function keluarkan(orang) {
     }
 }
 
+// Bagi kelas yang sudah terlanjur dijadwalkan, keputusan pemilik produk 1
+// Desember 2026. Diisi sekali, lalu berlaku untuk semua jadwal ruang ini yang
+// belum dimulai. Batas absennya sama dengan Bagi kelas di Jadwalkan ujian:
+// kosong berarti separuh, dan dirapikan begitu isiannya ditinggalkan.
+const bagiTerbuka = ref(false)
+const memuatBagi = ref(false)
+const bagiKelasId = ref(null)
+const bagiBatas = ref('')
+const bagiTujuan = ref('')
+const formBagi = useForm({})
+
+const kelasBagi = computed(() => props.bagi?.kelas.find((satu) => satu.id === bagiKelasId.value) ?? null)
+const batasDipakai = computed(() => (kelasBagi.value ? batasBagian(kelasBagi.value, bagiBatas.value) : null))
+const tujuanBawaan = computed(() => (kelasBagi.value ? kelasBagi.value.nama + ' (2)' : ''))
+const tujuanDipakai = computed(() => bagiTujuan.value.trim() || tujuanBawaan.value)
+const tujuanSama = computed(() => tujuanDipakai.value.toLowerCase() === props.sesi.ruangan.toLowerCase())
+const rencana = computed(() => (props.bagi && batasDipakai.value !== null
+    ? rencanaBagi(props.bagi, bagiKelasId.value, batasDipakai.value, tujuanDipakai.value)
+    : []))
+
+function aturBatasBagi() {
+    bagiBatas.value = kelasBagi.value ? String(batasBagian(kelasBagi.value, '') ?? '') : ''
+}
+
+function bukaBagi() {
+    memuatBagi.value = true
+    router.reload({
+        only: ['bagi'],
+        onSuccess: () => {
+            bagiKelasId.value = props.bagi?.kelas[0]?.id ?? null
+            bagiTujuan.value = ''
+            aturBatasBagi()
+            formBagi.clearErrors()
+            bagiTerbuka.value = true
+        },
+        onFinish: () => (memuatBagi.value = false),
+    })
+}
+
+function ubahBatasBagi(kejadian) {
+    const angka = kejadian.target.value.replace(/\D/g, '')
+
+    kejadian.target.value = angka
+    bagiBatas.value = angka
+}
+
+function rapikanBatasBagi() {
+    if (batasDipakai.value !== null) {
+        bagiBatas.value = String(batasDipakai.value)
+    }
+}
+
+function kirimBagi() {
+    if (rencana.value.length === 0 || tujuanSama.value || formBagi.processing) {
+        return
+    }
+
+    formBagi
+        .transform(() => ({ kelas_id: bagiKelasId.value, batas: batasDipakai.value, tujuan: tujuanDipakai.value }))
+        .post('/operator/sesi/' + props.sesi.id + '/bagi', {
+            preserveScroll: true,
+            // Kalimat kuning dari server muncul sebagai kartu sendiri, jadi
+            // kartu ini ditutup dulu supaya tidak bertumpuk.
+            onSuccess: () => (bagiTerbuka.value = false),
+        })
+}
+
 // Siswa di jadwal ini hanya keluar dari jadwalnya, akunnya tetap ada.
 // Konfirmasinya menyebut jumlahnya supaya operator tahu siapa yang ikut keluar.
 async function hapusJadwal() {
@@ -295,15 +366,27 @@ async function hapusJadwal() {
                     <h2 class="text-lg font-semibold">Peserta</h2>
                 </div>
 
-                <button
-                    v-if="bisaDiubah && paket.length && kelas.length"
-                    type="button"
-                    class="tombol tombol-utama tombol-kecil mt-3 sm:mt-0 sm:shrink-0"
-                    @click="panel = ! panel"
-                >
-                    <Ikon nama="tambah" kelas="h-5 w-5" />
-                    Tambah peserta
-                </button>
+                <div v-if="bisaDiubah" class="mt-3 flex flex-wrap gap-2 sm:mt-0 sm:shrink-0">
+                    <button
+                        v-if="jumlahPeserta"
+                        type="button"
+                        class="tombol tombol-sekunder tombol-kecil"
+                        :disabled="memuatBagi"
+                        @click="bukaBagi"
+                    >
+                        Bagi kelas
+                    </button>
+
+                    <button
+                        v-if="paket.length && kelas.length"
+                        type="button"
+                        class="tombol tombol-utama tombol-kecil"
+                        @click="panel = ! panel"
+                    >
+                        <Ikon nama="tambah" kelas="h-5 w-5" />
+                        Tambah peserta
+                    </button>
+                </div>
             </div>
 
             <p v-if="paket.length === 0" class="mt-3 text-base text-amber-900">
@@ -414,5 +497,103 @@ async function hapusJadwal() {
             </button>
             <p v-if="belumBisaHapus" class="mt-2 text-base text-slate-600">{{ belumBisaHapus }}</p>
         </div>
+
+        <KartuPopup v-if="bagiTerbuka && bagi" @tutup="bagiTerbuka = false">
+            <template #judul>
+                <h2 class="text-lg font-semibold">Bagi kelas</h2>
+                <p class="mt-1 text-base text-slate-600">Berlaku untuk semua jadwal {{ sesi.ruangan }} yang belum dimulai.</p>
+            </template>
+
+            <form id="formulir-bagi" class="mt-4 space-y-4" @submit.prevent="kirimBagi">
+                <label v-if="bagi.kelas.length > 1" class="block">
+                    <span class="block text-base font-medium">Kelas</span>
+                    <select v-model="bagiKelasId" class="isian mt-1" @change="aturBatasBagi">
+                        <option v-for="satu in bagi.kelas" :key="satu.id" :value="satu.id">
+                            {{ satu.nama }} · {{ satu.jumlah }} siswa
+                        </option>
+                    </select>
+                </label>
+
+                <p v-if="batasDipakai === null" class="text-base text-amber-900">
+                    {{ kelasBagi?.nama }} kurang dari dua siswa, jadi tidak bisa dibagi.
+                </p>
+
+                <template v-else>
+                    <div>
+                        <p class="text-base font-medium">Tetap di {{ sesi.ruangan }}</p>
+                        <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                            <label for="batas-bagi" class="text-base">{{ bagi.kelas.length > 1 ? 'Absen' : kelasBagi.nama + ' absen' }} 1 sampai</label>
+                            <input
+                                id="batas-bagi"
+                                :value="bagiBatas"
+                                type="text"
+                                inputmode="numeric"
+                                maxlength="3"
+                                class="isian w-20"
+                                :class="{ 'isian-salah': formBagi.errors.batas }"
+                                @input="ubahBatasBagi"
+                                @blur="rapikanBatasBagi"
+                            >
+                        </div>
+                        <p v-if="formBagi.errors.batas" class="mt-1 text-base text-red-700">{{ formBagi.errors.batas }}</p>
+                    </div>
+
+                    <Isian
+                        v-slot="{ id, salah }"
+                        v-model="bagiTujuan"
+                        :label="'Absen ' + (batasDipakai + 1) + ' sampai ' + kelasBagi.jumlah + ' pindah ke'"
+                        :kesalahan="formBagi.errors.tujuan ?? (tujuanSama ? 'Pilih ruang selain ' + sesi.ruangan + '.' : '')"
+                    >
+                        <input
+                            :id="id"
+                            v-model="bagiTujuan"
+                            type="text"
+                            maxlength="50"
+                            list="ruang-bagi"
+                            :placeholder="tujuanBawaan"
+                            class="isian mt-2"
+                            :class="{ 'isian-salah': salah }"
+                        >
+                        <datalist id="ruang-bagi">
+                            <option v-for="nama in bagi.ruangan" :key="nama" :value="nama" />
+                        </datalist>
+                    </Isian>
+
+                    <div>
+                        <h3 class="text-base font-semibold">Ikut dibagi · {{ rencana.length }} jadwal</h3>
+
+                        <p v-if="rencana.length === 0" class="mt-2 text-base text-slate-600">
+                            Tidak ada jadwal yang belum dimulai berisi absen {{ batasDipakai + 1 }} ke atas.
+                        </p>
+
+                        <ul v-else class="daftar mt-2">
+                            <li v-for="baris in rencana" :key="baris.id" class="px-4 py-3">
+                                <span class="block text-base font-semibold">
+                                    <span class="whitespace-nowrap">{{ baris.hari }}</span> ·
+                                    <span class="whitespace-nowrap tabular-nums">{{ baris.jam }}</span>
+                                </span>
+                                <span class="block text-base text-slate-600">
+                                    {{ baris.mapel.join(', ') }} ·
+                                    <span class="whitespace-nowrap">{{ baris.pindah }} siswa pindah</span>
+                                    <template v-if="baris.gabung"> · <span class="whitespace-nowrap">bergabung dengan {{ baris.gabung }} siswa</span></template>
+                                </span>
+                            </li>
+                        </ul>
+                    </div>
+                </template>
+            </form>
+
+            <template #tombol>
+                <button type="button" class="tombol tombol-sekunder" @click="bagiTerbuka = false">Batal</button>
+                <button
+                    type="submit"
+                    form="formulir-bagi"
+                    class="tombol tombol-utama"
+                    :disabled="rencana.length === 0 || tujuanSama || formBagi.processing"
+                >
+                    Bagi kelas
+                </button>
+            </template>
+        </KartuPopup>
     </Utama>
 </template>

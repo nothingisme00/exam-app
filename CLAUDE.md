@@ -11466,3 +11466,62 @@ halamannya `resources/views/absen-pengawas.blade.php`. Hal yang gampang rusak:
 
 Tesnya di `tests/Feature/Pengawas/AbsenPengawasTest.php`, sudah dibuktikan
 merah sebelum kodenya ada.
+
+## Perubahan 1 Desember 2026: bagi kelas yang sudah dijadwalkan
+
+Pemilik produk bertanya apakah operator bisa membagi satu kelas ke dua ruang
+walaupun ujiannya sudah terlanjur dijadwalkan. Dulu jalannya memutar: Batalkan
+lalu jadwalkan ulang tiap mapel tiap jam, atau Keluarkan satu per satu lalu
+Jadwal susulan. Dipilih lewat contoh X FARMASI A 30 siswa yang ruangnya hanya
+muat 15: **tombol Bagi kelas di rinci jadwal, diisi sekali, berlaku untuk
+semua jadwal kelas itu di ruang itu yang belum dimulai.** Satu jadwal saja dan
+tanpa fitur baru tidak dipilih. Pertanyaan pertama berisi pilihan bertingkat
+dibalas "coba jelaskan dengan mudah". Yang berhasil: lembar daftar nama di
+pintu ruang, satu lembar per jam. PRD 7.4 sudah diperbarui. Tidak ada migrasi.
+
+Tombolnya `tombol-sekunder tombol-kecil` di samping Tambah peserta di
+`Operator/SesiRinci.vue`, hanya selama `bisaDiubah` dan ruangnya berisi siswa.
+Alamatnya `POST /operator/sesi/{sesi}/bagi` (`SesiUjianController::bagiKelas`,
+`BagiKelasRequest`). Hal yang gampang rusak:
+
+1. **Absen dari `AbsenKelas::nomor` seisi kelas,** sama dengan Bagi kelas di
+   Jadwalkan ujian dan nomor daftar hadir. Absen sesudah batas yang pindah.
+2. **Jadwal yang ikut:** tahun ajaran sesi ini, `ruangan` sama persis,
+   `terjadwal`, `jadwal_selesai > now()`, `bukanUlangan()`, dan berisi siswa
+   kelas itu sesudah batas yang `belum_masuk`. Kelas lain di ruang ini dan
+   kelas yang sama di ruang lain tidak disentuh.
+3. **Ruang tujuan per jadwal pada `jadwal_mulai` yang sama.** Yang sudah ada
+   ditumpangi dan jam selesainya mundur ke jam selesai ruang asal, tidak
+   pernah maju. Yang belum ada dibuat dengan jam salinan ruang asal, jadi dua
+   ruang baru di hari berbeda tidak mungkin bertumpuk.
+4. **Semua atau tidak sama sekali,** pola `batalkan`: semua pemeriksaan di
+   dalam transaksi dulu, kalimatnya dikembalikan, baru menulis. Yang menolak:
+   ruang tujuan sudah dibuka, dipakai ulangan harian, atau bertumpuk lewat
+   `JadwalSiswa::ruangTerpakai`. Tujuan yang sama dengan ruang ini tanpa
+   peduli huruf besar dan batas tanpa siswa sesudahnya ditolak di isian.
+5. **Jadwal asal dan tujuan yang sudah ada dikunci bersama urut id** lewat
+   `lockForUpdate`, pola `JadwalSiswa::ikutiSasaran`, lalu jadwal asal yang
+   keburu dibuka dilewati.
+6. **Siswa dipindah lewat `update` `sesi_id`,** bukan dihapus lalu dibuat,
+   jadi paket, `sudahIkut`, dan `sibuk` tidak berubah karena jamnya sama.
+7. **Nama ruang asal dan tujuan ditulis ulang lewat `namaSesi`,** ruang asal
+   yang jadi kosong dihapus seperti Batalkan, dan kalau jadwal yang sedang
+   dibuka ikut terhapus halaman kembali ke daftar Jadwal ujian.
+8. **Kartu `KartuPopup` membaca prop `bagi`,** `Inertia::optional` dari
+   `dataBagi`, dimuat `router.reload({ only: ['bagi'] })` saat tombol diketuk.
+   Isinya kelas di ruang ini, jadwal ruang ini beserta absen dan mapel tiap
+   siswa, `jadwalAda` untuk "bergabung dengan", dan nama ruang untuk
+   `datalist`. Pratinjaunya `rencanaBagi` di `resources/js/jadwal.js`. Batas
+   kosong berarti separuh lewat `batasBagian`, tujuan kosong berarti
+   `X FARMASI A (2)`, sama dengan Jadwalkan ujian.
+9. Ruang tujuan baru belum punya link per ruang, link pengawas bersama tetap
+   berlaku. Daftar hadir yang terlanjur dicetak perlu dicetak ulang, nomornya
+   tetap karena dari buku absen.
+
+Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 dengan dua jadwal
+uji XII DKV 1 di SMK Contoh yang sudah dihapus lagi: kartu menyebut dua jadwal,
+isian batas membuang huruf, batas 7 memindah absen 8 sampai 10 ke XII DKV 1 (2)
+di kedua hari, lalu batas 4 menumpang ruang itu dengan tulisan bergabung, tanpa
+geser ke samping di HP. Daftar hadir ruang baru bernomor 5 sampai 10. Tesnya di
+`tests/Feature/Operator/BagiKelasTerjadwalTest.php`, `IsolasiSekolahTest`, dan
+`tests/js/jadwal.test.js`, sudah dibuktikan merah sebelum kodenya ada.

@@ -209,6 +209,7 @@ Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix(
     Route::delete('sesi/{sesi}', [SesiUjianController::class, 'destroy']);
     Route::post('sesi/{sesi}/peserta', [SesiUjianController::class, 'tambahPeserta']);
     Route::delete('sesi/{sesi}/peserta/{peserta}', [SesiUjianController::class, 'hapusPeserta']);
+    Route::post('sesi/{sesi}/bagi', [SesiUjianController::class, 'bagiKelas']);
 
     Route::get('setoran', [PapanSetoranController::class, 'index']);
     Route::post('setoran', [PapanSetoranController::class, 'simpan']);

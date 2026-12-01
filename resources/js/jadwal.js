@@ -86,6 +86,34 @@ export function batasBagian(kelas, isi) {
 
 const rentang = (dari, sampai) => (dari === sampai ? String(dari) : dari + '-' + sampai)
 
+// Pratinjau Bagi kelas di rinci jadwal, untuk kelas yang sudah terlanjur
+// dijadwalkan, keputusan pemilik produk 1 Desember 2026: tiap jadwal ruang ini
+// yang belum dimulai dan berisi siswa yang pindah, beserta isi ruang tujuan di
+// jam itu kalau sudah ada. bagi dari prop server, absennya baris buku absen
+// seisi kelas. Server tetap memeriksa sendiri.
+export function rencanaBagi(bagi, kelasId, batas, tujuan) {
+    const nama = tujuan.trim()
+
+    return bagi.jadwal.flatMap((satu) => {
+        const pindah = satu.siswa.filter((orang) => orang.kelas_id === kelasId && orang.absen > batas)
+
+        if (pindah.length === 0) {
+            return []
+        }
+
+        const ada = bagi.ada.find((lain) => lain.ruangan === nama && lain.mulai === satu.mulai)
+
+        return [{
+            id: satu.id,
+            hari: satu.hari,
+            jam: satu.jam,
+            mapel: [...new Set(pindah.map((orang) => orang.mapel))].sort(),
+            pindah: pindah.length,
+            gabung: ada ? ada.siswa : 0,
+        }]
+    })
+}
+
 // Susunan ruang dari jadwal terakhir tiap kelas, supaya kelas yang sudah diatur
 // ruangnya tidak diatur lagi untuk mapel berikutnya, keputusan pemilik produk
 // 28 November 2026. Dulu susunannya hanya diingat selama halaman Jadwalkan

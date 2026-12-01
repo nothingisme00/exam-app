@@ -9,6 +9,7 @@ import {
     kelompokPaket,
     lamaWaktu,
     papanSesi,
+    rencanaBagi,
     riwayatBaru,
     ruangLuar,
     ruangPerJenjang,
@@ -898,5 +899,49 @@ describe('kelompok paket per jenjang', () => {
         const [polos] = kelompokPaket([paket(1, 'Kimia', 10, [1])])
 
         expect(polos.kategori.map((satu) => satu.kunci)).toEqual(['umum'])
+    })
+})
+
+describe('bagi kelas yang sudah terlanjur dijadwalkan', () => {
+    const bagi = {
+        jadwal: [
+            {
+                id: 1, mulai: '2026-11-30T07:30', hari: 'Senin, 30 November', jam: '07:30 - 09:00',
+                siswa: [
+                    { kelas_id: 7, absen: 1, mapel: 'Matematika' },
+                    { kelas_id: 7, absen: 3, mapel: 'Matematika' },
+                    { kelas_id: 8, absen: 3, mapel: 'Matematika' },
+                ],
+            },
+            {
+                id: 2, mulai: '2026-12-01T07:30', hari: 'Selasa, 1 Desember', jam: '07:30 - 09:00',
+                siswa: [
+                    { kelas_id: 7, absen: 3, mapel: 'Agama Kristen' },
+                    { kelas_id: 7, absen: 4, mapel: 'Agama Islam' },
+                ],
+            },
+            {
+                id: 3, mulai: '2026-12-02T07:30', hari: 'Rabu, 2 Desember', jam: '07:30 - 09:00',
+                siswa: [{ kelas_id: 7, absen: 1, mapel: 'IPA' }],
+            },
+        ],
+        ada: [{ ruangan: 'Lab 1', mulai: '2026-12-01T07:30', siswa: 20, mapel: ['Fisika'] }],
+    }
+
+    it('hanya jadwal yang berisi absen sesudah batas dari kelas itu', () => {
+        expect(rencanaBagi(bagi, 7, 2, 'Lab 2')).toEqual([
+            { id: 1, hari: 'Senin, 30 November', jam: '07:30 - 09:00', mapel: ['Matematika'], pindah: 1, gabung: 0 },
+            { id: 2, hari: 'Selasa, 1 Desember', jam: '07:30 - 09:00', mapel: ['Agama Islam', 'Agama Kristen'], pindah: 2, gabung: 0 },
+        ])
+    })
+
+    it('menyebut isi ruang tujuan yang sudah dijadwalkan di jam yang sama', () => {
+        const hasil = rencanaBagi(bagi, 7, 2, ' Lab 1 ')
+
+        expect(hasil.map((satu) => satu.gabung)).toEqual([0, 20])
+    })
+
+    it('kosong kalau tidak ada yang pindah', () => {
+        expect(rencanaBagi(bagi, 7, 4, 'Lab 2')).toEqual([])
     })
 })
