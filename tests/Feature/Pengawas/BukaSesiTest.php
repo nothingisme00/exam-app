@@ -128,6 +128,7 @@ class BukaSesiTest extends TestCase
     public function test_menutup_sesi_menghapus_tokennya(): void
     {
         $this->actingAs($this->guru)->post('/pengawas/sesi/'.$this->sesi->id.'/buka');
+        $this->travelTo($this->sesi->fresh()->jadwal_selesai->copy()->addMinute());
 
         $this->actingAs($this->guru)
             ->post('/pengawas/sesi/'.$this->sesi->id.'/tutup')
@@ -139,15 +140,81 @@ class BukaSesiTest extends TestCase
         $this->assertNull($this->sesi->token);
     }
 
+    // Tutup sesi milik pengawas dan guru baru bisa ditekan sesudah siswa
+    // terakhir selesai, keputusan pemilik produk 1 Desember 2026. Dulu bisa
+    // kapan saja, dan ruang yang tertutup di tengah ujian membuat siswanya
+    // tidak bisa masuk lagi.
+    public function test_guru_belum_bisa_menutup_sebelum_jam_selesai(): void
+    {
+        $alamat = '/pengawas/sesi/'.$this->sesi->id;
+        $this->actingAs($this->guru)->post($alamat.'/buka');
+        $selesai = $this->sesi->fresh()->jadwal_selesai;
+
+        $this->actingAs($this->guru)->get($alamat)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('sesi.tutup_mulai.jam', $selesai->format('H:i'))
+        );
+
+        $this->actingAs($this->guru)->post($alamat.'/tutup')
+            ->assertSessionHas('pesan', 'Sesi baru bisa ditutup mulai pukul '.$selesai->format('H:i').'.');
+
+        $this->assertSame('berjalan', $this->sesi->fresh()->status);
+        $this->assertNotNull($this->sesi->fresh()->token);
+    }
+
+    // Siti terlambat dan diberi waktu penuh sampai 20 menit sesudah jam ruang.
+    // Papan sudah menulis jam itu sebelum jam ruang lewat, dan tombolnya baru
+    // hidup sesudah Siti selesai.
+    public function test_siswa_terlambat_memundurkan_jam_tutup(): void
+    {
+        $alamat = '/pengawas/sesi/'.$this->sesi->id;
+        $this->actingAs($this->guru)->post($alamat.'/buka');
+        $selesai = $this->sesi->fresh()->jadwal_selesai;
+        $siti = $selesai->copy()->addMinutes(20);
+
+        $this->peserta->forceFill(['status' => 'mengerjakan', 'mulai_pada' => now(), 'waktu_selesai' => $siti])->save();
+
+        $this->actingAs($this->guru)->get($alamat)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('sesi.tutup_mulai.jam', $siti->format('H:i'))
+        );
+        $this->actingAs($this->guru)->getJson('/api'.$alamat.'/pantau')
+            ->assertJsonPath('sesi.tutup_mulai.jam', $siti->format('H:i'));
+
+        $this->travelTo($selesai->copy()->addMinutes(5));
+
+        $this->actingAs($this->guru)->post($alamat.'/tutup')
+            ->assertSessionHas('pesan', 'Sesi baru bisa ditutup mulai pukul '.$siti->format('H:i').'.');
+
+        $this->travelTo($siti->copy()->addMinute());
+
+        $this->actingAs($this->guru)->post($alamat.'/tutup')->assertSessionHas('berhasil');
+        $this->assertSame('ditutup', $this->sesi->fresh()->status);
+    }
+
+    public function test_operator_menutup_kapan_saja(): void
+    {
+        $alamat = '/pengawas/sesi/'.$this->sesi->id;
+        $operator = $this->buatAkun(Peran::Operator, 'operator');
+        $this->actingAs($operator)->post($alamat.'/buka');
+
+        $this->actingAs($operator)->get($alamat)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('sesi.tutup_mulai', null)
+        );
+        $this->actingAs($operator)->getJson('/api'.$alamat.'/pantau')->assertJsonPath('sesi.tutup_mulai', null);
+
+        $this->actingAs($operator)->post($alamat.'/tutup')->assertSessionHas('berhasil');
+        $this->assertSame('ditutup', $this->sesi->fresh()->status);
+    }
+
     // Hak operator 9 Oktober 2026: HP Budi mati, dia baru datang sesudah
     // ruangnya ditutup, dan tanpa ruang yang berjalan dia tidak bisa masuk
     // walaupun sudah dibuka kembali.
     public function test_operator_membuka_lagi_sesi_yang_ditutup_dengan_daftar_hadir_lama(): void
     {
+        $operator = $this->buatAkun(Peran::Operator, 'operator');
         $this->actingAs($this->guru)->post('/pengawas/sesi/'.$this->sesi->id.'/buka', ['tidak_hadir' => [$this->peserta->id]]);
-        $this->actingAs($this->guru)->post('/pengawas/sesi/'.$this->sesi->id.'/tutup');
+        $this->actingAs($operator)->post('/pengawas/sesi/'.$this->sesi->id.'/tutup');
 
-        $this->actingAs($this->buatAkun(Peran::Operator, 'operator'))
+        $this->actingAs($operator)
             ->post('/pengawas/sesi/'.$this->sesi->id.'/buka')
             ->assertSessionHas('berhasil', 'Sesi dibuka lagi. Tulis token barunya di papan tulis.');
 

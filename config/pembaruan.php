@@ -21,6 +21,22 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-01',
+        'versi' => '1.62',
+        'guru' => [
+            [
+                'ikon' => 'pantau',
+                'judul' => 'Tutup sesi menunggu jamnya',
+                'isi' => [
+                    'Tombol Tutup sesi hidup sesudah siswa terakhir selesai',
+                    'Jam hidupnya tertulis di bawah tombol',
+                    'Papan pantau tetap terbuka sampai ruang ditutup',
+                ],
+            ],
+        ],
+        'operator' => [],
+    ],
+    [
         'id' => '2026-11-30-8',
         'versi' => '1.61',
         'guru' => [

@@ -52,8 +52,13 @@ class JagaController extends Controller
             return $this->halaman('tanpa_pengawas', $kunci);
         }
 
-        $ruang = UrutKelas::ruang($this->ruang($sekolah)->get()->filter(fn (SesiUjian $sesi) => $this->belumLewat($sesi)));
+        // Ruang Anda tetap tampil sampai tertutup sendiri, supaya pengawasnya
+        // bisa kembali ke papan pantau dan menekan Tutup sesi sesudah jam
+        // selesai. Ruang lain hilang begitu jamnya lewat.
         $saya = $this->akunPerangkat($request, $sekolah);
+        $ruang = UrutKelas::ruang($this->ruang($sekolah)->get()->filter(fn (SesiUjian $sesi) => $saya !== null && $sesi->pengawas_id === $saya->id
+            ? now()->lte(WewenangPengawas::akhirPegang($sesi))
+            : $this->belumLewat($sesi)));
         $nomor = NomorSesi::untuk($ruang);
 
         // HP yang dikenali lewat kukinya dimasukkan lagi, sama dengan link per
@@ -107,7 +112,8 @@ class JagaController extends Controller
             },
             'pengawas' => $sesi->pengawas?->nama,
             'bisa_dilepas' => $sesi->status === 'terjadwal',
-            'bisa_dibuka' => WewenangPengawas::dalamJamTugas($sesi),
+            // Hanya dibaca kartu Ruang Anda.
+            'bisa_dibuka' => WewenangPengawas::dalamJamTugas($sesi, pemegang: true),
             'bisa_dibuka_mulai' => self::jamBuka($sesi),
         ])->all(), $jenjang);
     }

@@ -10,6 +10,7 @@ use App\Models\PesertaUjian;
 use App\Models\Sekolah;
 use App\Models\SesiUjian;
 use App\Models\TahunAjaran;
+use App\Support\TutupSesi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -162,7 +163,8 @@ class DaftarHadirTest extends TestCase
 
         $this->actingAs($pengawas)->get($this->alamat())->assertOk();
 
-        $this->travelTo($this->sesi->jadwal_selesai->copy()->addMinute());
+        // Pengawasnya memegang ruang sampai ruangnya tertutup sendiri.
+        $this->travelTo($this->sesi->jadwal_selesai->copy()->addMinutes(TutupSesi::JEDA_MENIT + 1));
 
         $this->actingAs($pengawas)->get($this->alamat())->assertForbidden();
     }

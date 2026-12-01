@@ -562,6 +562,9 @@ class SesiUjianController extends Controller
         $this->pastikanBoleh($request, $sesi);
 
         $tahun = $sesi->tahun_ajaran_id;
+        $berlakuSampai = $sesi->pengawas_id !== null
+            ? WewenangPengawas::akhirPegang($sesi)
+            : WewenangPengawas::akhirTugas($sesi);
 
         return Inertia::render('Operator/SesiRinci', [
             'sesi' => [
@@ -589,8 +592,10 @@ class SesiUjianController extends Controller
                 // Dulu kartunya selalu menulis "bisa dibuka mulai" walaupun
                 // jam itu sudah lewat, jadi linknya dikira belum aktif.
                 'sudah_bisa_dibuka' => WewenangPengawas::dalamJamTugas($sesi),
-                'berlaku_sampai' => WewenangPengawas::akhirTugas($sesi)->translatedFormat('j F Y, H:i'),
-                'lewat' => now()->gt(WewenangPengawas::akhirTugas($sesi)),
+                // Link yang sudah dipegang berlaku sampai ruangnya tertutup
+                // sendiri, supaya pengawasnya sempat menekan Tutup sesi.
+                'berlaku_sampai' => $berlakuSampai->translatedFormat('j F Y, H:i'),
+                'lewat' => now()->gt($berlakuSampai),
             ],
             // Mode pengawas mati: kartu Link pengawas diganti jam ruang ini
             // terbuka sendiri. Ruang ulangan tidak pernah sampai ke sini.

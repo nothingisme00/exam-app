@@ -62,37 +62,50 @@ class WewenangPengawas
 
         // Link pengawas bisa bocor, jadi akun dari link hanya berlaku di jam
         // tugasnya. Link yang bocor kemarin tidak berguna hari ini.
-        if ($orang->peran === Peran::Pengawas && ! self::dalamJamTugas($sesi)) {
+        if ($orang->peran === Peran::Pengawas && ! self::dalamJamTugas($sesi, pemegang: true)) {
             return false;
         }
 
         return $sesi->pengawas_id === $orang->id;
     }
 
-    public static function dalamJamTugas(SesiUjian $sesi): bool
+    // Pengawas yang sudah memegang ruang tetap memegangnya sesudah siswa
+    // terakhir selesai sampai ruangnya tertutup sendiri, supaya sempat menekan
+    // Tutup sesi, yang baru bisa ditekan sesudah jam itu. Keputusan pemilik
+    // produk 1 Desember 2026. Link yang belum dibuka siapa pun tetap berhenti
+    // di akhir tugas.
+    public static function dalamJamTugas(SesiUjian $sesi, bool $pemegang = false): bool
     {
         return $sesi->status !== 'ditutup'
             && now()->between(
                 $sesi->jadwal_mulai->copy()->subMinutes(self::JEDA_SEBELUM_MULAI_MENIT),
-                self::akhirTugas($sesi),
+                $pemegang ? self::akhirPegang($sesi) : self::akhirTugas($sesi),
             );
+    }
+
+    // Jam ruang itu ditutup sendiri oleh ujian:tutup-sesi-lewat.
+    public static function akhirPegang(SesiUjian $sesi): Carbon
+    {
+        return self::akhirTugas($sesi)->copy()->addMinutes(TutupSesi::JEDA_MENIT);
     }
 
     // Biasanya jam selesai sesi. Kalau masih ada siswa yang waktunya melewati
     // jam itu, misalnya yang terlambat dan diberi waktu penuh atau yang dibuka
     // kembali, pengawasnya tetap memegang ruang sampai siswa terakhir selesai.
-    // Query hanya jalan sesudah jam sesi lewat.
+    // Query hanya jalan sesudah jam sesi lewat, kecuali lengkap, yang dipakai
+    // jam Tutup sesi di papan pantau supaya siswa terlambat sudah terhitung
+    // sebelum jam sesi lewat.
     //
     // Ruang yang dibuka sesudah jamnya selesai, yaitu dibuka lagi operator,
     // dipegang pengawasnya sejam sejak dibuka. Tanpa itu link pengawas baru
     // untuk ruang itu langsung ditolak sebagai sudah selesai.
-    public static function akhirTugas(SesiUjian $sesi): Carbon
+    public static function akhirTugas(SesiUjian $sesi, bool $lengkap = false): Carbon
     {
         $akhir = $sesi->token_dibuka_pada?->gt($sesi->jadwal_selesai)
             ? $sesi->token_dibuka_pada->copy()->addMinutes(self::TUGAS_SESUDAH_DIBUKA_LAGI_MENIT)
             : $sesi->jadwal_selesai;
 
-        if (now()->lte($akhir)) {
+        if (! $lengkap && now()->lte($akhir)) {
             return $akhir;
         }
 

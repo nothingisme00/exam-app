@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Pengawas\SesiController;
 use App\Http\Middleware\PesertaUjianAktif;
 use App\Http\Requests\Pengawas\BukaKembaliRequest;
 use App\Http\Requests\Pengawas\IzinkanMasukRequest;
@@ -47,6 +48,7 @@ class PengawasController extends Controller
                 'ruangan' => $sesi->ruangan,
                 'status' => $sesi->status,
                 'token' => $sesi->token,
+                'tutup_mulai' => SesiController::jamTutup($request->user(), $sesi),
             ],
             'ringkasan' => collect(KeadaanPeserta::URUTAN)->keys()
                 ->mapWithKeys(fn (string $nama) => [

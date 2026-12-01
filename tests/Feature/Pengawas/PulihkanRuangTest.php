@@ -5,6 +5,7 @@ namespace Tests\Feature\Pengawas;
 use App\Enums\Peran;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
+use App\Support\TutupSesi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Testing\TestResponse;
@@ -172,8 +173,10 @@ class PulihkanRuangTest extends TestCase
         );
     }
 
-    // Bu Rina salah memilih ruang ini lewat link bersama, membukanya, lalu
-    // menutupnya.
+    // Bu Rina salah memilih ruang ini lewat link bersama dan membukanya, lalu
+    // ruangnya tertutup. Sejak 1 Desember 2026 pengawas tidak bisa menutup
+    // sebelum jamnya, jadi ditutup lewat pintu yang sama dengan tombol
+    // operator.
     private function salahPilihLaluTutup(): Pengguna
     {
         $this->sesi->forceFill(['status' => 'terjadwal', 'token' => null, 'token_dibuka_pada' => null])->save();
@@ -182,7 +185,7 @@ class PulihkanRuangTest extends TestCase
         $this->pilih('Bu Rina');
         $papan = '/pengawas/sesi/'.$this->sesi->id;
         $this->post($papan.'/buka', ['hadir' => [$this->peserta->id]])->assertSessionHas('berhasil');
-        $this->post($papan.'/tutup');
+        TutupSesi::tutup($this->sesi->fresh());
 
         $this->assertSame('ditutup', $this->sesi->fresh()->status);
 

@@ -112,16 +112,23 @@ class LinkController extends Controller
             return 'tanpa_pengawas';
         }
 
-        if ($sesi->status === 'ditutup' || now()->gt(WewenangPengawas::akhirTugas($sesi))) {
+        $hpSama = $this->sudahDibuka($sesi)
+            && hash_equals($sesi->perangkat_pengawas, self::sidik($request->cookie(self::KUKI)));
+
+        // HP yang memegang ruang ini boleh kembali sampai ruangnya tertutup
+        // sendiri, supaya sempat menekan Tutup sesi sesudah jam selesai. HP
+        // lain dan link yang belum dibuka berhenti di akhir tugas.
+        $akhir = $hpSama ? WewenangPengawas::akhirPegang($sesi) : WewenangPengawas::akhirTugas($sesi);
+
+        if ($sesi->status === 'ditutup' || now()->gt($akhir)) {
             return 'selesai';
         }
 
-        if (! WewenangPengawas::dalamJamTugas($sesi)) {
+        if (! WewenangPengawas::dalamJamTugas($sesi, pemegang: $hpSama)) {
             return 'belum_jamnya';
         }
 
-        if ($this->sudahDibuka($sesi)
-            && ! hash_equals($sesi->perangkat_pengawas, self::sidik($request->cookie(self::KUKI)))) {
+        if ($this->sudahDibuka($sesi) && ! $hpSama) {
             return 'hp_lain';
         }
 

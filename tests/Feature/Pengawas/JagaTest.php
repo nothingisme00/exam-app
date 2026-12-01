@@ -358,10 +358,33 @@ class JagaTest extends TestCase
         );
     }
 
+    // Tutup sesi baru bisa ditekan sesudah jam selesai, keputusan pemilik
+    // produk 1 Desember 2026, jadi Ruang Anda tetap tampil sampai ruangnya
+    // tertutup sendiri. Ruang lain yang jamnya lewat tetap hilang.
+    public function test_ruang_anda_tetap_tampil_sesudah_jam_selesai(): void
+    {
+        $this->ruang('Ruang 4');
+        $perangkat = $this->perangkat($this->pilih($this->sesi, 'Bu Rina'));
+
+        $this->travelTo($this->sesi->jadwal_selesai->copy()->addMinutes(30));
+        Auth::logout();
+
+        $this->withCookie('perangkat_pengawas', $perangkat)->get($this->alamat())->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->has('ruang', 1)
+                ->where('ruang.0.id', $this->sesi->id)
+                ->where('ruang.0.keadaan', 'milik_saya')
+                ->where('ruang.0.bisa_dibuka', true)
+        );
+
+        $this->get('/pengawas/sesi/'.$this->sesi->id)->assertOk();
+    }
+
     public function test_pengawas_yang_menutup_ruangnya_diantar_ke_lembar_jaga(): void
     {
         $this->pilih($this->sesi, 'Bu Rina');
         $papan = '/pengawas/sesi/'.$this->sesi->id;
+        $this->travelTo($this->sesi->jadwal_selesai->copy()->addMinute());
 
         $this->from($papan)->post($papan.'/tutup')->assertRedirect($this->alamat());
 

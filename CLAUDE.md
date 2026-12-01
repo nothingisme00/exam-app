@@ -1489,6 +1489,9 @@ Link berfungsi seperti kunci, jadi ada tiga pengaman di
    pengawas di luar jam itu ditolak `bolehMemantau`. Sejak 4 Oktober 2026
    akhirnya lewat `WewenangPengawas::akhirTugas`, yang mundur sampai siswa
    terakhir di ruang itu selesai kalau ada yang waktunya melewati jam sesi.
+   Sejak 1 Desember 2026 pengawas yang sudah memegang ruang memegangnya
+   sampai ruang itu tertutup sendiri, lihat bagian Tutup sesi menunggu siswa
+   terakhir di akhir berkas.
 2. Terkunci di HP pertama lewat kuki `perangkat_pengawas`. Yang disimpan di
    `sesi_ujian.perangkat_pengawas` hanya sidik SHA-256-nya.
 3. Mengganti link mengosongkan `pengawas_id`, jadi pengawas lama langsung
@@ -11175,3 +11178,49 @@ Tesnya di `tests/Feature/Api/WaktuLuringTest.php`, `KunciKeluarTest`,
 dicabut, `tests/js/layarMenyala.test.js`, dan `tests/js/pesan.test.js`, sudah
 dibuktikan merah di kode lama. Tiga tes mesin lama yang membalas mulai tanpa
 `jumlah_keluar` disesuaikan, karena di ceritanya kabar keluar sudah sampai.
+
+## Perubahan 1 Desember 2026: Tutup sesi menunggu siswa terakhir
+
+Pemilik produk minta tombol Tutup sesi di layar pengawas baru bisa ditekan
+sesudah jamnya lewat, supaya ruang tidak tertutup di tengah ujian. Dipilih dari
+pertanyaan: **pengawas dan guru menunggu, operator tetap kapan saja** (semua
+termasuk operator tidak dipilih), jamnya **siswa terakhir selesai**, yaitu
+`WewenangPengawas::akhirTugas` (jam ruang saja tidak dipilih), dan **pengawas
+dari link tetap memegang papan pantau sesudah jam itu sampai ruangnya tertutup
+sendiri** (dibiarkan seperti dulu tidak dipilih). Tidak ada pengecualian untuk
+ruang yang siswanya selesai lebih awal, karena siswa baru bisa mengumpulkan 10
+menit sebelum waktunya habis. PRD 3, 7.6.1, dan 11.4 sudah diperbarui. Tidak ada
+migrasi.
+
+Hal yang gampang rusak:
+
+1. **Satu aturan `TutupSesi::tutupMulai`,** `null` untuk operator, selain itu
+   `akhirTugas($sesi, lengkap: true)`. Dipakai penjaga di
+   `Pengawas\SesiController::tutup` (balasan `pesan` "Sesi baru bisa ditutup
+   mulai pukul 09:20.") dan `sesi.tutup_mulai` di `lihat` dan tanya lengkap
+   `pantau`, lewat `SesiController::jamTutup`. Ruang yang sudah ditutup tetap
+   boleh ditutup ulang.
+2. **`lengkap` membuat query siswa terakhir jalan walaupun jam ruang belum
+   lewat,** supaya papan sudah menulis jam Siti yang terlambat sejak ia mulai.
+   Tanpa `lengkap`, `akhirTugas` tetap hanya bertanya sesudah jam ruang, dan
+   itu wajib, karena dipanggil tiap tanya papan pantau pengawas.
+3. **Dua ujung jam tugas pengawas.** `akhirTugas` untuk mengambil link baru,
+   kartu link yang belum dipegang, lembar jaga ruang lain, dan lencana Waktu
+   habis. `akhirPegang` (`akhirTugas` ditambah `TutupSesi::JEDA_MENIT`, jam
+   ruang tertutup sendiri) untuk pengawas yang sudah memegang ruangnya:
+   `dalamJamTugas($sesi, pemegang: true)` di `bolehMemantau`, HP yang sama di
+   `LinkController::halangan`, Ruang Anda di lembar jaga, beranda pengawas
+   dari link, dan kartu link yang sudah dipegang. Tanpa `akhirPegang`
+   pengawas dari link kehilangan papannya tepat di jam tombolnya baru hidup.
+   Akibat yang diterima: pengawas dari link bisa Buka kembali selama jeda itu.
+4. **`TutupSesi::sudahLewat` membaca `akhirPegang`,** jadi penutup otomatis dan
+   ujung pegangan pengawas selalu sama.
+5. **Papan pantau mematikan tombol lewat `belumBisaDitutup`,** jam HP dikoreksi
+   `selisihJam` seperti Buka sesi, dan tulisan "Bisa ditutup mulai 09:20" di
+   bawah baris Akhiri ujian. Servernya tetap penjaga terakhir.
+6. **Tes yang menutup ruang di tengah jam memakai operator** atau `travelTo`
+   jam selesai dulu, karena sesi `MembuatSesiUjian` berjalan sampai dua jam
+   lagi. `PulihkanRuangTest` menutup lewat `TutupSesi::tutup` langsung.
+
+Tesnya di `BukaSesiTest`, `LinkPengawasTest`, `JagaTest`, `DaftarHadirTest`,
+`KumpulkanOlehPengawasTest`, dan `PulihkanRuangTest`.

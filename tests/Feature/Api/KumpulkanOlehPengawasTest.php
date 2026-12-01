@@ -204,7 +204,9 @@ class KumpulkanOlehPengawasTest extends TestCase
         // masih di jalan, jadi belum boleh ditutup dari server.
         $baruLewat = $this->pesertaMengerjakan('Citra', now()->subSeconds(20));
 
-        $this->actingAs($this->guru)
+        // Operator, karena pengawas baru bisa menutup sesudah siswa terakhir
+        // selesai, sedangkan Bayu masih mengerjakan.
+        $this->actingAs($this->operator)
             ->post('/pengawas/sesi/'.$this->sesi->id.'/tutup')
             ->assertSessionHas('berhasil', fn ($pesan) => str_contains($pesan, '1 siswa'));
 

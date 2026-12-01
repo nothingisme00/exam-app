@@ -43,10 +43,14 @@ const ringkasan = ref({ terputus: 0, belum_masuk: 0, mengerjakan: 0, selesai: 0 
 // tombol di halaman ini ditekan.
 const token = ref(props.sesi.token)
 const status = ref(props.sesi.status)
+// Kosong untuk operator. Jamnya mundur sendiri begitu ada siswa terlambat
+// atau dibuka kembali, lewat tanya lengkap.
+const tutupMulai = ref(props.sesi.tutup_mulai)
 
 watch(() => props.sesi, (baru) => {
     token.value = baru.token
     status.value = baru.status
+    tutupMulai.value = baru.tutup_mulai
 })
 
 const memuat = ref(true)
@@ -68,6 +72,10 @@ const sekarang = ref(Date.now())
 const selisihJam = ref(0)
 const belumWaktunya = computed(() => perluDaftarHadir.value
     && sekarang.value + selisihJam.value < Date.parse(props.bukaMulai.pada))
+// Tutup sesi milik pengawas dan guru mati sampai siswa terakhir selesai,
+// keputusan pemilik produk 1 Desember 2026, lihat TutupSesi::tutupMulai.
+const belumBisaDitutup = computed(() => Boolean(tutupMulai.value)
+    && sekarang.value + selisihJam.value < Date.parse(tutupMulai.value.pada))
 let detak = null
 // Dihitung dari peserta, supaya siswa yang dikeluarkan operator tidak ikut.
 const jumlahHadir = computed(() => peserta.value.filter((satu) => hadir.value.includes(satu.id)).length)
@@ -258,6 +266,8 @@ async function segarkan() {
     ringkasan.value = hasil.isi.ringkasan
     token.value = hasil.isi.sesi.token
     status.value = hasil.isi.sesi.status
+    tutupMulai.value = hasil.isi.sesi.tutup_mulai
+    sekarang.value = Date.now()
 }
 
 function alih(id) {
@@ -678,10 +688,19 @@ onUnmounted(() => {
                             <Ikon nama="cetak" kelas="h-5 w-5" />
                             Cetak daftar hadir
                         </a>
-                        <button v-if="status === 'berjalan'" type="button" class="tombol tombol-bahaya" @click="tutupSesi">
+                        <button
+                            v-if="status === 'berjalan'"
+                            type="button"
+                            class="tombol tombol-bahaya"
+                            :disabled="belumBisaDitutup"
+                            @click="tutupSesi"
+                        >
                             Tutup sesi
                         </button>
                     </div>
+                    <p v-if="status === 'berjalan' && belumBisaDitutup" class="mt-2 text-sm text-slate-600">
+                        Bisa ditutup mulai {{ tutupMulai.jam }}
+                    </p>
                 </section>
             </div>
         </div>

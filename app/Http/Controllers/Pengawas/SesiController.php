@@ -81,8 +81,9 @@ class SesiController extends Controller
             // Ruang yang jam tugasnya lewat sudah tertutup untuk pengawas dari
             // link, sama dengan ruang yang ditutup. Dulu berandanya menulis
             // bisa dibuka mulai jam yang sudah lewat. Audit 21 November 2026.
+            // Semuanya ruang miliknya, jadi batasnya jam ruang tertutup sendiri.
             ->when($orang->peran === Peran::Pengawas, fn ($semua) => $semua
-                ->filter(fn (SesiUjian $satu) => now()->lte(WewenangPengawas::akhirTugas($satu)))
+                ->filter(fn (SesiUjian $satu) => now()->lte(WewenangPengawas::akhirPegang($satu)))
                 ->values());
 
         $kunciBersama = $operator ? $orang->sekolah->kunci_pengawas : null;
@@ -263,6 +264,8 @@ class SesiController extends Controller
                 // layar dari daftar siswa yang menyegar sendiri.
                 'selesai_pada' => $sesi->jadwal_selesai->toIso8601String(),
                 'pengawas' => $orang->peran === Peran::Operator ? $sesi->pengawas?->nama : null,
+                // Tombol Tutup sesi hidup sendiri di jam ini, lihat TutupSesi.
+                'tutup_mulai' => self::jamTutup($orang, $sesi),
             ],
             // Tanpa status sesi, karena layar menyegarkan statusnya sendiri.
             'bisaBukaLagi' => WewenangPengawas::bolehBukaLagi($orang, $sesi),
@@ -306,6 +309,15 @@ class SesiController extends Controller
             $bersama !== null => LinkPengawas::bersama($bersama),
             default => '/pengawas',
         };
+    }
+
+    // Dipakai papan pantau saat dibuka dan tiap tanya lengkap, supaya jamnya
+    // ikut mundur begitu ada siswa terlambat atau dibuka kembali.
+    public static function jamTutup(Pengguna $orang, SesiUjian $sesi): ?array
+    {
+        $mulai = TutupSesi::tutupMulai($orang, $sesi);
+
+        return $mulai === null ? null : ['pada' => $mulai->toIso8601String(), 'jam' => $mulai->format('H:i')];
     }
 
     // HP pengawas minta dikabari saat siswa ruang ini keluar halaman, lihat
@@ -607,6 +619,14 @@ class SesiController extends Controller
         // sesudahnya membuat semua siswanya tidak hadir.
         if ($sesi->status === 'terjadwal') {
             return back()->with('pesan', 'Ruang ini belum dibuka.');
+        }
+
+        // Tombolnya sudah mati sebelum jamnya, tapi halaman yang lama terbuka
+        // bisa basi. Ruang yang sudah ditutup tetap boleh ditutup ulang.
+        $mulai = TutupSesi::tutupMulai($orang, $sesi);
+
+        if ($sesi->status === 'berjalan' && $mulai?->isFuture()) {
+            return back()->with('pesan', 'Sesi baru bisa ditutup mulai pukul '.$mulai->format('H:i').'.');
         }
 
         $tertahan = TutupSesi::tutup($sesi);

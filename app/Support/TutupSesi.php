@@ -2,11 +2,14 @@
 
 namespace App\Support;
 
+use App\Enums\Peran;
 use App\Http\Middleware\PesertaUjianAktif;
+use App\Models\Pengguna;
 use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 // Satu pintu menutup sesi ujian, dipakai tombol Tutup sesi milik pengawas dan
@@ -44,7 +47,16 @@ class TutupSesi
     // sesudah jamnya selesai dihitung dari saat dibuka lagi.
     public static function sudahLewat(SesiUjian $sesi): bool
     {
-        return now()->gt(WewenangPengawas::akhirTugas($sesi)->copy()->addMinutes(self::JEDA_MENIT));
+        return now()->gt(WewenangPengawas::akhirPegang($sesi));
+    }
+
+    // Pengawas dan guru baru bisa menutup sesudah siswa terakhir selesai,
+    // keputusan pemilik produk 1 Desember 2026, karena ruang yang tertutup di
+    // tengah ujian membuat siswanya tidak bisa masuk lagi. Operator kapan saja,
+    // jadi null. Dipakai tombol di papan pantau dan penjaganya di server.
+    public static function tutupMulai(Pengguna $orang, SesiUjian $sesi): ?Carbon
+    {
+        return $orang->peran === Peran::Operator ? null : WewenangPengawas::akhirTugas($sesi, lengkap: true);
     }
 
     // Ruang yang masih berjalan padahal akhir tugasnya sudah lewat, yaitu

@@ -5,6 +5,7 @@ namespace Tests\Feature\Pengawas;
 use App\Enums\Peran;
 use App\Models\Pengguna;
 use App\Models\SesiUjian;
+use App\Support\TutupSesi;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
@@ -234,42 +235,82 @@ class LinkPengawasTest extends TestCase
         $this->actingAs($pengawas)->get('/guru')->assertRedirect(route('pengawas.beranda'));
     }
 
+    // Pengawasnya memegang ruang sampai ruang itu tertutup sendiri, sejam
+    // sesudah jam selesai, lalu kehilangan akses.
     public function test_sesudah_jam_tugas_pengawas_kehilangan_akses(): void
     {
         $this->klaim($this->pasangLink(), 'Pak Andi');
         $pengawas = Auth::user();
 
-        $this->travelTo($this->sesi->jadwal_selesai->copy()->addMinute());
+        $this->travelTo($this->sesi->jadwal_selesai->copy()->addMinutes(TutupSesi::JEDA_MENIT - 1));
+
+        $this->actingAs($pengawas)->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')->assertOk();
+
+        $this->travelTo($this->sesi->jadwal_selesai->copy()->addMinutes(TutupSesi::JEDA_MENIT + 1));
 
         $this->actingAs($pengawas)->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')->assertForbidden();
     }
 
+    // Sesudah siswa terakhir selesai, pengawas dari link tetap memegang papan
+    // pantau supaya sempat menekan Tutup sesi, keputusan pemilik produk 1
+    // Desember 2026. Dulu papannya hilang tepat di jam selesai, padahal Tutup
+    // sesi baru bisa ditekan sesudah jam itu. HP lain tetap tidak bisa
+    // mengambil link yang jamnya sudah lewat.
+    public function test_pengawas_dari_link_menutup_ruangnya_sesudah_jam_selesai(): void
+    {
+        $kunci = $this->pasangLink();
+        $perangkat = $this->klaim($kunci, 'Pak Andi')->getCookie('perangkat_pengawas', decrypt: true)->getValue();
+        $pengawas = Auth::user();
+        $papan = '/pengawas/sesi/'.$this->sesi->id;
+
+        $this->from($papan)->post($papan.'/tutup')->assertSessionHas('pesan');
+        $this->assertSame('berjalan', $this->sesi->fresh()->status);
+
+        $this->travelTo($this->sesi->jadwal_selesai->copy()->addMinutes(30));
+        Auth::logout();
+
+        $this->get($this->alamat($kunci))->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('keadaan', 'selesai')
+        );
+
+        $this->withCookie('perangkat_pengawas', $perangkat)
+            ->get($this->alamat($kunci))
+            ->assertRedirect($papan);
+        $this->assertAuthenticatedAs($pengawas);
+
+        $this->getJson('/api'.$papan.'/pantau')->assertOk();
+        $this->from($papan)->post($papan.'/tutup')->assertRedirect($this->alamat($kunci));
+        $this->assertSame('ditutup', $this->sesi->fresh()->status);
+    }
+
     // Siswa yang terlambat dan diberi waktu penuh, atau yang dibuka kembali,
     // bisa masih mengerjakan sesudah jam sesi. Pengawasnya tetap memegang
-    // ruang sampai siswa terakhir selesai, lalu kehilangan akses.
+    // ruang sampai sejam sesudah siswa terakhir selesai, lalu kehilangan akses.
     public function test_pengawas_tetap_memegang_ruang_sampai_siswa_terakhir_selesai(): void
     {
         $this->klaim($this->pasangLink(), 'Pak Andi');
         $pengawas = Auth::user();
+        $siti = $this->sesi->jadwal_selesai->copy()->addMinutes(30);
 
         $this->peserta->forceFill([
             'status' => 'mengerjakan',
             'mulai_pada' => now(),
-            'waktu_selesai' => $this->sesi->jadwal_selesai->copy()->addMinutes(30),
+            'waktu_selesai' => $siti,
         ])->save();
 
-        $this->travelTo($this->sesi->jadwal_selesai->copy()->addMinutes(10));
+        $this->travelTo($siti->copy()->addMinutes(TutupSesi::JEDA_MENIT - 1));
 
         $this->actingAs($pengawas)->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')->assertOk();
 
-        $this->travelTo($this->sesi->jadwal_selesai->copy()->addMinutes(31));
+        $this->travelTo($siti->copy()->addMinutes(TutupSesi::JEDA_MENIT + 1));
 
         $this->actingAs($pengawas)->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')->assertForbidden();
     }
 
     // Operator membuka lagi ruang yang jamnya sudah lewat, lalu mengirim link
-    // baru. Pengawasnya memegang ruang itu sejam sejak dibuka lagi. Dulu link
-    // itu langsung ditolak sebagai sudah selesai.
+    // baru. Pengawasnya memegang ruang itu sejam sejak dibuka lagi, ditambah
+    // sejam sebelum ruangnya tertutup sendiri. Dulu link itu langsung ditolak
+    // sebagai sudah selesai.
     public function test_link_ruang_yang_dibuka_lagi_berlaku_sejam_sejak_dibuka(): void
     {
         $this->sesi->forceFill([
@@ -288,7 +329,11 @@ class LinkPengawasTest extends TestCase
 
         $this->actingAs($pengawas)->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')->assertOk();
 
-        $this->travel(61)->minutes();
+        $this->travel(60 + TutupSesi::JEDA_MENIT - 1)->minutes();
+
+        $this->actingAs($pengawas)->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')->assertOk();
+
+        $this->travel(2)->minutes();
 
         $this->actingAs($pengawas)->getJson('/api/pengawas/sesi/'.$this->sesi->id.'/pantau')->assertForbidden();
     }
@@ -330,6 +375,7 @@ class LinkPengawasTest extends TestCase
         $kunci = $this->pasangLink();
         $this->klaim($kunci, 'Pak Andi');
         $papan = '/pengawas/sesi/'.$this->sesi->id;
+        $this->travelTo($this->sesi->jadwal_selesai->copy()->addMinute());
 
         $this->from($papan)->post($papan.'/tutup')->assertRedirect($this->alamat($kunci));
 
@@ -375,13 +421,24 @@ class LinkPengawasTest extends TestCase
         );
     }
 
-    // Ruang yang jam tugasnya lewat tetapi belum ditutup sendiri sudah tertutup
-    // untuk pengawas dari link. Dulu berandanya menulis bisa dibuka mulai jam
-    // yang sudah lewat.
+    // Sejak 1 Desember 2026 pengawas dari link masih memegang ruangnya sejam
+    // sesudah jam selesai, supaya sempat menekan Tutup sesi. Sesudah itu
+    // ruangnya hilang dari beranda. Dulu berandanya menulis bisa dibuka mulai
+    // jam yang sudah lewat.
     public function test_beranda_pengawas_dari_link_tidak_menampilkan_ruang_yang_jam_tugasnya_lewat(): void
     {
         $this->klaim($this->pasangLink(), 'Pak Andi');
         $this->sesi->forceFill(['jadwal_selesai' => now()->subMinute()])->save();
+
+        $this->get('/pengawas')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->has('sesi', 1)
+        );
+
+        $this->sesi->forceFill([
+            'jadwal_mulai' => now()->subHours(3),
+            'jadwal_selesai' => now()->subMinutes(TutupSesi::JEDA_MENIT + 1),
+            'token_dibuka_pada' => now()->subHours(3),
+        ])->save();
 
         $this->get('/pengawas')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman->has('sesi', 0)
