@@ -74,31 +74,34 @@
 
         /* Mendatar supaya kelas jarang terlipat dan barisnya tidak perlu
            dirapatkan. Lebar kolom tetap lewat <colgroup>, jumlahnya 277 mm.
-           Nama pengawas, mata pelajaran, dan tanda tangan diisi tangan, jadi
+           Pengawas, mata pelajaran, dan tanda tangan diisi tangan, jadi
            ketiganya diberi ruang lega. Tinggi baris dari controller: satu
-           lembar kalau masih lega, selain itu dua lembar. */
+           lembar kalau masih lega, selain itu dua lembar. Warna dan garis
+           mengikuti gambar contoh pemilik produk 1 Desember 2026. */
         .daftar { font-size: 12px; table-layout: fixed; }
-        .daftar th, .daftar td { border: 1px solid #0f172a; padding: .6mm 2.5mm; vertical-align: middle; }
-        .daftar th { height: 7mm; background: #dbeafe; text-align: center; }
+        .daftar th, .daftar td { border: 1px solid #94a3b8; padding: .6mm 2.5mm; vertical-align: middle; }
+        .daftar th { height: 7mm; background: #dbeafe; color: #1e3a8a; font-size: 11px; letter-spacing: .04em; text-align: center; }
         .daftar td { height: var(--tinggi-baris); line-height: 1.25; }
         .daftar thead { display: table-header-group; }
         tr { break-inside: avoid; }
 
-        /* Susunan kolom Nomor, Waktu, Nama, Kelas, Ruang, Mapel, TTD,
-           permintaan pemilik produk 1 Desember 2026. */
-        .no { width: 14mm; text-align: center; }
-        .waktu { width: 30mm; white-space: nowrap; text-align: center; }
-        .nama { width: 62mm; }
-        .kelas { width: 48mm; }
+        /* Susunan kolom NO, WAKTU, PENGAWAS, KELAS, RUANG, MATA PELAJARAN,
+           TTD, permintaan pemilik produk 1 Desember 2026. */
+        .no { width: 14mm; text-align: center; color: #1e3a8a; }
+        .waktu { width: 36mm; white-space: nowrap; text-align: center; color: #1e3a8a; font-family: Consolas, 'Courier New', monospace; }
+        .nama { width: 72mm; }
+        .kelas { width: 46mm; text-align: center; }
         /* Tiap nama kelas terlipat utuh, bukan di tengah namanya. Nama yang
            lebih lebar dari kolom tetap terlipat di dalamnya. */
         .satu-kelas { display: inline-block; }
-        .ruang { width: 40mm; }
+        .ruang { width: 38mm; text-align: center; }
         .mapel { width: 38mm; }
-        .ttd { width: 45mm; }
+        .ttd { width: 33mm; }
+        /* Judul kolom tetap memakai huruf judul, bukan huruf mesin ketik. */
+        .daftar th.waktu { font-family: inherit; }
 
         /* Pemisah jenjang di dalam tabel, bukan kolom, supaya kolomnya tetap tujuh. */
-        .daftar .pemisah { height: 6mm; background: #f1f5f9; font-weight: 700; text-align: left; }
+        .daftar .pemisah { height: 6mm; background: #f1f5f9; color: #1e3a8a; font-weight: 700; text-align: left; text-transform: uppercase; }
 
         @media print {
             body { background: #fff; padding: 0; }
@@ -112,7 +115,8 @@
     </style>
 </head>
 <body>
-    {{-- Satu baris satu ruang pada satu jam, jadi yang dihitung baris. --}}
+    {{-- Satu ruang bisa lebih dari satu baris kalau kelasnya berganti, jadi
+         yang dihitung baris. --}}
     @php($jumlahBaris = $kelompok->sum(fn ($satu) => $satu['baris']->count()))
     <div class="atas">
         <h1>{{ $judul }}</h1>
@@ -160,12 +164,12 @@
             </colgroup>
             <thead>
                 <tr>
-                    <th class="no">Nomor</th>
-                    <th class="waktu">Waktu</th>
-                    <th class="nama">Nama</th>
-                    <th class="kelas">Kelas</th>
-                    <th class="ruang">Ruang</th>
-                    <th class="mapel">Mapel</th>
+                    <th class="no">NO</th>
+                    <th class="waktu">WAKTU</th>
+                    <th class="nama">PENGAWAS</th>
+                    <th class="kelas">KELAS</th>
+                    <th class="ruang">RUANG</th>
+                    <th class="mapel">MATA PELAJARAN</th>
                     <th class="ttd">TTD</th>
                 </tr>
             </thead>

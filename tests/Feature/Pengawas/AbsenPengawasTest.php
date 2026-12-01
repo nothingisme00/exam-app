@@ -87,7 +87,7 @@ class AbsenPengawasTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder(['/storage/logo/tutwuri.webp', 'DAFTAR HADIR PENGAWAS UJIAN', 'Ujian Akhir Semester · Tahun Pelajaran 2026/2027', 'Jl. Galang No. 1, Bekasi', '/storage/logo/lambang.webp'], false)
             ->assertSeeInOrder(['Hari, tanggal', 'Rabu, 25 November 2026'])
-            ->assertSeeInOrder(['<th class="no">Nomor</th>', '>Waktu</th>', '>Nama</th>', '>Kelas</th>', '>Ruang</th>', '>Mapel</th>', '>TTD</th>'], false)
+            ->assertSeeInOrder(['<th class="no">NO</th>', '>WAKTU</th>', '>PENGAWAS</th>', '>KELAS</th>', '>RUANG</th>', '>MATA PELAJARAN</th>', '>TTD</th>'], false)
             ->assertSeeInOrder(['07:30 - 09:00', 'XII DKV 1', 'Ruang 3'])
             ->assertDontSee('Matematika')
             ->assertDontSee('Siti Rahma')
@@ -130,23 +130,41 @@ class AbsenPengawasTest extends TestCase
         $this->assertSame([2, 3], $kelompok[1]['baris']->pluck('nomor')->all());
     }
 
-    // Satu baris per ruang per jam, pilihan pemilik produk sejak kolom Waktu
-    // ditambah, supaya pengawas yang berganti antar jam punya tanda tangan
-    // sendiri. Dua baris ruang yang sama bersebelahan.
-    public function test_ruang_yang_dipakai_dua_jam_jadi_dua_baris(): void
+    // Satu ruang satu baris seharian selama kelasnya sama, jamnya dari mulai
+    // pertama sampai selesai terakhir, sesuai gambar contoh pemilik produk 1
+    // Desember 2026. Jeda istirahat ikut masuk rentang.
+    public function test_kelas_yang_sama_seharian_jadi_satu_baris(): void
     {
-        $this->ruangLain('Ruang 2', $this->pagi->copy());
         $this->ruangLain('Ruang 3', today()->setTime(10, 0));
 
-        $kelompok = $this->actingAs($this->operator)->get($this->alamat())
+        $balasan = $this->actingAs($this->operator)->get($this->alamat())
             ->assertOk()
-            ->assertSeeInOrder(['Ruang 2', '07:30 - 09:00', 'Ruang 3', '10:00 - 11:30', 'Ruang 3'])
-            ->viewData('kelompok');
+            ->assertSee('07:30 - 11:30')
+            ->assertDontSee('10:00 - 11:30');
 
-        $this->assertCount(1, $kelompok);
         $this->assertSame(
-            [[1, '07:30 - 09:00', 'Ruang 2'], [2, '07:30 - 09:00', 'Ruang 3'], [3, '10:00 - 11:30', 'Ruang 3']],
-            $kelompok[0]['baris']->map(fn ($satu) => [$satu['nomor'], $satu['waktu'], $satu['ruang']])->all(),
+            [['nomor' => 1, 'waktu' => '07:30 - 11:30', 'ruang' => 'Ruang 3', 'kelas' => [['nama' => 'XII DKV 1', 'bagian' => null]]]],
+            $balasan->viewData('kelompok')[0]['baris']->all(),
+        );
+    }
+
+    // Ruang yang di jam berikutnya dipakai kelas lain jadi baris sendiri,
+    // bersebelahan dengan baris ruang itu yang pertama.
+    public function test_ruang_dipakai_kelas_lain_di_jam_berikutnya_jadi_baris_sendiri(): void
+    {
+        $tkj = Kelas::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'tahun_ajaran_id' => $this->tahun->id,
+            'nama' => 'XII TKJ 1',
+            'tingkat' => 12,
+        ]);
+        $this->ruangLain('Ruang 3', today()->setTime(10, 0), null, $tkj);
+
+        $baris = $this->actingAs($this->operator)->get($this->alamat())->assertOk()->viewData('kelompok')[0]['baris'];
+
+        $this->assertSame(
+            [[1, '07:30 - 09:00', 'Ruang 3', 'XII DKV 1'], [2, '10:00 - 11:30', 'Ruang 3', 'XII TKJ 1']],
+            $baris->map(fn ($satu) => [$satu['nomor'], $satu['waktu'], $satu['ruang'], $satu['kelas'][0]['nama']])->all(),
         );
     }
 

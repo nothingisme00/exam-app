@@ -49,9 +49,10 @@ class SesiController extends Controller
 
     private const ABSEN_HALAMAN_KEDUA_MM = 180;
 
-    // Perkiraan huruf satu baris di kolom Kelas (48 mm) pada huruf 12 px.
+    // Perkiraan huruf satu baris di kolom Kelas (46 mm) pada huruf 12 px,
+    // diukur lewat Chrome: "X FARMASI A, X FARMASI B" pas selebar kolom.
     // Lebih dari itu tulisannya terlipat.
-    private const ABSEN_HURUF_KELAS = 26;
+    private const ABSEN_HURUF_KELAS = 24;
 
     private const PESAN_TANPA_PENGAWAS = 'Mode pengawas sedang mati. Nyalakan dulu di Pengaturan.';
 
@@ -595,21 +596,24 @@ class SesiController extends Controller
                 ->all())
             ->all();
 
-        // Satu baris per ruang per jam, sejak kolom Waktu ditambah, supaya
-        // pengawas yang berganti antar jam punya tanda tangan sendiri. Baris
-        // dikelompokkan per jenjang terkecil siswanya (sama dengan tab jenjang
-        // daftar hadir siswa), lalu urut nama ruang dan jam, jadi dua baris
-        // ruang yang sama bersebelahan. Semuanya keputusan pemilik produk 1
-        // Desember 2026. Mata pelajaran sengaja tidak dikirim, karena kolomnya
-        // diisi tangan pengawas.
+        // Satu ruang satu baris selama kelasnya sama, jamnya dari mulai pertama
+        // sampai selesai terakhir, sesuai gambar contoh pemilik produk 1
+        // Desember 2026. Ini membatalkan satu baris per jam yang dipilih
+        // beberapa jam sebelumnya. Sesi berurutan di ruang yang sama dengan
+        // kelas dan tanda bagian yang persis sama digabung, jadi ruang yang di
+        // jam berikutnya dipakai kelas lain, atau kelasnya hanya dibagi di
+        // salah satu jam, tetap jadi baris sendiri. Baris dikelompokkan per
+        // jenjang terkecil siswanya (sama dengan tab jenjang daftar hadir
+        // siswa), lalu urut nama ruang dan jam. Mata pelajaran sengaja tidak
+        // dikirim, karena kolomnya diisi tangan pengawas.
         $kelompok = $ruang
             ->map(function (SesiUjian $satu) use ($duduk, $bagian) {
                 $mulai = $satu->jadwal_mulai->format('H:i');
                 $kelas = $duduk->where('sesi', $satu->id)->pluck('kelas')->unique('id');
 
                 return [
-                    'waktu' => $mulai.' - '.$satu->jadwal_selesai->format('H:i'),
                     'mulai' => $satu->jadwal_mulai,
+                    'selesai' => $satu->jadwal_selesai,
                     'ruang' => $satu->ruangan,
                     'kelas' => $kelas
                         ->sort(fn (Kelas $a, Kelas $b) => UrutKelas::banding($a->nama, $b->nama))
@@ -619,6 +623,17 @@ class SesiController extends Controller
                     'tingkat' => $kelas->min('tingkat'),
                 ];
             })
+            ->sort(fn (array $a, array $b) => UrutKelas::banding($a['ruang'], $b['ruang']) ?: $a['mulai'] <=> $b['mulai'])
+            ->reduce(function (Collection $gabung, array $baris) {
+                $akhir = $gabung->last();
+
+                if ($akhir && $akhir['ruang'] === $baris['ruang'] && $akhir['kelas'] === $baris['kelas']) {
+                    $gabung->pop();
+                    $baris = [...$akhir, 'selesai' => $akhir['selesai']->max($baris['selesai'])];
+                }
+
+                return $gabung->push($baris);
+            }, collect())
             ->sort(fn (array $a, array $b) => ($a['tingkat'] ?? PHP_INT_MAX) <=> ($b['tingkat'] ?? PHP_INT_MAX)
                 ?: UrutKelas::banding($a['ruang'], $b['ruang'])
                 ?: $a['mulai'] <=> $b['mulai'])
@@ -628,7 +643,12 @@ class SesiController extends Controller
                     'nama' => $tingkat === 'lainnya' ? 'Lainnya' : PaketUjian::namaTingkat($tingkat),
                     'baris' => $isi
                         ->map(function (array $baris) use (&$nomor) {
-                            return ['nomor' => ++$nomor, 'waktu' => $baris['waktu'], 'ruang' => $baris['ruang'], 'kelas' => $baris['kelas']];
+                            return [
+                                'nomor' => ++$nomor,
+                                'waktu' => $baris['mulai']->format('H:i').' - '.$baris['selesai']->format('H:i'),
+                                'ruang' => $baris['ruang'],
+                                'kelas' => $baris['kelas'],
+                            ];
                         })
                         ->values(),
                 ];
