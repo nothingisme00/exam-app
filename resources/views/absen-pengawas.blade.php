@@ -79,13 +79,14 @@
            ketiganya diberi ruang lega. Tinggi baris dari controller: satu
            lembar kalau masih lega, selain itu dua lembar.
 
-           Gaya formal hitam semua tanpa latar warna, keputusan pemilik produk
-           1 Desember 2026 yang menggantikan biru dari gambar contohnya. Garis
-           luar dan garis bawah kepala tabel lebih tebal supaya kerangkanya
-           tegas. */
+           Gaya formal hitam, dengan warna abu hanya untuk bagian penting:
+           judul kolom abu tua bertulisan putih dan pemisah jenjang abu muda.
+           Keputusan pemilik produk 1 Desember 2026. Biru dari gambar
+           contohnya, warna sekolah, dan merah marun tidak dipilih. Garis luar
+           dan garis bawah kepala tabel lebih tebal supaya kerangkanya tegas. */
         .daftar { font-size: 12px; table-layout: fixed; border: 1.5px solid #000; }
         .daftar th, .daftar td { border: 1px solid #000; padding: .6mm 2.5mm; vertical-align: middle; }
-        .daftar th { height: 7mm; font-size: 11px; letter-spacing: .04em; text-align: center; border-bottom-width: 1.5px; }
+        .daftar th { height: 7mm; background: #404040; color: #fff; font-size: 11px; letter-spacing: .04em; text-align: center; border-bottom-width: 1.5px; }
         .daftar td { height: var(--tinggi-baris); line-height: 1.25; }
         .daftar thead { display: table-header-group; }
         tr { break-inside: avoid; }
@@ -104,13 +105,15 @@
         .ttd { width: 33mm; }
 
         /* Pemisah jenjang di dalam tabel, bukan kolom, supaya kolomnya tetap tujuh. */
-        .daftar .pemisah { height: 6mm; font-weight: 700; text-align: left; text-transform: uppercase; letter-spacing: .04em; }
+        .daftar .pemisah { height: 6mm; background: #e7e7e7; font-weight: 700; text-align: left; text-transform: uppercase; letter-spacing: .04em; }
 
         @media print {
             body { background: #fff; padding: 0; }
             .atas { display: none; }
             /* A4 mendatar dikurangi margin 10 mm, tidak mengikuti lebar layar HP. */
             .lembar { width: 277mm; zoom: 1 !important; max-width: none; padding: 0; border: 0; }
+            /* Tanpa ini Chrome tidak mencetak latar abu. */
+            th, .pemisah { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
 
         @page { size: A4 landscape; margin: 10mm; }

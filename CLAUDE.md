@@ -11465,13 +11465,19 @@ halamannya `resources/views/absen-pengawas.blade.php`. Hal yang gampang rusak:
    teks sering terlipat). A4 mendatar, `.lembar` 277 mm, huruf 12 piksel,
    bingkai penuh tetap. Lebar kolom NO 14, WAKTU 36 (`nowrap`), PENGAWAS 72,
    KELAS 46, RUANG 38, MATA PELAJARAN 38, TTD 33 mm. **Gaya formal hitam
-   semua,** permintaan pemilik produk di malam yang sama: tulisan dan garis
-   `#000` tanpa latar warna, garis luar tabel dan garis bawah kepala tabel 1,5
-   piksel, judul kolom tebal kapital 11 piksel berjarak huruf, NO dan jam huruf
-   Arial biasa dengan `tabular-nums`, Kelas dan Ruang rata tengah. Ini
-   menggantikan gaya gambar contohnya (latar biru muda, tulisan biru tua, jam
-   huruf mesin ketik `Consolas`, garis abu `#94a3b8`). Jangan mengembalikan
-   warna tanpa bertanya. Mendatar membuat kolom Kelas
+   dengan abu untuk bagian penting,** permintaan pemilik produk di malam yang
+   sama: tulisan dan garis `#000`, judul kolom latar abu tua `#404040`
+   bertulisan putih tebal kapital 11 piksel berjarak huruf, pemisah jenjang
+   latar abu muda `#e7e7e7` bertulisan hitam tebal, garis luar tabel dan garis
+   bawah kepala tabel 1,5 piksel, NO dan jam huruf Arial biasa dengan
+   `tabular-nums`, Kelas dan Ruang rata tengah. Kelas yang dibagi tetap hitam
+   tebal. `print-color-adjust: exact` di `th` dan `.pemisah` wajib, kalau tidak
+   latar abunya tidak tercetak. Urutannya: gaya gambar contoh (latar biru muda,
+   tulisan biru tua, jam huruf mesin ketik `Consolas`, garis abu `#94a3b8`),
+   lalu hitam semua tanpa warna, lalu pemilik produk minta tetap ada warna
+   formal untuk yang penting saja. Biru ditanyakan dan ditolak ("kenapa harus
+   biru?"), begitu juga warna sekolah dan merah marun. Jangan mengganti
+   warnanya tanpa bertanya. Mendatar membuat kolom Kelas
    jarang terlipat, jadi baris tidak perlu dirapatkan. Jumlah ruang per hari
    tentatif tergantung sekolah, jadi tinggi baris dihitung `tinggiBarisAbsen`:
    **satu lembar kalau barisnya masih paling pendek 7 mm, selain itu dua lembar
