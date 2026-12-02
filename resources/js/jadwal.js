@@ -661,6 +661,12 @@ export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {
                     status: jadwal.status,
                     waktu_habis: jadwal.waktu_habis,
                     tanpaPengawas: tanpaPengawasBelumDitutup(jadwal),
+                    // Hanya dikirim beranda Pengawasan operator, untuk isi
+                    // sel tabel pantau sejak 2 Desember 2026.
+                    pengawas: jadwal.pengawas,
+                    token: jadwal.token ?? null,
+                    ringkasan: jadwal.ringkasan ?? {},
+                    terkunci: jadwal.terkunci ?? 0,
                 }])
             }
         }
@@ -747,6 +753,19 @@ export function susunJadwalHari(daftar, { cari = '', tanpaPengawas = false } = {
             warna: Object.fromEntries([...new Set(jenjang.flatMap((tabel) => tabel.paralel))].map((mapel, urut) => [mapel, urut])),
         }
     })
+}
+
+// Mapel yang diujikan bersamaan, misalnya Agama Islam dan Agama Kristen,
+// mendapat satu warna titik per hari dari `warna` di susunJadwalHari, dipakai
+// kepala kartu, keterangan warna tabel, isi sel, dan tulisan Bersama.
+// Keputusan pemilik produk 29 November 2026. Empat warna pertama sama dengan
+// warna sesi di Jadwalkan ujian, tanpa hijau dan merah, dan nama mapelnya
+// selalu tertulis. Mapel yang tidak paralel tanpa titik. Dipakai Jadwal ujian
+// dan beranda Pengawasan.
+const TITIK = ['bg-merek-700', 'bg-orange-500', 'bg-cyan-600', 'bg-slate-500', 'bg-violet-600', 'bg-pink-500']
+
+export function titikMapel(hari, mapel) {
+    return mapel in hari.warna ? TITIK[hari.warna[mapel] % TITIK.length] : null
 }
 
 // Lama sesi dan jeda, misalnya 45 menit atau 1 jam 30 menit.

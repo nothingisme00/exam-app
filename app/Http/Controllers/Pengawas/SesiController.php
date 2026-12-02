@@ -12,6 +12,7 @@ use App\Models\Pengguna;
 use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
 use App\Support\AbsenKelas;
+use App\Support\BarisJadwal;
 use App\Support\BukaRuang;
 use App\Support\ImporSiswa;
 use App\Support\KeadaanPeserta;
@@ -165,6 +166,17 @@ class SesiController extends Controller
                     ? JagaController::jamBuka($satu)
                     : null,
             ]),
+            // Tabel kelas kali jam per jenjang untuk operator, menggantikan
+            // deret kartu ruang, keputusan pemilik produk 2 Desember 2026.
+            // Barisnya sama dengan daftar Jadwal ujian, ditambah token dan
+            // angka keadaan. Rincian dan tombolnya dibaca dari `sesi`.
+            'jadwal' => $operator
+                ? BarisJadwal::untuk($sesi->sortBy('jadwal_mulai')->values())->map(fn (array $baris) => $baris + [
+                    'token' => $sesi->firstWhere('id', $baris['id'])->token,
+                    'ringkasan' => $ringkasan->get($baris['id'], []),
+                    'terkunci' => $terkunci->get($baris['id'], 0),
+                ])
+                : [],
             'linkBersama' => $kunciBersama === null ? null : url(LinkPengawas::bersama($kunciBersama)),
             'bisaBuatLink' => $operator,
             'bisaCari' => $operator,
@@ -942,12 +954,18 @@ class SesiController extends Controller
 
         $tertahan = TutupSesi::tutup($sesi);
 
-        // Pengawas dari link kehilangan papan pantau begitu ruangnya ditutup,
-        // jadi diantar ke halaman linknya yang menulis sesi sudah selesai.
-        // Kalau operator membuka lagi ruangnya, link yang sama membawanya
-        // kembali.
+        // Pengawas dari link kehilangan papan pantau begitu ruangnya ditutup.
+        // Kalau sekolah punya link bersama, ia diantar ke sana dengan kartu
+        // ruang jam berikutnya, juga kalau datang lewat link per ruang, karena
+        // pengawas di sekolah pemilik produk berpindah ruang tiap jam.
+        // Keputusan 2 Desember 2026. Tanpa link bersama ia ke halaman linknya
+        // yang menulis sesi sudah selesai.
         if ($orang->peran === Peran::Pengawas) {
-            return redirect(self::alamatLink($orang, $sesi));
+            $bersama = $orang->sekolah->kunci_pengawas;
+
+            return redirect($bersama === null
+                ? self::alamatLink($orang, $sesi)
+                : LinkPengawas::bersama($bersama).'?selesai='.$sesi->id);
         }
 
         return back()->with('berhasil', $tertahan->isEmpty()

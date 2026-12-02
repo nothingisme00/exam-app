@@ -21,6 +21,31 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-02',
+        'versi' => '1.69',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'pantau',
+                'judul' => 'Papan pantau berupa tabel',
+                'isi' => [
+                    'Kelas ke bawah, jam ke samping, per jenjang',
+                    'Ketuk kotak untuk token dan tombol ruang',
+                    'Jenjang bertitik merah ada siswa perlu ditolong',
+                ],
+            ],
+            [
+                'ikon' => 'sesi',
+                'judul' => 'Pengawas pindah ruang',
+                'isi' => [
+                    'Link bersama memilih mapel, bukan jam',
+                    'Sesudah Tutup sesi langsung pilih ruang berikutnya',
+                    'Papan pantau ruang campur dipilah per mapel',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-12-01-7',
         'versi' => '1.68',
         'guru' => [],

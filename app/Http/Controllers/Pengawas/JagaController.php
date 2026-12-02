@@ -72,21 +72,14 @@ class JagaController extends Controller
 
         // Pengawas memilih jenjang dulu supaya tidak salah ketuk ruang jenjang
         // lain. Dibaca dari kelas siswa di tahun ajaran ruang itu, bukan
-        // paket_ujian.tingkat yang kosong untuk paket campur jenjang.
-        $tingkat = PesertaUjian::whereIn('peserta_ujian.sesi_id', $ruang->pluck('id'))
-            ->join('sesi_ujian', 'sesi_ujian.id', '=', 'peserta_ujian.sesi_id')
-            ->join('anggota_kelas', 'anggota_kelas.siswa_id', '=', 'peserta_ujian.siswa_id')
-            ->join('kelas', fn ($gabung) => $gabung
-                ->on('kelas.id', '=', 'anggota_kelas.kelas_id')
-                ->on('kelas.tahun_ajaran_id', '=', 'sesi_ujian.tahun_ajaran_id'))
-            ->distinct()
-            ->orderBy('kelas.tingkat')
-            ->get(['peserta_ujian.sesi_id', 'kelas.tingkat']);
+        // paket_ujian.tingkat yang kosong untuk paket campur jenjang. Mapel dan
+        // kelas ikut di query yang sama, karena kotak ketiga menulis mapel,
+        // bukan jam, keputusan pemilik produk 2 Desember 2026.
+        $isi = $this->isiRuang($ruang->pluck('id'));
 
-        $jenjang = $tingkat->pluck('tingkat')->unique()->values()
+        $jenjang = $isi->pluck('tingkat')->filter()->unique()->sort()->values()
             ->map(fn (int $angka) => ['tingkat' => $angka, 'nama' => PaketUjian::namaTingkat($angka)])
             ->all();
-        $tingkat = $tingkat->groupBy('sesi_id');
 
         [$punyaSaya, $lain] = $ruang->partition(fn (SesiUjian $sesi) => $this->milik($sesi, $saya));
 
@@ -96,6 +89,7 @@ class JagaController extends Controller
             'ruangan' => $sesi->ruangan,
             'mulai' => $sesi->jadwal_mulai->format('H:i'),
             'selesai' => $sesi->jadwal_selesai->format('H:i'),
+            'mapel' => $this->mapel($isi, $sesi->id),
             'bisa_dilepas' => $sesi->status === 'terjadwal',
             'bisa_dibuka' => WewenangPengawas::dalamJamTugas($sesi, pemegang: true),
             'bisa_dibuka_mulai' => self::jamBuka($sesi),
@@ -109,27 +103,123 @@ class JagaController extends Controller
         // Desember 2026, dulu tiap jam satu kartu beserta mapelnya. Ruang
         // dikenali lewat nama yang sama persis, sama dengan cetak daftar hadir
         // per ruang.
-        $pilihan = $lain->groupBy('ruangan')->map(function (Collection $sesi, $nama) use ($tingkat) {
+        $pilihan = $lain->groupBy('ruangan')->map(function (Collection $sesi, $nama) use ($isi) {
             $kosong = $sesi->whereNull('pengawas_id');
 
             return [
                 // Nama ruang berupa angka saja jadi kunci angka di groupBy.
                 'ruangan' => (string) $nama,
-                'tingkat' => $sesi->flatMap(fn (SesiUjian $satu) => $tingkat->get($satu->id, collect())->pluck('tingkat'))
-                    ->unique()->sort()->values()->all(),
+                'tingkat' => $isi->whereIn('sesi_id', $sesi->pluck('id'))->pluck('tingkat')
+                    ->filter()->unique()->sort()->values()->all(),
                 'keadaan' => $kosong->isNotEmpty() ? 'kosong' : 'terisi',
                 'pengawas' => $kosong->isEmpty() ? $sesi->pluck('pengawas.nama')->filter()->unique()->join(', ') : null,
-                'jam' => $sesi->map(fn (SesiUjian $satu) => [
-                    'id' => $satu->id,
-                    'mulai' => $satu->jadwal_mulai->format('H:i'),
-                    'selesai' => $satu->jadwal_selesai->format('H:i'),
-                    'keadaan' => $satu->pengawas_id === null ? 'kosong' : 'terisi',
-                    'pengawas' => $satu->pengawas?->nama,
-                ])->values()->all(),
+                'jam' => $sesi->map(fn (SesiUjian $satu) => $this->pilihanJam($satu, $isi))->values()->all(),
             ];
         })->sort(fn (array $a, array $b) => UrutKelas::banding($a['ruangan'], $b['ruangan']))->values()->all();
 
-        return $this->halaman('pilih', $kunci, $saya?->nama, $pilihan, $jenjang, $milik);
+        return $this->halaman('pilih', $kunci, $saya?->nama, $pilihan, $jenjang, $milik, $this->sesudah($request, $saya, $sekolah, $ruang, $isi));
+    }
+
+    // Kartu teratas sesudah pengawas menekan Tutup sesi: ruang ruang di jam
+    // mulai berikutnya, supaya ia langsung memilih ruang yang dijaga sesudah
+    // ini tanpa memilih jenjang, ruang, dan mapel dari awal. Pengawas di
+    // sekolah pemilik produk berpindah ruang tiap jam, dan aplikasi tidak tahu
+    // ke mana ia pergi berikutnya. Keputusan 2 Desember 2026.
+    private function sesudah(Request $request, ?Pengguna $saya, Sekolah $sekolah, Collection $ruang, Collection $isi): ?array
+    {
+        $selesai = $request->query('selesai');
+
+        if ($saya === null || ! is_string($selesai) || ! ctype_digit($selesai)) {
+            return null;
+        }
+
+        $tadi = SesiUjian::whereKey((int) $selesai)
+            ->where('pengawas_id', $saya->id)
+            ->where('status', 'ditutup')
+            ->whereHas('tahunAjaran', fn (Builder $tahun) => $tahun->where('sekolah_id', $sekolah->id))
+            ->first();
+
+        if ($tadi === null) {
+            return null;
+        }
+
+        $jam = $ruang->filter(fn (SesiUjian $sesi) => $sesi->jadwal_mulai->gt($tadi->jadwal_mulai))->min('jadwal_mulai');
+        $sejam = $jam === null
+            ? collect()
+            : UrutKelas::ruang($ruang->filter(fn (SesiUjian $sesi) => $sesi->jadwal_mulai->eq($jam)));
+        $milik = $sejam->first(fn (SesiUjian $sesi) => $this->milik($sesi, $saya));
+
+        return [
+            'ruangan' => $tadi->ruangan,
+            'berikutnya' => $jam === null ? null : [
+                'mulai' => $jam->format('H:i'),
+                'ruang' => $sejam->map(fn (SesiUjian $sesi) => $this->pilihanJam($sesi, $isi) + [
+                    'ruangan' => $sesi->ruangan,
+                    'kelas' => $isi->where('sesi_id', $sesi->id)->pluck('kelas')->filter()->unique()->sort()->values()->all(),
+                ])->values()->all(),
+                'milik' => $milik === null ? null : [
+                    'id' => $milik->id,
+                    'ruangan' => $milik->ruangan,
+                    'mapel' => $this->mapel($isi, $milik->id),
+                    'bisa_dibuka' => WewenangPengawas::dalamJamTugas($milik, pemegang: true),
+                    'bisa_dibuka_mulai' => self::jamBuka($milik),
+                ],
+            ],
+        ];
+    }
+
+    private function pilihanJam(SesiUjian $sesi, Collection $isi): array
+    {
+        return [
+            'id' => $sesi->id,
+            'mulai' => $sesi->jadwal_mulai->format('H:i'),
+            'selesai' => $sesi->jadwal_selesai->format('H:i'),
+            'mapel' => $this->mapel($isi, $sesi->id),
+            'keadaan' => $sesi->pengawas_id === null ? 'kosong' : 'terisi',
+            'pengawas' => $sesi->pengawas?->nama,
+        ];
+    }
+
+    // Jenjang, kelas, dan mapel siswa tiap ruang dalam satu query. Kelas
+    // disambung lewat leftJoin supaya ruang yang siswanya tanpa kelas tahun
+    // itu tetap membawa mapelnya.
+    private function isiRuang(Collection $sesiId): Collection
+    {
+        return PesertaUjian::whereIn('peserta_ujian.sesi_id', $sesiId)
+            ->join('sesi_ujian', 'sesi_ujian.id', '=', 'peserta_ujian.sesi_id')
+            ->join('paket_ujian', 'paket_ujian.id', '=', 'peserta_ujian.paket_id')
+            ->join('mapel', 'mapel.id', '=', 'paket_ujian.mapel_id')
+            ->leftJoin('anggota_kelas', 'anggota_kelas.siswa_id', '=', 'peserta_ujian.siswa_id')
+            ->leftJoin('kelas', fn ($gabung) => $gabung
+                ->on('kelas.id', '=', 'anggota_kelas.kelas_id')
+                ->on('kelas.tahun_ajaran_id', '=', 'sesi_ujian.tahun_ajaran_id'))
+            ->distinct()
+            ->toBase()
+            ->get(['peserta_ujian.sesi_id', 'kelas.tingkat', 'kelas.nama as kelas', 'mapel.nama as mapel'])
+            ->map(fn ($baris) => (object) [
+                'sesi_id' => (int) $baris->sesi_id,
+                'tingkat' => $baris->tingkat === null ? null : (int) $baris->tingkat,
+                'kelas' => $baris->kelas,
+                'mapel' => $baris->mapel,
+            ]);
+    }
+
+    private function mapel(Collection $isi, int $sesiId): array
+    {
+        return $isi->where('sesi_id', $sesiId)->pluck('mapel')->unique()->sort()->values()->all();
+    }
+
+    // Untuk kalimat balasan, misalnya Lab 1 pukul 10:00, Bahasa Indonesia.
+    private static function sebutRuang(SesiUjian $sesi): string
+    {
+        $mapel = $sesi->peserta()
+            ->join('paket_ujian', 'paket_ujian.id', '=', 'peserta_ujian.paket_id')
+            ->join('mapel', 'mapel.id', '=', 'paket_ujian.mapel_id')
+            ->distinct()
+            ->orderBy('mapel.nama')
+            ->pluck('mapel.nama');
+
+        return $sesi->ruangan.' pukul '.$sesi->jadwal_mulai->format('H:i').($mapel->isEmpty() ? '' : ', '.$mapel->join(', '));
     }
 
     public function pilih(PilihRuangRequest $request): RedirectResponse
@@ -152,7 +242,7 @@ class JagaController extends Controller
 
             if ($sesi->pengawas_id !== null && ! $this->milik($sesi, $saya)) {
                 throw ValidationException::withMessages([
-                    'sesi_id' => $sesi->ruangan.' pukul '.$sesi->jadwal_mulai->format('H:i').' sudah diawasi '.$sesi->pengawas->nama.'.',
+                    'sesi_id' => self::sebutRuang($sesi).' sudah diawasi '.$sesi->pengawas->nama.'.',
                 ]);
             }
 
@@ -167,7 +257,7 @@ class JagaController extends Controller
 
             if ($bentrok !== null) {
                 throw ValidationException::withMessages([
-                    'sesi_id' => 'Anda sudah memegang '.$bentrok->ruangan.' pukul '.$bentrok->jadwal_mulai->format('H:i').'.',
+                    'sesi_id' => 'Anda sudah memegang '.self::sebutRuang($bentrok).'.',
                 ]);
             }
 
@@ -194,8 +284,7 @@ class JagaController extends Controller
         // terbuka di jam tugas.
         $balik = WewenangPengawas::dalamJamTugas($sesi)
             ? redirect('/pengawas/sesi/'.$sesi->id)
-            : redirect($alamat)->with('berhasil', $sesi->ruangan.' pukul '.$sesi->jadwal_mulai->format('H:i')
-                .' Anda pegang. Bisa dibuka mulai '.self::jamBuka($sesi).'.');
+            : redirect($alamat)->with('berhasil', 'Anda memegang '.self::sebutRuang($sesi).'. Bisa dibuka mulai '.self::jamBuka($sesi).'.');
 
         return $balik->withCookie(cookie(LinkController::KUKI, $perangkat, LinkController::UMUR_KUKI_MENIT));
     }
@@ -292,7 +381,7 @@ class JagaController extends Controller
         return $sesi === null ? null : Pengguna::find($sesi->pengawas_id);
     }
 
-    private function halaman(string $keadaan, string $kunci, ?string $nama = null, array $ruang = [], array $jenjang = [], array $milik = []): Response
+    private function halaman(string $keadaan, string $kunci, ?string $nama = null, array $ruang = [], array $jenjang = [], array $milik = [], ?array $sesudah = null): Response
     {
         return Inertia::render('Pengawas/Jaga', [
             'keadaan' => $keadaan,
@@ -303,6 +392,8 @@ class JagaController extends Controller
             // Ruang yang dipegang HP ini, satu kartu per ruang.
             'milik' => $milik,
             'jenjang' => $jenjang,
+            // Terisi sesudah pengawas menekan Tutup sesi, lihat sesudah().
+            'sesudah' => $sesudah,
             'hariIni' => today()->translatedFormat('l, j F Y'),
         ]);
     }

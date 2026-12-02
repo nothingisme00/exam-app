@@ -18,6 +18,7 @@ import {
     susunJadwal,
     susunJadwalHari,
     susunRuang,
+    titikMapel,
     tujuanPindah,
     ujianDiSesi,
 } from '../../resources/js/jadwal.js'
@@ -723,6 +724,23 @@ describe('tabel sesi per jenjang', () => {
         expect(baris[1].sel['2026-12-04 07:45'][0]).toMatchObject({ id: 2, tanpaPengawas: true, status: 'terjadwal' })
         // Ruang tanpa siswa satu baris tanpa nama di tabel Lainnya.
         expect(tabel('Lainnya').kelas.map((satu) => [satu.nama, Object.keys(satu.sel)])).toEqual([[null, ['2026-12-04 07:45']]])
+    })
+
+    // Beranda Pengawasan operator memakai tabel yang sama dengan token dan
+    // angka keadaan tiap ruang, 2 Desember 2026. Jadwal ujian tidak
+    // mengirimnya.
+    it('isi sel membawa pengawas, token, dan angka keadaan ruangnya', () => {
+        const pantau = daftar.map((satu) => (satu.id === 1 ? { ...satu, token: '482915', ringkasan: { terputus: 1 }, terkunci: 2 } : satu))
+        const [isi] = susunJadwalHari(pantau)[0].jenjang[0].kelas[0].sel['2026-12-04 07:45']
+
+        expect(isi).toMatchObject({ id: 1, pengawas: 'Bu Rina', token: '482915', ringkasan: { terputus: 1 }, terkunci: 2 })
+        expect(tabel('Kelas X').kelas[1].sel['2026-12-04 07:45'][0]).toMatchObject({ pengawas: null, token: null, ringkasan: {}, terkunci: 0 })
+    })
+
+    it('titik mapel hanya untuk mapel paralel', () => {
+        expect(titikMapel(hari, 'Agama Islam')).toBe('bg-merek-700')
+        expect(titikMapel(hari, 'Agama Kristen')).toBe('bg-orange-500')
+        expect(titikMapel(hari, 'Matematika')).toBeNull()
     })
 
     it('mapel paralel dan peta warna satu untuk sehari', () => {

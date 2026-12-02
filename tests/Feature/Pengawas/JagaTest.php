@@ -450,10 +450,100 @@ class JagaTest extends TestCase
         $papan = '/pengawas/sesi/'.$this->sesi->id;
         $this->travelTo($this->sesi->jadwal_selesai->copy()->addMinute());
 
-        $this->from($papan)->post($papan.'/tutup')->assertRedirect($this->alamat());
+        $this->from($papan)->post($papan.'/tutup')->assertRedirect($this->alamat().'?selesai='.$this->sesi->id);
 
+        $this->get($this->alamat().'?selesai='.$this->sesi->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->has('ruang', 0)
+                ->has('milik', 0)
+                ->where('sesudah.ruangan', 'Ruang 3')
+                ->where('sesudah.berikutnya', null)
+        );
+    }
+
+    // Kotak ketiga menulis mapel, bukan jam, karena pengawas mengingat
+    // mapelnya. Keputusan pemilik produk 2 Desember 2026.
+    public function test_pilihan_jam_membawa_mapel_dan_kartu_milik_ikut(): void
+    {
         $this->get($this->alamat())->assertInertia(
-            fn (AssertableInertia $halaman) => $halaman->has('ruang', 0)->has('milik', 0)
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('ruang.0.jam.0.mapel', ['Matematika'])
+                ->where('jenjang', [['tingkat' => 12, 'nama' => 'Kelas XII']])
+        );
+
+        $perangkat = $this->perangkat($this->pilih($this->sesi, 'Bu Rina'));
+        Auth::logout();
+
+        $this->withCookie('perangkat_pengawas', $perangkat)->get($this->alamat())->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('milik.0.mapel', ['Matematika'])
+        );
+    }
+
+    public function test_jam_yang_bentrok_menyebut_mapelnya(): void
+    {
+        $this->pilih($this->sesi, 'Bu Rina');
+        $lain = $this->ruang('Ruang 4');
+
+        $this->post($this->alamat(), ['sesi_id' => $lain->id])
+            ->assertSessionHasErrors(['sesi_id' => 'Anda sudah memegang Ruang 3 pukul 08:50, Matematika.']);
+    }
+
+    // Pengawas di sekolah pemilik produk berpindah ruang tiap jam. Sesudah
+    // Tutup sesi, lembar jaga langsung menawarkan ruang di jam mulai
+    // berikutnya. Keputusan 2 Desember 2026.
+    public function test_sesudah_tutup_sesi_tampil_ruang_jam_berikutnya(): void
+    {
+        $siang = now()->addHours(3);
+        $lab = $this->ruang('Lab 1', ['jadwal_mulai' => $siang, 'jadwal_selesai' => $siang->copy()->addHour()]);
+        $lab->peserta()->create(['siswa_id' => $this->siswa->id, 'paket_id' => $this->paket->id, 'status' => 'belum_masuk']);
+        $diambil = $this->ruang('Ruang 9', ['jadwal_mulai' => $siang, 'jadwal_selesai' => $siang->copy()->addHour()]);
+        $this->ruang('Aula', ['jadwal_mulai' => $siang->copy()->addHours(2), 'jadwal_selesai' => $siang->copy()->addHours(3)]);
+
+        $this->pilih($diambil, 'Pak Joko');
+        Auth::logout();
+
+        $this->pilih($this->sesi, 'Bu Rina');
+        $papan = '/pengawas/sesi/'.$this->sesi->id;
+        $this->travelTo($this->sesi->jadwal_selesai->copy()->addMinute());
+        $this->from($papan)->post($papan.'/tutup');
+
+        $this->get($this->alamat().'?selesai='.$this->sesi->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('sesudah.ruangan', 'Ruang 3')
+                ->where('sesudah.berikutnya.mulai', $siang->format('H:i'))
+                ->where('sesudah.berikutnya.milik', null)
+                ->has('sesudah.berikutnya.ruang', 2)
+                ->where('sesudah.berikutnya.ruang.0.ruangan', 'Lab 1')
+                ->where('sesudah.berikutnya.ruang.0.keadaan', 'kosong')
+                ->where('sesudah.berikutnya.ruang.0.kelas', ['XII DKV 1'])
+                ->where('sesudah.berikutnya.ruang.0.mapel', ['Matematika'])
+                ->where('sesudah.berikutnya.ruang.1.ruangan', 'Ruang 9')
+                ->where('sesudah.berikutnya.ruang.1.keadaan', 'terisi')
+                ->where('sesudah.berikutnya.ruang.1.pengawas', 'Pak Joko')
+        );
+
+        // Ruang yang sudah dipegang langsung ditawarkan untuk dibuka.
+        $this->post($this->alamat(), ['sesi_id' => $lab->id]);
+
+        $this->get($this->alamat().'?selesai='.$this->sesi->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('sesudah.berikutnya.milik.id', $lab->id)
+        );
+
+    }
+
+    public function test_selesai_milik_orang_lain_atau_belum_ditutup_diabaikan(): void
+    {
+        $this->pilih($this->sesi, 'Bu Rina');
+
+        $this->get($this->alamat().'?selesai='.$this->sesi->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('sesudah', null)
+        );
+
+        $this->sesi->forceFill(['status' => 'ditutup'])->save();
+        Auth::logout();
+
+        $this->get($this->alamat().'?selesai='.$this->sesi->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('sesudah', null)
         );
     }
 
@@ -497,6 +587,34 @@ class JagaTest extends TestCase
 
         $this->actingAs($this->operator)->get('/pengawas')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman->where('sesi.0.pengawas', 'Bu Rina')
+        );
+    }
+
+    // Beranda Pengawasan operator berupa tabel kelas kali jam per jenjang,
+    // keputusan pemilik produk 2 Desember 2026. Barisnya sama dengan daftar
+    // Jadwal ujian ditambah token dan angka keadaan.
+    public function test_beranda_operator_membawa_baris_tabel_pantau(): void
+    {
+        $this->pilih($this->sesi, 'Bu Rina');
+        $this->peserta->forceFill(['terkunci' => true, 'status' => 'mengerjakan', 'terakhir_sinkron' => now(), 'mulai_pada' => now(), 'waktu_selesai' => now()->addHour()])->save();
+        Auth::logout();
+
+        $this->actingAs($this->operator)->get('/pengawas')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->has('jadwal', 1)
+                ->where('jadwal.0.id', $this->sesi->id)
+                ->where('jadwal.0.ruangan', 'Ruang 3')
+                ->where('jadwal.0.kelas', [['nama' => 'XII DKV 1', 'siswa' => 1]])
+                ->where('jadwal.0.mapel', ['Matematika'])
+                ->where('jadwal.0.isi.0.tingkat', 12)
+                ->where('jadwal.0.pengawas', 'Bu Rina')
+                ->where('jadwal.0.token', '482913')
+                ->where('jadwal.0.ringkasan.mengerjakan', 1)
+                ->where('jadwal.0.terkunci', 1)
+        );
+
+        $this->actingAs($this->guru)->get('/pengawas')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('jadwal', [])
         );
     }
 

@@ -10465,7 +10465,8 @@ keputusan 16 November 2026 bahwa sebutannya Sesi. PRD 7.4 sudah diperbarui.
 Tidak ada migrasi.
 
 **Tabel kelas kali jam** di kartu hari `Operator/SesiUjian.vue`, satu per
-jenjang. Kepala jenjang pita `bg-merek-700` bertulisan putih. Kolom pertama
+jenjang. Sejak 2 Desember 2026 kerangka tabelnya di `Komponen/TabelKelasJam.vue`
+dan barisnya dari `App\Support\BarisJadwal`, dipakai juga beranda Pengawasan. Kepala jenjang pita `bg-merek-700` bertulisan putih. Kolom pertama
 kelas beserta jumlah siswanya, lalu satu kolom per jam mulai berisi jam, lama,
 jeda sebelumnya, dan Batalkan. Sel berisi `Komponen/SelJadwal.vue`: mapel
 bertitik warna kalau paralel, ruang, Belum ada pengawas, dan lencana keadaan
@@ -10744,7 +10745,10 @@ pernah menangkapnya. Hal yang gampang rusak:
 4. Layar Vue tidak perlu diubah: `localeCompare` tidak mengabaikan spasi.
 
 **Kotak Urutkan** (`Komponen/PilihUrutan.vue`) di tab Gladi dan Laporan
-simulasi dan beranda Pengawasan, hanya kalau ruangnya lebih dari satu. Pilihan
+simulasi dan beranda Pengawasan, hanya kalau ruangnya lebih dari satu.
+**Beranda Pengawasan tidak lagi punya kotak ini sejak 2 Desember 2026,**
+karena kartunya diganti tabel kelas kali jam, lihat bagian sisi pengawas
+dirancang ulang di akhir berkas. Pilihan
 pemilik produk: Kelas, Keadaan ruang, Perlu perhatian (jumlah siswa tidak
 dipilih). Logikanya `resources/js/urutRuang.js`, diuji
 `tests/js/urutRuang.test.js`. Hal yang gampang rusak:
@@ -11655,7 +11659,8 @@ Hal yang gampang rusak di `JagaController::buka` dan `Pages/Pengawas/Jaga.vue`:
    perubahan ini. Kalimat bentrok sekarang menyebut ruang dan jamnya, "Anda
    sudah memegang Lab 1 pukul 12:00.", dan pesan berhasil menyebut jamnya.
 5. **Dropdown Ruang bernilai nama ruang (`ruangDipilih`), dropdown Jam bernilai
-   `sesi_id`.** Ruang yang jam kosongnya hanya satu langsung terpilih. Sesudah
+   `sesi_id`.** Sejak sore hari yang sama dropdown kedua bernama Mapel dan
+   menulis mapelnya, lihat bagian berikutnya. Ruang yang jam kosongnya hanya satu langsung terpilih. Sesudah
    berhasil `sesi_id` dikosongkan, jadi jam lain di ruang yang sama tidak
    terpilih sendiri.
 6. **Link per ruang (`LinkController`) tidak berubah.**
@@ -11665,3 +11670,96 @@ uji sementara di SMK Contoh yang sudah dihapus lagi beserta akun pengawasnya:
 XII DKV 1 dua jam tampil sekali, memilih jam 11:00 hanya mengisi jam itu, HP
 pengawas lain melihat jam 11:00 diawasi Bu Rina dan jam 09:00 langsung
 terpilih. Tesnya di `JagaTest`, sudah dibuktikan merah di kode sebelumnya.
+
+## Perubahan 2 Desember 2026: sisi pengawas dirancang ulang
+
+Pemilik produk menilai sisi pengawas masih ribet: pergantian ruang dan mapel
+membingungkan, papan pantau tidak memilah mapel, dan pantau operator kurang
+rapi. Di sekolahnya **pengawas tidak terikat ruang**: Bu Rina menjaga X DKV
+pukul 07.30 lalu Lab 1 pukul 10.00, dan **operator tidak mengatur ruang
+pengawas**. Dipilih lewat cerita Bu Rina: sesudah Tutup sesi langsung tampil
+ruang jam berikutnya (kembali ke layar awal tidak dipilih), urutan pilih tetap
+jenjang, ruang, lalu mapel (jam dulu tidak dipilih), papan pantau hanya ujian
+yang sedang dijaga (tab jam dan jadwal ruang tidak dipilih), ruang campur
+dipilah per mapel, dan beranda operator jadi tabel kelas kali jam yang
+menggantikan kartu (bisa dipilih Tabel atau Daftar tidak dipilih). Tombol
+Lanjut di papan dan info "Berikutnya" selama ujian sempat ditawarkan lalu
+gugur, karena aplikasi tidak tahu ke mana pengawas pergi. PRD 3 dan 11.4 sudah
+diperbarui. Tidak ada migrasi, tidak ada alamat baru, alamat API tetap tujuh.
+
+Pertanyaan yang berhasil: satu cerita yang sama untuk semua pertanyaan (Bu
+Rina, Ruang X DKV, Matematika lalu Bahasa Indonesia) dengan pratinjau layar.
+Pilihan "operator yang mengatur" langsung dibantah pemilik produk, jadi jangan
+menawarkan jadwal pengawas buatan operator tanpa bertanya.
+
+**Link bersama** (`JagaController`, `Pages/Pengawas/Jaga.vue`). Hal yang
+gampang rusak:
+
+1. **Jenjang, kelas, dan mapel tiap ruang satu query `isiRuang`,** leftJoin
+   kelas di tahun ajaran sesi supaya ruang yang siswanya tanpa kelas tetap
+   membawa mapel. Jenjang yang kosong dibuang lewat `filter`.
+2. **Tiap butir `jam` dan kartu Ruang Anda membawa `mapel`.** Pilihan
+   dropdown Mapel ditulis `labelJam`, dengan jam di belakang hanya kalau dua
+   pilihan di ruang yang sama bermapel sama. Jam yang terpilih ditulis kecil
+   di bawah dropdown.
+3. **Kalimat bentrok, sudah diawasi, dan berhasil lewat `sebutRuang`,**
+   misalnya "Anda memegang Lab 1 pukul 10:00, Bahasa Indonesia." Ruang tanpa
+   siswa tetap tanpa mapel.
+4. **`SesiController::tutup` mengantar pengawas ke link bersama
+   `?selesai={id}`** kalau sekolah punya `kunci_pengawas`, juga untuk pengawas
+   dari link per ruang. Tanpa link bersama tetap `alamatLink`. Pengalihan 401,
+   403, dan 419 papan pantau tidak diubah.
+5. **`sesudah()` hanya untuk sesi milik HP ini yang sudah `ditutup`.** Jam
+   berikutnya adalah jam mulai paling awal di antara ruang yang belum lewat
+   yang mulai sesudah jam mulai ruang tadi, jadi ruang di jam itu yang masih
+   berjalan tanpa pengawas ikut tertawar. `berikutnya.milik` terisi kalau HP
+   ini sudah memegang ruang di jam itu.
+6. **Kartunya form sendiri (`lanjut`) yang mengirim ke `pilih` yang sama,**
+   jadi kunci baris, bentrok, dan pembuatan akun tidak ditulis ulang. Sesudah
+   berhasil alamatnya tanpa `selesai`, jadi kartunya hilang sendiri. Saya
+   tidak jaga lagi hanya menyembunyikan kartu di layar.
+
+**Papan pantau.** `pilahMapel` di `resources/js/hadir.js` memilah per mapel
+dengan urutan server tetap di dalamnya, supaya terkunci dan terputus tetap di
+atas. Berbeda dari `kelompokkanHadir` yang mengurutkan kelas dan absen.
+`pilahTampil` di `PapanPantau.vue` hanya kalau mapelnya lebih dari satu, angka
+tiap mapel dari seluruh siswa mapel itu, dan mapel yang kosong sesudah
+disaring disembunyikan.
+
+**Beranda Pengawasan operator.** Hal yang gampang rusak:
+
+1. **Baris tabel dari `App\Support\BarisJadwal::untuk`,** pindahan dari
+   `Operator\SesiUjianController::index`, dipakai keduanya. Kelasnya dijoin ke
+   `sesi_ujian.tahun_ajaran_id`, bukan tahun aktif. Sesinya wajib memuat
+   `pengawas:id,nama` dan `peserta_count`.
+2. **Prop `jadwal` hanya untuk operator,** baris `BarisJadwal` ditambah
+   `token`, `ringkasan`, dan `terkunci`. Rincian dan tombol lembar kecil
+   dibaca dari prop `sesi` lewat id, jadi `teksToken` dan `PulihkanRuang`
+   tidak berubah. Penyegaran 30 detik wajib memuat `jadwal` juga.
+3. **`susunJadwalHari` meneruskan `pengawas`, `token`, `ringkasan`, dan
+   `terkunci` ke tiap isi sel.** Jadwal ujian tidak mengirimnya, jadi
+   nilainya kosong di sana.
+4. **Kerangka tabel `Komponen/TabelKelasJam.vue`** dengan slot `sel` berisi
+   `isi` dan `kelas`, dipakai Jadwal ujian (`SelJadwal`) dan beranda
+   (`SelPantau`). `titikMapel` pindah ke `jadwal.js`. Kalau tabel Jadwal ujian
+   diubah, beranda ikut.
+5. **`SelPantau` tidak dilipat** dan menggabung isi berid sama jadi satu
+   tombol, karena ruang campur satu token dan satu pengawas. Ruang ditulis
+   hanya kalau bukan nama kelas barisnya. Belum masuk hanya ditulis untuk
+   ruang berjalan.
+6. **Tab jenjang awal jatuh ke jenjang yang perlu ditolong** (`perluTolong`,
+   siswa terkunci atau terputus), dan tab itu bertitik merah. Pita "N ruang
+   perlu ditolong" menyaring tabel lewat `hanyaTolong`, mati sendiri begitu
+   jumlahnya nol.
+7. **Guru dan pengawas tetap kartu lama** di halaman yang sama, tanpa kotak
+   Urutkan. `PilihUrutan` dan `urutRuang.js` tetap dipakai Simulasi.
+
+Diperiksa lewat browse di porta 8020 dengan ruang uji sementara di SMK Contoh
+yang sudah dihapus lagi: pengawas di 360 piksel memilih Kelas XII, XII DKV 1,
+lalu "Bahasa Indonesia, Matematika", papan ruang campur terpilah dua mapel,
+Tutup sesi mengantar ke kartu jam berikutnya dengan ruang yang sudah diawasi
+Budi tertulis mati, dan Jaga ruang ini memegang XII DKV 1 jam berikutnya.
+Operator di 1366 dan 360 piksel: tab Kelas XII bertitik merah terbuka sendiri,
+kotak berisi pengawas, token, dan angka, lembar kecil, tanpa geser ke samping
+di HP. Tesnya di `JagaTest`, `tests/js/hadir.test.js`, dan
+`tests/js/jadwal.test.js`.

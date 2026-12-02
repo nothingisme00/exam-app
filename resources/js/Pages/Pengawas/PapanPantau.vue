@@ -8,7 +8,7 @@ import KepalaDaftarPeserta from '../../Komponen/KepalaDaftarPeserta.vue'
 import PulihkanRuang from '../../Komponen/PulihkanRuang.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { bunyikan, hentikanBunyi, siapkanBunyi } from '../../bunyi.js'
-import { cocokCari, kelompokkanHadir, nomorUrut } from '../../hadir.js'
+import { cocokCari, kelompokkanHadir, nomorUrut, pilahMapel } from '../../hadir.js'
 import { catatanKeluar, JEDA_PANTAU_DETIK, keluarBaru, perluSegarPenuh } from '../../keluarHalaman.js'
 import { notifikasiDidukung, nyalakanNotifikasi } from '../../notifikasi.js'
 import { pesanGagal } from '../../pertolongan.js'
@@ -94,6 +94,32 @@ const tampil = computed(() => peserta.value.filter((orang) => (! saring.value ||
 
 // Nomor tetap sama dengan daftar hadir walaupun urutan tampil berubah.
 const nomor = computed(() => nomorUrut(peserta.value))
+
+// Ruang campur, misalnya Agama Islam dan Agama Kristen bersama, dipilah per
+// mapel beserta angkanya, keputusan pemilik produk 2 Desember 2026. Angkanya
+// dari seluruh siswa mapel itu, bukan yang lolos saringan, dan mapel yang
+// kosong sesudah disaring disembunyikan. Ruang satu mapel tetap satu daftar.
+const pilahTampil = computed(() => {
+    if (kelompokHadir.value.length < 2) {
+        return null
+    }
+
+    const semua = new Map(pilahMapel(peserta.value).map((satu) => [satu.mapel, satu.peserta]))
+
+    return pilahMapel(tampil.value).map((satu) => {
+        const isi = semua.get(satu.mapel) ?? []
+        const angka = [
+            [isi.filter((orang) => orang.terkunci).length, 'terkunci', true],
+            ...Object.entries(KEADAAN).map(([nama, kabar]) => [
+                isi.filter((orang) => orang.keadaan === nama).length,
+                kabar.kata.toLowerCase(),
+                nama === 'terputus',
+            ]),
+        ].filter(([jumlah]) => jumlah > 0)
+
+        return { ...satu, jumlah: isi.length, angka }
+    })
+})
 
 // Kartu sesi di atas, keputusan pemilik produk 20 November 2026: mapel dari
 // paket siswanya, lalu tiga langkah kerja pengawas. Ruang yang sudah ditutup
@@ -663,6 +689,37 @@ onUnmounted(() => {
                             ? 'Tidak ada siswa yang cocok.'
                             : saring ? 'Tidak ada siswa ' + KEADAAN[saring].kata.toLowerCase() + '.' : 'Tidak ada siswa.' }}
                     </p>
+
+                    <template v-else-if="pilahTampil">
+                        <div v-for="kelompok in pilahTampil" :key="kelompok.mapel" class="mt-5">
+                            <h3 class="text-base font-semibold">
+                                {{ kelompok.mapel }}
+                                <span class="font-medium text-slate-600">· {{ kelompok.jumlah }} siswa</span>
+                            </h3>
+                            <p class="mt-0.5 flex flex-wrap gap-x-3 text-sm text-slate-600">
+                                <span
+                                    v-for="[jumlah, kata, merah] in kelompok.angka"
+                                    :key="kata"
+                                    class="whitespace-nowrap"
+                                    :class="merah ? 'font-semibold text-red-700' : ''"
+                                >
+                                    {{ jumlah }} {{ kata }}
+                                </span>
+                            </p>
+
+                            <ul class="mt-2 space-y-2 @container">
+                                <KepalaDaftarPeserta />
+                                <BarisPeserta
+                                    v-for="orang in kelompok.peserta"
+                                    :key="orang.id"
+                                    :orang="orang"
+                                    :nomor="nomor.get(orang.id)"
+                                    :alasan="alasanBukaKembali"
+                                    @berubah="segarkan"
+                                />
+                            </ul>
+                        </div>
+                    </template>
 
                     <ul v-else class="mt-3 space-y-2 @container">
                         <KepalaDaftarPeserta />

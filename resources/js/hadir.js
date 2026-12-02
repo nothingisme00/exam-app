@@ -26,6 +26,26 @@ export function kelompokkanHadir(peserta) {
         }))
 }
 
+// Daftar siswa sesudah ruang dibuka dipilah per mapel di ruang campur,
+// keputusan pemilik produk 2 Desember 2026. Berbeda dari kelompokkanHadir,
+// urutan server di dalam tiap mapel tetap, supaya siswa yang terkunci dan
+// terputus tetap paling atas. Mapelnya urut abjad.
+export function pilahMapel(peserta) {
+    const kelompok = new Map()
+
+    for (const orang of peserta) {
+        if (! kelompok.has(orang.mapel)) {
+            kelompok.set(orang.mapel, [])
+        }
+
+        kelompok.get(orang.mapel).push(orang)
+    }
+
+    return [...kelompok.entries()]
+        .sort(([a], [b]) => urut(a ?? '', b ?? ''))
+        .map(([mapel, isi]) => ({ mapel, peserta: isi }))
+}
+
 // Nomor papan pantau sama dengan nomor di lembar cetak, karena sejak 22
 // November 2026 kertasnya dicetak operator lebih dulu dan pengawas mencentang
 // sambil melihat nomor di kertas. Nomornya baris buku absen seisi kelas yang

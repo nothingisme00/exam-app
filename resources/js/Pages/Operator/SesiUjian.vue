@@ -8,8 +8,9 @@ import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import LinkBersama from '../../Komponen/LinkBersama.vue'
 import SelJadwal from '../../Komponen/SelJadwal.vue'
+import TabelKelasJam from '../../Komponen/TabelKelasJam.vue'
 import Utama from '../../Layouts/Utama.vue'
-import { jumlahTanpaPengawas, susunJadwalHari, ujianDiSesi } from '../../jadwal.js'
+import { jumlahTanpaPengawas, susunJadwalHari, titikMapel, ujianDiSesi } from '../../jadwal.js'
 import { tanya } from '../../tanya.js'
 
 const props = defineProps({
@@ -80,21 +81,6 @@ function daftarJam(satu) {
 // lainnya, misalnya ruang yang sedang berjalan, ditulis server sebagai pesan
 // kuning.
 const bolehBatal = (sesi) => sesi.ruang.some((jadwal) => jadwal.status !== 'ditutup' && jadwal.paket.length)
-
-const jamMulai = (sesi) => sesi.jam.split(' - ')[0]
-
-// Kolom tabel kelas kali jam: satu kolom kelas, lalu satu kolom per jam.
-const kolomTabel = (tabel) => ({ gridTemplateColumns: 'minmax(8rem, 11rem) repeat(' + tabel.sesi.length + ', minmax(0, 1fr))' })
-
-// Mapel yang diujikan bersamaan, misalnya Agama Islam dan Agama Kristen,
-// mendapat satu warna titik per hari dari `warna` di susunJadwalHari, dipakai
-// kepala kartu, keterangan warna tabel, baris mapel, dan tulisan Bersama.
-// Keputusan pemilik produk 29 November 2026. Empat warna pertama sama dengan
-// warna sesi di Jadwalkan ujian, tanpa hijau dan merah, dan nama mapelnya
-// selalu tertulis. Mapel yang tidak paralel tanpa titik.
-const TITIK = ['bg-merek-700', 'bg-orange-500', 'bg-cyan-600', 'bg-slate-500', 'bg-violet-600', 'bg-pink-500']
-
-const titikMapel = (satu, mapel) => (mapel in satu.warna ? TITIK[satu.warna[mapel] % TITIK.length] : null)
 
 // Nama jadwal tidak ditanyakan, server menulisnya dari ruang dan jam.
 // Pengawas juga tidak dipilih di sini. Ia dipasang lewat link pengawas di
@@ -408,89 +394,13 @@ async function batalkan(sesi, ujian) {
                                 </div>
 
                                 <!-- Tiap kelas satu baris dan tiap jam mulai satu
-                                     kolom, seperti jadwal ujian yang ditempel di
-                                     papan sekolah. Di kartu hari yang sempit tiap
-                                     kelas jadi satu kartu. -->
-                                <section class="overflow-hidden rounded-xl border border-slate-200" :aria-label="'Jadwal ' + tabel.nama">
-                                    <!-- Keterangan warna mapel yang diujikan bersamaan. -->
-                                    <ul v-if="tabel.paralel.length" class="flex flex-wrap gap-x-4 gap-y-1 border-b border-slate-200 px-4 py-2 text-sm text-slate-700">
-                                        <li v-for="mapel in tabel.paralel" :key="mapel" class="inline-flex items-center gap-1.5">
-                                            <span class="size-2.5 shrink-0 rounded-full" :class="titikMapel(satu, mapel)" aria-hidden="true" />
-                                            {{ mapel }}
-                                        </li>
-                                    </ul>
-
-                                    <!-- Mulai 768 piksel: tabel. Templat kolomnya
-                                         dari kolomTabel, satu kolom per jam. Kepala
-                                         kolom jam satu baris, rentang dan lamanya,
-                                         tanpa jeda, keputusan pemilik produk 29
-                                         November 2026. -->
-                                    <div role="table" :aria-label="'Jadwal ' + tabel.nama" class="hidden @3xl:grid" :style="kolomTabel(tabel)">
-                                        <div role="row" class="contents">
-                                            <!-- Kepala beraksen warna sekolah, permintaan
-                                                 pemilik produk 29 November 2026. -->
-                                            <span role="columnheader" class="flex items-center border-b border-merek-100 bg-merek-50 px-3 py-2 text-base font-semibold text-merek-700">Kelas</span>
-                                            <span
-                                                v-for="sesi in tabel.sesi"
-                                                :key="sesi.kunci"
-                                                role="columnheader"
-                                                class="border-b border-l border-merek-100 bg-merek-50 px-3 py-2"
-                                            >
-                                                <span class="block text-base font-semibold whitespace-nowrap text-merek-800 tabular-nums">{{ sesi.jam }}</span>
-                                                <span class="block text-sm text-merek-700">{{ sesi.menit }} menit</span>
-                                            </span>
-                                        </div>
-                                        <div v-for="(baris, urut) in tabel.kelas" :key="baris.nama ?? ''" role="row" class="contents">
-                                            <!-- Rata atas, supaya tetap sejajar dengan baris
-                                                 pertama sel yang dibuka. -->
-                                            <span role="rowheader" class="px-3 pt-0.5" :class="urut ? 'border-t border-slate-200' : ''">
-                                                <span class="flex min-h-11 flex-col justify-center py-1 leading-tight wrap-break-word">
-                                                    <span class="text-base font-semibold" :class="baris.nama ? '' : 'text-slate-600'">{{ baris.nama ?? 'Tanpa kelas' }}</span>
-                                                    <span class="text-sm text-slate-600">{{ angka(baris.siswa) }} siswa</span>
-                                                </span>
-                                            </span>
-                                            <span
-                                                v-for="sesi in tabel.sesi"
-                                                :key="sesi.kunci"
-                                                role="cell"
-                                                class="min-w-0 border-l border-slate-200 p-0.5"
-                                                :class="urut ? 'border-t' : ''"
-                                            >
-                                                <SelJadwal
-                                                    v-if="baris.sel[sesi.mulai]"
-                                                    :isi="baris.sel[sesi.mulai]"
-                                                    :titik="(mapel) => titikMapel(satu, mapel)"
-                                                    :pakai-pengawas="pakaiPengawas"
-                                                />
-                                                <span v-else class="flex min-h-11 items-center px-2 text-base text-slate-400">–</span>
-                                            </span>
-                                        </div>
-                                    </div>
-
-                                    <!-- Di bawah 768 piksel tiap kelas satu kartu
-                                         berisi jam yang ada ujiannya saja. -->
-                                    <ul class="divide-y divide-slate-200 @3xl:hidden">
-                                        <li v-for="baris in tabel.kelas" :key="baris.nama ?? ''" class="px-2 py-2">
-                                            <p class="px-1 leading-tight wrap-break-word">
-                                                <span class="block text-base font-semibold" :class="baris.nama ? '' : 'text-slate-600'">{{ baris.nama ?? 'Tanpa kelas' }}</span>
-                                                <span class="block text-sm text-slate-600">{{ angka(baris.siswa) }} siswa</span>
-                                            </p>
-                                            <ul>
-                                                <template v-for="sesi in tabel.sesi" :key="sesi.kunci">
-                                                    <li v-if="baris.sel[sesi.mulai]" class="flex items-start gap-1">
-                                                        <span class="flex min-h-11 w-13 shrink-0 items-center px-1 text-sm font-semibold tabular-nums">{{ jamMulai(sesi) }}</span>
-                                                        <SelJadwal
-                                                            class="min-w-0 grow"
-                                                            :isi="baris.sel[sesi.mulai]"
-                                                            :titik="(mapel) => titikMapel(satu, mapel)"
-                                                            :pakai-pengawas="pakaiPengawas"
-                                                        />
-                                                    </li>
-                                                </template>
-                                            </ul>
-                                        </li>
-                                    </ul>
-                                </section>
+                                     kolom, lewat komponen yang sama dengan beranda
+                                     Pengawasan sejak 2 Desember 2026. -->
+                                <TabelKelasJam :tabel="tabel" :titik="(mapel) => titikMapel(satu, mapel)">
+                                    <template #sel="{ isi }">
+                                        <SelJadwal :isi="isi" :titik="(mapel) => titikMapel(satu, mapel)" :pakai-pengawas="pakaiPengawas" />
+                                    </template>
+                                </TabelKelasJam>
                             </template>
                         </div>
                     </section>

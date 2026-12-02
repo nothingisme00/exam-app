@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cocokCari, kelompokkanHadir, nomorUrut } from '../../resources/js/hadir.js'
+import { cocokCari, kelompokkanHadir, nomorUrut, pilahMapel } from '../../resources/js/hadir.js'
 
 const siswa = (nama, kelas, mapel) => ({ id: nama, nama, kelas, mapel })
 
@@ -86,5 +86,27 @@ describe('nomor urut dan cari', () => {
         expect(cocokCari(orang, 'HKRT')).toBe(true)
         expect(cocokCari(orang, '48297')).toBe(false)
         expect(cocokCari(orang, 'budi')).toBe(false)
+    })
+})
+
+// Daftar siswa sesudah ruang dibuka dipilah per mapel di ruang campur,
+// keputusan pemilik produk 2 Desember 2026.
+describe('daftar siswa per mapel di papan pantau', () => {
+    it('mapel urut abjad, urutan server di dalamnya tetap', () => {
+        const hasil = pilahMapel([
+            siswa('Zaki', 'X DKV', 'Agama Kristen'),
+            siswa('Rina', 'X DKV', 'Agama Islam'),
+            siswa('Andi', 'X DKV', 'Agama Kristen'),
+            siswa('Budi', 'X DKV', 'Agama Islam'),
+        ])
+
+        expect(hasil.map((satu) => [satu.mapel, satu.peserta.map((orang) => orang.nama)])).toEqual([
+            ['Agama Islam', ['Rina', 'Budi']],
+            ['Agama Kristen', ['Zaki', 'Andi']],
+        ])
+    })
+
+    it('ruang satu mapel tetap satu kelompok', () => {
+        expect(pilahMapel([siswa('Siti', 'X DKV', 'Matematika'), siswa('Andi', 'X TKJ', 'Matematika')])).toHaveLength(1)
     })
 })
