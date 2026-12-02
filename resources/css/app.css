@@ -1120,14 +1120,4 @@ body {
         user-select: text;
         -webkit-touch-callout: default;
     }
-
-    /* Layar penuh semu di layar soal HP tanpa layar penuh, yaitu iPhone,
-       keputusan pemilik produk 22 November 2026. Safari baru melipat bilah
-       alamatnya saat halaman itu sendiri tergulir, jadi halamannya selalu
-       sedikit lebih tinggi dari layar. vh dulu untuk Chrome lama yang belum
-       mengenal svh. */
-    .layar-semu {
-        min-height: calc(100vh + 2px);
-        min-height: calc(100svh + 2px);
-    }
 }

@@ -1,6 +1,6 @@
 <script setup>
 import { router, usePage } from '@inertiajs/vue3'
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import TeksRumus from '../../Komponen/TeksRumus.vue'
 import { buatPenjaga } from '../../ujian/fokus.js'
@@ -14,6 +14,7 @@ import {
     mintaTolong,
     PESAN_LAYAR_BISA_MATI,
     PESAN_SEBELUM_MULAI,
+    PESAN_SEBELUM_MULAI_TANPA_LAYAR_PENUH,
     PESAN_SEMUA_TERSIMPAN,
     PESAN_TERKUNCI,
     PESAN_WAKTU_HABIS,
@@ -56,7 +57,11 @@ const props = defineProps({
 const lebarTandaAir = Math.max(props.nama.length, props.kelas?.length ?? 0) * 11 + 64
 
 const mesin = buatMesin()
-const layarPenuhAda = layarPenuh.didukung()
+// iPhone tidak pernah layar penuh, 2 Desember 2026. Di HP tanpa layar penuh
+// soal hanya terkunci lewat visibilitychange: pindah aplikasi, pindah tab, atau
+// kunci layar. Penjaga tiap detik dan blur tidak dipakai di sana, karena
+// Safari mengunci siswa yang hanya membaca.
+const layarPenuhAda = ! layarPenuh.diIphone() && layarPenuh.didukung()
 const penjaga = buatPenjaga({ aktif: layarPenuhAda })
 
 const siap = ref(false)
@@ -147,9 +152,7 @@ function keSoal(tujuan) {
     nomor.value = tujuan
     papan.value = false
     history.pushState({ nomor: tujuan }, '')
-    // Satu piksel di HP tanpa layar penuh, karena Safari memunculkan lagi
-    // bilah alamatnya begitu halaman kembali ke paling atas.
-    window.scrollTo(0, layarPenuhAda ? 0 : 1)
+    window.scrollTo(0, 0)
 }
 
 // Tombol kembali browser memindahkan ke soal sebelumnya, bukan keluar ujian.
@@ -289,6 +292,8 @@ const soalTampil = computed(() => siap.value
 // Jendela melayang, layar dibelah dua, Gemini, atau Alt+Tab di PC lab
 // membiarkan halaman ujian tetap terlihat, jadi tidak memicu visibilitychange.
 // Yang tidak memberi peristiwa ini ditangkap penjaga tiap detik di detik().
+// Hanya didengar di HP yang bisa layar penuh. Di iPhone layar notifikasi dan
+// pusat kontrol tidak mengunci, keputusan pemilik produk 2 Desember 2026.
 function saatDilepas() {
     if (soalTampil.value) {
         catatKeluar()
@@ -307,20 +312,15 @@ function tolakSalin(peristiwa) {
     }
 }
 
-// Safari iPhone tidak punya layar penuh untuk halaman web, jadi bilah
-// alamatnya dilipat sebisanya dengan menggulir halaman sedikit. Ini hanya
-// tampilan. Penjaganya tetap kunci keluar halaman.
+// iPhone langsung ke soal tanpa layar penuh. Layar penuh semu yang menggulir
+// halaman sedikit supaya bilah alamat terlipat sudah dibuang 2 Desember 2026.
 function mulaiMengerjakan() {
     dimulai.value = true
     penahanLayar.tahan()
 
     if (layarPenuhAda) {
         mintaLayarPenuh()
-
-        return
     }
-
-    nextTick(() => window.scrollTo(0, 1))
 }
 
 // Siswa yang masuk dengan akun temannya bisa keluar sebelum menjawab apapun,
@@ -448,7 +448,10 @@ onMounted(async () => {
 
     history.replaceState({ nomor: 0 }, '')
     window.addEventListener('popstate', tanganiKembali)
-    window.addEventListener('blur', saatDilepas)
+    if (layarPenuhAda) {
+        window.addEventListener('blur', saatDilepas)
+    }
+
     document.addEventListener('visibilitychange', saatTersembunyi)
     PERISTIWA_SALIN.forEach((nama) => document.addEventListener(nama, tolakSalin))
     lepasLayarPenuh = layarPenuhAda ? layarPenuh.dengarkan(saatLayarPenuhBerubah) : null
@@ -469,8 +472,6 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <!-- Salah satu saja. min-h-screen ada di lapisan utilitas dan mengalahkan
-         layar-semu kalau keduanya terpasang. -->
     <!-- Kelas rapi hanya di kartu keadaan dan kotak Kumpulkan sekarang,
          keputusan pemilik produk 28 November 2026. Soal, pilihan, papan
          nomor, dan bilah bawah tetap token @theme supaya layar soal tenang. -->
@@ -478,8 +479,7 @@ onUnmounted(() => {
          November 2026. Soal Bahasa Inggris dulu bisa diterjemahkan di tempat
          tanpa keluar halaman. -->
     <div
-        class="tanpa-salin bg-white print:hidden"
-        :class="siap && ! layarPenuhAda ? 'layar-semu' : 'min-h-screen'"
+        class="tanpa-salin min-h-screen bg-white print:hidden"
         translate="no"
     >
         <div v-if="kosong" class="rapi mx-auto max-w-lg px-4 py-16 text-center">
@@ -615,10 +615,12 @@ onUnmounted(() => {
                 {{ bentukWaktu(sisa) }}
             </p>
             <h1 class="mt-4 text-2xl font-semibold">
-                {{ pernahPenuh ? 'Layar penuh terlepas' : 'Ujian dikerjakan di layar penuh' }}
+                {{ ! layarPenuhAda ? 'Siap mengerjakan' : pernahPenuh ? 'Layar penuh terlepas' : 'Ujian dikerjakan di layar penuh' }}
             </h1>
             <p class="mt-2 text-base text-slate-600">Jawaban Anda tetap tersimpan.</p>
-            <p class="mt-2 text-base text-slate-600">{{ PESAN_SEBELUM_MULAI }}</p>
+            <p class="mt-2 text-base text-slate-600">
+                {{ layarPenuhAda ? PESAN_SEBELUM_MULAI : PESAN_SEBELUM_MULAI_TANPA_LAYAR_PENUH }}
+            </p>
             <p v-if="! layarBisaMenyala" class="mt-2 text-base font-semibold text-amber-900">{{ PESAN_LAYAR_BISA_MATI }}</p>
 
             <div class="mt-6 rounded-xl bg-merek-700 px-4 py-3 text-white">

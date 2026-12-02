@@ -8335,10 +8335,9 @@ Isinya di `Pages/Siswa/Ujian.vue`:
    lewat `dimulai` dan `tampilKartuMulai`. Dulu hanya kalau layar penuh
    didukung, jadi iPhone langsung ke soal. Di Android tombolnya tetap meminta
    layar penuh. Kartu menyebut nama dan kelas akun.
-2. **Layar penuh semu di HP tanpa layar penuh:** halaman diberi kelas
-   `layar-semu` (`app.css`, sedikit lebih tinggi dari layar) lalu digulir satu
-   piksel, karena Safari baru melipat bilah alamat saat halaman itu sendiri
-   tergulir. `keSoal` ikut menggulir ke piksel 1, bukan 0.
+2. ~~Layar penuh semu di HP tanpa layar penuh.~~ Dibuang 2 Desember 2026,
+   lihat bagian iPhone tanpa layar penuh di akhir berkas. Kelas `layar-semu`
+   sudah dihapus dari `app.css`.
 3. **Tombol Bukan akun saya, keluar** selama belum ada satu pun jawaban
    (`bolehKeluarAkun`), di semua HP. Memanggil `mesin.matikan()` lalu
    `router.post('/keluar')`. Waktu akun itu tetap berjalan sejak token, dan
@@ -8347,10 +8346,7 @@ Isinya di `Pages/Siswa/Ujian.vue`:
 
 Hal yang gampang rusak:
 
-1. **`layar-semu` dan `min-h-screen` tidak boleh terpasang bersamaan.**
-   `min-h-screen` di lapisan utilitas mengalahkan kelas komponen, dan
-   halamannya jadi setinggi layar sehingga tidak bisa digulir. Ini ketahuan
-   lewat browse.
+1. (Dihapus 2 Desember 2026 bersama `layar-semu`.)
 2. **`catatKeluar` berhenti selama `keluarAkun`,** sama dengan `perluMasuk`.
    Tanpa itu keluar akun yang berubah jadi muat penuh, misalnya versi aset
    berganti, mengunci ujian akun itu dan membunyikan alarm pengawas.
@@ -10960,9 +10956,9 @@ terhitung keluar halaman. Hal yang gampang rusak:
    muncul tanpa menyentuh apa pun: bilah alamat Safari di layar penuh semu
    mengubah tinggi jendela, dan pegangannya tidak bisa dipercaya. iPhone tidak
    punya jendela melayang maupun layar dibelah dua, jadi tidak ada yang hilang.
-   iPhone tetap dijaga `visibilitychange` dan `blur`. Kalau iPhone masih
-   terkunci seketika tanpa disentuh, `blur` berikutnya yang dimatikan untuk HP
-   tanpa layar penuh. iPad tetap memakai penjaga karena mendukung layar penuh.
+   Di hari yang sama `blur` ikut dimatikan di sana, lihat bagian iPhone tanpa
+   layar penuh di akhir berkas. iPad tetap memakai penjaga karena mendukung
+   layar penuh.
 
 **Kalimat:** `PESAN_TERKUNCI` menyebut membuka aplikasi lain, kartu Mulai
 mengerjakan memakai `PESAN_SEBELUM_MULAI` yang tidak menyebut pengawas, dan
@@ -11866,3 +11862,40 @@ skrip PHP muncul sebagai "1 terkunci" beserta pita perlu ditolong dalam satu
 putaran, lembar ruang yang sedang terbuka tetap terbuka dan angkanya ikut
 berganti, dan di Semua siswa hari ini kunci yang dibuka lewat skrip PHP hilang
 dalam satu putaran. Tesnya di `HariIniTest` dan `tests/js/segar.test.js`.
+
+## Perubahan 2 Desember 2026: iPhone tanpa layar penuh
+
+Siswa iPhone Safari terkunci "Soal dikunci, Panggil pengawas" beberapa detik
+sesudah soal muncul tanpa menyentuh apa pun. Pemilik produk minta khusus
+iPhone **tidak perlu layar penuh sama sekali, tetapi soal tetap terkunci saat
+pindah aplikasi atau pindah tab**. Ditanya soal layar notifikasi dan pusat
+kontrol: dipilih **tidak mengunci** di iPhone (tetap mengunci seperti Android
+tidak dipilih), supaya Safari yang salah melapor tidak mengunci siswa yang
+hanya membaca. PRD 11.2 sudah diperbarui. Server tidak berubah, tidak ada
+migrasi, alamat API tetap tujuh. Android, PC lab, dan iPad tidak berubah.
+
+Hal yang gampang rusak:
+
+1. **`layarPenuhAda` di `Siswa/Ujian.vue` adalah
+   `! layarPenuh.diIphone() && layarPenuh.didukung()`.** `diIphone` membaca
+   `iPhone` atau `iPod` di userAgent, sebagai jaring kalau suatu hari iOS
+   memunculkan Fullscreen API di iPhone. iPad melapor sebagai Macintosh dan
+   tetap memakai layar penuh.
+2. **Di HP tanpa layar penuh yang mengunci hanya `visibilitychange`:** pindah
+   aplikasi, pindah tab, dan kunci layar. Penjaga tiap detik
+   (`buatPenjaga({ aktif: layarPenuhAda })`) dan `blur` tidak dipasang.
+   Jangan memasang `blur` lagi untuk iPhone tanpa bertanya.
+3. **Layar penuh semu dibuang:** kelas `layar-semu` dihapus dari `app.css`,
+   halaman selalu `min-h-screen`, dan tidak ada lagi gulir satu piksel di
+   `mulaiMengerjakan` maupun `keSoal`.
+4. **Kartu Mulai mengerjakan tetap tampil di iPhone** (keputusan 22 November
+   2026, berisi nama, kelas, dan Bukan akun saya), dengan judul Siap
+   mengerjakan dan kalimat `PESAN_SEBELUM_MULAI_TANPA_LAYAR_PENUH` di
+   `ujian/pesan.js`.
+
+Belum dicoba di iPhone sungguhan maupun lewat browse. Yang wajib dicoba: diam
+membaca soal semenit, menggulir, dan menarik pusat kontrol tidak mengunci,
+lalu pindah aplikasi dan pindah tab Safari mengunci. Halaman ujian disimpan
+service worker, jadi siswa yang sudah membuka ujian sebelum perbaikan dipasang
+membuka ulang halamannya saat ada internet. Tesnya di
+`tests/js/layarPenuh.test.js` dan `tests/js/fokus.test.js`.

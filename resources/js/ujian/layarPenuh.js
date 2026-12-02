@@ -2,6 +2,14 @@
 // tetap bisa keluar lewat tombol kembali. Chrome lama di HP siswa memakai
 // awalan webkit, dan iPhone tidak mendukungnya sama sekali.
 
+// iPhone tidak pernah memakai layar penuh, keputusan pemilik produk 2 Desember
+// 2026, walaupun suatu hari iOS memunculkan Fullscreen API. Di sana soal hanya
+// terkunci saat pindah aplikasi, pindah tab, atau kunci layar. iPad melapor
+// sebagai Macintosh dan mendukung layar penuh, jadi tidak ikut.
+export function diIphone(nav = navigator) {
+    return /iPhone|iPod/.test(nav.userAgent ?? '')
+}
+
 export function didukung(dok = document) {
     const akar = dok.documentElement
 
