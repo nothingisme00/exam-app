@@ -96,9 +96,88 @@ class JagaTest extends TestCase
                 ->has('ruang', 2)
                 ->where('ruang.0.ruangan', 'Ruang 3')
                 ->where('ruang.0.keadaan', 'kosong')
-                ->where('ruang.0.mapel', ['Matematika'])
                 ->where('ruang.1.ruangan', 'Ruang 4')
+                ->where('milik', [])
         );
+    }
+
+    // Satu ruang muncul sekali dan dipegang untuk semua jamnya hari itu,
+    // keputusan pemilik produk 2 Desember 2026. Dulu tiap jam satu kartu.
+    public function test_satu_ruang_tampil_sekali_dan_dipegang_untuk_semua_jamnya(): void
+    {
+        $siang = $this->ruang('Ruang 3', ['jadwal_mulai' => now()->addHours(3), 'jadwal_selesai' => now()->addHours(5)]);
+
+        $this->get($this->alamat())->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->has('ruang', 1)
+                ->where('ruang.0.id', $this->sesi->id)
+                ->where('ruang.0.mulai', '08:50')
+                ->where('ruang.0.selesai', '14:00')
+                ->where('ruang.0.jam', ['08:50', '12:00'])
+        );
+
+        $perangkat = $this->perangkat($this->pilih($this->sesi, 'Bu Rina'));
+        $pengawas = Auth::user();
+
+        $this->assertSame($pengawas->id, $this->sesi->fresh()->pengawas_id);
+        $this->assertSame($pengawas->id, $siang->fresh()->pengawas_id);
+        $this->assertSame($this->sesi->fresh()->perangkat_pengawas, $siang->fresh()->perangkat_pengawas);
+
+        Auth::logout();
+
+        $this->withCookie('perangkat_pengawas', $perangkat)->get($this->alamat())->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->has('ruang', 0)
+                ->has('milik', 1)
+                ->where('milik.0.jam', ['08:50', '12:00'])
+                ->where('milik.0.buka', $this->sesi->id)
+        );
+    }
+
+    public function test_jam_yang_sudah_diawasi_orang_lain_dilewati(): void
+    {
+        $siang = $this->ruang('Ruang 3', ['jadwal_mulai' => now()->addHours(3), 'jadwal_selesai' => now()->addHours(5)]);
+        $sore = $this->ruang('Ruang 3', ['jadwal_mulai' => now()->addHours(6), 'jadwal_selesai' => now()->addHours(7)]);
+        $joko = $this->buatAkun(Peran::Pengawas, 'pengawas-joko');
+        $this->sesi->forceFill(['pengawas_id' => $joko->id])->save();
+
+        $this->pilih($siang, 'Bu Rina')->assertSessionHasNoErrors();
+
+        $this->assertSame($joko->id, $this->sesi->fresh()->pengawas_id);
+        $this->assertSame(Auth::id(), $siang->fresh()->pengawas_id);
+        $this->assertSame(Auth::id(), $sore->fresh()->pengawas_id);
+    }
+
+    // Satu jam yang bentrok menolak seluruh ruang, supaya pengawas tidak
+    // pulang dengan ruang yang separuh jamnya tanpa pengawas.
+    public function test_ruang_yang_satu_jamnya_bentrok_ditolak_utuh(): void
+    {
+        $siang = $this->ruang('Ruang 3', ['jadwal_mulai' => now()->addHours(3), 'jadwal_selesai' => now()->addHours(5)]);
+        $lab = $this->ruang('Lab 1', ['jadwal_mulai' => now()->addHours(3), 'jadwal_selesai' => now()->addHours(4)]);
+        $perangkat = $this->perangkat($this->pilih($lab, 'Bu Rina'));
+
+        $this->withCookie('perangkat_pengawas', $perangkat)
+            ->post($this->alamat(), ['sesi_id' => $this->sesi->id])
+            ->assertSessionHasErrors(['sesi_id' => 'Anda sudah memegang Lab 1 pukul 12:00.']);
+
+        $this->assertNull($this->sesi->fresh()->pengawas_id);
+        $this->assertNull($siang->fresh()->pengawas_id);
+    }
+
+    public function test_ganti_ruang_melepas_semua_jamnya(): void
+    {
+        $this->sesi->forceFill(['status' => 'terjadwal', 'token' => null, 'token_dibuka_pada' => null])->save();
+        $siang = $this->ruang('Ruang 3', ['jadwal_mulai' => now()->addHours(3), 'jadwal_selesai' => now()->addHours(5)]);
+        $perangkat = $this->perangkat($this->pilih($this->sesi, 'Bu Rina'));
+        $siang->forceFill(['pengawas_id' => Auth::id(), 'perangkat_pengawas' => $this->sesi->fresh()->perangkat_pengawas])->save();
+
+        $this->withCookie('perangkat_pengawas', $perangkat)
+            ->post($this->alamat().'/lepas', ['sesi_id' => $this->sesi->id])
+            ->assertRedirect($this->alamat());
+
+        $this->assertNull($this->sesi->fresh()->pengawas_id);
+        $this->assertNull($siang->fresh()->pengawas_id);
+        $this->assertNull($siang->fresh()->perangkat_pengawas);
     }
 
     // Ruang di jam yang sama urut jenjang dulu, lalu ruang tanpa jenjang,
@@ -221,7 +300,7 @@ class JagaTest extends TestCase
 
     public function test_hp_yang_sama_memegang_sesi_berikutnya_dengan_akun_yang_sama(): void
     {
-        $siang = $this->ruang('Ruang 3', ['jadwal_mulai' => now()->addHours(3), 'jadwal_selesai' => now()->addHours(5)]);
+        $siang = $this->ruang('Ruang 8', ['jadwal_mulai' => now()->addHours(3), 'jadwal_selesai' => now()->addHours(5)]);
         $perangkat = $this->perangkat($this->pilih($this->sesi, 'Bu Rina'));
         $pengawas = Auth::user();
         Auth::logout();
@@ -229,8 +308,8 @@ class JagaTest extends TestCase
         $this->withCookie('perangkat_pengawas', $perangkat)->get($this->alamat())->assertInertia(
             fn (AssertableInertia $halaman) => $halaman
                 ->where('nama', 'Bu Rina')
-                ->where('ruang.0.keadaan', 'milik_saya')
-                ->where('ruang.0.bisa_dibuka', true)
+                ->where('milik.0.ruangan', 'Ruang 3')
+                ->where('milik.0.buka', $this->sesi->id)
         );
 
         // Belum jam tugasnya, jadi kembali ke lembar jaga, bukan papan pantau.
@@ -371,10 +450,10 @@ class JagaTest extends TestCase
 
         $this->withCookie('perangkat_pengawas', $perangkat)->get($this->alamat())->assertInertia(
             fn (AssertableInertia $halaman) => $halaman
-                ->has('ruang', 1)
-                ->where('ruang.0.id', $this->sesi->id)
-                ->where('ruang.0.keadaan', 'milik_saya')
-                ->where('ruang.0.bisa_dibuka', true)
+                ->has('ruang', 0)
+                ->has('milik', 1)
+                ->where('milik.0.id', $this->sesi->id)
+                ->where('milik.0.buka', $this->sesi->id)
         );
 
         $this->get('/pengawas/sesi/'.$this->sesi->id)->assertOk();
@@ -389,7 +468,7 @@ class JagaTest extends TestCase
         $this->from($papan)->post($papan.'/tutup')->assertRedirect($this->alamat());
 
         $this->get($this->alamat())->assertInertia(
-            fn (AssertableInertia $halaman) => $halaman->has('ruang', 0)
+            fn (AssertableInertia $halaman) => $halaman->has('ruang', 0)->has('milik', 0)
         );
     }
 
@@ -397,7 +476,7 @@ class JagaTest extends TestCase
     // pengawas menulis jamnya, bukan tombol yang berujung tidak diizinkan.
     public function test_beranda_pengawas_menyebut_jam_ruang_yang_belum_bisa_dibuka(): void
     {
-        $siang = $this->ruang('Ruang 3', ['jadwal_mulai' => now()->addHours(3), 'jadwal_selesai' => now()->addHours(5)]);
+        $siang = $this->ruang('Ruang 8', ['jadwal_mulai' => now()->addHours(3), 'jadwal_selesai' => now()->addHours(5)]);
         $this->pilih($siang, 'Bu Rina');
 
         $this->get('/pengawas/sesi/'.$siang->id)->assertForbidden();
@@ -414,17 +493,16 @@ class JagaTest extends TestCase
     // bingung kenapa Buka sesi masih mati. 1 Desember 2026.
     public function test_ruang_anda_menyebut_jam_daftar_hadir_dan_token(): void
     {
-        $siang = $this->ruang('Ruang 3', ['jadwal_mulai' => now()->addHours(3), 'jadwal_selesai' => now()->addHours(5)]);
+        $siang = $this->ruang('Ruang 8', ['jadwal_mulai' => now()->addHours(3), 'jadwal_selesai' => now()->addHours(5)]);
         $perangkat = $this->perangkat($this->pilih($siang, 'Bu Rina'));
 
         $this->withCookie('perangkat_pengawas', $perangkat)->get($this->alamat())->assertInertia(
-            fn (AssertableInertia $halaman) => $halaman->where('ruang', function ($ruang) use ($siang) {
-                $saya = collect($ruang)->firstWhere('id', $siang->id);
-
-                return $saya['keadaan'] === 'milik_saya'
-                    && $saya['bisa_dibuka_mulai'] === $siang->jadwal_mulai->copy()->subMinutes(30)->format('H:i')
-                    && ($saya['token_mulai'] ?? null) === $siang->jadwal_mulai->copy()->subMinutes(10)->format('H:i');
-            })
+            fn (AssertableInertia $halaman) => $halaman
+                ->has('milik', 1)
+                ->where('milik.0.id', $siang->id)
+                ->where('milik.0.buka', null)
+                ->where('milik.0.bisa_dibuka_mulai', $siang->jadwal_mulai->copy()->subMinutes(30)->format('H:i'))
+                ->where('milik.0.token_mulai', $siang->jadwal_mulai->copy()->subMinutes(10)->format('H:i'))
         );
     }
 
