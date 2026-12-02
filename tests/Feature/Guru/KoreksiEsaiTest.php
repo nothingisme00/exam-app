@@ -79,7 +79,7 @@ class KoreksiEsaiTest extends TestCase
         $this->assertNull($jawaban->fresh()->skor);
 
         $this->actingAs($this->guru)->get('/guru/hasil')->assertInertia(
-            fn (AssertableInertia $halaman) => $halaman->where('paket.0.belum_bisa_koreksi', $menyebutRuang)
+            fn (AssertableInertia $halaman) => $halaman->where('paket.0.belum_selesai', $menyebutRuang)
         );
     }
 
@@ -145,7 +145,7 @@ class KoreksiEsaiTest extends TestCase
                 ->where('paket.0.esai_belum_dikoreksi', 1)
                 ->where('paket.0.jumlah_esai', 1)
                 ->where('paket.0.jawaban_dibuang', false)
-                ->where('paket.0.belum_bisa_koreksi', null)
+                ->where('paket.0.belum_selesai', null)
         );
     }
 
@@ -331,9 +331,10 @@ class KoreksiEsaiTest extends TestCase
     public function test_daftar_hasil_menyebut_apakah_siswa_boleh_melihat_nilai(): void
     {
         $this->paket->update(['tampilkan_nilai' => false]);
+        Jawaban::where('soal_id', $this->esai->id)->update(['skor' => 5]);
 
         $this->actingAs($this->guru)->get('/guru/hasil')->assertInertia(
-            fn (AssertableInertia $halaman) => $halaman->where('paket.0.tampilkan_nilai', false)
+            fn (AssertableInertia $halaman) => $halaman->where('paket.0.rilis.tampilkan_nilai', false)
         );
     }
 

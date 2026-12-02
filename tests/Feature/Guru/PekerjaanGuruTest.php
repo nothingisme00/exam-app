@@ -286,7 +286,7 @@ class PekerjaanGuruTest extends TestCase
 
         $this->assertSame('Nilai UAS Ganjil Matematika siap dirilis', $rilis['judul']);
         $this->assertSame(1, $rilis['jumlah']);
-        $this->assertSame('/guru/hasil', $rilis['alamat']);
+        $this->assertSame('/guru/hasil/'.$this->paket->id.'/rekap', $rilis['alamat']);
 
         $this->peserta->forceFill(['dirilis' => true])->save();
 

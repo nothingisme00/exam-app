@@ -11899,3 +11899,48 @@ lalu pindah aplikasi dan pindah tab Safari mengunci. Halaman ujian disimpan
 service worker, jadi siswa yang sudah membuka ujian sebelum perbaikan dipasang
 membuka ulang halamannya saat ada internet. Tesnya di
 `tests/js/layarPenuh.test.js` dan `tests/js/fokus.test.js`.
+
+## Perubahan 2 Desember 2026: rilis nilai lebih dekat dan kunci salah diingatkan
+
+Pemilik produk bertanya alur guru sesudah ujian selesai sampai nilai keluar.
+Alurnya sudah lengkap, tetapi peringatan "3 soal perlu Anda periksa sebelum
+nilai dirilis" hanya ada di tab Analisis soal sedangkan tombol Rilis di layar
+lain, guru bolak balik ke daftar Hasil hanya untuk merilis, paket tanpa esai
+tidak pernah bertanda Ujian masih berlangsung sehingga Rilis tampil lalu
+ditolak, dan pekerjaan beranda "siap dirilis" hanya membuka daftar. Pemilik
+produk memilih keempat perbaikan. PRD tidak berubah aturannya, tidak ada
+migrasi.
+
+Tombol Rilis nilai sekarang di tiga tempat: daftar Hasil, kartu ringkasan
+Rekap nilai, dan layar selesai Koreksi esai sesudah esai terakhir dinilai.
+Semuanya ke `HasilController::rilis` yang sama. Daftar Hasil bertanda Siap
+dirilis biru, dan "3 soal mungkin salah kunci" merah. Pekerjaan beranda rilis
+menuju `/guru/hasil/{id}/rekap`. Hal yang gampang rusak:
+
+1. **Satu sumber `HasilController::infoRilis`,** null kalau ujian belum selesai
+   (`KoreksiEsai::alasanBelumBisa`), esai belum beres, atau semua yang
+   mengumpulkan sudah dirilis. Isinya `siswa`, `tampilkan_nilai`, dan
+   `perlu_diperiksa`. Segel diperiksa pemanggilnya. Daftar Hasil hanya
+   memanggilnya untuk paket yang syarat murahnya sudah lolos, dan Koreksi esai
+   hanya kalau `daftarEsai` sudah habis, karena `AnalisisButir::hitung` membaca
+   semua jawaban mentah. Rekap memakai `$butir` yang sudah dihitungnya.
+2. **`perlu_diperiksa` tidak menghitung esai,** karena esai tidak punya kunci.
+   Sesudah jawaban mentah dibuang nilainya 0, karena analisis butir menganggap
+   semua soal tidak pernah dijawab benar.
+3. **Kunci `belum_bisa_koreksi` di daftar Hasil diganti `belum_selesai`** dan
+   dihitung untuk semua paket. `tampilkan_nilai` pindah ke dalam `rilis`.
+   Tombol Rilis di daftar hanya tampil kalau `rilis` terisi, jadi paket yang
+   esainya belum beres tidak lagi memamerkan Rilis yang pasti ditolak.
+4. **Kartu tanya satu pintu `tanyaRilis` di `resources/js/rilis.js`,** diuji
+   `tests/js/rilis.test.js`. Kalau ada soal bermasalah, tombolnya Rilis saja
+   dan Periksa soal, dan **menutup kartu berarti Periksa soal**, bukan merilis.
+   Periksa soal membuka `/guru/hasil/{id}/rekap?tab=butir`, dan
+   `RekapNilai.vue` membaca `tab=butir` dari alamat untuk tab awalnya.
+5. Rilis dari layar Koreksi esai memakai `preserveState`, jadi layar selesainya
+   tetap dan tombolnya hilang sendiri begitu `rilis` dari server jadi null.
+
+Diperiksa lewat browse di 360 dan 1366 piksel di porta 8020 sebagai Budi SMK
+Contoh dengan paket 19 dan 21: daftar Hasil, Rilis di Rekap, layar selesai
+Koreksi esai, dan kartu peringatan dengan skor satu soal paket 19 dinolkan
+sementara lalu dikembalikan. Rilis tidak ditekan. Tesnya di `RilisNilaiTest`,
+`KoreksiEsaiTest`, `PekerjaanGuruTest`, dan `tests/js/rilis.test.js`.

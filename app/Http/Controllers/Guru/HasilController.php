@@ -50,28 +50,74 @@ class HasilController extends Controller
         $tersegel = SegelPaket::tersegelBanyak($paket);
 
         return Inertia::render('Guru/Hasil', [
-            'paket' => $paket->map(fn (PaketUjian $satu) => [
-                'id' => $satu->id,
-                'nama' => $satu->nama,
-                'mapel' => $satu->mapel->nama,
-                'jenis_ujian' => $satu->jenis_ujian,
-                'jumlah_peserta' => $satu->peserta_count,
-                'sudah_mengumpulkan' => $satu->sudah_mengumpulkan,
-                'esai_belum_dikoreksi' => $this->esaiBelumDikoreksi($satu),
-                'jumlah_esai' => $satu->jumlah_esai,
-                'jawaban_dibuang' => $satu->jawaban_dibuang_pada !== null,
-                'belum_bisa_koreksi' => $satu->jumlah_esai > 0 ? KoreksiEsai::alasanBelumBisa($satu) : null,
+            'paket' => $paket->map(function (PaketUjian $satu) use ($tersegel) {
+                $esaiBelum = $this->esaiBelumDikoreksi($satu);
+                // Semua paket, bukan hanya yang berisi esai. Dulu paket pilihan
+                // ganda saja memamerkan tombol Rilis yang pasti ditolak.
+                $belumSelesai = KoreksiEsai::alasanBelumBisa($satu);
                 // Semua yang mengumpulkan sudah dirilis. Dulu cukup satu, jadi
                 // tombol Rilis hilang dan siswa susulan yang mengumpulkan
                 // sesudahnya tidak pernah bisa dirilis.
-                'dirilis' => $satu->sudah_mengumpulkan > 0 && $satu->sudah_dirilis >= $satu->sudah_mengumpulkan,
-                // Supaya konfirmasi Rilis tidak menjanjikan siswa melihat
-                // nilainya kalau operator tidak mengizinkan.
-                'tampilkan_nilai' => $satu->tampilkan_nilai,
-                // Rekap dan rilis disembunyikan sampai ujiannya mulai.
-                'tersegel' => $tersegel->get($satu->id, false),
-            ]),
+                $dirilis = $satu->sudah_mengumpulkan > 0 && $satu->sudah_dirilis >= $satu->sudah_mengumpulkan;
+                $tersegelIni = $tersegel->get($satu->id, false);
+
+                return [
+                    'id' => $satu->id,
+                    'nama' => $satu->nama,
+                    'mapel' => $satu->mapel->nama,
+                    'jenis_ujian' => $satu->jenis_ujian,
+                    'jumlah_peserta' => $satu->peserta_count,
+                    'sudah_mengumpulkan' => $satu->sudah_mengumpulkan,
+                    'esai_belum_dikoreksi' => $esaiBelum,
+                    'jumlah_esai' => $satu->jumlah_esai,
+                    'jawaban_dibuang' => $satu->jawaban_dibuang_pada !== null,
+                    'belum_selesai' => $belumSelesai,
+                    'dirilis' => $dirilis,
+                    // Analisis butir hanya dibaca untuk paket yang memang
+                    // tinggal dirilis, karena ia membaca semua jawaban mentah.
+                    'rilis' => ! $tersegelIni && $belumSelesai === null && $esaiBelum === 0
+                        && $satu->sudah_mengumpulkan > 0 && ! $dirilis
+                        ? $this->infoRilis($satu)
+                        : null,
+                    // Rekap dan rilis disembunyikan sampai ujiannya mulai.
+                    'tersegel' => $tersegelIni,
+                ];
+            }),
         ]);
+    }
+
+    // Satu sumber untuk tombol Rilis di daftar Hasil, Rekap, dan layar selesai
+    // Koreksi esai, dengan penjaga yang sama dengan rilis. Null berarti belum
+    // bisa atau tidak ada lagi yang perlu dirilis. Segel diperiksa pemanggil.
+    // Soal yang mungkin salah kunci ikut dihitung, karena dulu peringatannya
+    // hanya ada di tab Analisis soal dan guru bisa merilis tanpa melihatnya.
+    private function infoRilis(PaketUjian $paket, ?array $butir = null): ?array
+    {
+        if (KoreksiEsai::alasanBelumBisa($paket) !== null || $this->esaiBelumDikoreksi($paket) > 0) {
+            return null;
+        }
+
+        $siswa = $paket->peserta()->where('status', 'dikumpulkan')->where('dirilis', false)->count();
+
+        if ($siswa === 0) {
+            return null;
+        }
+
+        // Sesudah jawaban mentah dibuang, analisis butir menganggap semua soal
+        // tidak pernah dijawab benar, jadi tidak dibaca.
+        $butir = $paket->jawaban_dibuang_pada === null ? $butir ?? AnalisisButir::hitung($paket) : [];
+
+        return [
+            'siswa' => $siswa,
+            // Supaya konfirmasi Rilis tidak menjanjikan siswa melihat
+            // nilainya kalau operator tidak mengizinkan.
+            'tampilkan_nilai' => (bool) $paket->tampilkan_nilai,
+            // Esai tidak punya kunci, jadi tidak ikut.
+            'perlu_diperiksa' => collect($butir)
+                ->where('perlu_diperiksa', true)
+                ->where('jenis', '!=', 'esai')
+                ->count(),
+        ];
     }
 
     // Pintu dari tombol Mulai koreksi di beranda dan Koreksi esai di daftar
@@ -246,6 +292,8 @@ class HasilController extends Controller
                 'skor' => $satu->skor === null ? null : (float) $satu->skor,
             ]);
 
+        $daftarEsai = $this->daftarEsai($paket);
+
         return Inertia::render('Guru/KoreksiEsai', [
             'paket' => ['id' => $paket->id, 'nama' => $paket->nama],
             'soal' => [
@@ -253,8 +301,11 @@ class HasilController extends Controller
                 'teks' => $soal->teks,
                 'bobot' => (float) $paket->soal()->whereKey($soal->id)->first()->pivot->bobot,
             ],
-            'daftarEsai' => $this->daftarEsai($paket),
+            'daftarEsai' => $daftarEsai,
             'jawaban' => $jawaban,
+            // Hanya sesudah esai terakhir dinilai, supaya tiap skor di tengah
+            // koreksi tidak ikut membaca analisis butir.
+            'rilis' => collect($daftarEsai)->sum('belum') === 0 ? $this->infoRilis($paket) : null,
         ]);
     }
 
@@ -350,6 +401,7 @@ class HasilController extends Controller
             'jumlahPerluDiperiksa' => collect($butir)->where('perlu_diperiksa', true)->count(),
             'esaiBelumDikoreksi' => $esaiBelum,
             'belumBisaCetak' => $this->alasanBelumBisaCetak($paket, $esaiBelum),
+            'rilis' => $this->infoRilis($paket, $butir),
             // Analisis butir soal dan kolom jumlah benar dihitung dari jawaban
             // mentah, jadi keduanya tidak tersedia lagi sesudah dibuang. Nilai
             // dan skor tetap terbaca karena tersimpan di peserta_ujian.

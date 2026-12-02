@@ -6,6 +6,7 @@ import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import TeksRumus from '../../Komponen/TeksRumus.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { tanyaRilis } from '../../rilis.js'
 import { datar } from '../../soal/rumus.js'
 
 const props = defineProps({
@@ -13,7 +14,19 @@ const props = defineProps({
     soal: { type: Object, required: true },
     daftarEsai: { type: Array, required: true },
     jawaban: { type: Array, required: true },
+    // Terisi sesudah esai terakhir dinilai dan ujiannya selesai.
+    rilis: { type: Object, default: null },
 })
+
+async function rilisNilai() {
+    const jawab = await tanyaRilis(props.paket.nama, props.rilis)
+
+    if (jawab === 'rilis') {
+        router.post('/guru/hasil/' + props.paket.id + '/rilis', {}, { preserveScroll: true, preserveState: true })
+    } else if (jawab === 'periksa') {
+        router.visit('/guru/hasil/' + props.paket.id + '/rekap?tab=butir')
+    }
+}
 
 const nomor = ref(props.jawaban.findIndex((satu) => satu.skor === null))
 const skor = ref('')
@@ -180,9 +193,24 @@ onUnmounted(() => window.removeEventListener('keydown', tanganiTombol))
                 >
                     Lanjut ke {{ esaiBerikutnya.nama }}
                 </Link>
-                <!-- Semua esai sudah dinilai, jadi langkah berikutnya Rilis nilai
-                     di daftar Hasil. -->
-                <Link v-else href="/guru/hasil" class="tombol tombol-utama tombol-kecil">Kembali ke hasil</Link>
+                <!-- Semua esai sudah dinilai, jadi langkah berikutnya Rilis nilai,
+                     langsung di sini tanpa kembali ke daftar Hasil. -->
+                <button
+                    v-else-if="rilis"
+                    type="button"
+                    class="tombol tombol-utama tombol-kecil"
+                    @click="rilisNilai"
+                >
+                    Rilis nilai
+                </button>
+                <Link
+                    v-if="! esaiBerikutnya"
+                    href="/guru/hasil"
+                    class="tombol tombol-kecil"
+                    :class="rilis ? 'tombol-sekunder' : 'tombol-utama'"
+                >
+                    Kembali ke hasil
+                </Link>
                 <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="pindahKe(0)">
                     Lihat lagi jawabannya
                 </button>

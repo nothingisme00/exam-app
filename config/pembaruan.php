@@ -21,6 +21,31 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-02-3',
+        'versi' => '1.71',
+        'guru' => [
+            [
+                'ikon' => 'hasil',
+                'judul' => 'Rilis nilai lebih dekat',
+                'isi' => [
+                    'Tombol Rilis juga di Rekap nilai',
+                    'Muncul sesudah esai terakhir dikoreksi',
+                    'Beranda langsung membuka rekap paketnya',
+                ],
+            ],
+            [
+                'ikon' => 'peringatan',
+                'judul' => 'Kunci salah diingatkan',
+                'isi' => [
+                    'Rilis menyebut soal yang mungkin salah kunci',
+                    'Tombol Periksa soal membuka Analisis soal',
+                    'Daftar Hasil bertanda Siap dirilis',
+                ],
+            ],
+        ],
+        'operator' => [],
+    ],
+    [
         'id' => '2026-12-02-2',
         'versi' => '1.70',
         'guru' => [],

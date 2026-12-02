@@ -5,6 +5,7 @@ import Ikon from '../../Komponen/Ikon.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import TeksRumus from '../../Komponen/TeksRumus.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { tanyaRilis } from '../../rilis.js'
 import { datar } from '../../soal/rumus.js'
 import { sebutUjian } from '../../sebutan.js'
 
@@ -19,12 +20,24 @@ const props = defineProps({
     esaiBelumDikoreksi: { type: Number, required: true },
     jawabanDibuang: { type: Boolean, default: false },
     belumBisaCetak: { type: String, default: null },
+    rilis: { type: Object, default: null },
 })
 
 const HURUF = ['A', 'B', 'C', 'D', 'E']
 const TAB = [{ nilai: 'nilai', kata: 'Rekap nilai' }, { nilai: 'butir', kata: 'Analisis soal' }]
 
-const tab = ref('nilai')
+// ?tab=butir dari kartu Rilis yang menyebut soal mungkin salah kunci.
+const tab = ref(new URLSearchParams(window.location.search).get('tab') === 'butir' ? 'butir' : 'nilai')
+
+async function rilisNilai() {
+    const jawab = await tanyaRilis(props.paket.nama, props.rilis)
+
+    if (jawab === 'rilis') {
+        router.post('/guru/hasil/' + props.paket.id + '/rilis', {}, { preserveScroll: true })
+    } else if (jawab === 'periksa') {
+        tab.value = 'butir'
+    }
+}
 const kata = ref('')
 const perbaikan = ref(null)
 const kunciBaru = ref([])
@@ -130,6 +143,11 @@ function simpanKunci(satu) {
                 </dl>
 
                 <div class="mt-4 flex flex-col gap-2 sm:flex-row md:mt-0 md:shrink-0">
+                    <!-- Pintu yang sama dengan daftar Hasil, supaya guru tidak
+                         kembali ke sana hanya untuk merilis. -->
+                    <button v-if="rilis" type="button" class="tombol tombol-utama tombol-kecil" @click="rilisNilai">
+                        Rilis nilai
+                    </button>
                     <!-- Tautan biasa, karena tujuannya halaman cetak di luar Inertia.
                          Mati sampai nilainya tidak bisa berubah lagi, keputusan
                          pemilik produk 16 Oktober 2026. -->

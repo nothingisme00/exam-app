@@ -179,8 +179,8 @@ class PekerjaanGuru
                     'jenis' => 'rilis',
                     'judul' => 'Nilai '.$satu->nama.' siap dirilis',
                     'jumlah' => $satu->belum_dirilis,
-                    'alamat' => '/guru/hasil',
-                    'tombol' => 'Buka hasil',
+                    'alamat' => '/guru/hasil/'.$satu->id.'/rekap',
+                    'tombol' => 'Buka rekap',
                 ];
             }
         }

@@ -3,22 +3,20 @@ import { Link, router } from '@inertiajs/vue3'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { tanyaRilis } from '../../rilis.js'
 import { sebutUjian } from '../../sebutan.js'
-import { tanya } from '../../tanya.js'
 
 defineProps({
     paket: { type: Array, required: true },
 })
 
-// Siswa hanya melihat nilainya kalau operator menyalakan Siswa boleh melihat
-// nilai di aturan paket, sesuai PRD 7.3.
 async function rilis(satu) {
-    const akibat = satu.tampilkan_nilai
-        ? 'Sesudah dirilis, siswa langsung bisa melihat nilainya.'
-        : 'Operator tidak mengizinkan siswa melihat nilai paket ini, jadi nilainya hanya masuk rekap.'
+    const jawab = await tanyaRilis(satu.nama, satu.rilis)
 
-    if (await tanya('Rilis nilai ' + satu.nama + '? ' + akibat, { tombol: 'Rilis' })) {
-        router.post('/guru/hasil/' + satu.id + '/rilis')
+    if (jawab === 'rilis') {
+        router.post('/guru/hasil/' + satu.id + '/rilis', {}, { preserveScroll: true })
+    } else if (jawab === 'periksa') {
+        router.visit('/guru/hasil/' + satu.id + '/rekap?tab=butir')
     }
 }
 </script>
@@ -37,10 +35,16 @@ async function rilis(satu) {
                                  disegel sampai ujiannya mulai. -->
                             <Lencana v-if="satu.tersegel">Disegel sampai ujian dimulai</Lencana>
                             <Lencana v-else-if="satu.dirilis" warna="hijau">Nilai sudah dirilis</Lencana>
-                            <Lencana v-else-if="satu.belum_bisa_koreksi">Ujian masih berlangsung</Lencana>
+                            <Lencana v-else-if="satu.belum_selesai">Ujian masih berlangsung</Lencana>
                             <Lencana v-else-if="satu.esai_belum_dikoreksi > 0" warna="kuning">
                                 {{ satu.esai_belum_dikoreksi }} esai menunggu koreksi
                             </Lencana>
+                            <template v-else-if="satu.rilis">
+                                <Lencana warna="biru">Siap dirilis</Lencana>
+                                <Lencana v-if="satu.rilis.perlu_diperiksa > 0" warna="merah">
+                                    {{ satu.rilis.perlu_diperiksa }} soal mungkin salah kunci
+                                </Lencana>
+                            </template>
                         </div>
                         <p class="mt-1 text-base text-slate-600">
                             {{ satu.mapel }} · {{ sebutUjian(satu.jenis_ujian) }} ·
@@ -48,14 +52,14 @@ async function rilis(satu) {
                         </p>
                         <!-- Esai baru dinilai sesudah semua ruangnya ditutup,
                              keputusan pemilik produk 11 Oktober 2026. -->
-                        <p v-if="! satu.tersegel && satu.belum_bisa_koreksi" class="mt-1 text-base text-slate-600">
-                            {{ satu.belum_bisa_koreksi }}
+                        <p v-if="! satu.tersegel && satu.belum_selesai" class="mt-1 text-base text-slate-600">
+                            {{ satu.belum_selesai }}
                         </p>
                     </div>
 
                     <div v-if="! satu.tersegel" class="mt-3 flex flex-wrap gap-2 sm:mt-0 sm:shrink-0">
                         <Link
-                            v-if="satu.jumlah_esai > 0 && ! satu.jawaban_dibuang && ! satu.belum_bisa_koreksi"
+                            v-if="satu.jumlah_esai > 0 && ! satu.jawaban_dibuang && ! satu.belum_selesai"
                             :href="'/guru/hasil/' + satu.id + '/koreksi'"
                             class="tombol tombol-kecil"
                             :class="satu.esai_belum_dikoreksi > 0 ? 'tombol-utama' : 'tombol-sekunder'"
@@ -68,13 +72,13 @@ async function rilis(satu) {
                         >
                             Rekap nilai
                         </Link>
-                        <!-- Tetap ada selama masih ada siswa yang mengumpulkan
-                             tapi belum dirilis, misalnya siswa susulan. -->
+                        <!-- Hanya kalau server menyebut siap, yaitu ujian selesai dan
+                             esai beres. Tetap ada selama masih ada siswa yang
+                             mengumpulkan tapi belum dirilis, misalnya susulan. -->
                         <button
-                            v-if="! satu.dirilis && satu.sudah_mengumpulkan > 0"
+                            v-if="satu.rilis"
                             type="button"
-                            class="tombol tombol-kecil"
-                            :class="satu.esai_belum_dikoreksi > 0 ? 'tombol-sekunder' : 'tombol-utama'"
+                            class="tombol tombol-utama tombol-kecil"
                             @click="rilis(satu)"
                         >
                             Rilis nilai
