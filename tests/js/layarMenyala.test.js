@@ -129,3 +129,158 @@ describe('layar HP tetap menyala', () => {
         expect(dibuat[0].release).toHaveBeenCalled()
     })
 })
+
+// Cadangan video tanpa suara untuk HP yang tidak punya atau menolak Wake
+// Lock, misalnya alamat http, Chrome lama, dan hemat baterai. Keputusan
+// pemilik produk 2 Desember 2026: layar mati tetap mengunci, jadi layarnya
+// dijaga supaya tidak mati sendiri.
+function dokumenTiruan({ adaSiaran = true, tolakPutar = false } = {}) {
+    const terpasang = []
+    const dok = {
+        visibilityState: 'visible',
+        body: { appendChild: (elemen) => terpasang.push(elemen) },
+        createElement(nama) {
+            if (nama === 'canvas') {
+                const gambar = []
+                const kanvas = {
+                    getContext: () => ({ fillRect: () => gambar.push(1) }),
+                    gambar,
+                }
+
+                if (adaSiaran) {
+                    kanvas.captureStream = vi.fn(() => ({ siaran: true }))
+                }
+
+                return kanvas
+            }
+
+            const video = {
+                paused: true,
+                style: {},
+                setAttribute: vi.fn(),
+                play: vi.fn(async () => {
+                    if (tolakPutar) {
+                        throw new DOMException('Ditolak', 'NotAllowedError')
+                    }
+
+                    video.paused = false
+                }),
+                pause: vi.fn(() => (video.paused = true)),
+                remove: vi.fn(() => terpasang.splice(terpasang.indexOf(video), 1)),
+            }
+
+            return video
+        },
+    }
+
+    return { dok, terpasang }
+}
+
+function siapkanVideo({ nav = {}, ...pilihan } = {}) {
+    const { dok, terpasang } = dokumenTiruan(pilihan)
+    const berubah = []
+    const waktu = { sekarang: 0 }
+    const penahan = buatPenahanLayar({ nav, dok, jam: () => waktu.sekarang, saatBerubah: (nilai) => berubah.push(nilai) })
+
+    return { penahan, dok, terpasang, berubah, waktu }
+}
+
+describe('cadangan video kalau Wake Lock tidak ada', () => {
+    it('memutar video dari kanvas di pojok halaman', async () => {
+        const { penahan, terpasang, berubah } = siapkanVideo()
+
+        expect(penahan.bisaMenyala()).toBe(true)
+
+        await penahan.tahan()
+
+        expect(terpasang).toHaveLength(1)
+        expect(terpasang[0].srcObject).toEqual({ siaran: true })
+        expect(terpasang[0].muted).toBe(true)
+        expect(terpasang[0].style.cssText).toContain('pointer-events:none')
+        expect(terpasang[0].paused).toBe(false)
+        expect(penahan.bisaMenyala()).toBe(true)
+        expect(berubah).toEqual([])
+    })
+
+    it('dipasang sekali dan diputar lagi kalau berhenti', async () => {
+        const { penahan, terpasang } = siapkanVideo()
+
+        await penahan.tahan()
+        terpasang[0].paused = true
+        await penahan.tahan()
+
+        expect(terpasang).toHaveLength(1)
+        expect(terpasang[0].play).toHaveBeenCalledTimes(2)
+        expect(terpasang[0].paused).toBe(false)
+    })
+
+    it('dipakai juga kalau Wake Lock ditolak', async () => {
+        const nav = { wakeLock: { request: vi.fn(async () => { throw new DOMException('Hemat daya', 'NotAllowedError') }) } }
+        const { penahan, terpasang } = siapkanVideo({ nav })
+
+        await penahan.tahan()
+
+        expect(nav.wakeLock.request).toHaveBeenCalledTimes(1)
+        expect(terpasang).toHaveLength(1)
+        expect(penahan.bisaMenyala()).toBe(true)
+    })
+
+    it('dibuang begitu Wake Lock berhasil', async () => {
+        const nav = { wakeLock: { request: vi.fn(async () => { throw new DOMException('Hemat daya', 'NotAllowedError') }) } }
+        const { penahan, terpasang, waktu } = siapkanVideo({ nav })
+
+        await penahan.tahan()
+        nav.wakeLock.request.mockImplementation(async () => penahanTiruan())
+        waktu.sekarang = 10000
+        await penahan.tahan()
+
+        expect(terpasang).toHaveLength(0)
+        expect(penahan.bisaMenyala()).toBe(true)
+    })
+
+    it('Wake Lock yang berhasil tidak membuat video', async () => {
+        const nav = { wakeLock: { request: vi.fn(async () => penahanTiruan()) } }
+        const { penahan, terpasang } = siapkanVideo({ nav })
+
+        await penahan.tahan()
+
+        expect(terpasang).toHaveLength(0)
+    })
+
+    it('video yang ditolak diputar menyebut layarnya bisa mati', async () => {
+        const { penahan, berubah } = siapkanVideo({ tolakPutar: true })
+
+        await penahan.tahan()
+
+        expect(penahan.bisaMenyala()).toBe(false)
+        expect(berubah).toEqual([false])
+    })
+
+    it('peramban tanpa siaran kanvas tetap menyebut layarnya bisa mati', async () => {
+        const { penahan, terpasang } = siapkanVideo({ adaSiaran: false })
+
+        expect(penahan.bisaMenyala()).toBe(false)
+
+        await penahan.tahan()
+
+        expect(terpasang).toHaveLength(0)
+    })
+
+    it('dibuang saat halaman ditinggalkan', async () => {
+        const { penahan, terpasang } = siapkanVideo()
+
+        await penahan.tahan()
+        penahan.lepas()
+
+        expect(terpasang).toHaveLength(0)
+    })
+
+    it('tidak diputar selama halaman tersembunyi', async () => {
+        const { penahan, dok, terpasang } = siapkanVideo()
+
+        dok.visibilityState = 'hidden'
+        await penahan.tahan()
+
+        expect(terpasang).toHaveLength(0)
+    })
+})

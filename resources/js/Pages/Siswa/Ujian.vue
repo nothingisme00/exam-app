@@ -223,8 +223,10 @@ const terkunci = computed(() => isi.value.sesi?.terkunci === true)
 // Layar yang mati sendiri ikut mengunci, jadi layarnya ditahan tetap menyala
 // selama halaman ujian terbuka. Diminta lagi tiap detik di detik() kalau HP
 // sempat menolak atau melepasnya, misalnya mode hemat baterai. HP yang tetap
-// tidak bisa, termasuk alamat http, diberi tahu di kartu Mulai mengerjakan.
-// Permintaan pemilik produk 30 November 2026.
+// tidak bisa diberi tahu di kartu Mulai mengerjakan. Permintaan pemilik produk
+// 30 November 2026. Sejak 2 Desember 2026 HP tanpa Wake Lock, termasuk alamat
+// http, memutar video kecil tanpa suara sebagai cadangan, lihat layarMenyala.js.
+// Layar yang dimatikan lewat tombol daya tetap mengunci.
 const penahanLayar = buatPenahanLayar({ saatBerubah: (nilai) => (layarBisaMenyala.value = nilai) })
 const layarBisaMenyala = ref(penahanLayar.bisaMenyala())
 

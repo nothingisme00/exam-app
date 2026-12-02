@@ -11133,9 +11133,9 @@ membuka WA. Hal yang gampang rusak:
 2. **`bisaMenyala()` false kalau fiturnya tidak ada atau permintaan terakhir
    ditolak,** lalu kartu Mulai mengerjakan menulis `PESAN_LAYAR_BISA_MATI`
    berwarna kuning dari `ujian/pesan.js`.
-3. Video kecil tanpa suara sebagai cadangan (cara NoSleep) sengaja tidak
-   dibuat. Alamat http di laptop sekolah dan peramban yang sangat lama hanya
-   mendapat kalimat itu.
+3. ~~Video kecil tanpa suara sebagai cadangan (cara NoSleep) sengaja tidak
+   dibuat.~~ Dibuat 2 Desember 2026 sesudah pemilik produk ditanya lagi
+   soal layar mati, lihat bagian cadangan video di akhir berkas.
 4. Belum dicoba di HP sungguhan: soal yang dibiarkan tanpa disentuh melewati
    waktu layar mati HP, dengan dan tanpa mode hemat baterai.
 
@@ -11763,3 +11763,50 @@ Operator di 1366 dan 360 piksel: tab Kelas XII bertitik merah terbuka sendiri,
 kotak berisi pengawas, token, dan angka, lembar kecil, tanpa geser ke samping
 di HP. Tesnya di `JagaTest`, `tests/js/hadir.test.js`, dan
 `tests/js/jadwal.test.js`.
+
+## Perubahan 2 Desember 2026: cadangan video supaya layar siswa tidak mati
+
+Pemilik produk minta layar mati tidak lagi mengunci soal siswa. Dijelaskan
+bahwa HP tidak bisa membedakan layar mati dari pindah ke WA, karena keduanya
+terbaca halaman tidak terlihat. Ditanya lewat cerita Siti yang membaca soal
+cerita panjang: layar mati sendiri dan tombol daya sama seringnya, dan pemilik
+produk memilih **aturan kunci tetap, layarnya dijaga supaya tidak mati
+sendiri**. Dua pilihan lain tidak dipilih: kembali dalam 10 detik tidak
+dikunci (siswa bisa mengintip Google sebentar), dan tidak pernah dikunci.
+Menekan tombol daya tetap mengunci. Jangan membuat layar mati tidak mengunci
+tanpa bertanya lagi. PRD 9.5 dan tabel risiko bagian 12 sudah diperbarui.
+Tidak ada perubahan server.
+
+Cadangannya di `resources/js/ujian/layarMenyala.js`, dipakai layar ujian dan
+papan pantau pengawas. Hal yang gampang rusak:
+
+1. **Wake Lock tetap yang pertama.** Video hanya diputar kalau
+   `nav.wakeLock` tidak ada atau permintaannya ditolak, dan dibuang begitu
+   Wake Lock berhasil.
+2. **Videonya siaran `canvas.captureStream(1)` di `srcObject`, bukan
+   berkas,** jadi tidak ada yang diunduh, tetap jalan saat jaringan mati, dan
+   tidak perlu disimpan service worker. Kanvas 2x2 piksel digambar ulang tiap
+   `tahan()` supaya siarannya tidak dianggap diam.
+3. **Dipasang di halaman, bukan `display: none`,** 2x2 piksel di pojok kiri
+   bawah, `opacity` 0,01, `pointer-events: none`, `aria-hidden`. Chrome
+   menghentikan video yang tidak terlihat. `tahan()` memutar lagi video yang
+   berhenti, misalnya sesudah halaman tersembunyi.
+4. **`bisaMenyala()` benar kalau Wake Lock dipegang atau video diputar.**
+   Bawaannya benar kalau salah satu fiturnya ada, jadi kalimat
+   `PESAN_LAYAR_BISA_MATI` hanya tampil kalau keduanya gagal. Pemeriksaan
+   `captureStream` dihitung sekali saat penahan dibuat.
+5. `catatKeluar`, `visibilitychange`, dan `ujian/fokus.js` tidak diubah.
+
+**Belum terbukti di HP sungguhan dan wajib dicoba sebelum ujian.** Chrome baru
+mungkin hanya menahan layar untuk video yang cukup besar, jadi video 2 piksel
+bisa tidak berpengaruh di sana. Di Chrome baru Wake Lock biasanya ada, jadi
+yang paling ditolong Chrome lama dan alamat http. Coba di HP Android: lewat
+alamat http laptop, lewat https dengan hemat baterai menyala, dan soal
+didiamkan melewati waktu layar mati HP. Kalau 2 piksel tidak cukup, ukurannya
+dinaikkan, dan itu ditanyakan dulu ke pemilik produk.
+
+Diperiksa lewat browse di 360 piksel di porta 8020 dengan ruang uji sementara
+di SMK Contoh yang sudah dihapus lagi: Chromium tanpa layar menolak Wake Lock,
+video terpasang dan diputar, kartu Mulai mengerjakan tidak lagi menulis kalimat
+layar bisa mati, dan halaman tidak bisa digeser ke samping. Tesnya di
+`tests/js/layarMenyala.test.js`.
