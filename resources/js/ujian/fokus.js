@@ -19,7 +19,17 @@ const BATAS_LUAS = 0.8
 // menutup atau HP yang diputar tidak mengunci.
 const BERTURUT = 2
 
-export function buatPenjaga({ win = window, dok = document } = {}) {
+// aktif false untuk HP tanpa layar penuh, yaitu iPhone, 2 Desember 2026.
+// Siswa iPhone terkunci beberapa detik setelah soal muncul tanpa menyentuh
+// apa pun, karena bilah alamat Safari mengubah tinggi jendela dan pegangannya
+// tidak bisa dipercaya. iPhone tidak punya jendela melayang maupun layar
+// dibelah dua, jadi penjaga ini tidak menjaga apa pun di sana. Pindah aplikasi
+// dan blur tetap mengunci.
+export function buatPenjaga({ win = window, dok = document, aktif = true } = {}) {
+    if (! aktif) {
+        return () => false
+    }
+
     let pernahDipegang = false
     let luasTerbesar = 0
     let berturut = 0

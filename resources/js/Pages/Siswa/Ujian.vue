@@ -56,7 +56,8 @@ const props = defineProps({
 const lebarTandaAir = Math.max(props.nama.length, props.kelas?.length ?? 0) * 11 + 64
 
 const mesin = buatMesin()
-const penjaga = buatPenjaga()
+const layarPenuhAda = layarPenuh.didukung()
+const penjaga = buatPenjaga({ aktif: layarPenuhAda })
 
 const siap = ref(false)
 const kosong = ref(false)
@@ -260,7 +261,7 @@ function saatTersembunyi() {
 // Layar penuh diminta lewat ketukan di halaman ini, bukan tombol Mulai ujian
 // di beranda, karena layar penuh lepas setiap halaman berganti. Kalau browser
 // menolak, kartunya tidak muncul lagi supaya siswa tidak terjebak.
-const layarPenuhAda = layarPenuh.didukung()
+// layarPenuhAda ditulis di atas, karena penjaga juga membacanya.
 const sedangPenuh = ref(layarPenuh.sedangPenuh())
 const pernahPenuh = ref(false)
 const layarPenuhDitolak = ref(false)

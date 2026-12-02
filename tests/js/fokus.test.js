@@ -130,4 +130,19 @@ describe('halaman ujian yang dilepas padahal masih terlihat', () => {
 
         expect(selama(dilepas, 2)).toBe(true)
     })
+
+    // iPhone tanpa layar penuh, 2 Desember 2026: bilah alamat Safari mengubah
+    // tinggi jendela dan pegangannya tidak bisa dipercaya, sedangkan jendela
+    // melayang dan layar dibelah dua tidak ada di iPhone.
+    it('penjaga yang dimatikan tidak pernah mengunci', () => {
+        const win = { innerWidth: 390, innerHeight: 750, devicePixelRatio: 3 }
+        const dok = { dipegang: true, activeElement: { tagName: 'BODY' }, hasFocus() { return this.dipegang } }
+        const dilepas = buatPenjaga({ win, dok, aktif: false })
+
+        dilepas(true)
+        win.innerHeight = 370
+        dok.dipegang = false
+
+        expect(selama(dilepas, 10)).toBe(false)
+    })
 })

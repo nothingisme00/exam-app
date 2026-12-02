@@ -10947,6 +10947,15 @@ terhitung keluar halaman. Hal yang gampang rusak:
 6. **Kotak tulis yang dipegang dikecualikan,** karena papan ketik HP lama
    mengecilkan jendela. Hitungan berturut dikosongkan selama soal tidak tampil,
    supaya peralihan dari kartu Kembali ke layar penuh tidak terbaca mengecil.
+7. **Penjaga tiap detik hanya untuk HP yang bisa layar penuh,** lewat
+   `buatPenjaga({ aktif: layarPenuhAda })`, sejak 2 Desember 2026. Pemilik
+   produk melaporkan siswa iPhone Safari terkunci beberapa detik setelah soal
+   muncul tanpa menyentuh apa pun: bilah alamat Safari di layar penuh semu
+   mengubah tinggi jendela, dan pegangannya tidak bisa dipercaya. iPhone tidak
+   punya jendela melayang maupun layar dibelah dua, jadi tidak ada yang hilang.
+   iPhone tetap dijaga `visibilitychange` dan `blur`. Kalau iPhone masih
+   terkunci seketika tanpa disentuh, `blur` berikutnya yang dimatikan untuk HP
+   tanpa layar penuh. iPad tetap memakai penjaga karena mendukung layar penuh.
 
 **Kalimat:** `PESAN_TERKUNCI` menyebut membuka aplikasi lain, kartu Mulai
 mengerjakan memakai `PESAN_SEBELUM_MULAI` yang tidak menyebut pengawas, dan
