@@ -12,10 +12,9 @@ const props = defineProps({
     alamat: { type: String, required: true },
     // Terisi kalau HP ini sudah pernah memilih ruang hari ini.
     nama: { type: String, default: null },
-    // Satu per ruang. Memilihnya berarti mengawasi semua jam ruang itu hari
-    // ini, keputusan pemilik produk 2 Desember 2026.
+    // Satu per ruang, berisi jam ruang itu yang bisa dipilih.
     ruang: { type: Array, required: true },
-    // Ruang yang sudah dipegang HP ini, selalu tampil tanpa memilih jenjang.
+    // Jam yang sudah dipegang HP ini, selalu tampil tanpa memilih jenjang.
     milik: { type: Array, default: () => [] },
     jenjang: { type: Array, required: true },
     hariIni: { type: String, required: true },
@@ -59,13 +58,27 @@ const ruangTampil = computed(() => {
         : satu.tingkat.includes(jenjang.value))
 })
 
-// Ruang yang tersaring keluar, atau keburu diambil orang lain, tidak boleh
-// ikut terkirim tanpa terlihat terpilih.
+// Ruang dipilih lewat namanya, lalu jamnya, karena pengawas berganti tiap jam.
+const ruangDipilih = ref(null)
+
+const jamTampil = computed(() => ruangTampil.value.find((satu) => satu.ruangan === ruangDipilih.value)?.jam ?? [])
+
+// Ruang yang tersaring keluar, atau keburu habis jamnya, dilepas.
 watch(ruangTampil, (daftar) => {
-    if (! daftar.some((satu) => satu.id === isian.sesi_id && satu.keadaan === 'kosong')) {
-        isian.sesi_id = null
+    if (! daftar.some((satu) => satu.ruangan === ruangDipilih.value && satu.keadaan === 'kosong')) {
+        ruangDipilih.value = null
     }
 })
+
+// Jam yang keburu diambil orang lain tidak boleh ikut terkirim tanpa
+// terlihat terpilih. Ruang dengan satu jam kosong langsung terpilih.
+watch(jamTampil, (daftar) => {
+    const kosong = daftar.filter((satu) => satu.keadaan === 'kosong')
+
+    if (! kosong.some((satu) => satu.id === isian.sesi_id)) {
+        isian.sesi_id = kosong.length === 1 ? kosong[0].id : null
+    }
+}, { immediate: true })
 
 // Hal pertama yang masih kurang, ditulis di samping tombol supaya pengawas
 // tahu kenapa tombolnya mati.
@@ -78,12 +91,14 @@ const kurang = computed(() => {
         return 'Pilih jenjang'
     }
 
-    return isian.sesi_id === null ? 'Pilih ruang' : null
+    if (ruangDipilih.value === null) {
+        return 'Pilih ruang'
+    }
+
+    return isian.sesi_id === null ? 'Pilih jam' : null
 })
 
 const adaKosong = computed(() => props.ruang.some((satu) => satu.keadaan === 'kosong'))
-
-const terpilih = computed(() => ruangTampil.value.find((satu) => satu.id === isian.sesi_id) ?? null)
 
 function awasi() {
     isian.post(props.alamat, { preserveScroll: true, onSuccess: () => isian.reset('sesi_id') })
@@ -160,19 +175,19 @@ function ganti(satu) {
                         >
                             <p class="text-base font-semibold">{{ satu.ruangan }}</p>
                             <p class="text-base text-slate-600">
-                                <span class="whitespace-nowrap">{{ satu.mulai }} - {{ satu.selesai }}</span><template v-if="satu.jam.length > 1"> · <span class="whitespace-nowrap">{{ satu.jam.length }} jam</span></template>
+                                {{ satu.mulai }} - {{ satu.selesai }}
                             </p>
                             <!-- Dua jam berbeda: papan pantau 30 menit dan token
                                  10 menit sebelum mulai. Dulu hanya jam pertama
                                  yang tertulis, 1 Desember 2026. -->
-                            <p v-if="satu.buka === null" class="mt-1 text-base text-merek-800">
+                            <p v-if="! satu.bisa_dibuka" class="mt-1 text-base text-merek-800">
                                 <span class="whitespace-nowrap">Daftar hadir mulai {{ satu.bisa_dibuka_mulai }}&nbsp;·</span> <span class="whitespace-nowrap">Token mulai {{ satu.token_mulai }}</span>
                             </p>
 
                             <div class="mt-3 flex flex-wrap gap-2">
                                 <Link
-                                    v-if="satu.buka !== null"
-                                    :href="'/pengawas/sesi/' + satu.buka"
+                                    v-if="satu.bisa_dibuka"
+                                    :href="'/pengawas/sesi/' + satu.id"
                                     class="tombol tombol-utama tombol-kecil"
                                 >
                                     Buka ruang ini
@@ -201,27 +216,38 @@ function ganti(satu) {
                     </Isian>
                 </div>
 
-                <!-- Satu pilihan per ruang, tanpa nama mapel, keputusan pemilik
-                     produk 2 Desember 2026. Ruang yang sudah diawasi orang lain
+                <!-- Satu pilihan per ruang tanpa nama mapel, lalu jamnya,
+                     karena pengawas berganti tiap jam. Keputusan pemilik
+                     produk 2 Desember 2026. Yang sudah diawasi orang lain
                      tetap terlihat tetapi tidak bisa dipilih. -->
-                <div v-if="ruangTampil.length" class="kartu">
-                    <Isian v-slot="{ id }" label="Ruang yang Anda awasi" :kesalahan="isian.errors.sesi_id">
-                        <select :id="id" v-model="isian.sesi_id" class="isian mt-2">
+                <div v-if="ruangTampil.length" class="kartu space-y-4">
+                    <Isian v-slot="{ id }" label="Ruang yang Anda awasi">
+                        <select :id="id" v-model="ruangDipilih" class="isian mt-2">
                             <option :value="null" disabled>Pilih ruang</option>
                             <option
                                 v-for="satu in ruangTampil"
-                                :key="satu.id"
-                                :value="satu.id"
+                                :key="satu.ruangan"
+                                :value="satu.ruangan"
                                 :disabled="satu.keadaan !== 'kosong'"
                             >
-                                {{ satu.ruangan }} · {{ satu.keadaan === 'kosong' ? satu.mulai + ' - ' + satu.selesai : 'diawasi ' + satu.pengawas }}
+                                {{ satu.keadaan === 'kosong' ? satu.ruangan : satu.ruangan + ' · diawasi ' + satu.pengawas }}
                             </option>
                         </select>
                     </Isian>
 
-                    <p v-if="terpilih && terpilih.jam.length > 1" class="mt-2 text-base text-slate-600">
-                        Jam ujian {{ terpilih.jam.join(', ') }}
-                    </p>
+                    <Isian v-if="ruangDipilih !== null" v-slot="{ id }" label="Jam" :kesalahan="isian.errors.sesi_id">
+                        <select :id="id" v-model="isian.sesi_id" class="isian mt-2">
+                            <option :value="null" disabled>Pilih jam</option>
+                            <option
+                                v-for="satu in jamTampil"
+                                :key="satu.id"
+                                :value="satu.id"
+                                :disabled="satu.keadaan !== 'kosong'"
+                            >
+                                {{ satu.mulai }} - {{ satu.selesai }}{{ satu.keadaan === 'kosong' ? '' : ' · diawasi ' + satu.pengawas }}
+                            </option>
+                        </select>
+                    </Isian>
                 </div>
             </template>
 

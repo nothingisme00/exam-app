@@ -8765,8 +8765,8 @@ Hal yang gampang rusak:
 2. **Ruang yang sudah dipegang (`milik_saya`) selalu tampil di bagian Ruang
    Anda,** di luar saringan jenjang. Pilihan jenjang hanya dari ruang lain,
    jadi jenjang yang ruangnya sudah dipegang semua tidak muncul. Sejak 2
-   Desember 2026 lewat prop `milik`, satu kartu per ruang, lihat bagian satu
-   ruang sekali di akhir berkas.
+   Desember 2026 lewat prop `milik`, tetap satu kartu per jam, lihat bagian
+   satu ruang sekali di akhir berkas.
 3. **Ruang tanpa siswa berkelas** (jadwal susulan yang belum diisi) hanya
    muncul lewat pilihan Ruang lain, bernilai `RUANG_LAIN` nol. Tanpa pilihan
    itu ruangnya tidak bisa diambil sama sekali.
@@ -11618,45 +11618,41 @@ ujinya sudah dihapus dan paket 20 kembali draf. Tesnya di `SesiUjianTest`,
 
 Di link pengawas bersama satu ruang dulu muncul berkali kali, satu kartu per
 jam ujian beserta daftar mapelnya. Pemilik produk minta pilihan ruang jadi
-dropdown yang tidak muncul per mata pelajaran, dan memilih dari pratinjau:
-**tiap ruang muncul sekali, dan memilihnya berarti mengawasi ruang itu untuk
-semua jam ujian hari itu yang belum ada pengawasnya.** Ruang sekali lalu pilih
-jam, dan tetap per jam tanpa mapel, tidak dipilih. PRD bagian 3 sudah
+dropdown yang tidak muncul per mata pelajaran. **Tiap ruang muncul sekali di
+dropdown Ruang, lalu dropdown Jam berisi jam ujian ruang itu, satu jam sekali
+pilih,** karena pengawas berganti tiap jam di ruang yang sama. Pengawas yang
+menjaga dua jam memilih lagi untuk jam berikutnya. PRD bagian 3 sudah
 diperbarui. Tidak ada migrasi.
 
-Dropdown Ruang yang Anda awasi di `Pages/Pengawas/Jaga.vue` duduk di bawah
-dropdown jenjang, bertulisan `X DKV · 07:45 - 11:45`, dan ruang yang semua
-jamnya diawasi orang lain jadi pilihan mati `X FARMASI B · diawasi Bu Rina`.
-Sesudah memilih, satu baris "Jam ujian 07:45, 08:45". Kartu Ruang Anda satu per
-ruang. Hal yang gampang rusak:
+Versi pertama di hari yang sama (commit `5dec713`) membuat satu pilihan ruang
+mengambil semua jamnya, lalu diralat pemilik produk karena pengawas berganti
+tiap jam. Jangan kembali ke bentuk itu tanpa bertanya. Centang beberapa jam
+sekaligus ditawarkan dan tidak dipilih.
+
+Hal yang gampang rusak di `JagaController::buka` dan `Pages/Pengawas/Jaga.vue`:
 
 1. **Ruang dikenali lewat `ruangan` yang sama persis,** sama dengan cetak
-   daftar hadir per ruang, di `JagaController::buka`, `pilih`, dan `lepas`.
-2. **Dua prop:** `ruang` untuk dropdown (ruang yang punya jam kosong, atau
-   yang semua jamnya dipegang orang lain dan tidak ada milik HP ini) dan
-   `milik` untuk Ruang Anda. Ruang yang sebagian jamnya milik HP ini dan
-   sebagian masih kosong ada di keduanya. Keduanya urut `UrutKelas::banding`
-   atas nama ruang, bukan jam. Query mapel dan `nomor_sesi` sudah dibuang.
-3. **`milik.buka` adalah jam pertama milik HP ini yang papan pantaunya sudah
-   terbuka** (`dalamJamTugas` pemegang). Jam berikutnya dibuka dari lembar jaga
-   lagi sesudah jam ini ditutup, karena Tutup sesi mengantar pengawas dari link
-   ke sini. Jam daftar hadir dan token ditulis dari jam pertama selama `buka`
-   null.
-4. **`pilih` tetap menerima `sesi_id` satu jam,** jadi halaman lama yang masih
-   terbuka di HP ikut mengambil seluruh ruangnya. Semua jam ruang itu dikunci
-   `lockForUpdate` urut id di dalam transaksi. Jam yang dipegang orang lain,
-   misalnya lewat link per ruang, dilewati. Jam yang lewat `akhirTugas`
+   daftar hadir per ruang. Nama ruang berupa angka saja jadi kunci angka di
+   `groupBy`, jadi ditulis ulang sebagai teks.
+2. **Prop `ruang` satu per ruang berisi `jam`,** yaitu jam yang bukan milik HP
+   ini dan belum lewat, masing masing `id`, `mulai`, `selesai`, `keadaan`, dan
+   `pengawas`. Ruang yang semua jamnya diawasi orang lain jadi pilihan mati
+   `XII DKV 2 · diawasi Pak Joko`, begitu juga jamnya. Urut
+   `UrutKelas::banding` atas nama ruang. Query mapel dan `nomor_sesi` sudah
    dibuang.
-5. **Satu jam yang bentrok dengan ruang lain milik HP ini menolak seluruh
-   ruang,** dengan kalimat "Anda sudah memegang Lab 1 pukul 12:00.", supaya
-   tidak ada jam yang tertinggal tanpa pengawas tanpa disadari.
-6. **Ganti ruang melepas semua jam ruang itu sekaligus, atau tidak sama
-   sekali** kalau salah satunya sudah dibuka, di dalam transaksi berkunci.
-7. **Link per ruang (`LinkController`) tetap per jam.** Operator yang perlu
-   pengawas berbeda tiap jam memakai link per ruang.
+3. **Prop `milik` satu kartu per jam,** urut jam lalu nama lewat
+   `UrutKelas::ruang`, karena tiap jam dipegang terpisah.
+4. **`pilih` dan `lepas` per jam** lewat `sesi_id`, sama dengan sebelum
+   perubahan ini. Kalimat bentrok sekarang menyebut ruang dan jamnya, "Anda
+   sudah memegang Lab 1 pukul 12:00.", dan pesan berhasil menyebut jamnya.
+5. **Dropdown Ruang bernilai nama ruang (`ruangDipilih`), dropdown Jam bernilai
+   `sesi_id`.** Ruang yang jam kosongnya hanya satu langsung terpilih. Sesudah
+   berhasil `sesi_id` dikosongkan, jadi jam lain di ruang yang sama tidak
+   terpilih sendiri.
+6. **Link per ruang (`LinkController`) tidak berubah.**
 
 Diperiksa lewat browse di 360 dan 1366 piksel di porta 8020 dengan empat ruang
 uji sementara di SMK Contoh yang sudah dihapus lagi beserta akun pengawasnya:
-XII DKV 1 dua jam tampil sekali, XII DKV 2 yang diawasi orang lain mati, kedua
-jam XII DKV 1 terisi pengawas dan perangkat yang sama, dan Ganti ruang melepas
-keduanya. Tesnya di `JagaTest`, sudah dibuktikan merah di kode lama.
+XII DKV 1 dua jam tampil sekali, memilih jam 11:00 hanya mengisi jam itu, HP
+pengawas lain melihat jam 11:00 diawasi Bu Rina dan jam 09:00 langsung
+terpilih. Tesnya di `JagaTest`, sudah dibuktikan merah di kode sebelumnya.

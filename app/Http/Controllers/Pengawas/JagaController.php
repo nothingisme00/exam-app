@@ -88,61 +88,46 @@ class JagaController extends Controller
             ->all();
         $tingkat = $tingkat->groupBy('sesi_id');
 
-        // Satu ruang muncul sekali, dan memilihnya berarti mengawasi semua jam
-        // ruang itu hari ini, keputusan pemilik produk 2 Desember 2026. Dulu
-        // tiap jam satu kartu beserta mapelnya. Ruang dikenali lewat nama yang
-        // sama persis, sama dengan cetak daftar hadir per ruang.
-        $milik = [];
-        $pilihan = [];
-        $jam = fn (Collection $sesi) => $sesi->map(fn (SesiUjian $satu) => $satu->jadwal_mulai->format('H:i'))->values()->all();
+        [$punyaSaya, $lain] = $ruang->partition(fn (SesiUjian $sesi) => $this->milik($sesi, $saya));
 
-        foreach ($ruang->groupBy('ruangan') as $nama => $sesi) {
-            [$punyaSaya, $lain] = $sesi->partition(fn (SesiUjian $satu) => $this->milik($satu, $saya));
-            $kosong = $lain->whereNull('pengawas_id');
+        // Ruang Anda satu kartu per jam, karena pengawas berganti tiap jam.
+        $milik = UrutKelas::ruang($punyaSaya)->map(fn (SesiUjian $sesi) => [
+            'id' => $sesi->id,
+            'ruangan' => $sesi->ruangan,
+            'mulai' => $sesi->jadwal_mulai->format('H:i'),
+            'selesai' => $sesi->jadwal_selesai->format('H:i'),
+            'bisa_dilepas' => $sesi->status === 'terjadwal',
+            'bisa_dibuka' => WewenangPengawas::dalamJamTugas($sesi, pemegang: true),
+            'bisa_dibuka_mulai' => self::jamBuka($sesi),
+            // Jam Buka sesi di papan pantau, ditulis terpisah dari jam daftar
+            // hadir di atas. 1 Desember 2026.
+            'token_mulai' => BukaRuang::bisaDibukaMulai($sesi)->format('H:i'),
+        ])->all();
 
-            if ($punyaSaya->isNotEmpty()) {
-                $pertama = $punyaSaya->first();
+        // Satu ruang muncul sekali di dropdown, lalu jamnya dipilih sendiri
+        // karena pengawas berganti tiap jam. Keputusan pemilik produk 2
+        // Desember 2026, dulu tiap jam satu kartu beserta mapelnya. Ruang
+        // dikenali lewat nama yang sama persis, sama dengan cetak daftar hadir
+        // per ruang.
+        $pilihan = $lain->groupBy('ruangan')->map(function (Collection $sesi, $nama) use ($tingkat) {
+            $kosong = $sesi->whereNull('pengawas_id');
 
-                $milik[] = [
-                    'id' => $pertama->id,
-                    'ruangan' => $nama,
-                    'mulai' => $pertama->jadwal_mulai->format('H:i'),
-                    'selesai' => $punyaSaya->max('jadwal_selesai')->format('H:i'),
-                    'jam' => $jam($punyaSaya),
-                    // Jam yang papan pantaunya sudah terbuka. Jam sesudahnya
-                    // dibuka dari sini lagi begitu jam ini ditutup.
-                    'buka' => $punyaSaya->first(fn (SesiUjian $satu) => WewenangPengawas::dalamJamTugas($satu, pemegang: true))?->id,
-                    'bisa_dibuka_mulai' => self::jamBuka($pertama),
-                    // Jam Buka sesi di papan pantau, ditulis terpisah dari jam
-                    // daftar hadir di atas. 1 Desember 2026.
-                    'token_mulai' => BukaRuang::bisaDibukaMulai($pertama)->format('H:i'),
-                    'bisa_dilepas' => $punyaSaya->every(fn (SesiUjian $satu) => $satu->status === 'terjadwal'),
-                ];
-            }
-
-            // Ruang yang semua jamnya sudah milik HP ini cukup di Ruang Anda.
-            if ($kosong->isEmpty() && $punyaSaya->isNotEmpty()) {
-                continue;
-            }
-
-            $tampil = $kosong->isNotEmpty() ? $kosong : $lain;
-
-            $pilihan[] = [
-                'id' => $tampil->first()->id,
-                'ruangan' => $nama,
-                'mulai' => $tampil->first()->jadwal_mulai->format('H:i'),
-                'selesai' => $tampil->max('jadwal_selesai')->format('H:i'),
-                'jam' => $jam($tampil),
+            return [
+                // Nama ruang berupa angka saja jadi kunci angka di groupBy.
+                'ruangan' => (string) $nama,
                 'tingkat' => $sesi->flatMap(fn (SesiUjian $satu) => $tingkat->get($satu->id, collect())->pluck('tingkat'))
                     ->unique()->sort()->values()->all(),
                 'keadaan' => $kosong->isNotEmpty() ? 'kosong' : 'terisi',
-                'pengawas' => $kosong->isEmpty() ? $lain->pluck('pengawas.nama')->filter()->unique()->join(', ') : null,
+                'pengawas' => $kosong->isEmpty() ? $sesi->pluck('pengawas.nama')->filter()->unique()->join(', ') : null,
+                'jam' => $sesi->map(fn (SesiUjian $satu) => [
+                    'id' => $satu->id,
+                    'mulai' => $satu->jadwal_mulai->format('H:i'),
+                    'selesai' => $satu->jadwal_selesai->format('H:i'),
+                    'keadaan' => $satu->pengawas_id === null ? 'kosong' : 'terisi',
+                    'pengawas' => $satu->pengawas?->nama,
+                ])->values()->all(),
             ];
-        }
-
-        $urut = fn (array $a, array $b) => UrutKelas::banding($a['ruangan'], $b['ruangan']);
-        usort($milik, $urut);
-        usort($pilihan, $urut);
+        })->sort(fn (array $a, array $b) => UrutKelas::banding($a['ruangan'], $b['ruangan']))->values()->all();
 
         return $this->halaman('pilih', $kunci, $saya?->nama, $pilihan, $jenjang, $milik);
     }
@@ -156,47 +141,27 @@ class JagaController extends Controller
 
         $perangkat = $request->cookie(LinkController::KUKI) ?: Str::random(40);
 
-        // Semua jam ruang itu dikunci per baris supaya dua HP yang menekan
-        // bersamaan tidak sama sama menjadi pengawasnya. sesi_id tetap satu
-        // jam, jadi halaman lama yang masih terbuka di HP ikut mengambil semua
-        // jam ruangnya.
-        [$sesi, $saya, $jumlah] = DB::transaction(function () use ($sekolah, $isian, $saya, $perangkat) {
-            $dipilih = $this->ruang($sekolah)->whereKey($isian['sesi_id'])->first();
+        // Dikunci per baris supaya dua HP yang menekan bersamaan tidak sama
+        // sama menjadi pengawas jam itu.
+        [$sesi, $saya] = DB::transaction(function () use ($sekolah, $isian, $saya, $perangkat) {
+            $sesi = $this->ruang($sekolah)->whereKey($isian['sesi_id'])->lockForUpdate()->first();
 
-            $semua = $dipilih === null ? collect() : $this->ruang($sekolah)
-                ->where('ruangan', $dipilih->ruangan)
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get()
-                ->filter(fn (SesiUjian $satu) => $this->belumLewat($satu));
-
-            if ($semua->isEmpty()) {
+            if ($sesi === null || ! $this->belumLewat($sesi)) {
                 throw ValidationException::withMessages(['sesi_id' => 'Ruang ini tidak bisa dipilih.']);
             }
 
-            // Jam yang dipegang orang lain, misalnya lewat link per ruang,
-            // dilewati. Jam lain tetap diambil.
-            $ambil = $semua->filter(fn (SesiUjian $satu) => $satu->pengawas_id === null || $this->milik($satu, $saya))->values();
-
-            if ($ambil->isEmpty()) {
+            if ($sesi->pengawas_id !== null && ! $this->milik($sesi, $saya)) {
                 throw ValidationException::withMessages([
-                    'sesi_id' => $dipilih->ruangan.' sudah diawasi '.$semua->pluck('pengawas.nama')->filter()->unique()->join(', ').'.',
+                    'sesi_id' => $sesi->ruangan.' pukul '.$sesi->jadwal_mulai->format('H:i').' sudah diawasi '.$sesi->pengawas->nama.'.',
                 ]);
             }
 
             // Satu orang tidak bisa berdiri di dua ruang pada jam yang sama.
-            // Satu jam yang bentrok menolak seluruh ruang, supaya tidak ada jam
-            // yang tertinggal tanpa pengawas tanpa disadari.
             $bentrok = $saya === null ? null : SesiUjian::where('pengawas_id', $saya->id)
-                ->whereKeyNot($semua->modelKeys())
+                ->whereKeyNot($sesi->id)
                 ->where('status', '!=', 'ditutup')
-                ->where(function (Builder $kueri) use ($ambil) {
-                    foreach ($ambil as $satu) {
-                        $kueri->orWhere(fn (Builder $jam) => $jam
-                            ->where('jadwal_mulai', '<', $satu->jadwal_selesai)
-                            ->where('jadwal_selesai', '>', $satu->jadwal_mulai));
-                    }
-                })
+                ->where('jadwal_mulai', '<', $sesi->jadwal_selesai)
+                ->where('jadwal_selesai', '>', $sesi->jadwal_mulai)
                 ->orderBy('jadwal_mulai')
                 ->first();
 
@@ -214,12 +179,12 @@ class JagaController extends Controller
                 'kata_sandi' => Str::random(40),
             ]);
 
-            SesiUjian::whereKey($ambil->modelKeys())->update([
+            $sesi->forceFill([
                 'pengawas_id' => $saya->id,
                 'perangkat_pengawas' => LinkController::sidik($perangkat),
-            ]);
+            ])->save();
 
-            return [$ambil->sortBy('jadwal_mulai')->first(), $saya, $ambil->count()];
+            return [$sesi, $saya];
         });
 
         Auth::login($saya);
@@ -229,16 +194,15 @@ class JagaController extends Controller
         // terbuka di jam tugas.
         $balik = WewenangPengawas::dalamJamTugas($sesi)
             ? redirect('/pengawas/sesi/'.$sesi->id)
-            : redirect($alamat)->with('berhasil', $sesi->ruangan.' Anda pegang'.($jumlah > 1 ? ' untuk '.$jumlah.' jam' : '')
-                .'. Bisa dibuka mulai '.self::jamBuka($sesi).'.');
+            : redirect($alamat)->with('berhasil', $sesi->ruangan.' pukul '.$sesi->jadwal_mulai->format('H:i')
+                .' Anda pegang. Bisa dibuka mulai '.self::jamBuka($sesi).'.');
 
         return $balik->withCookie(cookie(LinkController::KUKI, $perangkat, LinkController::UMUR_KUKI_MENIT));
     }
 
     // Salah pilih dibetulkan sendiri selama ruangnya belum dibuka. Sesudah
     // token terbit, melepas ruang berarti meninggalkan siswa yang sedang
-    // ujian, jadi itu urusan operator lewat Ganti link. Semua jam ruang itu
-    // dilepas sekaligus, atau tidak sama sekali kalau salah satunya dibuka.
+    // ujian, jadi itu urusan operator lewat Ganti link.
     public function lepas(LepasRuangRequest $request): RedirectResponse
     {
         $alamat = $request->alamat;
@@ -251,27 +215,13 @@ class JagaController extends Controller
             return redirect($alamat);
         }
 
-        $dibuka = DB::transaction(function () use ($sesi, $saya) {
-            $semua = SesiUjian::where('pengawas_id', $saya->id)
-                ->where('ruangan', $sesi->ruangan)
-                ->whereDate('jadwal_mulai', $sesi->jadwal_mulai)
-                ->where('status', '!=', 'ditutup')
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get();
+        if ($sesi->status !== 'terjadwal') {
+            return redirect($alamat)->with('pesan', 'Ruang ini sudah dibuka. Hubungi operator.');
+        }
 
-            if ($semua->contains(fn (SesiUjian $satu) => $satu->status !== 'terjadwal')) {
-                return true;
-            }
+        $sesi->forceFill(['pengawas_id' => null, 'perangkat_pengawas' => null])->save();
 
-            SesiUjian::whereKey($semua->modelKeys())->update(['pengawas_id' => null, 'perangkat_pengawas' => null]);
-
-            return false;
-        });
-
-        return $dibuka
-            ? redirect($alamat)->with('pesan', 'Ruang ini sudah dibuka. Hubungi operator.')
-            : redirect($alamat);
+        return redirect($alamat);
     }
 
     public static function jamBuka(SesiUjian $sesi): string
