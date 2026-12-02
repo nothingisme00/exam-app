@@ -5182,7 +5182,8 @@ Hal yang gampang rusak:
    lengkap diambil kalau penandanya berubah, gagal dibaca, atau tiap putaran
    keenam (`perluSegarPenuh` di `keluarHalaman.js`), karena keadaan terputus
    dan angka terjawab tidak ikut penanda. Beranda Pengawasan dan Semua siswa
-   hari ini tetap 30 detik.
+   hari ini ikut tiap 5 detik sejak 2 Desember 2026, lihat bagian layar
+   pengawasan operator tiap 5 detik di akhir berkas.
 3. **Alarm tanpa sakelar dan tanpa tombol.** `siapkanBunyi` dipanggil di
    setiap `click` dan `keydown` di fase tangkap, bukan sekali, karena konteks
    suara jatuh ke `suspended` sesudah HP terkunci. **Wajib `click`, bukan
@@ -7461,7 +7462,9 @@ Dicatat dan tidak diubah:
 2. Token baru sesudah Buka kembali di Semua siswa hari ini hilang kalau
    barisnya tersaring keluar, misalnya penyaring Selesai. Tokennya tetap
    tertulis di kartu ruang beranda Pengawasan.
-3. Pilihan ruang di Semua siswa hari ini tidak ikut disegarkan.
+3. ~~Pilihan ruang di Semua siswa hari ini tidak ikut disegarkan.~~ Ikut
+   sejak 2 Desember 2026, lihat bagian layar pengawasan operator tiap 5 detik
+   di akhir berkas.
 4. Beranda Pengawasan dan Semua siswa hari ini menyegar lewat `router.reload`
    tanpa batas waktu. Tanpa sirene, jadi dibiarkan.
 5. HP tanpa layanan Google bisa mengizinkan notifikasi tetapi langganannya
@@ -11810,3 +11813,56 @@ di SMK Contoh yang sudah dihapus lagi: Chromium tanpa layar menolak Wake Lock,
 video terpasang dan diputar, kartu Mulai mengerjakan tidak lagi menulis kalimat
 layar bisa mati, dan halaman tidak bisa digeser ke samping. Tesnya di
 `tests/js/layarMenyala.test.js`.
+
+## Perubahan 2 Desember 2026: layar pengawasan operator tiap 5 detik
+
+Pemilik produk minta papan pantau di sisi operator diperbarui realtime. Papan
+pantau satu ruang sudah bertanya tiap 5 detik, tetapi beranda Pengawasan (tabel
+kelas kali jam) dan Semua siswa hari ini masih menyegar penuh tiap 30 detik.
+Dipilih: **keduanya ikut, tiap 5 detik tanpa program baru di server**.
+Websocket ditawarkan lagi dan tidak dipilih, sama dengan keputusan 18 November.
+Tidak ada migrasi, tidak ada alamat baru, alamat API tetap tujuh.
+
+Polanya sama dengan papan pantau satu ruang: tiap 5 detik layar memuat ulang
+prop `penanda` saja, dan daftar lengkap hanya dimuat kalau penandanya berubah,
+gagal dibaca, atau tiap putaran keenam, karena keadaan terputus, waktu habis,
+dan pita tidak hadir berubah oleh jam, bukan oleh data. Hal yang gampang rusak:
+
+1. **Satu pintu di layar `segarDenganPenanda` di `resources/js/segar.js`,**
+   memakai `perluSegarPenuh` dan `JEDA_PANTAU_DETIK` dari `keluarHalaman.js`.
+   `muatUlang` sekarang mengembalikan props halaman yang baru, atau null kalau
+   gagal. Diuji `tests/js/segar.test.js`.
+2. **Penanda ikut halaman pertama sebagai `fn () =>`, bukan
+   `Inertia::optional`,** supaya putaran pertama tidak perlu memuat lengkap
+   lagi. Layar menerimanya lewat prop `penanda`.
+3. **Prop berat wajib closure.** `SesiController::index` membaca semuanya lewat
+   `bacaBeranda`, dipanggil sekali per permintaan lewat closure `$baca`, dan
+   `sesi`, `jadwal`, serta `tidakHadir` memakai `fn () =>`. `hariIni` juga
+   membungkus `sesi` dan `peserta`. Tanpa itu tanya penanda tiap 5 detik ikut
+   membaca `KeadaanPeserta::daftar` untuk 500 siswa, karena Inertia hanya
+   melewati closure yang tidak diminta. Prop baru yang berat di kedua halaman
+   wajib ikut dibungkus. `BukaRuang::bukaSendiri` sengaja tetap di luar,
+   karena itu jaring kalau penjadwal mati.
+4. **`KeadaanPeserta::penandaHariIni(sekolah, denganJawaban)`:** sidik md5
+   semua sesi sekolah itu hari ini (id, status, token, pengawas, ruang, jam)
+   ditambah agregat peserta. Agregatnya satu helper `angkaPeserta`, dipakai
+   juga penanda papan pantau satu ruang, dan sejak hari ini ikut menjumlah
+   `jumlah_buka_kembali`. Kalau tabel atau baris siswa mulai menampilkan kolom
+   peserta lain, tambahkan kolomnya ke helper itu.
+5. **Beranda tanpa jumlah jawaban, Semua siswa hari ini dengan.** Tabel beranda
+   tidak menulis terjawab, jadi tanpa itu berandanya tidak memuat ulang tiap
+   ada jawaban masuk. Akibat yang diterima: selama ujian berjalan Semua siswa
+   hari ini memuat ulang lengkap hampir tiap 5 detik, satu `KeadaanPeserta::daftar`
+   untuk semua siswa hari itu per tab operator.
+6. **Pilihan ruang Semua siswa hari ini sekarang ikut disegarkan,** karena
+   `sesi` ikut dimuat bersama `peserta`.
+7. Tombol di baris siswa Semua siswa hari ini langsung memuat `peserta` dan
+   `penanda`, tanpa menunggu putaran.
+
+Diperiksa lewat browse di 1366 piksel di porta 8020 dengan ruang uji sementara
+XII DKV 1 di SMK Contoh yang sudah dihapus lagi: selama tidak ada perubahan
+hanya `penanda` yang diminta tiap sekitar 5 detik, siswa yang dikunci lewat
+skrip PHP muncul sebagai "1 terkunci" beserta pita perlu ditolong dalam satu
+putaran, lembar ruang yang sedang terbuka tetap terbuka dan angkanya ikut
+berganti, dan di Semua siswa hari ini kunci yang dibuka lewat skrip PHP hilang
+dalam satu putaran. Tesnya di `HariIniTest` dan `tests/js/segar.test.js`.

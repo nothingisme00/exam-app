@@ -7,8 +7,10 @@ use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 // Baris peserta seperti yang dilihat pengawas. Dipakai papan pantau satu
 // ruang dan halaman cari peserta lintas ruang, supaya siswa yang sama selalu
@@ -135,20 +137,53 @@ class KeadaanPeserta
     // terputus tetap tidak ikut, karena berubah oleh waktu, bukan oleh data.
     public static function penanda(SesiUjian $sesi): string
     {
-        $angka = $sesi->peserta()->toBase()->selectRaw(
+        return implode('-', [$sesi->status, $sesi->token, ...self::angkaPeserta($sesi->peserta()->toBase(), true)]);
+    }
+
+    // Penanda semua ruang sekolah itu hari ini, untuk beranda Pengawasan dan
+    // Semua siswa hari ini milik operator, yang bertanya tiap 5 detik sejak 2
+    // Desember 2026. Sidik sesinya menangkap ruang baru, ruang dihapus, ganti
+    // jam, buka, tutup, dan pengawas yang masuk lewat link. Beranda tanpa
+    // jumlah jawaban, karena tabelnya tidak menulis terjawab dan tanpa itu
+    // berandanya memuat ulang tiap ada jawaban masuk.
+    public static function penandaHariIni(int $sekolahId, bool $denganJawaban): string
+    {
+        $sesi = SesiUjian::query()
+            ->whereHas('tahunAjaran', fn ($isi) => $isi->where('sekolah_id', $sekolahId))
+            ->whereDate('jadwal_mulai', today());
+
+        $sidik = (clone $sesi)->toBase()->selectRaw(
+            "count(*) as semua, md5(coalesce(string_agg(concat_ws(':', id, status, token, pengawas_id, ruangan,
+                jadwal_mulai, jadwal_selesai), ',' order by id), '')) as sidik",
+        )->first();
+
+        $angka = self::angkaPeserta(
+            PesertaUjian::query()->toBase()->whereIn('sesi_id', (clone $sesi)->select('id')),
+            $denganJawaban,
+        );
+
+        return implode('-', [...array_values((array) $sidik), ...$angka]);
+    }
+
+    // Agregat peserta yang dibaca kedua penanda, supaya kolomnya ditulis
+    // sekali. Buka kembali ikut sejak 2 Desember 2026, karena siswa yang masih
+    // mengerjakan lalu diberi waktu lagi tidak mengubah kolom lain.
+    private static function angkaPeserta(QueryBuilder $peserta, bool $denganJawaban): array
+    {
+        $angka = (clone $peserta)->selectRaw(
             "count(*) as semua, coalesce(sum(jumlah_keluar), 0) as keluar,
+            coalesce(sum(jumlah_buka_kembali), 0) as buka_kembali,
             count(*) filter (where terkunci) as terkunci,
             count(*) filter (where status = 'mengerjakan') as mengerjakan,
             count(*) filter (where status = 'dikumpulkan') as dikumpulkan,
             count(*) filter (where hadir) as hadir,
-            count(*) filter (where dari_rumah) as dari_rumah,
-            (select count(*) from jawaban where jawaban.peserta_id in (
-                select id from peserta_ujian where sesi_id = ?
-            )) as jawaban",
-            [$sesi->id],
-        )->first();
+            count(*) filter (where dari_rumah) as dari_rumah",
+        )->when($denganJawaban, fn ($isi) => $isi->selectSub(
+            DB::table('jawaban')->selectRaw('count(*)')->whereIn('peserta_id', (clone $peserta)->select('id')),
+            'jawaban',
+        ))->first();
 
-        return implode('-', [$sesi->status, $sesi->token, ...array_values((array) $angka)]);
+        return array_values((array) $angka);
     }
 
     // Tidak dicentang pengawas saat ruangnya dibuka, atau ditambahkan operator

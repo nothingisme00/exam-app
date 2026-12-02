@@ -1,3 +1,5 @@
+import { perluSegarPenuh } from './keluarHalaman.js'
+
 // Penyegaran berkala layar pengawasan. Satu tempat untuk papan pantau ruang,
 // beranda pengawasan, dan papan semua siswa hari ini, supaya ketiganya
 // menahan beban dengan cara yang sama.
@@ -66,9 +68,37 @@ export function segarBerkala(segarkan, jedaDetik = JEDA_SEGAR_DETIK) {
 }
 
 // router.reload tidak mengembalikan janji, jadi dibungkus supaya
-// segarBerkala bisa menunggu sampai selesai, termasuk saat gagal.
+// segarBerkala bisa menunggu sampai selesai, termasuk saat gagal. Isinya props
+// halaman yang baru, atau null kalau gagal.
 export function muatUlang(router, only) {
     return new Promise((selesai) => {
-        router.reload({ only, onFinish: () => selesai() })
+        let props = null
+
+        router.reload({
+            only,
+            onSuccess: (halaman) => (props = halaman.props),
+            onFinish: () => selesai(props),
+        })
     })
+}
+
+// Layar pengawasan operator bertanya penanda tiap 5 detik sejak 2 Desember
+// 2026, pola yang sama dengan papan pantau satu ruang: daftar lengkap hanya
+// dimuat kalau penandanya berubah atau gagal dibaca, dan tiap putaran keenam,
+// karena keadaan terputus dan waktu habis berubah oleh jam, bukan oleh data.
+export function segarDenganPenanda(router, lengkap, awal = null) {
+    let putaranKe = 0
+    let lama = awal
+
+    return async function segarkan() {
+        putaranKe++
+
+        const baru = (await muatUlang(router, ['penanda']))?.penanda ?? null
+
+        if (! perluSegarPenuh(putaranKe, baru, lama)) {
+            return
+        }
+
+        lama = (await muatUlang(router, [...lengkap, 'penanda']))?.penanda ?? null
+    }
 }

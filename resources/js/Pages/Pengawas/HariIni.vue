@@ -6,7 +6,8 @@ import KepalaDaftarPeserta from '../../Komponen/KepalaDaftarPeserta.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import SaringKeadaan from '../../Komponen/SaringKeadaan.vue'
 import Utama from '../../Layouts/Utama.vue'
-import { muatUlang, segarBerkala } from '../../segar.js'
+import { JEDA_PANTAU_DETIK } from '../../keluarHalaman.js'
+import { muatUlang, segarBerkala, segarDenganPenanda } from '../../segar.js'
 
 // Semua siswa dari semua ruang hari ini dalam satu papan, untuk operator.
 // Barisnya sama dengan papan pantau satu ruang, jadi tombol pertolongannya
@@ -18,6 +19,7 @@ const props = defineProps({
     peserta: { type: Array, required: true },
     hanyaTidakHadir: { type: Boolean, default: false },
     alasanBukaKembali: { type: Array, required: true },
+    penanda: { type: String, default: null },
 })
 
 const pilihan = ref(null)
@@ -51,13 +53,19 @@ const tampil = computed(() => (saring.value === 'semua'
     ? dasar.value
     : dasar.value.filter((orang) => orang.keadaan === saring.value)))
 
+// Tombol di baris siswa langsung memuat daftar lengkap, tanpa menunggu penanda.
 function segarkan() {
-    return muatUlang(router, ['peserta'])
+    return muatUlang(router, ['peserta', 'penanda'])
 }
 
+// Bertanya penanda tiap 5 detik seperti papan pantau satu ruang, sejak 2
+// Desember 2026.
 let hentikan = null
 
-onMounted(() => (hentikan = segarBerkala(segarkan)))
+onMounted(() => (hentikan = segarBerkala(
+    segarDenganPenanda(router, ['peserta', 'sesi'], props.penanda),
+    JEDA_PANTAU_DETIK,
+)))
 
 onUnmounted(() => hentikan?.())
 </script>

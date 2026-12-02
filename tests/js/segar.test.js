@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { segarBerkala } from '../../resources/js/segar.js'
+import { muatUlang, segarBerkala, segarDenganPenanda } from '../../resources/js/segar.js'
 
 // Layar pengawasan menyegar tiap 30 detik. Yang dijaga di sini adalah
 // keadaan server sesak, karena saat itulah penyegaran yang menumpuk paling
@@ -74,5 +74,80 @@ describe('penyegaran berkala', () => {
         await vi.advanceTimersByTimeAsync(90000)
 
         expect(segarkan).not.toHaveBeenCalled()
+    })
+})
+
+// Router tiruan: tiap muat ulang membalas penanda saat itu, atau gagal.
+function routerTiruan() {
+    const router = {
+        penanda: 'a',
+        gagal: false,
+        diminta: [],
+        reload({ only, onSuccess, onFinish }) {
+            router.diminta.push(only)
+
+            if (! router.gagal) {
+                onSuccess({ props: { penanda: router.penanda } })
+            }
+
+            onFinish()
+        },
+    }
+
+    return router
+}
+
+describe('segar lewat penanda', () => {
+    it('muat ulang mengembalikan props, atau null kalau gagal', async () => {
+        const router = routerTiruan()
+
+        expect(await muatUlang(router, ['penanda'])).toEqual({ penanda: 'a' })
+
+        router.gagal = true
+
+        expect(await muatUlang(router, ['penanda'])).toBeNull()
+    })
+
+    it('hanya bertanya penanda selama tidak ada yang berubah', async () => {
+        const router = routerTiruan()
+        const segarkan = segarDenganPenanda(router, ['sesi'], 'a')
+
+        await segarkan()
+        await segarkan()
+
+        expect(router.diminta).toEqual([['penanda'], ['penanda']])
+    })
+
+    it('memuat daftar lengkap begitu penandanya berubah', async () => {
+        const router = routerTiruan()
+        const segarkan = segarDenganPenanda(router, ['sesi', 'jadwal'], 'a')
+
+        router.penanda = 'b'
+        await segarkan()
+        await segarkan()
+
+        expect(router.diminta).toEqual([['penanda'], ['sesi', 'jadwal', 'penanda'], ['penanda']])
+    })
+
+    it('tetap lengkap tiap putaran keenam', async () => {
+        const router = routerTiruan()
+        const segarkan = segarDenganPenanda(router, ['sesi'], 'a')
+
+        for (let i = 0; i < 6; i++) {
+            await segarkan()
+        }
+
+        expect(router.diminta.filter((only) => only.includes('sesi'))).toHaveLength(1)
+        expect(router.diminta.at(-1)).toEqual(['sesi', 'penanda'])
+    })
+
+    it('penanda yang gagal dibaca dianggap berubah', async () => {
+        const router = routerTiruan()
+        const segarkan = segarDenganPenanda(router, ['sesi'], 'a')
+
+        router.gagal = true
+        await segarkan()
+
+        expect(router.diminta).toEqual([['penanda'], ['sesi', 'penanda']])
     })
 })

@@ -76,6 +76,44 @@ class SesiController extends Controller
             BukaRuang::bukaSendiri($orang->sekolah_id);
         }
 
+        // Operator bertanya penanda tiap 5 detik sejak 2 Desember 2026, lewat
+        // muat ulang yang hanya meminta prop `penanda`. Karena itu semua yang
+        // berat dibaca di dalam closure, sekali per permintaan, dan hanya kalau
+        // prop yang membutuhkannya memang diminta.
+        $data = null;
+        $baca = function () use (&$data, $orang, $operator, $pakaiPengawas) {
+            return $data ??= $this->bacaBeranda($orang, $operator, $pakaiPengawas);
+        };
+
+        $kunciBersama = $operator ? $orang->sekolah->kunci_pengawas : null;
+
+        return Inertia::render('Pengawas/Beranda', [
+            'sesi' => fn () => $baca()['sesi'],
+            // Tabel kelas kali jam per jenjang untuk operator, menggantikan
+            // deret kartu ruang, keputusan pemilik produk 2 Desember 2026.
+            // Barisnya sama dengan daftar Jadwal ujian, ditambah token dan
+            // angka keadaan. Rincian dan tombolnya dibaca dari `sesi`.
+            'jadwal' => fn () => $baca()['jadwal'],
+            'penanda' => fn () => $operator
+                ? KeadaanPeserta::penandaHariIni($orang->sekolah_id, denganJawaban: false)
+                : null,
+            'linkBersama' => $kunciBersama === null ? null : url(LinkPengawas::bersama($kunciBersama)),
+            'bisaBuatLink' => $operator,
+            'bisaCari' => $operator,
+            // Mode pengawas dimatikan operator: link bersama tidak tampil, dan
+            // ruang yang belum dibuka menulis jam terbukanya sendiri.
+            'pakaiPengawas' => $pakaiPengawas,
+            'hariIni' => today()->translatedFormat('l, j F Y'),
+            // Laporan pengawas untuk operator, yang memutuskan boleh tidaknya
+            // mengerjakan dari rumah. Aturannya di KeadaanPeserta: baru 15
+            // menit sesudah jam mulai, dan tanpa ruang yang ditutup atau yang
+            // jamnya sudah selesai, karena siswanya ikut jadwal susulan.
+            'tidakHadir' => fn () => $baca()['tidakHadir'],
+        ]);
+    }
+
+    private function bacaBeranda(Pengguna $orang, bool $operator, bool $pakaiPengawas): array
+    {
         $sesi = SesiUjian::whereHas('tahunAjaran', fn ($isi) => $isi->where('sekolah_id', $orang->sekolah_id))
             ->when(
                 $operator,
@@ -99,8 +137,6 @@ class SesiController extends Controller
                 ->filter(fn (SesiUjian $satu) => now()->lte(WewenangPengawas::akhirPegang($satu)))
                 ->values());
 
-        $kunciBersama = $operator ? $orang->sekolah->kunci_pengawas : null;
-
         // Satu panggilan untuk semua ruang, lewat pintu yang sama dengan
         // papan pantau, supaya terputus di sini berarti terputus di sana.
         $semua = $operator
@@ -122,7 +158,7 @@ class SesiController extends Controller
                 : $mode;
         };
 
-        return Inertia::render('Pengawas/Beranda', [
+        return [
             'sesi' => $sesi->map(fn (SesiUjian $satu) => [
                 'id' => $satu->id,
                 'nama' => $satu->nama,
@@ -166,10 +202,6 @@ class SesiController extends Controller
                     ? JagaController::jamBuka($satu)
                     : null,
             ]),
-            // Tabel kelas kali jam per jenjang untuk operator, menggantikan
-            // deret kartu ruang, keputusan pemilik produk 2 Desember 2026.
-            // Barisnya sama dengan daftar Jadwal ujian, ditambah token dan
-            // angka keadaan. Rincian dan tombolnya dibaca dari `sesi`.
             'jadwal' => $operator
                 ? BarisJadwal::untuk($sesi->sortBy('jadwal_mulai')->values())->map(fn (array $baris) => $baris + [
                     'token' => $sesi->firstWhere('id', $baris['id'])->token,
@@ -177,19 +209,8 @@ class SesiController extends Controller
                     'terkunci' => $terkunci->get($baris['id'], 0),
                 ])
                 : [],
-            'linkBersama' => $kunciBersama === null ? null : url(LinkPengawas::bersama($kunciBersama)),
-            'bisaBuatLink' => $operator,
-            'bisaCari' => $operator,
-            // Mode pengawas dimatikan operator: link bersama tidak tampil, dan
-            // ruang yang belum dibuka menulis jam terbukanya sendiri.
-            'pakaiPengawas' => $pakaiPengawas,
-            'hariIni' => today()->translatedFormat('l, j F Y'),
-            // Laporan pengawas untuk operator, yang memutuskan boleh tidaknya
-            // mengerjakan dari rumah. Aturannya di KeadaanPeserta: baru 15
-            // menit sesudah jam mulai, dan tanpa ruang yang ditutup atau yang
-            // jamnya sudah selesai, karena siswanya ikut jadwal susulan.
             'tidakHadir' => $semua->where('perlu_keputusan', true)->count(),
-        ]);
+        ];
     }
 
     // Semua siswa dari semua ruang hari ini dalam satu papan. Operator saja,
@@ -204,16 +225,19 @@ class SesiController extends Controller
             ->whereDate('jadwal_mulai', today());
 
         // Penyaringnya per sesi, bukan per nama ruangan, karena satu ruang
-        // bisa dipakai dua sesi di hari yang sama.
+        // bisa dipakai dua sesi di hari yang sama. Yang berat dibungkus closure,
+        // karena layar ini bertanya penanda tiap 5 detik, sama dengan beranda.
         return Inertia::render('Pengawas/HariIni', [
             'hariIni' => today()->translatedFormat('l, j F Y'),
-            'sesi' => UrutKelas::ruang((clone $sesiHariIni)->get())
+            'sesi' => fn () => UrutKelas::ruang((clone $sesiHariIni)->get())
                 ->map(fn (SesiUjian $satu) => [
                     'id' => $satu->id,
                     'nama' => $satu->ruangan.' · '.$satu->jadwal_mulai->format('H:i'),
                 ]),
+            // Dengan jumlah jawaban, karena barisnya menulis angka terjawab.
+            'penanda' => fn () => KeadaanPeserta::penandaHariIni($orang->sekolah_id, denganJawaban: true),
             // NISN ikut, karena kotak cari di layar ini menyaring lewat NISN.
-            'peserta' => KeadaanPeserta::daftar(
+            'peserta' => fn () => KeadaanPeserta::daftar(
                 PesertaUjian::whereIn('sesi_id', (clone $sesiHariIni)->select('id')),
                 denganNisn: true,
             ),

@@ -9,6 +9,7 @@ use App\Models\SesiUjian;
 use App\Models\TahunAjaran;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\MembuatSesiUjian;
 use Tests\TestCase;
@@ -136,6 +137,95 @@ class HariIniTest extends TestCase
         $this->actingAs($this->operator)->get('/pengawas')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman->has('sesi', 1)
         );
+    }
+
+    // Kedua layar operator bertanya penanda tiap 5 detik sejak 2 Desember
+    // 2026. Tanya itu tidak boleh ikut membaca daftar siswa semua ruang.
+    public function test_tanya_penanda_tidak_membaca_daftar_ruang(): void
+    {
+        $this->buatSesi('Ruang 7', now()->subMinutes(5), 'Andi Saputra', '0057777777');
+
+        foreach (['/pengawas' => 'Pengawas/Beranda', '/pengawas/hari-ini' => 'Pengawas/HariIni'] as $alamat => $komponen) {
+            DB::enableQueryLog();
+            $this->actingAs($this->operator)->get($alamat)->assertOk();
+            $penuh = count(DB::getQueryLog());
+            DB::flushQueryLog();
+
+            $props = $this->tanyaPenanda($alamat, $komponen);
+            $ringan = count(DB::getQueryLog());
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+
+            $this->assertIsString($props['penanda']);
+            $this->assertSame(['penanda'], array_values(array_intersect(array_keys($props), ['penanda', 'sesi', 'jadwal', 'peserta', 'tidakHadir'])));
+            $this->assertLessThan($penuh - 3, $ringan, $alamat);
+        }
+    }
+
+    public function test_penanda_berubah_mengikuti_keadaan_ruang(): void
+    {
+        $beranda = fn () => $this->tanyaPenanda('/pengawas', 'Pengawas/Beranda')['penanda'];
+        $semua = fn () => $this->tanyaPenanda('/pengawas/hari-ini', 'Pengawas/HariIni')['penanda'];
+
+        $awal = [$beranda(), $semua()];
+        $token = $this->mulaiUjian()['token_sesi'];
+        $mulai = [$beranda(), $semua()];
+
+        $this->assertNotSame($awal[0], $mulai[0]);
+        $this->assertNotSame($awal[1], $mulai[1]);
+
+        // Jawaban hanya mengubah Semua siswa hari ini, karena tabel beranda
+        // tidak menulis angka terjawab.
+        $soal = $this->soalPaket[0];
+        $this->kirimSinkron($token, [[
+            'soal_id' => $soal->id, 'pilihan_ids' => [$this->pilihanBenar($soal)], 'ragu' => false, 'versi_lokal' => 1,
+        ]])->assertOk();
+
+        $this->assertSame($mulai[0], $beranda());
+        $this->assertNotSame($mulai[1], $sesudahJawab = $semua());
+
+        $this->peserta->forceFill(['terkunci' => true])->save();
+        $this->assertNotSame($mulai[0], $terkunci = $beranda());
+
+        $this->sesi->update(['pengawas_id' => $this->operator->id]);
+        $this->assertNotSame($terkunci, $beranda());
+
+        // Ruang sekolah lain tidak ikut terbaca.
+        $sekolahLain = Sekolah::create(['nama' => 'SMK Tetangga', 'aktif' => true]);
+        $tahunLain = TahunAjaran::create(['sekolah_id' => $sekolahLain->id, 'nama' => '2026/2027', 'semester' => 1, 'aktif' => true]);
+        $sebelum = $semua();
+        $this->buatSesi('Ruang 1', now()->subMinutes(5), 'Siti Tetangga', '0058888888', $tahunLain->id, $sekolahLain->id);
+
+        $this->assertSame($sebelum, $semua());
+        $this->assertNotSame($sesudahJawab, $sebelum);
+    }
+
+    public function test_guru_tidak_menerima_penanda(): void
+    {
+        $this->assertNull($this->tanyaPenanda('/pengawas', 'Pengawas/Beranda', $this->guru)['penanda']);
+    }
+
+    // Seperti router.reload({ only: ['penanda'] }) di layar. ReloadRequest
+    // bawaan Inertia tidak mengirim tajuk X-Inertia, jadi ditulis sendiri.
+    private function tanyaPenanda(string $alamat, string $komponen, ?Pengguna $orang = null): array
+    {
+        $orang ??= $this->operator;
+        $versi = $this->actingAs($orang)->get($alamat)->viewData('page')['version'];
+
+        if (DB::logging()) {
+            DB::flushQueryLog();
+        }
+
+        $props = $this->actingAs($orang)->get($alamat, [
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => $versi,
+            'X-Inertia-Partial-Component' => $komponen,
+            'X-Inertia-Partial-Data' => 'penanda',
+        ])->assertOk()->json('props');
+
+        $this->assertArrayHasKey('penanda', $props);
+
+        return $props;
     }
 
     public function test_guru_tidak_membuka_papan_gabungan(): void

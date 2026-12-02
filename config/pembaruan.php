@@ -21,6 +21,22 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-02-2',
+        'versi' => '1.70',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'pantau',
+                'judul' => 'Papan pantau lebih cepat',
+                'isi' => [
+                    'Angka ruang diperbarui tiap 5 detik',
+                    'Semua siswa hari ini ikut lebih cepat',
+                    'Tidak perlu memuat ulang halaman',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-12-02',
         'versi' => '1.69',
         'guru' => [],

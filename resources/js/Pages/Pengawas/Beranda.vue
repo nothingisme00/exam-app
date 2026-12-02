@@ -13,7 +13,8 @@ import TabelKelasJam from '../../Komponen/TabelKelasJam.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { susunJadwalHari, titikMapel } from '../../jadwal.js'
 import { salinTeks } from '../../salin.js'
-import { muatUlang, segarBerkala } from '../../segar.js'
+import { JEDA_PANTAU_DETIK } from '../../keluarHalaman.js'
+import { segarBerkala, segarDenganPenanda } from '../../segar.js'
 import { tanya } from '../../tanya.js'
 import { teksToken } from '../../token.js'
 
@@ -38,6 +39,8 @@ const props = defineProps({
     bisaBuatLink: { type: Boolean, default: false },
     // Mode pengawas dimatikan operator di Pengaturan, 27 November 2026.
     pakaiPengawas: { type: Boolean, default: true },
+    // Sidik keadaan semua ruang hari ini, untuk operator.
+    penanda: { type: String, default: null },
 })
 
 const kata = ref('')
@@ -154,13 +157,17 @@ function angka(ringkasan) {
         .map(([nama, kabar]) => ({ nama, jumlah: ringkasan[nama], kata: kabar.kata.toLowerCase(), warna: WARNA_ANGKA[kabar.warna] }))
 }
 
-// Sama dengan jeda papan pantau. Lewat muat ulang Inertia, bukan alamat API
-// baru, karena alamat API dikunci tujuh.
+// Bertanya penanda tiap 5 detik seperti papan pantau satu ruang, sejak 2
+// Desember 2026. Lewat muat ulang Inertia, bukan alamat API baru, karena alamat
+// API dikunci tujuh.
 let hentikan = null
 
 onMounted(() => {
     if (props.bisaCari) {
-        hentikan = segarBerkala(() => muatUlang(router, ['sesi', 'jadwal', 'tidakHadir']))
+        hentikan = segarBerkala(
+            segarDenganPenanda(router, ['sesi', 'jadwal', 'tidakHadir'], props.penanda),
+            JEDA_PANTAU_DETIK,
+        )
     }
 })
 
