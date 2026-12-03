@@ -94,7 +94,7 @@ class HasilUjianController extends Controller
         // sekolah asli, sama dengan kartu ujian simulasi.
         $induk = $sekolah->adalahLatihan() ? Sekolah::findOrFail($sekolah->latihan_untuk_id) : $sekolah;
         $kop = TampilanSekolah::isi($induk);
-        $judul = 'Leger nilai '.($sekolah->adalahLatihan() ? 'simulasi ' : '').$sebutan.($jenjang ? ' '.$jenjang : '')
+        $judul = 'Hasil ujian '.($sekolah->adalahLatihan() ? 'simulasi ' : '').$sebutan.($jenjang ? ' '.$jenjang : '')
             .' Semester '.($tahun->semester === 1 ? 'Ganjil' : 'Genap').' '.str_replace('/', '-', $tahun->nama);
 
         return view('hasil-ujian', [

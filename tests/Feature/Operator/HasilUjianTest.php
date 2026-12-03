@@ -112,7 +112,7 @@ class HasilUjianTest extends TestCase
         $this->assertSame(['Ringkasan', 'Kelas XII'], $berkas->getSheetNames());
 
         $ringkasan = $berkas->getSheetByName('Ringkasan');
-        $this->assertSame('Buka leger Kelas XII', $ringkasan->getCell('F5')->getValue());
+        $this->assertSame('Buka hasil ujian Kelas XII', $ringkasan->getCell('F5')->getValue());
         $this->assertSame("sheet://'Kelas XII'!A1", $ringkasan->getCell('F5')->getHyperlink()->getUrl());
         // Belum lengkap di atas: Bahasa belum ujian, Matematika masih berjalan.
         $this->assertSame(['Bahasa Indonesia', 'Matematika'], [$ringkasan->getCell('B7')->getValue(), $ringkasan->getCell('B8')->getValue()]);
@@ -286,7 +286,7 @@ class HasilUjianTest extends TestCase
         $isi = $balasan->assertOk()->getContent();
 
         $this->assertSame(2, substr_count($isi, 'class="lembar"'));
-        $this->assertSame(2, substr_count($isi, 'LEGER NILAI'));
+        $this->assertSame(2, substr_count($isi, 'HASIL UJIAN'));
         $balasan->assertSee('Jl. Merdeka 10, Bandung')
             ->assertSee('/storage/logo/sekolah.webp')
             ->assertSee('/storage/logo/dinas.webp')
@@ -296,14 +296,15 @@ class HasilUjianTest extends TestCase
             ->assertSee('85,00')
             ->assertSee('77,50')
             ->assertSee('Belum jadwal')
-            ->assertSee('Leger nilai UAS Semester Ganjil 2026-2027', false);
+            ->assertDontSee('KETERANGAN')
+            ->assertSee('Hasil ujian UAS Semester Ganjil 2026-2027', false);
 
         // Kelas X lebih dulu dari kelas XII.
         $this->assertLessThan(strpos($isi, 'XII DKV 1'), strpos($isi, 'X TKJ 1'));
 
         $jenjang = $this->actingAs($this->operator)->get('/operator/hasil/cetak?jenis=UAS&jenjang=12')->assertOk();
         $this->assertSame(1, substr_count($jenjang->getContent(), 'class="lembar"'));
-        $jenjang->assertSee('Leger nilai UAS Kelas XII Semester Ganjil 2026-2027', false)->assertDontSee('Eko Prasetyo');
+        $jenjang->assertSee('Hasil ujian UAS Kelas XII Semester Ganjil 2026-2027', false)->assertDontSee('Eko Prasetyo');
     }
 
     public function test_laporan_cetak_menolak_guru_dan_menulis_nama_sebagai_teks(): void
@@ -333,7 +334,7 @@ class HasilUjianTest extends TestCase
             ->assertSee('SMK Induk Sejati')
             ->assertDontSee('Latihan · SMK Induk Sejati')
             ->assertSee('/storage/logo/induk.webp')
-            ->assertSee('Leger nilai simulasi UAS', false);
+            ->assertSee('Hasil ujian simulasi UAS', false);
     }
 
     private function keadaan(): array

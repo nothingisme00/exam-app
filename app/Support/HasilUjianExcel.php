@@ -117,7 +117,7 @@ class HasilUjianExcel
             self::pita($kertas, [1, $baris, 6, $baris]);
 
             if (isset($legerAda[$jenjang['nama']])) {
-                $kertas->setCellValue([6, $baris], 'Buka leger '.$jenjang['nama']);
+                $kertas->setCellValue([6, $baris], 'Buka hasil ujian '.$jenjang['nama']);
                 $kertas->getCell([6, $baris])->getHyperlink()->setUrl("sheet://'".$jenjang['nama']."'!A1");
                 $kertas->getStyle([6, $baris])->getFont()->setUnderline(true)->setBold(true)->getColor()->setRGB('1D4ED8');
                 $kertas->getStyle([6, $baris])->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
@@ -152,7 +152,7 @@ class HasilUjianExcel
         }
 
         // Arti tiap tulisan di lembar leger, dengan contoh selnya.
-        $kertas->setCellValue([1, $baris], 'Arti tulisan di lembar leger');
+        $kertas->setCellValue([1, $baris], 'Arti tulisan di lembar kelas');
         $kertas->getStyle([1, $baris])->getFont()->setBold(true)->getColor()->setRGB(self::BIRU_TUA);
         $baris++;
 
@@ -191,7 +191,7 @@ class HasilUjianExcel
 
         $kertas->getColumnDimensionByColumn($ujung)->setWidth(34);
 
-        self::kop($kertas, 'LEGER NILAI '.mb_strtoupper($sebutan).' · '.mb_strtoupper($nama), $sekolah, $tahun);
+        self::kop($kertas, 'HASIL UJIAN '.mb_strtoupper($sebutan).' · '.mb_strtoupper($nama), $sekolah, $tahun);
         $kertas->setCellValue('A3', 'Menunggu: esai belum dikoreksi  ·  Tidak ikut: tidak ikut ujian  ·  Belum jadwal: belum dijadwalkan  ·  —: bukan mapelnya');
         $kertas->getStyle('A3')->getFont()->setSize(9)->getColor()->setRGB(self::ABU_TULISAN);
 
@@ -207,7 +207,7 @@ class HasilUjianExcel
         }
 
         $kertas->freezePane('D1');
-        self::siapCetak($kertas, PageSetup::ORIENTATION_LANDSCAPE, 'Leger nilai '.$sebutan.' '.$nama);
+        self::siapCetak($kertas, PageSetup::ORIENTATION_LANDSCAPE, 'Hasil ujian '.$sebutan.' '.$nama);
     }
 
     // Satu kelas: pita judul, kepala kolom, baris siswa, lalu rata rata

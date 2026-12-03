@@ -12273,7 +12273,7 @@ Datanya satu pintu `App\Support\HasilUjian::untuk`, dipakai layar dan berkas,
 yang mengembalikan `paket`, `jenjang`, dan `kelas` (blok leger, hanya kalau
 `denganLeger`). Berkasnya `App\Support\HasilUjianExcel`.
 
-**Berkasnya:** lembar Ringkasan (per jenjang satu pita bertautan Buka leger,
+**Berkasnya:** lembar Ringkasan (per jenjang satu pita bertautan Buka hasil ujian,
 tabel mapel dengan keadaan berwarna, yang belum lengkap di atas, lalu arti
 tiap tulisan sel), lalu lembar Kelas X, Kelas XI, Kelas XII, dan Lainnya kalau
 ada. Tiap kelas satu tabel: pita nama kelas dan wali kelas, kolom NO, NISN,
@@ -12338,8 +12338,11 @@ produk. Alamatnya `GET /operator/hasil/cetak?jenis=&jenjang=`
 (`HasilUjianController::cetak`), halamannya `resources/views/hasil-ujian.blade.php`,
 dibuka di tab baru lewat Cetak PDF dan Cetak Kelas X di layar Hasil ujian lalu
 disimpan lewat jendela cetak browser. Tidak ada pustaka PDF di server. Isinya
-leger yang sama dengan Excel, satu kelas satu lembar A4 mendatar. Pertanyaan
-tanda tangan sempat dibatalkan pemilik produk, jadi bawaannya sama dengan
+nilai yang sama dengan Excel tanpa kolom catatan, satu kelas satu lembar A4
+mendatar berjudul HASIL UJIAN. Atas permintaan pemilik produk sore hari yang
+sama, kolom Keterangan dibuang dari PDF dan kata leger diganti hasil ujian di
+PDF maupun Excel. Excel tetap punya kolom CATATAN. Pertanyaan tanda tangan
+sempat dibatalkan pemilik produk, jadi bawaannya sama dengan
 rapor: Mengetahui kepala sekolah di kiri, kota, tanggal cetak, dan wali kelas
 di kanan. Hal yang gampang rusak:
 
@@ -12358,7 +12361,7 @@ di kanan. Hal yang gampang rusak:
    mapel muat di kertas mendatar. Sel nilai berbantalan 0,4 mm dan tulisan
    sel 7,5 piksel, kalau tidak Menunggu meluap dari kolom selebar 11 mm.
 6. **Ditakar lewat PDF Chrome tanpa layar** dengan Blade dirender langsung:
-   kelas 36 siswa, 15 mapel, nama 33 huruf, dan tiga catatan tiga baris jadi
+   kelas 36 siswa, 15 mapel, dan nama 33 huruf jadi
    dua halaman beserta tanda tangan, kepala tabel terulang di halaman kedua.
    Dengan baris 5,5 mm dan ruang tanda tangan 16 mm, tanda tangannya terlempar
    sendirian ke halaman ketiga. Kalau kop, baris, atau tanda tangan diubah,

@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $judul }}</title>
-    {{-- Laporan resmi leger nilai, dicetak atau disimpan sebagai PDF lewat
+    {{-- Laporan resmi hasil ujian, dicetak atau disimpan sebagai PDF lewat
          browser, permintaan pemilik produk 3 Desember 2026. Berdiri sendiri
          tanpa Tailwind. Kop dan dasar CSS-nya kembar dengan absen-pengawas. --}}
     <style>
@@ -89,7 +89,6 @@
         .no { width: 9mm; text-align: center; font-variant-numeric: tabular-nums; }
         .nisn { width: 22mm; text-align: center; font-variant-numeric: tabular-nums; }
         .nama { width: 58mm; }
-        .ket { width: 34mm; font-size: 9px; line-height: 1.15 !important; }
         .nilai { padding-left: .4mm !important; padding-right: .4mm !important; text-align: center; font-variant-numeric: tabular-nums; }
 
         /* Kelas bermapel banyak menulis judul mapel tegak, supaya 15 mapel
@@ -159,7 +158,7 @@
                 @endif
                 <div class="teks">
                     <p class="sekolah">{{ $sekolah }}</p>
-                    <p class="judul">LEGER NILAI</p>
+                    <p class="judul">HASIL UJIAN</p>
                     <p class="ujian">{{ $ujian }} · Semester {{ $semester }} · Tahun Pelajaran {{ $tahunPelajaran }}</p>
                     @if ($alamat !== '')<p class="alamat">{{ $alamat }}</p>@endif
                 </div>
@@ -189,7 +188,6 @@
                     <col class="nisn">
                     <col class="nama">
                     @foreach ($blok['kolom'] as $kolom)<col>@endforeach
-                    <col class="ket">
                 </colgroup>
                 <thead>
                     <tr>
@@ -199,7 +197,6 @@
                         @foreach ($blok['kolom'] as $kolom)
                             <th @class(['tegak' => $tegak])><span>{{ $kolom['judul'] }}</span></th>
                         @endforeach
-                        <th>KETERANGAN</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -216,7 +213,6 @@
                                     <td class="nilai alasan">{{ $sel['teks'] }}</td>
                                 @endif
                             @endforeach
-                            <td class="ket">{{ $siswa['catatan'] }}</td>
                         </tr>
                     @endforeach
                     <tr class="rata">
@@ -224,7 +220,6 @@
                         @foreach ($blok['kolom'] as $kolom)
                             <td class="nilai">{{ $blok['rata'][$kolom['kunci']] === null ? '' : number_format($blok['rata'][$kolom['kunci']], 2, ',', '.') }}</td>
                         @endforeach
-                        <td></td>
                     </tr>
                 </tbody>
             </table>

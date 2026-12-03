@@ -29,9 +29,9 @@ return [
                 'ikon' => 'hasil',
                 'judul' => 'Menu Hasil ujian',
                 'isi' => [
-                    'Leger nilai seluruh sekolah dalam satu berkas Excel',
+                    'Nilai seluruh sekolah dalam satu berkas Excel',
                     'Satu lembar per jenjang, satu tabel per kelas',
-                    'Leger berkop sekolah bisa dicetak sebagai PDF',
+                    'Hasil ujian berkop sekolah bisa dicetak sebagai PDF',
                 ],
             ],
         ],
