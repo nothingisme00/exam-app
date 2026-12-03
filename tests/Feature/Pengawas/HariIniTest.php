@@ -49,6 +49,36 @@ class HariIniTest extends TestCase
         );
     }
 
+    // Panah pindah ruang di papan pantau dan tanggal untuk tombol cetak hari
+    // ini, operator saja, 3 Desember 2026. Ruang hari lain tidak ikut.
+    public function test_papan_pantau_operator_menyebut_ruang_sebelum_dan_sesudahnya(): void
+    {
+        // Jam yang sama, jadi urut nama ruang. Jam lain bisa melewati tengah malam.
+        $nanti = $this->buatSesi('Ruang 7', $this->sesi->jadwal_mulai, 'Andi Saputra', '0057777777');
+        $this->buatSesi('Ruang 8', now()->addDay(), 'Besok Saja', '0058888881');
+
+        $this->actingAs($this->operator)->get('/pengawas')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('tanggal', today()->toDateString())
+        );
+
+        $this->get('/pengawas/sesi/'.$this->sesi->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('tetangga.sebelum', null)
+                ->where('tetangga.sesudah.id', $nanti->id)
+                ->where('tetangga.sesudah.ruangan', 'Ruang 7')
+        );
+
+        $this->get('/pengawas/sesi/'.$nanti->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('tetangga.sebelum.id', $this->sesi->id)
+                ->where('tetangga.sesudah', null)
+        );
+
+        $this->actingAs($this->guru)->get('/pengawas/sesi/'.$this->sesi->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('tetangga', null)
+        );
+    }
+
     // Ruang di jam yang sama urut jenjang dulu, keputusan pemilik produk 30
     // November 2026. Database laptop mengurutkan huruf mentah, jadi tanpa urut
     // jenjang 10 A sebelum 9 A. Tingkat dan jumlah terkunci untuk kotak

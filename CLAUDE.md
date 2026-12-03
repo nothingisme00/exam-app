@@ -89,9 +89,10 @@ Hal yang gampang rusak:
    layar.
 2. **Deret ikon tidak boleh `inert`.** `inert` hanya kalau tertutup dan
    bukan layar lebar.
-3. **Judul kelompok tetap `h-6` walau tak terlihat,** dan nama sekolah
-   lebarnya dipatok `w-52`. Tanpa itu ikon bergeser naik dan nama terlipat
-   ulang selama bilah melebar.
+3. **Nama sekolah lebarnya dipatok `w-52`,** supaya tidak terlipat ulang
+   selama bilah melebar. Judul kelompok `h-6` yang tak terlihat di deret ikon
+   sudah diganti tombol lipat dan garis pemisah sejak 3 Desember 2026, lihat
+   bagian menu berkelompok di akhir berkas.
 4. **Butir menu wajib `relative`,** kalau tidak pil yang `absolute`
    tergambar di atasnya dan menutupi tulisan.
 5. **Akun saya milik guru di luar pil** dan memakai `bg-merek-50`
@@ -424,6 +425,10 @@ Butir menu 40 piksel di layar lebar supaya seluruh menu muat di tinggi
 720 piksel tanpa terpotong, sedangkan di layar sempit butirnya tetap 44
 piksel karena dipakai dengan jari.
 
+**Dibatalkan 3 Desember 2026:** menu operator sekarang urut kerja dengan
+kelompok yang bisa dilipat, lihat bagian menu berkelompok di akhir berkas.
+Paragraf berikut sejarahnya.
+
 Menu operator dipilah dua kelompok saja yaitu Ujian dan Data induk. Guru
 dan siswa ikut Data induk. Kelompok ketiga membuat menunya melebihi
 tinggi layar laptop dan butir terakhir tertutup blok akun di bawah.
@@ -496,8 +501,10 @@ dan Tahun ajaran dilebur ke Pengaturan pada 4 Oktober 2026, ada sisa dua
 butir yaitu 80 piksel. Rapor (28 Oktober) dan Simulasi (22 November 2026)
 memakai keduanya, jadi menu operator 11 butir kembali pas 580 dari 580
 piksel tanpa sisa. Diukur lewat browse: butir Pengaturan berakhir di 620
-piksel, tombol Keluar mulai di 664. **Butir menu operator berikutnya tidak
-muat** tanpa merapatkan jarak atau melebur butir lain, jadi tanyakan dulu.
+piksel, tombol Keluar mulai di 664. **Sejak 3 Desember 2026 kelompok bisa
+dilipat,** jadi menu terbuka jauh lebih pendek. Yang tetap pas 580 dari 580
+piksel adalah deret ikon, yang menampilkan semua 11 butir, jadi butir baru
+masih perlu ditanyakan dulu. Lihat bagian menu berkelompok di akhir berkas.
 
 **Beranda operator berupa papan paket** sejak 27 September 2026, disusun
 `App\Support\BerandaOperator`. Menggantikan tahapan berurutan atas
@@ -571,9 +578,10 @@ di `Operator\SesiUjianController`. Hal yang gampang rusak:
    mulai 1280 piksel dan di celah `kaki` di bawahnya, jadi formulirnya diberi
    id dan tombolnya memakai atribut `form`. Lihat bagian rancang ulang
    Jadwalkan ujian di akhir berkas.
-6. **Membuat sesi kosong tetap ada** di halaman Jadwal ujian sebagai tombol
-   kecil Jadwal susulan, untuk ujian susulan dan ruang campuran. Jangan
-   dihapus.
+6. **Membuat sesi kosong tetap ada,** untuk ruang campuran. Sejak 3 Desember
+   2026 ia bagian terlipat Ruang kosong saja di bawah halaman Jadwal susulan,
+   dan tombol Jadwal susulan membuka formulir susulan, lihat bagian susulan
+   sekali isi di akhir berkas. Jangan dihapus.
 
 **Papan setoran soal berbentuk papan analitik** sejak 4 Oktober 2026, atas
 permintaan pemilik produk. Sejak 5 Oktober 2026 dua bagian: Ketentuan, satu
@@ -12088,3 +12096,99 @@ Hal yang gampang rusak:
 Belum dilihat lewat browser. Tesnya
 `test_siswa_yang_dicentang_tapi_belum_masuk_tetap_bisa_dari_rumah` di
 `DariRumahTest`, sudah dibuktikan merah di kode lama.
+
+## Perubahan 3 Desember 2026: menu berkelompok dan alur operator lebih pendek
+
+Pemilik produk minta alur operator yang bisa sedikit klik dipendekkan, dan
+menu samping lebih ringkas dengan sub-menu. Dipilih dari pratinjau: **menu
+urut kerja yang bisa dilipat** (kelompok lama Ujian dan Data induk yang bisa
+dilipat tidak dipilih), Pengaturan tetap satu butir (sub-menu per bagian tidak
+dipilih), dan lima alur di bawah. Untuk deret ikon pemilik produk menjawab
+"langsung ke halamannya", lalu pertanyaan lanjutannya belum dipahami. Yang
+dibuat: semua butir tampil sebagai ikon dan tiap ikon membuka halamannya
+sendiri, sama dengan deret ikon sebelumnya. Kotak kecil di samping ikon tidak
+dipilih. PRD 7.4 sudah diperbarui. Tidak ada migrasi.
+
+**Menu operator:** Beranda, Persiapan ujian (Setoran soal, Paket ujian, Jadwal
+ujian), Hari ujian, Rapor, Data induk (Mata pelajaran, Guru, Siswa), Lainnya
+(Simulasi, Pengaturan). Papan pantau ruang berganti nama jadi **Hari ujian**.
+Hal yang gampang rusak:
+
+1. **Bentuk prop `tautan` tidak berubah,** `[{judul, butir}]`, jadi nav bawah
+   guru yang meratakan semua butir tidak tersentuh. Kelompok tanpa judul
+   tampil seperti dulu. Kelompok berjudul selalu bisa dilipat, jadi menu
+   superadmin ikut. Kelompok berjudul yang tinggal satu butir dibuang judulnya
+   di `HandleInertiaRequests::menu`, misalnya Lainnya milik operator latihan.
+2. **Keadaan lipat lewat `bacaKelompokBuka` dan `simpanKelompokBuka` di
+   `resources/js/bilah.js`,** localStorage kunci `bilah-kelompok` berkunci
+   judul kelompok. Yang belum pernah dipilih terbuka kalau berisi halaman yang
+   sedang dibuka. Kelompok tersimpan terlipat yang berisi halaman yang sedang
+   dibuka dibuka lagi di `setup`, supaya pilnya terlihat.
+3. **Deret ikon (`deretIkon`, tertutup di layar lebar) membuka semua
+   kelompok** dan mengganti judulnya dengan garis tipis. Diukur di 1366x720:
+   11 ikon pas 580 dari 580 piksel. Butir operator baru tidak muat di deret
+   ikon tanpa merapatkan jarak, jadi tanyakan dulu.
+4. **Pil ditaruh ulang lewat `nextTick(taruhUlang)`** sesudah kelompok dibuka
+   atau dilipat dan sesudah `bilahTertutup` berubah. `taruhPil` mengosongkan
+   pil untuk butir yang `offsetParent`-nya null, yaitu butir di kelompok yang
+   dilipat.
+5. **Judul kelompok berupa `<button aria-expanded aria-controls>`** setinggi
+   `h-8` dengan ikon `panah` yang berputar. Isinya `v-show`, jadi
+   `butirAktif` tetap menemukan butirnya.
+
+**Periksa paket beruntun.** Setujui dan Kembalikan pindah ke paket menunggu
+berikutnya lewat `PaketUjianController::lanjut`, dan Periksa paket punya
+tombol **Paket berikutnya (2)** dari prop `berikutnya`. Urutannya sama dengan
+bagian Menunggu diperiksa, yaitu terbaru dibuat paling atas
+(`PaketUjianController::berikutnya`). Paket terakhir tetap di halamannya.
+Paket terkunci bertombol **Jadwalkan** ke `/operator/sesi/jadwalkan?paket=`,
+dan `SesiUjianController::jadwalkan` mengirim `paketAwal` hanya kalau paket
+itu ada di daftar formulir. `JadwalkanUjian.vue` memanggil `pilihPaket` di
+akhir `setup`, sesudah semua fungsinya terdefinisi.
+
+**Tombol beranda langsung ke tindakannya,** di `BerandaOperator::alur`:
+Ketentuan soal ke `/operator/setoran?atur=UTS` untuk jenis ujian pertama yang
+belum diatur, dan `PapanSetoran.vue` membuka formulir baris itu lalu
+menggulir ke sana. Periksa paket ke paket menunggu pertama. Jadwal ujian ke
+formulir Jadwalkan dengan paket terkunci pertama yang belum punya siswa.
+**Perlu tindakan** ditambah baris Disetujui, belum dijadwalkan bertombol
+Jadwalkan. Tiap baris Perlu tindakan membawa kunci `alamat`, dan
+`Operator/Beranda.vue` memakainya.
+
+**Cetak dari layar Hari ujian.** Beranda Pengawasan operator punya Cetak
+daftar hadir (membawa `?jenjang=` dari tab jenjang yang sedang tampil) dan
+Cetak absen pengawas (hanya kalau mode pengawas menyala), di samping baris
+ringkasan jenjang, dari prop `tanggal`.
+
+**Pindah ruang di papan pantau.** Operator mendapat prop `tetangga`
+`{sebelum, sesudah}` dari `Pengawas\SesiController::tetangga`: ruang di hari
+yang sama urut jam lalu nama lewat `UrutKelas::ruang`, tanpa ulangan harian.
+Dua tombol panah ber-`aria-label` di samping Kembali. Guru dan pengawas dari
+link mendapat null.
+
+**Susulan sekali isi.** Halaman `Operator/JadwalSusulan.vue` di
+`GET /operator/sesi/susulan` (`SesiUjianController::susulan`), di atas
+`sesi/{sesi}`. Pilih ujian, siswa yang tidak datang sudah tercentang, tulis
+ruang (bawaan Ruang Susulan) dan jam, lalu Jadwalkan susulan. Tombol Jadwal
+susulan di Jadwal ujian menuju ke sini. Hal yang gampang rusak:
+
+1. **Calonnya siswa sasaran paket yang belum ikut,** dengan aturan yang sama
+   dengan `JadwalSiswa::sudahIkut`, dibaca satu query untuk semua paket per
+   mapel dan jenis ujian. Yang punya kepesertaan berarti tidak datang dan
+   tercentang. Sisanya di bawah Belum pernah dijadwalkan. Paket tanpa calon
+   tidak ditawarkan.
+2. **Simpannya lewat `simpanJadwal` yang sama,** satu butir `sesi` dan
+   `susulan: true`, jadi penjaga jam, ruang, dan siswa yang sudah ikut tetap
+   satu tempat. `susulan` hanya membuat pengalihan kembali ke halaman susulan.
+3. **Ruang kosong tetap ada** sebagai bagian terlipat Ruang kosong saja di
+   bawah halaman itu, lewat `POST /operator/sesi` yang lama.
+
+Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 sebagai operator
+SMK Contoh: menu ringkas dengan pil di Paket ujian, lipat dan buka kelompok,
+deret ikon 11 ikon tanpa terpotong, laci HP, halaman susulan dengan dua siswa
+XII DKV 1 yang tidak datang tercentang, dan tombol Jadwalkan paket 21 yang
+memilih paketnya. Setujui beruntun, panah ruang, dan cetak dari Hari ujian
+baru lewat tes, karena data dev tidak punya paket menunggu dan ruang hari
+ini. Tesnya di `BerandaTest`, `SimulasiTest`, `PersetujuanPaketTest`,
+`BerandaOperatorTest`, `SesiUjianTest`, `HariIniTest`, dan
+`tests/js/bilah.test.js`.

@@ -152,6 +152,39 @@ class BerandaOperatorTest extends TestCase
         $this->assertFalse($this->langkah(5)['selesai']);
     }
 
+    // Tombol Buka langsung ke tindakannya, keputusan pemilik produk 3 Desember
+    // 2026, bukan ke daftarnya.
+    public function test_tombol_alur_langsung_ke_tindakannya(): void
+    {
+        $this->assertSame('/operator/setoran?atur=UTS', $this->langkah(2)['alamat']);
+        $this->assertSame('/operator/paket', $this->langkah(3)['alamat']);
+        $this->assertSame('/operator/sesi', $this->langkah(4)['alamat']);
+
+        PeriodeSetoran::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'jenis_ujian' => 'UTS',
+            'tenggat' => now()->addDays(3)->toDateString(),
+            'jumlah_soal_ditulis' => 2,
+        ]);
+        $lama = $this->paket('UAS Matematika', ['status' => 'diajukan', 'jumlah_soal_ditulis' => 2], 2);
+        $baru = $this->paket('UAS Bahasa', ['status' => 'diajukan', 'jumlah_soal_ditulis' => 2], 2);
+
+        $this->assertSame('/operator/setoran?atur=UAS', $this->langkah(2)['alamat']);
+        // Urutan sama dengan daftar Paket ujian, terbaru dibuat paling atas.
+        $this->assertSame('/operator/paket/'.$baru->id, $this->langkah(3)['alamat']);
+
+        $lama->update(['status' => 'terkunci']);
+
+        $this->assertSame('/operator/sesi/jadwalkan?paket='.$lama->id, $this->langkah(4)['alamat']);
+
+        $tindakan = collect($this->beranda()['perluTindakan'])->keyBy('id');
+
+        $this->assertSame('Disetujui, belum dijadwalkan', $tindakan[$lama->id]['alasan']);
+        $this->assertSame('Jadwalkan', $tindakan[$lama->id]['tombol']);
+        $this->assertSame('/operator/sesi/jadwalkan?paket='.$lama->id, $tindakan[$lama->id]['alamat']);
+        $this->assertSame('/operator/paket/'.$baru->id, $tindakan[$baru->id]['alamat']);
+    }
+
     public function test_paket_diajukan_dan_paket_tanpa_target_perlu_tindakan(): void
     {
         $diajukan = $this->paket('UTS Matematika', ['status' => 'diajukan', 'jumlah_soal_ditulis' => 2], 2);

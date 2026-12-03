@@ -104,6 +104,9 @@ class SesiController extends Controller
             // ruang yang belum dibuka menulis jam terbukanya sendiri.
             'pakaiPengawas' => $pakaiPengawas,
             'hariIni' => today()->translatedFormat('l, j F Y'),
+            // Untuk tombol Cetak daftar hadir dan Absen pengawas hari ini, 3
+            // Desember 2026, supaya operator tidak pindah ke Jadwal ujian dulu.
+            'tanggal' => today()->toDateString(),
             // Laporan pengawas untuk operator, yang memutuskan boleh tidaknya
             // mengerjakan dari rumah. Aturannya di KeadaanPeserta: baru 15
             // menit sesudah jam mulai, dan tanpa ruang yang ditutup atau yang
@@ -277,6 +280,28 @@ class SesiController extends Controller
         ]);
     }
 
+    // Ruang sebelum dan sesudah ruang ini di hari yang sama, urut jam mulai
+    // lalu nama ruang seperti beranda Pengawasan, tanpa ruang ulangan harian.
+    private static function tetangga(SesiUjian $sesi): array
+    {
+        $hari = UrutKelas::ruang(SesiUjian::where('tahun_ajaran_id', $sesi->tahun_ajaran_id)
+            ->whereBetween('jadwal_mulai', [$sesi->jadwal_mulai->copy()->startOfDay(), $sesi->jadwal_mulai->copy()->endOfDay()])
+            ->bukanUlangan()
+            ->get(['id', 'ruangan', 'jadwal_mulai']))
+            ->values();
+        $letak = $hari->search(fn (SesiUjian $satu) => $satu->id === $sesi->id);
+        $ringkas = fn (?SesiUjian $satu) => $satu ? [
+            'id' => $satu->id,
+            'ruangan' => $satu->ruangan,
+            'jam' => $satu->jadwal_mulai->format('H:i'),
+        ] : null;
+
+        return $letak === false ? ['sebelum' => null, 'sesudah' => null] : [
+            'sebelum' => $ringkas($hari->get($letak - 1)),
+            'sesudah' => $ringkas($hari->get($letak + 1)),
+        ];
+    }
+
     public function lihat(Request $request, SesiUjian $sesi): Response
     {
         $orang = $request->user();
@@ -323,6 +348,9 @@ class SesiController extends Controller
             'bisaBukaLagi' => WewenangPengawas::bolehBukaLagi($orang, $sesi),
             'alasanBukaKembali' => WewenangPengawas::ALASAN,
             'alamatLink' => self::alamatLink($orang, $sesi),
+            // Panah pindah ke ruang sebelum dan sesudahnya, operator saja, 3
+            // Desember 2026.
+            'tetangga' => $orang->peran === Peran::Operator ? self::tetangga($sesi) : null,
             // Tombol Buka sesi hidup sendiri di jam ini, lihat BukaRuang.
             'bukaMulai' => [
                 'pada' => BukaRuang::bisaDibukaMulai($sesi)->toIso8601String(),

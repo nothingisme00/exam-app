@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { bacaBilahTertutup, bacaPil, simpanBilahTertutup, simpanPil } from '../../resources/js/bilah.js'
+import { bacaBilahTertutup, bacaKelompokBuka, bacaPil, simpanBilahTertutup, simpanKelompokBuka, simpanPil } from '../../resources/js/bilah.js'
 
 // Keadaan bilah samping diingat per perangkat. Tanpa ini bilahnya terbuka
 // lagi setiap kali orang berpindah halaman, dan menutupnya jadi sia sia.
@@ -93,5 +93,50 @@ describe('ingatan letak pil bilah samping', () => {
 
         expect(() => simpanPil(132)).not.toThrow()
         expect(bacaPil()).toBe(null)
+    })
+})
+
+// Kelompok menu yang dilipat diingat per perangkat, 3 Desember 2026.
+describe('ingatan kelompok menu', () => {
+    beforeEach(() => {
+        globalThis.localStorage = {
+            isi: {},
+            getItem(kunci) {
+                return this.isi[kunci] ?? null
+            },
+            setItem(kunci, nilai) {
+                this.isi[kunci] = String(nilai)
+            },
+        }
+    })
+
+    it('mengingat kelompok yang dibuka dan dilipat', () => {
+        expect(bacaKelompokBuka()).toEqual({})
+
+        simpanKelompokBuka({ 'Data induk': true, Lainnya: false })
+
+        expect(bacaKelompokBuka()).toEqual({ 'Data induk': true, Lainnya: false })
+    })
+
+    it('isi yang rusak dianggap belum pernah dipilih', () => {
+        localStorage.setItem('bilah-kelompok', '[1,2')
+        expect(bacaKelompokBuka()).toEqual({})
+
+        localStorage.setItem('bilah-kelompok', '[1,2]')
+        expect(bacaKelompokBuka()).toEqual({})
+    })
+
+    it('penyimpanan yang ditolak tidak melempar galat', () => {
+        globalThis.localStorage = {
+            getItem() {
+                throw new Error('ditolak')
+            },
+            setItem() {
+                throw new Error('ditolak')
+            },
+        }
+
+        expect(() => simpanKelompokBuka({ Lainnya: true })).not.toThrow()
+        expect(bacaKelompokBuka()).toEqual({})
     })
 })

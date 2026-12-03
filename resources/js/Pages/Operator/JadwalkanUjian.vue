@@ -50,6 +50,8 @@ const props = defineProps({
     // jenjang lain di jam yang sama.
     isianAwal: { type: Object, default: () => ({ mulai: '', sebelumnya: '' }) },
     paket: { type: Array, required: true },
+    // Paket yang langsung terpilih, dari ?paket= di alamat.
+    paketAwal: { type: Number, default: null },
     ruangan: { type: Array, required: true },
     // Jadwal yang bisa ditumpangi, { ruangan, mulai, siswa, mapel }.
     jadwalAda: { type: Array, default: () => [] },
@@ -647,6 +649,12 @@ function simpan() {
                 window.scrollTo(0, 0)
             },
         })
+}
+
+// Dari tombol Jadwalkan di Periksa paket dan beranda, 3 Desember 2026: paketnya
+// langsung terpilih beserta jenjang dan kategorinya.
+if (props.paketAwal) {
+    pilihPaket(props.paketAwal)
 }
 </script>
 

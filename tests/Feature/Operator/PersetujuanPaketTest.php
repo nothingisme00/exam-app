@@ -71,6 +71,34 @@ class PersetujuanPaketTest extends TestCase
         $this->assertSame($this->panitia->id, $paket->disetujui_oleh);
     }
 
+    // Periksa paket beruntun, keputusan pemilik produk 3 Desember 2026:
+    // sesudah Setujui atau Kembalikan langsung ke paket menunggu berikutnya.
+    // Paket terakhir tetap di halamannya, yang menawarkan Jadwalkan.
+    public function test_setujui_dan_kembalikan_pindah_ke_paket_menunggu_berikutnya(): void
+    {
+        $soal = $this->isiBankSoal(2, 'Aljabar');
+        $lama = $this->buatPaketDraf(['nama' => 'Lama', 'status' => 'diajukan']);
+        $baru = $this->buatPaketDraf(['nama' => 'Baru', 'status' => 'diajukan']);
+        $baru->soal()->attach($soal[0]->id, ['urutan' => 1, 'bobot' => 1]);
+
+        $this->actingAs($this->panitia)->get('/operator/paket/'.$baru->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('berikutnya.id', $lama->id)
+                ->where('berikutnya.sisa', 1)
+        );
+
+        $this->from('/operator/paket/'.$baru->id)->post('/operator/paket/'.$baru->id.'/kunci')
+            ->assertRedirect('/operator/paket/'.$lama->id)
+            ->assertSessionHas('berhasil', 'Baru disetujui. Ini paket berikutnya.');
+
+        $this->get('/operator/paket/'.$lama->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('berikutnya', null)
+        );
+
+        $this->from('/operator/paket/'.$lama->id)->post('/operator/paket/'.$lama->id.'/kembalikan')
+            ->assertRedirect('/operator/paket/'.$lama->id);
+    }
+
     public function test_paket_yang_masih_draf_tidak_bisa_dikunci(): void
     {
         $paket = $this->buatPaketDraf();

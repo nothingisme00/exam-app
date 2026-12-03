@@ -183,9 +183,9 @@ const keteranganTenggat = computed(() => {
                         </div>
                         <span class="text-base text-amber-900">{{ satu.alasan }}</span>
                         <Link
-                            :href="'/operator/paket/' + satu.id"
+                            :href="satu.alamat"
                             class="tombol tombol-kecil"
-                            :class="satu.tombol === 'Periksa' ? 'tombol-utama' : 'tombol-sekunder'"
+                            :class="['Periksa', 'Jadwalkan'].includes(satu.tombol) ? 'tombol-utama' : 'tombol-sekunder'"
                         >
                             {{ satu.tombol }}
                         </Link>

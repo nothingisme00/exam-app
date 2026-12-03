@@ -1312,6 +1312,72 @@ class SesiUjianTest extends TestCase
         );
     }
 
+    // Tombol Jadwalkan di Periksa paket dan beranda langsung memilih paketnya,
+    // 3 Desember 2026. Paket yang bukan pilihan formulir diabaikan.
+    public function test_jadwalkan_memilih_paket_dari_alamat(): void
+    {
+        $paket = $this->paketTerkunci('UAS Matematika');
+        $draf = $this->buatPaketDraf(['nama' => 'Masih draf']);
+
+        $this->actingAs($this->panitia)->get('/operator/sesi/jadwalkan?paket='.$paket->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('paketAwal', $paket->id)
+        );
+
+        $this->get('/operator/sesi/jadwalkan?paket='.$draf->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('paketAwal', null)
+        );
+    }
+
+    // Satu formulir susulan, keputusan pemilik produk 3 Desember 2026. Siswa
+    // yang tidak datang di ruang yang sudah ditutup tercentang, yang belum
+    // pernah dijadwalkan ditawarkan tanpa tercentang, dan yang sudah
+    // mengerjakan tidak ditawarkan.
+    public function test_halaman_susulan_menawarkan_siswa_yang_belum_ikut(): void
+    {
+        $paket = $this->paketTerkunci('UAS Matematika');
+        $paket->kelas()->attach($this->kelas->id);
+        [$hadir, $absen, $baru] = $this->isiKelas($this->kelas, ['Ahmad Fauzi', 'Budi Pratama', 'Citra Lestari']);
+
+        $sesi = $this->sesiDitutup();
+        $sesi->peserta()->create(['siswa_id' => $hadir->id, 'paket_id' => $paket->id, 'status' => 'dikumpulkan']);
+        $sesi->peserta()->create(['siswa_id' => $absen->id, 'paket_id' => $paket->id, 'status' => 'belum_masuk']);
+
+        // Paket yang semua siswanya sudah ikut tidak ditawarkan.
+        $lain = $this->paketTerkunci('UAS Bahasa');
+        $lain->forceFill(['mapel_id' => $this->mapelLain()->id])->save();
+
+        $this->actingAs($this->panitia)->get('/operator/sesi/susulan?paket='.$paket->id)->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->component('Operator/JadwalSusulan')
+                ->has('paket', 1)
+                ->where('paketAwal', $paket->id)
+                ->where('paket.0.tidak_datang', 1)
+                ->where('paket.0.siswa', fn ($siswa) => collect($siswa)->map(fn ($satu) => [$satu['id'], $satu['tidak_datang']])->all()
+                    === [[$absen->id, true], [$baru->id, false]])
+        );
+    }
+
+    public function test_susulan_disimpan_lalu_kembali_ke_halaman_susulan(): void
+    {
+        $paket = $this->paketTerkunci('UAS Matematika');
+        $paket->kelas()->attach($this->kelas->id);
+        [$absen] = $this->isiKelas($this->kelas, ['Budi Pratama']);
+        $this->sesiDitutup()->peserta()->create(['siswa_id' => $absen->id, 'paket_id' => $paket->id, 'status' => 'belum_masuk']);
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/jadwalkan', [
+            'paket_id' => $paket->id,
+            'susulan' => true,
+            'sesi' => [['ruangan' => 'Ruang Susulan', 'jadwal_mulai' => '2026-12-10 07:30', 'siswa_id' => [$absen->id]]],
+        ])->assertRedirect('/operator/sesi/susulan')->assertSessionHas('berhasil');
+
+        $this->assertSame(1, SesiUjian::where('ruangan', 'Ruang Susulan')->firstOrFail()->peserta()->count());
+
+        // Siswanya sudah terjadwal lagi, jadi tidak ditawarkan lagi.
+        $this->get('/operator/sesi/susulan')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->has('paket', 0)
+        );
+    }
+
     private function buatSesi(): SesiUjian
     {
         return SesiUjian::create([

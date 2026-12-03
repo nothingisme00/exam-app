@@ -31,6 +31,8 @@ const props = defineProps({
     jadwal: { type: Array, default: () => [] },
     bisaCari: { type: Boolean, required: true },
     hariIni: { type: String, required: true },
+    // Tanggal hari ini Y-m-d untuk alamat cetak.
+    tanggal: { type: String, default: '' },
     // Siswa yang tidak dicentang pengawas di ruang yang belum ditutup. Ini
     // laporan pengawas, operator yang memutuskan boleh dari rumah atau tidak.
     tidakHadir: { type: Number, default: 0 },
@@ -345,15 +347,41 @@ onUnmounted(() => hentikan?.())
                     </button>
                 </div>
 
-                <p class="text-sm text-slate-600">
-                    <span v-if="hari.jenjang.length === 1" class="font-semibold text-slate-900">{{ tabelTampil.nama }} · </span>
-                    <span class="whitespace-nowrap tabular-nums">{{ tabelTampil.jam }}</span> ·
-                    <span class="whitespace-nowrap">{{ angkaId(tabelTampil.ruang) }} ruang</span> ·
-                    <span class="whitespace-nowrap">{{ angkaId(tabelTampil.siswa) }} siswa</span>
-                    <template v-if="pakaiPengawas && tabelTampil.tanpaPengawas">
-                        · <span class="inline-flex items-center gap-1.5 font-medium whitespace-nowrap text-amber-700"><span class="size-2.5 rounded-full bg-amber-500" aria-hidden="true" />{{ angkaId(tabelTampil.tanpaPengawas) }} belum ada pengawas</span>
-                    </template>
-                </p>
+                <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                    <p class="text-sm text-slate-600">
+                        <span v-if="hari.jenjang.length === 1" class="font-semibold text-slate-900">{{ tabelTampil.nama }} · </span>
+                        <span class="whitespace-nowrap tabular-nums">{{ tabelTampil.jam }}</span> ·
+                        <span class="whitespace-nowrap">{{ angkaId(tabelTampil.ruang) }} ruang</span> ·
+                        <span class="whitespace-nowrap">{{ angkaId(tabelTampil.siswa) }} siswa</span>
+                        <template v-if="pakaiPengawas && tabelTampil.tanpaPengawas">
+                            · <span class="inline-flex items-center gap-1.5 font-medium whitespace-nowrap text-amber-700"><span class="size-2.5 rounded-full bg-amber-500" aria-hidden="true" />{{ angkaId(tabelTampil.tanpaPengawas) }} belum ada pengawas</span>
+                        </template>
+                    </p>
+                    <!-- Cetak hari ini tanpa pindah ke Jadwal ujian, keputusan
+                         pemilik produk 3 Desember 2026. Daftar hadir membuka
+                         tab jenjang yang sedang dilihat, sama dengan Jadwal ujian. -->
+                    <div class="flex flex-wrap gap-2">
+                        <a
+                            :href="'/pengawas/daftar-hadir/' + tanggal + (hari.jenjang.length > 1 ? '?jenjang=' + (tabelTampil.tingkat ?? 'lainnya') : '')"
+                            target="_blank"
+                            class="tombol tombol-sekunder tombol-kecil"
+                        >
+                            <Ikon nama="cetak" kelas="h-5 w-5" />
+                            <span class="sm:hidden">Daftar hadir</span>
+                            <span class="max-sm:hidden">Cetak daftar hadir</span>
+                        </a>
+                        <a
+                            v-if="pakaiPengawas"
+                            :href="'/pengawas/absen-pengawas/' + tanggal"
+                            target="_blank"
+                            class="tombol tombol-sekunder tombol-kecil"
+                        >
+                            <Ikon nama="cetak" kelas="h-5 w-5" />
+                            <span class="sm:hidden">Absen pengawas</span>
+                            <span class="max-sm:hidden">Cetak absen pengawas</span>
+                        </a>
+                    </div>
+                </div>
 
                 <TabelKelasJam :key="tabelTampil.nama" :tabel="tabelTampil" :titik="(mapel) => titikMapel(hari, mapel)">
                     <template #sel="{ isi, kelas }">

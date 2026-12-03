@@ -21,6 +21,40 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-03-2',
+        'versi' => '1.73',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'menu',
+                'judul' => 'Menu lebih ringkas',
+                'isi' => [
+                    'Menu disusun menurut urutan kerja',
+                    'Ketuk judul kelompok untuk membuka isinya',
+                    'Papan pantau ruang kini bernama Hari ujian',
+                ],
+            ],
+            [
+                'ikon' => 'paket',
+                'judul' => 'Periksa paket beruntun',
+                'isi' => [
+                    'Setujui langsung membuka paket berikutnya',
+                    'Tombol Jadwalkan memilih paketnya sendiri',
+                    'Tombol Alur kerja langsung ke tindakannya',
+                ],
+            ],
+            [
+                'ikon' => 'sesi',
+                'judul' => 'Susulan sekali isi',
+                'isi' => [
+                    'Siswa yang tidak datang sudah tercentang',
+                    'Tulis ruang dan jam, lalu simpan',
+                    'Cetak daftar hadir langsung dari Hari ujian',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-12-03',
         'versi' => '1.72',
         'guru' => [],

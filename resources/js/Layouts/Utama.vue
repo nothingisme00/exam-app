@@ -1,7 +1,7 @@
 <script setup>
 import { Link, router, usePage } from '@inertiajs/vue3'
 import { computed, nextTick, onMounted, onUnmounted, ref, useSlots, useTemplateRef, watch } from 'vue'
-import { bacaBilahTertutup, bacaPil, simpanBilahTertutup, simpanPil } from '../bilah.js'
+import { bacaBilahTertutup, bacaKelompokBuka, bacaPil, simpanBilahTertutup, simpanKelompokBuka, simpanPil } from '../bilah.js'
 import { belumDilihat, tandaiDilihat } from '../dikembalikan.js'
 import { layarLg, layarSm, papanKetikTerbuka } from '../layar.js'
 import { JEDA_PERIKSA_DETIK, isiKartu, perluTampil, periksaPembaruan, tandaiDitutup } from '../pembaruan.js'
@@ -146,7 +146,8 @@ const daftarMenu = useTemplateRef('daftarMenu')
 const pil = ref(null)
 
 function taruhPil(butir, meluncur) {
-    if (! butir) {
+    // Butir di kelompok yang dilipat tidak punya letak, jadi tanpa pil.
+    if (! butir || butir.offsetParent === null) {
         pil.value = null
 
         return
@@ -160,6 +161,35 @@ const butirAktif = () => daftarMenu.value?.querySelector('[aria-current="page"]'
 
 // Tinggi butir berganti 44 ke 40 piksel di 1024, jadi letaknya dihitung ulang.
 const taruhUlang = () => taruhPil(butirAktif(), false)
+
+// Kelompok berjudul bisa dilipat, keputusan pemilik produk 3 Desember 2026,
+// supaya menu operator ringkas. Kelompok yang belum pernah dipilih terbuka
+// kalau berisi halaman yang sedang dibuka. Di deret ikon semua butir tampil,
+// karena tiap ikon langsung membuka halamannya.
+const kelompokBuka = ref(bacaKelompokBuka())
+const deretIkon = computed(() => bilahTertutup.value && layarLg.value)
+const adaHalaman = (satu) => satu.butir.some((butir) => butir.urut === urutSedang.value)
+
+// Halaman yang dibuka lewat tautan di isi bisa milik kelompok yang dilipat.
+// Kelompoknya dibuka supaya pil dan butir aktifnya tetap terlihat.
+for (const satu of menu.value) {
+    if (satu.judul && adaHalaman(satu) && kelompokBuka.value[satu.judul] === false) {
+        kelompokBuka.value = { ...kelompokBuka.value, [satu.judul]: true }
+        simpanKelompokBuka(kelompokBuka.value)
+    }
+}
+
+const terbuka = (satu) => ! satu.judul || deretIkon.value || (kelompokBuka.value[satu.judul] ?? adaHalaman(satu))
+
+// Letak butir bergeser saat kelompok dibuka atau dilipat, dan saat bilah
+// berganti dengan deret ikon, jadi pilnya ditaruh ulang.
+function alihKelompok(satu) {
+    kelompokBuka.value = { ...kelompokBuka.value, [satu.judul]: ! terbuka(satu) }
+    simpanKelompokBuka(kelompokBuka.value)
+    nextTick(taruhUlang)
+}
+
+watch(bilahTertutup, () => nextTick(taruhUlang))
 
 onMounted(() => {
     const aktif = butirAktif()
@@ -469,16 +499,27 @@ function tekanUrungkan() {
                         aria-hidden="true"
                     />
 
-                    <div v-for="(satu, urutan) in menu" :key="urutan" :class="urutan > 0 ? 'mt-2' : ''">
-                        <!-- Tetap h-6 walau tak terlihat di deret ikon, supaya
-                             ikon tidak bergeser naik saat bilah menyempit. -->
-                        <p v-if="satu.judul" class="judul-kelompok-bilah teks-bilah flex h-6 items-center px-3 whitespace-nowrap">
+                    <div v-for="(satu, urutan) in menu" :key="urutan" :class="urutan > 0 ? 'mt-1' : ''">
+                        <!-- Kelompok berjudul bisa dilipat, keputusan pemilik
+                             produk 3 Desember 2026. Di deret ikon judulnya
+                             diganti garis tipis dan semua butirnya tampil,
+                             jadi tiap ikon langsung membuka halamannya. -->
+                        <div v-if="satu.judul && deretIkon" class="mx-3 my-1.5 border-t border-slate-200" aria-hidden="true" />
+                        <button
+                            v-else-if="satu.judul"
+                            type="button"
+                            class="judul-kelompok-bilah flex h-8 w-full items-center justify-between gap-2 rounded-tombol px-3 whitespace-nowrap hover:bg-slate-100 hover:text-slate-700"
+                            :aria-expanded="terbuka(satu)"
+                            :aria-controls="'kelompok-' + urutan"
+                            @click="alihKelompok(satu)"
+                        >
                             {{ satu.judul }}
-                        </p>
+                            <Ikon nama="panah" :kelas="'h-4 w-4 shrink-0 transition-transform motion-reduce:transition-none' + (terbuka(satu) ? ' rotate-90' : '')" />
+                        </button>
 
-                        <ul class="space-y-1">
+                        <ul v-show="terbuka(satu)" :id="'kelompok-' + urutan" class="space-y-1">
                             <li v-for="butir in satu.butir" :key="butir.alamat">
-                                <!-- 40 piksel di layar lebar supaya seluruh menu
+                                <!-- 40 piksel di layar lebar supaya deret ikon
                                      operator muat di tinggi 720 piksel. Di layar
                                      sempit tetap 44 karena dipakai jari.
                                      Butir yang sedang dibuka duduk di atas pil

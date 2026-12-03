@@ -1,6 +1,6 @@
 <script setup>
 import { Link, router, useForm } from '@inertiajs/vue3'
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import Centang from '../../Komponen/Centang.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
@@ -200,6 +200,17 @@ function tutup() {
     sunting.value = null
 }
 
+// Tombol Ketentuan soal di beranda membuka formulir jenis ujian yang belum
+// diatur lewat ?atur=UAS, keputusan pemilik produk 3 Desember 2026.
+const aturAwal = props.tahunAjaran
+    ? ketentuan.value.find((satu) => satu.jenis === new URLSearchParams(window.location.search).get('atur'))
+    : null
+
+if (aturAwal) {
+    buka(aturAwal)
+    onMounted(() => document.getElementById('ketentuan-' + aturAwal.jenis)?.scrollIntoView({ block: 'start' }))
+}
+
 // Sejak 17 November 2026 angka baru boleh ikut diterapkan ke paket yang sudah
 // ada, dan operator ditanya tiap kali. Tenggat saja yang berubah tidak
 // ditanya, karena tenggat tidak disalin ke paket. Sejak 30 November 2026 juga
@@ -249,7 +260,7 @@ async function hapus() {
                 <h2 class="judul-kelompok">Ketentuan</h2>
 
                 <ul class="daftar mt-3">
-                    <li v-for="satu in ketentuan" :key="satu.jenis" class="p-4">
+                    <li v-for="satu in ketentuan" :id="'ketentuan-' + satu.jenis" :key="satu.jenis" class="scroll-mt-24 p-4">
                         <form v-if="sunting === satu.jenis" class="space-y-4" @submit.prevent="simpan">
                             <p class="text-base font-semibold">{{ sebutUjian(satu.jenis) }}</p>
 

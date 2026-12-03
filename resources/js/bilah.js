@@ -54,3 +54,25 @@ export function simpanPil(atas) {
         // Diabaikan. Pilnya hanya tidak meluncur di halaman berikutnya.
     }
 }
+
+// Kelompok menu yang dibuka atau dilipat, berkunci judulnya, 3 Desember 2026.
+// Kelompok yang belum pernah dipilih mengikuti halaman yang sedang dibuka.
+const KUNCI_KELOMPOK = 'bilah-kelompok'
+
+export function bacaKelompokBuka() {
+    try {
+        const isi = JSON.parse(localStorage.getItem(KUNCI_KELOMPOK) ?? '{}')
+
+        return isi && typeof isi === 'object' && ! Array.isArray(isi) ? isi : {}
+    } catch {
+        return {}
+    }
+}
+
+export function simpanKelompokBuka(peta) {
+    try {
+        localStorage.setItem(KUNCI_KELOMPOK, JSON.stringify(peta))
+    } catch {
+        // Diabaikan. Lipatannya hanya tidak diingat di halaman berikutnya.
+    }
+}

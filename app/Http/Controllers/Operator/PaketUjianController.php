@@ -102,6 +102,9 @@ class PaketUjianController extends Controller
             // Poin per tipe soal dan jumlah yang diterima tiap siswa. Hanya
             // angka, jadi tetap dikirim selama paket disegel.
             'penilaian' => BobotOtomatis::rincian($paket),
+            // Paket menunggu berikutnya untuk tombol Paket berikutnya, 3 Desember
+            // 2026, supaya operator tidak bolak balik ke daftar.
+            'berikutnya' => self::berikutnya($paket),
             // Bentuknya sama dengan IsiSoal.vue milik guru, supaya operator
             // membaca soal utuh beserta gambarnya dari komponen yang sama.
             // stimulus_id dipakai layar untuk menulis cerita sekali saja.
@@ -151,7 +154,7 @@ class PaketUjianController extends Controller
 
         KunciPaket::kunci($paket, $request->user());
 
-        return back()->with('berhasil', 'Paket sudah dikunci dan siap dijadwalkan.');
+        return self::lanjut($paket, $paket->nama.' disetujui.', 'Paket sudah dikunci dan siap dijadwalkan.');
     }
 
     // Jawaban mentah siswa dibuang sebulan sesudah ujian terakhir paket ini
@@ -202,7 +205,7 @@ class PaketUjianController extends Controller
             'dikembalikan_pada' => now(),
         ]);
 
-        return back()->with('berhasil', 'Paket sudah dikembalikan ke guru untuk diperbaiki.');
+        return self::lanjut($paket, $paket->nama.' dikembalikan ke guru.', 'Paket sudah dikembalikan ke guru untuk diperbaiki.');
     }
 
     // Ulangan harian dipegang gurunya dari awal sampai akhir, jadi tidak ada
@@ -212,6 +215,36 @@ class PaketUjianController extends Controller
         self::pastikanMilikSekolah($request, $paket);
 
         abort_if($paket->adalahUlangan(), 404);
+    }
+
+    // Paket diajukan berikutnya selain paket ini, urutan sama dengan bagian
+    // Menunggu diperiksa di daftar, yaitu terbaru dibuat paling atas.
+    private static function berikutnya(PaketUjian $paket): ?array
+    {
+        $menunggu = PaketUjian::where('tahun_ajaran_id', $paket->tahun_ajaran_id)
+            ->where('status', 'diajukan')
+            ->bukanUlangan()
+            ->whereKeyNot($paket->id)
+            ->orderByDesc('id')
+            ->get(['id', 'nama']);
+
+        return $menunggu->isEmpty() ? null : [
+            'id' => $menunggu->first()->id,
+            'nama' => $menunggu->first()->nama,
+            'sisa' => $menunggu->count(),
+        ];
+    }
+
+    // Sesudah Setujui atau Kembalikan langsung pindah ke paket menunggu
+    // berikutnya, keputusan pemilik produk 3 Desember 2026. Paket terakhir
+    // tetap di halamannya, yang menawarkan Jadwalkan.
+    private static function lanjut(PaketUjian $paket, string $sudah, string $terakhir): RedirectResponse
+    {
+        $lanjut = self::berikutnya($paket);
+
+        return $lanjut
+            ? redirect('/operator/paket/'.$lanjut['id'])->with('berhasil', $sudah.' Ini paket berikutnya.')
+            : back()->with('berhasil', $terakhir);
     }
 
     // Paket buatan guru datang tanpa durasi, jadi itu diperiksa lebih dulu.

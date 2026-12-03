@@ -39,38 +39,35 @@ class HandleInertiaRequests extends Middleware
     ];
 
     // Operator memegang seluruh pekerjaan yang dulu dibagi admin dan
-    // panitia, jadi menunya panjang dan wajib dipilah. Urutannya mengikuti
-    // seberapa sering dibuka, bukan urutan pengerjaan.
+    // panitia, jadi menunya panjang. Sejak 3 Desember 2026 disusun menurut
+    // urutan kerja dan kelompok berjudul bisa dilipat di Utama.vue,
+    // keputusan pemilik produk, supaya menu ringkas dan masih ada tempat
+    // untuk butir baru.
     private const MENU_OPERATOR = [
         ['', [
             ['Beranda', '/operator', 'operator', 'beranda'],
         ]],
-        ['Ujian', [
-            // Hari ujian operator ikut memantau ruangan. Tanpa butir ini dia
-            // harus mengetik alamatnya sendiri, dan itu tidak mungkin terjadi.
-            ['Papan pantau ruang', '/pengawas', 'pengawas*', 'pantau'],
+        ['Persiapan ujian', [
+            ['Setoran soal', '/operator/setoran', 'operator/setoran*', 'setoran'],
             ['Paket ujian', '/operator/paket', 'operator/paket*', 'paket'],
             ['Jadwal ujian', '/operator/sesi', 'operator/sesi*', 'sesi'],
-            ['Setoran soal', '/operator/setoran', 'operator/setoran*', 'setoran'],
-            // Kemajuan rapor semua kelas, 28 Oktober 2026. Ini memakai satu
-            // dari dua butir sisa tinggi menu di laptop 1366x720.
+        ]],
+        ['', [
+            // Hari ujian operator ikut memantau ruangan lewat papan pantau.
+            ['Hari ujian', '/pengawas', 'pengawas*', 'pantau'],
             ['Rapor', '/operator/rapor', 'operator/rapor*', 'nilai'],
         ]],
-        // Guru dan siswa ikut data induk, bukan kelompok sendiri. Tiga
-        // kelompok membuat menunya melebihi tinggi layar laptop 768 piksel
-        // dan butir terakhir tertutup blok akun di bawah.
+        // Kelas ikut di Siswa sejak 4 Oktober 2026, karena kelas ikut dibuat
+        // saat berkas siswa diimpor.
         ['Data induk', [
             ['Mata pelajaran', '/operator/mapel', 'operator/mapel*', 'mapel'],
             ['Guru', '/operator/staf', 'operator/staf*', 'guru'],
-            // Kelas ikut di sini sejak 4 Oktober 2026. Butir Kelas tersendiri
-            // dihapus karena kelas ikut dibuat saat berkas siswa diimpor.
             ['Siswa', '/operator/siswa', 'operator/siswa*', 'siswa'],
-            // Menu sendiri sejak 22 November 2026, dulu bagian Pengaturan.
-            // Ini memakai sisa terakhir tinggi menu di laptop 1366x720.
+        ]],
+        // Tahun ajaran, tampilan sekolah, langganan, dan akun berbagi satu
+        // layar Pengaturan sejak 4 Oktober 2026.
+        ['Lainnya', [
             ['Simulasi', '/operator/simulasi', 'operator/simulasi*', 'simulasi'],
-            // Tahun ajaran dan tampilan sekolah berbagi satu layar di sini
-            // sejak 4 Oktober 2026. Paling bawah karena paling jarang dibuka.
-            // Kalau menunya terpotong di layar laptop, butir ini yang tertutup.
             ['Pengaturan', '/operator/pengaturan', 'operator/pengaturan*', 'pengaturan'],
         ]],
     ];
@@ -194,7 +191,7 @@ class HandleInertiaRequests extends Middleware
         // empat pintu guru tidak bertambah permanen jadi lima.
         //
         // Namanya Pengawasan, sama dengan judul halaman tujuannya, bukan
-        // Papan pantau ruang seperti di menu operator. Di HP guru butir ini
+        // Hari ujian seperti di menu operator. Di HP guru butir ini
         // jadi satu dari lima di nav bawah, dan nama panjang tidak muat.
         if ($pengguna?->peran === Peran::Guru && self::mengawasHariIni($pengguna)) {
             $menu[0][1][] = ['Pengawasan', '/pengawas', 'pengawas*', 'pantau'];
@@ -208,8 +205,11 @@ class HandleInertiaRequests extends Middleware
             ], $menu);
         }
 
+        // Kelompok berjudul bisa dilipat di layar. Yang tinggal satu butir,
+        // misalnya Lainnya milik operator latihan, dibuang judulnya supaya
+        // tidak ada lipatan berisi satu butir.
         return array_map(fn (array $kelompok) => [
-            'judul' => $kelompok[0],
+            'judul' => count($kelompok[1]) > 1 ? $kelompok[0] : '',
             'butir' => array_map(fn (array $satu) => [
                 'nama' => $satu[0],
                 'alamat' => $satu[1],

@@ -28,6 +28,9 @@ const props = defineProps({
     kunciNotifikasi: { type: String, default: null },
     // Halaman link pengawas dari link, kosong untuk guru dan operator.
     alamatLink: { type: String, default: null },
+    // Ruang sebelum dan sesudahnya di hari yang sama, { sebelum, sesudah },
+    // operator saja, 3 Desember 2026.
+    tetangga: { type: Object, default: null },
     // Buka sesi paling cepat 10 menit sebelum jam mulai, lihat BukaRuang.
     bukaMulai: { type: Object, required: true },
     // Mode pengawas dimatikan operator, 27 November 2026: ruang terbuka
@@ -489,6 +492,26 @@ onUnmounted(() => {
          menutupi kotak cari. -->
     <Utama :judul="sesi.ruangan" :keterangan="jadwal" lebar="max-w-7xl" :kaki-saat-mengetik="false">
         <template v-if="! dariLink" #aksi>
+            <!-- Pindah ke ruang sebelum dan sesudahnya tanpa kembali ke tabel,
+                 keputusan pemilik produk 3 Desember 2026. Operator saja. -->
+            <Link
+                v-if="tetangga?.sebelum"
+                :href="'/pengawas/sesi/' + tetangga.sebelum.id"
+                class="tombol tombol-sekunder tombol-kecil px-3"
+                :aria-label="'Ruang sebelumnya, ' + tetangga.sebelum.ruangan + ' pukul ' + tetangga.sebelum.jam"
+                :title="tetangga.sebelum.ruangan + ' · ' + tetangga.sebelum.jam"
+            >
+                <Ikon nama="kembali" kelas="h-5 w-5" />
+            </Link>
+            <Link
+                v-if="tetangga?.sesudah"
+                :href="'/pengawas/sesi/' + tetangga.sesudah.id"
+                class="tombol tombol-sekunder tombol-kecil px-3"
+                :aria-label="'Ruang berikutnya, ' + tetangga.sesudah.ruangan + ' pukul ' + tetangga.sesudah.jam"
+                :title="tetangga.sesudah.ruangan + ' · ' + tetangga.sesudah.jam"
+            >
+                <Ikon nama="panah" kelas="h-5 w-5" />
+            </Link>
             <Link href="/pengawas" class="tombol tombol-sekunder tombol-kecil">Kembali</Link>
         </template>
 

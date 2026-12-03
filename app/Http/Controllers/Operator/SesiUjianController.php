@@ -184,6 +184,9 @@ class SesiUjianController extends Controller
                 'sebelumnya' => $jam('sebelumnya'),
             ],
             'paket' => $paket,
+            // Dari tombol Jadwalkan di Periksa paket dan beranda, 3 Desember
+            // 2026. Hanya paket yang memang ada di daftar.
+            'paketAwal' => $paket->firstWhere('id', (int) $request->query('paket'))['id'] ?? null,
             'ruangan' => $tahun
                 ? SesiUjian::where('tahun_ajaran_id', $tahun->id)->bukanUlangan()->distinct()->pluck('ruangan')->sort(UrutKelas::banding(...))->values()
                 : collect(),
@@ -199,6 +202,79 @@ class SesiUjianController extends Controller
             'ruangTerakhir' => $tahun ? $this->ruangTerakhir($tahun) : (object) [],
             'kelasLain' => $tahun
                 ? Kelas::where('tahun_ajaran_id', $tahun->id)->orderBy('tingkat')->orderBy('nama')->get(['id', 'nama', 'tingkat'])
+                : collect(),
+        ]);
+    }
+
+    // Satu formulir susulan, keputusan pemilik produk 3 Desember 2026. Dulu
+    // ruang kosong dibuat dulu, lalu siswanya ditempatkan satu per satu di
+    // rinci jadwal. Calonnya siswa sasaran paket yang belum ikut ujian itu,
+    // aturan yang sama dengan JadwalSiswa::sudahIkut. Yang pernah dijadwalkan
+    // berarti tidak datang dan langsung tercentang. Simpannya lewat
+    // simpanJadwal, jadi penjaga jam dan ruang tidak ditulis ulang.
+    public function susulan(Request $request): Response
+    {
+        $tahun = TahunAjaran::aktif($request->user()->sekolah_id);
+
+        // Satu query untuk semua paket, dikelompokkan per mapel dan jenis.
+        $jadwal = $tahun
+            ? PesertaUjian::join('paket_ujian as p', 'p.id', '=', 'peserta_ujian.paket_id')
+                ->join('sesi_ujian as s', 's.id', '=', 'peserta_ujian.sesi_id')
+                ->where('p.tahun_ajaran_id', $tahun->id)
+                ->whereIn('p.jenis_ujian', PaketUjian::JENIS_UJIAN)
+                ->toBase()
+                ->selectRaw("p.mapel_id || '|' || p.jenis_ujian as kunci, peserta_ujian.siswa_id")
+                ->selectRaw("(peserta_ujian.status in ('mengerjakan', 'dikumpulkan') or s.status = 'berjalan'"
+                    ." or (s.status = 'terjadwal' and s.jadwal_selesai > ?)) as ikut", [now()])
+                ->get()
+                ->groupBy('kunci')
+            : collect();
+
+        $paket = $tahun
+            ? PaketUjian::where('tahun_ajaran_id', $tahun->id)
+                ->where('status', 'terkunci')
+                ->bukanUlangan()
+                ->with(['mapel:id,nama,jurusan,agama', 'kelas.siswa'])
+                ->orderBy('nama')
+                ->get()
+                ->map(function (PaketUjian $satu) use ($jadwal) {
+                    $isi = $jadwal->get($satu->mapel_id.'|'.$satu->jenis_ujian) ?? collect();
+                    $ikut = $isi->where('ikut', true)->pluck('siswa_id')->flip();
+                    $pernah = $isi->pluck('siswa_id')->flip();
+
+                    $siswa = $satu->kelas
+                        ->flatMap(fn (Kelas $kelas) => AbsenKelas::urutkan($kelas->siswa)
+                            ->filter(fn (Pengguna $siswa) => SasaranMapel::berlaku($satu->mapel, $siswa) && ! $ikut->has($siswa->id))
+                            ->map(fn (Pengguna $siswa) => [
+                                'id' => $siswa->id,
+                                'nama' => $siswa->nama,
+                                'kelas' => $kelas->nama,
+                                'tidak_datang' => $pernah->has($siswa->id),
+                            ]))
+                        ->unique('id')
+                        ->values();
+
+                    return [
+                        'id' => $satu->id,
+                        'nama' => $satu->nama,
+                        'tingkat' => PaketUjian::namaTingkat($satu->tingkat),
+                        'tingkat_angka' => $satu->tingkat,
+                        'durasi_menit' => $satu->durasi_menit,
+                        'tidak_datang' => $siswa->where('tidak_datang', true)->count(),
+                        'siswa' => $siswa,
+                    ];
+                })
+                ->filter(fn (array $satu) => $satu['siswa']->isNotEmpty())
+                ->sortByDesc('tidak_datang')
+                ->values()
+            : collect();
+
+        return Inertia::render('Operator/JadwalSusulan', [
+            'tahunAjaran' => $tahun ? ['nama' => $tahun->nama, 'semester' => $tahun->semester] : null,
+            'paket' => $paket,
+            'paketAwal' => $paket->firstWhere('id', (int) $request->query('paket'))['id'] ?? null,
+            'ruangan' => $tahun
+                ? SesiUjian::where('tahun_ajaran_id', $tahun->id)->bukanUlangan()->distinct()->pluck('ruangan')->sort(UrutKelas::banding(...))->values()
                 : collect(),
         ]);
     }
@@ -465,7 +541,8 @@ class SesiUjianController extends Controller
         $ruang = array_unique(array_column($susunan, 'ruangan'));
         $jam = count(array_unique(array_map(fn (array $satu) => $satu['mulai']->format('Y-m-d H:i'), $susunan)));
 
-        $balik = redirect('/operator/sesi/jadwalkan?'.http_build_query([
+        // Formulir susulan kembali ke halamannya sendiri, 3 Desember 2026.
+        $balik = redirect($request->boolean('susulan') ? '/operator/sesi/susulan' : '/operator/sesi/jadwalkan?'.http_build_query([
             'mulai' => $lanjut->format('Y-m-d\TH:i'),
             // Untuk tombol Jam yang sama, jenjang lain di jam yang sama.
             'sebelumnya' => collect($susunan)->min(fn (array $satu) => $satu['mulai'])->format('Y-m-d\TH:i'),

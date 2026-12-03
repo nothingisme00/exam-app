@@ -88,6 +88,15 @@ class BerandaOperator
         $tanpaPeserta = $terkunci->where('jumlah_peserta', 0)->count();
         $hariIni = $jadwal->filter(fn (SesiUjian $satu) => $satu->jadwal_mulai->isToday())->count();
 
+        // Tombol Buka langsung ke tindakannya, keputusan pemilik produk 3
+        // Desember 2026: ketentuan yang belum diatur, paket menunggu pertama
+        // dengan urutan yang sama dengan daftar Paket ujian, dan paket disetujui
+        // pertama yang belum dijadwalkan.
+        $belumDiatur = $tahun === null ? null : collect(PaketUjian::JENIS_UJIAN)
+            ->first(fn (string $jenis) => $periode->where('jenis_ujian', $jenis)->whereNotNull('jumlah_soal_ditulis')->isEmpty());
+        $periksa = $paket->firstWhere('status', 'diajukan');
+        $jadwalkan = $paket->where('status', 'terkunci')->firstWhere('jumlah_peserta', 0);
+
         return [
             [
                 'judul' => 'Data induk',
@@ -99,14 +108,14 @@ class BerandaOperator
             [
                 'judul' => 'Ketentuan soal',
                 'kalimat' => 'Tetapkan jumlah soal, durasi, dan tenggat.',
-                'alamat' => '/operator/setoran',
+                'alamat' => $belumDiatur ? '/operator/setoran?atur='.$belumDiatur : '/operator/setoran',
                 'selesai' => $periode->whereNotNull('jumlah_soal_ditulis')->isNotEmpty(),
                 'keterangan' => $tahun && $periode->whereNotNull('jumlah_soal_ditulis')->isEmpty() ? 'Belum diatur' : null,
             ],
             [
                 'judul' => 'Periksa paket',
                 'kalimat' => 'Periksa soal kiriman guru, lalu kunci.',
-                'alamat' => '/operator/paket',
+                'alamat' => $periksa ? '/operator/paket/'.$periksa['id'] : '/operator/paket',
                 'selesai' => $paket->isNotEmpty() && $diajukan + $draf === 0,
                 'keterangan' => match (true) {
                     $tahun === null => null,
@@ -119,7 +128,7 @@ class BerandaOperator
             [
                 'judul' => 'Jadwal ujian',
                 'kalimat' => 'Atur ruang, jam, dan siswa.',
-                'alamat' => '/operator/sesi',
+                'alamat' => $jadwalkan ? '/operator/sesi/jadwalkan?paket='.$jadwalkan['id'] : '/operator/sesi',
                 'selesai' => $terkunci->isNotEmpty() && $tanpaPeserta === 0,
                 'keterangan' => $tanpaPeserta > 0 ? $tanpaPeserta.' paket belum dijadwalkan' : null,
             ],
@@ -269,8 +278,20 @@ class BerandaOperator
             ->filter(fn (array $satu) => $satu['target'] === null && in_array($satu['status'], ['draf', 'diajukan'], true))
             ->map(fn (array $satu) => [...$satu, 'alasan' => 'Belum ada target soal', 'tombol' => 'Isi target']);
 
-        return $lewat->concat($diajukan)->concat($tanpaTarget)
+        // Paket disetujui yang belum punya siswa, langsung ke formulir
+        // Jadwalkan ujian dengan paketnya terpilih, 3 Desember 2026.
+        $belumDijadwalkan = $paket
+            ->filter(fn (array $satu) => $satu['status'] === 'terkunci' && $satu['jumlah_peserta'] === 0)
+            ->map(fn (array $satu) => [
+                ...$satu,
+                'alasan' => 'Disetujui, belum dijadwalkan',
+                'tombol' => 'Jadwalkan',
+                'alamat' => '/operator/sesi/jadwalkan?paket='.$satu['id'],
+            ]);
+
+        return $lewat->concat($diajukan)->concat($tanpaTarget)->concat($belumDijadwalkan)
             ->unique('id')
+            ->map(fn (array $satu) => ['alamat' => '/operator/paket/'.$satu['id'], ...$satu])
             ->values()
             ->all();
     }

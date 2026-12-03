@@ -23,6 +23,9 @@ const props = defineProps({
     // Poin tiap tipe soal dari BobotOtomatis::rincian, null selama paket
     // belum bisa dikunci.
     penilaian: { type: Object, default: null },
+    // Paket menunggu berikutnya, {id, nama, sisa}, atau null. Setujui dan
+    // Kembalikan juga langsung pindah ke sana, 3 Desember 2026.
+    berikutnya: { type: Object, default: null },
 })
 
 // Aturan paket milik operator dan bisa diubah sampai paket dikunci.
@@ -147,6 +150,14 @@ async function buangJawaban() {
                 Hapus paket
             </button>
             <Link href="/operator/paket" class="tombol tombol-sekunder tombol-kecil">Daftar paket</Link>
+            <Link
+                v-if="berikutnya"
+                :href="'/operator/paket/' + berikutnya.id"
+                class="tombol tombol-sekunder tombol-kecil"
+                :title="berikutnya.nama"
+            >
+                Paket berikutnya ({{ berikutnya.sisa }})
+            </Link>
         </template>
 
         <div class="kartu">
@@ -166,6 +177,15 @@ async function buangJawaban() {
                 >
                     Setujui dan kunci
                 </button>
+
+                <!-- Langsung memilih paket ini di formulir Jadwalkan ujian. -->
+                <Link
+                    v-if="paket.status === 'terkunci'"
+                    :href="'/operator/sesi/jadwalkan?paket=' + paket.id"
+                    class="tombol tombol-utama"
+                >
+                    Jadwalkan
+                </Link>
 
                 <button
                     v-if="['diajukan', 'terkunci'].includes(paket.status) && ! sudahDipakai"

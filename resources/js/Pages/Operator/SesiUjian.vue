@@ -1,8 +1,7 @@
 <script setup>
-import { Link, router, useForm } from '@inertiajs/vue3'
+import { Link, router } from '@inertiajs/vue3'
 import { computed, ref, watch } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
-import Isian from '../../Komponen/Isian.vue'
 import KartuPopup from '../../Komponen/KartuPopup.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
@@ -21,7 +20,6 @@ const props = defineProps({
     pakaiPengawas: { type: Boolean, default: true },
 })
 
-const terbuka = ref(false)
 const cari = ref('')
 const tanpaPengawas = ref(false)
 
@@ -82,19 +80,6 @@ function daftarJam(satu) {
 // kuning.
 const bolehBatal = (sesi) => sesi.ruang.some((jadwal) => jadwal.status !== 'ditutup' && jadwal.paket.length)
 
-// Nama jadwal tidak ditanyakan, server menulisnya dari ruang dan jam.
-// Pengawas juga tidak dipilih di sini. Ia dipasang lewat link pengawas di
-// halaman rinci jadwal, karena pengawas bisa orang luar yang tidak punya akun.
-const isian = useForm({
-    ruangan: '',
-    jadwal_mulai: '',
-    jadwal_selesai: '',
-})
-
-function simpan() {
-    isian.post('/operator/sesi')
-}
-
 // Batalkan ujian yang terlanjur dijadwalkan, di semua ruangnya sekaligus.
 // Keputusan pemilik produk 27 November 2026. Kelompok yang berisi lebih dari
 // satu paket, misalnya Agama Islam dan Agama Kristen di ruang yang sama,
@@ -135,14 +120,15 @@ async function batalkan(sesi, ujian) {
     <!-- Selebar layar dengan kolom kanan, keputusan pemilik produk 29 November
          2026, karena di monitor 1920 separuh layar dulu kosong. -->
     <Utama judul="Jadwal ujian" lebar="max-w-none">
-        <!-- Jalur kedua di samping jalur utama. Jadwal susulan untuk ruang
-             campuran dan ujian susulan, yang pesertanya dipilih sendiri. Di HP
-             tulisannya dipendekkan supaya sebaris dengan Jadwalkan ujian. -->
+        <!-- Jalur kedua di samping jalur utama. Sejak 3 Desember 2026 satu
+             formulir susulan di halamannya sendiri, dengan siswa yang tidak
+             datang sudah tercentang. Ruang kosong untuk ruang campuran ada di
+             bawah halaman itu. Di HP tulisannya dipendekkan supaya sebaris. -->
         <template v-if="tahunAjaran" #aksi>
-            <button v-if="! terbuka" type="button" class="tombol tombol-sekunder tombol-kecil" title="Jadwal susulan" @click="terbuka = true">
+            <Link href="/operator/sesi/susulan" class="tombol tombol-sekunder tombol-kecil" title="Jadwal susulan">
                 <span class="sm:hidden">Susulan</span>
                 <span class="max-sm:hidden">Jadwal susulan</span>
-            </button>
+            </Link>
             <Link href="/operator/sesi/jadwalkan" class="tombol tombol-utama tombol-kecil">
                 <Ikon nama="tambah" kelas="h-5 w-5" />
                 Jadwalkan ujian
@@ -223,29 +209,6 @@ async function batalkan(sesi, ujian) {
                 </aside>
 
                 <div class="min-w-0 space-y-4 @6xl:col-start-1 @6xl:row-start-1">
-                    <form v-if="terbuka" class="kartu space-y-4" @submit.prevent="simpan">
-                        <h2 class="text-lg font-semibold">Jadwal susulan atau ruang campuran</h2>
-
-                        <div class="grid gap-4 sm:grid-cols-3">
-                            <Isian v-model="isian.ruangan" label="Ruangan" :kesalahan="isian.errors.ruangan" />
-
-                            <Isian v-slot="{ id }" v-model="isian.jadwal_mulai" label="Mulai" :kesalahan="isian.errors.jadwal_mulai">
-                                <input :id="id" v-model="isian.jadwal_mulai" type="datetime-local" class="isian mt-2">
-                            </Isian>
-
-                            <Isian v-slot="{ id }" v-model="isian.jadwal_selesai" label="Selesai" :kesalahan="isian.errors.jadwal_selesai">
-                                <input :id="id" v-model="isian.jadwal_selesai" type="datetime-local" class="isian mt-2">
-                            </Isian>
-                        </div>
-
-                        <div class="flex flex-col gap-2 sm:flex-row">
-                            <button type="submit" class="tombol tombol-utama" :disabled="isian.processing">
-                                Buat lalu pilih siswa
-                            </button>
-                            <button type="button" class="tombol tombol-sekunder" @click="terbuka = false">Batal</button>
-                        </div>
-                    </form>
-
                     <Kosong v-if="daftar.length === 0" judul="Belum ada ujian terjadwal" ikon="sesi">
                         <template #aksi>
                             <Link href="/operator/sesi/jadwalkan" class="tombol tombol-utama">Jadwalkan ujian</Link>
