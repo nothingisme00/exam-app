@@ -11,45 +11,52 @@
 // layar yang dibelah tanpa merebut pegangan.
 
 // Jendela yang tinggal kurang dari ini dibanding ukuran terbesarnya berarti
-// dibelah atau dikecilkan. Bilah alamat Safari yang muncul dan hilang hanya
-// sekitar 15 persen, layar dibelah dua sekitar separuh.
+// dibelah atau dikecilkan. Bilah alamat Chrome Android yang muncul dan hilang
+// sekitar 8 persen, layar dibelah dua sekitar separuh.
 const BATAS_LUAS = 0.8
 
 // Dua detik berturut, supaya peralihan sesaat seperti papan ketik yang sedang
 // menutup atau HP yang diputar tidak mengunci.
 const BERTURUT = 2
 
-// aktif false untuk HP tanpa layar penuh, yaitu iPhone, 2 Desember 2026.
-// Siswa iPhone terkunci beberapa detik setelah soal muncul tanpa menyentuh
-// apa pun, karena bilah alamat Safari mengubah tinggi jendela dan pegangannya
-// tidak bisa dipercaya. iPhone tidak punya jendela melayang maupun layar
-// dibelah dua, jadi penjaga ini tidak menjaga apa pun di sana. Pindah aplikasi
-// dan blur tetap mengunci.
+// aktif false untuk iPhone, 2 Desember 2026. Siswa iPhone terkunci beberapa
+// detik setelah soal muncul tanpa menyentuh apa pun, karena bilah alamat
+// Safari mengubah tinggi jendela dan pegangannya tidak bisa dipercaya. iPhone
+// tidak punya jendela melayang maupun layar dibelah dua, jadi penjaga ini
+// tidak menjaga apa pun di sana. Pindah aplikasi tetap mengunci. Perangkat
+// lain tetap dijaga walaupun layar penuh dilonggarkan 3 Desember 2026.
 export function buatPenjaga({ win = window, dok = document, aktif = true } = {}) {
     if (! aktif) {
         return () => false
     }
 
     let pernahDipegang = false
-    let luasTerbesar = 0
+    const luasTerbesar = { tegak: 0, datar: 0 }
     let berturut = 0
 
     return function dilepas(soalTampil) {
         // Titik layar, bukan piksel CSS, supaya Ctrl+ di PC lab dan zoom
         // halaman Chrome Android tidak terbaca mengecil. screen.width tidak
-        // dipakai karena tidak ikut berubah saat halaman diperbesar.
+        // dipakai untuk luas karena tidak ikut berubah saat halaman diperbesar.
         const rasio = win.devicePixelRatio || 1
         const luas = win.innerWidth * win.innerHeight * rasio * rasio
         const dipegang = dok.hasFocus()
 
-        luasTerbesar = Math.max(luasTerbesar, luas)
+        // Ukuran terbesar dicatat per arah layar sejak layar penuh dilonggarkan
+        // 3 Desember 2026. Tanpa layar penuh, bilah alamat dan bilah status
+        // memakan bagian besar tinggi layar mendatar, jadi HP yang hanya
+        // diputar bisa terbaca mengecil. Arahnya dari layar fisik, yang tidak
+        // berubah saat jendelanya dibelah atau dikecilkan.
+        const arah = win.screen?.width > win.screen?.height ? 'datar' : 'tegak'
+
+        luasTerbesar[arah] = Math.max(luasTerbesar[arah], luas)
 
         if (dipegang) {
             pernahDipegang = true
         }
 
         // Kartu Mulai mengerjakan dan layar terkunci tidak berisi soal, dan
-        // peralihan dari kartu ke layar penuh tidak boleh terbaca mengecil.
+        // peralihan dari kartu ke soal tidak boleh terbaca mengecil.
         if (! soalTampil) {
             berturut = 0
 
@@ -59,7 +66,7 @@ export function buatPenjaga({ win = window, dok = document, aktif = true } = {})
         // Papan ketik HP lama mengecilkan jendela, jadi selama kotak tulis
         // dipegang ukurannya tidak dibaca.
         const mengetik = ['INPUT', 'TEXTAREA'].includes(dok.activeElement?.tagName)
-        const mengecil = ! mengetik && luas < luasTerbesar * BATAS_LUAS
+        const mengecil = ! mengetik && luas < luasTerbesar[arah] * BATAS_LUAS
 
         // Peramban yang tidak pernah melapor dipegang, misalnya sebagian
         // WebView di dalam aplikasi lain, tidak boleh mengunci semua siswanya.

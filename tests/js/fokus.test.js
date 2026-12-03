@@ -3,8 +3,8 @@ import { buatPenjaga } from '../../resources/js/ujian/fokus.js'
 
 // Jendela dan dokumen tiruan secukupnya. Ukuran, pegangan, dan kotak yang
 // dipegang diubah langsung oleh tes.
-function tiruan({ lebar = 360, tinggi = 740, rasio = 3, dipegang = true } = {}) {
-    const win = { innerWidth: lebar, innerHeight: tinggi, devicePixelRatio: rasio }
+function tiruan({ lebar = 360, tinggi = 740, rasio = 3, dipegang = true, layar } = {}) {
+    const win = { innerWidth: lebar, innerHeight: tinggi, devicePixelRatio: rasio, screen: layar }
     const dok = {
         dipegang,
         activeElement: { tagName: 'BODY' },
@@ -107,8 +107,50 @@ describe('halaman ujian yang dilepas padahal masih terlihat', () => {
         expect(selama(dilepas, 5)).toBe(false)
     })
 
-    // Kartu Kembali ke layar penuh lebih kecil dari layar penuh, dan detik
-    // pertama sesudah soal muncul belum tentu sudah selebar layar.
+    // Tanpa layar penuh, 3 Desember 2026: bilah alamat dan bilah status
+    // memakan bagian besar tinggi layar mendatar, jadi jendela mendatar bisa
+    // di bawah 80 persen luas tegak walaupun siswanya hanya memutar HP.
+    it('memutar HP ke mendatar tidak terbaca mengecil', () => {
+        const layar = { width: 360, height: 780 }
+        const { win, dilepas } = tiruan({ lebar: 360, tinggi: 708, layar })
+
+        dilepas(true)
+        layar.width = 780
+        layar.height = 360
+        win.innerWidth = 700
+        win.innerHeight = 280
+
+        expect(selama(dilepas, 5)).toBe(false)
+    })
+
+    it('layar dibelah dua sesudah diputar mendatar tetap mengunci', () => {
+        const layar = { width: 360, height: 780 }
+        const { win, dilepas } = tiruan({ lebar: 360, tinggi: 708, layar })
+
+        dilepas(true)
+        layar.width = 780
+        layar.height = 360
+        win.innerWidth = 700
+        win.innerHeight = 280
+        dilepas(true)
+        win.innerWidth = 350
+
+        expect(selama(dilepas, 2)).toBe(true)
+    })
+
+    // Arah layar dibaca dari layar fisik, yang tidak ikut berubah saat
+    // jendelanya dibelah, walaupun separuh jendela tegak berbentuk mendatar.
+    it('layar dibelah dua di arah tegak tetap mengunci', () => {
+        const layar = { width: 360, height: 780 }
+        const { win, dilepas } = tiruan({ lebar: 360, tinggi: 708, layar })
+
+        dilepas(true)
+        win.innerHeight = 340
+
+        expect(selama(dilepas, 2)).toBe(true)
+    })
+
+    // Detik pertama sesudah soal muncul belum tentu sudah selebar layar.
     it('selama soal tidak tampil hitungannya tidak berjalan', () => {
         const { dok, dilepas } = tiruan()
 

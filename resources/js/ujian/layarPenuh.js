@@ -2,6 +2,12 @@
 // tetap bisa keluar lewat tombol kembali. Chrome lama di HP siswa memakai
 // awalan webkit, dan iPhone tidak mendukungnya sama sekali.
 
+// Untuk sementara tidak ada perangkat yang memakai layar penuh, keputusan
+// pemilik produk 3 Desember 2026. Pengaman lain tetap: pindah aplikasi, jendela
+// melayang, dan layar dibelah dua tetap mengunci soal. Ubah ke true untuk
+// menyalakannya lagi.
+export const DIPAKAI = false
+
 // iPhone tidak pernah memakai layar penuh, keputusan pemilik produk 2 Desember
 // 2026, walaupun suatu hari iOS memunculkan Fullscreen API. Di sana soal hanya
 // terkunci saat pindah aplikasi, pindah tab, atau kunci layar. iPad melapor

@@ -57,12 +57,17 @@ const props = defineProps({
 const lebarTandaAir = Math.max(props.nama.length, props.kelas?.length ?? 0) * 11 + 64
 
 const mesin = buatMesin()
-// iPhone tidak pernah layar penuh, 2 Desember 2026. Di HP tanpa layar penuh
-// soal hanya terkunci lewat visibilitychange: pindah aplikasi, pindah tab, atau
+// Layar penuh untuk sementara tidak dipakai di perangkat manapun, 3 Desember
+// 2026, lewat layarPenuh.DIPAKAI. iPhone memang tidak pernah layar penuh.
+const layarPenuhAda = layarPenuh.DIPAKAI && ! layarPenuh.diIphone() && layarPenuh.didukung()
+
+// Jendela melayang, layar dibelah dua, dan layar notifikasi tetap mengunci di
+// semua perangkat selain iPhone, walaupun tanpa layar penuh. Di iPhone soal
+// hanya terkunci lewat visibilitychange: pindah aplikasi, pindah tab, atau
 // kunci layar. Penjaga tiap detik dan blur tidak dipakai di sana, karena
-// Safari mengunci siswa yang hanya membaca.
-const layarPenuhAda = ! layarPenuh.diIphone() && layarPenuh.didukung()
-const penjaga = buatPenjaga({ aktif: layarPenuhAda })
+// Safari mengunci siswa yang hanya membaca, 2 Desember 2026.
+const jagaJendela = ! layarPenuh.diIphone()
+const penjaga = buatPenjaga({ aktif: jagaJendela })
 
 const siap = ref(false)
 const kosong = ref(false)
@@ -292,8 +297,10 @@ const soalTampil = computed(() => siap.value
 // Jendela melayang, layar dibelah dua, Gemini, atau Alt+Tab di PC lab
 // membiarkan halaman ujian tetap terlihat, jadi tidak memicu visibilitychange.
 // Yang tidak memberi peristiwa ini ditangkap penjaga tiap detik di detik().
-// Hanya didengar di HP yang bisa layar penuh. Di iPhone layar notifikasi dan
-// pusat kontrol tidak mengunci, keputusan pemilik produk 2 Desember 2026.
+// Tanpa layar penuh, mengetuk bilah alamat browser juga mengunci, karena di
+// sana siswa bisa mencari di Google tanpa meninggalkan halaman. Tidak didengar
+// di iPhone: layar notifikasi dan pusat kontrol tidak mengunci di sana,
+// keputusan pemilik produk 2 Desember 2026.
 function saatDilepas() {
     if (soalTampil.value) {
         catatKeluar()
@@ -448,7 +455,7 @@ onMounted(async () => {
 
     history.replaceState({ nomor: 0 }, '')
     window.addEventListener('popstate', tanganiKembali)
-    if (layarPenuhAda) {
+    if (jagaJendela) {
         window.addEventListener('blur', saatDilepas)
     }
 
@@ -619,7 +626,7 @@ onUnmounted(() => {
             </h1>
             <p class="mt-2 text-base text-slate-600">Jawaban Anda tetap tersimpan.</p>
             <p class="mt-2 text-base text-slate-600">
-                {{ layarPenuhAda ? PESAN_SEBELUM_MULAI : PESAN_SEBELUM_MULAI_TANPA_LAYAR_PENUH }}
+                {{ jagaJendela ? PESAN_SEBELUM_MULAI : PESAN_SEBELUM_MULAI_TANPA_LAYAR_PENUH }}
             </p>
             <p v-if="! layarBisaMenyala" class="mt-2 text-base font-semibold text-amber-900">{{ PESAN_LAYAR_BISA_MATI }}</p>
 

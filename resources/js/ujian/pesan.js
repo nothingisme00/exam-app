@@ -79,8 +79,9 @@ export const PESAN_TERKUNCI = 'Anda membuka aplikasi lain atau keluar dari halam
 // untuk kedua mode.
 export const PESAN_SEBELUM_MULAI = 'Membuka aplikasi lain, jendela melayang, atau layar notifikasi akan mengunci soal.'
 
-// Sama, untuk iPhone dan HP lain tanpa layar penuh. Layar notifikasi dan pusat
-// kontrol tidak mengunci di sana, 2 Desember 2026.
+// Sama, untuk iPhone. Layar notifikasi dan pusat kontrol tidak mengunci di
+// sana, 2 Desember 2026. Perangkat lain tetap memakai kalimat di atas walaupun
+// layar penuh dilonggarkan 3 Desember 2026.
 export const PESAN_SEBELUM_MULAI_TANPA_LAYAR_PENUH = 'Membuka aplikasi lain, pindah tab, atau mengunci layar akan mengunci soal.'
 
 // Kartu Mulai mengerjakan, kalau HP tidak bisa menahan layar tetap menyala,

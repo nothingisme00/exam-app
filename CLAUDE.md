@@ -11944,3 +11944,50 @@ Contoh dengan paket 19 dan 21: daftar Hasil, Rilis di Rekap, layar selesai
 Koreksi esai, dan kartu peringatan dengan skor satu soal paket 19 dinolkan
 sementara lalu dikembalikan. Rilis tidak ditekan. Tesnya di `RilisNilaiTest`,
 `KoreksiEsaiTest`, `PekerjaanGuruTest`, dan `tests/js/rilis.test.js`.
+
+## Perubahan 3 Desember 2026: layar penuh dilonggarkan untuk semua perangkat
+
+Pemilik produk minta layar penuh dilonggarkan untuk seluruh perangkat **untuk
+sekarang**, dengan syarat celah keamanan lain tidak ikut dilonggarkan. Android,
+PC lab, dan iPad sekarang sama dengan iPhone sejak 2 Desember: kartu Mulai
+mengerjakan langsung membuka soal tanpa layar penuh, dan kartu Kembali ke layar
+penuh tidak pernah muncul. PRD 11.2 dan tabel risiko bagian 12 sudah
+diperbarui. Server tidak berubah, tidak ada migrasi, alamat API tetap tujuh.
+
+Hal yang gampang rusak:
+
+1. **Sakelarnya `DIPAKAI` di `resources/js/ujian/layarPenuh.js`,** bernilai
+   false. Menyalakan lagi cukup mengubahnya ke true. Seluruh jalur layar penuh
+   di `Siswa/Ujian.vue` (`mintaLayarPenuh`, `saatLayarPenuhBerubah`, kartu
+   Kembali ke layar penuh) sengaja dibiarkan dan mati sendiri lewat
+   `layarPenuhAda`.
+2. **Pengaman lain tidak lagi membaca `layarPenuhAda`, tetapi `jagaJendela`**
+   (`! layarPenuh.diIphone()`): penjaga tiap detik `buatPenjaga`, peristiwa
+   `blur`, dan kalimat kartu Mulai (`PESAN_SEBELUM_MULAI` yang menyebut jendela
+   melayang). Jangan menyatukannya lagi dengan layar penuh, nanti mematikan
+   layar penuh ikut membuka jendela melayang.
+3. **`buatPenjaga` mencatat ukuran terbesar per arah layar,** kunci `tegak` dan
+   `datar` dari `win.screen.width > win.screen.height`. Tanpa layar penuh, bilah
+   alamat dan bilah status memakan bagian besar tinggi layar mendatar, jadi HP
+   360x780 yang hanya diputar bisa tinggal sekitar 77 sampai 80 persen luas
+   tegak dan terkunci. Arahnya dari layar fisik, yang tidak berubah saat jendela
+   dibelah atau dikecilkan, jadi keduanya tetap terbaca mengecil. Tes yang
+   tidak memberi `screen` tetap satu kunci seperti dulu.
+4. **Mengetuk bilah alamat Chrome mengunci,** juga kalau tidak sengaja, karena
+   memicu `blur`. Diterima dengan sadar: dari bilah alamat siswa bisa mencari di
+   Google tanpa meninggalkan halaman.
+5. **iPhone tidak berubah: tanpa `blur` dan tanpa penjaga.** Ditanyakan lagi
+   di hari yang sama dan pemilik produk tetap memilih begitu, karena iPhone
+   biasa tidak punya jendela melayang maupun layar dibelah dua. Menyalakan
+   pengaman di iPhone ditawarkan dan tidak dipilih. Kalau iPhone lipat yang
+   bisa membelah layar (dikabarkan iOS 27) mulai dipakai siswa, periksa lagi
+   di HP aslinya, karena Safari di sana tetap melapor sebagai iPhone.
+
+Diperiksa lewat browse di 360 piksel di porta 8020 dengan siswa dan ruang uji
+sementara XII DKV 1 di SMK Contoh yang sudah dihapus lagi: kartu Siap
+mengerjakan dengan kalimat jendela melayang, Mulai mengerjakan membuka soal
+tanpa layar penuh, lalu `blur` tiruan, jendela setinggi 370 piksel, dan
+`visibilitychange` tiruan masing masing mengunci dengan hitungan keluar naik di
+server. **Belum dicoba di HP sungguhan:** memutar HP Android ke mendatar dan
+mengetuk bilah alamat. Tesnya di `tests/js/fokus.test.js`, tes rotasi sudah
+dibuktikan merah di kode lama.
