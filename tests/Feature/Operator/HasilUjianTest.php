@@ -3,6 +3,7 @@
 namespace Tests\Feature\Operator;
 
 use App\Enums\Peran;
+use App\Models\Kelas;
 use App\Models\Mapel;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
@@ -17,12 +18,13 @@ use Inertia\Testing\AssertableInertia;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use Tests\Concerns\MembuatSesiUjian;
 use Tests\TestCase;
 
-// Menu Hasil ujian operator, keputusan pemilik produk 3 Desember 2026: satu
-// berkas Excel berisi Daftar isi lalu satu lembar per paket, boleh diunduh
-// sebelum semua nilai lengkap.
+// Menu Hasil ujian operator, keputusan pemilik produk 3 Desember 2026: lembar
+// Ringkasan lalu satu lembar leger per jenjang berisi satu tabel per kelas,
+// boleh diunduh sebelum semua nilai lengkap.
 class HasilUjianTest extends TestCase
 {
     use MembuatSesiUjian;
@@ -62,7 +64,7 @@ class HasilUjianTest extends TestCase
                 ->component('Operator/HasilUjian')
                 ->where('dipilih', 'UAS')
                 ->where('paket', fn ($paket) => collect($paket)->pluck('nama')->all() === ['UAS Ganjil Matematika'])
-                ->missing('paket.0.baris'));
+                ->where('jenjang', [['tingkat' => 12, 'nama' => 'Kelas XII', 'kelas' => 1, 'siswa' => 1]]));
     }
 
     public function test_guru_tidak_bisa_membuka_hasil_ujian_operator(): void
@@ -97,30 +99,103 @@ class HasilUjianTest extends TestCase
         $this->assertSame('belum_ujian', $this->keadaan()[$belum->nama]);
     }
 
-    public function test_berkas_berisi_daftar_isi_lalu_satu_lembar_per_paket(): void
+    public function test_berkas_berisi_ringkasan_lalu_leger_per_jenjang(): void
     {
-        $this->buatPaketDraf(['nama' => 'UAS Bahasa', 'mapel_id' => $this->mapelLain()->id, 'status' => 'terkunci']);
+        $bahasa = $this->buatPaketDraf(['nama' => 'UAS Bahasa', 'mapel_id' => $this->mapelLain()->id, 'status' => 'terkunci']);
+        $bahasa->kelas()->attach($this->kelas->id);
         $this->kumpulkan(85);
-        $this->peserta->jawaban()->create(['soal_id' => $this->soalPaket[0]->id, 'skor' => 1]);
-        $this->peserta->jawaban()->create(['soal_id' => $this->soalPaket[1]->id, 'skor' => 0]);
 
         $balasan = $this->actingAs($this->operator)->get('/operator/hasil/unduh?jenis=UAS');
-
         $balasan->assertOk()->assertDownload('Nilai UAS Semester Ganjil 2026-2027.xlsx');
 
         $berkas = $this->buka($balasan);
+        $this->assertSame(['Ringkasan', 'Kelas XII'], $berkas->getSheetNames());
 
-        $this->assertSame(['Daftar isi', '1 Bahasa Indonesia XII', '2 Matematika XII'], $berkas->getSheetNames());
+        $ringkasan = $berkas->getSheetByName('Ringkasan');
+        $this->assertSame('Buka leger Kelas XII', $ringkasan->getCell('F5')->getValue());
+        $this->assertSame("sheet://'Kelas XII'!A1", $ringkasan->getCell('F5')->getHyperlink()->getUrl());
+        // Belum lengkap di atas: Bahasa belum ujian, Matematika masih berjalan.
+        $this->assertSame(['Bahasa Indonesia', 'Matematika'], [$ringkasan->getCell('B7')->getValue(), $ringkasan->getCell('B8')->getValue()]);
 
-        $daftar = $berkas->getSheetByName('Daftar isi');
-        $this->assertSame('UAS Ganjil Matematika', $daftar->getCell('D7')->getValue());
-        $this->assertSame("'2 Matematika XII'!A1", ltrim(str_replace('sheet://', '', $daftar->getCell('I7')->getHyperlink()->getUrl()), '#'));
-
-        $lembar = $berkas->getSheetByName('2 Matematika XII');
-        $this->assertSame(['1', 'XII DKV 1', '0051234567', 'Siti Rahma', '85', '1', ''], $this->baris($lembar, 6));
+        $leger = $berkas->getSheetByName('Kelas XII');
+        $this->assertStringStartsWith('XII DKV 1', (string) $leger->getCell('A5')->getValue());
+        $this->assertSame(['NO', 'NISN', 'NAMA SISWA', 'Bahasa Indonesia', 'Matematika', 'CATATAN'], $this->baris($leger, 6, 'F'));
+        $this->assertSame(['1', '0051234567', 'Siti Rahma', 'Belum jadwal', '85.00', ''], $this->baris($leger, 7, 'F'));
+        $this->assertSame('Rata-rata kelas', $leger->getCell('A8')->getValue());
     }
 
-    public function test_siswa_yang_ikut_susulan_ditulis_sekali_dengan_nilai_susulannya(): void
+    public function test_rata_rata_kelas_berupa_rumus_yang_melewati_tulisan(): void
+    {
+        $this->kumpulkan(80);
+        $budi = $this->siswaBaru('Budi Santoso', 2);
+        $this->pesertaDikumpulkan($budi, 70);
+        $this->pesertaDikumpulkan($this->siswaBaru('Citra Dewi', 3), null);
+
+        $leger = $this->buka($this->actingAs($this->operator)->get('/operator/hasil/unduh?jenis=UAS'))->getSheetByName('Kelas XII');
+
+        $this->assertSame('Menunggu', $leger->getCell('D9')->getValue());
+        $this->assertStringStartsWith('=IFERROR(AVERAGE(D7:D9)', $leger->getCell('D10')->getValue());
+        $this->assertSame('75.00', $leger->getCell('D10')->getFormattedValue());
+    }
+
+    public function test_isi_sel_menjelaskan_kenapa_tidak_ada_nilai(): void
+    {
+        $this->paket->kelas()->attach($this->kelas->id);
+        $this->sesi->update(['status' => 'ditutup']);
+        $this->siswaBaru('Budi Santoso', 2);
+
+        // Dodi di kelas yang sama tetapi bukan sasaran mapel agama.
+        $agama = Mapel::create(['sekolah_id' => $this->guru->sekolah_id, 'kode' => 'PAK', 'nama' => 'Agama Kristen', 'agama' => 'Kristen']);
+        $paketAgama = $this->buatPaketDraf(['nama' => 'UAS Agama Kristen', 'mapel_id' => $agama->id, 'status' => 'terkunci']);
+        $paketAgama->kelas()->attach($this->kelas->id);
+        $this->siswaBaru('Dodi Kristen', 3)->update(['agama' => 'Kristen']);
+
+        $sel = $this->selPerSiswa();
+        $mtk = 'm'.$this->mapel->id;
+
+        $this->assertSame('Tidak ikut', $sel['Siti Rahma'][$mtk]['teks']);
+        $this->assertSame('Belum jadwal', $sel['Budi Santoso'][$mtk]['teks']);
+        $this->assertSame('—', $sel['Siti Rahma'][HasilUjian::AGAMA]['teks']);
+        $this->assertSame('Belum jadwal', $sel['Dodi Kristen'][HasilUjian::AGAMA]['teks']);
+    }
+
+    public function test_mapel_agama_jadi_satu_kolom_di_depan(): void
+    {
+        $islam = Mapel::create(['sekolah_id' => $this->guru->sekolah_id, 'kode' => 'PAI', 'nama' => 'Agama Islam', 'agama' => 'Islam']);
+        $kristen = Mapel::create(['sekolah_id' => $this->guru->sekolah_id, 'kode' => 'PAK', 'nama' => 'Agama Kristen', 'agama' => 'Kristen']);
+
+        $this->siswa->update(['agama' => 'Islam']);
+        $budi = $this->siswaBaru('Budi Santoso', 2);
+        $budi->update(['agama' => 'Kristen']);
+
+        // Ruang sendiri, karena satu siswa hanya boleh sekali di satu ruang.
+        $ruangAgama = SesiUjian::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'nama' => 'Agama',
+            'ruangan' => 'Ruang Agama',
+            'jadwal_mulai' => now()->subHours(2),
+            'jadwal_selesai' => now()->subHour(),
+            'status' => 'ditutup',
+        ]);
+
+        foreach ([[$islam, $this->siswa, 90], [$kristen, $budi, 88]] as [$mapel, $siswa, $nilai]) {
+            $paket = $this->buatPaketDraf(['nama' => 'UAS '.$mapel->nama, 'mapel_id' => $mapel->id, 'status' => 'terkunci']);
+            $ruangAgama->peserta()->create([
+                'siswa_id' => $siswa->id,
+                'paket_id' => $paket->id,
+                'status' => 'dikumpulkan',
+                'dikumpulkan_pada' => now(),
+                'nilai' => $nilai,
+            ]);
+        }
+
+        $blok = HasilUjian::untuk($this->tahun, 'UAS', denganLeger: true)['kelas'][0];
+
+        $this->assertSame(['Pendidikan Agama', 'Matematika'], array_column($blok['kolom'], 'judul'));
+        $this->assertSame([90.0, 88.0], array_map(fn ($siswa) => $siswa['sel'][HasilUjian::AGAMA]['nilai'], $blok['siswa']));
+    }
+
+    public function test_siswa_yang_ikut_susulan_punya_satu_sel_dengan_nilai_susulannya(): void
     {
         $this->sesi->update(['status' => 'ditutup']);
 
@@ -140,73 +215,40 @@ class HasilUjianTest extends TestCase
             'nilai' => 72,
         ]);
 
-        $baris = $this->barisPaket();
+        $blok = HasilUjian::untuk($this->tahun, 'UAS', denganLeger: true)['kelas'][0];
 
-        $this->assertCount(1, $baris);
-        $this->assertSame(72.0, $baris[0]['nilai']);
+        $this->assertCount(1, $blok['siswa']);
+        $this->assertSame(['nilai' => 72.0, 'teks' => null], $blok['siswa'][0]['sel']['m'.$this->mapel->id]);
     }
 
-    public function test_siswa_kelas_tujuan_yang_tidak_pernah_dijadwalkan_ikut_tertulis(): void
-    {
-        $this->paket->kelas()->attach($this->kelas->id);
-
-        $budi = $this->siswaBaru('Budi Santoso', 2);
-        $this->siswaBaru('Citra Dewi', 3);
-
-        // Citra ikut paket lain bermapel sama, jadi ia ada di lembar paket itu.
-        $paketB = $this->buatPaketDraf(['nama' => 'UAS Matematika B', 'status' => 'terkunci']);
-        $this->sesi->peserta()->create([
-            'siswa_id' => Pengguna::where('nama', 'Citra Dewi')->value('id'),
-            'paket_id' => $paketB->id,
-            'status' => 'belum_masuk',
-        ]);
-
-        $baris = collect($this->barisPaket())->keyBy('nama');
-
-        $this->assertSame(['Siti Rahma', 'Budi Santoso'], $baris->keys()->all());
-        $this->assertSame('Belum dijadwalkan', $baris['Budi Santoso']['keterangan']);
-
-        // Mapel agama hanya menagih siswa yang seagama.
-        $this->mapel->update(['agama' => 'Islam']);
-        $budi->update(['agama' => 'Kristen']);
-        $this->siswa->update(['agama' => 'Islam']);
-
-        $this->assertSame(['Siti Rahma'], collect($this->barisPaket())->pluck('nama')->all());
-    }
-
-    public function test_nilai_yang_ditahan_tertulis_menunggu_dan_nama_tetap_teks(): void
+    public function test_nama_yang_mirip_rumus_tetap_teks_dan_catatan_ikut(): void
     {
         $this->siswa->update(['nama' => '=HYPERLINK("http://contoh.test","Klik")']);
-        $this->kumpulkan(null);
+        $this->kumpulkan(80);
+        $this->peserta->update(['dari_rumah' => true]);
 
-        $lembar = $this->buka($this->actingAs($this->operator)->get('/operator/hasil/unduh?jenis=UAS'))
-            ->getSheetByName('1 Matematika XII');
+        $leger = $this->buka($this->actingAs($this->operator)->get('/operator/hasil/unduh?jenis=UAS'))->getSheetByName('Kelas XII');
 
-        $this->assertSame('Menunggu', $lembar->getCell('E6')->getValue());
-        $this->assertSame(DataType::TYPE_STRING, $lembar->getCell('D6')->getDataType());
+        $this->assertSame(DataType::TYPE_STRING, $leger->getCell('C7')->getDataType());
+        $this->assertSame('Matematika: Dari rumah', $leger->getCell('E7')->getValue());
     }
 
     public function test_jenjang_menyaring_isi_dan_nama_berkas(): void
     {
-        $this->buatPaketDraf(['nama' => 'UAS Matematika X', 'tingkat' => 10, 'status' => 'terkunci']);
+        $kelasX = Kelas::create(['sekolah_id' => $this->guru->sekolah_id, 'tahun_ajaran_id' => $this->tahun->id, 'nama' => 'X TKJ 1', 'tingkat' => 10]);
+        $this->buatPaketDraf(['nama' => 'UAS Matematika X', 'tingkat' => 10, 'status' => 'terkunci'])->kelas()->attach($kelasX->id);
+        $kelasX->siswa()->attach($this->siswaBaru('Eko Prasetyo', 1, false)->id, ['nomor_absen' => 1]);
 
         $balasan = $this->actingAs($this->operator)->get('/operator/hasil/unduh?jenis=UAS&jenjang=10');
 
         $balasan->assertDownload('Nilai UAS Kelas X Semester Ganjil 2026-2027.xlsx');
-        $this->assertSame(['Daftar isi', '1 Matematika X'], $this->buka($balasan)->getSheetNames());
+        $this->assertSame(['Ringkasan', 'Kelas X'], $this->buka($balasan)->getSheetNames());
 
-        // Jenjang yang tidak ada berarti semua jenjang.
-        $this->assertCount(3, $this->buka($this->actingAs($this->operator)->get('/operator/hasil/unduh?jenis=UAS&jenjang=99'))->getSheetNames());
-    }
-
-    public function test_nama_lembar_paling_panjang_31_huruf_dan_tanpa_tanda_terlarang(): void
-    {
-        $nama = HasilUjianExcel::namaLembar(12, "Kreativitas, Inovasi: dan Kewirausahaan [Dasar] / Siswa's", 'Kelas XII');
-
-        $this->assertLessThanOrEqual(31, mb_strlen($nama));
-        $this->assertStringStartsWith('12 Kreativitas', $nama);
-        $this->assertStringEndsWith(' XII', $nama);
-        $this->assertDoesNotMatchRegularExpression('/[\\\\\/?*\[\]:\']/', $nama);
+        // Jenjang yang tidak ada berarti semua jenjang, urut dari yang terkecil.
+        $this->assertSame(
+            ['Ringkasan', 'Kelas X', 'Kelas XII'],
+            $this->buka($this->actingAs($this->operator)->get('/operator/hasil/unduh?jenis=UAS&jenjang=99'))->getSheetNames(),
+        );
     }
 
     public function test_nama_berkas_simulasi_menyebut_simulasi(): void
@@ -221,12 +263,14 @@ class HasilUjianTest extends TestCase
 
     private function keadaan(): array
     {
-        return HasilUjian::untuk($this->tahun, 'UAS')->pluck('keadaan', 'nama')->all();
+        return HasilUjian::untuk($this->tahun, 'UAS')['paket']->pluck('keadaan', 'nama')->all();
     }
 
-    private function barisPaket(): array
+    private function selPerSiswa(): array
     {
-        return HasilUjian::untuk($this->tahun, 'UAS')->firstWhere('id', $this->paket->id)['baris'];
+        return collect(HasilUjian::untuk($this->tahun, 'UAS', denganLeger: true)['kelas'][0]['siswa'])
+            ->mapWithKeys(fn (array $siswa) => [$siswa['nama'] => $siswa['sel']])
+            ->all();
     }
 
     private function kumpulkan(?float $nilai): void
@@ -234,17 +278,30 @@ class HasilUjianTest extends TestCase
         $this->peserta->update(['status' => 'dikumpulkan', 'dikumpulkan_pada' => now(), 'nilai' => $nilai]);
     }
 
-    private function siswaBaru(string $nama, int $absen): Pengguna
+    private function pesertaDikumpulkan(Pengguna $siswa, ?float $nilai): void
+    {
+        $this->sesi->peserta()->create([
+            'siswa_id' => $siswa->id,
+            'paket_id' => $this->paket->id,
+            'status' => 'dikumpulkan',
+            'dikumpulkan_pada' => now(),
+            'nilai' => $nilai,
+        ]);
+    }
+
+    private function siswaBaru(string $nama, int $absen, bool $masukKelas = true): Pengguna
     {
         $siswa = Pengguna::create([
             'sekolah_id' => $this->guru->sekolah_id,
             'peran' => Peran::Siswa,
             'nama' => $nama,
-            'identitas' => 'siswa'.$absen,
+            'identitas' => 'siswa'.str_replace(' ', '', strtolower($nama)),
             'kata_sandi' => 'rahasia123',
         ]);
 
-        $this->kelas->siswa()->attach($siswa->id, ['nomor_absen' => $absen]);
+        if ($masukKelas) {
+            $this->kelas->siswa()->attach($siswa->id, ['nomor_absen' => $absen]);
+        }
 
         return $siswa;
     }
@@ -257,8 +314,8 @@ class HasilUjianTest extends TestCase
         return IOFactory::load($berkas);
     }
 
-    private function baris($lembar, int $nomor): array
+    private function baris(Worksheet $lembar, int $nomor, string $sampai): array
     {
-        return array_map(fn ($isi) => (string) $isi, $lembar->rangeToArray('A'.$nomor.':G'.$nomor)[0]);
+        return array_map(fn ($isi) => (string) $isi, $lembar->rangeToArray('A'.$nomor.':'.$sampai.$nomor)[0]);
     }
 }

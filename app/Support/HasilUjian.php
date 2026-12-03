@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Kelas;
+use App\Models\Mapel;
 use App\Models\PaketUjian;
 use App\Models\PesertaUjian;
 use App\Models\TahunAjaran;
@@ -12,10 +13,13 @@ use Illuminate\Support\Facades\DB;
 // Hasil ujian seluruh sekolah untuk operator, keputusan pemilik produk
 // 3 Desember 2026. Dipakai layar Hasil ujian dan berkas Excel-nya, supaya
 // keduanya tidak berbeda pendapat tentang mapel mana yang sudah lengkap.
+// Berkasnya berupa leger per jenjang: satu tabel per kelas, kolom per mapel.
 //
 // Hanya UTS dan UAS. Ulangan harian milik gurunya sendiri, PRD bagian 7.12.
 class HasilUjian
 {
+    public const AGAMA = 'agama';
+
     // Jenis ujian yang sudah punya paket disetujui di tahun ajaran itu,
     // terbaru dulu, jadi yang pertama dipakai sebagai pilihan bawaan.
     public static function jenisAda(TahunAjaran $tahun): array
@@ -31,9 +35,11 @@ class HasilUjian
             ->all();
     }
 
-    // Satu butir per paket, urut jenjang lalu mapel. Jumlah benar dibaca dari
-    // jawaban mentah, jadi hanya dihitung untuk berkas Excel.
-    public static function untuk(TahunAjaran $tahun, string $jenis, bool $denganBenar = false): Collection
+    // paket: satu butir per paket, urut jenjang lalu mapel.
+    // jenjang: tiap jenjang yang punya paket, untuk tombol jenjang di layar.
+    // kelas: blok leger per kelas, hanya kalau diminta, karena berkasnya saja
+    // yang memakainya.
+    public static function untuk(TahunAjaran $tahun, string $jenis, bool $denganLeger = false): array
     {
         $paket = PaketUjian::where('sekolah_id', $tahun->sekolah_id)
             ->where('tahun_ajaran_id', $tahun->id)
@@ -52,46 +58,43 @@ class HasilUjian
             ->values();
 
         if ($paket->isEmpty()) {
-            return collect();
+            return ['paket' => collect(), 'jenjang' => collect(), 'kelas' => collect()];
         }
 
-        $ids = $paket->modelKeys();
-
-        $peserta = PesertaUjian::whereIn('paket_id', $ids)
+        $peserta = PesertaUjian::whereIn('paket_id', $paket->modelKeys())
             ->with(['siswa:id,nama,nomor_induk,jurusan,agama', 'sesi:id,status,jadwal_selesai'])
             ->get();
 
-        // Siswa yang sudah punya kepesertaan di salah satu paket mapel itu
-        // tidak ditulis Belum dijadwalkan di paket lain bermapel sama, karena
-        // ia sudah ada di lembar paket tempat ia ikut. Sama dengan aturan
-        // JadwalSiswa::sudahIkut.
+        // Satu kepesertaan per siswa per mapel, di paket mana pun bermapel
+        // sama. Siswa yang tidak datang lalu ikut susulan punya dua, dan yang
+        // dipakai yang paling jauh, sama dengan NilaiRapor::nilaiUjian.
         $mapelPaket = $paket->pluck('mapel_id', 'id');
         $ikutMapel = [];
 
         foreach ($peserta as $satu) {
-            $ikutMapel[$mapelPaket[$satu->paket_id]][$satu->siswa_id] = true;
+            $mapelId = $mapelPaket[$satu->paket_id];
+            $ikutMapel[$mapelId][$satu->siswa_id] = self::lebihJauh($ikutMapel[$mapelId][$satu->siswa_id] ?? null, $satu);
         }
 
-        // Semua kelas tahun ini sekaligus, untuk nama kelas, absen, dan siswa
-        // kelas tujuan yang tidak pernah dijadwalkan.
-        $kelasSiswa = [];
-        $absen = [];
-        $anggota = [];
+        // Semua kelas tahun ini sekaligus, untuk siswa kelas tujuan yang tidak
+        // pernah dijadwalkan dan untuk blok leger.
+        $kelas = Kelas::where('tahun_ajaran_id', $tahun->id)
+            ->with(['siswa:id,nama,nomor_induk,jurusan,agama', 'waliKelas:id,nama'])
+            ->get();
+        $anggota = $kelas->mapWithKeys(fn (Kelas $satu) => [$satu->id => $satu->siswa]);
 
-        foreach (Kelas::where('tahun_ajaran_id', $tahun->id)->with('siswa:id,nama,nomor_induk,jurusan,agama')->get() as $kelas) {
-            $anggota[$kelas->id] = $kelas->siswa;
-
-            foreach (AbsenKelas::urutkan($kelas->siswa) as $letak => $siswa) {
-                $kelasSiswa[$siswa->id] ??= $kelas->nama;
-                $absen[$siswa->id] ??= $letak + 1;
-            }
-        }
+        // Siswa kelas tujuan yang cocok dengan mapelnya, per paket.
+        $sasaran = $paket->mapWithKeys(fn (PaketUjian $satu) => [
+            $satu->id => $satu->kelas
+                ->flatMap(fn (Kelas $tujuan) => $anggota[$tujuan->id] ?? [])
+                ->filter(fn ($siswa) => SasaranMapel::berlaku($satu->mapel, $siswa))
+                ->unique('id'),
+        ]);
 
         $tersegel = SegelPaket::tersegelBanyak($paket);
-        $esaiBerskor = self::esaiBerskor($ids);
-        $benar = $denganBenar ? self::jumlahBenar($ids) : collect();
+        $esaiBerskor = self::esaiBerskor($paket->modelKeys());
 
-        return $paket->map(function (PaketUjian $satu) use ($peserta, $ikutMapel, $kelasSiswa, $absen, $anggota, $tersegel, $esaiBerskor, $benar, $denganBenar) {
+        $ringkas = $paket->map(function (PaketUjian $satu) use ($peserta, $ikutMapel, $sasaran, $tersegel, $esaiBerskor) {
             // Sesudah dibuang, baris jawabannya tidak ada lagi, dan pembuangan
             // memang menolak selama masih ada esai yang belum dinilai.
             $esaiBelum = $satu->jumlah_esai === 0 || $satu->jawaban_dibuang_pada !== null
@@ -105,29 +108,25 @@ class HasilUjian
                 default => 'lengkap',
             };
 
-            // Sesudah jawaban dibuang, jumlah benarnya tidak bisa dihitung lagi.
-            $adaBenar = $denganBenar && $satu->jawaban_dibuang_pada === null;
-            $baris = self::baris($satu, $peserta->where('paket_id', $satu->id), $ikutMapel, $kelasSiswa, $anggota, $benar, $adaBenar);
-
-            $baris = $baris
-                ->sort(fn (array $a, array $b) => UrutKelas::banding($a['kelas'], $b['kelas'])
-                    ?: ($absen[$a['siswa_id']] ?? PHP_INT_MAX) <=> ($absen[$b['siswa_id']] ?? PHP_INT_MAX)
-                    ?: strnatcasecmp($a['nama'], $b['nama']))
-                ->values();
+            // Siswa yang sudah ikut paket lain bermapel sama tidak ditagih di
+            // sini, karena ia sudah tercatat di sana. Sama dengan aturan
+            // JadwalSiswa::sudahIkut.
+            $belumDijadwalkan = $sasaran[$satu->id]
+                ->reject(fn ($siswa) => isset($ikutMapel[$satu->mapel_id][$siswa->id]))
+                ->count();
 
             return [
                 'id' => $satu->id,
                 'nama' => $satu->nama,
                 'mapel' => $satu->mapel->nama,
                 'tingkat' => $satu->tingkat,
-                'jenjang' => PaketUjian::namaTingkat($satu->tingkat),
+                'jenjang' => PaketUjian::namaTingkat($satu->tingkat) ?? 'Lainnya',
                 'guru' => $satu->pembuat?->nama,
-                'siswa' => $baris->count(),
+                'siswa' => $peserta->where('paket_id', $satu->id)->unique('siswa_id')->count() + $belumDijadwalkan,
                 'dikumpulkan' => $satu->dikumpulkan,
-                'belum_dijadwalkan' => $baris->where('status', null)->count(),
+                'belum_dijadwalkan' => $belumDijadwalkan,
                 'esai_belum' => $esaiBelum,
                 'dirilis' => $satu->dikumpulkan > 0 && $satu->dirilis >= $satu->dikumpulkan,
-                'jawaban_dibuang' => $satu->jawaban_dibuang_pada !== null,
                 'keadaan' => $keadaan,
                 'keadaan_teks' => match ($keadaan) {
                     'belum_ujian' => 'Belum ujian',
@@ -135,74 +134,161 @@ class HasilUjian
                     'esai' => $esaiBelum.' esai belum dikoreksi',
                     'lengkap' => 'Lengkap',
                 },
-                'baris' => $baris->all(),
             ];
         });
+
+        // Paket tanpa jenjang jadi Lainnya, dengan kunci kosong dari pluck.
+        $jenjang = $ringkas->pluck('jenjang', 'tingkat')->map(function (string $nama, $tingkat) use ($kelas) {
+            $tingkat = $tingkat === '' ? null : (int) $tingkat;
+            $milik = $kelas->where('tingkat', $tingkat)->filter(fn (Kelas $satu) => $satu->siswa->isNotEmpty());
+
+            return [
+                'tingkat' => $tingkat,
+                'nama' => $nama,
+                'kelas' => $milik->count(),
+                'siswa' => $milik->sum(fn (Kelas $satu) => $satu->siswa->count()),
+            ];
+        })->values();
+
+        return [
+            'paket' => $ringkas,
+            'jenjang' => $jenjang,
+            'kelas' => $denganLeger ? self::leger($paket, $peserta, $ikutMapel, $kelas, $sasaran) : collect(),
+        ];
     }
 
-    // Satu baris per siswa. Siswa yang tidak datang lalu ikut susulan punya
-    // dua kepesertaan di paket yang sama, dan yang ditulis hanya yang paling
-    // jauh: dikumpulkan terakhir, lalu mengerjakan, lalu belum masuk terakhir.
-    private static function baris(PaketUjian $paket, Collection $peserta, array $ikutMapel, array $kelasSiswa, array $anggota, Collection $benar, bool $adaBenar): Collection
+    // Satu blok per kelas berisi seluruh anggotanya urut absen, dan kolom
+    // mapel yang diikuti atau ditagihkan ke paling sedikit satu siswanya.
+    private static function leger(Collection $paket, Collection $peserta, array $ikutMapel, Collection $kelas, Collection $sasaran): Collection
     {
-        $urutan = ['dikumpulkan' => 0, 'mengerjakan' => 1, 'belum_masuk' => 2];
+        $mapel = $paket->pluck('mapel')->unique('id');
 
-        $hasil = $peserta
-            ->groupBy('siswa_id')
-            ->map(fn (Collection $milik) => $milik
-                ->sort(fn (PesertaUjian $a, PesertaUjian $b) => $urutan[$a->status] <=> $urutan[$b->status]
-                    ?: $b->dikumpulkan_pada <=> $a->dikumpulkan_pada
-                    ?: $b->id <=> $a->id)
-                ->first())
-            ->map(fn (PesertaUjian $satu) => [
-                'siswa_id' => $satu->siswa_id,
-                'kelas' => $kelasSiswa[$satu->siswa_id] ?? '',
-                'nisn' => $satu->siswa->nomor_induk,
-                'nama' => $satu->siswa->nama,
-                'status' => $satu->status,
-                'nilai' => $satu->nilai === null ? null : (float) $satu->nilai,
-                'menunggu' => $satu->status === 'dikumpulkan' && $satu->nilai === null,
-                'benar' => $satu->status === 'dikumpulkan' && $adaBenar ? (int) $benar->get($satu->id, 0) : null,
-                'keterangan' => self::keterangan($satu),
-            ]);
+        // Semua mapel agama jadi satu kolom, karena tiap siswa hanya punya
+        // satu. Tanpa ini kelas campur agama punya kolom yang separuhnya strip.
+        $kunci = fn (Mapel $satu) => $satu->agama !== null ? self::AGAMA : 'm'.$satu->id;
 
-        // Siswa kelas tujuan yang cocok dengan mapelnya tetapi tidak pernah
-        // dijadwalkan, supaya tidak ada siswa yang hilang diam diam dari berkas.
-        foreach ($paket->kelas as $kelas) {
-            foreach ($anggota[$kelas->id] ?? [] as $siswa) {
-                if (isset($ikutMapel[$paket->mapel_id][$siswa->id]) || $hasil->has($siswa->id) || ! SasaranMapel::berlaku($paket->mapel, $siswa)) {
-                    continue;
-                }
+        // Pendidikan Agama dulu seperti rapor, lalu mapel umum, lalu mapel
+        // jurusan, masing masing urut nama seperti menu Mata pelajaran.
+        $judul = $mapel
+            ->sort(fn (Mapel $a, Mapel $b) => self::kelompok($a) <=> self::kelompok($b) ?: strnatcasecmp($a->nama, $b->nama))
+            ->mapWithKeys(fn (Mapel $satu) => [$kunci($satu) => $satu->agama !== null ? 'Pendidikan Agama' : $satu->nama]);
 
-                $hasil->put($siswa->id, [
-                    'siswa_id' => $siswa->id,
-                    'kelas' => $kelasSiswa[$siswa->id] ?? '',
-                    'nisn' => $siswa->nomor_induk,
-                    'nama' => $siswa->nama,
-                    'status' => null,
-                    'nilai' => null,
-                    'menunggu' => false,
-                    'benar' => null,
-                    'keterangan' => 'Belum dijadwalkan',
-                ]);
+        $pilihan = [];
+
+        foreach ($ikutMapel as $mapelId => $milik) {
+            $k = $kunci($mapel->firstWhere('id', $mapelId));
+
+            foreach ($milik as $siswaId => $satu) {
+                $pilihan[$siswaId][$k] = self::lebihJauh($pilihan[$siswaId][$k] ?? null, $satu);
             }
         }
 
-        return $hasil->values();
+        $ditagih = [];
+
+        foreach ($paket as $satu) {
+            foreach ($sasaran[$satu->id] as $siswa) {
+                $ditagih[$siswa->id][$kunci($satu->mapel)] = true;
+            }
+        }
+
+        $blok = $kelas
+            ->sort(fn (Kelas $a, Kelas $b) => $a->tingkat <=> $b->tingkat ?: UrutKelas::banding($a->nama, $b->nama))
+            ->map(fn (Kelas $satu) => self::blok($satu->nama, $satu->tingkat, $satu->waliKelas?->nama, AbsenKelas::urutkan($satu->siswa), $judul, $pilihan, $ditagih));
+
+        // Siswa peserta yang tidak punya kelas di tahun ini tetap ditulis, di
+        // jenjang paket yang ia ikuti.
+        $berkelas = $kelas->flatMap(fn (Kelas $satu) => $satu->siswa->pluck('id'))->flip();
+        $tanpaKelas = $peserta->reject(fn (PesertaUjian $satu) => $berkelas->has($satu->siswa_id))->unique('siswa_id');
+
+        foreach ($tanpaKelas->groupBy(fn (PesertaUjian $satu) => $paket->firstWhere('id', $satu->paket_id)->tingkat) as $tingkat => $milik) {
+            $siswa = $milik->pluck('siswa')->sort(fn ($a, $b) => strnatcasecmp($a->nama, $b->nama))->values();
+            $blok->push(self::blok('Tanpa kelas', $tingkat === '' ? null : (int) $tingkat, null, $siswa, $judul, $pilihan, $ditagih, false));
+        }
+
+        return $blok->filter(fn (array $satu) => $satu['kolom'] !== [])->values();
     }
 
-    private static function keterangan(PesertaUjian $satu): string
+    private static function blok(string $nama, ?int $tingkat, ?string $wali, Collection $siswa, Collection $judul, array $pilihan, array $ditagih, bool $berabsen = true): array
     {
-        return match ($satu->status) {
-            'dikumpulkan' => RekapNilaiExcel::catatan([
-                'dari_rumah' => $satu->dari_rumah,
-                'jumlah_keluar' => $satu->jumlah_keluar,
-                'pernah_dibuka_kembali' => $satu->jumlah_buka_kembali > 0,
-            ]),
-            'mengerjakan' => 'Sedang mengerjakan',
-            default => $satu->sesi->status === 'ditutup' || $satu->sesi->jadwal_selesai->isPast()
-                ? 'Tidak ikut ujian'
-                : 'Belum ujian',
+        $kolom = $judul
+            ->filter(fn (string $teks, string $k) => $siswa->contains(fn ($satu) => isset($pilihan[$satu->id][$k]) || isset($ditagih[$satu->id][$k])))
+            ->map(fn (string $teks, string $k) => ['kunci' => $k, 'judul' => $teks])
+            ->values()
+            ->all();
+
+        return [
+            'nama' => $nama,
+            'tingkat' => $tingkat,
+            'wali' => $wali,
+            'kolom' => $kolom,
+            'siswa' => $siswa->values()->map(fn ($satu, int $urut) => [
+                'absen' => $berabsen ? $urut + 1 : null,
+                'nisn' => $satu->nomor_induk,
+                'nama' => $satu->nama,
+                'sel' => collect($kolom)->mapWithKeys(fn (array $k) => [
+                    $k['kunci'] => self::sel($pilihan[$satu->id][$k['kunci']] ?? null, isset($ditagih[$satu->id][$k['kunci']])),
+                ])->all(),
+                'catatan' => collect($kolom)
+                    ->map(function (array $k) use ($pilihan, $satu) {
+                        $ikut = $pilihan[$satu->id][$k['kunci']] ?? null;
+                        $catatan = $ikut?->status === 'dikumpulkan' ? self::catatan($ikut) : '';
+
+                        return $catatan === '' ? null : $k['judul'].': '.$catatan;
+                    })
+                    ->filter()
+                    ->implode('; '),
+            ])->all(),
+        ];
+    }
+
+    // Isi satu sel leger: angka nilai, atau tulisan yang menjelaskan kenapa
+    // tidak ada angkanya.
+    private static function sel(?PesertaUjian $ikut, bool $ditagih): array
+    {
+        if ($ikut === null) {
+            return ['nilai' => null, 'teks' => $ditagih ? 'Belum jadwal' : '—'];
+        }
+
+        return match ($ikut->status) {
+            'dikumpulkan' => $ikut->nilai === null
+                ? ['nilai' => null, 'teks' => 'Menunggu']
+                : ['nilai' => (float) $ikut->nilai, 'teks' => null],
+            'mengerjakan' => ['nilai' => null, 'teks' => 'Mengerjakan'],
+            default => ['nilai' => null, 'teks' => $ikut->sesi->status === 'ditutup' || $ikut->sesi->jadwal_selesai->isPast()
+                ? 'Tidak ikut'
+                : 'Belum ujian'],
+        };
+    }
+
+    private static function catatan(PesertaUjian $satu): string
+    {
+        return RekapNilaiExcel::catatan([
+            'dari_rumah' => $satu->dari_rumah,
+            'jumlah_keluar' => $satu->jumlah_keluar,
+            'pernah_dibuka_kembali' => $satu->jumlah_buka_kembali > 0,
+        ]);
+    }
+
+    // Dikumpulkan terakhir, lalu mengerjakan, lalu belum masuk terakhir.
+    private static function lebihJauh(?PesertaUjian $a, PesertaUjian $b): PesertaUjian
+    {
+        if ($a === null) {
+            return $b;
+        }
+
+        $urutan = ['dikumpulkan' => 0, 'mengerjakan' => 1, 'belum_masuk' => 2];
+
+        return ($urutan[$a->status] <=> $urutan[$b->status]
+            ?: $b->dikumpulkan_pada <=> $a->dikumpulkan_pada
+            ?: $b->id <=> $a->id) <= 0 ? $a : $b;
+    }
+
+    private static function kelompok(Mapel $mapel): int
+    {
+        return match (true) {
+            $mapel->agama !== null => 0,
+            $mapel->jurusan === null => 1,
+            default => 2,
         };
     }
 
@@ -218,22 +304,5 @@ class HasilUjian
             ->groupBy('pu.paket_id')
             ->selectRaw('pu.paket_id, count(*) as jumlah')
             ->pluck('jumlah', 'paket_id');
-    }
-
-    // Satu query untuk semua paket. Benar berarti skornya penuh, sama dengan
-    // AnalisisButir::rekap yang dipakai rekap guru.
-    private static function jumlahBenar(array $ids): Collection
-    {
-        return DB::table('jawaban as j')
-            ->join('peserta_ujian as pu', 'pu.id', '=', 'j.peserta_id')
-            ->join('paket_soal as ps', fn ($gabung) => $gabung
-                ->on('ps.paket_id', '=', 'pu.paket_id')
-                ->on('ps.soal_id', '=', 'j.soal_id'))
-            ->whereIn('pu.paket_id', $ids)
-            ->where('pu.status', 'dikumpulkan')
-            ->whereColumn('j.skor', 'ps.bobot')
-            ->groupBy('j.peserta_id')
-            ->selectRaw('j.peserta_id, count(*) as jumlah')
-            ->pluck('jumlah', 'peserta_id');
     }
 }

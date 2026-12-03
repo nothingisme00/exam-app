@@ -6,10 +6,10 @@ import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
 
-// Hasil ujian operator, keputusan pemilik produk 3 Desember 2026. Satu tombol
-// mengunduh nilai seluruh sekolah satu jenis ujian, satu lembar Excel per
-// paket, dan daftarnya menyebut paket mana yang belum lengkap beserta gurunya.
-// Berkasnya tetap boleh diunduh sebelum semuanya lengkap.
+// Hasil ujian operator per jenjang, keputusan pemilik produk 3 Desember 2026.
+// Satu jenjang tampil sekali lewat tombol X, XI, XII seperti Jadwal ujian.
+// Paket yang belum lengkap ditulis duluan supaya operator tahu guru mana yang
+// perlu ditagih. Berkasnya leger per jenjang, boleh diunduh walau belum lengkap.
 const props = defineProps({
     adaTahunAjaran: { type: Boolean, required: true },
     // Tiap jenis { nilai, nama }, namanya sebutan sekolah.
@@ -18,34 +18,47 @@ const props = defineProps({
     // Tiap paket { id, nama, mapel, tingkat, jenjang, guru, siswa, dikumpulkan,
     // belum_dijadwalkan, esai_belum, dirilis, keadaan, keadaan_teks }.
     paket: { type: Array, required: true },
+    // Tiap jenjang { tingkat, nama, kelas, siswa }, urut dari yang terkecil.
+    jenjang: { type: Array, required: true },
 })
 
-const WARNA = { lengkap: 'hijau', esai: 'kuning', berjalan: 'netral', belum_ujian: 'netral' }
+const WARNA = { lengkap: 'hijau', esai: 'kuning', berjalan: 'biru', belum_ujian: 'netral' }
 
-const jenjang = ref('semua')
+const perJenjang = computed(() => props.jenjang.map((satu) => {
+    const milik = props.paket.filter((paket) => paket.jenjang === satu.nama)
 
-// Server sudah mengurutkan paket menurut jenjang, jadi pilihannya ikut urut.
-const jenjangAda = computed(() => [...new Map(props.paket.filter((satu) => satu.tingkat).map((satu) => [satu.tingkat, satu.jenjang]))])
+    return { ...satu, paket: milik, lengkap: milik.filter((paket) => paket.keadaan === 'lengkap').length }
+}))
 
-const tampil = computed(() => props.paket.filter((satu) => jenjang.value === 'semua' || satu.tingkat === jenjang.value))
-const lengkap = computed(() => tampil.value.filter((satu) => satu.keadaan === 'lengkap').length)
-const persen = computed(() => (tampil.value.length ? Math.floor((lengkap.value / tampil.value.length) * 100) : 0))
+// Mulai dari jenjang pertama yang masih ada pekerjaannya.
+const pilihan = ref((perJenjang.value.find((satu) => satu.lengkap < satu.paket.length) ?? perJenjang.value[0])?.nama)
+const aktif = computed(() => perJenjang.value.find((satu) => satu.nama === pilihan.value) ?? perJenjang.value[0])
+
+const perlu = computed(() => aktif.value?.paket.filter((satu) => satu.keadaan !== 'lengkap') ?? [])
+const selesai = computed(() => aktif.value?.paket.filter((satu) => satu.keadaan === 'lengkap') ?? [])
+const persen = computed(() => (aktif.value?.paket.length ? Math.floor((aktif.value.lengkap / aktif.value.paket.length) * 100) : 0))
+
+// Nama paket hanya ditulis kalau mapelnya punya lebih dari satu paket di
+// jenjang ini, misalnya paket untuk sebagian kelas.
+const kembar = computed(() => {
+    const hitung = {}
+    aktif.value?.paket.forEach((satu) => { hitung[satu.mapel] = (hitung[satu.mapel] ?? 0) + 1 })
+
+    return hitung
+})
 
 const sebutan = computed(() => props.jenis.find((satu) => satu.nilai === props.dipilih)?.nama ?? '')
-const namaJenjang = computed(() => jenjangAda.value.find(([tingkat]) => tingkat === jenjang.value)?.[1])
-
-// Jenjang yang dipilih ikut menyaring berkasnya.
-const alamatUnduh = computed(() => '/operator/hasil/unduh?jenis=' + props.dipilih + (jenjang.value === 'semua' ? '' : '&jenjang=' + jenjang.value))
-const tulisanUnduh = computed(() => ['Unduh nilai', sebutan.value, namaJenjang.value].filter(Boolean).join(' '))
+const alamatUnduh = (tingkat = null) => '/operator/hasil/unduh?jenis=' + props.dipilih + (tingkat ? '&jenjang=' + tingkat : '')
+const persenKumpul = (satu) => (satu.siswa ? Math.round((satu.dikumpulkan / satu.siswa) * 100) : 0)
 </script>
 
 <template>
     <Utama judul="Hasil ujian" lebar="max-w-4xl">
         <template v-if="paket.length" #aksi>
             <!-- Tautan biasa, bukan Link Inertia, karena isinya berkas. -->
-            <a :href="alamatUnduh" class="tombol tombol-utama tombol-kecil">
+            <a :href="alamatUnduh()" class="tombol tombol-utama tombol-kecil">
                 <Ikon nama="unduh" kelas="h-5 w-5 shrink-0" />
-                {{ tulisanUnduh }}
+                Unduh semua jenjang
             </a>
         </template>
 
@@ -76,45 +89,109 @@ const tulisanUnduh = computed(() => ['Unduh nilai', sebutan.value, namaJenjang.v
                 </Link>
             </div>
 
-            <div class="kartu sm:flex sm:items-center sm:gap-6">
-                <p class="shrink-0 text-base">
-                    <span class="angka-besar">{{ lengkap }}</span>
-                    <span class="text-slate-600"> dari {{ tampil.length }} paket lengkap nilainya</span>
-                </p>
-                <div class="mt-3 flex grow items-center gap-3 sm:mt-0">
+            <!-- Tombol jenjang meniru Jadwal ujian. Angkanya mapel lengkap dari
+                 semuanya, dan titik kuning berarti masih ada yang belum. -->
+            <div v-if="perJenjang.length > 1" class="mb-4 flex flex-wrap gap-2" role="group" aria-label="Jenjang">
+                <button
+                    v-for="satu in perJenjang"
+                    :key="satu.nama"
+                    type="button"
+                    class="tombol grow basis-0 px-2 sm:grow-0 sm:basis-auto sm:px-5"
+                    :class="aktif.nama === satu.nama ? 'tombol-utama' : 'tombol-sekunder'"
+                    :aria-pressed="aktif.nama === satu.nama"
+                    @click="pilihan = satu.nama"
+                >
+                    <span v-if="satu.lengkap < satu.paket.length" class="size-2 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />
+                    <span v-if="satu.nama.startsWith('Kelas ')"><span class="sr-only sm:not-sr-only">Kelas </span>{{ satu.nama.replace('Kelas ', '') }}</span>
+                    <span v-else>{{ satu.nama }}</span>
+                    <span class="text-sm font-normal tabular-nums opacity-80">{{ satu.lengkap }}/{{ satu.paket.length }}</span>
+                    <span v-if="satu.lengkap < satu.paket.length" class="sr-only">, belum lengkap</span>
+                </button>
+            </div>
+
+            <section class="kartu">
+                <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+                    <div class="min-w-0">
+                        <h2 class="text-lg font-semibold">{{ aktif.nama }} · {{ sebutan }}</h2>
+                        <p class="meta mt-1">
+                            <span v-if="aktif.kelas">{{ aktif.kelas }} kelas</span>
+                            <span v-if="aktif.siswa">{{ aktif.siswa }} siswa</span>
+                            <span>{{ aktif.paket.length }} mapel</span>
+                        </p>
+                    </div>
+                    <a v-if="aktif.tingkat" :href="alamatUnduh(aktif.tingkat)" class="tombol tombol-sekunder tombol-kecil">
+                        <Ikon nama="unduh" kelas="h-5 w-5 shrink-0" />
+                        Unduh {{ aktif.nama }}
+                    </a>
+                </div>
+
+                <div class="mt-4">
+                    <p class="flex items-baseline justify-between gap-3 text-base text-slate-600">
+                        <span><span class="angka-besar">{{ aktif.lengkap }}</span> dari {{ aktif.paket.length }} mapel lengkap nilainya</span>
+                        <span class="tabular-nums">{{ persen }}%</span>
+                    </p>
                     <div
-                        class="h-2.5 grow overflow-hidden rounded-full bg-slate-100"
+                        class="mt-2 h-2.5 overflow-hidden rounded-full bg-slate-100"
                         role="progressbar"
-                        :aria-valuenow="lengkap"
+                        :aria-valuenow="aktif.lengkap"
                         aria-valuemin="0"
-                        :aria-valuemax="tampil.length"
-                        aria-label="Paket lengkap nilainya"
+                        :aria-valuemax="aktif.paket.length"
+                        aria-label="Mapel lengkap nilainya"
                     >
                         <div class="h-full rounded-full bg-merek-700 transition-[width] duration-500" :style="{ width: persen + '%' }" />
                     </div>
-                    <span class="w-12 shrink-0 text-right text-base tabular-nums text-slate-600">{{ persen }}%</span>
                 </div>
-            </div>
+            </section>
 
-            <select v-if="jenjangAda.length > 1" v-model="jenjang" class="isian mt-4 sm:w-48" aria-label="Jenjang">
-                <option value="semua">Semua jenjang</option>
-                <option v-for="[tingkat, nama] in jenjangAda" :key="tingkat" :value="tingkat">{{ nama }}</option>
-            </select>
+            <h2 class="mt-6 mb-2 flex items-center gap-2 text-base font-semibold">
+                Perlu diselesaikan
+                <Lencana v-if="perlu.length" warna="kuning">{{ perlu.length }}</Lencana>
+            </h2>
 
-            <ul class="daftar mt-4">
-                <li v-for="satu in tampil" :key="satu.id" class="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3">
-                    <div class="min-w-0 grow">
-                        <p class="font-medium">{{ satu.nama }}</p>
-                        <p class="meta text-base text-slate-600">
+            <ul v-if="perlu.length" class="daftar">
+                <li v-for="satu in perlu" :key="satu.id" class="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
+                    <div class="min-w-0 grow basis-60">
+                        <p class="font-semibold">{{ satu.mapel }}</p>
+                        <p v-if="kembar[satu.mapel] > 1" class="text-sm text-slate-600">{{ satu.nama }}</p>
+                        <p class="meta mt-0.5">
                             <span>{{ satu.guru ?? 'Tanpa guru' }}</span>
-                            <span>{{ satu.dikumpulkan }} dari {{ satu.siswa }} siswa mengumpulkan</span>
-                            <span v-if="satu.belum_dijadwalkan" class="text-amber-800">{{ satu.belum_dijadwalkan }} siswa belum dijadwalkan</span>
+                            <span class="tabular-nums">{{ satu.dikumpulkan }} dari {{ satu.siswa }} mengumpulkan</span>
+                            <span v-if="satu.belum_dijadwalkan" class="font-medium text-amber-800">{{ satu.belum_dijadwalkan }} belum dijadwalkan</span>
                         </p>
+                        <div class="mt-2 h-1.5 max-w-xs overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+                            <div class="h-full rounded-full bg-merek-700" :style="{ width: persenKumpul(satu) + '%' }" />
+                        </div>
                     </div>
                     <Lencana :warna="WARNA[satu.keadaan]">{{ satu.keadaan_teks }}</Lencana>
                 </li>
-                <li v-if="! tampil.length" class="px-5 py-3 text-base text-slate-600">Belum ada paket di jenjang ini.</li>
             </ul>
+
+            <div v-else class="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-base text-emerald-900">
+                <Ikon nama="centang" kelas="h-5 w-5 shrink-0" />
+                Semua mapel {{ aktif.nama }} sudah lengkap.
+            </div>
+
+            <template v-if="selesai.length">
+                <h2 class="mt-6 mb-2 flex items-center gap-2 text-base font-semibold">
+                    Lengkap
+                    <Lencana warna="hijau">{{ selesai.length }}</Lencana>
+                </h2>
+
+                <ul class="daftar">
+                    <li v-for="satu in selesai" :key="satu.id" class="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
+                        <div class="min-w-0 grow basis-60">
+                            <p class="font-semibold">{{ satu.mapel }}</p>
+                            <p v-if="kembar[satu.mapel] > 1" class="text-sm text-slate-600">{{ satu.nama }}</p>
+                            <p class="meta mt-0.5">
+                                <span>{{ satu.guru ?? 'Tanpa guru' }}</span>
+                                <span class="tabular-nums">{{ satu.dikumpulkan }} dari {{ satu.siswa }} mengumpulkan</span>
+                                <span>{{ satu.dirilis ? 'Sudah dirilis' : 'Belum dirilis' }}</span>
+                            </p>
+                        </div>
+                        <Lencana warna="hijau">Lengkap</Lencana>
+                    </li>
+                </ul>
+            </template>
         </template>
     </Utama>
 </template>

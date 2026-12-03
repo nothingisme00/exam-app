@@ -29,8 +29,8 @@ return [
                 'ikon' => 'hasil',
                 'judul' => 'Menu Hasil ujian',
                 'isi' => [
-                    'Nilai seluruh sekolah dalam satu berkas Excel',
-                    'Satu lembar per mapel, bisa per jenjang',
+                    'Leger nilai seluruh sekolah dalam satu berkas Excel',
+                    'Satu lembar per jenjang, satu tabel per kelas',
                     'Mapel yang belum lengkap disebut beserta gurunya',
                 ],
             ],

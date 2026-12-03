@@ -12257,59 +12257,87 @@ tertinggal. Tesnya di `tests/Feature/Pengawas/PindahRuangTest.php` dan
 Pemilik produk minta operator bisa mengumpulkan seluruh hasil ujian siswa
 dengan terorganisir dan gampang. Dulu nilai hanya bisa diunduh guru, satu paket
 satu berkas, dan operator hanya punya lembar Nilai di Unduh data sekolah yang
-campur semua paket tanpa kelas. Dipilih dari pertanyaan: **satu berkas Excel,
-satu lembar per paket** (per kelas seperti leger dan keduanya tidak dipilih),
-**menu baru Hasil ujian** di antara Hari ujian dan Rapor (di halaman Rapor
-tidak dipilih), dan **tetap bisa diunduh walau belum lengkap** dengan nilai
-yang ditahan bertulisan Menunggu (tunggu semua lengkap tidak dipilih). PRD 7.8
-dan 11.6 sudah diperbarui. Tidak ada migrasi.
+campur semua paket tanpa kelas. Dipilih: **menu baru Hasil ujian** di antara
+Hari ujian dan Rapor (di halaman Rapor tidak dipilih), dan **tetap bisa
+diunduh walau belum lengkap** (tunggu semua lengkap tidak dipilih).
 
-Alamatnya `GET /operator/hasil` dan `GET /operator/hasil/unduh`
+Pagi itu berkasnya satu lembar per paket. Sore harinya pemilik produk minta
+**per jenjang** dengan tampilan yang sangat ramah, rapi, dan profesional di
+aplikasi maupun Excel, lalu memilih dari pratinjau **tabel per kelas seperti
+buku leger** di dalam lembar jenjang (satu tabel besar sejenjang dan mapel
+ditumpuk tidak dipilih). PRD 7.8 dan 11.6 sudah diperbarui. Tidak ada migrasi.
+
+Alamatnya `GET /operator/hasil` dan `GET /operator/hasil/unduh?jenis=&jenjang=`
 (`Operator\HasilUjianController`), halamannya `Pages/Operator/HasilUjian.vue`.
 Datanya satu pintu `App\Support\HasilUjian::untuk`, dipakai layar dan berkas,
-dan berkasnya `App\Support\HasilUjianExcel`. Hal yang gampang rusak:
+yang mengembalikan `paket`, `jenjang`, dan `kelas` (blok leger, hanya kalau
+`denganLeger`). Berkasnya `App\Support\HasilUjianExcel`.
+
+**Berkasnya:** lembar Ringkasan (per jenjang satu pita bertautan Buka leger,
+tabel mapel dengan keadaan berwarna, yang belum lengkap di atas, lalu arti
+tiap tulisan sel), lalu lembar Kelas X, Kelas XI, Kelas XII, dan Lainnya kalau
+ada. Tiap kelas satu tabel: pita nama kelas dan wali kelas, kolom NO, NISN,
+NAMA SISWA, satu kolom per mapel, CATATAN, lalu Rata-rata kelas.
+
+**Layarnya:** tombol UTS dan UAS, tombol jenjang meniru Jadwal ujian dengan
+"12/15" dan titik kuning, kartu jenjang dengan Unduh Kelas X dan batang mapel
+lengkap, lalu dua kelompok Perlu diselesaikan dan Lengkap. Jenjang awal adalah
+jenjang pertama yang masih punya paket belum lengkap.
+
+Hal yang gampang rusak:
 
 1. **Hanya UTS dan UAS yang `terkunci` atau `selesai` di tahun ajaran aktif.**
    Ulangan harian tidak ikut, PRD 7.12. `?jenis=` dan `?jenjang=` dibaca
    dengan nilai bawaan, bukan validasi: jenis yang tidak ada jatuh ke jenis
-   paket terbaru, jenjang yang tidak ada jatuh ke semua jenjang, sama dengan
-   tab jenjang daftar hadir.
+   paket terbaru, jenjang yang tidak ada jatuh ke semua jenjang. Ringkasan
+   disaring lewat jenjang paket, leger lewat jenjang kelas.
 2. **Keadaan tiap paket urut yang pertama cocok:** Belum ujian
    (`SegelPaket::tersegelBanyak`), Ujian belum selesai
    (`KoreksiEsai::alasanBelumBisa`), sekian esai belum dikoreksi, lalu
    Lengkap. Esai dihitung dikumpulkan kali soal esai dikurangi esai berskor,
    rumus `PekerjaanGuru::hasilUjian`, tanpa menulis baris esai kosong seperti
    `HasilController::esaiBelumDikoreksi`. Paket yang jawabannya sudah dibuang
-   dianggap tanpa esai tertunda, karena barisnya sudah tidak ada.
-3. **Satu baris per siswa.** Siswa yang tidak datang lalu ikut susulan punya
-   dua kepesertaan di paket yang sama, dan yang ditulis dikumpulkan terakhir,
-   lalu mengerjakan, lalu belum masuk terakhir. Rekap guru masih menulis
-   keduanya.
-4. **Siswa kelas tujuan yang tidak pernah dijadwalkan tertulis Belum
-   dijadwalkan,** dari `paket_kelas` dan `SasaranMapel::berlaku`. Siswa yang
-   sudah punya kepesertaan di paket lain bermapel sama tidak ditulis di sini,
-   karena ia ada di lembar paket itu, sama dengan `JadwalSiswa::sudahIkut`.
-   Itulah sebabnya semua paket jenis itu dibaca dulu, baru disaring jenjang.
-5. **Urut kelas (`UrutKelas::banding`) lalu absen (`AbsenKelas::urutkan`),
-   bukan nilai,** karena urutan nilai terbaca seperti peringkat (PRD 13).
-6. **Jumlah benar satu query terkelompok** (`jawaban` join `peserta_ujian`
-   join `paket_soal`, `skor = bobot`), aturan yang sama dengan
-   `AnalisisButir::rekap`, dan hanya dihitung untuk berkas. Kosong untuk
-   paket yang jawabannya sudah dibuang, dan baris 3 lembarnya menyebut itu.
-7. **Nama lembar diawali nomor urut** supaya unik walaupun dua paket bermapel
-   sama, tanda `\ / ? * [ ] : '` dibuang, dan yang dipotong mapelnya, bukan
-   jenjangnya, karena Excel membatasi 31 huruf. Petik dibuang karena merusak
-   tautan `sheet://` dari Daftar isi.
-8. **Teks yang diketik orang ditulis `TYPE_STRING`,** termasuk nama siswa,
-   nama paket, dan nama guru.
-9. **Daftar isi menulis jam unduh,** karena berkasnya boleh diunduh sebelum
-   lengkap. Nama berkas sekolah latihan diawali Nilai simulasi.
-10. Seluruh sekolah dibaca dalam sekitar 14 query, diukur di SMK Contoh.
+   dianggap tanpa esai tertunda.
+3. **Satu sel dari kepesertaan terbaik siswa di mapel itu,** di paket mana pun
+   bermapel sama, lewat `lebihJauh`: dikumpulkan terakhir, lalu mengerjakan,
+   lalu belum masuk terakhir. Jadi susulan dan paket sebagian kelas tetap satu
+   sel, sama dengan `NilaiRapor::nilaiUjian`.
+4. **Isi sel tanpa angka menyebut sebabnya:** Menunggu, Mengerjakan, Tidak
+   ikut, Belum ujian, Belum jadwal (siswa sasaran tanpa kepesertaan, dari
+   `paket_kelas` dan `SasaranMapel::berlaku`), atau strip. Warna dan artinya
+   satu sumber `HasilUjianExcel::SEL`, dipakai sel dan keterangan Ringkasan.
+5. **Semua mapel agama jadi satu kolom Pendidikan Agama** lewat kunci
+   `HasilUjian::AGAMA`. Kunci mapel lain `m` ditambah nomornya, supaya larik
+   tetap berkunci teks. Urutan kolom: Pendidikan Agama, mapel umum urut nama,
+   lalu mapel jurusan urut nama, sama dengan menu Mata pelajaran.
+6. **Kolom satu kelas hanya mapel yang diikuti atau ditagihkan ke paling
+   sedikit satu siswanya,** dan seluruh anggota kelas ditulis urut absen
+   (`AbsenKelas::urutkan`). Siswa peserta tanpa kelas di tahun itu masuk blok
+   Tanpa kelas di jenjang paketnya.
+7. **Kolom CATATAN selalu paling kanan.** Kelas yang mapelnya lebih sedikit
+   menggabung catatannya ke kolom mapel yang tidak terpakai, jadi tidak ada
+   kolom kosong di tengah tabel. Menggabung satu sel ditolak PhpSpreadsheet,
+   jadi lewat `gabung`. Excel tidak menyesuaikan tinggi baris sel gabungan,
+   jadi tinggi baris catatan panjang ditaksir dari jumlah hurufnya.
+8. **Rata-rata kelas berupa rumus `=IFERROR(AVERAGE(...),"")`,** yang melewati
+   sel bertulisan dan ikut berubah kalau nilai diganti di Excel. Nilai dan
+   rata ratanya format `0.00` supaya bentuknya seragam.
+9. **Kop lembar tidak digabung selnya,** supaya tulisan panjangnya meluber ke
+   sel kosong, bukan terpotong di kelas yang kolomnya sedikit.
+10. **NISN teks dengan tanda `setNumberStoredAsText`,** kalau tidak Excel
+    menaruh segitiga hijau di tiap baris. Nama, nama paket, dan nama guru
+    `TYPE_STRING`.
+11. **Siap cetak:** A4 (Ringkasan tegak, leger mendatar), muat selebar
+    kertas, kaki halaman bernomor, dan satu kelas satu halaman lewat
+    `setBreak`. Diperiksa lewat PDF dari Excel 2016: sembilan kelas jadi
+    sembilan halaman ditambah satu halaman Ringkasan.
+12. Seluruh sekolah dibaca dalam sekitar 13 query, diukur di SMK Contoh.
 
 Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 sebagai operator
-SMK Contoh: halaman dengan tombol UTS dan UAS, lencana 10 esai belum
-dikoreksi, tanpa geser ke samping di HP, dan deret ikon 12 butir tanpa
-terpotong. Berkasnya diperiksa lewat skrip PHP dengan data SMK Contoh, karena
-browse tidak menyimpan unduhan. Belum dibuka di Excel sungguhan. Tesnya di
-`tests/Feature/Operator/HasilUjianTest.php`, dan dua tesnya sudah dibuktikan
-merah dengan merusak aturan baris ganda dan Belum dijadwalkan sebentar.
+SMK Contoh dengan tiga paket sementara yang sudah dihapus lagi, supaya tombol
+jenjang muncul. Berkasnya dibuka di Excel 2016 laptop ini lewat PowerShell COM
+tanpa pesan perbaikan, dengan data SMK Contoh dan data contoh tiga jenjang
+sembilan kelas, dan rentangnya diambil gambarnya lewat `CopyPicture` untuk
+dilihat. WPS Office dan Excel di HP belum dicoba. Tesnya di
+`tests/Feature/Operator/HasilUjianTest.php`, dan tiga tesnya sudah dibuktikan
+merah dengan merusak kolom agama dan pilihan kepesertaan sebentar.

@@ -10,7 +10,6 @@ use App\Support\HasilUjianExcel;
 use App\Support\TampilanSekolah;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
 use Inertia\Inertia;
 use Inertia\Response;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -31,6 +30,7 @@ class HasilUjianController extends Controller
         $jenisAda = $tahun ? HasilUjian::jenisAda($tahun) : [];
         $jenis = self::jenis($request, $jenisAda);
         $sebutan = TampilanSekolah::sebutan($sekolah);
+        $hasil = $jenis ? HasilUjian::untuk($tahun, $jenis) : null;
 
         return Inertia::render('Operator/HasilUjian', [
             'adaTahunAjaran' => $tahun !== null,
@@ -40,9 +40,8 @@ class HasilUjianController extends Controller
                 ->map(fn (string $satu) => ['nilai' => $satu, 'nama' => $sebutan[$satu]])
                 ->values(),
             'dipilih' => $jenis,
-            'paket' => $jenis
-                ? HasilUjian::untuk($tahun, $jenis)->map(fn (array $satu) => Arr::except($satu, 'baris'))->values()
-                : [],
+            'paket' => $hasil['paket'] ?? [],
+            'jenjang' => $hasil['jenjang'] ?? [],
         ]);
     }
 
@@ -59,20 +58,25 @@ class HasilUjianController extends Controller
         // Sekolah besar berisi puluhan paket dan ribuan baris.
         set_time_limit(0);
 
-        $paket = HasilUjian::untuk($tahun, $jenis, denganBenar: true);
+        $hasil = HasilUjian::untuk($tahun, $jenis, denganLeger: true);
 
         // Jenjang yang tidak ada di daftar dianggap semua jenjang, sama dengan
-        // tab jenjang daftar hadir.
+        // tab jenjang daftar hadir. Ringkasan disaring lewat jenjang paket,
+        // leger lewat jenjang kelas.
         $tingkat = (int) $request->query('jenjang');
         $jenjang = null;
 
-        if ($paket->pluck('tingkat')->containsStrict($tingkat)) {
-            $paket = $paket->where('tingkat', $tingkat)->values();
+        if ($hasil['jenjang']->pluck('tingkat')->containsStrict($tingkat)) {
+            $hasil = [
+                'paket' => $hasil['paket']->where('tingkat', $tingkat)->values(),
+                'jenjang' => $hasil['jenjang']->where('tingkat', $tingkat)->values(),
+                'kelas' => $hasil['kelas']->where('tingkat', $tingkat)->values(),
+            ];
             $jenjang = PaketUjian::namaTingkat($tingkat);
         }
 
         $sebutan = TampilanSekolah::sebutan($sekolah)[$jenis];
-        $lembar = HasilUjianExcel::buat($sekolah, $tahun, $sebutan, $jenjang, $paket);
+        $lembar = HasilUjianExcel::buat($sekolah, $tahun, $sebutan, $hasil);
 
         return response()->streamDownload(
             fn () => (new Xlsx($lembar))->save('php://output'),
