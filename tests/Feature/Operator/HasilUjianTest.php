@@ -261,6 +261,81 @@ class HasilUjianTest extends TestCase
         );
     }
 
+    // Laporan resmi berkop surat untuk dicetak sebagai PDF, permintaan pemilik
+    // produk 3 Desember 2026. Satu kelas satu lembar, tiap lembar berkop.
+    public function test_laporan_cetak_berkop_satu_lembar_per_kelas(): void
+    {
+        $sekolah = $this->operator->sekolah;
+        $sekolah->forceFill(['alamat' => 'Jl. Merdeka 10, Bandung', 'tampilan' => [
+            ...($sekolah->tampilan ?? []),
+            'logo' => 'logo/sekolah.webp',
+            'logo_kedua' => 'logo/dinas.webp',
+            'kepala_sekolah' => 'Drs. Hartono',
+            'kota' => 'Bandung',
+        ]])->save();
+        $this->kelas->update(['wali_kelas_id' => $this->guru->id]);
+
+        $kelasX = Kelas::create(['sekolah_id' => $sekolah->id, 'tahun_ajaran_id' => $this->tahun->id, 'nama' => 'X TKJ 1', 'tingkat' => 10]);
+        $this->buatPaketDraf(['nama' => 'UAS Matematika X', 'tingkat' => 10, 'status' => 'terkunci'])->kelas()->attach($kelasX->id);
+        $kelasX->siswa()->attach($this->siswaBaru('Eko Prasetyo', 1, false)->id, ['nomor_absen' => 1]);
+
+        $this->kumpulkan(85);
+        $this->pesertaDikumpulkan($this->siswaBaru('Budi Santoso', 2), 70);
+
+        $balasan = $this->actingAs($this->operator)->get('/operator/hasil/cetak?jenis=UAS');
+        $isi = $balasan->assertOk()->getContent();
+
+        $this->assertSame(2, substr_count($isi, 'class="lembar"'));
+        $this->assertSame(2, substr_count($isi, 'LEGER NILAI'));
+        $balasan->assertSee('Jl. Merdeka 10, Bandung')
+            ->assertSee('/storage/logo/sekolah.webp')
+            ->assertSee('/storage/logo/dinas.webp')
+            ->assertSee('Tahun Pelajaran '.$this->tahun->nama)
+            ->assertSee('Drs. Hartono')
+            ->assertSee($this->guru->nama)
+            ->assertSee('85,00')
+            ->assertSee('77,50')
+            ->assertSee('Belum jadwal')
+            ->assertSee('Leger nilai UAS Semester Ganjil 2026-2027', false);
+
+        // Kelas X lebih dulu dari kelas XII.
+        $this->assertLessThan(strpos($isi, 'XII DKV 1'), strpos($isi, 'X TKJ 1'));
+
+        $jenjang = $this->actingAs($this->operator)->get('/operator/hasil/cetak?jenis=UAS&jenjang=12')->assertOk();
+        $this->assertSame(1, substr_count($jenjang->getContent(), 'class="lembar"'));
+        $jenjang->assertSee('Leger nilai UAS Kelas XII Semester Ganjil 2026-2027', false)->assertDontSee('Eko Prasetyo');
+    }
+
+    public function test_laporan_cetak_menolak_guru_dan_menulis_nama_sebagai_teks(): void
+    {
+        $this->actingAs($this->guru)->get('/operator/hasil/cetak')->assertRedirect();
+
+        $this->siswa->update(['nama' => '<script>alert(1)</script>']);
+        $this->actingAs($this->operator)->get('/operator/hasil/cetak?jenis=UAS')
+            ->assertOk()
+            ->assertDontSee('<script>alert(1)</script>', false)
+            ->assertSee('&lt;script&gt;', false);
+
+        $this->paket->update(['status' => 'draf']);
+        $this->actingAs($this->operator)->get('/operator/hasil/cetak')
+            ->assertRedirect('/operator/hasil')
+            ->assertSessionHas('pesan');
+    }
+
+    public function test_laporan_cetak_simulasi_berkop_sekolah_asli(): void
+    {
+        $induk = Sekolah::create(['nama' => 'SMK Induk Sejati', 'aktif' => true]);
+        $induk->forceFill(['tampilan' => ['logo' => 'logo/induk.webp']])->save();
+        $this->operator->sekolah->forceFill(['nama' => 'Latihan · SMK Induk Sejati', 'latihan_untuk_id' => $induk->id])->save();
+
+        $this->actingAs($this->operator->fresh())->get('/operator/hasil/cetak?jenis=UAS')
+            ->assertOk()
+            ->assertSee('SMK Induk Sejati')
+            ->assertDontSee('Latihan · SMK Induk Sejati')
+            ->assertSee('/storage/logo/induk.webp')
+            ->assertSee('Leger nilai simulasi UAS', false);
+    }
+
     private function keadaan(): array
     {
         return HasilUjian::untuk($this->tahun, 'UAS')['paket']->pluck('keadaan', 'nama')->all();

@@ -229,6 +229,7 @@ Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix(
     // Nilai seluruh sekolah satu jenis ujian, dari menu Hasil ujian.
     Route::get('hasil', [HasilUjianController::class, 'index']);
     Route::get('hasil/unduh', [HasilUjianController::class, 'unduh']);
+    Route::get('hasil/cetak', [HasilUjianController::class, 'cetak']);
 
     Route::get('rapor', [OperatorRaporController::class, 'index']);
     Route::post('rapor/lepaskan/{buku}', [OperatorRaporController::class, 'lepaskan']);

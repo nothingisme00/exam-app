@@ -12333,6 +12333,37 @@ Hal yang gampang rusak:
     sembilan halaman ditambah satu halaman Ringkasan.
 12. Seluruh sekolah dibaca dalam sekitar 13 query, diukur di SMK Contoh.
 
+**Laporan resmi berkop untuk PDF** di hari yang sama, atas permintaan pemilik
+produk. Alamatnya `GET /operator/hasil/cetak?jenis=&jenjang=`
+(`HasilUjianController::cetak`), halamannya `resources/views/hasil-ujian.blade.php`,
+dibuka di tab baru lewat Cetak PDF dan Cetak Kelas X di layar Hasil ujian lalu
+disimpan lewat jendela cetak browser. Tidak ada pustaka PDF di server. Isinya
+leger yang sama dengan Excel, satu kelas satu lembar A4 mendatar. Pertanyaan
+tanda tangan sempat dibatalkan pemilik produk, jadi bawaannya sama dengan
+rapor: Mengetahui kepala sekolah di kiri, kota, tanggal cetak, dan wali kelas
+di kanan. Hal yang gampang rusak:
+
+1. **Satu penyaring jenjang `leger()`** untuk unduh dan cetak, yang juga
+   mengembalikan semua jenjang untuk tab halaman cetak. Jangan memanggil
+   `HasilUjian::untuk` dua kali.
+2. **Kop kembar dengan `absen-pengawas.blade.php`:** logo kedua kiri, logo
+   sekolah kanan, pengimbang kalau hanya satu, garis bawah ganda. Sekolah
+   latihan memakai nama, alamat, dan dua logo sekolah asli, sama dengan kartu
+   ujian simulasi, dan judulnya menyebut simulasi.
+3. **Semua `.lembar` bersaudara langsung di `body`,** karena
+   `.lembar + .lembar` yang mengganti halaman.
+4. **Rata-rata kelas dihitung `rata()` dari sel bernilai angka saja,** sama
+   dengan AVERAGE di Excel yang melewati sel bertulisan.
+5. **Kelas dengan lebih dari 6 mapel menulis judul mapel tegak,** supaya 15
+   mapel muat di kertas mendatar. Sel nilai berbantalan 0,4 mm dan tulisan
+   sel 7,5 piksel, kalau tidak Menunggu meluap dari kolom selebar 11 mm.
+6. **Ditakar lewat PDF Chrome tanpa layar** dengan Blade dirender langsung:
+   kelas 36 siswa, 15 mapel, nama 33 huruf, dan tiga catatan tiga baris jadi
+   dua halaman beserta tanda tangan, kepala tabel terulang di halaman kedua.
+   Dengan baris 5,5 mm dan ruang tanda tangan 16 mm, tanda tangannya terlempar
+   sendirian ke halaman ketiga. Kalau kop, baris, atau tanda tangan diubah,
+   takar ulang.
+
 Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 sebagai operator
 SMK Contoh dengan tiga paket sementara yang sudah dihapus lagi, supaya tombol
 jenjang muncul. Berkasnya dibuka di Excel 2016 laptop ini lewat PowerShell COM

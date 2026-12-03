@@ -4,10 +4,13 @@ namespace App\Http\Controllers\Operator;
 
 use App\Http\Controllers\Controller;
 use App\Models\PaketUjian;
+use App\Models\Sekolah;
 use App\Models\TahunAjaran;
 use App\Support\HasilUjian;
 use App\Support\HasilUjianExcel;
 use App\Support\TampilanSekolah;
+use App\Support\TandaTangan;
+use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -19,7 +22,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 // mengumpulkan nilai seluruh sekolah tanpa meminta guru satu per satu, dan
 // melihat mapel mana yang belum lengkap beserta gurunya.
 //
-// Keduanya GET, jadi tetap jalan saat langganan habis dan layar operator
+// Semuanya GET, jadi tetap jalan saat langganan habis dan layar operator
 // hanya bisa dibaca. Sekolahnya selalu dari akun operator.
 class HasilUjianController extends Controller
 {
@@ -52,29 +55,13 @@ class HasilUjianController extends Controller
         $jenis = $tahun ? self::jenis($request, HasilUjian::jenisAda($tahun)) : null;
 
         if ($jenis === null) {
-            return redirect('/operator/hasil')->with('pesan', 'Belum ada ujian yang disetujui di tahun ajaran ini.');
+            return self::kosong();
         }
 
         // Sekolah besar berisi puluhan paket dan ribuan baris.
         set_time_limit(0);
 
-        $hasil = HasilUjian::untuk($tahun, $jenis, denganLeger: true);
-
-        // Jenjang yang tidak ada di daftar dianggap semua jenjang, sama dengan
-        // tab jenjang daftar hadir. Ringkasan disaring lewat jenjang paket,
-        // leger lewat jenjang kelas.
-        $tingkat = (int) $request->query('jenjang');
-        $jenjang = null;
-
-        if ($hasil['jenjang']->pluck('tingkat')->containsStrict($tingkat)) {
-            $hasil = [
-                'paket' => $hasil['paket']->where('tingkat', $tingkat)->values(),
-                'jenjang' => $hasil['jenjang']->where('tingkat', $tingkat)->values(),
-                'kelas' => $hasil['kelas']->where('tingkat', $tingkat)->values(),
-            ];
-            $jenjang = PaketUjian::namaTingkat($tingkat);
-        }
-
+        [$hasil, $jenjang] = self::leger($request, $tahun, $jenis);
         $sebutan = TampilanSekolah::sebutan($sekolah)[$jenis];
         $lembar = HasilUjianExcel::buat($sekolah, $tahun, $sebutan, $hasil);
 
@@ -83,6 +70,101 @@ class HasilUjianController extends Controller
             HasilUjianExcel::namaBerkas($sekolah, $tahun, $sebutan, $jenjang),
             ['content-type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
         );
+    }
+
+    // Laporan resmi berkop surat untuk dicetak atau disimpan sebagai PDF,
+    // permintaan pemilik produk 3 Desember 2026. Satu kelas satu lembar,
+    // tiap lembar berkop dengan dua logo seperti absen pengawas.
+    public function cetak(Request $request): View|RedirectResponse
+    {
+        $sekolah = $request->user()->sekolah;
+        $tahun = TahunAjaran::aktif($sekolah->id);
+        $jenis = $tahun ? self::jenis($request, HasilUjian::jenisAda($tahun)) : null;
+
+        if ($jenis === null) {
+            return self::kosong();
+        }
+
+        set_time_limit(0);
+
+        [$hasil, $jenjang, $semua] = self::leger($request, $tahun, $jenis);
+        $sebutan = TampilanSekolah::sebutan($sekolah)[$jenis];
+        $tampilan = TampilanSekolah::isi($sekolah);
+        // Sekolah latihan sengaja tanpa logo, jadi kopnya nama dan logo
+        // sekolah asli, sama dengan kartu ujian simulasi.
+        $induk = $sekolah->adalahLatihan() ? Sekolah::findOrFail($sekolah->latihan_untuk_id) : $sekolah;
+        $kop = TampilanSekolah::isi($induk);
+        $judul = 'Leger nilai '.($sekolah->adalahLatihan() ? 'simulasi ' : '').$sebutan.($jenjang ? ' '.$jenjang : '')
+            .' Semester '.($tahun->semester === 1 ? 'Ganjil' : 'Genap').' '.str_replace('/', '-', $tahun->nama);
+
+        return view('hasil-ujian', [
+            'judul' => $judul,
+            'sekolah' => $induk->nama,
+            'alamat' => trim((string) $induk->alamat),
+            'logo' => TampilanSekolah::alamatBerkas($kop['logo']),
+            'logoKedua' => TampilanSekolah::alamatBerkas($kop['logo_kedua']),
+            'ujian' => TampilanSekolah::namaLengkap($sekolah)[$jenis],
+            'semester' => $tahun->semester === 1 ? 'Ganjil' : 'Genap',
+            'tahunPelajaran' => $tahun->nama,
+            'kelas' => $hasil['kelas']->map(fn (array $blok) => [...$blok, 'rata' => self::rata($blok)]),
+            'arti' => HasilUjianExcel::SEL,
+            // Tab jenjang di bilah atas yang tidak tercetak, pola cetak daftar hadir.
+            'tab' => $semua->count() > 1
+                ? [
+                    ['nama' => 'Semua', 'alamat' => $request->fullUrlWithoutQuery('jenjang'), 'aktif' => $jenjang === null],
+                    ...$semua->map(fn (array $satu) => [
+                        'nama' => $satu['nama'],
+                        'alamat' => $request->fullUrlWithQuery(['jenjang' => $satu['tingkat']]),
+                        'aktif' => $jenjang === $satu['nama'],
+                    ]),
+                ]
+                : [],
+            'kepala' => $tampilan['kepala_sekolah'],
+            'nipKepala' => $tampilan['nip_kepala_sekolah'],
+            'sebutanNomorKepala' => $tampilan['sebutan_nomor_kepala'],
+            'ttdKepala' => TandaTangan::alamat($sekolah),
+            'tempatTanggal' => trim(($tampilan['kota'] ? $tampilan['kota'].', ' : '').now()->translatedFormat('j F Y')),
+        ]);
+    }
+
+    // Leger seluruh sekolah, disaring jenjang kalau ?jenjang= ada di
+    // daftarnya, beserta nama jenjang itu dan daftar semua jenjang untuk
+    // tab halaman cetak. Jenjang yang tidak ada dianggap semua jenjang, sama dengan
+    // tab jenjang daftar hadir. Ringkasan disaring lewat jenjang paket,
+    // leger lewat jenjang kelas. Dipakai unduh Excel dan halaman cetak.
+    private static function leger(Request $request, TahunAjaran $tahun, string $jenis): array
+    {
+        $hasil = HasilUjian::untuk($tahun, $jenis, denganLeger: true);
+        $tingkat = (int) $request->query('jenjang');
+
+        if (! $hasil['jenjang']->pluck('tingkat')->containsStrict($tingkat)) {
+            return [$hasil, null, $hasil['jenjang']];
+        }
+
+        return [[
+            'paket' => $hasil['paket']->where('tingkat', $tingkat)->values(),
+            'jenjang' => $hasil['jenjang']->where('tingkat', $tingkat)->values(),
+            'kelas' => $hasil['kelas']->where('tingkat', $tingkat)->values(),
+        ], PaketUjian::namaTingkat($tingkat), $hasil['jenjang']];
+    }
+
+    // Rata rata tiap mapel dari sel bernilai angka saja, sama dengan rumus
+    // AVERAGE di Excel yang melewati sel bertulisan.
+    private static function rata(array $blok): array
+    {
+        return collect($blok['kolom'])->mapWithKeys(function (array $kolom) use ($blok) {
+            $nilai = collect($blok['siswa'])->map(fn (array $siswa) => $siswa['sel'][$kolom['kunci']])
+                ->where('teks', null)
+                ->pluck('nilai')
+                ->filter(fn ($angka) => $angka !== null);
+
+            return [$kolom['kunci'] => $nilai->isEmpty() ? null : $nilai->avg()];
+        })->all();
+    }
+
+    private static function kosong(): RedirectResponse
+    {
+        return redirect('/operator/hasil')->with('pesan', 'Belum ada ujian yang disetujui di tahun ajaran ini.');
     }
 
     // Jenis dari alamat kalau ada paketnya, selain itu jenis paket terbaru.

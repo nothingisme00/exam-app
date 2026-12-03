@@ -49,12 +49,18 @@ const kembar = computed(() => {
 
 const sebutan = computed(() => props.jenis.find((satu) => satu.nilai === props.dipilih)?.nama ?? '')
 const alamatUnduh = (tingkat = null) => '/operator/hasil/unduh?jenis=' + props.dipilih + (tingkat ? '&jenjang=' + tingkat : '')
+// Laporan resmi berkop surat, dicetak atau disimpan sebagai PDF lewat browser.
+const alamatCetak = (tingkat = null) => alamatUnduh(tingkat).replace('/unduh?', '/cetak?')
 const persenKumpul = (satu) => (satu.siswa ? Math.round((satu.dikumpulkan / satu.siswa) * 100) : 0)
 </script>
 
 <template>
     <Utama judul="Hasil ujian" lebar="max-w-4xl">
         <template v-if="paket.length" #aksi>
+            <a :href="alamatCetak()" target="_blank" class="tombol tombol-sekunder tombol-kecil">
+                <Ikon nama="cetak" kelas="h-5 w-5 shrink-0" />
+                <span class="sr-only sm:not-sr-only">Cetak PDF</span>
+            </a>
             <!-- Tautan biasa, bukan Link Inertia, karena isinya berkas. -->
             <a :href="alamatUnduh()" class="tombol tombol-utama tombol-kecil">
                 <Ikon nama="unduh" kelas="h-5 w-5 shrink-0" />
@@ -119,10 +125,16 @@ const persenKumpul = (satu) => (satu.siswa ? Math.round((satu.dikumpulkan / satu
                             <span>{{ aktif.paket.length }} mapel</span>
                         </p>
                     </div>
-                    <a v-if="aktif.tingkat" :href="alamatUnduh(aktif.tingkat)" class="tombol tombol-sekunder tombol-kecil">
-                        <Ikon nama="unduh" kelas="h-5 w-5 shrink-0" />
-                        Unduh {{ aktif.nama }}
-                    </a>
+                    <div v-if="aktif.tingkat" class="flex flex-wrap gap-2">
+                        <a :href="alamatCetak(aktif.tingkat)" target="_blank" class="tombol tombol-sekunder tombol-kecil">
+                            <Ikon nama="cetak" kelas="h-5 w-5 shrink-0" />
+                            Cetak {{ aktif.nama }}
+                        </a>
+                        <a :href="alamatUnduh(aktif.tingkat)" class="tombol tombol-sekunder tombol-kecil">
+                            <Ikon nama="unduh" kelas="h-5 w-5 shrink-0" />
+                            Unduh {{ aktif.nama }}
+                        </a>
+                    </div>
                 </div>
 
                 <div class="mt-4">

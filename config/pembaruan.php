@@ -31,7 +31,7 @@ return [
                 'isi' => [
                     'Leger nilai seluruh sekolah dalam satu berkas Excel',
                     'Satu lembar per jenjang, satu tabel per kelas',
-                    'Mapel yang belum lengkap disebut beserta gurunya',
+                    'Leger berkop sekolah bisa dicetak sebagai PDF',
                 ],
             ],
         ],
