@@ -21,6 +21,22 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-03',
+        'versi' => '1.72',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'pesan',
+                'judul' => 'Pesan ke pengawas',
+                'isi' => [
+                    'Tombol Kirim pesan di Papan pantau ruang',
+                    'Ke satu ruang atau semua yang sedang dijaga',
+                    'Terlihat ruang mana yang sudah membaca',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-12-02-3',
         'versi' => '1.71',
         'guru' => [

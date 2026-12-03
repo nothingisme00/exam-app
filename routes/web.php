@@ -37,6 +37,7 @@ use App\Http\Controllers\PembaruanController;
 use App\Http\Controllers\Pengawas\JagaController as PengawasJagaController;
 use App\Http\Controllers\Pengawas\LinkController as PengawasLinkController;
 use App\Http\Controllers\Pengawas\ModeController as PengawasModeController;
+use App\Http\Controllers\Pengawas\PesanController as PengawasPesanController;
 use App\Http\Controllers\Pengawas\SesiController as PengawasSesiController;
 use App\Http\Controllers\PerawatanController;
 use App\Http\Controllers\Siswa\UjianController as SiswaUjianController;
@@ -139,6 +140,10 @@ Route::middleware('auth')->prefix('pengawas')->group(function () {
     Route::get('daftar-hadir/{tanggal}', [PengawasSesiController::class, 'daftarHadirHari'])->where('tanggal', '\d{4}-\d{2}-\d{2}');
     Route::get('absen-pengawas/{tanggal}', [PengawasSesiController::class, 'absenPengawasHari'])->where('tanggal', '\d{4}-\d{2}-\d{2}');
     Route::post('sesi/{sesi}/notifikasi', [PengawasSesiController::class, 'notifikasi']);
+    // Pesan operator ke pengawas, 3 Desember 2026.
+    Route::post('pesan', [PengawasPesanController::class, 'kirimSemua']);
+    Route::post('sesi/{sesi}/pesan', [PengawasPesanController::class, 'kirimRuang']);
+    Route::post('sesi/{sesi}/pesan/baca', [PengawasPesanController::class, 'baca']);
 });
 
 // Superadmin adalah pemilik sistem, bukan warga sekolah manapun. Dia tidak

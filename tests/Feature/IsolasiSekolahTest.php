@@ -31,6 +31,7 @@ class IsolasiSekolahTest extends TestCase
         'paket_ujian', 'paket_soal', 'soal', 'pilihan_soal', 'stimulus',
         'sesi_ujian', 'peserta_ujian', 'jawaban', 'buka_kembali', 'log_audit',
         'buku_nilai', 'kolom_nilai', 'nilai_harian', 'nilai_buku', 'nilai_rapor', 'rapor_siswa', 'ekskul_siswa',
+        'pesan_pengawas',
     ];
 
     private PaketUjian $draf;
@@ -179,6 +180,8 @@ class IsolasiSekolahTest extends TestCase
             ['get', "/pengawas/sesi/{$sesi}/daftar-hadir"],
             ['get', "/pengawas/sesi/{$sesi}/daftar-hadir/semua-hari"],
             ['postJson', "/pengawas/sesi/{$sesi}/notifikasi"],
+            ['post', "/pengawas/sesi/{$sesi}/pesan"],
+            ['postJson', "/pengawas/sesi/{$sesi}/pesan/baca"],
             ['getJson', "/api/pengawas/sesi/{$sesi}/pantau"],
             ['postJson', "/api/pengawas/peserta/{$peserta}/izinkan-masuk-ulang"],
             ['postJson', "/api/pengawas/peserta/{$peserta}/buka-kembali"],

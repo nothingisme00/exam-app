@@ -43,6 +43,11 @@ class SesiUjian extends Model
         return $this->hasMany(PesertaUjian::class, 'sesi_id');
     }
 
+    public function pesan(): HasMany
+    {
+        return $this->hasMany(PesanPengawas::class, 'sesi_id');
+    }
+
     // Nilai siswa tercatat di ruang itu begitu ada yang mulai, jadi jadwalnya
     // tidak boleh diubah atau dihapus dan ruangnya tidak bisa diulang dari
     // Belum dibuka.

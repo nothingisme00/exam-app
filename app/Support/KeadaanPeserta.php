@@ -162,7 +162,12 @@ class KeadaanPeserta
             $denganJawaban,
         );
 
-        return implode('-', [...array_values((array) $sidik), ...$angka]);
+        // Pesan operator ke pengawas dan yang sudah dibaca, supaya tanda dibaca
+        // di beranda ikut berganti dalam satu putaran. 3 Desember 2026.
+        $pesan = DB::table('pesan_pengawas')->whereIn('sesi_id', (clone $sesi)->select('id'))
+            ->selectRaw('count(*) as semua, count(dibaca_pada) as dibaca')->first();
+
+        return implode('-', [...array_values((array) $sidik), ...$angka, ...array_values((array) $pesan)]);
     }
 
     // Agregat peserta yang dibaca kedua penanda, supaya kolomnya ditulis

@@ -79,10 +79,25 @@ class NotifikasiPengawas
         }
 
         $peserta->loadMissing('siswa:id,nama', 'sesi');
-        $sesi = $peserta->sesi;
-        $isi = json_encode([
-            'judul' => $peserta->siswa->nama.' keluar halaman',
-            'isi' => $sesi->ruangan,
+
+        self::kabariRuang($peserta->sesi, 'keluar', $peserta->siswa->nama.' keluar halaman', $peserta->sesi->ruangan);
+    }
+
+    // Pesan operator untuk pengawas ruang itu, 3 Desember 2026. Juga lewat
+    // defer, sesudah balasan untuk operator terkirim.
+    public static function kirimPesan(SesiUjian $sesi, string $isi): void
+    {
+        if (self::aktif()) {
+            self::kabariRuang($sesi, 'pesan', 'Pesan dari operator', $isi);
+        }
+    }
+
+    private static function kabariRuang(SesiUjian $sesi, string $jenis, string $judul, string $isi): void
+    {
+        $kabar = json_encode([
+            'jenis' => $jenis,
+            'judul' => $judul,
+            'isi' => $isi,
             'alamat' => '/pengawas/sesi/'.$sesi->id,
             'sesi' => $sesi->id,
         ]);
@@ -94,7 +109,7 @@ class NotifikasiPengawas
             ->filter(fn (Langganan $satu) => $satu->pengguna
                 && $satu->pengguna->peran !== Peran::Operator
                 && WewenangPengawas::bolehMemantau($satu->pengguna, $sesi))
-            ->each(fn (Langganan $satu) => self::kirim($satu, $isi));
+            ->each(fn (Langganan $satu) => self::kirim($satu, $kabar));
     }
 
     private static function kirim(Langganan $langganan, string $isi): void

@@ -126,6 +126,9 @@ const BENTUK = {
 
     lonceng: ['M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z', 'M10 20.5a2 2 0 0 0 4 0'],
 
+    // Pesan operator ke pengawas.
+    pesan: ['M4 4.5h16v11.5H10l-4.5 4v-4H4z', 'M8 9h8', 'M8 12h5'],
+
     panah: ['M9 5.5l6.5 6.5L9 18.5'],
 
     kembali: ['M15 5.5L8.5 12l6.5 6.5'],

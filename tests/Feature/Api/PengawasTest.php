@@ -76,6 +76,7 @@ class PengawasTest extends TestCase
     // Papan pantau bertanya tiap 5 detik. Pertanyaan ringkas hanya membawa
     // penanda tanpa daftar siswa, dan penanda berubah begitu ada siswa yang
     // keluar halaman, supaya papan langsung mengambil daftar lengkapnya.
+    // Pesan operator yang belum dibaca ikut sejak 3 Desember 2026.
     public function test_pertanyaan_ringkas_hanya_membawa_penanda(): void
     {
         $tokenSesi = $this->mulaiUjian()['token_sesi'];
@@ -84,7 +85,7 @@ class PengawasTest extends TestCase
         $lengkap = $this->actingAs($this->guru)->getJson($alamat)->assertOk();
         $ringkas = $this->actingAs($this->guru)->getJson($alamat.'?ringkas=1')->assertOk();
 
-        $this->assertSame(['penanda'], array_keys($ringkas->json()));
+        $this->assertSame(['penanda', 'pesan'], array_keys($ringkas->json()));
         $this->assertSame($lengkap->json('penanda'), $ringkas->json('penanda'));
 
         $this->actingAs($this->siswa)->postJson('/api/ujian/sinkron', ['perubahan' => [], 'keluar' => 1], ['X-Token-Sesi' => $tokenSesi]);

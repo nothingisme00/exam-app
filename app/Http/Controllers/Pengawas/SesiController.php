@@ -55,7 +55,7 @@ class SesiController extends Controller
     // Lebih dari itu tulisannya terlipat.
     private const ABSEN_HURUF_KELAS = 24;
 
-    private const PESAN_TANPA_PENGAWAS = 'Mode pengawas sedang mati. Nyalakan dulu di Pengaturan.';
+    public const PESAN_TANPA_PENGAWAS = 'Mode pengawas sedang mati. Nyalakan dulu di Pengaturan.';
 
     // Operator melihat semua ruang yang ujian hari ini beserta angka keadaan
     // tiap ruang, supaya tidak perlu membuka papan pantau satu per satu.
@@ -109,6 +109,10 @@ class SesiController extends Controller
             // menit sesudah jam mulai, dan tanpa ruang yang ditutup atau yang
             // jamnya sudah selesai, karena siswanya ikut jadwal susulan.
             'tidakHadir' => fn () => $baca()['tidakHadir'],
+            // Pesan operator ke pengawas hari ini beserta tanda dibacanya, dan
+            // jumlah ruang tujuan Kirim ke semua, 3 Desember 2026.
+            'pesanPengawas' => fn () => $operator && $pakaiPengawas ? PesanController::riwayat($orang->sekolah_id) : [],
+            'ruangDijaga' => fn () => $operator && $pakaiPengawas ? PesanController::ruangDijaga($orang->sekolah_id)->count() : 0,
         ]);
     }
 

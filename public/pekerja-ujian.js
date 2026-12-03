@@ -141,10 +141,10 @@ self.addEventListener('fetch', (peristiwa) => {
     }
 })
 
-// Notifikasi HP pengawas saat siswa keluar halaman, dikirim server lewat
-// App\Support\NotifikasiPengawas. Tetap sampai walaupun pengawas sedang
-// membuka aplikasi lain. Papan pantau yang terbuka ikut dikabari supaya
-// langsung menyegar dan berbunyi.
+// Notifikasi HP pengawas saat siswa keluar halaman, dan sejak 3 Desember 2026
+// pesan dari operator, dikirim server lewat App\Support\NotifikasiPengawas.
+// Tetap sampai walaupun pengawas sedang membuka aplikasi lain. Papan pantau
+// yang terbuka ikut dikabari supaya langsung menyegar dan berbunyi.
 self.addEventListener('push', (peristiwa) => {
     let isi = {}
 
@@ -154,18 +154,20 @@ self.addEventListener('push', (peristiwa) => {
         // Isi rusak tetap memunculkan notifikasi umum di bawah.
     }
 
+    const jenis = isi.jenis ?? 'keluar'
+
     peristiwa.waitUntil(Promise.all([
         self.registration.showNotification(isi.judul ?? 'Siswa keluar halaman', {
             body: isi.isi ?? '',
             // Tag berbeda tiap kabar supaya siswa kedua tidak menimpa yang
             // pertama tanpa bunyi.
-            tag: 'keluar-' + (isi.sesi ?? '') + '-' + Date.now(),
+            tag: jenis + '-' + (isi.sesi ?? '') + '-' + Date.now(),
             requireInteraction: true,
             vibrate: [400, 150, 400, 150, 400],
             data: { alamat: isi.alamat ?? '/pengawas' },
         }),
         self.clients.matchAll({ type: 'window' }).then((jendela) => {
-            jendela.forEach((satu) => satu.postMessage({ jenis: 'keluar', sesi: isi.sesi }))
+            jendela.forEach((satu) => satu.postMessage({ jenis, sesi: isi.sesi }))
         }),
     ]))
 })

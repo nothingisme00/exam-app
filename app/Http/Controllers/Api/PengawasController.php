@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Pengawas\PesanController;
 use App\Http\Controllers\Pengawas\SesiController;
 use App\Http\Middleware\PesertaUjianAktif;
 use App\Http\Requests\Pengawas\BukaKembaliRequest;
@@ -34,14 +35,19 @@ class PengawasController extends Controller
             $sesi->refresh();
         }
 
+        // Pesan operator yang belum dibaca ikut di kedua tanya, supaya kartunya
+        // muncul dalam satu putaran tanpa alamat baru. 3 Desember 2026.
+        $pesan = PesanController::belumDibaca($request->user(), $sesi);
+
         if ($request->boolean('ringkas')) {
-            return response()->json(['penanda' => KeadaanPeserta::penanda($sesi)]);
+            return response()->json(['penanda' => KeadaanPeserta::penanda($sesi), 'pesan' => $pesan]);
         }
 
         $peserta = KeadaanPeserta::daftar($sesi->peserta(), denganAbsen: true);
 
         return response()->json([
             'penanda' => KeadaanPeserta::penanda($sesi),
+            'pesan' => $pesan,
             'waktu_server' => now()->toIso8601String(),
             'sesi' => [
                 'nama' => $sesi->nama,

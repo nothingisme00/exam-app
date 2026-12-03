@@ -4,6 +4,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import AlarmWajib from '../../Komponen/AlarmWajib.vue'
 import BarisPeserta, { KEADAAN } from '../../Komponen/BarisPeserta.vue'
 import Ikon from '../../Komponen/Ikon.vue'
+import KartuPopup from '../../Komponen/KartuPopup.vue'
 import KepalaDaftarPeserta from '../../Komponen/KepalaDaftarPeserta.vue'
 import PulihkanRuang from '../../Komponen/PulihkanRuang.vue'
 import Utama from '../../Layouts/Utama.vue'
@@ -14,7 +15,7 @@ import { notifikasiDidukung, nyalakanNotifikasi } from '../../notifikasi.js'
 import { pesanGagal } from '../../pertolongan.js'
 import { segarBerkala } from '../../segar.js'
 import { tanya } from '../../tanya.js'
-import { ambil } from '../../ujian/kirim.js'
+import { ambil, kirim } from '../../ujian/kirim.js'
 import { buatPenahanLayar } from '../../ujian/layarMenyala.js'
 
 const props = defineProps({
@@ -217,8 +218,56 @@ function periksaIzin() {
 
 // Kabar dari pekerja-ujian.js saat notifikasi tiba selagi halaman terbuka.
 function saatKabarPush(peristiwa) {
-    if (peristiwa.data?.jenis === 'keluar' && peristiwa.data.sesi === props.sesi.id) {
+    if (peristiwa.data?.sesi !== props.sesi.id) {
+        return
+    }
+
+    if (peristiwa.data.jenis === 'keluar') {
         segarkan()
+    } else if (peristiwa.data.jenis === 'pesan') {
+        denyutPantau()
+    }
+}
+
+// Pesan operator yang belum dibaca, keputusan pemilik produk 3 Desember 2026.
+// Ikut tiap tanya, ringkas maupun lengkap. Kartunya wajib sampai Mengerti
+// ditekan, dan pesan yang baru pertama kali tampil berbunyi pendek. Selama
+// sirene keluar halaman masih ditandai, sirenenya tidak dipotong.
+const pesan = ref([])
+const pesanDilihat = new Set()
+
+// Mengerti menyembunyikan kartu sebelum server menjawab, jadi tanya yang
+// sudah berangkat sebelum itu tidak boleh memunculkannya lagi.
+let dibacaSampai = 0
+
+function terimaPesan(daftar) {
+    const baru = (daftar ?? []).filter((satu) => satu.id > dibacaSampai)
+
+    if (baru.some((satu) => ! pesanDilihat.has(satu.id)) && ditandai.value.size === 0) {
+        bunyikan(3)
+    }
+
+    baru.forEach((satu) => pesanDilihat.add(satu.id))
+    pesan.value = baru
+}
+
+// Yang ditandai hanya sampai pesan terakhir di kartu, supaya pesan yang tiba
+// selagi kartunya terbuka tidak ikut terbaca. Kalau gagal terkirim, pesannya
+// muncul lagi di tanya berikutnya.
+async function mengerti() {
+    const sebelum = dibacaSampai
+
+    dibacaSampai = Math.max(...pesan.value.map((satu) => satu.id))
+    pesan.value = []
+
+    if (ditandai.value.size === 0) {
+        hentikanBunyi()
+    }
+
+    const hasil = await kirim('/pengawas/sesi/' + props.sesi.id + '/pesan/baca', { sampai: dibacaSampai })
+
+    if (! hasil.berhasil) {
+        dibacaSampai = sebelum
     }
 }
 
@@ -255,6 +304,10 @@ async function denyutPantau() {
 
     const ringkas = await ambil('/api/pengawas/sesi/' + props.sesi.id + '/pantau?ringkas=1', { batasMs: BATAS_TANYA_MS })
 
+    if (ringkas.berhasil) {
+        terimaPesan(ringkas.isi.pesan)
+    }
+
     if (perluSegarPenuh(putaranKe, ringkas.berhasil ? ringkas.isi.penanda : null, penandaLama)) {
         await segarkan()
     }
@@ -288,6 +341,7 @@ async function segarkan() {
     selisihJam.value = Date.parse(hasil.isi.waktu_server) - Date.now()
     penandaLama = hasil.isi.penanda
     catatKeluarBaru(hasil.isi.peserta)
+    terimaPesan(hasil.isi.pesan)
     peserta.value = hasil.isi.peserta
     ringkasan.value = hasil.isi.ringkasan
     token.value = hasil.isi.sesi.token
@@ -446,6 +500,28 @@ onUnmounted(() => {
             @periksa="periksaIzin"
             @lanjut="lanjutTanpaAlarm = true"
         />
+
+        <!-- Pesan operator. Sengaja tidak menangani tutup dari KartuPopup,
+             jadi Esc dan ketukan di latar tidak menutupnya, sama dengan kotak
+             alarm. Muncul sesudah kotak alarm selesai, supaya dua kartu tidak
+             bertumpuk. -->
+        <KartuPopup v-if="pesan.length && ! perluAlarm">
+            <div class="flex flex-col items-center text-center">
+                <span class="flex size-16 items-center justify-center rounded-full bg-merek-50 text-merek-700">
+                    <Ikon nama="pesan" kelas="h-8 w-8" />
+                </span>
+                <h2 class="mt-4 text-2xl font-semibold">Pesan dari operator</h2>
+            </div>
+
+            <ul class="mt-4 space-y-3">
+                <li v-for="satu in pesan" :key="satu.id" class="rounded-xl border border-merek-200 bg-merek-50 px-4 py-3">
+                    <p class="text-lg whitespace-pre-line wrap-break-word text-slate-900">{{ satu.isi }}</p>
+                    <p class="mt-1 text-sm text-slate-600">Pukul {{ satu.jam }}</p>
+                </li>
+            </ul>
+
+            <button type="button" class="tombol tombol-utama mt-6 w-full text-lg" @click="mengerti">Mengerti</button>
+        </KartuPopup>
 
         <PulihkanRuang
             v-if="pulihkanTerbuka && modePulihkan"

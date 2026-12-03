@@ -120,6 +120,7 @@ return [
         'jadwal_mulai' => 'jam mulai',
         'jadwal_selesai' => 'jam selesai',
         'ruangan' => 'ruang',
+        'isi' => 'pesan',
         'teks' => 'soal',
         'cerita' => 'cerita',
         'gambar_cerita' => 'gambar cerita',

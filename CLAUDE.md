@@ -11991,3 +11991,70 @@ tanpa layar penuh, lalu `blur` tiruan, jendela setinggi 370 piksel, dan
 server. **Belum dicoba di HP sungguhan:** memutar HP Android ke mendatar dan
 mengetuk bilah alamat. Tesnya di `tests/js/fokus.test.js`, tes rotasi sudah
 dibuktikan merah di kode lama.
+
+## Perubahan 3 Desember 2026: pesan operator ke pengawas
+
+Pemilik produk minta operator bisa mengabari pengawas lewat aplikasi, misalnya
+"jam ujian diundur 15 menit" atau "Budi pindah ke Lab 1". Dipilih dari
+pertanyaan: **satu ruang atau semua ruang** (satu ruang saja dan semua saja
+tidak dipilih), **satu arah dengan tanda dibaca** (dua arah dan tanpa tanda
+dibaca tidak dipilih), **kartu wajib dan bunyi ditambah notifikasi HP** (pita
+yang tidak menghalangi dan kartu tanpa bunyi tidak dipilih), dan **ketik bebas
+ditambah pesan cepat**. PRD 11.4 sudah diperbarui. Migrasinya
+`2026_12_03_000100_tambah_pesan_pengawas`, alasan tabelnya di
+`skema_database.sql` bagian 13.
+
+Alamatnya di kelompok `/pengawas`, di luar langganan dan perawatan:
+`POST /pengawas/pesan` (semua), `POST /pengawas/sesi/{sesi}/pesan` (satu
+ruang), dan `POST /pengawas/sesi/{sesi}/pesan/baca` (Mengerti), semuanya di
+`Pengawas\PesanController`. Kartu operatornya `Komponen/KirimPesan.vue` di
+`Pages/Pengawas/Beranda.vue`, kartu pengawasnya di `Pages/Pengawas/PapanPantau.vue`.
+Hal yang gampang rusak:
+
+1. **Semua ruang berarti `PesanController::ruangDijaga`:** hari ini, bukan
+   ulangan harian, dan `berjalan` atau `terjadwal` yang mulai paling lambat
+   `WewenangPengawas::JEDA_SEBELUM_MULAI_MENIT` lagi dan belum lewat jam
+   selesainya. Keputusan saya yang disebut ke pemilik produk, karena pesan pagi
+   sudah basi bagi pengawas jam berikutnya. Dipakai kiriman dan angka
+   `ruangDijaga` di kartu.
+2. **Pesan sampai lewat tanya papan pantau yang sudah ada,** kunci `pesan` di
+   balasan ringkas dan lengkap `Api\PengawasController::pantau`, dari
+   `PesanController::belumDibaca`. Alamat API tetap tujuh dan penanda ruang
+   tidak diubah. Operator selalu `[]` tanpa query.
+3. **Prop beranda bernama `pesanPengawas`, bukan `pesan`.** `pesan` adalah prop
+   bersama untuk kartu kuning, dan versi pertama hari itu memunculkan riwayatnya
+   sebagai kartu kuning berisi JSON. Ketahuan lewat browse, sama dengan
+   pelajaran `pesanSelesai` 30 September 2026.
+4. **Mengerti mengirim `sampai`,** id pesan terakhir di kartu, dan `baca` hanya
+   menandai pesan ruang itu sampai id tersebut. Pesan yang tiba selagi kartunya
+   terbuka tidak ikut terbaca. Layar menyembunyikan kartu sebelum server
+   menjawab lewat `dibacaSampai`, dan mengembalikannya kalau gagal.
+5. **Operator tidak menerima dan tidak menandai.** `BacaPesanRequest` membalas
+   403 untuk operator, dan `NotifikasiPengawas::kirimPesan` melewati langganan
+   operator, sama dengan kabar keluar halaman.
+6. **Kartu pengawas tampil sesudah kotak AlarmWajib selesai,** lewat
+   `pesan.length && ! perluAlarm`, dan tidak menangani `tutup`, jadi Esc dan
+   latar tidak menutupnya. Bunyinya `bunyikan(3)` hanya untuk pesan yang baru
+   pertama tampil, dan dilewati selama sirene keluar halaman masih ditandai
+   supaya sirenenya tidak terpotong.
+7. **`NotifikasiPengawas::kabariRuang`** sekarang dipakai kabar keluar halaman
+   dan pesan, dengan kunci `jenis`. `pekerja-ujian.js` meneruskan `jenis` ke
+   halaman yang terbuka, dan papan pantau bertanya ringkas untuk `pesan`.
+8. **`KeadaanPeserta::penandaHariIni` ikut jumlah pesan dan yang dibaca,**
+   supaya tanda dibaca di beranda berganti dalam satu putaran. Satu query
+   tambahan tiap tanya beranda.
+9. **Tidak masuk `log_audit`** (aturan 8). Barisnya ikut terhapus bersama
+   ruangnya.
+10. Di HP tombol Kirim pesan di celah `aksi` hanya ikon, supaya sebaris dengan
+    Semua siswa hari ini. Selama mode pengawas mati tombolnya tidak ada dan
+    kirimannya ditolak kuning.
+
+Diperiksa lewat browse di porta 8020 dengan dua ruang uji di SMK Contoh yang
+sudah dihapus lagi: operator di 1366 dan 360 piksel mengirim ke semua ruang dan
+ke satu ruang, pengawas dari link di 360 piksel melihat kartu wajib, Esc tidak
+menutupnya, Mengerti hanya menandai ruangnya, pesan yang dikirim selagi papan
+terbuka muncul dalam satu putaran tanya, dan beranda operator menulis Dibaca
+beserta nama dan jamnya. Tanpa geser ke samping di HP. **Notifikasi HP saat
+pengawas membuka aplikasi lain belum dicoba di HP sungguhan,** hanya lewat tes.
+Tesnya di `tests/Feature/Pengawas/PesanPengawasTest.php`, sudah dibuktikan
+merah sebelum kodenya ada, `IsolasiSekolahTest`, dan `PengawasTest`.

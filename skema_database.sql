@@ -727,3 +727,22 @@ CREATE TABLE notifikasi_pengawas (
     updated_at    timestamptz,
     UNIQUE (sesi_id, endpoint)
 );
+
+-- ---------- 13. Pesan operator ke pengawas ----------
+-- Keputusan pemilik produk 3 Desember 2026, PRD bagian 11.4. Satu arah dengan
+-- tanda dibaca. Satu baris per ruang tujuan, jadi tanda dibaca per ruang, dan
+-- kiriman ke semua ruang yang sedang dijaga berbagi satu kelompok supaya
+-- beranda operator menulisnya sebagai satu pesan. Sampai ke papan pantau lewat
+-- tanya yang sudah ada, bukan alamat API baru. Tidak masuk log_audit.
+CREATE TABLE pesan_pengawas (
+    id              bigserial PRIMARY KEY,
+    sesi_id         bigint NOT NULL REFERENCES sesi_ujian (id) ON DELETE CASCADE,
+    pengirim_id     bigint REFERENCES pengguna (id) ON DELETE SET NULL,
+    kelompok        uuid NOT NULL,
+    isi             varchar(200) NOT NULL,
+    dibaca_pada     timestamptz,
+    dibaca_oleh_id  bigint REFERENCES pengguna (id) ON DELETE SET NULL,
+    created_at      timestamptz
+);
+
+CREATE INDEX pesan_pengawas_sesi ON pesan_pengawas (sesi_id);

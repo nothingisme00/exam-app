@@ -4,6 +4,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { KEADAAN } from '../../Komponen/BarisPeserta.vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import KartuPopup from '../../Komponen/KartuPopup.vue'
+import KirimPesan from '../../Komponen/KirimPesan.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import LinkBersama from '../../Komponen/LinkBersama.vue'
@@ -41,6 +42,10 @@ const props = defineProps({
     pakaiPengawas: { type: Boolean, default: true },
     // Sidik keadaan semua ruang hari ini, untuk operator.
     penanda: { type: String, default: null },
+    // Pesan operator ke pengawas hari ini beserta tanda dibacanya, dan jumlah
+    // ruang tujuan Kirim ke semua. 3 Desember 2026.
+    pesanPengawas: { type: Array, default: () => [] },
+    ruangDijaga: { type: Number, default: 0 },
 })
 
 const kata = ref('')
@@ -157,6 +162,34 @@ function angka(ringkasan) {
         .map(([nama, kabar]) => ({ nama, jumlah: ringkasan[nama], kata: kabar.kata.toLowerCase(), warna: WARNA_ANGKA[kabar.warna] }))
 }
 
+// Kartu Kirim pesan: tanpa ruang berarti semua ruang yang sedang dijaga.
+const kirimTerbuka = ref(false)
+const kirimKe = ref(null)
+
+function bukaKirim(satu = null) {
+    dipilih.value = null
+    kirimKe.value = satu
+    kirimTerbuka.value = true
+}
+
+// Tiga pesan terakhir, sisanya di balik Tampilkan semua.
+const semuaPesan = ref(false)
+const pesanTampil = computed(() => (semuaPesan.value ? props.pesanPengawas : props.pesanPengawas.slice(0, 3)))
+
+function tandaDibaca(satu) {
+    if (satu.jumlah === 1) {
+        return satu.dibaca ? ['Dibaca', satu.dibaca_oleh, satu.dibaca_jam].filter(Boolean).join(' ') : 'Belum dibaca'
+    }
+
+    return satu.dibaca === satu.jumlah ? 'Dibaca semua ruang' : 'Dibaca ' + satu.dibaca + ' dari ' + satu.jumlah + ' ruang'
+}
+
+function belumDibaca(satu) {
+    return satu.belum.length > 5
+        ? satu.belum.slice(0, 5).join(', ') + ', dan ' + (satu.belum.length - 5) + ' lain'
+        : satu.belum.join(', ')
+}
+
 // Bertanya penanda tiap 5 detik seperti papan pantau satu ruang, sejak 2
 // Desember 2026. Lewat muat ulang Inertia, bukan alamat API baru, karena alamat
 // API dikunci tujuh.
@@ -165,7 +198,7 @@ let hentikan = null
 onMounted(() => {
     if (props.bisaCari) {
         hentikan = segarBerkala(
-            segarDenganPenanda(router, ['sesi', 'jadwal', 'tidakHadir'], props.penanda),
+            segarDenganPenanda(router, ['sesi', 'jadwal', 'tidakHadir', 'pesanPengawas', 'ruangDijaga'], props.penanda),
             JEDA_PANTAU_DETIK,
         )
     }
@@ -181,6 +214,18 @@ onUnmounted(() => hentikan?.())
         :lebar="bisaCari ? 'max-w-none' : 'max-w-3xl'"
     >
         <template v-if="bisaCari && sesi.length" #aksi>
+            <!-- Di HP cukup ikon, supaya sebaris dengan Semua siswa hari ini. -->
+            <button
+                v-if="pakaiPengawas"
+                type="button"
+                class="tombol tombol-sekunder tombol-kecil max-sm:px-3"
+                aria-label="Kirim pesan ke pengawas"
+                title="Kirim pesan ke pengawas"
+                @click="bukaKirim()"
+            >
+                <Ikon nama="pesan" kelas="h-5 w-5" />
+                <span class="max-sm:hidden">Kirim pesan</span>
+            </button>
             <Link href="/pengawas/hari-ini" class="tombol tombol-utama tombol-kecil">
                 <Ikon nama="siswa" kelas="h-5 w-5" />
                 Semua siswa hari ini
@@ -211,6 +256,33 @@ onUnmounted(() => hentikan?.())
             <!-- Kapan saja ada di halaman Jadwal ujian. Di sini hanya pada hari
                  ujian, supaya pagi itu operator tidak perlu pindah halaman. -->
             <LinkBersama v-if="bisaBuatLink && sesi.length && pakaiPengawas" :link="linkBersama" class="mb-4" />
+
+            <!-- Pesan ke pengawas hari ini beserta ruang yang sudah membaca,
+                 keputusan pemilik produk 3 Desember 2026. -->
+            <section v-if="bisaCari && pakaiPengawas && pesanPengawas.length" class="kartu mb-4">
+                <h2 class="text-base font-semibold">Pesan ke pengawas</h2>
+                <ul class="mt-2 divide-y divide-slate-100">
+                    <li v-for="satu in pesanTampil" :key="satu.kelompok" class="py-3 last:pb-0">
+                        <p class="text-base whitespace-pre-line wrap-break-word">{{ satu.isi }}</p>
+                        <p class="meta mt-1">
+                            <span class="whitespace-nowrap tabular-nums">{{ satu.jam }}</span>
+                            <span class="wrap-break-word">{{ satu.tujuan }}</span>
+                            <span :class="satu.dibaca === satu.jumlah ? 'font-medium text-emerald-700' : 'font-medium text-amber-800'">{{ tandaDibaca(satu) }}</span>
+                        </p>
+                        <p v-if="satu.jumlah > 1 && satu.belum.length" class="mt-1 text-sm wrap-break-word text-slate-600">
+                            Belum dibaca: {{ belumDibaca(satu) }}
+                        </p>
+                    </li>
+                </ul>
+                <button
+                    v-if="pesanPengawas.length > 3"
+                    type="button"
+                    class="tombol tombol-sekunder tombol-kecil mt-3"
+                    @click="semuaPesan = ! semuaPesan"
+                >
+                    {{ semuaPesan ? 'Sembunyikan' : 'Tampilkan semua (' + pesanPengawas.length + ')' }}
+                </button>
+            </section>
 
             <!-- Tanpa pengawas tidak ada link. Token yang sudah terbit disalin
                  sekaligus untuk grup WA guru, keputusan pemilik produk 27
@@ -407,6 +479,15 @@ onUnmounted(() => hentikan?.())
                     <Ikon nama="salin" kelas="h-5 w-5" />
                     {{ tokenTersalin ? 'Tersalin' : 'Salin token' }}
                 </button>
+                <button
+                    v-if="pakaiPengawas && dipilih.status !== 'ditutup'"
+                    type="button"
+                    class="tombol tombol-sekunder tombol-kecil"
+                    @click="bukaKirim(dipilih)"
+                >
+                    <Ikon nama="pesan" kelas="h-5 w-5" />
+                    Kirim pesan
+                </button>
                 <!-- Ruang yang salah dipegang atau tidak sengaja ditutup
                      pengawas, keputusan pemilik produk 30 November 2026. -->
                 <button
@@ -424,6 +505,8 @@ onUnmounted(() => hentikan?.())
                 <button type="button" class="tombol tombol-sekunder" @click="dipilihId = null">Tutup</button>
             </template>
         </KartuPopup>
+
+        <KirimPesan v-if="kirimTerbuka" :sesi="kirimKe" :ruang-dijaga="ruangDijaga" @tutup="kirimTerbuka = false" />
 
         <PulihkanRuang
             v-if="dipulihkan"
