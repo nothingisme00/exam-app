@@ -449,6 +449,8 @@ Karena yang mengoreksi adalah guru pembuat soalnya sendiri, tidak perlu kolom pa
 
 **Daftar nilai cetak** (keputusan pemilik produk 16 Oktober 2026). Dari rekap nilai guru bisa mencetak daftar nilai untuk wali kelas, bentuknya seperti daftar hadir: kop sekolah, satu kelas satu lembar, kolom Nomor, NISN, Nama, Benar, Nilai, dan Keterangan, lalu jumlah siswa, yang mengikuti ujian, yang tidak, rata rata nilai kelas, dan tanda tangan guru mata pelajaran. Urut nama, tanpa nilai tertinggi atau terendah. Tombolnya mati sampai ujiannya selesai, termasuk ruang susulan, dan semua esai sudah diberi skor, supaya lembar yang beredar tidak pernah berisi nilai yang masih bisa berubah.
 
+**Hasil ujian untuk operator** (keputusan pemilik produk 3 Desember 2026). Operator mengumpulkan nilai seluruh sekolah tanpa meminta guru satu per satu, lewat menu Hasil ujian. Halamannya berisi satu baris per paket UTS atau UAS yang sudah disetujui di tahun ajaran aktif, dengan guru, jumlah siswa yang mengumpulkan, dan keadaannya: Belum ujian, Ujian belum selesai, sekian esai belum dikoreksi, atau Lengkap. Satu tombol mengunduh satu berkas Excel berisi lembar Daftar isi lalu satu lembar per paket, kolom Nomor, Kelas, NISN, Nama, Nilai, Benar, dan Keterangan, urut kelas lalu absen. Bisa disaring per jenjang. Berkasnya boleh diunduh sebelum semua nilai lengkap, dan nilai yang ditahan karena esai belum dikoreksi tertulis Menunggu. Siswa kelas tujuan yang tidak pernah dijadwalkan ikut tertulis Belum dijadwalkan, dan siswa yang ikut susulan ditulis sekali dengan nilai susulannya. Ulangan harian tidak ikut, sesuai bagian 7.12.
+
 Rapor wali kelas yang memakai nilai ini ada di bagian 7.11.
 
 Bentuk berkas ekspor harus persis mengikuti format impor e-Rapor Kemendikdasmen yang dipakai sekolah. Berkas templatenya belum tersedia dan harus diminta ke sekolah sebelum modul ini dikerjakan.
@@ -915,6 +917,8 @@ Berandanya menjawab dua hal sekaligus. Persiapan sekolah yang belum selesai, dan
 Menunya panjang karena operator memegang pekerjaan dua peran, jadi wajib dipilah menjadi ujian dan data induk.
 
 Ulangan harian tidak tampil di layar operator mana pun kecuali Pengawasan, bagian 7.12.
+
+Menu Hasil ujian duduk di antara Hari ujian dan Rapor sejak 3 Desember 2026, isinya di bagian 7.8.
 
 Halaman periksa paket menampilkan daftar soal ringkas: teks soal, kunci, bobot, dan tanda cerita atau gambar. Mengetuk satu soal membuka kartu berisi soal utuh beserta gambar soal, cerita dan gambarnya, dan semua pilihan dengan kuncinya, keputusan pemilik produk 17 November 2026. Isinya tetap kosong selama paket disegel.
 

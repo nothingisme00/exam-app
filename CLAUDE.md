@@ -502,9 +502,11 @@ butir yaitu 80 piksel. Rapor (28 Oktober) dan Simulasi (22 November 2026)
 memakai keduanya, jadi menu operator 11 butir kembali pas 580 dari 580
 piksel tanpa sisa. Diukur lewat browse: butir Pengaturan berakhir di 620
 piksel, tombol Keluar mulai di 664. **Sejak 3 Desember 2026 kelompok bisa
-dilipat,** jadi menu terbuka jauh lebih pendek. Yang tetap pas 580 dari 580
-piksel adalah deret ikon, yang menampilkan semua 11 butir, jadi butir baru
-masih perlu ditanyakan dulu. Lihat bagian menu berkelompok di akhir berkas.
+dilipat,** jadi menu terbuka jauh lebih pendek. Deret ikon tetap menampilkan
+semua butir. Sejak Hasil ujian ditambah 3 Desember 2026 isinya 12 butir, dan
+diukur lewat browse di 1366x720 butir terakhir berakhir di 635 piksel, tombol
+Keluar mulai di 664, tanpa gulir. Butir ke 13 perlu diukur lagi. Lihat bagian
+menu berkelompok di akhir berkas.
 
 **Beranda operator berupa papan paket** sejak 27 September 2026, disusun
 `App\Support\BerandaOperator`. Menggantikan tahapan berurutan atas
@@ -12125,9 +12127,10 @@ Hal yang gampang rusak:
    sedang dibuka. Kelompok tersimpan terlipat yang berisi halaman yang sedang
    dibuka dibuka lagi di `setup`, supaya pilnya terlihat.
 3. **Deret ikon (`deretIkon`, tertutup di layar lebar) membuka semua
-   kelompok** dan mengganti judulnya dengan garis tipis. Diukur di 1366x720:
-   11 ikon pas 580 dari 580 piksel. Butir operator baru tidak muat di deret
-   ikon tanpa merapatkan jarak, jadi tanyakan dulu.
+   kelompok** dan mengganti judulnya dengan garis tipis. Diukur di 1366x720
+   sesudah Hasil ujian ditambah: 12 ikon, butir terakhir berakhir di 635
+   piksel dan tombol Keluar mulai di 664. Butir operator baru wajib diukur
+   ulang dulu.
 4. **Pil ditaruh ulang lewat `nextTick(taruhUlang)`** sesudah kelompok dibuka
    atau dilipat dan sesudah `bilahTertutup` berubah. `taruhPil` mengosongkan
    pil untuk butir yang `offsetParent`-nya null, yaitu butir di kelompok yang
@@ -12248,3 +12251,65 @@ uji sementara di SMK Contoh yang sudah dihapus lagi. Database dev ikut
 menjalankan migrasi `2026_12_03_000200_tambah_dari_rumah_ke_sesi_ujian` yang
 tertinggal. Tesnya di `tests/Feature/Pengawas/PindahRuangTest.php` dan
 `IsolasiSekolahTest`.
+
+## Perubahan 3 Desember 2026: menu Hasil ujian untuk operator
+
+Pemilik produk minta operator bisa mengumpulkan seluruh hasil ujian siswa
+dengan terorganisir dan gampang. Dulu nilai hanya bisa diunduh guru, satu paket
+satu berkas, dan operator hanya punya lembar Nilai di Unduh data sekolah yang
+campur semua paket tanpa kelas. Dipilih dari pertanyaan: **satu berkas Excel,
+satu lembar per paket** (per kelas seperti leger dan keduanya tidak dipilih),
+**menu baru Hasil ujian** di antara Hari ujian dan Rapor (di halaman Rapor
+tidak dipilih), dan **tetap bisa diunduh walau belum lengkap** dengan nilai
+yang ditahan bertulisan Menunggu (tunggu semua lengkap tidak dipilih). PRD 7.8
+dan 11.6 sudah diperbarui. Tidak ada migrasi.
+
+Alamatnya `GET /operator/hasil` dan `GET /operator/hasil/unduh`
+(`Operator\HasilUjianController`), halamannya `Pages/Operator/HasilUjian.vue`.
+Datanya satu pintu `App\Support\HasilUjian::untuk`, dipakai layar dan berkas,
+dan berkasnya `App\Support\HasilUjianExcel`. Hal yang gampang rusak:
+
+1. **Hanya UTS dan UAS yang `terkunci` atau `selesai` di tahun ajaran aktif.**
+   Ulangan harian tidak ikut, PRD 7.12. `?jenis=` dan `?jenjang=` dibaca
+   dengan nilai bawaan, bukan validasi: jenis yang tidak ada jatuh ke jenis
+   paket terbaru, jenjang yang tidak ada jatuh ke semua jenjang, sama dengan
+   tab jenjang daftar hadir.
+2. **Keadaan tiap paket urut yang pertama cocok:** Belum ujian
+   (`SegelPaket::tersegelBanyak`), Ujian belum selesai
+   (`KoreksiEsai::alasanBelumBisa`), sekian esai belum dikoreksi, lalu
+   Lengkap. Esai dihitung dikumpulkan kali soal esai dikurangi esai berskor,
+   rumus `PekerjaanGuru::hasilUjian`, tanpa menulis baris esai kosong seperti
+   `HasilController::esaiBelumDikoreksi`. Paket yang jawabannya sudah dibuang
+   dianggap tanpa esai tertunda, karena barisnya sudah tidak ada.
+3. **Satu baris per siswa.** Siswa yang tidak datang lalu ikut susulan punya
+   dua kepesertaan di paket yang sama, dan yang ditulis dikumpulkan terakhir,
+   lalu mengerjakan, lalu belum masuk terakhir. Rekap guru masih menulis
+   keduanya.
+4. **Siswa kelas tujuan yang tidak pernah dijadwalkan tertulis Belum
+   dijadwalkan,** dari `paket_kelas` dan `SasaranMapel::berlaku`. Siswa yang
+   sudah punya kepesertaan di paket lain bermapel sama tidak ditulis di sini,
+   karena ia ada di lembar paket itu, sama dengan `JadwalSiswa::sudahIkut`.
+   Itulah sebabnya semua paket jenis itu dibaca dulu, baru disaring jenjang.
+5. **Urut kelas (`UrutKelas::banding`) lalu absen (`AbsenKelas::urutkan`),
+   bukan nilai,** karena urutan nilai terbaca seperti peringkat (PRD 13).
+6. **Jumlah benar satu query terkelompok** (`jawaban` join `peserta_ujian`
+   join `paket_soal`, `skor = bobot`), aturan yang sama dengan
+   `AnalisisButir::rekap`, dan hanya dihitung untuk berkas. Kosong untuk
+   paket yang jawabannya sudah dibuang, dan baris 3 lembarnya menyebut itu.
+7. **Nama lembar diawali nomor urut** supaya unik walaupun dua paket bermapel
+   sama, tanda `\ / ? * [ ] : '` dibuang, dan yang dipotong mapelnya, bukan
+   jenjangnya, karena Excel membatasi 31 huruf. Petik dibuang karena merusak
+   tautan `sheet://` dari Daftar isi.
+8. **Teks yang diketik orang ditulis `TYPE_STRING`,** termasuk nama siswa,
+   nama paket, dan nama guru.
+9. **Daftar isi menulis jam unduh,** karena berkasnya boleh diunduh sebelum
+   lengkap. Nama berkas sekolah latihan diawali Nilai simulasi.
+10. Seluruh sekolah dibaca dalam sekitar 14 query, diukur di SMK Contoh.
+
+Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 sebagai operator
+SMK Contoh: halaman dengan tombol UTS dan UAS, lencana 10 esai belum
+dikoreksi, tanpa geser ke samping di HP, dan deret ikon 12 butir tanpa
+terpotong. Berkasnya diperiksa lewat skrip PHP dengan data SMK Contoh, karena
+browse tidak menyimpan unduhan. Belum dibuka di Excel sungguhan. Tesnya di
+`tests/Feature/Operator/HasilUjianTest.php`, dan dua tesnya sudah dibuktikan
+merah dengan merusak aturan baris ganda dan Belum dijadwalkan sebentar.

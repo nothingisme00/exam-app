@@ -15,6 +15,7 @@ use App\Http\Controllers\Guru\RaporController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\Operator\AkunController as OperatorAkunController;
 use App\Http\Controllers\Operator\HapusDataImporController;
+use App\Http\Controllers\Operator\HasilUjianController;
 use App\Http\Controllers\Operator\ImporGuruController;
 use App\Http\Controllers\Operator\ImporMapelController;
 use App\Http\Controllers\Operator\ImporSiswaController;
@@ -224,6 +225,10 @@ Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix(
     Route::get('setoran', [PapanSetoranController::class, 'index']);
     Route::post('setoran', [PapanSetoranController::class, 'simpan']);
     Route::delete('setoran/{jenis}', [PapanSetoranController::class, 'hapus']);
+
+    // Nilai seluruh sekolah satu jenis ujian, dari menu Hasil ujian.
+    Route::get('hasil', [HasilUjianController::class, 'index']);
+    Route::get('hasil/unduh', [HasilUjianController::class, 'unduh']);
 
     Route::get('rapor', [OperatorRaporController::class, 'index']);
     Route::post('rapor/lepaskan/{buku}', [OperatorRaporController::class, 'lepaskan']);

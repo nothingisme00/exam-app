@@ -21,6 +21,22 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-03-4',
+        'versi' => '1.75',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'hasil',
+                'judul' => 'Menu Hasil ujian',
+                'isi' => [
+                    'Nilai seluruh sekolah dalam satu berkas Excel',
+                    'Satu lembar per mapel, bisa per jenjang',
+                    'Mapel yang belum lengkap disebut beserta gurunya',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-12-03-3',
         'versi' => '1.74',
         'guru' => [],

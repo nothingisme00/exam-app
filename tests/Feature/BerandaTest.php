@@ -95,7 +95,7 @@ class BerandaTest extends TestCase
                 ->where('tautan.1.butir', fn ($butir) => collect($butir)->pluck('nama')->all() === ['Setoran soal', 'Paket ujian', 'Jadwal ujian'])
                 ->where('tautan.1.butir.1.sedang', true)
                 ->where('tautan.2.judul', '')
-                ->where('tautan.2.butir', fn ($butir) => collect($butir)->pluck('nama')->all() === ['Hari ujian', 'Rapor'])
+                ->where('tautan.2.butir', fn ($butir) => collect($butir)->pluck('nama')->all() === ['Hari ujian', 'Hasil ujian', 'Rapor'])
                 ->where('tautan.2.butir.0.alamat', '/pengawas')
                 ->where('tautan.3.judul', 'Data induk')
                 ->where('tautan.3.butir', fn ($butir) => collect($butir)->pluck('nama')->all() === ['Mata pelajaran', 'Guru', 'Siswa'])

@@ -55,6 +55,8 @@ class HandleInertiaRequests extends Middleware
         ['', [
             // Hari ujian operator ikut memantau ruangan lewat papan pantau.
             ['Hari ujian', '/pengawas', 'pengawas*', 'pantau'],
+            // Sejak 3 Desember 2026, nilai seluruh sekolah satu jenis ujian.
+            ['Hasil ujian', '/operator/hasil', 'operator/hasil*', 'hasil'],
             ['Rapor', '/operator/rapor', 'operator/rapor*', 'nilai'],
         ]],
         // Kelas ikut di Siswa sejak 4 Oktober 2026, karena kelas ikut dibuat
