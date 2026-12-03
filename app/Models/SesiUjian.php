@@ -19,12 +19,19 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 ])]
 class SesiUjian extends Model
 {
+    // Sama dengan DEFAULT di skema, karena model yang baru dibuat tidak membaca
+    // ulang nilai bawaan database.
+    protected $attributes = [
+        'dari_rumah' => false,
+    ];
+
     protected function casts(): array
     {
         return [
             'jadwal_mulai' => 'datetime',
             'jadwal_selesai' => 'datetime',
             'token_dibuka_pada' => 'datetime',
+            'dari_rumah' => 'boolean',
         ];
     }
 

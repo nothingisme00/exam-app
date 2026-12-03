@@ -124,9 +124,12 @@ class PengawasController extends Controller
     {
         abort_unless(WewenangPengawas::bolehIzinkanDariRumah($request->user(), $peserta->sesi), 403);
 
-        if (! KeadaanPeserta::tidakHadir($peserta)) {
+        // Siswa yang terlanjur dicentang hadir tetap boleh, selama belum masuk,
+        // karena centang tidak bisa dihapus sesudah ruang dibuka. Keputusan
+        // pemilik produk 3 Desember 2026.
+        if ($peserta->sesi->status === 'terjadwal' || $peserta->status !== 'belum_masuk') {
             return response()->json([
-                'message' => 'Hanya siswa yang tidak dicentang hadir oleh pengawas yang bisa diizinkan dari rumah.',
+                'message' => 'Hanya siswa yang belum masuk di ruang yang sudah dibuka yang bisa diizinkan dari rumah.',
             ], 422);
         }
 

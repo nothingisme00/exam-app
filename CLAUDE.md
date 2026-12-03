@@ -2381,7 +2381,9 @@ Hal yang gampang rusak:
    (`tidak_hadir`), pita operator, dua tombol menit siswa terlambat, dan
    penjaga izin dari rumah. `BarisPeserta.vue` membaca `orang.tidak_hadir`,
    jangan menghitung ulang aturan itu di layar.
-2. **Izin hanya untuk siswa yang tidak hadir di ruang yang belum ditutup.**
+2. **Izin hanya untuk siswa yang belum masuk di ruang yang sudah dibuka dan
+   belum ditutup,** tercentang maupun tidak sejak 3 Desember 2026, lihat
+   bagian Izinkan dari rumah untuk siswa yang tercentang di akhir berkas.
    Ditolak 422 di `Api\PengawasController::izinkanDariRumah` kalau tidak.
    Karena itu siswa dari rumah tidak pernah ada di daftar hadir yang belum
    dibuka, dan `Pengawas\SesiController::buka` maupun daftar hadir di
@@ -12058,3 +12060,31 @@ beserta nama dan jamnya. Tanpa geser ke samping di HP. **Notifikasi HP saat
 pengawas membuka aplikasi lain belum dicoba di HP sungguhan,** hanya lewat tes.
 Tesnya di `tests/Feature/Pengawas/PesanPengawasTest.php`, sudah dibuktikan
 merah sebelum kodenya ada, `IsolasiSekolahTest`, dan `PengawasTest`.
+
+## Perubahan 3 Desember 2026: Izinkan dari rumah untuk siswa yang tercentang
+
+Siswa yang terlanjur tercatat hadir (kartu
+kuning Belum masuk, bukan abu Tidak hadir), lalu ingin mengerjakan dari rumah.
+Tombol Izinkan dari rumah dulu hanya untuk siswa Tidak hadir, dan centang tidak
+bisa dihapus sesudah ruang dibuka, misalnya ruang yang dibuka operator langsung
+dari beranda (semua dianggap hadir), Centang semua, atau mode tanpa pengawas.
+Pemilik produk memilih tombolnya tetap ada lewat lembar Bantu. Cukup mengirim
+token tanpa mengubah kode ditawarkan dan tidak dipilih, karena rekap tidak
+menandainya Dari rumah dan kuncinya bisa dibuka pengawas ruang. PRD 7.4 dan
+kolom `peserta_ujian.dari_rumah` sudah diperbarui. Tidak ada migrasi.
+
+Hal yang gampang rusak:
+
+1. **Syarat server di `Api\PengawasController::izinkanDariRumah` adalah ruang
+   bukan `terjadwal` dan siswa `belum_masuk`,** bukan lagi
+   `KeadaanPeserta::tidakHadir`. Penjaga ruang ditutup, `sesudahJamRuang`, dan
+   operator saja (`bolehIzinkanDariRumah`) tetap.
+2. **Siswa tidak hadir tetap tombol langsung di kartunya** lewat
+   `bolehDariRumah`. Siswa tercentang lewat `dariRumahDiLembar` di
+   `BarisPeserta.vue`, di lembar Bantu, supaya kartu siswa yang memang duduk
+   di ruangan tidak bertombol. `adaLembar` ikut membacanya, jadi kartu siswa
+   tercentang yang belum masuk jadi satu tombol Bantu untuk operator.
+
+Belum dilihat lewat browser. Tesnya
+`test_siswa_yang_dicentang_tapi_belum_masuk_tetap_bisa_dari_rumah` di
+`DariRumahTest`, sudah dibuktikan merah di kode lama.

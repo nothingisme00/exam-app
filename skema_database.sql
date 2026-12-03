@@ -382,6 +382,7 @@ CREATE TABLE sesi_ujian (
     kunci_pengawas    varchar(32), -- rahasia di dalam link pengawas, enam huruf sejak 18 November 2026. Diganti operator kalau bocor
     perangkat_pengawas char(64),  -- sidik SHA-256 kuki HP pertama yang membuka link
     status            status_sesi NOT NULL DEFAULT 'terjadwal',
+    dari_rumah        boolean NOT NULL DEFAULT false, -- susulan dari rumah sejak 3 Desember 2026: terbuka sendiri, tanpa pengawas dan token
     created_at        timestamptz NOT NULL DEFAULT now(),
     updated_at        timestamptz NOT NULL DEFAULT now(),
     UNIQUE (tahun_ajaran_id, ruangan, jadwal_mulai),

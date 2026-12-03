@@ -77,6 +77,18 @@ const bisaTandaiHadir = computed(() => tidakHadir.value && ! props.orang.sesi_di
 // memutuskan, karena pengawas tidak tahu siswa itu sakit atau membolos.
 const bolehDariRumah = computed(() => operator.value && bisaTandaiHadir.value)
 
+// Siswa yang terlanjur dicentang hadir tetapi belum masuk, misalnya ruang
+// yang dibuka operator langsung dari beranda. Centangnya tidak bisa dihapus,
+// jadi Izinkan dari rumah ada di lembar Bantu, bukan tombol langsung, supaya
+// kartu siswa yang memang di ruangan tetap tenang. 3 Desember 2026.
+const dariRumahDiLembar = computed(() => operator.value
+    && ! tidakHadir.value
+    && props.orang.keadaan === 'belum_masuk'
+    && props.orang.sesi_dibuka
+    && ! props.orang.sesi_ditutup
+    && props.orang.masih_bisa_mulai
+    && ! props.orang.dari_rumah)
+
 // Keluar halaman mengunci layar soal siswa sampai pengawas menekan Izinkan
 // lanjut, keputusan pemilik produk 12 November 2026. Siswa dari rumah tidak
 // terlihat pengawas ruang, jadi hanya operator yang membukanya, termasuk
@@ -111,7 +123,7 @@ const tindakanLangsung = computed(() => {
     return props.orang.keadaan === 'terputus' && bisaMasukUlang.value ? 'izinkan' : null
 })
 
-const adaLembar = computed(() => bisaMasukUlang.value || bisaKumpulkan.value || bisaBukaKembali.value || props.ruang)
+const adaLembar = computed(() => bisaMasukUlang.value || bisaKumpulkan.value || bisaBukaKembali.value || dariRumahDiLembar.value || props.ruang)
 
 // Kolom jawaban hanya digambar di HP kalau ada isinya. Di layar lebar ia
 // tetap ada walaupun kosong, supaya kolom Tindakan tidak bergeser.
@@ -444,6 +456,14 @@ async function bukaKembali() {
                     <span class="block min-w-0 grow">
                         <span class="block font-semibold">Izinkan masuk ulang</span>
                         <span class="block text-sm text-slate-600">Bisa masuk lagi dari HP lain</span>
+                    </span>
+                </button>
+
+                <button v-if="dariRumahDiLembar" type="button" class="pilihan-tindakan" @click="izinkanDariRumah">
+                    <span class="ubin-tindakan bg-merek-50 text-merek-700"><Ikon nama="beranda" /></span>
+                    <span class="block min-w-0 grow">
+                        <span class="block font-semibold">Izinkan dari rumah</span>
+                        <span class="block text-sm text-slate-600">Mengerjakan tanpa token dan tanpa pengawas</span>
                     </span>
                 </button>
 

@@ -345,7 +345,7 @@ Sekolah yang mematikan mode pengawas tidak memakai daftar hadir di HP: ruangnya 
 
 **Mengerjakan dari rumah** (keputusan pemilik produk 5 Oktober 2026, alurnya direvisi sore hari yang sama). Yang pertama tahu kursi seorang siswa kosong adalah pengawas ruangnya, bukan operator. Laporannya cukup centang yang dihapus di daftar hadir, tanpa tombol tambahan. Di layar Pengawasan operator lalu muncul pita kuning satu baris, misalnya "1 siswa tidak hadir di ruangnya hari ini", dengan tombol Lihat yang membuka Semua siswa hari ini tersaring ke siswa tidak hadir. Operator memastikan siswa itu memang sakit, lalu menekan Izinkan dari rumah di barisnya. Pengawas yang menekan tombol itu sendiri sudah ditawarkan dan tidak dipilih, karena pengawas tidak tahu siswa itu sakit atau membolos. Pita kuning baru menghitung siswa itu 15 menit sesudah jam mulai, supaya siswa yang hanya terlambat sebentar tidak ikut tersebut (keputusan pemilik produk 22 November 2026). Lencana Tidak hadir dan tombol Izinkan dari rumah sudah ada sejak ruangnya dibuka.
 
-Tombolnya hanya ada untuk siswa yang tidak dicentang hadir di ruang yang sudah dibuka dan belum ditutup. Sebelum ruang dibuka tidak ada yang bisa diizinkan, karena belum ada yang tahu siapa yang tidak datang. Siswanya tetap tercatat di ruang semula dengan paket yang sama, dan masuk tanpa token.
+Tombolnya ada untuk siswa yang belum masuk di ruang yang sudah dibuka dan belum ditutup. Untuk siswa yang tidak dicentang ia langsung di kartunya. Untuk siswa yang terlanjur dicentang hadir, misalnya ruangnya dibuka operator langsung dari beranda, ia ada di lembar Bantu, karena centang tidak bisa dihapus sesudah ruang dibuka (keputusan pemilik produk 3 Desember 2026). Sebelum ruang dibuka tidak ada yang bisa diizinkan, karena belum ada yang tahu siapa yang tidak datang. Siswanya tetap tercatat di ruang semula dengan paket yang sama, dan masuk tanpa token.
 
 **Waktunya selalu penuh** sejak ia mulai, walaupun izinnya datang di tengah ujian dan ruangnya selesai lebih dulu. Pilihan menit seperti siswa terlambat dan waktu sampai ruang selesai sudah ditawarkan dan tidak dipilih. Akibatnya teman yang sudah keluar ruangan bisa mengirim jawaban lewat WA, dan itu diterima dengan sadar.
 
@@ -621,7 +621,7 @@ Skema lengkap ada di `skema_database.sql`. Tujuh belas tabel.
 
 `peserta_ujian.sampai_jam_sesi` menyimpan pilihan pengawas untuk siswa yang datang terlambat sampai siswanya mulai. Benar berarti `waktu_selesai` dipotong ke jam selesai sesi.
 
-`peserta_ujian.dari_rumah` menandai siswa yang diizinkan operator mengerjakan dari rumah. Benar berarti masuk tanpa token. Hanya diisi untuk siswa yang tidak dicentang pengawas di ruang yang sudah dibuka, dan dikosongkan lagi kalau jadwalnya dibuka ulang untuk tanggal baru.
+`peserta_ujian.dari_rumah` menandai siswa yang diizinkan operator mengerjakan dari rumah. Benar berarti masuk tanpa token. Hanya diisi untuk siswa yang belum masuk di ruang yang sudah dibuka, tercentang maupun tidak, dan dikosongkan lagi kalau jadwalnya dibuka ulang untuk tanggal baru.
 
 `peserta_ujian.jumlah_keluar` adalah berapa kali halaman ujian ditinggalkan, dihitung perangkat. Server selalu menyimpan angka yang terbesar.
 

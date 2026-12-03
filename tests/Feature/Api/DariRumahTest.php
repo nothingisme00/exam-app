@@ -80,13 +80,18 @@ class DariRumahTest extends TestCase
         $this->assertFalse($this->peserta->fresh()->dari_rumah);
     }
 
-    public function test_siswa_yang_dicentang_hadir_tidak_bisa_dipindah_ke_rumah(): void
+    // Centang yang terlanjur diberi tidak bisa dihapus sesudah ruang dibuka,
+    // misalnya ruang yang dibuka operator langsung dari beranda. Siswa yang
+    // belum masuk tetap boleh diizinkan dari rumah, keputusan pemilik produk
+    // 3 Desember 2026.
+    public function test_siswa_yang_dicentang_tapi_belum_masuk_tetap_bisa_dari_rumah(): void
     {
         $this->peserta->forceFill(['hadir' => true])->save();
 
-        $this->izinkanDariRumah($this->operator)->assertStatus(422);
+        $this->izinkanDariRumah($this->operator)->assertOk();
 
-        $this->assertFalse($this->peserta->fresh()->dari_rumah);
+        $this->assertTrue($this->peserta->fresh()->dari_rumah);
+        $this->mulaiTanpaToken()->assertOk();
     }
 
     // Laporan pengawas adalah centang yang dihapus. Operator melihatnya dari
