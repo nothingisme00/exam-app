@@ -12192,3 +12192,59 @@ baru lewat tes, karena data dev tidak punya paket menunggu dan ruang hari
 ini. Tesnya di `BerandaTest`, `SimulasiTest`, `PersetujuanPaketTest`,
 `BerandaOperatorTest`, `SesiUjianTest`, `HariIniTest`, dan
 `tests/js/bilah.test.js`.
+
+## Perubahan 3 Desember 2026: pindah ruang siswa yang sedang mengerjakan
+
+Fuad mengerjakan Konsentrasi Keahlian dengan soal yang benar di ruang "XII TLM
++ XII DKV", ruang yang memang dibuat untuk kedua kelas itu, tetapi tidak muncul
+di papan pengawas ruang itu. Papan Fuad hanya berisi dia sendiri, jadi ia
+tercatat di jadwal lain yang namanya terlihat sama. Nama ruang dicocokkan
+persis, jadi "XII TLM + XII DKV" dan "XII DKV + XII TLM" (kelas pemilik ruang
+ditulis paling depan di `susunRuang`) adalah dua jadwal dengan dua token.
+Penyebab pastinya belum terlihat, karena datanya di server. Pemilik produk
+memilih dibuatkan tombol pindah ruang, bukan sekadar membiarkannya. PRD 11.4
+sudah diperbarui. Tidak ada migrasi.
+
+Tombol **Pindah ruang** di lembar Bantu `Komponen/BarisPeserta.vue`, operator
+saja, sebelum Kumpulkan sekarang. Alamatnya `GET` dan `POST
+/pengawas/peserta/{peserta}/pindah` (`Pengawas\PindahRuangController`,
+`PindahRuangRequest`), isinya satu pintu `App\Support\PindahRuang`. Hal yang
+gampang rusak:
+
+1. **Cukup mengganti `peserta_ujian.sesi_id`.** Sesudah mulai,
+   `PesertaUjianAktif` hanya mencocokkan `token_sesi`, tidak pernah token
+   ruang, jadi HP siswa tetap mengirim tanpa token baru. `token_sesi`,
+   `waktu_selesai`, `hadir`, paket, dan jawaban tidak disentuh. Tidak masuk
+   `log_audit` (aturan 8).
+2. **Ruang tujuan wajib `berjalan` dan jam mulainya sudah lewat,** lewat
+   `PindahRuang::calon`, karena `periksaKeadaan` menolak `di_luar_jadwal`
+   untuk siswa yang sudah mulai sekalipun kalau `jadwal_mulai` ruangnya belum
+   tiba. Tahun ajaran sama, bukan ruang asal, dan bukan ruang ulangan harian.
+3. **Hanya siswa `mengerjakan`, bukan dari paket ulangan harian,** dan yang
+   belum punya baris di ruang tujuan (indeks unik `sesi_id, siswa_id`), lalu
+   `JadwalSiswa::sibuk` dengan `kecualiSesi` ruang asal.
+4. **Kedua ruang dikunci lebih dulu urut id, baru baris siswanya,** urutan
+   yang sama dengan `TutupSesi::tutup`, lalu `alasan` diperiksa lagi di
+   dalam transaksi.
+5. **Wewenang lewat `WewenangPengawas::bolehBukaLagi`** atas ruang asal di
+   `authorize()` (403 sebelum isian, dijaga `IsolasiSekolahTest`) dan atas
+   ruang tujuan di controller (404).
+6. **Pilihan ruang diambil saat Pindah ruang diketuk,** urut ruang berisi
+   teman sekelasnya (`kelas_sama`), lalu ruang berujian sama, lalu
+   `UrutKelas::ruang`. Token ikut supaya operator bisa mencocokkannya dengan
+   papan pengawas.
+7. **Akibat yang diterima:** HP siswa masih menyimpan token ruang lama. Kalau
+   sesudah pindah ia terkunci lalu diizinkan lanjut, HP meminta token ruang
+   baru lewat layar Ketik token ruang. Ruang asal yang jadi kosong dibiarkan
+   dan ditutup penutup otomatis, dan ruang tujuan menunggu siswa itu lewat
+   `akhirTugas`.
+
+Ide yang dicatat dan belum dikerjakan: nama ruang gabungan yang tidak
+bergantung pada urutan kelas, supaya dua ujian di ruang yang sama tidak jadi
+dua jadwal. Dirancang sesudah penyebabnya terlihat di data server.
+
+Diperiksa lewat browse di 360 dan 1366 piksel di porta 8020 dengan dua ruang
+uji sementara di SMK Contoh yang sudah dihapus lagi. Database dev ikut
+menjalankan migrasi `2026_12_03_000200_tambah_dari_rumah_ke_sesi_ujian` yang
+tertinggal. Tesnya di `tests/Feature/Pengawas/PindahRuangTest.php` dan
+`IsolasiSekolahTest`.

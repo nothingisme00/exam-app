@@ -186,6 +186,8 @@ class IsolasiSekolahTest extends TestCase
             ['postJson', "/api/pengawas/peserta/{$peserta}/izinkan-masuk-ulang"],
             ['postJson', "/api/pengawas/peserta/{$peserta}/buka-kembali"],
             ['postJson', "/api/pengawas/peserta/{$peserta}/kumpulkan"],
+            ['getJson', "/pengawas/peserta/{$peserta}/pindah"],
+            ['postJson', "/pengawas/peserta/{$peserta}/pindah"],
         ]);
     }
 

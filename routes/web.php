@@ -38,6 +38,7 @@ use App\Http\Controllers\Pengawas\JagaController as PengawasJagaController;
 use App\Http\Controllers\Pengawas\LinkController as PengawasLinkController;
 use App\Http\Controllers\Pengawas\ModeController as PengawasModeController;
 use App\Http\Controllers\Pengawas\PesanController as PengawasPesanController;
+use App\Http\Controllers\Pengawas\PindahRuangController as PengawasPindahRuangController;
 use App\Http\Controllers\Pengawas\SesiController as PengawasSesiController;
 use App\Http\Controllers\PerawatanController;
 use App\Http\Controllers\Siswa\UjianController as SiswaUjianController;
@@ -139,6 +140,9 @@ Route::middleware('auth')->prefix('pengawas')->group(function () {
     Route::get('sesi/{sesi}/daftar-hadir/semua-hari', [PengawasSesiController::class, 'daftarHadirRuang']);
     Route::get('daftar-hadir/{tanggal}', [PengawasSesiController::class, 'daftarHadirHari'])->where('tanggal', '\d{4}-\d{2}-\d{2}');
     Route::get('absen-pengawas/{tanggal}', [PengawasSesiController::class, 'absenPengawasHari'])->where('tanggal', '\d{4}-\d{2}-\d{2}');
+    // Pindah ruang siswa yang sedang mengerjakan, operator saja, 3 Desember 2026.
+    Route::get('peserta/{peserta}/pindah', [PengawasPindahRuangController::class, 'pilihan']);
+    Route::post('peserta/{peserta}/pindah', [PengawasPindahRuangController::class, 'pindah']);
     Route::post('sesi/{sesi}/notifikasi', [PengawasSesiController::class, 'notifikasi']);
     // Pesan operator ke pengawas, 3 Desember 2026.
     Route::post('pesan', [PengawasPesanController::class, 'kirimSemua']);

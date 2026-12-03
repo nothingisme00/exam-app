@@ -12,7 +12,7 @@ import { Link, usePage } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 import { pesanGagal } from '../pertolongan.js'
 import { tanya } from '../tanya.js'
-import { kirim } from '../ujian/kirim.js'
+import { ambil, kirim } from '../ujian/kirim.js'
 import Ikon from './Ikon.vue'
 import KartuPopup from './KartuPopup.vue'
 import Lencana from './Lencana.vue'
@@ -123,7 +123,14 @@ const tindakanLangsung = computed(() => {
     return props.orang.keadaan === 'terputus' && bisaMasukUlang.value ? 'izinkan' : null
 })
 
-const adaLembar = computed(() => bisaMasukUlang.value || bisaKumpulkan.value || bisaBukaKembali.value || dariRumahDiLembar.value || props.ruang)
+// Siswa yang tercatat di jadwal yang salah, misalnya ruang bernama mirip,
+// dipindah tanpa memutus ujiannya. Operator saja, 3 Desember 2026.
+const bisaPindah = computed(() => operator.value && berjalan.value && ! props.orang.sesi_ditutup)
+
+// null selama pilihan ruangnya sedang diambil.
+const pilihanRuang = ref(null)
+
+const adaLembar = computed(() => bisaMasukUlang.value || bisaKumpulkan.value || bisaBukaKembali.value || dariRumahDiLembar.value || bisaPindah.value || props.ruang)
 
 // Kolom jawaban hanya digambar di HP kalau ada isinya. Di layar lebar ia
 // tetap ada walaupun kosong, supaya kolom Tindakan tidak bergeser.
@@ -257,6 +264,46 @@ async function kumpulkan() {
     }
 
     const hasil = await jalankan('kumpulkan')
+
+    if (! hasil.berhasil) {
+        catatan.value = pesanGagal(hasil)
+    }
+}
+
+async function bukaPindah() {
+    langkah.value = 'pindah'
+    pilihanRuang.value = null
+    salahIsi.value = ''
+
+    const hasil = await ambil('/pengawas/peserta/' + props.orang.id + '/pindah')
+
+    if (hasil.berhasil) {
+        pilihanRuang.value = hasil.isi.ruang
+    } else {
+        pilihanRuang.value = []
+        salahIsi.value = pesanGagal(hasil)
+    }
+}
+
+async function pindahKe(ruang) {
+    lembar.value = false
+
+    const setuju = await tanya(
+        'Pindahkan ' + props.orang.nama + ' ke ruang ' + ruang.ruangan + '? Ia tetap mengerjakan tanpa token baru.',
+        { tombol: 'Pindahkan' },
+    )
+
+    if (! setuju) {
+        return
+    }
+
+    catatan.value = ''
+
+    const hasil = await kirim('/pengawas/peserta/' + props.orang.id + '/pindah', { sesi_id: ruang.id })
+
+    if (hasil.berhasil || [403, 404].includes(hasil.status)) {
+        emit('berubah')
+    }
 
     if (! hasil.berhasil) {
         catatan.value = pesanGagal(hasil)
@@ -478,6 +525,15 @@ async function bukaKembali() {
                     <Ikon nama="panah" kelas="h-5 w-5 shrink-0 text-slate-500" />
                 </button>
 
+                <button v-if="bisaPindah" type="button" class="pilihan-tindakan" @click="bukaPindah">
+                    <span class="ubin-tindakan bg-merek-50 text-merek-700"><Ikon nama="geser" /></span>
+                    <span class="block min-w-0 grow">
+                        <span class="block font-semibold">Pindah ruang</span>
+                        <span class="block text-sm text-slate-600">Tetap mengerjakan tanpa token baru</span>
+                    </span>
+                    <Ikon nama="panah" kelas="h-5 w-5 shrink-0 text-slate-500" />
+                </button>
+
                 <Link v-if="ruang" :href="'/pengawas/sesi/' + orang.sesi_id" class="tombol tombol-sekunder tombol-kecil w-full">
                     Buka {{ orang.ruangan }}
                 </Link>
@@ -491,6 +547,36 @@ async function bukaKembali() {
                         </span>
                     </span>
                 </button>
+            </div>
+
+            <div v-else-if="langkah === 'pindah'">
+                <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="langkah = 'pilih'">
+                    <Ikon nama="kembali" kelas="h-5 w-5" />
+                    Kembali
+                </button>
+
+                <h3 class="mt-4 text-base font-semibold">Pindah ke ruang</h3>
+
+                <p v-if="pilihanRuang === null" class="mt-2 text-base text-slate-600">Memuat ruang...</p>
+                <p v-else-if="! pilihanRuang.length && ! salahIsi" class="mt-2 text-base text-slate-600">Tidak ada ruang lain yang sedang berjalan.</p>
+
+                <div v-else class="mt-2 space-y-2">
+                    <button v-for="satu in pilihanRuang" :key="satu.id" type="button" class="pilihan-tindakan" @click="pindahKe(satu)">
+                        <span class="block min-w-0 grow">
+                            <span class="block font-semibold wrap-break-word">{{ satu.ruangan }}</span>
+                            <span class="block text-sm text-slate-600">
+                                <span class="whitespace-nowrap">{{ satu.jam }}</span>
+                                <span v-if="satu.token" class="whitespace-nowrap"> · Token <span class="tabular-nums">{{ satu.token }}</span></span>
+                                <span class="whitespace-nowrap"> · {{ satu.siswa }} siswa</span>
+                            </span>
+                            <span v-if="satu.mapel.length" class="block text-sm text-slate-600 wrap-break-word">{{ satu.mapel.join(', ') }}</span>
+                            <span class="block text-sm text-slate-600">{{ satu.pengawas ? 'Pengawas ' + satu.pengawas : 'Belum ada pengawas' }}</span>
+                            <span v-if="satu.kelas_sama" class="mt-1 block"><Lencana warna="biru">Ada teman sekelasnya</Lencana></span>
+                        </span>
+                    </button>
+                </div>
+
+                <p v-if="salahIsi" class="mt-2 text-base text-red-700">{{ salahIsi }}</p>
             </div>
 
             <div v-else>
