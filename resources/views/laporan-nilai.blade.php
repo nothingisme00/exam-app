@@ -84,9 +84,9 @@
         .no { width: 14mm; text-align: center; }
         .nisn { width: 24mm; }
         .angka { width: 16mm; text-align: center; }
-        /* 48 mm sejak kolom Salah ditambah 4 Desember 2026, supaya kolom Nama
-           tetap sekitar 56 mm. */
-        .ket { width: 48mm; }
+        /* Menggantikan kolom Keterangan, keputusan pemilik produk 4 Desember
+           2026. Catatan dari rumah dan keluar halaman tetap ada di Excel. */
+        .waktu { width: 20mm; text-align: center; white-space: nowrap; }
 
         .bawah { display: flex; justify-content: space-between; gap: 8mm; margin-top: 4mm; break-inside: avoid; }
         .jumlah { width: auto; }
@@ -149,7 +149,7 @@
                         <th>Nama</th>
                         @if ($adaBenar)<th class="angka">Benar</th><th class="angka">Salah</th>@endif
                         <th class="angka">Nilai</th>
-                        <th class="ket">Keterangan</th>
+                        <th class="waktu">Waktu</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -165,7 +165,7 @@
                                 <td class="angka">{{ $satu['nilai'] === null ? '-' : max(0, $jumlahSoal - $satu['jumlah_benar']) }}</td>
                             @endif
                             <td class="angka">{{ $satu['nilai'] ?? '-' }}</td>
-                            <td class="ket">{{ $satu['keterangan'] }}</td>
+                            <td class="waktu">{{ $satu['lama_menit'] === null ? '-' : $satu['lama_menit'].' menit' }}</td>
                         </tr>
                     @endforeach
                 </tbody>

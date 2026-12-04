@@ -512,12 +512,6 @@ class HasilController extends Controller
         }
 
         $rekap = collect(AnalisisButir::rekap($paket))
-            ->map(fn (array $satu) => [
-                ...$satu,
-                'keterangan' => $satu['status'] === 'dikumpulkan'
-                    ? RekapNilaiExcel::catatan($satu)
-                    : 'Tidak ikut ujian',
-            ])
             ->sortBy([['kelas', 'asc'], ['nama', 'asc']]);
 
         $sekolah = $request->user()->sekolah;

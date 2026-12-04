@@ -12575,7 +12575,15 @@ pemilik produk, di `laporan-nilai.blade.php` sesudah Benar. Isinya
 `$jumlahSoal` dikurangi `jumlah_benar`, jadi soal yang dikosongkan ikut salah
 dan esai yang skornya tidak penuh juga terhitung salah, sama dengan aturan
 Benar yang hanya menghitung skor penuh. Ikut hilang bersama Benar sesudah
-jawaban dibuang. Kolom Keterangan diperkecil dari 56 jadi 48 mm supaya kolom
-Nama tetap sekitar 56 mm. Takaran selembar 40 siswa belum diulang. Layar Rekap
-nilai dan Excel belum punya kolom Salah. Tesnya
+jawaban dibuang. Layar Rekap nilai dan Excel belum punya kolom Salah. Tesnya
 `test_kolom_salah_adalah_soal_dikurangi_yang_benar` di `LaporanNilaiTest`.
+
+**Kolom Keterangan di kertas diganti Waktu** di malam yang sama, pilihan
+pemilik produk (dihilangkan dan kolom paraf kosong tidak dipilih). Isinya
+`lama_menit` dari `AnalisisButir::rekap`, strip untuk yang tidak ikut, lebar
+20 mm sehingga kolom Nama melebar. "Tidak ikut ujian", "Dari rumah", dan
+"Keluar halaman" tidak lagi tercetak, tetap ada di kolom catatan Excel
+(`RekapNilaiExcel::catatan`) dan lencana layar Rekap nilai. Kotak keterangan
+di bawah tabel tetap menghitung yang tidak mengikuti ujian. Takaran selembar
+40 siswa belum diulang, tetapi kolom Nama lebih lebar dari sebelumnya. Tesnya
+`test_kolom_waktu_menulis_lama_mengerjakan`.

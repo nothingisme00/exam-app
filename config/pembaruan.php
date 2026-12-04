@@ -30,6 +30,7 @@ return [
                 'isi' => [
                     'Cetak daftar nilai menulis jumlah salah',
                     'Soal yang dikosongkan ikut dihitung salah',
+                    'Kolom Keterangan diganti Waktu',
                 ],
             ],
         ],

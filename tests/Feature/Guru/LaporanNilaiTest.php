@@ -72,7 +72,7 @@ class LaporanNilaiTest extends TestCase
             ->assertSeeInOrder([
                 'DAFTAR NILAI PESERTA UJIAN', 'Semester Ganjil · Tahun Pelajaran 2026/2027',
                 'Mata pelajaran', 'Matematika', 'XII DKV 1',
-                'Nomor', 'NISN', 'Nama', 'Benar', 'Nilai', 'Keterangan',
+                'Nomor', 'NISN', 'Nama', 'Benar', 'Salah', 'Nilai', 'Waktu',
                 'Andi Saputra', 'Siti Rahma', 'Rata rata nilai kelas', '75', '('.$this->guru->nama.')',
                 'DAFTAR NILAI PESERTA UJIAN', 'XII DKV 2', 'Bayu Pratama', '90',
             ]);
@@ -84,7 +84,7 @@ class LaporanNilaiTest extends TestCase
 
         $this->actingAs($this->guru)->get($this->alamat())
             ->assertOk()
-            ->assertSeeInOrder(['Andi Saputra', 'Tidak ikut ujian', 'Siti Rahma'])
+            ->assertSeeInOrder(['Andi Saputra', 'Siti Rahma'])
             ->assertSeeTextInOrder([
                 'Jumlah siswa', '2 orang',
                 'Mengikuti ujian', '1 orang',
@@ -93,12 +93,21 @@ class LaporanNilaiTest extends TestCase
             ]);
     }
 
-    public function test_keterangan_sama_dengan_catatan_excel(): void
+    // Kolom Keterangan diganti Waktu, keputusan pemilik produk 4 Desember
+    // 2026. Catatan dari rumah dan keluar halaman tetap ada di Excel.
+    public function test_kolom_waktu_menulis_lama_mengerjakan(): void
     {
-        $this->peserta->forceFill(['dari_rumah' => true, 'jumlah_keluar' => 2])->save();
+        $this->peserta->forceFill([
+            'dari_rumah' => true,
+            'jumlah_keluar' => 2,
+            'mulai_pada' => now()->subMinutes(45),
+            'dikumpulkan_pada' => now(),
+        ])->save();
 
         $this->actingAs($this->guru)->get($this->alamat())
-            ->assertSee('Dari rumah, Keluar halaman 2 kali');
+            ->assertSeeInOrder(['<th class="waktu">Waktu</th>', 'Siti Rahma', '<td class="waktu">45 menit</td>'], false)
+            ->assertDontSee('Dari rumah')
+            ->assertDontSee('Keterangan</th>', false);
     }
 
     public function test_belum_bisa_dicetak_selama_ruang_belum_ditutup(): void
