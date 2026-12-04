@@ -110,6 +110,10 @@ onUnmounted(() => window.removeEventListener('keydown', tanganiTombol))
             </Link>
         </template>
 
+        <p v-if="peserta.dikumpulkan_oleh" class="mb-3 text-sm text-slate-600">
+            Dikumpulkan oleh {{ peserta.dikumpulkan_oleh }}
+        </p>
+
         <ul class="space-y-3">
             <li v-for="(satu, urut) in soal" :key="satu.id" class="kartu">
                 <div class="flex flex-wrap items-center gap-2">

@@ -202,6 +202,8 @@ class HasilController extends Controller
                 'status' => $peserta->status,
                 'nilai' => $peserta->nilai === null ? null : (float) $peserta->nilai,
                 'dirilis' => $peserta->dirilis,
+                // Tidak ditulis lagi di tabel rekap sejak 4 Desember 2026.
+                'dikumpulkan_oleh' => $peserta->dikumpulkanOleh?->nama,
             ],
             'urutan' => $this->urutanLembar($paket, $peserta),
             // Lembarnya tetap bisa dibaca selama ujian berjalan, tapi isian

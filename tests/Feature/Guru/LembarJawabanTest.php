@@ -96,6 +96,17 @@ class LembarJawabanTest extends TestCase
         );
     }
 
+    // Dikumpulkan oleh dibuang dari tabel rekap 4 Desember 2026, jadi tetap
+    // terbaca di lembar siswa itu.
+    public function test_lembar_menyebut_siapa_yang_mengumpulkan(): void
+    {
+        $this->peserta->forceFill(['dikumpulkan_oleh_id' => $this->guru->id])->save();
+
+        $this->actingAs($this->guru)->get($this->alamat())->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('peserta.dikumpulkan_oleh', $this->guru->nama)
+        );
+    }
+
     // Siti protes "saya pilih C", padahal pilihannya diacak. Lembar guru
     // menyebut huruf yang tampil di HP Siti, disusun ulang dari seed miliknya
     // lewat pintu yang sama dengan perangkat.

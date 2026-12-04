@@ -12490,10 +12490,11 @@ nomor absen** (abjad nama tidak dipilih), dan **tombol jenjang hanya kalau
 paketnya lebih dari satu jenjang**. Tidak ada migrasi dan alamat baru.
 
 Dari atas tab Rekap nilai: kartu ringkasan seluruh paket (tetap), kotak cari,
-tombol jenjang, bilah kelas (Sebelumnya, kotak pilihan kelas, Berikutnya),
-baris "Kelas 2 dari 7 · 36 siswa · 35 sudah dinilai · Rata rata kelas 78.4",
-tabel kelas berkolom No absen, lalu tombol bernama kelas sebelum dan sesudahnya
-di bawah tabel. Hal yang gampang rusak:
+tombol jenjang, bilah kelas (ikon Sebelumnya, deret tab nama kelas, ikon
+Berikutnya), baris "X LAYKES A · 33 siswa · 33 sudah dinilai · Rata rata kelas
+70.78", tabel kelas berkolom No absen, lalu tombol bernama kelas sebelum dan
+sesudahnya di bawah tabel. Bentuk tabel dan tab kelas dari sore hari yang sama,
+lihat bagian berikutnya. Hal yang gampang rusak:
 
 1. **`AnalisisButir::rekap` membawa `kelas_id`, `tingkat`, `jenjang`, dan
    `absen`.** Absen dari `AbsenKelas::nomor` seisi kelas, satu panggilan untuk
@@ -12513,9 +12514,7 @@ di bawah tabel. Hal yang gampang rusak:
 5. **Panah kiri dan kanan di papan ketik pindah kelas,** pola `LembarJawaban`,
    kecuali di tab Analisis soal, selagi mencari, selagi fokus di isian, atau
    kartu tanya terbuka.
-6. **Kotak pilihan kelas hanya berisi nama kelas,** jumlah siswanya di baris
-   keterangan. Dengan jumlah di dalamnya nama kelas terlipat dua baris di HP 360.
-7. Urutan Sebelumnya dan Berikutnya di Lembar jawaban tetap abjad nama seluruh
+6. Urutan Sebelumnya dan Berikutnya di Lembar jawaban tetap abjad nama seluruh
    paket (`HasilController::urutanLembar`). Bisa disamakan dengan kelas lalu
    absen kalau diminta.
 
@@ -12525,3 +12524,48 @@ papan ketik, kembali dari Lihat jawaban tetap di XII DKV 2, cari nama dari kelas
 lain, tanpa geser ke samping di HP. Tombol jenjang belum dilihat lewat browser,
 karena data dev tidak punya paket dua jenjang. Tesnya di `AnalisisButirTest`
 dan `tests/js/rekap.test.js`.
+
+## Perubahan 4 Desember 2026 sore: tabel rekap rapat seperti buku nilai
+
+Sesudah terpasang di server pemilik produk belum menyukai tabelnya: tiap baris
+setinggi 80 piksel karena hampir semua siswa membawa lencana "Dikumpulkan oleh
+Dinda Octavira", tombol Lihat jawaban besar di tiap baris, kolom renggang di
+layar 1920, dan Sebelumnya serta Berikutnya terlempar jauh ke tepi. Satu layar
+hanya muat 5 siswa. Dipilih: **tabel rapat seperti buku nilai** (dirapikan
+saja tidak dipilih), **Dikumpulkan oleh dibuang dari tabel** (ditulis kecil
+tidak dipilih), dan **deret tab nama kelas** (kotak pilihan tidak dipilih).
+Tidak ada migrasi.
+
+Hal yang gampang rusak di `Guru/RekapNilai.vue`:
+
+1. **Lebar halaman `max-w-5xl`,** pengecualian dari aturan halaman bertabel
+   `max-w-none` 17 November 2026, karena tabel ini hanya enam kolom sempit dan
+   selebar 1632 piksel NISN terpisah jauh dari nama. Tab Analisis soal ikut.
+2. **Baris tabel 45 piksel,** sel `py-2` dan ikon panah `size-7`. Dengan
+   `size-9` barisnya 53. Selang seling `even:bg-slate-50`.
+3. **Seluruh baris bisa diketuk** lewat `@click` dan `router.visit`, dan sel
+   terakhir `Link` berikon panah ber-`aria-label` untuk papan ketik dan
+   pembaca layar, dengan `@click.stop` supaya tidak berkunjung dua kali.
+   Di HP seluruh kartu satu `Link` lewat `component :is`. Siswa yang belum
+   masuk atau jawabannya sudah dibuang tidak bisa diketuk.
+4. **Penanda sebaris dengan nama dan pendek:** Belum mengumpulkan, Dari rumah,
+   Keluar 2 kali, Dibuka kembali. `dikumpulkan_oleh` tidak ditulis di tabel,
+   dan pindah ke satu baris kecil di atas soal `Guru/LembarJawaban.vue` lewat
+   `peserta.dikumpulkan_oleh` di `HasilController::lembar`. Excel tetap
+   menulisnya di kolom catatan.
+5. **Nilai tanpa warna,** karena paket tidak punya batas nilai minimal dan
+   warna mudah terbaca sebagai lulus atau gagal. Kosong ditulis strip abu.
+6. **Tab kelas `role="tablist"` yang bisa digeser ke samping.** Tab aktif
+   digeser masuk pandangan lewat `geserTab`, yang hanya mengubah `scrollLeft`.
+   `scrollIntoView` tidak dipakai karena ikut menggulir halaman kalau deretnya
+   di bawah layar. Dipanggil saat halaman dibuka, pindah kelas, dan pindah
+   jenjang.
+7. **Kartu HP hanya NISN dan jumlah benar,** tanpa lama mengerjakan, karena
+   tiga potongan terlipat dua baris di 360 piksel. Kartu tanpa penanda 71
+   piksel.
+
+Diperiksa lewat browse di porta 8020 sebagai Budi SMK Contoh paket 21 di 1920
+dan 360 piksel: 10 siswa muat satu layar 1920, ketuk baris membuka Lihat
+jawaban lalu kembali ke tab XII DKV 2, tanpa geser ke samping di HP. Deret tab
+yang lebih lebar dari HP belum dilihat, karena paket dev hanya dua kelas.
+Tesnya `test_lembar_menyebut_siapa_yang_mengumpulkan` di `LembarJawabanTest`.
