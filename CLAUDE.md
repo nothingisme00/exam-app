@@ -11788,6 +11788,9 @@ Menekan tombol daya tetap mengunci. Jangan membuat layar mati tidak mengunci
 tanpa bertanya lagi. PRD 9.5 dan tabel risiko bagian 12 sudah diperbarui.
 Tidak ada perubahan server.
 
+**Sejak 4 Desember 2026 butir 2 sampai 4 di bawah sudah diganti klip NoSleep,**
+lihat bagian berikutnya. Butir 1 dan 5 tetap berlaku.
+
 Cadangannya di `resources/js/ujian/layarMenyala.js`, dipakai layar ujian dan
 papan pantau pengawas. Hal yang gampang rusak:
 
@@ -11821,6 +11824,56 @@ di SMK Contoh yang sudah dihapus lagi: Chromium tanpa layar menolak Wake Lock,
 video terpasang dan diputar, kartu Mulai mengerjakan tidak lagi menulis kalimat
 layar bisa mati, dan halaman tidak bisa digeser ke samping. Tesnya di
 `tests/js/layarMenyala.test.js`.
+
+## Perubahan 4 Desember 2026: cadangan video memakai klip NoSleep
+
+Layar HP siswa masih padam sendiri di tengah ujian walaupun server sudah versi
+2 Desember, dan sebagian siswa juga menekan tombol daya sendiri. Keduanya
+mengunci soal dan membunyikan alarm, lalu siswa yang sudah selesai minta
+dikumpulkan pengawas supaya tidak terkunci lagi. Pemilik produk ingin layar
+dipaksa tetap hidup. Sudah dijelaskan bahwa halaman web hanya bisa meminta,
+tidak bisa memaksa, dan tombol daya tidak bisa dicegah. Dari tiga jalan yang
+ditawarkan pemilik produk memilih **memperkuat cadangan video**. Menahan siswa
+di kartu Mulai sampai HP-nya mau menahan layar, tanda Layar bisa mati di papan
+pantau, dan aplikasi Android khusus tidak dipilih. Kumpulkan lebih awal dengan
+layar tunggu sesudah kumpul sempat dirancang di hari yang sama dan ditunda.
+Server tidak berubah, tidak ada migrasi.
+
+Penjelasan yang berhasil: siswa menitip pesan ke satpam supaya lampu kelas
+jangan dimatikan, tetapi saklarnya tetap di tangan satpam.
+
+Cadangannya sekarang cara NoSleep.js 0.12.0 (MIT): klip webm dan mp4 sungguhan
+di `resources/js/ujian/videoSenyap.js`, disalin dari `src/media.js` paket itu
+tanpa menambah dependensi. Hal yang gampang rusak:
+
+1. **Video tidak bisu dan tidak dipasang di halaman,** sama persis dengan
+   NoSleep. Video bisu yang tidak terlihat dihentikan Chrome, video bersuara
+   yang diputar sesudah ketukan tidak. Jangan menambahkan `muted` atau
+   memasangnya di `body` lagi.
+2. **Video bersuara baru boleh diputar sesudah halaman disentuh.** Yang pertama
+   berhasil biasanya ketukan Mulai mengerjakan, yang memanggil `tahan()`.
+   Penolakan `NotAllowedError` sebelum itu **tidak** membuat `bisaMenyala()`
+   salah lewat `videoDitolak`, supaya kartu Mulai tidak menyebut layar bisa
+   mati hanya karena belum diketuk. Galat lain, misalnya klip tidak bisa
+   diputar, tetap membuatnya salah.
+3. **Klip webm terbaca 1,048 detik di Chromium,** jadi yang berlaku jalur
+   `timeupdate` yang melompat ke detik acak sebelum 0,5, bukan `loop`. Dicoba
+   lewat browse: sesudah 5 detik video masih berputar dengan 19 lompatan.
+   Kalau berhenti pun `tahan()` tiap detik memutarnya lagi.
+4. **`adaVideo` dibaca dari `canPlayType` elemen video,** bukan
+   `captureStream`. Video dibuang lewat `pause` dan dilepas referensinya, tanpa
+   `remove`.
+5. Klipnya ikut potongan `layarMenyala` hasil bangun, sekitar 13 KB, dipakai
+   layar ujian dan papan pantau, jadi tetap jalan saat jaringan mati.
+
+**Belum terbukti di HP sungguhan dan wajib dicoba pemilik produk:** buka ujian
+lewat alamat http laptop di wifi yang sama (tanpa Wake Lock, jadi yang bekerja
+murni video), setel waktu layar mati HP ke 15 detik, ketuk Mulai mengerjakan,
+lalu diamkan dua menit. Ulangi dengan hemat baterai menyala dan di browser
+bawaan HP murah. Perhatikan juga apakah muncul kontrol media di bilah
+notifikasi Android, karena videonya tidak bisu.
+
+Tesnya di `tests/js/layarMenyala.test.js`.
 
 ## Perubahan 2 Desember 2026: layar pengawasan operator tiap 5 detik
 

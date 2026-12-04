@@ -11,19 +11,23 @@
 // Cadangan video sejak 2 Desember 2026, keputusan pemilik produk sesudah
 // ditanya lagi apakah layar mati boleh tidak mengunci. HP tidak bisa
 // membedakan layar mati dari pindah ke WA, jadi aturan kuncinya tetap, dan
-// yang ditambah hanya cara supaya layar tidak mati sendiri. Alamat http,
-// Chrome lama, dan sebagian HP yang hemat baterainya menyala tidak punya atau
-// menolak Wake Lock. Di sana diputar video kecil tanpa suara, cara yang sama
-// dengan NoSleep.js, karena Chrome menahan layar selama video diputar.
-// Videonya siaran dari kanvas 2 piksel, bukan berkas, jadi tidak ada yang
-// diunduh dan tetap jalan saat jaringan mati.
+// yang ditambah hanya cara supaya layar tidak mati sendiri. Chrome lama,
+// browser bawaan HP, dan sebagian HP yang hemat baterainya menyala tidak
+// punya atau menolak Wake Lock. Di sana diputar video pendek tanpa gambar,
+// karena Chrome menahan layar selama video diputar.
 //
-// Chrome baru mungkin tidak menahan layar untuk video sekecil ini. Di sana
-// Wake Lock biasanya ada, jadi cadangan ini terutama untuk Chrome lama dan
-// alamat http, dan wajib dicoba di HP sungguhan.
+// Sejak 4 Desember 2026 videonya klip sungguhan milik NoSleep.js
+// (videoSenyap.js), tidak bisu, dan tidak dipasang di halaman, sama persis
+// dengan cara NoSleep. Dulu siaran kanvas 2 piksel yang bisu, dan layar HP
+// siswa tetap padam sendiri, kemungkinan karena Chrome mengabaikan video
+// bisu sekecil itu. Video bersuara baru boleh diputar sesudah halaman
+// disentuh, jadi yang pertama berhasil biasanya ketukan Mulai mengerjakan.
+// Tetap wajib dicoba di HP sungguhan lewat alamat http, yang tanpa Wake Lock.
 //
 // bisaMenyala() bernilai salah kalau keduanya gagal, supaya siswanya diminta
 // mengatur sendiri.
+
+import { MP4, WEBM } from './videoSenyap.js'
 
 // Sesudah ditolak, dicoba lagi tiap sepuluh detik, bukan tiap detik.
 const JEDA_COBA_LAGI_MS = 10000
@@ -38,11 +42,10 @@ export function buatPenahanLayar({
     let sedangMinta = false
     let ditolakPada = null
     let video = null
-    let kanvas = null
-    let warna = 0
+    let videoDitolak = false
 
     const adaVideo = typeof dok.createElement === 'function'
-        && typeof dok.createElement('canvas').captureStream === 'function'
+        && typeof dok.createElement('video').canPlayType === 'function'
 
     let bisa = Boolean(nav.wakeLock) || adaVideo
 
@@ -52,8 +55,6 @@ export function buatPenahanLayar({
             saatBerubah(nilai)
         }
     }
-
-    const videoJalan = () => video !== null && ! video.paused
 
     async function mintaWakeLock() {
         if (! nav.wakeLock || sedangMinta || penahan) {
@@ -87,62 +88,65 @@ export function buatPenahanLayar({
         }
     }
 
-    // Dipasang di halaman, bukan disembunyikan, karena Chrome menghentikan
-    // video yang tidak terlihat. Dua piksel di pojok kiri bawah, tidak bisa
-    // diketuk, dan tidak dibaca pembaca layar.
-    function pasangVideo() {
-        kanvas = dok.createElement('canvas')
-        kanvas.width = 2
-        kanvas.height = 2
+    // Tidak dipasang di halaman dan tidak bisu, sama dengan NoSleep. Klip webm
+    // diulang lewat loop, klip mp4 yang lebih dari sedetik dilompatkan ke
+    // awal sebelum habis, juga seperti NoSleep.
+    function buatVideo() {
+        const baru = dok.createElement('video')
 
-        video = dok.createElement('video')
-        video.muted = true
-        video.playsInline = true
-        video.setAttribute('muted', '')
-        video.setAttribute('playsinline', '')
-        video.setAttribute('aria-hidden', 'true')
-        video.setAttribute('tabindex', '-1')
-        video.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0.01;pointer-events:none'
-        video.srcObject = kanvas.captureStream(1)
-        dok.body.appendChild(video)
+        baru.setAttribute('playsinline', '')
+
+        for (const [jenis, data] of [['webm', WEBM], ['mp4', MP4]]) {
+            const sumber = dok.createElement('source')
+            sumber.src = data
+            sumber.type = `video/${jenis}`
+            baru.appendChild(sumber)
+        }
+
+        baru.addEventListener('loadedmetadata', () => {
+            if (baru.duration <= 1) {
+                baru.setAttribute('loop', '')
+            } else {
+                baru.addEventListener('timeupdate', () => {
+                    if (baru.currentTime > 0.5) {
+                        baru.currentTime = Math.random()
+                    }
+                })
+            }
+        })
+
+        video = baru
     }
 
-    // Kanvas digambar ulang tiap panggilan supaya siarannya tidak dianggap
-    // diam, lalu video yang berhenti, misalnya sesudah halaman tersembunyi,
-    // diputar lagi.
+    // Video yang berhenti, misalnya sesudah halaman tersembunyi, diputar
+    // lagi. Ditolak karena halaman belum disentuh (NotAllowedError) berarti
+    // belum tahu, jadi siswa tidak diberi tahu layarnya bisa mati hanya karena
+    // belum mengetuk Mulai mengerjakan.
     async function putarVideo() {
         if (! adaVideo) {
             return
         }
 
         if (video === null) {
-            pasangVideo()
+            buatVideo()
         }
 
-        const kuas = kanvas.getContext?.('2d')
-
-        if (kuas) {
-            warna = 1 - warna
-            kuas.fillStyle = warna ? '#000' : '#010101'
-            kuas.fillRect(0, 0, 2, 2)
+        if (! video.paused) {
+            return
         }
 
-        if (video.paused) {
-            try {
-                await video.play()
-            } catch {
-                // Ditolak peramban. Dicoba lagi di panggilan berikutnya.
-            }
+        try {
+            await video.play()
+            videoDitolak = false
+        } catch (galat) {
+            videoDitolak = galat?.name !== 'NotAllowedError'
         }
     }
 
     function buangVideo() {
         if (video !== null) {
             video.pause?.()
-            video.srcObject = null
-            video.remove()
             video = null
-            kanvas = null
         }
     }
 
@@ -157,7 +161,7 @@ export function buatPenahanLayar({
             await putarVideo()
         }
 
-        ubah(penahan !== null || videoJalan())
+        ubah(penahan !== null || (adaVideo && ! videoDitolak))
     }
 
     function lepas() {
