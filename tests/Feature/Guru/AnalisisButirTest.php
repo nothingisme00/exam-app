@@ -147,6 +147,22 @@ class AnalisisButirTest extends TestCase
 
     // Keputusan pemilik produk 11 Oktober 2026: guru tidak perlu melihat rekap
     // per bab.
+    // Rekap nilai yang lebih modern, permintaan pemilik produk 4 Desember
+    // 2026: judul pendek dari nama usulan, label jenis ujian di atasnya, dan
+    // jumlah soal untuk kolom Salah yang sama dengan cetak daftar nilai.
+    public function test_rekap_membawa_label_judul_dan_jumlah_soal(): void
+    {
+        $this->paket->forceFill(['nama' => 'UAS - Matematika - Kelas XII', 'jumlah_soal_dikerjakan' => 2])->save();
+        $this->isiPeserta(1, fn () => [0 => true]);
+
+        $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/rekap')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('paket.label', 'Ujian Akhir Semester')
+                ->where('paket.judul', 'Matematika, Kelas XII')
+                ->where('paket.jumlah_soal', 2)
+        );
+    }
+
     public function test_rekap_per_bab_tidak_dikirim_lagi(): void
     {
         $this->isiPeserta(4, fn (int $nomor) => [0 => true]);

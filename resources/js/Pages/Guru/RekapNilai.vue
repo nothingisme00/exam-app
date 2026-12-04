@@ -9,7 +9,6 @@ import { kelompokRekap } from '../../rekap.js'
 import { tanyaRilis } from '../../rilis.js'
 import { pertanyaan } from '../../tanya.js'
 import { datar } from '../../soal/rumus.js'
-import { sebutUjian } from '../../sebutan.js'
 
 const props = defineProps({
     paket: { type: Object, required: true },
@@ -164,8 +163,29 @@ function keterangan(satu) {
     return [
         satu.nomor_induk ?? satu.identitas,
         ! props.jawabanDibuang && satu.jumlah_benar + ' benar',
+        ! props.jawabanDibuang && satu.nilai !== null && salah(satu) + ' salah',
     ].filter(Boolean)
 }
+
+// Salah sama dengan cetak daftar nilai: soal dikerjakan dikurangi yang benar,
+// jadi soal yang dikosongkan ikut salah.
+const salah = (satu) => (satu.nilai === null ? '-' : Math.max(0, props.paket.jumlah_soal - satu.jumlah_benar))
+
+// 68.81 jadi "68,81", koma desimal Indonesia.
+const desimal = (angka) => (angka === null || angka === undefined ? '-' : String(angka).replace('.', ','))
+
+// Empat kotak angka berikon di kartu ringkasan, meniru empat kartu angka
+// beranda guru, keputusan pemilik produk 4 Desember 2026.
+const kotakRingkas = computed(() => {
+    const waktu = props.rekap.map((satu) => satu.lama_menit).filter((menit) => menit !== null)
+
+    return [
+        { label: 'Rata-rata nilai', isi: desimal(props.ringkasan.rata_rata), ikon: 'hasil', warna: 'bg-merek-50 text-merek-700' },
+        { label: 'Sudah dinilai', isi: props.ringkasan.sudah_dinilai, tambahan: '/' + props.ringkasan.peserta, ikon: 'centang', warna: 'bg-emerald-50 text-emerald-700' },
+        { label: 'Kelas', isi: kelompok.value.reduce((jumlah, satu) => jumlah + satu.kelas.length, 0), ikon: 'kelas', warna: 'bg-violet-50 text-violet-700' },
+        { label: 'Rata-rata waktu', isi: waktu.length ? Math.round(waktu.reduce((a, b) => a + b, 0) / waktu.length) : '-', tambahan: waktu.length ? ' menit' : '', ikon: 'sesi', warna: 'bg-orange-50 text-orange-700' },
+    ]
+})
 
 const bisaDilihat = (satu) => ! props.jawabanDibuang && satu.status !== 'belum_masuk'
 const alamatLembar = (satu) => '/guru/hasil/' + props.paket.id + '/peserta/' + satu.id
@@ -187,8 +207,8 @@ function simpanKunci(satu) {
 
 <template>
     <Utama
-        :judul="paket.nama"
-        :keterangan="paket.mapel + ' · ' + sebutUjian(paket.jenis_ujian)"
+        :judul="paket.judul"
+        :atas-judul="paket.label"
         lebar="max-w-5xl"
     >
         <template #aksi>
@@ -213,53 +233,66 @@ function simpanKunci(satu) {
         </div>
 
         <template v-if="tab === 'nilai'">
-            <!-- Satu kartu dengan angka berlabel, bukan deretan kartu angka. -->
-            <div class="kartu mt-4 md:flex md:items-center md:gap-6">
-                <dl class="grid grow grid-cols-2 gap-4 sm:flex sm:gap-10">
-                    <div>
-                        <dt class="text-sm text-slate-600">Rata rata</dt>
-                        <dd class="angka-besar">{{ ringkasan.rata_rata ?? '-' }}</dd>
+            <!-- Kartu ringkasan seperti beranda guru, keputusan pemilik produk
+                 4 Desember 2026: tombol di kanan atas, lalu kotak angka
+                 berikon. Rata-rata saja, tanpa nilai tertinggi dan terendah,
+                 karena DESIGN.md melarang peringkat. -->
+            <section class="kartu mt-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <h2 class="judul-kelompok">Ringkasan</h2>
+
+                    <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                        <!-- Pintu yang sama dengan daftar Hasil, supaya guru tidak
+                             kembali ke sana hanya untuk merilis. -->
+                        <button v-if="rilis" type="button" class="tombol tombol-utama tombol-kecil" @click="rilisNilai">
+                            Rilis nilai
+                        </button>
+                        <!-- Tautan biasa, karena tujuannya halaman cetak di luar
+                             Inertia. Mati sampai nilainya tidak bisa berubah lagi,
+                             keputusan pemilik produk 16 Oktober 2026. -->
+                        <button v-if="belumBisaCetak" type="button" class="tombol tombol-sekunder tombol-kecil" disabled>
+                            <Ikon nama="cetak" kelas="h-5 w-5" />
+                            Cetak daftar nilai
+                        </button>
+                        <a
+                            v-else
+                            :href="'/guru/hasil/' + paket.id + '/cetak'"
+                            target="_blank"
+                            class="tombol tombol-sekunder tombol-kecil"
+                        >
+                            <Ikon nama="cetak" kelas="h-5 w-5" />
+                            Cetak daftar nilai
+                        </a>
+                        <a :href="'/guru/hasil/' + paket.id + '/unduh'" class="tombol tombol-sekunder tombol-kecil">
+                            <Ikon nama="unduh" kelas="h-5 w-5" />
+                            Unduh Excel
+                        </a>
                     </div>
-                    <div>
-                        <dt class="text-sm text-slate-600">Sudah dinilai</dt>
-                        <dd>
-                            <span class="angka-besar">{{ ringkasan.sudah_dinilai }}</span>
-                            <span class="text-base text-slate-600"> dari {{ ringkasan.peserta }}</span>
-                        </dd>
+                </div>
+
+                <dl class="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4" :class="{ 'lg:grid-cols-5': esaiBelumDikoreksi > 0 }">
+                    <div v-for="satu in kotakRingkas" :key="satu.label" class="flex flex-col gap-3 rounded-2xl bg-slate-50 p-3 sm:p-4">
+                        <span class="hidden size-10 shrink-0 items-center justify-center rounded-xl sm:flex" :class="satu.warna">
+                            <Ikon :nama="satu.ikon" kelas="h-6 w-6" />
+                        </span>
+                        <div class="min-w-0">
+                            <dt class="text-sm text-slate-600">{{ satu.label }}</dt>
+                            <dd class="mt-0.5 text-2xl leading-tight font-bold whitespace-nowrap tabular-nums">
+                                {{ satu.isi }}<span v-if="satu.tambahan" class="text-sm font-medium text-slate-600">{{ satu.tambahan }}</span>
+                            </dd>
+                        </div>
                     </div>
-                    <div v-if="esaiBelumDikoreksi > 0">
-                        <dt class="text-sm text-slate-600">Esai menunggu</dt>
-                        <dd class="text-2xl font-bold tabular-nums text-amber-700">{{ esaiBelumDikoreksi }}</dd>
+                    <div v-if="esaiBelumDikoreksi > 0" class="flex flex-col gap-3 rounded-2xl bg-amber-50 p-3 sm:p-4">
+                        <span class="hidden size-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800 sm:flex">
+                            <Ikon nama="ubah" kelas="h-6 w-6" />
+                        </span>
+                        <div class="min-w-0">
+                            <dt class="text-sm text-slate-600">Esai menunggu</dt>
+                            <dd class="text-2xl leading-tight font-bold tabular-nums text-amber-700">{{ esaiBelumDikoreksi }}</dd>
+                        </div>
                     </div>
                 </dl>
-
-                <div class="mt-4 flex flex-col gap-2 sm:flex-row md:mt-0 md:shrink-0">
-                    <!-- Pintu yang sama dengan daftar Hasil, supaya guru tidak
-                         kembali ke sana hanya untuk merilis. -->
-                    <button v-if="rilis" type="button" class="tombol tombol-utama tombol-kecil" @click="rilisNilai">
-                        Rilis nilai
-                    </button>
-                    <!-- Tautan biasa, karena tujuannya halaman cetak di luar Inertia.
-                         Mati sampai nilainya tidak bisa berubah lagi, keputusan
-                         pemilik produk 16 Oktober 2026. -->
-                    <button v-if="belumBisaCetak" type="button" class="tombol tombol-sekunder tombol-kecil" disabled>
-                        <Ikon nama="cetak" kelas="h-5 w-5" />
-                        Cetak daftar nilai
-                    </button>
-                    <a
-                        v-else
-                        :href="'/guru/hasil/' + paket.id + '/cetak'"
-                        target="_blank"
-                        class="tombol tombol-sekunder tombol-kecil"
-                    >
-                        <Ikon nama="cetak" kelas="h-5 w-5" />
-                        Cetak daftar nilai
-                    </a>
-                    <a :href="'/guru/hasil/' + paket.id + '/unduh'" class="tombol tombol-sekunder tombol-kecil">
-                        Unduh rekap Excel
-                    </a>
-                </div>
-            </div>
+            </section>
             <p v-if="belumBisaCetak" class="mt-2 text-sm text-slate-600">{{ belumBisaCetak }}</p>
 
             <input
@@ -278,13 +311,13 @@ function simpanKunci(satu) {
             <template v-if="! mencari && kelasAktif">
                 <!-- Tombol jenjang hanya kalau paketnya berisi lebih dari satu
                      jenjang, pola tombol jenjang Jadwalkan ujian. -->
-                <div v-if="kelompok.length > 1" role="group" aria-label="Jenjang" class="mt-4 flex flex-wrap gap-2">
+                <div v-if="kelompok.length > 1" role="group" aria-label="Jenjang" class="segmen mt-4">
                     <button
                         v-for="satu in kelompok"
                         :key="satu.kunci ?? 'lainnya'"
                         type="button"
-                        class="tombol grow basis-0 px-2 sm:grow-0 sm:basis-auto sm:px-5"
-                        :class="jenjangAktif.kunci === satu.kunci ? 'tombol-utama' : 'tombol-sekunder'"
+                        class="segmen-butir"
+                        :class="{ 'segmen-pilih': jenjangAktif.kunci === satu.kunci }"
                         :aria-pressed="jenjangAktif.kunci === satu.kunci"
                         @click="pilihJenjang(satu.kunci)"
                     >
@@ -294,53 +327,30 @@ function simpanKunci(satu) {
                     </button>
                 </div>
 
-                <!-- Deret tab nama kelas yang bisa digeser, diapit tombol
-                     Sebelumnya dan Berikutnya berikon, keputusan pemilik
-                     produk 4 Desember 2026 yang menggantikan kotak pilihan. -->
-                <div ref="bilahKelas" class="mt-4 flex scroll-mt-24 items-center gap-2">
-                    <button
-                        type="button"
-                        class="tombol tombol-sekunder tombol-kecil shrink-0 px-2.5"
-                        aria-label="Kelas sebelumnya"
-                        title="Kelas sebelumnya"
-                        :disabled="! sebelumnya"
-                        @click="pilihKelas(sebelumnya)"
-                    >
-                        <Ikon nama="kembali" kelas="h-5 w-5 shrink-0" />
-                    </button>
-
-                    <div role="tablist" aria-label="Kelas" class="flex min-w-0 grow gap-1.5 overflow-x-auto">
+                <!-- Kotak bersambung yang bisa digeser, keputusan pemilik produk
+                     4 Desember 2026. Panah di sampingnya dibuang. Tombol bernama
+                     kelas di bawah tabel dan panah papan ketik tetap ada. -->
+                <div ref="bilahKelas" class="mt-4 scroll-mt-24">
+                    <div role="tablist" aria-label="Kelas" class="segmen">
                         <button
                             v-for="satu in daftarKelas"
                             :key="satu.kunci ?? 'tanpa'"
                             type="button"
                             role="tab"
-                            class="tombol tombol-kecil shrink-0 whitespace-nowrap"
-                            :class="satu === kelasAktif ? 'tombol-utama' : 'tombol-sekunder'"
+                            class="segmen-butir"
+                            :class="{ 'segmen-pilih': satu === kelasAktif }"
                             :aria-selected="satu === kelasAktif"
                             @click="pilihKelas(satu)"
                         >
                             {{ satu.nama }}
                         </button>
                     </div>
-
-                    <button
-                        type="button"
-                        class="tombol tombol-sekunder tombol-kecil shrink-0 px-2.5"
-                        aria-label="Kelas berikutnya"
-                        title="Kelas berikutnya"
-                        :disabled="! berikutnya"
-                        @click="pilihKelas(berikutnya)"
-                    >
-                        <Ikon nama="panah" kelas="h-5 w-5 shrink-0" />
-                    </button>
                 </div>
-
                 <p class="mt-3 text-sm text-slate-600 tabular-nums">
                     <span class="whitespace-nowrap font-semibold text-slate-900">{{ kelasAktif.nama }}</span>
                     · <span class="whitespace-nowrap">{{ kelasAktif.jumlah }} siswa</span>
                     · <span class="whitespace-nowrap">{{ kelasAktif.sudah_dinilai }} sudah dinilai</span>
-                    · <span class="whitespace-nowrap">Rata rata kelas {{ kelasAktif.rata_rata ?? '-' }}</span>
+                    · <span class="whitespace-nowrap">Rata-rata kelas {{ desimal(kelasAktif.rata_rata) }}</span>
                 </p>
             </template>
 
@@ -374,8 +384,8 @@ function simpanKunci(satu) {
                         </div>
                         <span
                             class="shrink-0 text-lg font-bold tabular-nums"
-                            :class="satu.nilai === null ? 'text-slate-400' : ''"
-                        >{{ satu.nilai ?? '-' }}</span>
+                            :class="satu.nilai === null ? 'text-slate-400' : 'text-merek-700'"
+                        >{{ desimal(satu.nilai) }}</span>
                         <Ikon v-if="bisaDilihat(satu)" nama="panah" kelas="h-5 w-5 shrink-0 text-slate-400" />
                         <span v-else class="w-5 shrink-0"></span>
                     </component>
@@ -385,12 +395,15 @@ function simpanKunci(satu) {
             <div v-if="daftar.length" class="wadah-tabel mt-4 hidden @3xl:block">
                 <table class="w-full border-collapse text-left text-base">
                     <thead>
-                        <tr class="kepala-tabel [&>th:last-child]:pr-4">
+                        <!-- Biru tua seperti bilah menu, keputusan pemilik produk 4 Desember
+                         2026. bilah-tinta menjaga tulisannya putih di tema gelap. -->
+                        <tr class="kepala-tabel bilah-tinta bg-tinta text-white [&>th]:border-tinta [&>th:last-child]:pr-4">
                             <th class="w-px text-right">No</th>
                             <th>Nama</th>
                             <th v-if="mencari">Kelas</th>
                             <th>NISN</th>
                             <th v-if="! jawabanDibuang" class="text-right">Benar</th>
+                            <th v-if="! jawabanDibuang" class="text-right">Salah</th>
                             <th class="text-right">Waktu</th>
                             <th class="text-right">Nilai</th>
                             <th class="w-px"><span class="sr-only">Lihat jawaban</span></th>
@@ -404,7 +417,7 @@ function simpanKunci(satu) {
                         <tr
                             v-for="satu in daftar"
                             :key="satu.id"
-                            class="transition-colors even:bg-slate-50 [&>td]:px-3 [&>td]:py-2 [&>td]:align-middle [&>td:first-child]:pl-5 [&>td:last-child]:pr-3"
+                            class="transition-colors even:bg-slate-50 [&>td]:px-3 [&>td]:py-3 [&>td]:align-middle [&>td:first-child]:pl-5 [&>td:last-child]:pr-3"
                             :class="bisaDilihat(satu) ? 'cursor-pointer hover:bg-merek-50' : ''"
                             @click="bisaDilihat(satu) && router.visit(alamatLembar(satu))"
                         >
@@ -417,14 +430,18 @@ function simpanKunci(satu) {
                             </td>
                             <td v-if="mencari" class="whitespace-nowrap">{{ satu.kelas || 'Tanpa kelas' }}</td>
                             <td class="whitespace-nowrap text-slate-600 tabular-nums">{{ satu.nomor_induk ?? satu.identitas }}</td>
-                            <td v-if="! jawabanDibuang" class="text-right tabular-nums">{{ satu.jumlah_benar }}</td>
+                            <td v-if="! jawabanDibuang" class="text-right tabular-nums">{{ satu.nilai === null ? '-' : satu.jumlah_benar }}</td>
+                            <td v-if="! jawabanDibuang" class="text-right tabular-nums">{{ salah(satu) }}</td>
                             <td class="whitespace-nowrap text-right text-slate-600 tabular-nums">
                                 {{ satu.lama_menit !== null ? satu.lama_menit + ' menit' : '-' }}
                             </td>
+                            <!-- Tebal warna sekolah tanpa warna kategori, karena
+                                 paket tidak punya KKM dan warna bisa terbaca lulus
+                                 atau gagal. -->
                             <td
                                 class="text-right font-bold tabular-nums"
-                                :class="satu.nilai === null ? 'text-slate-400' : ''"
-                            >{{ satu.nilai ?? '-' }}</td>
+                                :class="satu.nilai === null ? 'text-slate-400' : 'text-merek-700'"
+                            >{{ desimal(satu.nilai) }}</td>
                             <td class="w-px">
                                 <Link
                                     v-if="bisaDilihat(satu)"

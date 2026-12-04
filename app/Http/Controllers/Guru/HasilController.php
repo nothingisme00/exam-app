@@ -390,6 +390,12 @@ class HasilController extends Controller
                 'mapel' => $paket->mapel->nama,
                 'jenis_ujian' => $paket->jenis_ujian,
                 'dirilis' => $paket->peserta()->where('dirilis', true)->exists(),
+                // Judul pendek dan label jenis ujian, mengikuti kartu paket
+                // beranda guru sejak 4 Desember 2026.
+                'label' => (TampilanSekolah::namaLengkap($paket->sekolah) + [PaketUjian::ULANGAN => 'Ulangan harian'])[$paket->jenis_ujian] ?? $paket->jenis_ujian,
+                'judul' => $paket->judulMapel(),
+                // Untuk kolom Salah, rumusnya sama dengan cetak daftar nilai.
+                'jumlah_soal' => $paket->jumlah_soal_dikerjakan ?? $paket->soal()->count(),
             ],
             'rekap' => $rekap,
             'ringkasan' => [

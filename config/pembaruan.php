@@ -21,6 +21,22 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-04-6',
+        'versi' => '1.81',
+        'guru' => [
+            [
+                'ikon' => 'hasil',
+                'judul' => 'Rekap nilai baru',
+                'isi' => [
+                    'Ringkasan berangka di atas tabel',
+                    'Kelas dipilih dalam satu kotak',
+                    'Kolom Salah di samping Benar',
+                ],
+            ],
+        ],
+        'operator' => [],
+    ],
+    [
         'id' => '2026-12-04-5',
         'versi' => '1.80',
         'guru' => [

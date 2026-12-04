@@ -12674,3 +12674,46 @@ lagi, juga mode gelap, operator di 1366x720 dengan bilah terbuka dan deret
 ikon (butir terakhir 591, Keluar 664), dan laci menu operator di 360. Tesnya di
 `tests/Feature/Guru/BerandaGuruTest.php`, `BerandaTest`, `PekerjaanGuruTest`,
 dan `tests/js/merek.test.js`.
+
+## Perubahan 4 Desember 2026 malam: Rekap nilai lebih modern
+
+Pemilik produk minta Rekap nilai guru dibuat lebih modern. Dipilih dari
+pratinjau:
+
+- **kartu ringkasan seperti beranda**, berisi kotak angka berikon dan tombol
+  Rilis, Cetak, serta Excel di kanan atas
+- **kotak bersambung untuk pilihan kelas**, sehingga panah di sampingnya
+  dibuang (kartu kelas di kolom kiri dan kotak pilihan tidak dipilih)
+- **kepala tabel biru tua ditambah kolom Salah** (daftar gaya aplikasi dan
+  batang benar salah tidak dipilih)
+
+Tidak ada migrasi. Tab Analisis soal tidak berubah.
+
+Hal yang gampang rusak:
+
+1. **Judul bilah atas `paket.judul` dari `PaketUjian::judulMapel`, dan
+   `atasJudul` berisi `paket.label`.** Keduanya dikirim
+   `HasilController::rekap`, polanya sama dengan kartu paket beranda guru.
+   Dulu judulnya nama paket utuh yang terlipat dua baris.
+2. **Salah sama dengan cetak daftar nilai:** `paket.jumlah_soal`
+   (`jumlah_soal_dikerjakan ?? soal()->count()`) dikurangi `jumlah_benar`,
+   paling kecil 0, strip untuk yang tidak ikut. Ikut hilang bersama Benar
+   sesudah jawaban dibuang.
+3. **Kepala tabel `bg-tinta` wajib kelas `bilah-tinta`,** supaya tulisannya
+   tetap putih di tema gelap. Kelas utilitas itu menimpa latar
+   `.kepala-tabel` karena lapisan utilitas menang atas lapisan komponen.
+4. **Kotak bersambung lewat `.segmen`, `.segmen-butir`, dan `.segmen-pilih`
+   di `app.css`.** Warna `.segmen-pilih` di tema gelap punya pengecualian
+   sendiri, karena tulisan dari `@apply` tidak ikut pengecualian
+   `.text-merek-700`. Tombol jenjang memakai bentuk yang sama.
+5. **Panah di samping tab dibuang, tetapi tombol bernama kelas di bawah tabel
+   dan panah papan ketik tetap.** `geserTab` tetap menggeser tab terpilih
+   masuk pandangan.
+6. **Nilai tebal `text-merek-700` tanpa warna kategori,** karena paket tidak
+   punya KKM. Angka desimal ditulis dengan koma lewat `desimal`.
+7. **Kotak angka menurun** (ikon, label, angka), karena halaman `max-w-5xl`
+   terlalu sempit untuk lima kotak mendatar dan labelnya terlipat.
+
+Diperiksa lewat browse di 1920, 1366, dan 360 piksel di porta 8020 sebagai
+Budi SMK Contoh paket 19 dan 21, termasuk mode gelap. Tesnya
+`test_rekap_membawa_label_judul_dan_jumlah_soal` di `AnalisisButirTest`.

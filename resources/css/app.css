@@ -296,6 +296,12 @@
     --color-white: #fff;
 }
 
+/* Kotak bersambung Rekap nilai. Warna tulisannya dari @apply, jadi tidak ikut
+   pengecualian text-merek-700 di atas. */
+[data-tema='gelap'] .segmen-pilih {
+    color: var(--merek-terang);
+}
+
 /* Ubin hiasan empat kartu angka beranda guru, ungu dan oranye, yang tidak
    ikut dibalik di blok palet tema gelap. */
 [data-tema='gelap'] .bg-violet-50 {
@@ -854,6 +860,21 @@ body {
     }
 
     /* Baris judul tabel. Huruf biasa, bukan kapital, sejak Gaya Berwarna. */
+    /* Kotak bersambung berlatar abu, pilihan terpilih jadi kotak putih timbul.
+       Dipakai pilihan kelas dan jenjang Rekap nilai sejak 4 Desember 2026.
+       Bisa digeser ke samping kalau tidak muat. */
+    .segmen {
+        @apply inline-flex max-w-full gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1;
+    }
+
+    .segmen-butir {
+        @apply flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-4 py-2 text-base whitespace-nowrap text-slate-600 transition-colors hover:text-slate-900 lg:min-h-10;
+    }
+
+    .segmen-pilih {
+        @apply bg-white font-semibold text-merek-700 shadow-sm hover:text-merek-700;
+    }
+
     .kepala-tabel {
         @apply bg-slate-50 text-left text-sm font-semibold text-slate-600 [&>th]:border-b [&>th]:border-slate-200 [&>th]:px-3 [&>th]:py-3 [&>th]:whitespace-nowrap [&>th:first-child]:pl-5;
     }
