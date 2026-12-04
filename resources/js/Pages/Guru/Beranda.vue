@@ -6,12 +6,16 @@ import Ikon from '../../Komponen/Ikon.vue'
 import Kalender from '../../Komponen/Kalender.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
+import UjianTerdekat from '../../Komponen/UjianTerdekat.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { lencanaPaket } from '../../beranda.js'
 
 const props = defineProps({
+    angka: { type: Object, default: null },
     paket: { type: Object, default: () => ({ daftar: [], jumlah: 0 }) },
     pekerjaan: { type: Array, default: () => [] },
+    hasil: { type: Array, default: () => [] },
+    terdekat: { type: Object, default: null },
     tanggal: { type: Array, default: () => [] },
     pesanOperator: { type: String, default: '' },
 })
@@ -62,6 +66,39 @@ function keterangan(satu) {
 
 const potongan = (satu) => [...keterangan(satu), sisa(satu)].filter(Boolean)
 const lewat = (satu) => typeof satu.sisa_hari === 'number' && satu.sisa_hari < 0
+
+// Empat angka kecil di atas, sejak 4 Desember 2026. Tiap kotak satu tautan.
+// Esai menunggu dijumlah dari pekerjaan koreksi, tanpa query sendiri.
+const kotakAngka = computed(() => props.angka && props.angka.paket > 0
+    ? [
+        { label: 'Paket', isi: props.angka.paket, alamat: '/guru/paket' },
+        { label: 'Soal ditulis', isi: props.angka.soal, alamat: '/guru/paket' },
+        { label: 'Siswa diuji', isi: props.angka.siswa, alamat: '/guru/hasil' },
+        {
+            label: 'Esai menunggu',
+            isi: props.pekerjaan.filter((satu) => satu.jenis === 'koreksi').reduce((jumlah, satu) => jumlah + satu.jumlah, 0),
+            alamat: '/guru/hasil',
+        },
+    ]
+    : [])
+
+// Satu lencana per hasil ujian, dibaca dari pekerjaan yang sama dengan
+// daftar Perlu dikerjakan supaya keduanya tidak berbeda pendapat.
+function keadaanHasil(satu) {
+    const kerja = props.pekerjaan.find((isi) => isi.paket_id === satu.id)
+
+    if (kerja?.jenis === 'koreksi') {
+        return { kata: 'Menunggu koreksi', warna: 'biru' }
+    }
+
+    if (kerja?.jenis === 'rilis') {
+        return { kata: 'Siap dirilis', warna: 'biru' }
+    }
+
+    return satu.belum_dirilis > 0
+        ? { kata: 'Belum dirilis', warna: 'netral' }
+        : { kata: 'Dirilis', warna: 'hijau', centang: true }
+}
 </script>
 
 <template>
@@ -73,6 +110,15 @@ const lewat = (satu) => typeof satu.sisa_hari === 'number' && satu.sisa_hari < 0
         </template>
 
         <div class="bagian">
+            <ul v-if="kotakAngka.length" class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <li v-for="satu in kotakAngka" :key="satu.label">
+                    <Link :href="satu.alamat" class="kartu flex h-full flex-col gap-1 transition-colors hover:bg-slate-50 sm:px-5 sm:py-4">
+                        <span class="text-2xl font-semibold tabular-nums">{{ satu.isi }}</span>
+                        <span class="text-sm text-slate-600">{{ satu.label }}</span>
+                    </Link>
+                </li>
+            </ul>
+
             <!-- Pesan dari operator sekolah, misalnya tenggat atau rapat. Warnanya
                  mengikuti warna sekolah, beda dengan pengumuman pengelola
                  aplikasi yang selalu biru. -->
@@ -180,10 +226,40 @@ const lewat = (satu) => typeof satu.sisa_hari === 'number' && satu.sisa_hari < 0
                     </li>
                 </ul>
             </section>
+
+            <!-- Rata rata saja, tanpa nilai tertinggi dan terendah, karena
+                 DESIGN.md melarang peringkat. Nilai tidak diberi warna. -->
+            <section v-if="hasil.length">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <h2 class="judul-kelompok">Hasil ujian terakhir</h2>
+                    <Link href="/guru/hasil" class="tombol tombol-sekunder tombol-kecil">Semua hasil</Link>
+                </div>
+
+                <ul class="mt-3 grid gap-3 sm:grid-cols-2">
+                    <li v-for="satu in hasil" :key="satu.id">
+                        <Link :href="'/guru/hasil/' + satu.id + '/rekap'" class="kartu flex h-full flex-col gap-2 transition-colors hover:bg-slate-50">
+                            <p class="line-clamp-3 text-base font-semibold">{{ satu.nama }}</p>
+                            <!-- Nilai kosong selama esai belum dikoreksi. -->
+                            <p v-if="satu.rata_rata !== null" class="mt-auto">
+                                <span class="text-2xl font-semibold tabular-nums">{{ satu.rata_rata }}</span>
+                                <span class="ml-1 text-sm text-slate-600">rata rata</span>
+                            </p>
+                            <p v-else class="mt-auto text-base text-slate-600">Nilai belum ada</p>
+                            <p class="text-sm text-slate-600">{{ satu.dikumpulkan }} dari {{ satu.peserta }} siswa mengumpulkan</p>
+                            <Lencana class="self-start" :warna="keadaanHasil(satu).warna" :centang="keadaanHasil(satu).centang">
+                                {{ keadaanHasil(satu).kata }}
+                            </Lencana>
+                        </Link>
+                    </li>
+                </ul>
+            </section>
         </div>
 
         <template #samping>
-            <Kalender :tanggal="tanggal" />
+            <div class="space-y-6">
+                <UjianTerdekat v-if="terdekat" :terdekat="terdekat" />
+                <Kalender :tanggal="tanggal" />
+            </div>
         </template>
     </Utama>
 </template>

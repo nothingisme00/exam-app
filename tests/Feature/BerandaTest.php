@@ -62,7 +62,7 @@ class BerandaTest extends TestCase
                 ->has('tanggal', 2)
                 ->where('tanggal.0.tanggal', min('2026-10-14', $tanggalSesi))
                 ->where('tanggal', fn ($daftar) => collect($daftar)->contains('teks', 'Batas pengumpulan soal UTS')
-                    && collect($daftar)->contains(fn ($satu) => str_starts_with($satu['teks'], 'UAS Ganjil Matematika · Ruang 3'))
+                    && collect($daftar)->contains(fn ($satu) => $satu['teks'] === 'UAS Ganjil Matematika' && str_starts_with($satu['keterangan'], '1 kelas · '))
                     && ! collect($daftar)->contains(fn ($satu) => str_contains($satu['teks'], 'Fisika')))
         );
     }

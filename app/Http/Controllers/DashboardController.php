@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Pengguna;
 use App\Support\BerandaOperator;
 use App\Support\DaftarSekolah;
+use App\Support\JadwalGuru;
 use App\Support\PekerjaanGuru;
 use App\Support\PerpanjangLangganan;
 use App\Support\TampilanSekolah;
@@ -54,14 +55,20 @@ class DashboardController extends Controller
         ]);
     }
 
-    // Kartu paket milik guru lalu daftar pekerjaan, keduanya disusun
-    // PekerjaanGuru.
+    // Angka kecil, kartu paket milik guru, daftar pekerjaan, dan hasil ujian
+    // terakhir disusun PekerjaanGuru. Kolom kanan berisi ujian terdekat dan
+    // kalender, keduanya dari satu jadwal JadwalGuru.
     public function guru(Request $request): Response
     {
+        $jadwal = JadwalGuru::untuk($request->user());
+
         return Inertia::render('Guru/Beranda', [
+            'angka' => PekerjaanGuru::angka($request->user()),
             'paket' => PekerjaanGuru::paketSaya($request->user()),
             'pekerjaan' => PekerjaanGuru::untuk($request->user()),
-            'tanggal' => TanggalPenting::guru($request->user()),
+            'hasil' => PekerjaanGuru::hasilTerakhir($request->user()),
+            'terdekat' => JadwalGuru::terdekat($jadwal),
+            'tanggal' => TanggalPenting::guru($request->user(), $jadwal),
             // Ditulis operator di halaman Tampilan sekolah, misalnya tenggat
             // atau rapat. Kosong berarti tidak tampil.
             'pesanOperator' => TampilanSekolah::isi($request->user()->sekolah)['pesan_guru'],

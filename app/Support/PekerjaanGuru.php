@@ -6,6 +6,8 @@ use App\Models\Jawaban;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\PeriodeSetoran;
+use App\Models\PesertaUjian;
+use App\Models\SesiUjian;
 use App\Models\TahunAjaran;
 
 // Halaman utama guru menjawab sekarang harus apa, karena guru memakai
@@ -73,6 +75,72 @@ class PekerjaanGuru
                 ...self::tenggat($satu->status === 'draf' ? $periode->get($satu->jenis_ujian)?->tenggat : null),
             ])->values()->all(),
         ];
+    }
+
+    // Angka kecil di atas beranda, sejak 4 Desember 2026. Siswa dihitung dari
+    // yang sudah dijadwalkan di paket guru, bukan siswa sasaran, karena
+    // sasaran UTS dan UAS kelas yang sama akan terhitung dua kali.
+    public static function angka(Pengguna $guru): ?array
+    {
+        $tahun = TahunAjaran::aktif($guru->sekolah_id);
+
+        if ($tahun === null) {
+            return null;
+        }
+
+        $paket = PaketUjian::where('tahun_ajaran_id', $tahun->id)
+            ->where('dibuat_oleh', $guru->id)
+            ->withCount('soal')
+            ->get(['id']);
+
+        return [
+            'paket' => $paket->count(),
+            'soal' => (int) $paket->sum('soal_count'),
+            'siswa' => PesertaUjian::whereIn('paket_id', $paket->pluck('id'))->distinct()->count('siswa_id'),
+        ];
+    }
+
+    // Tiga paket yang terakhir diujikan dan sudah ada yang mengumpulkan,
+    // sejak 4 Desember 2026. Rata rata saja, tanpa nilai tertinggi dan
+    // terendah, karena DESIGN.md melarang peringkat. Paket yang masih
+    // disegel tidak ikut, karena rekapnya juga masih ditolak.
+    public static function hasilTerakhir(Pengguna $guru): array
+    {
+        $tahun = TahunAjaran::aktif($guru->sekolah_id);
+
+        if ($tahun === null) {
+            return [];
+        }
+
+        $paket = PaketUjian::where('tahun_ajaran_id', $tahun->id)
+            ->where('dibuat_oleh', $guru->id)
+            ->whereIn('status', ['terkunci', 'selesai'])
+            ->whereHas('peserta', fn ($isi) => $isi->where('status', 'dikumpulkan'))
+            ->withCount([
+                'peserta as jumlah_peserta',
+                'peserta as dikumpulkan' => fn ($isi) => $isi->where('status', 'dikumpulkan'),
+                'peserta as belum_dirilis' => fn ($isi) => $isi->where('status', 'dikumpulkan')->where('dirilis', false),
+            ])
+            ->withAvg(['peserta as rata_rata' => fn ($isi) => $isi->where('status', 'dikumpulkan')], 'nilai')
+            ->addSelect(['terakhir' => SesiUjian::selectRaw('max(jadwal_mulai)')
+                ->whereIn('id', PesertaUjian::select('sesi_id')->whereColumn('paket_id', 'paket_ujian.id'))])
+            ->orderByDesc('terakhir')
+            ->orderByDesc('id')
+            ->get();
+        $segel = SegelPaket::tersegelBanyak($paket);
+
+        return $paket->reject(fn (PaketUjian $satu) => $segel->get($satu->id, false))
+            ->take(3)
+            ->map(fn (PaketUjian $satu) => [
+                'id' => $satu->id,
+                'nama' => $satu->nama,
+                'rata_rata' => $satu->rata_rata === null ? null : round((float) $satu->rata_rata, 2),
+                'dikumpulkan' => $satu->dikumpulkan,
+                'peserta' => $satu->jumlah_peserta,
+                'belum_dirilis' => $satu->belum_dirilis,
+            ])
+            ->values()
+            ->all();
     }
 
     // Satu tagihan per jenis ujian yang targetnya sudah ditetapkan operator
@@ -168,6 +236,7 @@ class PekerjaanGuru
             if ($belum > 0) {
                 $koreksi[] = [
                     'jenis' => 'koreksi',
+                    'paket_id' => $satu->id,
                     'judul' => $belum.' jawaban esai menunggu koreksi',
                     'paket' => $satu->nama,
                     'jumlah' => $belum,
@@ -177,6 +246,7 @@ class PekerjaanGuru
             } elseif ($satu->belum_dirilis > 0) {
                 $rilis[] = [
                     'jenis' => 'rilis',
+                    'paket_id' => $satu->id,
                     'judul' => 'Nilai '.$satu->nama.' siap dirilis',
                     'jumlah' => $satu->belum_dirilis,
                     'alamat' => '/guru/hasil/'.$satu->id.'/rekap',

@@ -12587,3 +12587,43 @@ pemilik produk (dihilangkan dan kolom paraf kosong tidak dipilih). Isinya
 di bawah tabel tetap menghitung yang tidak mengikuti ujian. Takaran selembar
 40 siswa belum diulang, tetapi kolom Nama lebih lebar dari sebelumnya. Tesnya
 `test_kolom_waktu_menulis_lama_mengerjakan`.
+
+## Perubahan 4 Desember 2026: beranda guru lebih berisi
+
+Pemilik produk mengirim tangkapan beranda guru yang sepi di kiri, sedangkan
+daftar di bawah kalender kepanjangan karena satu ujian di tujuh kelas tertulis
+tujuh baris. Dipilih: **kalender satu baris per ujian** (satu baris per hari
+dan kalender tanpa daftar tidak dipilih), lalu tiga isi baru, yaitu
+**ringkasan angka**, **ujian terdekat**, dan **hasil ujian terakhir**. Kelas
+wali tidak dipilih. Tidak ada migrasi.
+
+Susunannya: kolom kiri angka, pesan operator, Paket saya, Perlu dikerjakan,
+lalu Hasil ujian terakhir. Kolom kanan Ujian terdekat di atas kalender. Hal
+yang gampang rusak:
+
+1. **Satu query jadwal, `App\Support\JadwalGuru::untuk`,** satu baris per
+   paket per jam mulai berisi jumlah kelas (di tahun ajaran ruangnya), siswa,
+   dan ruang. Dipakai `TanggalPenting::guru($guru, $jadwal)` dan
+   `JadwalGuru::terdekat`, jadi `DashboardController::guru` memanggilnya
+   sekali. Butir kalender guru membawa `keterangan` ("7 kelas · 10:15") yang
+   ditulis `Kalender.vue` di baris kedua. Butir superadmin tanpa kunci itu.
+2. **Ujian terdekat** adalah hari paling awal yang ujiannya belum lewat dan
+   ruangnya tidak ditutup semua, beserta semua ujian di hari itu. Keadaannya
+   Sedang berlangsung, Hari ini, Besok, atau "3 hari lagi". Kartunya
+   (`Komponen/UjianTerdekat.vue`) sengaja tanpa tautan, karena membuka paket
+   terkunci tercatat sebagai `lihat_paket_terkunci`.
+3. **Angka dari `PekerjaanGuru::angka`:** paket dan soal guru di tahun ajaran
+   aktif, dan Siswa diuji yaitu siswa berbeda yang dijadwalkan di paket guru,
+   bukan siswa sasaran yang tumpang tindih antar UTS dan UAS. Esai menunggu
+   dijumlah di layar dari pekerjaan koreksi. Barisnya hanya tampil kalau guru
+   punya paket.
+4. **Hasil terakhir dari `PekerjaanGuru::hasilTerakhir`,** paling banyak tiga,
+   urut jadwal ruang terakhir, tanpa paket yang masih disegel. Isinya rata rata
+   dari peserta yang mengumpulkan, tanpa nilai tertinggi dan terendah, dan
+   "Nilai belum ada" selama esai belum dikoreksi. Lencananya dibaca dari
+   pekerjaan lewat `paket_id` yang ditambahkan ke butir koreksi dan rilis,
+   supaya tidak berbeda pendapat dengan Perlu dikerjakan.
+
+Diperiksa lewat browse di 360, 1366, dan 1920 piksel di porta 8020 sebagai
+Budi SMK Contoh dengan dua ruang sementara paket 21 besok, yang sudah dihapus
+lagi. Tesnya di `tests/Feature/Guru/BerandaGuruTest.php` dan `BerandaTest`.

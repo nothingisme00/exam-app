@@ -2,11 +2,10 @@
 
 namespace App\Support;
 
-use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\PeriodeSetoran;
-use App\Models\PesertaUjian;
 use App\Models\TahunAjaran;
+use Illuminate\Support\Collection;
 
 // Tanggal bertanda di kalender kolom kanan beranda guru dan superadmin,
 // keputusan pemilik produk 3 Oktober 2026 menggantikan kartu pintasan.
@@ -14,10 +13,10 @@ use App\Models\TahunAjaran;
 // bertanya ke server lagi.
 class TanggalPenting
 {
-    // Batas pengumpulan soal dan jadwal ujian paket buatan guru itu. Ujian
-    // paket guru lain tidak ikut walaupun mapelnya sama, karena hak guru
-    // hanya atas paket buatannya sendiri.
-    public static function guru(Pengguna $guru): array
+    // Batas pengumpulan soal dan jadwal ujian paket buatan guru itu, yang
+    // jadwalnya dari JadwalGuru::untuk. Ujian paket guru lain tidak ikut
+    // walaupun mapelnya sama, karena hak guru hanya atas paket buatannya.
+    public static function guru(Pengguna $guru, Collection $jadwal): array
     {
         $tahun = TahunAjaran::aktif($guru->sekolah_id);
 
@@ -34,19 +33,12 @@ class TanggalPenting
                 'teks' => 'Batas pengumpulan soal '.($sebutan[$periode->jenis_ujian] ?? $periode->jenis_ujian),
             ]);
 
-        // Satu baris per pasangan sesi dan paket, karena satu ruang bisa
-        // berisi beberapa paket.
-        $ujian = PesertaUjian::whereIn('paket_id', PaketUjian::where('tahun_ajaran_id', $tahun->id)
-            ->where('dibuat_oleh', $guru->id)
-            ->select('id'))
-            ->select('sesi_id', 'paket_id')
-            ->distinct()
-            ->with(['sesi:id,ruangan,jadwal_mulai', 'paket:id,nama'])
-            ->get()
-            ->map(fn (PesertaUjian $baris) => [
-                'tanggal' => $baris->sesi->jadwal_mulai->toDateString(),
-                'teks' => $baris->paket->nama.' · '.$baris->sesi->ruangan.' · '.$baris->sesi->jadwal_mulai->format('H.i'),
-            ]);
+        // Satu baris per ujian, bukan per ruang, sejak 4 Desember 2026.
+        $ujian = $jadwal->map(fn (array $satu) => [
+            'tanggal' => $satu['mulai']->toDateString(),
+            'teks' => $satu['nama'],
+            'keterangan' => JadwalGuru::isi($satu).' · '.$satu['mulai']->format('H:i'),
+        ]);
 
         return $tenggat->concat($ujian)->sortBy([['tanggal', 'asc'], ['teks', 'asc']])->values()->all();
     }

@@ -90,7 +90,12 @@ const singkat = (teks) => new Date(tampil.value.tahun, tampil.value.bulan, Numbe
         <ul v-if="bulanIni.length" class="mt-3 space-y-2 border-t border-slate-200 pt-3">
             <li v-for="(satu, urut) in bulanIni" :key="urut" class="flex gap-3 text-sm">
                 <span class="w-14 shrink-0 font-semibold text-merek-800">{{ singkat(satu.tanggal) }}</span>
-                <span class="min-w-0 text-slate-700">{{ satu.teks }}</span>
+                <span class="min-w-0 text-slate-700">
+                    {{ satu.teks }}
+                    <!-- Jumlah kelas dan jam ujian guru, satu baris per ujian
+                         sejak 4 Desember 2026. Butir superadmin tidak punya. -->
+                    <span v-if="satu.keterangan" class="block text-slate-500">{{ satu.keterangan }}</span>
+                </span>
             </li>
         </ul>
         <p v-else class="mt-3 border-t border-slate-200 pt-3 text-sm text-slate-500">Tidak ada jadwal bulan ini</p>

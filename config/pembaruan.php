@@ -21,6 +21,30 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-04-5',
+        'versi' => '1.80',
+        'guru' => [
+            [
+                'ikon' => 'beranda',
+                'judul' => 'Beranda lebih lengkap',
+                'isi' => [
+                    'Angka paket, soal, siswa, dan esai di atas',
+                    'Hasil ujian terakhir beserta rata rata',
+                    'Ujian terdekat di atas kalender',
+                ],
+            ],
+            [
+                'ikon' => 'sesi',
+                'judul' => 'Kalender lebih ringkas',
+                'isi' => [
+                    'Satu baris per ujian, bukan per ruang',
+                    'Jumlah kelas dan jam tertulis di bawahnya',
+                ],
+            ],
+        ],
+        'operator' => [],
+    ],
+    [
         'id' => '2026-12-04-4',
         'versi' => '1.79',
         'guru' => [
