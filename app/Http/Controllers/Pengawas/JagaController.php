@@ -80,7 +80,7 @@ class JagaController extends Controller
 
         // Kelas tiap ruang beserta bagiannya, misalnya X LAYKES A (2) di ruang
         // X LAYKES B, sama dengan absen pengawas. Tanpa itu pengawas bagian
-        // kedua tidak tahu harus memilih ruang mana. 4 Desember 2026.
+        // kedua tidak tahu dirinya di ruang yang benar. 4 Desember 2026.
         $kelas = KelasRuang::untuk($ruang);
 
         $jenjang = $isi->pluck('tingkat')->filter()->unique()->sort()->values()
@@ -111,6 +111,8 @@ class JagaController extends Controller
         // dikenali lewat nama yang sama persis, sama dengan cetak daftar hadir
         // per ruang.
         $pilihan = $lain->groupBy('ruangan')->map(function (Collection $sesi, $nama) use ($isi, $kelas) {
+            // Kelas di dalam ruang dipilih lewat dropdown kedua, dari
+            // jam[].kelas, keputusan pemilik produk 4 Desember 2026.
             $kosong = $sesi->whereNull('pengawas_id');
 
             return [
@@ -118,13 +120,6 @@ class JagaController extends Controller
                 'ruangan' => (string) $nama,
                 'tingkat' => $isi->whereIn('sesi_id', $sesi->pluck('id'))->pluck('tingkat')
                     ->filter()->unique()->sort()->values()->all(),
-                // Kelas semua jam ruang itu, untuk tulisan pilihan ruang.
-                'kelas' => $sesi->flatMap(fn (SesiUjian $satu) => $kelas[$satu->id])
-                    ->map(fn (array $satu) => ['nama' => $satu['nama'], 'bagian' => $satu['bagian']])
-                    ->unique(fn (array $satu) => $satu['nama'].'|'.$satu['bagian'])
-                    ->sort(fn (array $a, array $b) => UrutKelas::banding($a['nama'], $b['nama']) ?: $a['bagian'] <=> $b['bagian'])
-                    ->values()
-                    ->all(),
                 'keadaan' => $kosong->isNotEmpty() ? 'kosong' : 'terisi',
                 'pengawas' => $kosong->isEmpty() ? $sesi->pluck('pengawas.nama')->filter()->unique()->join(', ') : null,
                 'jam' => $sesi->map(fn (SesiUjian $satu) => $this->pilihanJam($satu, $isi, $kelas))->values()->all(),

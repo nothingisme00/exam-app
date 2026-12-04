@@ -12394,40 +12394,34 @@ dilihat. WPS Office dan Excel di HP belum dicoba. Tesnya di
 `tests/Feature/Operator/HasilUjianTest.php`, dan tiga tesnya sudah dibuktikan
 merah dengan merusak kolom agama dan pilihan kepesertaan sebentar.
 
-## Perubahan 4 Desember 2026: link pengawas menyebut kelas dan bagian
+## Perubahan 4 Desember 2026: kelas di dalam ruang di link pengawas
 
 X LAYKES A dibagi dua ruang, dan bagian keduanya duduk di ruang bernama
 X LAYKES B. Di link pengawas bersama dropdown ruang hanya menulis nama ruang,
-jadi pengawas bagian kedua tidak tahu harus memilih ruang mana dan bisa salah
-masuk. Pemilik produk memilih **tiap pilihan ruang menulis kelas yang duduk di
-sana, bagian bernomor seperti absen pengawas, lalu rentang absennya sesudah
-ruang dipilih**. Memilih kelas alih alih ruang tidak dipilih. Tidak ada
-migrasi.
+jadi pengawas bagian kedua tidak tahu kelas mana yang ada di dalamnya dan bisa
+salah masuk. Pemilik produk memilih: **ruang tetap dipilih dulu dengan nama
+ruang biasa, lalu satu dropdown lagi berisi kelas di dalamnya, cukup bernomor
+(1) atau (2) tanpa absen.** Versi pertama di hari yang sama menulis kelas di
+tiap pilihan ruang beserta rentang absen, lalu pilih kelas dulu sempat
+ditawarkan, dan keduanya tidak dipilih. Tidak ada migrasi.
 
-Pilihan ruang tertulis `X LAYKES B · X LAYKES A (2), X LAYKES B`. Sesudah mapel
-dipilih tampil Di ruang ini, satu baris per kelas: `X LAYKES A (2) · absen 4 - 5
-· 2 siswa`. Kartu Ruang Anda dan kartu sesudah Tutup sesi ikut menyebut kelas
-bernomor. Hal yang gampang rusak:
+Urutan di `Pages/Pengawas/Jaga.vue`: Jenjang, Ruang, **Kelas di ruang ini**
+(`X LAYKES A (2), X LAYKES B`), Mapel. Kartu Ruang Anda dan kartu sesudah Tutup
+sesi ikut menyebut kelas bernomor. Hal yang gampang rusak:
 
 1. **Satu pintu `App\Support\KelasRuang::untuk`,** pindahan blok bagian dan
    ujian utama dari `SesiController::absenPengawasHari`, dipakai absen
    pengawas dan `JagaController`. Hasilnya `[sesi_id => [nama, bagian,
-   tingkat, siswa, dari, sampai]]`. Aturan bagian dan kelas yang ditempatkan
-   operator sama persis dengan bagian absen pengawas 1 Desember 2026. Absen
-   pengawas hanya memakai `nama` dan `bagian`, supaya penggabung barisnya
-   tidak berubah.
-2. **`AbsenKelas::nomor` dibaca untuk semua kelas di ruang,** bukan hanya kelas
-   yang dibagi, untuk rentang absen. Rentangnya absen terkecil dan terbesar
-   siswa kelas itu di ruang itu, jadi bisa berlubang kalau satu siswa ujian
-   mapel lain di ruang lain. Jumlah siswanya ditulis supaya itu terbaca.
-3. **Pilihan ruang tidak ditulis dobel** lewat `tulisanRuang` di `Jaga.vue`:
-   ruang berisi satu kelas utuh yang namanya sama dengan ruangnya tetap
-   tertulis nama ruangnya saja.
-4. **Kelas di pilihan ruang gabungan semua jam ruang itu,** unik per nama dan
-   bagian. Rentang absen per jam, dari `jam[].kelas`.
-5. Link per ruang, papan pantau, dan sel tabel operator tidak diubah.
+   tingkat]]`, dengan aturan yang sama persis dengan bagian absen pengawas 1
+   Desember 2026, jadi nomor di HP sama dengan di kertas.
+2. **Dropdown Kelas berisi satu pilihan per susunan kelas** di jam jam ruang
+   itu (`pilihanKelas`, dari `jam[].kelas`), hampir selalu satu dan langsung
+   terpilih. Mapel hanya jam yang susunannya sama. Susunan yang semua jamnya
+   diawasi orang lain jadi pilihan mati.
+3. Kiriman tetap `sesi_id`, jadi `pilih` dan penjaganya tidak berubah. Link
+   per ruang, papan pantau, dan sel tabel operator tidak diubah.
 
 Diperiksa lewat browse di 360 dan 320 piksel di porta 8020 dengan dua kelas uji
-UJI LAYKES A dan B di SMK Contoh yang sudah dihapus lagi beserta akun pengawas
-dan kunci link bersamanya. Tesnya `test_pilihan_ruang_menyebut_kelas_dan_bagiannya`
-di `JagaTest`, sudah dibuktikan merah di kode lama, dan `AbsenPengawasTest`.
+UJI LAYKES A dan B di SMK Contoh yang sudah dihapus lagi. Tesnya
+`test_pilihan_ruang_menyebut_kelas_dan_bagiannya` di `JagaTest` dan
+`AbsenPengawasTest`.

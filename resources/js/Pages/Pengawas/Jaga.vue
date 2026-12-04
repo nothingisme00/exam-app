@@ -73,24 +73,34 @@ function sebutKelas(kelas) {
     return kelas.nama + (kelas.bagian ? ' (' + kelas.bagian + ')' : '')
 }
 
-function potonganKelas(kelas) {
-    return [
-        sebutKelas(kelas),
-        kelas.dari ? 'absen ' + kelas.dari + (kelas.sampai !== kelas.dari ? ' - ' + kelas.sampai : '') : null,
-        kelas.siswa + ' siswa',
-    ].filter(Boolean)
+// Kelas yang duduk di satu jam ruang itu, misalnya X LAYKES A (2), X LAYKES B.
+function susunanKelas(jam) {
+    return jam.kelas.length ? jam.kelas.map(sebutKelas).join(', ') : 'Belum ada siswa'
 }
 
-// Pilihan ruang menyebut kelas yang duduk di sana, supaya pengawas bagian
-// kedua X LAYKES A tahu ruangnya X LAYKES B. Ruang yang isinya satu kelas
-// utuh senama tidak ditulis dobel.
-function tulisanRuang(satu) {
-    const sendiri = satu.kelas.length === 1 && ! satu.kelas[0].bagian && satu.kelas[0].nama === satu.ruangan
+// Dropdown kedua sesudah ruang: kelas di dalamnya, supaya pengawas bagian
+// kedua X LAYKES A yakin ruangnya X LAYKES B. Satu pilihan per susunan kelas
+// yang berbeda di jam jam ruang itu, biasanya hanya satu dan langsung
+// terpilih. Keputusan pemilik produk 4 Desember 2026.
+const pilihanKelas = computed(() => {
+    const kelompok = new Map()
 
-    return satu.kelas.length === 0 || sendiri
-        ? satu.ruangan
-        : satu.ruangan + ' · ' + satu.kelas.map(sebutKelas).join(', ')
-}
+    jamTampil.value.forEach((jam) => {
+        const label = susunanKelas(jam)
+        const ada = kelompok.get(label) ?? { label, kosong: false, pengawas: [] }
+        ada.kosong ||= jam.keadaan === 'kosong'
+        if (jam.pengawas && ! ada.pengawas.includes(jam.pengawas)) {
+            ada.pengawas.push(jam.pengawas)
+        }
+        kelompok.set(label, ada)
+    })
+
+    return [...kelompok.values()]
+})
+
+const kelasDipilih = ref(null)
+
+const jamKelas = computed(() => jamTampil.value.filter((jam) => susunanKelas(jam) === kelasDipilih.value))
 
 // Nama mapel jadi tulisan pilihan. Jam ditambahkan hanya kalau dua pilihan di
 // ruang yang sama bermapel sama, misalnya satu paket dibagi dua jam.
@@ -100,17 +110,17 @@ function tulisanMapel(satu) {
 
 const labelJam = computed(() => {
     const hitung = {}
-    jamTampil.value.forEach((satu) => {
+    jamKelas.value.forEach((satu) => {
         hitung[tulisanMapel(satu)] = (hitung[tulisanMapel(satu)] ?? 0) + 1
     })
 
-    return Object.fromEntries(jamTampil.value.map((satu) => [
+    return Object.fromEntries(jamKelas.value.map((satu) => [
         satu.id,
         tulisanMapel(satu) + (hitung[tulisanMapel(satu)] > 1 ? ' · ' + satu.mulai : ''),
     ]))
 })
 
-const jamTerpilih = computed(() => jamTampil.value.find((satu) => satu.id === isian.sesi_id) ?? null)
+const jamTerpilih = computed(() => jamKelas.value.find((satu) => satu.id === isian.sesi_id) ?? null)
 
 // Ruang yang tersaring keluar, atau keburu habis jamnya, dilepas.
 watch(ruangTampil, (daftar) => {
@@ -119,9 +129,19 @@ watch(ruangTampil, (daftar) => {
     }
 })
 
+// Kelas yang tidak ada lagi di ruang terpilih dilepas. Satu susunan kelas
+// yang masih bisa diawasi langsung terpilih.
+watch(pilihanKelas, (daftar) => {
+    const kosong = daftar.filter((satu) => satu.kosong)
+
+    if (! kosong.some((satu) => satu.label === kelasDipilih.value)) {
+        kelasDipilih.value = kosong.length === 1 ? kosong[0].label : null
+    }
+}, { immediate: true })
+
 // Jam yang keburu diambil orang lain tidak boleh ikut terkirim tanpa
-// terlihat terpilih. Ruang dengan satu jam kosong langsung terpilih.
-watch(jamTampil, (daftar) => {
+// terlihat terpilih. Kelas dengan satu jam kosong langsung terpilih.
+watch(jamKelas, (daftar) => {
     const kosong = daftar.filter((satu) => satu.keadaan === 'kosong')
 
     if (! kosong.some((satu) => satu.id === isian.sesi_id)) {
@@ -142,6 +162,10 @@ const kurang = computed(() => {
 
     if (ruangDipilih.value === null) {
         return 'Pilih ruang'
+    }
+
+    if (kelasDipilih.value === null) {
+        return 'Pilih kelas'
     }
 
     return isian.sesi_id === null ? 'Pilih mapel' : null
@@ -373,16 +397,32 @@ function ganti(satu) {
                                 :value="satu.ruangan"
                                 :disabled="satu.keadaan !== 'kosong'"
                             >
-                                {{ tulisanRuang(satu) }}{{ satu.keadaan === 'kosong' ? '' : ' · diawasi ' + satu.pengawas }}
+                                {{ satu.keadaan === 'kosong' ? satu.ruangan : satu.ruangan + ' · diawasi ' + satu.pengawas }}
                             </option>
                         </select>
                     </Isian>
 
-                    <Isian v-if="ruangDipilih !== null" v-slot="{ id }" label="Mapel" :kesalahan="isian.errors.sesi_id">
+                    <!-- Kelas di dalam ruang, bernomor kalau kelasnya dibagi,
+                         4 Desember 2026. -->
+                    <Isian v-if="ruangDipilih !== null" v-slot="{ id }" label="Kelas di ruang ini">
+                        <select :id="id" v-model="kelasDipilih" class="isian mt-2">
+                            <option :value="null" disabled>Pilih kelas</option>
+                            <option
+                                v-for="satu in pilihanKelas"
+                                :key="satu.label"
+                                :value="satu.label"
+                                :disabled="! satu.kosong"
+                            >
+                                {{ satu.kosong ? satu.label : satu.label + ' · diawasi ' + satu.pengawas.join(', ') }}
+                            </option>
+                        </select>
+                    </Isian>
+
+                    <Isian v-if="kelasDipilih !== null" v-slot="{ id }" label="Mapel" :kesalahan="isian.errors.sesi_id">
                         <select :id="id" v-model="isian.sesi_id" class="isian mt-2">
                             <option :value="null" disabled>Pilih mapel</option>
                             <option
-                                v-for="satu in jamTampil"
+                                v-for="satu in jamKelas"
                                 :key="satu.id"
                                 :value="satu.id"
                                 :disabled="satu.keadaan !== 'kosong'"
@@ -392,27 +432,9 @@ function ganti(satu) {
                         </select>
                     </Isian>
 
-                    <div v-if="jamTerpilih">
-                        <p class="text-base text-slate-600">
-                            Pukul {{ jamTerpilih.mulai }} - {{ jamTerpilih.selesai }}
-                        </p>
-
-                        <!-- Rentang absen supaya pengawas tahu siswa mana yang
-                             duduk di ruangnya. 4 Desember 2026. -->
-                        <template v-if="jamTerpilih.kelas.length">
-                            <p class="mt-3 text-base font-semibold">Di ruang ini</p>
-                            <ul class="mt-1 space-y-1">
-                                <li v-for="kelas in jamTerpilih.kelas" :key="sebutKelas(kelas)" class="text-base text-slate-600">
-                                    <template v-for="(potongan, urut) in potonganKelas(kelas)" :key="urut">
-                                        <span
-                                            class="whitespace-nowrap"
-                                            :class="urut === 0 ? ['text-slate-900', { 'font-semibold': kelas.bagian }] : ''"
-                                        >{{ potongan }}{{ urut < potonganKelas(kelas).length - 1 ? ' ·' : '' }}</span>{{ ' ' }}
-                                    </template>
-                                </li>
-                            </ul>
-                        </template>
-                    </div>
+                    <p v-if="jamTerpilih" class="text-base text-slate-600">
+                        Pukul {{ jamTerpilih.mulai }} - {{ jamTerpilih.selesai }}
+                    </p>
                 </div>
             </template>
 

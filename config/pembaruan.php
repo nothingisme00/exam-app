@@ -29,9 +29,8 @@ return [
                 'ikon' => 'pantau',
                 'judul' => 'Link pengawas lebih jelas',
                 'isi' => [
-                    'Pilihan ruang menyebut kelas di dalamnya',
+                    'Pengawas memilih ruang lalu kelas di dalamnya',
                     'Kelas yang dibagi bernomor, misalnya X LAYKES A (2)',
-                    'Rentang absen tampil sesudah ruang dipilih',
                 ],
             ],
         ],

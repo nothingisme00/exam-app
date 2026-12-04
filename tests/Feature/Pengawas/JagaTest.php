@@ -210,9 +210,10 @@ class JagaTest extends TestCase
     }
 
     // X LAYKES A dibagi dua ruang, bagian kedua duduk di ruang bernama
-    // X LAYKES B bersama kelasnya sendiri. Dulu pilihan ruang hanya menulis
-    // nama ruang, dan pengawas bagian kedua tidak tahu harus memilih yang
-    // mana, laporan pemilik produk 4 Desember 2026.
+    // X LAYKES B bersama kelasnya sendiri. Dulu pengawas hanya melihat nama
+    // ruang dan tidak tahu kelas mana yang ada di dalamnya, laporan pemilik
+    // produk 4 Desember 2026. Sekarang tiap jam membawa kelas bernomor untuk
+    // dropdown Kelas sesudah ruang dipilih.
     public function test_pilihan_ruang_menyebut_kelas_dan_bagiannya(): void
     {
         $laykesA = $this->kelasSepuluh('X LAYKES A');
@@ -229,17 +230,14 @@ class JagaTest extends TestCase
         $this->get($this->alamat())->assertInertia(
             fn (AssertableInertia $halaman) => $halaman
                 ->where('ruang.0.ruangan', 'X LAYKES A')
-                ->where('ruang.0.kelas', [['nama' => 'X LAYKES A', 'bagian' => 1]])
+                ->where('ruang.0.jam.0.kelas', [['nama' => 'X LAYKES A', 'bagian' => 1, 'tingkat' => 10]])
                 ->where('ruang.1.ruangan', 'X LAYKES B')
-                ->where('ruang.1.kelas', [
-                    ['nama' => 'X LAYKES A', 'bagian' => 2],
-                    ['nama' => 'X LAYKES B', 'bagian' => null],
-                ])
                 ->where('ruang.1.jam.0.kelas', [
-                    ['nama' => 'X LAYKES A', 'bagian' => 2, 'tingkat' => 10, 'siswa' => 2, 'dari' => 3, 'sampai' => 4],
-                    ['nama' => 'X LAYKES B', 'bagian' => null, 'tingkat' => 10, 'siswa' => 1, 'dari' => 1, 'sampai' => 1],
+                    ['nama' => 'X LAYKES A', 'bagian' => 2, 'tingkat' => 10],
+                    ['nama' => 'X LAYKES B', 'bagian' => null, 'tingkat' => 10],
                 ])
-                ->where('ruang.2.kelas', [['nama' => 'XII DKV 1', 'bagian' => null]])
+                ->missing('ruang.1.kelas')
+                ->where('ruang.2.jam.0.kelas', [['nama' => 'XII DKV 1', 'bagian' => null, 'tingkat' => 12]])
         );
     }
 

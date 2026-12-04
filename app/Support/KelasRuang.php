@@ -14,7 +14,7 @@ use Illuminate\Support\Collection;
 // ruang bernama X LAYKES B dan pengawasnya tidak tahu harus memilih yang mana.
 class KelasRuang
 {
-    // [sesi_id => [['nama', 'bagian', 'tingkat', 'siswa', 'dari', 'sampai'], ...]]
+    // [sesi_id => [['nama', 'bagian', 'tingkat'], ...]]
     // urut nama kelas. Peserta boleh dikirim pemanggil yang sudah memuatnya,
     // dikelompokkan per sesi_id dengan siswa.kelas dan paket.
     public static function untuk(Collection $sesi, ?Collection $peserta = null): array
@@ -40,9 +40,6 @@ class KelasRuang
             ->filter()
             ->values();
 
-        $absen = AbsenKelas::nomor($duduk->map(fn (array $satu) => $satu['kelas']->id));
-        $nomor = fn (array $satu) => $absen[$satu['kelas']->id][$satu['siswa']] ?? null;
-
         // Kelas yang dibagi lewat Bagi kelas ditandai (1), (2), keputusan
         // pemilik produk 1 Desember 2026. Dibagi berarti siswa satu kelas
         // mengerjakan ujian yang sama (paket yang sama) di lebih dari satu ruang
@@ -54,16 +51,19 @@ class KelasRuang
         // Nomor bagian per kelas per jam. Bagian yang duduk di ruang bernama
         // sama dengan kelasnya selalu (1), sisanya menurut absen terkecil
         // siswanya di ruang itu.
-        $bagian = $duduk
+        $terbagi = $duduk
             ->groupBy(fn (array $satu) => $satu['kelas']->id.'|'.$satu['mulai'].'|'.$satu['paket'])
             ->filter(fn (Collection $isi) => $isi->pluck('ruang')->unique()->count() > 1)
-            ->flatten(1)
+            ->flatten(1);
+        $absen = AbsenKelas::nomor($terbagi->map(fn (array $satu) => $satu['kelas']->id));
+
+        $bagian = $terbagi
             ->groupBy(fn (array $satu) => $satu['kelas']->id.'|'.$satu['mulai'])
             ->map(fn (Collection $isi) => $isi
                 ->groupBy('ruang')
                 ->map(fn (Collection $diRuang, int|string $nama) => [
                     strcasecmp(trim((string) $nama), trim($diRuang->first()['kelas']->nama)) !== 0,
-                    $diRuang->min(fn (array $satu) => $nomor($satu) ?? PHP_INT_MAX),
+                    $diRuang->min(fn (array $satu) => $absen[$satu['kelas']->id][$satu['siswa']] ?? PHP_INT_MAX),
                 ])
                 ->sort()
                 ->keys()
@@ -82,27 +82,19 @@ class KelasRuang
             ->groupBy(fn (array $satu) => $satu['kelas']->id.'|'.$satu['mulai'])
             ->map(fn (Collection $isi) => $isi->countBy('paket')->filter(fn (int $jumlah) => $jumlah * 4 >= $isi->count())->keys()->all());
 
-        return $sesi->mapWithKeys(function (SesiUjian $satu) use ($duduk, $bagian, $utama, $nomor) {
+        return $sesi->mapWithKeys(function (SesiUjian $satu) use ($duduk, $bagian, $utama) {
             $mulai = $satu->jadwal_mulai->format('H:i');
             $diRuang = $duduk->where('sesi', $satu->id);
             $ditempatkan = $diRuang->filter(fn (array $siswa) => in_array($siswa['paket'], $utama[$siswa['kelas']->id.'|'.$mulai]));
 
             return [$satu->id => ($ditempatkan->isEmpty() ? $diRuang : $ditempatkan)
-                ->groupBy(fn (array $siswa) => $siswa['kelas']->id)
-                ->map(function (Collection $siswa) use ($bagian, $mulai, $satu, $nomor) {
-                    /** @var Kelas $kelas */
-                    $kelas = $siswa->first()['kelas'];
-                    $absen = $siswa->map($nomor)->filter();
-
-                    return [
-                        'nama' => $kelas->nama,
-                        'bagian' => $bagian[$kelas->id.'|'.$mulai][$satu->ruangan] ?? null,
-                        'tingkat' => $kelas->tingkat,
-                        'siswa' => $siswa->count(),
-                        'dari' => $absen->min(),
-                        'sampai' => $absen->max(),
-                    ];
-                })
+                ->pluck('kelas')
+                ->unique('id')
+                ->map(fn (Kelas $kelas) => [
+                    'nama' => $kelas->nama,
+                    'bagian' => $bagian[$kelas->id.'|'.$mulai][$satu->ruangan] ?? null,
+                    'tingkat' => $kelas->tingkat,
+                ])
                 ->sort(fn (array $a, array $b) => UrutKelas::banding($a['nama'], $b['nama']))
                 ->values()
                 ->all()];
