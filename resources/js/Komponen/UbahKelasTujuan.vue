@@ -31,6 +31,7 @@ const isian = useForm({
     kelas_ids: [...props.untuk.kelas_ids],
 })
 const tingkat = ref(props.untuk.tingkat)
+const jenjangTerpilih = computed(() => props.jenjang.find((satu) => satu.tingkat === tingkat.value) ?? null)
 
 // Mapel yang diganti ikut menyaring kelas, dan PilihSasaran mencentang ulang
 // kelas yang cocok, sama dengan Paket baru.
@@ -87,7 +88,7 @@ function simpan() {
                 :mapel="mapelTerpilih"
                 :kesalahan="isian.errors.kelas_ids"
             >
-                <PilihMapel v-model="isian.mapel_id" :mapel="mapel" :kesalahan="isian.errors.mapel_id" />
+                <PilihMapel v-model="isian.mapel_id" :mapel="mapel" :jenjang="jenjangTerpilih" :kesalahan="isian.errors.mapel_id" />
             </PilihSasaran>
 
             <Isian v-model="isian.nama" label="Nama paket" :kesalahan="isian.errors.nama" />

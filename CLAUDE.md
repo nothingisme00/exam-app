@@ -12717,3 +12717,42 @@ Hal yang gampang rusak:
 Diperiksa lewat browse di 1920, 1366, dan 360 piksel di porta 8020 sebagai
 Budi SMK Contoh paket 19 dan 21, termasuk mode gelap. Tesnya
 `test_rekap_membawa_label_judul_dan_jumlah_soal` di `AnalisisButirTest`.
+
+## Perubahan 5 Desember 2026: langkah Mapel untuk di Paket baru
+
+Pemilik produk minta guru tidak gampang salah memilih mapel saat membuat
+paket, karena kotak Mata pelajaran berisi semua mapel sekolah dalam satu
+daftar berpilah, dan Dasar Program Keahlian yang ada di tiap jurusan mudah
+salah ambil grup. Atas sarannya ada satu langkah pilih jurusan dulu. Dipilih:
+**satu baris tombol Umum, tiap jurusan, Agama** (dua tingkat Umum, Jurusan,
+Agama lalu jurusan tidak dipilih), dan jurusan tanpa siswa di jenjang
+terpilih **tetap tampil tetapi memudar** (disembunyikan tidak dipilih). PRD
+7.3 sudah diperbarui. Server tidak berubah, tidak ada migrasi.
+
+Semuanya di `Komponen/PilihMapel.vue`, jadi Paket baru dan kartu Ubah mapel
+dan kelas ikut. Urutannya Jenjang, Mapel untuk, Mata pelajaran, Kelas. Hal yang
+gampang rusak:
+
+1. **Sekolah tanpa mapel jurusan dan agama tetap kotak polos,** dari
+   `kelompokkanMapel` yang bernilai null. Menu Nilai guru tetap memakai kotak
+   berpilah lama.
+2. **Kelompok awal dari mapel yang sedang terpilih** lewat `kelompokMapel` di
+   `resources/js/mapel.js`, kembar dengan judul di `kelompokkanMapel`. Itu yang
+   membuat kartu Ubah terbuka di kelompok mapel paketnya. Selama kelompok
+   belum dipilih, kotak mapel mati bertulisan "Pilih Umum, jurusan, atau Agama
+   dulu".
+3. **Memudar lewat `kelasCocok(jenjang, { jurusan })` yang kosong,** dari prop
+   `jenjang` yang dikirim pemanggil (`jenjangTerpilih`). Umum dan Agama tidak
+   pernah memudar, jadi mapel agama tanpa siswa agama itu tetap tertulis
+   "Belum ada siswa Kristen di Kelas X" di bagian Kelas seperti dulu.
+4. **Ganti kelompok mengosongkan mapel yang bukan anggotanya,** dan kelompok
+   berisi satu mapel langsung terpilih.
+5. **Ganti jenjang sampai jurusan terpilih memudar mengosongkan kelompok dan
+   mapel** lewat `watch` pada `jenjang`, supaya tidak tersisa mapel jurusan
+   tanpa siswa.
+6. Di HP tombolnya tiga sebaris sama lebar seperti tombol Jenjang.
+
+Diperiksa lewat browse di 320, 360, dan 1366 piksel di porta 8020 sebagai Budi
+SMK Contoh dengan mapel DPK DKV, DPK TKJ, KK TKJ, dan Agama Kristen sementara
+yang sudah dihapus lagi, juga mode gelap dan kartu Ubah paket 20. Tesnya di
+`tests/js/mapel.test.js`.

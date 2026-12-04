@@ -21,6 +21,22 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-05',
+        'versi' => '1.82',
+        'guru' => [
+            [
+                'ikon' => 'mapel',
+                'judul' => 'Pilih jurusan dulu',
+                'isi' => [
+                    'Tombol Mapel untuk di Paket baru',
+                    'Daftar mapel hanya jurusan terpilih',
+                    'Jurusan tanpa siswa memudar',
+                ],
+            ],
+        ],
+        'operator' => [],
+    ],
+    [
         'id' => '2026-12-04-6',
         'versi' => '1.81',
         'guru' => [

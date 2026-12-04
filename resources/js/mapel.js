@@ -17,6 +17,14 @@ export function kelompokkanMapel(mapel) {
     ].filter((kelompok) => kelompok.mapel.length)
 }
 
+// Judul kelompok satu mapel, kembar dengan judul di kelompokkanMapel. Dipakai
+// tombol Mapel untuk di PilihMapel.
+export function kelompokMapel(mapel) {
+    if (mapel?.agama) return 'Agama'
+
+    return mapel?.jurusan || 'Umum'
+}
+
 // Jurusan atau agama yang dituju mapel, null untuk mapel umum.
 export function sasaranMapel(mapel) {
     return mapel?.jurusan ?? mapel?.agama ?? null

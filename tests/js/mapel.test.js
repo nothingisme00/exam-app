@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { jumlahCocok, kelasCocok, kelompokkanMapel, namaPaket, sasaranMapel } from '../../resources/js/mapel.js'
+import { jumlahCocok, kelasCocok, kelompokMapel, kelompokkanMapel, namaPaket, sasaranMapel } from '../../resources/js/mapel.js'
 
 // Kembaran SasaranMapel::jumlahCocok di server.
 describe('jumlahCocok', () => {
@@ -119,5 +119,26 @@ describe('namaPaket', () => {
     // Kelas yang dicentang lalu tersaring mapel tidak ikut dihitung.
     it('kelas yang tidak cocok diabaikan', () => {
         expect(namaPaket('UAS', dpkFarmasi, kelasX, [1, 2, 3])).toBe('UAS - Dasar Program Keahlian - Kelas X FARMASI')
+    })
+})
+
+// Tombol Mapel untuk di PilihMapel memakai judul yang sama dengan
+// kelompokkanMapel.
+describe('kelompokMapel', () => {
+    it('umum, jurusan, dan agama', () => {
+        expect(kelompokMapel({ jurusan: null, agama: null })).toBe('Umum')
+        expect(kelompokMapel({ jurusan: 'DKV', agama: null })).toBe('DKV')
+        expect(kelompokMapel({ jurusan: null, agama: 'Kristen' })).toBe('Agama')
+    })
+
+    it('judulnya ada di kelompokkanMapel', () => {
+        const mapel = [
+            { id: 1, jurusan: null, agama: null },
+            { id: 2, jurusan: 'DKV', agama: null },
+            { id: 3, jurusan: null, agama: 'Islam' },
+        ]
+        const judul = kelompokkanMapel(mapel).map((satu) => satu.judul)
+
+        mapel.forEach((satu) => expect(judul).toContain(kelompokMapel(satu)))
     })
 })

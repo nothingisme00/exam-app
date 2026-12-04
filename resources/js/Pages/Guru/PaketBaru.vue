@@ -43,6 +43,7 @@ const isian = useForm({
 const mapelTerpilih = computed(() => props.mapel.find((satu) => satu.id === isian.mapel_id) ?? null)
 
 const tingkat = ref(null)
+const jenjangTerpilih = computed(() => props.jenjang.find((satu) => satu.tingkat === tingkat.value) ?? null)
 const sasaran = useTemplateRef('sasaran')
 const jumlahSiswa = computed(() => sasaran.value?.jumlahSiswa ?? 0)
 
@@ -52,7 +53,7 @@ const jumlahSiswa = computed(() => sasaran.value?.jumlahSiswa ?? 0)
 const namaUsulan = computed(() => namaPaket(
     sebutUjian(isian.jenis_ujian),
     mapelTerpilih.value,
-    props.jenjang.find((satu) => satu.tingkat === tingkat.value),
+    jenjangTerpilih.value,
     isian.kelas_ids,
 ))
 const namaDiubah = ref(false)
@@ -143,7 +144,7 @@ const bisaDibuat = computed(() => props.adaTahunAjaran && props.jenjang.length >
                     :kesalahan="isian.errors.kelas_ids"
                     :ringkasan="false"
                 >
-                    <PilihMapel v-model="isian.mapel_id" :mapel="mapel" :kesalahan="isian.errors.mapel_id" />
+                    <PilihMapel v-model="isian.mapel_id" :mapel="mapel" :jenjang="jenjangTerpilih" :kesalahan="isian.errors.mapel_id" />
                 </PilihSasaran>
             </section>
 
