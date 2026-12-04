@@ -55,20 +55,23 @@ class DashboardController extends Controller
         ]);
     }
 
-    // Angka kecil, kartu paket milik guru, daftar pekerjaan, dan hasil ujian
-    // terakhir disusun PekerjaanGuru. Kolom kanan berisi ujian terdekat dan
-    // kalender, keduanya dari satu jadwal JadwalGuru.
+    // Kartu paket, daftar pekerjaan, dan empat angka disusun PekerjaanGuru,
+    // mengikuti gambar contoh pemilik produk 4 Desember 2026. Kartu paket dan
+    // kalender memakai satu jadwal dari JadwalGuru.
     public function guru(Request $request): Response
     {
-        $jadwal = JadwalGuru::untuk($request->user());
+        $guru = $request->user();
+        $jadwal = JadwalGuru::untuk($guru);
+        $pekerjaan = PekerjaanGuru::untuk($guru);
 
         return Inertia::render('Guru/Beranda', [
-            'angka' => PekerjaanGuru::angka($request->user()),
-            'paket' => PekerjaanGuru::paketSaya($request->user()),
-            'pekerjaan' => PekerjaanGuru::untuk($request->user()),
-            'hasil' => PekerjaanGuru::hasilTerakhir($request->user()),
-            'terdekat' => JadwalGuru::terdekat($jadwal),
-            'tanggal' => TanggalPenting::guru($request->user(), $jadwal),
+            'angka' => PekerjaanGuru::angka($guru),
+            'paket' => PekerjaanGuru::paketSaya($guru, $jadwal, $pekerjaan[0]['paket_id'] ?? null),
+            'pekerjaan' => $pekerjaan,
+            'tanggal' => TanggalPenting::guru($guru, $jadwal),
+            // Ditulis server, karena data bahasa Indonesia di Chrome lama belum
+            // tentu ada, sama dengan beranda siswa.
+            'hariIni' => now()->translatedFormat('l, j F Y'),
             // Ditulis operator di halaman Tampilan sekolah, misalnya tenggat
             // atau rapat. Kosong berarti tidak tampil.
             'pesanOperator' => TampilanSekolah::isi($request->user()->sekolah)['pesan_guru'],

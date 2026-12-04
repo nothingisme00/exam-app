@@ -81,6 +81,35 @@ class PaketUjian extends Model
     // Dikembalikan operator dan belum dikirim lagi, dengan atau tanpa catatan.
     // Dulu dibaca dari catatan_panitia, jadi pengembalian tanpa catatan tidak
     // bertanda sama sekali.
+    // Nama pendek untuk beranda guru, misalnya "UAS MTK Kelas X", dari
+    // potongan terakhir nama usulan. Nama yang diketik guru sendiri dipakai
+    // utuh, karena tidak bisa dipotong dengan aman. Mapel wajib sudah dimuat.
+    public function namaSingkat(array $sebutan): string
+    {
+        $tujuan = $this->tujuan();
+
+        return $tujuan === null
+            ? $this->nama
+            : ($sebutan[$this->jenis_ujian] ?? $this->jenis_ujian).' '.$this->mapel->kode.' '.$tujuan;
+    }
+
+    // "Matematika, Kelas X" untuk judul kartu paket beranda guru.
+    public function judulMapel(): string
+    {
+        $tujuan = $this->tujuan();
+
+        return $tujuan === null ? $this->nama : $this->mapel->nama.', '.$tujuan;
+    }
+
+    // Potongan terakhir nama usulan "UAS - Matematika - Kelas X", atau null
+    // kalau namanya bukan bentuk itu.
+    private function tujuan(): ?string
+    {
+        $potong = explode(' - ', $this->nama);
+
+        return count($potong) >= 3 ? end($potong) : null;
+    }
+
     public function dikembalikan(): bool
     {
         return $this->status === 'draf' && $this->dikembalikan_pada !== null;

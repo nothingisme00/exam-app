@@ -5,12 +5,12 @@ import { bacaBilahTertutup, bacaKelompokBuka, bacaPil, simpanBilahTertutup, simp
 import { belumDilihat, tandaiDilihat } from '../dikembalikan.js'
 import { layarLg, layarSm, papanKetikTerbuka } from '../layar.js'
 import { JEDA_PERIKSA_DETIK, isiKartu, perluTampil, periksaPembaruan, tandaiDitutup } from '../pembaruan.js'
+import { singkatan } from '../merek.js'
 import { segarBerkala } from '../segar.js'
 import { buangSemuaDraf } from '../soal/draf.js'
 import { jawabPertanyaan, pertanyaan } from '../tanya.js'
 import { bacaTema, pasangTema, simpanTema } from '../tema.js'
 import Ikon from '../Komponen/Ikon.vue'
-import IkonMenu from '../Komponen/IkonMenu.vue'
 import KartuPembaruan from '../Komponen/KartuPembaruan.vue'
 import KartuPopup from '../Komponen/KartuPopup.vue'
 
@@ -35,6 +35,10 @@ const props = defineProps({
     judul: { type: String, required: true },
     keterangan: { type: String, default: '' },
     lebar: { type: String, default: 'max-w-3xl' },
+    // Tulisan kecil di atas judul staf, misalnya nama sekolah dan hari di
+    // beranda guru sejak 4 Desember 2026. Guru di HP memakainya sebagai
+    // pengganti nama sekolah.
+    atasJudul: { type: String, default: '' },
     // False di halaman tulis soal, supaya bilah Kirim tidak memakan layar HP
     // selama papan ketik terbuka, pilihan pemilik produk 19 November 2026.
     kakiSaatMengetik: { type: Boolean, default: true },
@@ -110,6 +114,9 @@ const urutWarna = ref(urutSedang.value)
 // Nama dan logo di kepala bilah samping. Servernya yang memilih antara
 // nama sekolah dan nama aplikasi, karena superadmin tidak punya sekolah.
 const merek = computed(() => halaman.props.merek)
+
+// Ubin tombol buka tutup bilah, misalnya GIM, sejak 4 Desember 2026.
+const ubin = computed(() => singkatan(merek.value?.nama) || 'U')
 
 // Bilah hanya melebar dan menyempit, keputusan pemilik produk 3 Oktober
 // 2026. Di layar lebar bilah yang tertutup tinggal deret ikon 64 piksel yang
@@ -413,7 +420,7 @@ function tekanUrungkan() {
          November 2026. Kelas staf hanya latar dan mode gelap. -->
     <div class="rapi min-h-screen" :class="{ staf: adaMenu }">
         <!-- Latar gelap hanya di layar sempit, tempat bilah menutupi halaman.
-             Menekannya sama dengan menekan tombol tiga garis. -->
+             Menekannya sama dengan menekan ubin buka tutup. -->
         <Transition
             enter-from-class="opacity-0"
             leave-to-class="opacity-0"
@@ -428,22 +435,23 @@ function tekanUrungkan() {
             />
         </Transition>
 
-        <!-- Satu tombol tiga garis yang diam dan tetap tiga garis, keputusan
-             pemilik produk 3 Oktober 2026. Bilah samping putih sejak 27
-             November 2026, jadi tombolnya selalu abu tua. Letaknya sama dengan
-             pengganjal di kepala bilah dan di bilah atas. Paling depan di
-             urutan Tab. -->
+        <!-- Satu tombol buka tutup berupa ubin singkatan sekolah, misalnya GIM,
+             keputusan pemilik produk 4 Desember 2026 yang menggantikan tombol
+             tiga garis 3 Oktober 2026. Ubinnya biru warna sekolah, jadi terbaca
+             di atas bilah biru tua maupun bilah atas HP yang terang. Letaknya
+             sama dengan pengganjal di kepala bilah dan di bilah atas. Paling
+             depan di urutan Tab. -->
         <button
             v-if="pakaiBilah"
             type="button"
-            class="fixed top-4.5 left-2 z-45 flex h-11 w-12 items-center justify-center rounded-tombol text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+            class="fixed top-4 left-2 z-45 flex size-12 items-center justify-center rounded-xl bg-merek-700 text-base font-bold tracking-tight text-white hover:bg-merek-600"
             aria-controls="bilah-samping"
             :aria-expanded="! bilahTertutup"
             :aria-label="bilahTertutup ? 'Tampilkan menu' : 'Sembunyikan menu'"
             :title="bilahTertutup ? 'Tampilkan menu' : 'Sembunyikan menu'"
             @click="aturBilah(! bilahTertutup)"
         >
-            <IkonMenu kelas="h-6 w-6" />
+            {{ ubin }}
         </button>
 
         <!-- Hanya melebar dan menyempit: 64 ke 288 piksel di layar lebar, 0
@@ -456,7 +464,7 @@ function tekanUrungkan() {
         <aside
             v-if="pakaiBilah"
             id="bilah-samping"
-            class="fixed inset-y-0 left-0 z-40 flex touch-pan-y flex-col overflow-hidden border-r border-slate-200 bg-white transition-[width,transform]"
+            class="bilah-tinta fixed inset-y-0 left-0 z-40 flex touch-pan-y flex-col overflow-hidden bg-tinta transition-[width,transform]"
             :class="[gerak, bilahTertutup ? 'bilah-ringkas w-0 lg:w-16' : 'w-72']"
             :style="geser !== null ? { transform: 'translateX(' + geser + 'px)', transition: 'none' } : null"
             :inert="bilahTertutup && ! layarLg"
@@ -465,25 +473,29 @@ function tekanUrungkan() {
             @touchend="akhirSentuh"
             @touchcancel="akhirSentuh"
         >
-            <!-- Nama sekolah dan peran hanya di sini, tidak di bilah atas,
+            <!-- Biru tua tetap untuk semua sekolah sejak 4 Desember 2026, lewat
+                 token tinta, bukan warna sekolah. Kelas bilah-tinta menjaga
+                 tulisannya tetap putih di tema gelap.
+
+                 Nama sekolah dan peran hanya di sini, tidak di bilah atas,
                  keputusan pemilik produk 1 Oktober 2026. Tingginya dipatok
                  h-20, sama dengan bilah atas halaman, supaya keduanya segaris
                  dan nama dua baris tidak rapat ke tepi atas layar. Jarak
                  kelompok dan kaki bilah sengaja rapat supaya menu operator
                  muat di tinggi 720. -->
-            <div class="flex h-20 shrink-0 items-center gap-3 border-b border-slate-100 px-2">
-                <!-- Tempat tombol tiga garis yang melayang di atasnya. -->
-                <span class="h-11 w-12 shrink-0" aria-hidden="true" />
+            <div class="flex h-20 shrink-0 items-center gap-3 px-2">
+                <!-- Tempat ubin buka tutup yang melayang di atasnya. -->
+                <span class="h-12 w-12 shrink-0" aria-hidden="true" />
 
                 <!-- Sengaja tanpa logo, karena ubin logo menghimpit nama
                      sekolah. Logo tetap tampil di layar masuk. Lebarnya
                      dipatok supaya nama dua baris tidak terlipat ulang
                      selama bilah melebar. -->
                 <div class="teks-bilah w-52 shrink-0">
-                    <p class="line-clamp-2 text-base leading-tight font-semibold text-slate-900" :title="merek.nama">
+                    <p class="line-clamp-2 text-base leading-tight font-semibold text-white" :title="merek.nama">
                         {{ merek.nama }}
                     </p>
-                    <p class="mt-0.5 truncate text-sm leading-tight text-slate-500" :title="pengguna.nama">
+                    <p class="mt-0.5 truncate text-sm leading-tight text-white/60" :title="pengguna.nama">
                         {{ pengguna.nama }}
                     </p>
                 </div>
@@ -493,7 +505,7 @@ function tekanUrungkan() {
                 <div ref="daftarMenu" class="relative">
                     <div
                         v-if="pil"
-                        class="pointer-events-none absolute inset-x-0 top-0 rounded-tombol bg-merek-50"
+                        class="pointer-events-none absolute inset-x-0 top-0 rounded-tombol bg-merek-700"
                         :class="pil.meluncur ? 'transition-transform duration-320 ease-laci motion-reduce:transition-none' : ''"
                         :style="{ height: pil.tinggi + 'px', transform: 'translateY(' + pil.atas + 'px)' }"
                         aria-hidden="true"
@@ -504,11 +516,11 @@ function tekanUrungkan() {
                              produk 3 Desember 2026. Di deret ikon judulnya
                              diganti garis tipis dan semua butirnya tampil,
                              jadi tiap ikon langsung membuka halamannya. -->
-                        <div v-if="satu.judul && deretIkon" class="mx-3 my-1.5 border-t border-slate-200" aria-hidden="true" />
+                        <div v-if="satu.judul && deretIkon" class="mx-3 my-1.5 border-t border-white/10" aria-hidden="true" />
                         <button
                             v-else-if="satu.judul"
                             type="button"
-                            class="judul-kelompok-bilah flex h-8 w-full items-center justify-between gap-2 rounded-tombol px-3 whitespace-nowrap hover:bg-slate-100 hover:text-slate-700"
+                            class="judul-kelompok-bilah flex h-8 w-full items-center justify-between gap-2 rounded-tombol px-3 whitespace-nowrap text-white/50 hover:bg-white/10 hover:text-white"
                             :aria-expanded="terbuka(satu)"
                             :aria-controls="'kelompok-' + urutan"
                             @click="alihKelompok(satu)"
@@ -523,7 +535,8 @@ function tekanUrungkan() {
                                      operator muat di tinggi 720 piksel. Di layar
                                      sempit tetap 44 karena dipakai jari.
                                      Butir yang sedang dibuka duduk di atas pil
-                                     biru muda, supaya letak orang terbaca sekilas.
+                                     biru warna sekolah bertulisan putih, supaya
+                                     letak orang terbaca sekilas.
                                      Pilnya satu benda di belakang semua butir,
                                      jadi butir wajib relative supaya di atasnya.
                                      Warnanya dari urutWarna supaya berganti
@@ -535,8 +548,8 @@ function tekanUrungkan() {
                                     :href="butir.alamat"
                                     class="butir-bilah relative flex min-h-11 w-full items-center gap-3 rounded-tombol px-3 py-2 text-base whitespace-nowrap lg:min-h-10"
                                     :class="butir.urut === urutWarna
-                                        ? 'font-semibold text-merek-700'
-                                        : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'"
+                                        ? 'font-semibold text-white'
+                                        : 'text-white/70 hover:bg-white/10 hover:text-white'"
                                     :title="bilahTertutup ? butir.nama : undefined"
                                     :data-urut="butir.urut"
                                     :aria-current="butir.sedang ? 'page' : undefined"
@@ -544,7 +557,7 @@ function tekanUrungkan() {
                                 >
                                     <Ikon
                                         :nama="butir.ikon"
-                                        :kelas="butir.urut === urutWarna ? 'h-6 w-6 shrink-0 text-merek-700' : 'h-6 w-6 shrink-0'"
+                                        kelas="h-6 w-6 shrink-0"
                                     />
 
                                     <span class="teks-bilah shrink-0">{{ butir.nama }}</span>
@@ -564,8 +577,8 @@ function tekanUrungkan() {
                     href="/guru/akun"
                     class="butir-bilah flex min-h-11 w-full items-center gap-3 rounded-tombol px-3 py-2 text-base whitespace-nowrap lg:min-h-10"
                     :class="halaman.url.startsWith('/guru/akun')
-                        ? 'bg-merek-50 font-semibold text-merek-700'
-                        : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'"
+                        ? 'bg-merek-700 font-semibold text-white'
+                        : 'text-white/70 hover:bg-white/10 hover:text-white'"
                     :title="bilahTertutup ? 'Akun saya' : undefined"
                     @click="pilihMenu"
                 >
@@ -575,7 +588,7 @@ function tekanUrungkan() {
 
                 <button
                     type="button"
-                    class="butir-bilah flex min-h-11 w-full items-center gap-3 rounded-tombol border border-red-100 bg-white px-3 py-2 text-base font-medium whitespace-nowrap text-red-700 hover:bg-red-50"
+                    class="butir-bilah flex min-h-11 w-full items-center gap-3 rounded-tombol px-3 py-2 text-base font-medium whitespace-nowrap text-red-300 hover:bg-white/10 hover:text-red-200"
                     :title="bilahTertutup ? 'Keluar' : undefined"
                     @click="keluar"
                 >
@@ -591,7 +604,7 @@ function tekanUrungkan() {
         >
             <!-- Bilah atas halaman, selalu tampil dan menempel di atas, atas
                  permintaan pemilik produk 1 Oktober 2026. Untuk staf isinya
-                 tombol tiga garis selama bilah samping tertutup, lalu judul
+                 ubin buka tutup selama bilah samping tertutup, lalu judul
                  halaman di kanan, tanpa nama sekolah. Tingginya minimal h-20,
                  sama dengan kepala bilah, supaya keduanya segaris. Siswa tidak
                  punya menu, jadi untuknya tetap ada logo, nama sekolah, dan
@@ -612,7 +625,7 @@ function tekanUrungkan() {
 
                 <!-- 80 piksel, sama dengan kepala bilah samping. Siswa 79
                      ditambah garis bawah 1 piksel. Jarak antar isi dirapatkan
-                     di HP supaya tombol tiga garis, judul, dan satu tombol muat
+                     di HP supaya ubin buka tutup, judul, dan satu tombol muat
                      dalam satu baris. Guru di HP cukup 64 piksel, karena tidak
                      ada kepala bilah yang perlu disejajarkan. Baris judul staf
                      selebar dan sejajar dengan main, supaya judul segaris dengan isi
@@ -627,10 +640,10 @@ function tekanUrungkan() {
                     ]"
                 >
                     <div v-if="! pakaiBilah || bilahTertutup" class="flex shrink-0 items-center gap-3" :class="{ 'lg:hidden': pakaiBilah }">
-                        <!-- Tempat tombol tiga garis yang melayang di atasnya,
+                        <!-- Tempat ubin buka tutup yang melayang di atasnya,
                              hanya di HP. Di layar lebar tombolnya duduk di
                              deret ikon. -->
-                        <span v-if="pakaiBilah" class="h-11 w-12 shrink-0" aria-hidden="true" />
+                        <span v-if="pakaiBilah" class="h-12 w-12 shrink-0" aria-hidden="true" />
 
                         <!-- Guru dengan nav bawah tidak punya tombol tiga
                              garis. Tempatnya dipakai Akun saya, supaya nav
@@ -670,7 +683,8 @@ function tekanUrungkan() {
                          2026. -->
                     <div class="flex min-w-32 flex-1" :class="{ 'justify-end': ! adaMenu }">
                         <div class="min-w-0" :class="{ 'text-right': ! adaMenu }">
-                            <p v-if="navBawah" class="truncate text-sm text-slate-600" :title="merek.nama">{{ merek.nama }}</p>
+                            <p v-if="atasJudul" class="truncate text-sm text-slate-600" :title="atasJudul">{{ atasJudul }}</p>
+                            <p v-else-if="navBawah" class="truncate text-sm text-slate-600" :title="merek.nama">{{ merek.nama }}</p>
 
                             <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5" :class="{ 'justify-end': ! adaMenu }">
                                 <!-- Judul staf boleh dua baris dan sedikit lebih
@@ -678,7 +692,9 @@ function tekanUrungkan() {
                                      tidak terpotong titik tiga. -->
                                 <h1
                                     class="min-w-0 font-bold tracking-tight"
-                                    :class="adaMenu ? 'line-clamp-2 text-xl leading-tight wrap-break-word sm:text-2xl' : 'truncate text-lg leading-snug'"
+                                    :class="adaMenu
+                                        ? ['line-clamp-2 text-xl leading-tight wrap-break-word', atasJudul ? 'sm:text-3xl' : 'sm:text-2xl']
+                                        : 'truncate text-lg leading-snug'"
                                     :title="judul"
                                 >
                                     {{ judul }}
@@ -702,10 +718,17 @@ function tekanUrungkan() {
                          November 2026. Di bilah atas, bukan bilah samping,
                          karena menu operator sudah pas di tinggi 720 dan guru
                          di HP tidak punya bilah samping. -->
+                    <!-- Kotak nama di kanan atas beranda guru sejak 4 Desember
+                         2026, hanya layar lebar. Di HP guru sudah punya
+                         bulatan Akun saya di kiri. -->
+                    <div v-if="$slots.profil" class="hidden shrink-0 lg:flex">
+                        <slot name="profil" />
+                    </div>
+
                     <button
                         v-if="adaMenu"
                         type="button"
-                        class="flex size-11 shrink-0 items-center justify-center rounded-tombol text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                        class="flex size-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                         :aria-label="gelap ? 'Mode terang' : 'Mode gelap'"
                         :title="gelap ? 'Mode terang' : 'Mode gelap'"
                         @click="gantiTema"

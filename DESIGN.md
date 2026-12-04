@@ -59,9 +59,10 @@ PRINSIP DESAIN
 
 SISTEM DESAIN (pakai persis ini di semua layar)
 
-Layar staf menu putih sejak 27 November 2026, pilihan pemilik produk. Untuk
+Layar staf menu putih sejak 27 November 2026, pilihan pemilik produk, dan
+bilahnya biru tua sejak 4 Desember 2026. Untuk
 operator, guru, dan superadmin aturan di bawah ditimpa begini: bilah samping
-putih dengan butir aktif merek-700 di atas pil merek-50, bilah atas tembus
+biru tua tetap (token tinta) dengan butir aktif putih di atas pil merek-700, bilah atas tembus
 pandang tanpa garis dengan judul text-2xl sejajar tepi kiri isi yang di tengah, kartu
 daftar dan tabel bergaris 1 piksel bersudut 16 piksel dengan bayangan halus,
 tombol dan isian 10 piksel, lencana bulat penuh, latar #F6F7FB.
@@ -192,11 +193,10 @@ Bilah samping staf:
   diunduh di jaringan sekolah yang lemah.
 - Tombol hanya berisi ikon wajib punya aria-label. Tanpa itu pengguna
   pembaca layar hanya mendengar kata tombol.
-- Bilah samping putih bergaris kanan slate-200 sejak 27 November 2026.
-  Sebelumnya warna sekolah merek-800 (30 September), dan sebelum itu tinta
-  biru kehitaman.
-- Tulisan redup di bilah paling redup slate-500. Slate-400 berkontras di
-  bawah 4,5 banding 1 di atas putih.
+- Bilah samping biru tua tetap untuk semua sekolah sejak 4 Desember 2026,
+  token tinta. Sebelumnya putih (27 November), warna sekolah merek-800 (30
+  September), dan sebelum itu tinta biru kehitaman.
+- Tulisan di bilah putih tembus white/70, judul kelompok white/50.
 - Sejak 3 Oktober 2026 bilah hanya melebar dan menyempit, atas permintaan
   pemilik produk. Di layar lebar yang tertutup jadi deret ikon 64 piksel
   dan terbuka 288 piksel. Di HP yang tertutup hilang dan terbuka melebar
@@ -205,8 +205,9 @@ Bilah samping staf:
   sendiri kalau perangkatnya minta gerakan dikurangi.
 - Pil butir aktif meluncur ke butir yang diklik, butir mengecil sedikit
   saat ditekan, dan di HP bilah bisa ditutup dengan menggeser ke kiri.
-- Satu tombol tiga garis yang diam dan tetap tiga garis di pojok kiri
-  atas, tanpa berubah bentuk.
+- Bilah biru tua tetap untuk semua sekolah sejak 4 Desember 2026, dan
+  tombol buka tutupnya ubin singkatan sekolah (misalnya GIM) di pojok kiri
+  atas, menggantikan tombol tiga garis.
 - Keadaannya diingat per perangkat lewat `resources/js/bilah.js`. Yang
   belum pernah memilih mulai dengan bilah tampil di layar lebar dan
   tersembunyi di HP.
@@ -219,9 +220,8 @@ Bilah samping staf:
   memilih menu, karena kalau tidak ia menutupi halaman tujuan.
 - Selama tersembunyi di HP bilahnya inert, jadi Tab tidak masuk ke tautan
   yang tidak terlihat. Deret ikon di layar lebar tetap bisa dipakai.
-- Paling atas tombol tiga garis lalu nama sekolah dan peran, dipisah garis
-  tipis dari menu. Tombolnya di titik yang sama persis dengan tombol di
-  bilah putih. Tanpa logo, atas permintaan pemilik produk 1 Oktober 2026,
+- Paling atas ubin singkatan sekolah sebagai tombol buka tutup, lalu nama
+  sekolah dan peran. Tanpa logo, atas permintaan pemilik produk 1 Oktober 2026,
   karena ubin logo menghimpit nama sekolah. Logo tetap tampil di layar
   masuk. Paling bawah satu tombol Keluar bergaris dan bertulisan,
   tanpa blok akun.

@@ -77,7 +77,7 @@ const singkat = (teks) => new Date(tampil.value.tahun, tampil.value.bulan, Numbe
                 <span v-if="! satu" />
                 <span v-else class="flex h-10 flex-col items-center justify-center gap-0.5">
                     <span
-                        class="flex h-7 w-7 items-center justify-center rounded-full"
+                        class="flex h-8 w-9 items-center justify-center rounded-lg"
                         :class="satu.tanggal === hariIni ? 'bg-merek-700 font-semibold text-white' : 'text-slate-800'"
                     >
                         {{ satu.hari }}
@@ -87,14 +87,16 @@ const singkat = (teks) => new Date(tampil.value.tahun, tampil.value.bulan, Numbe
             </template>
         </div>
 
+        <!-- Satu baris berlatar per tanggal penting, meniru gambar contoh
+             pemilik produk 4 Desember 2026. Ujian guru membawa jam dan jumlah
+             kelasnya, satu baris per ujian. Butir tenggat dan superadmin tanpa
+             jam. Sebaris, karena Vue membuang spasi di antara elemen yang
+             ditulis di baris berbeda. -->
         <ul v-if="bulanIni.length" class="mt-3 space-y-2 border-t border-slate-200 pt-3">
-            <li v-for="(satu, urut) in bulanIni" :key="urut" class="flex gap-3 text-sm">
-                <span class="w-14 shrink-0 font-semibold text-merek-800">{{ singkat(satu.tanggal) }}</span>
+            <li v-for="(satu, urut) in bulanIni" :key="urut" class="flex gap-2.5 rounded-xl bg-slate-50 px-3 py-2.5 text-sm">
+                <span class="mt-1.5 size-2 shrink-0 rounded-full bg-merek-700" aria-hidden="true" />
                 <span class="min-w-0 text-slate-700">
-                    {{ satu.teks }}
-                    <!-- Jumlah kelas dan jam ujian guru, satu baris per ujian
-                         sejak 4 Desember 2026. Butir superadmin tidak punya. -->
-                    <span v-if="satu.keterangan" class="block text-slate-500">{{ satu.keterangan }}</span>
+                    <span class="font-semibold whitespace-nowrap text-slate-900">{{ singkat(satu.tanggal) }}<template v-if="satu.jam">, {{ satu.jam }}</template></span> {{ satu.teks }}<template v-if="satu.keterangan"> · <span class="whitespace-nowrap">{{ satu.keterangan }}</span></template>
                 </span>
             </li>
         </ul>

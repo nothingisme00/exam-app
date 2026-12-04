@@ -41,6 +41,11 @@
        Sengaja bukan hijau. Di layar siswa hijau emerald berarti tersimpan dan
        terisi, dan tombol Kumpulkan yang hijau gampang terbaca sebagai aman
        padahal tidak bisa dibatalkan. */
+    /* Biru tua bilah samping staf dan kartu Langkah berikutnya beranda guru,
+       sama untuk semua sekolah atas pilihan pemilik produk 4 Desember 2026,
+       jadi bukan token merek. Menggantikan bilah putih 27 November 2026. */
+    --color-tinta: #101b3d;
+
     --color-merek-50: #eef4fc;
     --color-merek-100: #d9e6f8;
     --color-merek-200: #b3cdf0;
@@ -283,6 +288,30 @@
 
 [data-tema='gelap'] .staf {
     background-color: #232427;
+}
+
+/* Bilah samping dan kartu biru tua tetap bertulisan putih di tema gelap.
+   Tanpa ini white/70 ikut jadi warna kartu gelap dan hilang di atas biru tua. */
+[data-tema='gelap'] .bilah-tinta {
+    --color-white: #fff;
+}
+
+/* Ubin hiasan empat kartu angka beranda guru, ungu dan oranye, yang tidak
+   ikut dibalik di blok palet tema gelap. */
+[data-tema='gelap'] .bg-violet-50 {
+    background-color: #352f4a;
+}
+
+[data-tema='gelap'] .text-violet-700 {
+    color: #c4b5fd;
+}
+
+[data-tema='gelap'] .bg-orange-50 {
+    background-color: #3f3127;
+}
+
+[data-tema='gelap'] .text-orange-700 {
+    color: #fdba74;
 }
 
 [data-tema='gelap'] .kepala-staf {

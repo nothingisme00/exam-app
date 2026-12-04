@@ -7,8 +7,8 @@ use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\PeriodeSetoran;
 use App\Models\PesertaUjian;
-use App\Models\SesiUjian;
 use App\Models\TahunAjaran;
+use Illuminate\Support\Collection;
 
 // Halaman utama guru menjawab sekarang harus apa, karena guru memakai
 // aplikasi ini beberapa kali setahun dan pasti lupa caranya setiap kali.
@@ -37,9 +37,12 @@ class PekerjaanGuru
         ];
     }
 
-    // Paket yang masih berjalan, draf paling dulu karena di sanalah guru
-    // masih bekerja. Paket selesai tetap ada di menu Paket ujian.
-    public static function paketSaya(Pengguna $guru): array
+    // Kartu paket di beranda guru, mengikuti gambar contoh pemilik produk 4
+    // Desember 2026: lima langkah dari soal disusun sampai nilai dirilis, lalu
+    // tiga angka. Paket pertama adalah paket milik pekerjaan paling atas,
+    // supaya kartu dan Langkah berikutnya membicarakan hal yang sama. Paket
+    // selesai tetap ada di menu Paket ujian.
+    public static function paketSaya(Pengguna $guru, Collection $jadwal, ?int $dulu = null): array
     {
         $tahun = TahunAjaran::aktif($guru->sekolah_id);
 
@@ -50,31 +53,121 @@ class PekerjaanGuru
         $paket = PaketUjian::where('tahun_ajaran_id', $tahun->id)
             ->where('dibuat_oleh', $guru->id)
             ->where('status', '!=', 'selesai')
-            ->withCount('soal')
+            ->with('mapel:id,kode,nama')
+            ->withCount([
+                'soal',
+                'peserta as jumlah_peserta',
+                'peserta as dikumpulkan' => fn ($isi) => $isi->where('status', 'dikumpulkan'),
+                'peserta as belum_dirilis' => fn ($isi) => $isi->where('status', 'dikumpulkan')->where('dirilis', false),
+                'soal as jumlah_esai' => fn ($isi) => $isi->where('jenis', 'esai'),
+            ])
+            ->withAvg(['peserta as rata_rata' => fn ($isi) => $isi->where('status', 'dikumpulkan')], 'nilai')
+            ->orderByRaw('case when id = ? then 0 else 1 end', [$dulu ?? 0])
             ->orderByRaw("case status when 'draf' then 0 when 'diajukan' then 1 else 2 end")
             ->orderByDesc('id')
             ->get();
-        $periode = PeriodeSetoran::where('tahun_ajaran_id', $tahun->id)->get()->keyBy('jenis_ujian');
+        $tampil = $paket->take(self::KARTU_PAKET);
+        $segel = SegelPaket::tersegelBanyak($tampil);
+        $sebutan = TampilanSekolah::sebutan($guru->sekolah);
+        $namaLengkap = TampilanSekolah::namaLengkap($guru->sekolah) + [PaketUjian::ULANGAN => 'Ulangan harian'];
 
         return [
             'jumlah' => $paket->count(),
-            'daftar' => $paket->take(self::KARTU_PAKET)->map(fn (PaketUjian $satu) => [
-                'id' => $satu->id,
-                'nama' => $satu->nama,
-                'status' => $satu->status,
-                // Ulangan harian yang terkunci tertulis Dijadwalkan, bukan
-                // Disetujui, lewat lencanaPaket di beranda.js.
-                'jenis_ujian' => $satu->jenis_ujian,
-                'dikembalikan' => $satu->dikembalikan(),
-                'jumlah_soal' => $satu->soal_count,
-                'target' => $satu->jumlah_soal_ditulis,
-                // Ulangan harian yang sudah dijadwalkan disegel sampai jam
-                // ulangan, jadi rumahnya halaman Jadwal, sama dengan daftar
-                // Paket ujian.
-                'alamat' => '/guru/paket/'.$satu->id.($satu->jenis_ujian === PaketUjian::ULANGAN && $satu->status !== 'draf' ? '/jadwal' : ''),
-                ...self::tenggat($satu->status === 'draf' ? $periode->get($satu->jenis_ujian)?->tenggat : null),
-            ])->values()->all(),
+            'daftar' => $tampil->map(function (PaketUjian $satu) use ($jadwal, $segel, $sebutan, $namaLengkap) {
+                $pertama = $jadwal->firstWhere('paket_id', $satu->id);
+                $diujikan = $satu->dikumpulkan > 0 && KoreksiEsai::alasanBelumBisa($satu) === null;
+                $esaiBelum = $diujikan ? self::esaiBelum($satu) : null;
+
+                return [
+                    'id' => $satu->id,
+                    'label' => $namaLengkap[$satu->jenis_ujian] ?? $satu->jenis_ujian,
+                    'judul' => $satu->judulMapel(),
+                    'singkat' => $satu->namaSingkat($sebutan),
+                    'meta' => implode(' · ', array_filter([
+                        $pertama ? $pertama['mulai']->translatedFormat('j M, H:i') : null,
+                        $pertama ? JadwalGuru::isi($pertama) : null,
+                        $satu->soal_count.' soal',
+                    ])),
+                    'langkah' => self::langkah($satu, $pertama, $diujikan, $esaiBelum),
+                    'angka' => [
+                        'rata_rata' => $satu->rata_rata === null ? null : round((float) $satu->rata_rata, 2),
+                        'dikumpulkan' => $satu->dikumpulkan,
+                        'peserta' => $satu->jumlah_peserta,
+                        'esai_belum' => $esaiBelum,
+                    ],
+                    // Paket yang sudah ada yang mengumpulkan rumahnya rekap.
+                    // Ulangan harian yang sudah dijadwalkan disegel sampai jam
+                    // ulangan, jadi rumahnya halaman Jadwal, sama dengan
+                    // daftar Paket ujian.
+                    'alamat' => match (true) {
+                        $satu->dikumpulkan > 0 && ! $segel->get($satu->id, false) => '/guru/hasil/'.$satu->id.'/rekap',
+                        $satu->jenis_ujian === PaketUjian::ULANGAN && $satu->status !== 'draf' => '/guru/paket/'.$satu->id.'/jadwal',
+                        default => '/guru/paket/'.$satu->id,
+                    },
+                ];
+            })->values()->all(),
         ];
+    }
+
+    // Lima langkah satu paket. Yang sekarang adalah langkah pertama yang
+    // belum selesai, sisanya belum.
+    private static function langkah(PaketUjian $paket, ?array $pertama, bool $diujikan, ?int $esaiBelum): array
+    {
+        $ulangan = $paket->jenis_ujian === PaketUjian::ULANGAN;
+        $dikirim = $paket->status !== 'draf';
+        $disetujui = in_array($paket->status, ['terkunci', 'selesai'], true);
+        $dikoreksi = $diujikan && $esaiBelum === 0;
+        $dirilis = $dikoreksi && $paket->belum_dirilis === 0;
+
+        $daftar = [
+            [
+                'judul' => 'Soal disusun',
+                'keterangan' => $paket->soal_count.($paket->jumlah_soal_ditulis ? '/'.$paket->jumlah_soal_ditulis : '').' soal',
+                'selesai' => $dikirim,
+            ],
+            [
+                'judul' => $ulangan ? 'Dijadwalkan' : 'Disetujui',
+                'keterangan' => match (true) {
+                    $disetujui => $ulangan ? 'Sudah dijadwalkan' : 'Paket final',
+                    $dikirim => 'Menunggu operator',
+                    $paket->dikembalikan() => 'Dikembalikan',
+                    default => $ulangan ? 'Belum dijadwalkan' : 'Belum dikirim',
+                },
+                'selesai' => $disetujui,
+            ],
+            [
+                'judul' => 'Diujikan',
+                'keterangan' => $pertama ? $pertama['mulai']->translatedFormat('j M, H:i') : 'Belum dijadwalkan',
+                'selesai' => $diujikan,
+            ],
+            [
+                'judul' => 'Esai dikoreksi',
+                'keterangan' => match (true) {
+                    $paket->jumlah_esai === 0 => 'Tanpa esai',
+                    ! $diujikan => 'Sesudah ujian',
+                    $esaiBelum > 0 => $esaiBelum.' menunggu',
+                    default => $paket->dikumpulkan.' siswa',
+                },
+                'selesai' => $dikoreksi,
+            ],
+            [
+                'judul' => 'Nilai dirilis',
+                'keterangan' => match (true) {
+                    $dirilis => 'Dirilis',
+                    $dikoreksi => 'Menunggu Anda',
+                    default => 'Sesudah koreksi',
+                },
+                'selesai' => $dirilis,
+            ],
+        ];
+
+        $sekarang = collect($daftar)->search(fn (array $satu) => ! $satu['selesai']);
+
+        return collect($daftar)->map(fn (array $satu, int $urut) => [
+            'judul' => $satu['judul'],
+            'keterangan' => $satu['keterangan'],
+            'keadaan' => $satu['selesai'] ? 'selesai' : ($urut === $sekarang ? 'sekarang' : 'belum'),
+        ])->all();
     }
 
     // Angka kecil di atas beranda, sejak 4 Desember 2026. Siswa dihitung dari
@@ -90,57 +183,17 @@ class PekerjaanGuru
 
         $paket = PaketUjian::where('tahun_ajaran_id', $tahun->id)
             ->where('dibuat_oleh', $guru->id)
+            ->with('mapel:id,kode')
             ->withCount('soal')
-            ->get(['id']);
+            ->get(['id', 'mapel_id']);
 
         return [
             'paket' => $paket->count(),
             'soal' => (int) $paket->sum('soal_count'),
             'siswa' => PesertaUjian::whereIn('paket_id', $paket->pluck('id'))->distinct()->count('siswa_id'),
+            // Untuk kotak nama di kanan atas, misalnya Guru KKA.
+            'mapel' => $paket->pluck('mapel.kode')->unique()->sort()->values()->all(),
         ];
-    }
-
-    // Tiga paket yang terakhir diujikan dan sudah ada yang mengumpulkan,
-    // sejak 4 Desember 2026. Rata rata saja, tanpa nilai tertinggi dan
-    // terendah, karena DESIGN.md melarang peringkat. Paket yang masih
-    // disegel tidak ikut, karena rekapnya juga masih ditolak.
-    public static function hasilTerakhir(Pengguna $guru): array
-    {
-        $tahun = TahunAjaran::aktif($guru->sekolah_id);
-
-        if ($tahun === null) {
-            return [];
-        }
-
-        $paket = PaketUjian::where('tahun_ajaran_id', $tahun->id)
-            ->where('dibuat_oleh', $guru->id)
-            ->whereIn('status', ['terkunci', 'selesai'])
-            ->whereHas('peserta', fn ($isi) => $isi->where('status', 'dikumpulkan'))
-            ->withCount([
-                'peserta as jumlah_peserta',
-                'peserta as dikumpulkan' => fn ($isi) => $isi->where('status', 'dikumpulkan'),
-                'peserta as belum_dirilis' => fn ($isi) => $isi->where('status', 'dikumpulkan')->where('dirilis', false),
-            ])
-            ->withAvg(['peserta as rata_rata' => fn ($isi) => $isi->where('status', 'dikumpulkan')], 'nilai')
-            ->addSelect(['terakhir' => SesiUjian::selectRaw('max(jadwal_mulai)')
-                ->whereIn('id', PesertaUjian::select('sesi_id')->whereColumn('paket_id', 'paket_ujian.id'))])
-            ->orderByDesc('terakhir')
-            ->orderByDesc('id')
-            ->get();
-        $segel = SegelPaket::tersegelBanyak($paket);
-
-        return $paket->reject(fn (PaketUjian $satu) => $segel->get($satu->id, false))
-            ->take(3)
-            ->map(fn (PaketUjian $satu) => [
-                'id' => $satu->id,
-                'nama' => $satu->nama,
-                'rata_rata' => $satu->rata_rata === null ? null : round((float) $satu->rata_rata, 2),
-                'dikumpulkan' => $satu->dikumpulkan,
-                'peserta' => $satu->jumlah_peserta,
-                'belum_dirilis' => $satu->belum_dirilis,
-            ])
-            ->values()
-            ->all();
     }
 
     // Satu tagihan per jenis ujian yang targetnya sudah ditetapkan operator
@@ -191,6 +244,7 @@ class PekerjaanGuru
             ->get()
             ->map(fn (PaketUjian $paket) => [
                 'jenis' => 'dikembalikan',
+                'paket_id' => $paket->id,
                 'judul' => 'Paket '.$paket->nama.' dikembalikan operator',
                 'catatan' => $paket->catatan_panitia,
                 'alamat' => '/guru/paket/'.$paket->id,
@@ -227,11 +281,7 @@ class PekerjaanGuru
                 continue;
             }
 
-            $belum = $satu->jumlah_esai === 0 ? 0 : $satu->dikumpulkan * $satu->jumlah_esai
-                - Jawaban::whereIn('soal_id', $satu->soal()->where('jenis', 'esai')->select('soal.id'))
-                    ->whereIn('peserta_id', $satu->peserta()->where('status', 'dikumpulkan')->select('id'))
-                    ->whereNotNull('skor')
-                    ->count();
+            $belum = self::esaiBelum($satu);
 
             if ($belum > 0) {
                 $koreksi[] = [
@@ -258,6 +308,23 @@ class PekerjaanGuru
         return [...$koreksi, ...$rilis];
     }
 
+    // Esai yang belum diberi skor, dari pasangan siswa yang mengumpulkan dan
+    // soal esai dikurangi jawaban esai yang sudah berskor. Satu rumus untuk
+    // pekerjaan koreksi dan kartu paket, jadi keduanya tidak berbeda
+    // pendapat. Paket wajib membawa hitungan dikumpulkan dan jumlah_esai.
+    private static function esaiBelum(PaketUjian $paket): int
+    {
+        if ($paket->jumlah_esai === 0) {
+            return 0;
+        }
+
+        return $paket->dikumpulkan * $paket->jumlah_esai
+            - Jawaban::whereIn('soal_id', $paket->soal()->where('jenis', 'esai')->select('soal.id'))
+                ->whereIn('peserta_id', $paket->peserta()->where('status', 'dikumpulkan')->select('id'))
+                ->whereNotNull('skor')
+                ->count();
+    }
+
     // Satu tagihan per paket draf yang soalnya belum mencapai target dari
     // operator. Tenggatnya dari periode setoran jenis ujian paket itu, kalau
     // sudah ditetapkan. Dulu baris pertama saja, jadi paket UAS bisa
@@ -279,6 +346,7 @@ class PekerjaanGuru
 
                 return [
                     'jenis' => 'setoran',
+                    'paket_id' => $paket->id,
                     'judul' => 'Soal '.$paket->nama.' belum lengkap',
                     'mapel' => $paket->mapel->nama,
                     'terkumpul' => $paket->soal_count,

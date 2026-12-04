@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
-import { ikonTab, ikutiMerek, pasangMerek } from '../../resources/js/merek.js'
+import { ikonTab, ikutiMerek, pasangMerek, singkatan } from '../../resources/js/merek.js'
 
 // Vue lengkap menolak dimuat di atas dokumen palsu dari persiapan.js. Yang
 // dipakai hanya reaktivitas dan watch, jadi cukup intinya.
@@ -91,5 +91,21 @@ describe('ikon tab', () => {
         ['Smart School', 'S'],
     ])('%s berhuruf %s', (nama, huruf) => {
         expect(isiSvg(ikonTab({ nama }, '#2a62b8'))).toContain(`>${huruf}</text>`)
+    })
+})
+
+// Ubin di kepala bilah samping staf, menggantikan tombol tiga garis sejak 4
+// Desember 2026. Huruf pertama sampai tiga kata sesudah kata jenjang.
+describe('singkatan sekolah', () => {
+    it.each([
+        ['SMKS Galang Insan Mandiri', 'GIM'],
+        ['SMK Swasta Galang Insan Mandiri', 'GIM'],
+        ['SMK Contoh', 'C'],
+        ['SMKN 2 Bandung', '2B'],
+        ['Ujian Sekolah', 'US'],
+        ['Sekolah Menengah Kejuruan Bina Bangsa', 'SMK'],
+        ['', ''],
+    ])('%s jadi %s', (nama, hasil) => {
+        expect(singkatan(nama)).toBe(hasil)
     })
 })

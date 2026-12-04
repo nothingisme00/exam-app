@@ -26,23 +26,32 @@ return [
         'guru' => [
             [
                 'ikon' => 'beranda',
-                'judul' => 'Beranda lebih lengkap',
+                'judul' => 'Beranda baru',
                 'isi' => [
-                    'Angka paket, soal, siswa, dan esai di atas',
-                    'Hasil ujian terakhir beserta rata rata',
-                    'Ujian terdekat di atas kalender',
+                    'Kemajuan paket dari soal sampai nilai dirilis',
+                    'Langkah berikutnya di kanan atas',
+                    'Kalender satu baris per ujian',
                 ],
             ],
             [
-                'ikon' => 'sesi',
-                'judul' => 'Kalender lebih ringkas',
+                'ikon' => 'menu',
+                'judul' => 'Menu biru tua',
                 'isi' => [
-                    'Satu baris per ujian, bukan per ruang',
-                    'Jumlah kelas dan jam tertulis di bawahnya',
+                    'Menu samping berwarna biru tua',
+                    'Ketuk ubin sekolah untuk buka tutup menu',
                 ],
             ],
         ],
-        'operator' => [],
+        'operator' => [
+            [
+                'ikon' => 'menu',
+                'judul' => 'Menu biru tua',
+                'isi' => [
+                    'Menu samping berwarna biru tua',
+                    'Ketuk ubin sekolah untuk buka tutup menu',
+                ],
+            ],
+        ],
     ],
     [
         'id' => '2026-12-04-4',

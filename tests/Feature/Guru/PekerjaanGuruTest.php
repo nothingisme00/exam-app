@@ -331,13 +331,14 @@ class PekerjaanGuruTest extends TestCase
                 $this->assertSame(8, $paket['jumlah']);
                 $this->assertCount(6, $paket['daftar']);
                 $this->assertSame($draf->id, $paket['daftar'][0]['id']);
-                $this->assertSame(30, $paket['daftar'][0]['target']);
-                $this->assertNotContains('Lama', array_column($paket['daftar'], 'nama'));
-                $this->assertNotContains('Milik guru lain', array_column($paket['daftar'], 'nama'));
+                $this->assertSame('0/30 soal', $paket['daftar'][0]['langkah'][0]['keterangan']);
+                $this->assertNotContains('Lama', array_column($paket['daftar'], 'judul'));
+                $this->assertNotContains('Milik guru lain', array_column($paket['daftar'], 'judul'));
                 // Ulangan harian terjadwal rumahnya halaman Jadwal.
                 $this->assertStringEndsWith('/jadwal', $paket['daftar'][1]['alamat']);
-                // Supaya lencananya Dijadwalkan, bukan Disetujui.
-                $this->assertSame('UH', $paket['daftar'][1]['jenis_ujian']);
+                // Langkah keduanya Dijadwalkan, bukan Disetujui.
+                $this->assertSame('Ulangan harian', $paket['daftar'][1]['label']);
+                $this->assertSame('Dijadwalkan', $paket['daftar'][1]['langkah'][1]['judul']);
             }
         );
     }

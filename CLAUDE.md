@@ -63,7 +63,10 @@ computed `gerak` di `Utama.vue`. Batas 1024 piksel dibaca dari `layarLg` di
 
 Yang ikut:
 
-1. **Satu tombol tiga garis yang diam dan tetap tiga garis,** di
+1. **Dibatalkan 4 Desember 2026: tombol buka tutup sekarang ubin singkatan
+   sekolah,** lihat bagian beranda guru mengikuti gambar contoh di akhir
+   berkas. Kalimat berikut sejarahnya. **Satu tombol tiga garis yang diam
+   dan tetap tiga garis,** di
    `fixed top-4.5 left-2`, keputusan pemilik produk. Panah yang sempat ada
    di hari yang sama dibatalkan. Tombolnya abu tua `slate-700` sejak bilah
    samping putih 27 November 2026. Pengganjal `w-12` ada di kepala bilah
@@ -120,8 +123,10 @@ Yang berbeda hanya akibat ukuran layar, dan tiga hal ini sengaja:
 Selama tersembunyi di HP bilahnya `inert`, jadi Tab tidak masuk ke tautan
 yang tidak terlihat.
 
-**Bilah samping putih sejak 27 November 2026,** lihat bagian tampilan staf
-menu putih di akhir berkas. Paragraf berikut sejarahnya.
+**Bilah samping biru tua tetap untuk semua sekolah sejak 4 Desember 2026,**
+lihat bagian beranda guru mengikuti gambar contoh di akhir berkas. Sebelumnya
+putih sejak 27 November 2026, lihat bagian tampilan staf menu putih. Paragraf
+berikut sejarah yang lebih lama.
 
 **Bilah memakai warna sekolah `merek-800` sejak 30 September 2026,**
 jadi ikut kelima palet. Dulu tinta biru kehitaman, dan pemilik produk
@@ -12588,42 +12593,84 @@ di bawah tabel tetap menghitung yang tidak mengikuti ujian. Takaran selembar
 40 siswa belum diulang, tetapi kolom Nama lebih lebar dari sebelumnya. Tesnya
 `test_kolom_waktu_menulis_lama_mengerjakan`.
 
-## Perubahan 4 Desember 2026: beranda guru lebih berisi
 
-Pemilik produk mengirim tangkapan beranda guru yang sepi di kiri, sedangkan
-daftar di bawah kalender kepanjangan karena satu ujian di tujuh kelas tertulis
-tujuh baris. Dipilih: **kalender satu baris per ujian** (satu baris per hari
-dan kalender tanpa daftar tidak dipilih), lalu tiga isi baru, yaitu
-**ringkasan angka**, **ujian terdekat**, dan **hasil ujian terakhir**. Kelas
-wali tidak dipilih. Tidak ada migrasi.
+## Perubahan 4 Desember 2026: beranda guru mengikuti gambar contoh, bilah staf biru tua
 
-Susunannya: kolom kiri angka, pesan operator, Paket saya, Perlu dikerjakan,
-lalu Hasil ujian terakhir. Kolom kanan Ujian terdekat di atas kalender. Hal
-yang gampang rusak:
+Pemilik produk mengirim gambar contoh beranda guru dan minta dibuat seperti
+itu. Ini menggantikan versi pagi hari yang sama (angka kecil, Hasil ujian
+terakhir, Ujian terdekat). Dipilih:
 
-1. **Satu query jadwal, `App\Support\JadwalGuru::untuk`,** satu baris per
-   paket per jam mulai berisi jumlah kelas (di tahun ajaran ruangnya), siswa,
-   dan ruang. Dipakai `TanggalPenting::guru($guru, $jadwal)` dan
-   `JadwalGuru::terdekat`, jadi `DashboardController::guru` memanggilnya
-   sekali. Butir kalender guru membawa `keterangan` ("7 kelas · 10:15") yang
-   ditulis `Kalender.vue` di baris kedua. Butir superadmin tanpa kunci itu.
-2. **Ujian terdekat** adalah hari paling awal yang ujiannya belum lewat dan
-   ruangnya tidak ditutup semua, beserta semua ujian di hari itu. Keadaannya
-   Sedang berlangsung, Hari ini, Besok, atau "3 hari lagi". Kartunya
-   (`Komponen/UjianTerdekat.vue`) sengaja tanpa tautan, karena membuka paket
-   terkunci tercatat sebagai `lihat_paket_terkunci`.
-3. **Angka dari `PekerjaanGuru::angka`:** paket dan soal guru di tahun ajaran
-   aktif, dan Siswa diuji yaitu siswa berbeda yang dijadwalkan di paket guru,
-   bukan siswa sasaran yang tumpang tindih antar UTS dan UAS. Esai menunggu
-   dijumlah di layar dari pekerjaan koreksi. Barisnya hanya tampil kalau guru
-   punya paket.
-4. **Hasil terakhir dari `PekerjaanGuru::hasilTerakhir`,** paling banyak tiga,
-   urut jadwal ruang terakhir, tanpa paket yang masih disegel. Isinya rata rata
-   dari peserta yang mengumpulkan, tanpa nilai tertinggi dan terendah, dan
-   "Nilai belum ada" selama esai belum dikoreksi. Lencananya dibaca dari
-   pekerjaan lewat `paket_id` yang ditambahkan ke butir koreksi dan rilis,
-   supaya tidak berbeda pendapat dengan Perlu dikerjakan.
+- **bilah menu biru tua untuk semua staf** dengan biru tua tetap untuk semua
+  sekolah (ikut palet sekolah tidak dipilih), membatalkan bilah putih 27
+  November 2026
+- **ubin singkatan sekolah menggantikan tombol tiga garis** 3 Oktober 2026
+- **kartu besar berisi paket yang perlu dikerjakan,** bisa diganti lewat
+  tombol nama singkat (satu kartu per paket dan paket terbaru saja tidak
+  dipilih)
+- **bagian lain diringkas,** jadi Paket saya, Hasil ujian terakhir, dan Ujian
+  terdekat dibuang
+- **nama sekolah dan hari di atas "Halo, nama depan"** dan kotak nama "Guru
+  MTK" di kanan atas
+
+Huruf tetap Inter, bukan huruf gambar. Label kapital "UJIAN AKHIR SEMESTER"
+dan "LANGKAH BERIKUTNYA" diikuti sebagai pengecualian aturan label huruf
+biasa, khusus beranda guru. Tidak ada migrasi.
+
+**Bilah biru tua.** Token `--color-tinta` di `@theme`, bukan token merek.
+Butir `text-white/70`, butir aktif putih di pil `bg-merek-700`, judul
+kelompok `text-white/50`, Keluar `text-red-300`. Hal yang gampang rusak:
+
+1. **Aside wajib kelas `bilah-tinta`.** Di tema gelap `--color-white` jadi
+   warna kartu, jadi `white/70` hilang di atas biru tua. `.bilah-tinta`
+   mengembalikannya ke putih. Kartu Langkah berikutnya memakainya juga.
+2. **Ubin dari `singkatan` di `resources/js/merek.js`,** huruf pertama sampai
+   tiga kata sesudah kata jenjang (SMKS Galang Insan Mandiri jadi GIM). Pola
+   `JENJANG` sekarang ikut melewati SMKS. Ubin itu tombol buka tutup yang
+   sama (`aria-controls`, `aria-expanded`), `size-12` di `fixed top-4
+   left-2`, dan pengganjalnya `h-12 w-12`. `IkonMenu.vue` sudah dihapus.
+3. Butir 1 sampai 5 hal yang gampang rusak bilah samping di awal berkas tetap
+   berlaku.
+
+**Bagian atas.** `Utama.vue` mendapat prop `atasJudul` (tulisan kecil di atas
+judul, judulnya jadi `sm:text-3xl`, dan di HP guru menggantikan nama sekolah)
+dan celah `profil` (kanan atas, mulai `lg`). Tombol mode gelap staf jadi ubin
+putih bergaris. Beranda guru menerima `hariIni` dari server, dan kode mapel
+untuk "Guru MTK" dari `angka.mapel`, yaitu mapel paket guru itu karena
+aplikasi tidak mencatat mapel yang diajar.
+
+**Isi beranda** (`Pages/Guru/Beranda.vue`) satu grid sendiri tanpa celah
+`samping`, karena empat kartu angka selebar dua kolom. Urutan DOM sama
+dengan HP: Langkah berikutnya, kartu paket, empat angka, kalender. Mulai 1280
+piksel letaknya ditulis tegas. Hal yang gampang rusak:
+
+1. **Grid wajib `grid-cols-1`.** Tanpa itu kolom HP ikut melebar mengikuti
+   deretan tombol paket yang tidak terlipat, dan halaman meluap 590 piksel.
+2. **Kartu paket dari `PekerjaanGuru::paketSaya($guru, $jadwal, $dulu)`,**
+   `$dulu` adalah `paket_id` pekerjaan paling atas, jadi kartu dan Langkah
+   berikutnya membicarakan paket yang sama. Semua jenis pekerjaan sekarang
+   membawa `paket_id`. Tiap paket membawa `label`, `judul`, `singkat`,
+   `meta`, `langkah`, `angka`, dan `alamat`.
+3. **`judulMapel` dan `namaSingkat` di `PaketUjian`** memotong nama usulan
+   "UAS - Matematika - Kelas X". Nama yang diketik sendiri dipakai utuh.
+   Mapel wajib sudah dimuat.
+4. **Lima langkah dari `PekerjaanGuru::langkah`:** soal disusun (bukan
+   draf), disetujui atau dijadwalkan untuk ulangan harian, diujikan (ada yang
+   mengumpulkan dan `KoreksiEsai::alasanBelumBisa` null), esai dikoreksi, dan
+   nilai dirilis. Yang sekarang adalah langkah pertama yang belum selesai.
+5. **Satu rumus esai belum, `PekerjaanGuru::esaiBelum`,** dipakai pekerjaan
+   koreksi dan kartu paket. Paketnya wajib membawa hitungan `dikumpulkan` dan
+   `jumlah_esai`.
+6. **Kalender satu baris per ujian dari `JadwalGuru::untuk`,** satu query per
+   paket per jam mulai, dipakai juga `meta` kartu. Butir ujian membawa `jam`,
+   `teks` nama singkat, dan `keterangan` jumlah kelas.
+7. **Kartu tanpa tautan ke paket terkunci yang masih disegel.** `alamat`
+   menuju rekap hanya kalau sudah ada yang mengumpulkan dan segelnya terbuka.
+8. **Ubin ungu dan oranye empat kartu angka** punya pengecualian tema gelap
+   sendiri di `app.css`.
 
 Diperiksa lewat browse di 360, 1366, dan 1920 piksel di porta 8020 sebagai
-Budi SMK Contoh dengan dua ruang sementara paket 21 besok, yang sudah dihapus
-lagi. Tesnya di `tests/Feature/Guru/BerandaGuruTest.php` dan `BerandaTest`.
+Budi SMK Contoh dengan dua ruang sementara paket 21 besok yang sudah dihapus
+lagi, juga mode gelap, operator di 1366x720 dengan bilah terbuka dan deret
+ikon (butir terakhir 591, Keluar 664), dan laci menu operator di 360. Tesnya di
+`tests/Feature/Guru/BerandaGuruTest.php`, `BerandaTest`, `PekerjaanGuruTest`,
+dan `tests/js/merek.test.js`.

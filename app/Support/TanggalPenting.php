@@ -33,14 +33,16 @@ class TanggalPenting
                 'teks' => 'Batas pengumpulan soal '.($sebutan[$periode->jenis_ujian] ?? $periode->jenis_ujian),
             ]);
 
-        // Satu baris per ujian, bukan per ruang, sejak 4 Desember 2026.
+        // Satu baris per ujian, bukan per ruang, sejak 4 Desember 2026, dengan
+        // nama singkat seperti "UAS MTK Kelas X".
         $ujian = $jadwal->map(fn (array $satu) => [
             'tanggal' => $satu['mulai']->toDateString(),
-            'teks' => $satu['nama'],
-            'keterangan' => JadwalGuru::isi($satu).' · '.$satu['mulai']->format('H:i'),
+            'jam' => $satu['mulai']->format('H:i'),
+            'teks' => $satu['singkat'],
+            'keterangan' => JadwalGuru::isi($satu),
         ]);
 
-        return $tenggat->concat($ujian)->sortBy([['tanggal', 'asc'], ['teks', 'asc']])->values()->all();
+        return $tenggat->concat($ujian)->sortBy([['tanggal', 'asc'], ['jam', 'asc'], ['teks', 'asc']])->values()->all();
     }
 
     // Hari langganan tiap sekolah berakhir, dari larik DaftarSekolah::ringkas
