@@ -12569,3 +12569,13 @@ dan 360 piksel: 10 siswa muat satu layar 1920, ketuk baris membuka Lihat
 jawaban lalu kembali ke tab XII DKV 2, tanpa geser ke samping di HP. Deret tab
 yang lebih lebar dari HP belum dilihat, karena paket dev hanya dua kelas.
 Tesnya `test_lembar_menyebut_siapa_yang_mengumpulkan` di `LembarJawabanTest`.
+
+**Kolom Salah di cetak daftar nilai** sejak malam hari yang sama, permintaan
+pemilik produk, di `laporan-nilai.blade.php` sesudah Benar. Isinya
+`$jumlahSoal` dikurangi `jumlah_benar`, jadi soal yang dikosongkan ikut salah
+dan esai yang skornya tidak penuh juga terhitung salah, sama dengan aturan
+Benar yang hanya menghitung skor penuh. Ikut hilang bersama Benar sesudah
+jawaban dibuang. Kolom Keterangan diperkecil dari 56 jadi 48 mm supaya kolom
+Nama tetap sekitar 56 mm. Takaran selembar 40 siswa belum diulang. Layar Rekap
+nilai dan Excel belum punya kolom Salah. Tesnya
+`test_kolom_salah_adalah_soal_dikurangi_yang_benar` di `LaporanNilaiTest`.

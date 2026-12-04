@@ -21,6 +21,21 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-04-4',
+        'versi' => '1.79',
+        'guru' => [
+            [
+                'ikon' => 'cetak',
+                'judul' => 'Kolom Salah di daftar nilai',
+                'isi' => [
+                    'Cetak daftar nilai menulis jumlah salah',
+                    'Soal yang dikosongkan ikut dihitung salah',
+                ],
+            ],
+        ],
+        'operator' => [],
+    ],
+    [
         'id' => '2026-12-04-3',
         'versi' => '1.78',
         'guru' => [

@@ -140,6 +140,26 @@ class LaporanNilaiTest extends TestCase
         );
     }
 
+    // Kolom Salah, permintaan pemilik produk 4 Desember 2026: soal yang
+    // dikerjakan dikurangi yang benar, jadi soal yang dikosongkan ikut salah.
+    public function test_kolom_salah_adalah_soal_dikurangi_yang_benar(): void
+    {
+        Jawaban::create([
+            'peserta_id' => $this->peserta->id,
+            'soal_id' => $this->soalPaket[0]->id,
+            'pilihan_ids' => [$this->pilihanBenar($this->soalPaket[0])],
+            'skor' => 1,
+            'versi_lokal' => 1,
+        ]);
+
+        $this->actingAs($this->guru)->get($this->alamat())
+            ->assertOk()
+            ->assertSeeInOrder([
+                '<th class="angka">Benar</th>', '<th class="angka">Salah</th>', '<th class="angka">Nilai</th>',
+                'Siti Rahma', '<td class="angka">1</td>', '<td class="angka">2</td>', '<td class="angka">80</td>',
+            ], false);
+    }
+
     // Jumlah benar dihitung dari jawaban mentah, jadi kolomnya hilang sesudah
     // dibuang. Nilainya tetap tercetak.
     public function test_kolom_benar_hilang_sesudah_jawaban_dibuang(): void

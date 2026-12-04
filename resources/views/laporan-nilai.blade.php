@@ -84,7 +84,9 @@
         .no { width: 14mm; text-align: center; }
         .nisn { width: 24mm; }
         .angka { width: 16mm; text-align: center; }
-        .ket { width: 56mm; }
+        /* 48 mm sejak kolom Salah ditambah 4 Desember 2026, supaya kolom Nama
+           tetap sekitar 56 mm. */
+        .ket { width: 48mm; }
 
         .bawah { display: flex; justify-content: space-between; gap: 8mm; margin-top: 4mm; break-inside: avoid; }
         .jumlah { width: auto; }
@@ -145,7 +147,7 @@
                         <th class="no">Nomor</th>
                         <th class="nisn">NISN</th>
                         <th>Nama</th>
-                        @if ($adaBenar)<th class="angka">Benar</th>@endif
+                        @if ($adaBenar)<th class="angka">Benar</th><th class="angka">Salah</th>@endif
                         <th class="angka">Nilai</th>
                         <th class="ket">Keterangan</th>
                     </tr>
@@ -156,7 +158,12 @@
                             <td class="no">{{ $loop->iteration }}</td>
                             <td class="nisn">{{ $satu['nomor_induk'] ?? $satu['identitas'] }}</td>
                             <td>{{ $satu['nama'] }}</td>
-                            @if ($adaBenar)<td class="angka">{{ $satu['nilai'] === null ? '-' : $satu['jumlah_benar'] }}</td>@endif
+                            {{-- Salah adalah soal dikerjakan dikurangi yang benar, jadi soal
+                                 yang dikosongkan ikut terhitung salah. --}}
+                            @if ($adaBenar)
+                                <td class="angka">{{ $satu['nilai'] === null ? '-' : $satu['jumlah_benar'] }}</td>
+                                <td class="angka">{{ $satu['nilai'] === null ? '-' : max(0, $jumlahSoal - $satu['jumlah_benar']) }}</td>
+                            @endif
                             <td class="angka">{{ $satu['nilai'] ?? '-' }}</td>
                             <td class="ket">{{ $satu['keterangan'] }}</td>
                         </tr>
