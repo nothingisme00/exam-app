@@ -48,9 +48,11 @@ const kembar = computed(() => {
 })
 
 const sebutan = computed(() => props.jenis.find((satu) => satu.nilai === props.dipilih)?.nama ?? '')
-const alamatUnduh = (tingkat = null) => '/operator/hasil/unduh?jenis=' + props.dipilih + (tingkat ? '&jenjang=' + tingkat : '')
+// Dengan mapel hanya nilai mapel itu, dari tombol di tiap baris mapel.
+const alamatUnduh = (tingkat = null, mapel = null) => '/operator/hasil/unduh?jenis=' + props.dipilih
+    + (tingkat ? '&jenjang=' + tingkat : '') + (mapel ? '&mapel=' + mapel : '')
 // Laporan resmi berkop surat, dicetak atau disimpan sebagai PDF lewat browser.
-const alamatCetak = (tingkat = null) => alamatUnduh(tingkat).replace('/unduh?', '/cetak?')
+const alamatCetak = (tingkat = null, mapel = null) => alamatUnduh(tingkat, mapel).replace('/unduh?', '/cetak?')
 const persenKumpul = (satu) => (satu.siswa ? Math.round((satu.dikumpulkan / satu.siswa) * 100) : 0)
 </script>
 
@@ -175,6 +177,16 @@ const persenKumpul = (satu) => (satu.siswa ? Math.round((satu.dikumpulkan / satu
                         </div>
                     </div>
                     <Lencana :warna="WARNA[satu.keadaan]">{{ satu.keadaan_teks }}</Lencana>
+                    <div class="flex gap-2">
+                        <a :href="alamatCetak(satu.tingkat, satu.mapel_id)" target="_blank" class="tombol tombol-sekunder tombol-kecil" :aria-label="'Cetak ' + satu.mapel">
+                            <Ikon nama="cetak" kelas="h-5 w-5 shrink-0" />
+                            <span class="sr-only sm:not-sr-only">Cetak</span>
+                        </a>
+                        <a :href="alamatUnduh(satu.tingkat, satu.mapel_id)" class="tombol tombol-sekunder tombol-kecil" :aria-label="'Unduh ' + satu.mapel">
+                            <Ikon nama="unduh" kelas="h-5 w-5 shrink-0" />
+                            <span class="sr-only sm:not-sr-only">Unduh</span>
+                        </a>
+                    </div>
                 </li>
             </ul>
 
@@ -201,6 +213,16 @@ const persenKumpul = (satu) => (satu.siswa ? Math.round((satu.dikumpulkan / satu
                             </p>
                         </div>
                         <Lencana warna="hijau">Lengkap</Lencana>
+                        <div class="flex gap-2">
+                            <a :href="alamatCetak(satu.tingkat, satu.mapel_id)" target="_blank" class="tombol tombol-sekunder tombol-kecil" :aria-label="'Cetak ' + satu.mapel">
+                                <Ikon nama="cetak" kelas="h-5 w-5 shrink-0" />
+                                <span class="sr-only sm:not-sr-only">Cetak</span>
+                            </a>
+                            <a :href="alamatUnduh(satu.tingkat, satu.mapel_id)" class="tombol tombol-sekunder tombol-kecil" :aria-label="'Unduh ' + satu.mapel">
+                                <Ikon nama="unduh" kelas="h-5 w-5 shrink-0" />
+                                <span class="sr-only sm:not-sr-only">Unduh</span>
+                            </a>
+                        </div>
                     </li>
                 </ul>
             </template>

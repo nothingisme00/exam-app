@@ -3,13 +3,13 @@
 namespace App\Http\Controllers\Operator;
 
 use App\Http\Controllers\Controller;
+use App\Models\Mapel;
 use App\Models\PaketUjian;
 use App\Models\Sekolah;
 use App\Models\TahunAjaran;
 use App\Support\HasilUjian;
 use App\Support\HasilUjianExcel;
 use App\Support\TampilanSekolah;
-use App\Support\TandaTangan;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -61,13 +61,14 @@ class HasilUjianController extends Controller
         // Sekolah besar berisi puluhan paket dan ribuan baris.
         set_time_limit(0);
 
-        [$hasil, $jenjang] = self::leger($request, $tahun, $jenis);
-        $sebutan = TampilanSekolah::sebutan($sekolah)[$jenis];
-        $lembar = HasilUjianExcel::buat($sekolah, $tahun, $sebutan, $hasil);
+        $leger = self::leger($request, $tahun, $jenis);
+        // Nama mapel ikut di judul lembar dan nama berkas kalau diunduh per mapel.
+        $sebutan = trim(TampilanSekolah::sebutan($sekolah)[$jenis].' '.$leger['mapel']);
+        $lembar = HasilUjianExcel::buat($sekolah, $tahun, $sebutan, $leger['hasil']);
 
         return response()->streamDownload(
             fn () => (new Xlsx($lembar))->save('php://output'),
-            HasilUjianExcel::namaBerkas($sekolah, $tahun, $sebutan, $jenjang),
+            HasilUjianExcel::namaBerkas($sekolah, $tahun, $sebutan, $leger['jenjang']),
             ['content-type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
         );
     }
@@ -87,8 +88,8 @@ class HasilUjianController extends Controller
 
         set_time_limit(0);
 
-        [$hasil, $jenjang, $semua] = self::leger($request, $tahun, $jenis);
-        $sebutan = TampilanSekolah::sebutan($sekolah)[$jenis];
+        ['hasil' => $hasil, 'jenjang' => $jenjang, 'semua' => $semua, 'mapel' => $mapel] = self::leger($request, $tahun, $jenis);
+        $sebutan = trim(TampilanSekolah::sebutan($sekolah)[$jenis].' '.$mapel);
         $tampilan = TampilanSekolah::isi($sekolah);
         // Sekolah latihan sengaja tanpa logo, jadi kopnya nama dan logo
         // sekolah asli, sama dengan kartu ujian simulasi.
@@ -104,6 +105,7 @@ class HasilUjianController extends Controller
             'logo' => TampilanSekolah::alamatBerkas($kop['logo']),
             'logoKedua' => TampilanSekolah::alamatBerkas($kop['logo_kedua']),
             'ujian' => TampilanSekolah::namaLengkap($sekolah)[$jenis],
+            'mapel' => $mapel,
             'semester' => $tahun->semester === 1 ? 'Ganjil' : 'Genap',
             'tahunPelajaran' => $tahun->nama,
             'kelas' => $hasil['kelas']->map(fn (array $blok) => [...$blok, 'rata' => self::rata($blok)]),
@@ -119,33 +121,40 @@ class HasilUjianController extends Controller
                     ]),
                 ]
                 : [],
-            'kepala' => $tampilan['kepala_sekolah'],
-            'nipKepala' => $tampilan['nip_kepala_sekolah'],
-            'sebutanNomorKepala' => $tampilan['sebutan_nomor_kepala'],
-            'ttdKepala' => TandaTangan::alamat($sekolah),
             'tempatTanggal' => trim(($tampilan['kota'] ? $tampilan['kota'].', ' : '').now()->translatedFormat('j F Y')),
         ]);
     }
 
-    // Leger seluruh sekolah, disaring jenjang kalau ?jenjang= ada di
-    // daftarnya, beserta nama jenjang itu dan daftar semua jenjang untuk
-    // tab halaman cetak. Jenjang yang tidak ada dianggap semua jenjang, sama dengan
-    // tab jenjang daftar hadir. Ringkasan disaring lewat jenjang paket,
-    // leger lewat jenjang kelas. Dipakai unduh Excel dan halaman cetak.
+    // Nilai seluruh sekolah, disaring mapel kalau ?mapel= punya paket di
+    // jenis ujian ini, lalu jenjang kalau ?jenjang= ada di daftarnya. Yang
+    // tidak ada dianggap semua, sama dengan tab jenjang daftar hadir.
+    // Ringkasan disaring lewat jenjang paket, tabel kelas lewat jenjang
+    // kelas. Dipakai unduh Excel dan halaman cetak. Mengembalikan hasil, nama
+    // jenjang dan mapelnya, dan semua jenjang untuk tab halaman cetak.
     private static function leger(Request $request, TahunAjaran $tahun, string $jenis): array
     {
-        $hasil = HasilUjian::untuk($tahun, $jenis, denganLeger: true);
-        $tingkat = (int) $request->query('jenjang');
+        $mapel = Mapel::where('sekolah_id', $tahun->sekolah_id)->find((int) $request->query('mapel'));
+        $hasil = HasilUjian::untuk($tahun, $jenis, denganLeger: true, mapel: $mapel?->id);
 
-        if (! $hasil['jenjang']->pluck('tingkat')->containsStrict($tingkat)) {
-            return [$hasil, null, $hasil['jenjang']];
+        if ($mapel && $hasil['paket']->isEmpty()) {
+            $mapel = null;
+            $hasil = HasilUjian::untuk($tahun, $jenis, denganLeger: true);
         }
 
-        return [[
-            'paket' => $hasil['paket']->where('tingkat', $tingkat)->values(),
-            'jenjang' => $hasil['jenjang']->where('tingkat', $tingkat)->values(),
-            'kelas' => $hasil['kelas']->where('tingkat', $tingkat)->values(),
-        ], PaketUjian::namaTingkat($tingkat), $hasil['jenjang']];
+        $semua = $hasil['jenjang'];
+        $tingkat = (int) $request->query('jenjang');
+        $jenjang = null;
+
+        if ($semua->pluck('tingkat')->containsStrict($tingkat)) {
+            $hasil = [
+                'paket' => $hasil['paket']->where('tingkat', $tingkat)->values(),
+                'jenjang' => $semua->where('tingkat', $tingkat)->values(),
+                'kelas' => $hasil['kelas']->where('tingkat', $tingkat)->values(),
+            ];
+            $jenjang = PaketUjian::namaTingkat($tingkat);
+        }
+
+        return ['hasil' => $hasil, 'jenjang' => $jenjang, 'semua' => $semua, 'mapel' => $mapel?->nama];
     }
 
     // Rata rata tiap mapel dari sel bernilai angka saja, sama dengan rumus

@@ -12341,10 +12341,28 @@ disimpan lewat jendela cetak browser. Tidak ada pustaka PDF di server. Isinya
 nilai yang sama dengan Excel tanpa kolom catatan, satu kelas satu lembar A4
 mendatar berjudul HASIL UJIAN. Atas permintaan pemilik produk sore hari yang
 sama, kolom Keterangan dibuang dari PDF dan kata leger diganti hasil ujian di
-PDF maupun Excel. Excel tetap punya kolom CATATAN. Pertanyaan tanda tangan
-sempat dibatalkan pemilik produk, jadi bawaannya sama dengan
-rapor: Mengetahui kepala sekolah di kiri, kota, tanggal cetak, dan wali kelas
-di kanan. Hal yang gampang rusak:
+PDF maupun Excel. Excel tetap punya kolom CATATAN. Tanda tangannya hanya wali
+kelas di kanan beserta kota dan tanggal cetak. Kepala sekolah sempat ikut di
+kiri meniru rapor, lalu dibuang atas permintaan pemilik produk di hari yang
+sama. Jangan mengembalikannya tanpa bertanya.
+
+**Unduh dan cetak per mapel** di hari yang sama, atas permintaan pemilik
+produk: tiap baris paket di layar punya tombol Cetak dan Unduh untuk mapel itu
+di jenjangnya, lewat `?mapel=` di kedua alamat. Hal yang gampang rusak:
+
+1. **`?mapel=` dibaca di `leger()`** dari mapel sekolah itu saja. Mapel yang
+   tidak ada atau tanpa paket di jenis ujian itu jatuh ke semua mapel, sama
+   dengan jenjang.
+2. **`HasilUjian::untuk(mapel:)` menyaring paketnya,** lalu siswa yang semua
+   selnya strip dibuang dari blok kelas, dan kelas yang jadi kosong ikut
+   dibuang. Jadi Agama Kristen hanya berisi siswa Kristen, dan mapel jurusan
+   hanya siswa jurusannya.
+3. **Kolom agama bernama mapelnya kalau mapel agama hanya satu,** bukan
+   Pendidikan Agama.
+4. Nama mapel ikut di nama berkas Excel dan judul PDF, misalnya
+   "Nilai UAS Matematika Semester Ganjil 2026-2027.xlsx".
+
+Hal yang gampang rusak di laporan cetak:
 
 1. **Satu penyaring jenjang `leger()`** untuk unduh dan cetak, yang juga
    mengembalikan semua jenjang untuk tab halaman cetak. Jangan memanggil

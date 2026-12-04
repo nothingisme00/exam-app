@@ -30,7 +30,7 @@ return [
                 'judul' => 'Menu Hasil ujian',
                 'isi' => [
                     'Nilai seluruh sekolah dalam satu berkas Excel',
-                    'Satu lembar per jenjang, satu tabel per kelas',
+                    'Unduh atau cetak per jenjang dan per mapel',
                     'Hasil ujian berkop sekolah bisa dicetak sebagai PDF',
                 ],
             ],

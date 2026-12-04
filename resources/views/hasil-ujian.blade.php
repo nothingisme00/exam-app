@@ -103,19 +103,11 @@
 
         .arti { margin-top: 1.5mm; color: #334155; font-size: 9.5px; }
 
-        .tanda-tangan { display: flex; justify-content: space-between; margin-top: 4mm; break-inside: avoid; }
+        /* Hanya wali kelas di kanan. Tanda tangan kepala sekolah dibuang atas
+           permintaan pemilik produk 3 Desember 2026. */
+        .tanda-tangan { display: flex; justify-content: flex-end; margin-top: 4mm; break-inside: avoid; }
         .tanda-tangan > div { width: 70mm; text-align: center; line-height: 1.4; }
-        .tanda-tangan .ruang { position: relative; height: 14mm; }
-        /* Tanda tangan digital kepala sekolah, letaknya sama dengan rapor. */
-        .tanda-tangan .ruang img {
-            position: absolute;
-            left: 50%;
-            bottom: -2.5mm;
-            transform: translateX(-50%);
-            max-width: 50mm;
-            max-height: 18.5mm;
-            object-fit: contain;
-        }
+        .tanda-tangan .ruang { height: 14mm; }
         .tanda-tangan .nama-ttd { font-weight: 700; text-decoration: underline; }
 
         @media print {
@@ -178,7 +170,7 @@
                     <td class="label">Wali kelas</td>
                     <td>: {{ $blok['wali'] ?: '-' }}</td>
                     <td class="kanan">Mata pelajaran</td>
-                    <td>: {{ count($blok['kolom']) }}</td>
+                    <td>: {{ $mapel ?? count($blok['kolom']) }}</td>
                 </tr>
             </table>
 
@@ -229,13 +221,6 @@
             @endif
 
             <div class="tanda-tangan">
-                <div>
-                    <p>Mengetahui,</p>
-                    <p>Kepala sekolah</p>
-                    <div class="ruang">@if ($ttdKepala)<img src="{{ $ttdKepala }}" alt="">@endif</div>
-                    <p class="nama-ttd">{{ $kepala ?: '.................................' }}</p>
-                    @if ($nipKepala)<p>{{ $sebutanNomorKepala }} {{ $nipKepala }}</p>@endif
-                </div>
                 <div>
                     <p>{{ $tempatTanggal }}</p>
                     <p>Wali kelas</p>
