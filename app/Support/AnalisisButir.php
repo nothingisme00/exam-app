@@ -191,14 +191,20 @@ class AnalisisButir
                 && (float) $satu->skor === (float) ($bobot[$satu->soal_id] ?? -1))
             ->countBy('peserta_id');
 
-        return $paket->peserta()
+        $peserta = $paket->peserta()
             ->with([
                 'siswa:id,nama,identitas,nomor_induk',
                 // Siswa yang naik kelas punya kelas di beberapa tahun ajaran.
                 'siswa.kelas' => fn ($kelas) => $kelas->where('tahun_ajaran_id', $paket->tahun_ajaran_id),
                 'dikumpulkanOleh:id,nama',
             ])
-            ->get()
+            ->get();
+
+        // Layar rekap guru dipilah per kelas dan urut buku absen, sama
+        // dengan daftar hadir, keputusan pemilik produk 4 Desember 2026.
+        $absen = AbsenKelas::nomor($peserta->map(fn (PesertaUjian $satu) => $satu->siswa->kelas->first()?->id));
+
+        return $peserta
             ->sortByDesc(fn (PesertaUjian $satu) => $satu->nilai ?? -1)
             ->values()
             ->map(fn (PesertaUjian $satu) => [
@@ -207,6 +213,10 @@ class AnalisisButir
                 'identitas' => $satu->siswa->identitas,
                 'nomor_induk' => $satu->siswa->nomor_induk,
                 'kelas' => $satu->siswa->kelas->first()?->nama ?? '',
+                'kelas_id' => $satu->siswa->kelas->first()?->id,
+                'tingkat' => $satu->siswa->kelas->first()?->tingkat,
+                'jenjang' => PaketUjian::namaTingkat($satu->siswa->kelas->first()?->tingkat),
+                'absen' => $absen[$satu->siswa->kelas->first()?->id][$satu->siswa_id] ?? null,
                 'status' => $satu->status,
                 'nilai' => $satu->nilai === null ? null : (float) $satu->nilai,
                 'skor' => $satu->skor === null ? null : (float) $satu->skor,

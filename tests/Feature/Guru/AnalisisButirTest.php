@@ -4,6 +4,7 @@ namespace Tests\Feature\Guru;
 
 use App\Enums\Peran;
 use App\Models\Jawaban;
+use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\Soal;
 use App\Support\PenilaiOtomatis;
@@ -110,6 +111,36 @@ class AnalisisButirTest extends TestCase
                 $this->assertSame(3, $baris['jumlah_benar']);
                 $this->assertTrue($baris['pernah_dibuka_kembali']);
                 $this->assertEquals(100, $isi['ringkasan']['rata_rata']);
+            }
+        );
+    }
+
+    // Rekap per kelas, keputusan pemilik produk 4 Desember 2026. Absen dari
+    // buku absen kelas, bukan urutan nama.
+    public function test_rekap_membawa_kelas_jenjang_dan_absen(): void
+    {
+        $this->isiPeserta(3, fn (int $nomor) => [0 => true]);
+
+        $siswa = $this->paket->peserta()->with('siswa')->get()->pluck('siswa')->sortBy('nama')->values();
+        $this->kelas->siswa()->attach($siswa[0]->id, ['nomor_absen' => 3]);
+        $this->kelas->siswa()->attach($siswa[1]->id, ['nomor_absen' => 2]);
+
+        $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/rekap')->assertInertia(
+            function (AssertableInertia $halaman) use ($siswa) {
+                $rekap = collect($halaman->toArray()['props']['rekap'])->keyBy('nama');
+                $pertama = $rekap[$siswa[0]->nama];
+
+                $this->assertSame($this->kelas->id, $pertama['kelas_id']);
+                $this->assertSame($this->kelas->tingkat, $pertama['tingkat']);
+                $this->assertSame(PaketUjian::namaTingkat($this->kelas->tingkat), $pertama['jenjang']);
+                $this->assertSame(3, $pertama['absen']);
+                $this->assertSame(2, $rekap[$siswa[1]->nama]['absen']);
+
+                $tanpaKelas = $rekap[$siswa[2]->nama];
+                $this->assertNull($tanpaKelas['kelas_id']);
+                $this->assertNull($tanpaKelas['tingkat']);
+                $this->assertNull($tanpaKelas['jenjang']);
+                $this->assertNull($tanpaKelas['absen']);
             }
         );
     }

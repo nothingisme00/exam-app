@@ -12478,3 +12478,50 @@ Diperiksa lewat browse di 360 dan 320 piksel di porta 8020 dengan dua kelas uji
 UJI LAYKES A dan B di SMK Contoh yang sudah dihapus lagi. Tesnya
 `test_pilihan_ruang_menyebut_kelas_dan_bagiannya` di `JagaTest` dan
 `AbsenPengawasTest`.
+
+## Perubahan 4 Desember 2026: rekap nilai guru per kelas
+
+Halaman Rekap nilai guru dulu satu daftar panjang berisi semua siswa paket urut
+nama, jadi paket UAS satu jenjang memanjang sampai belasan layar dan guru tidak
+tahu siswa mana di kelas mana. Pemilik produk minta tabel yang rapi, dipisah
+per kelas dan jenjang, dengan Sebelumnya dan Berikutnya antar kelas. Dipilih:
+**satu kelas sekali tampil** (semua kelas berurutan tidak dipilih), **urut
+nomor absen** (abjad nama tidak dipilih), dan **tombol jenjang hanya kalau
+paketnya lebih dari satu jenjang**. Tidak ada migrasi dan alamat baru.
+
+Dari atas tab Rekap nilai: kartu ringkasan seluruh paket (tetap), kotak cari,
+tombol jenjang, bilah kelas (Sebelumnya, kotak pilihan kelas, Berikutnya),
+baris "Kelas 2 dari 7 · 36 siswa · 35 sudah dinilai · Rata rata kelas 78.4",
+tabel kelas berkolom No absen, lalu tombol bernama kelas sebelum dan sesudahnya
+di bawah tabel. Hal yang gampang rusak:
+
+1. **`AnalisisButir::rekap` membawa `kelas_id`, `tingkat`, `jenjang`, dan
+   `absen`.** Absen dari `AbsenKelas::nomor` seisi kelas, satu panggilan untuk
+   semua kelas paket, sama dengan nomor daftar hadir. Siswa tanpa kelas di
+   tahun ajaran paket bernilai null semua. Excel dan cetak tidak membacanya.
+2. **Pengelompokan di `resources/js/rekap.js`** (`kelompokRekap`, `rataRata`),
+   diuji `tests/js/rekap.test.js`: jenjang urut tingkat dengan Lainnya paling
+   akhir, kelas urut nama dengan angka dibaca angka dan Tanpa kelas paling
+   akhir, siswa urut absen lalu nama. Tidak pernah urut nilai, karena DESIGN.md
+   melarang peringkat.
+3. **Pilihan jenjang dan kelas lewat `useRemember`** berkunci
+   `rekap-kelas-{paket}`, supaya kembali dari Lihat jawaban membuka kelas yang
+   sama. Kelas awal kelas pertama jenjang pertama.
+4. **Selama mencari, tombol jenjang dan bilah kelas hilang** dan hasilnya dari
+   seluruh paket dengan kolom Kelas, supaya siswa yang dicari tidak tersembunyi
+   di kelas lain.
+5. **Panah kiri dan kanan di papan ketik pindah kelas,** pola `LembarJawaban`,
+   kecuali di tab Analisis soal, selagi mencari, selagi fokus di isian, atau
+   kartu tanya terbuka.
+6. **Kotak pilihan kelas hanya berisi nama kelas,** jumlah siswanya di baris
+   keterangan. Dengan jumlah di dalamnya nama kelas terlipat dua baris di HP 360.
+7. Urutan Sebelumnya dan Berikutnya di Lembar jawaban tetap abjad nama seluruh
+   paket (`HasilController::urutanLembar`). Bisa disamakan dengan kelas lalu
+   absen kalau diminta.
+
+Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 sebagai Budi SMK
+Contoh dengan paket 21 (XII DKV 1 dan XII DKV 2): tombol, kotak pilihan, panah
+papan ketik, kembali dari Lihat jawaban tetap di XII DKV 2, cari nama dari kelas
+lain, tanpa geser ke samping di HP. Tombol jenjang belum dilihat lewat browser,
+karena data dev tidak punya paket dua jenjang. Tesnya di `AnalisisButirTest`
+dan `tests/js/rekap.test.js`.

@@ -1,11 +1,13 @@
 <script setup>
-import { Link, router } from '@inertiajs/vue3'
-import { computed, ref } from 'vue'
+import { Link, router, useRemember } from '@inertiajs/vue3'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import TeksRumus from '../../Komponen/TeksRumus.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { kelompokRekap } from '../../rekap.js'
 import { tanyaRilis } from '../../rilis.js'
+import { pertanyaan } from '../../tanya.js'
 import { datar } from '../../soal/rumus.js'
 import { sebutUjian } from '../../sebutan.js'
 
@@ -42,17 +44,82 @@ const kata = ref('')
 const perbaikan = ref(null)
 const kunciBaru = ref([])
 
-// Urut nama, bukan nilai, karena urutan nilai terbaca seperti peringkat dan
-// DESIGN.md melarang peringkat siswa di manapun. Berkas Excel tidak ikut.
+// Satu kelas sekali tampil dengan Sebelumnya dan Berikutnya, keputusan
+// pemilik produk 4 Desember 2026. Pilihannya lewat useRemember, supaya
+// kembali dari Lihat jawaban membuka kelas yang sama.
+const kelompok = computed(() => kelompokRekap(props.rekap))
+const pilihan = useRemember({
+    jenjang: kelompok.value[0]?.kunci ?? null,
+    kelas: kelompok.value[0]?.kelas[0]?.kunci ?? null,
+}, 'rekap-kelas-' + props.paket.id)
+
+const jenjangAktif = computed(() => kelompok.value.find((satu) => satu.kunci === pilihan.value.jenjang) ?? kelompok.value[0])
+const daftarKelas = computed(() => jenjangAktif.value?.kelas ?? [])
+const letak = computed(() => Math.max(0, daftarKelas.value.findIndex((satu) => satu.kunci === pilihan.value.kelas)))
+const kelasAktif = computed(() => daftarKelas.value[letak.value])
+const sebelumnya = computed(() => daftarKelas.value[letak.value - 1])
+const berikutnya = computed(() => daftarKelas.value[letak.value + 1])
+
+const mencari = computed(() => kata.value.trim() !== '')
+
+// Selama mencari, hasilnya dari seluruh paket, supaya siswa yang dicari tidak
+// tersembunyi di kelas lain. Urutannya tetap jenjang, kelas, lalu absen.
+// Tidak pernah urut nilai, karena DESIGN.md melarang peringkat siswa.
 const daftar = computed(() => {
+    if (! mencari.value) {
+        return kelasAktif.value?.siswa ?? []
+    }
+
     const cari = kata.value.trim().toLowerCase()
 
-    return [...props.rekap]
-        .sort((a, b) => a.nama.localeCompare(b.nama, 'id'))
-        .filter((satu) => cari === ''
-            || satu.nama.toLowerCase().includes(cari)
+    return kelompok.value
+        .flatMap((satu) => satu.kelas.flatMap((isi) => isi.siswa))
+        .filter((satu) => satu.nama.toLowerCase().includes(cari)
             || (satu.nomor_induk ?? satu.identitas).toLowerCase().startsWith(cari))
 })
+
+const bilahKelas = ref(null)
+
+function pilihJenjang(kunci) {
+    pilihan.value = { jenjang: kunci, kelas: kelompok.value.find((satu) => satu.kunci === kunci)?.kelas[0]?.kunci ?? null }
+}
+
+function pilihKelas(kelas) {
+    if (! kelas) {
+        return
+    }
+
+    pilihan.value = { jenjang: jenjangAktif.value.kunci, kelas: kelas.kunci }
+
+    // Tombol bawah tabel dipakai sesudah menggulir sampai bawah, jadi kelas
+    // berikutnya dibuka dari atasnya.
+    if (bilahKelas.value && bilahKelas.value.getBoundingClientRect().top < 0) {
+        bilahKelas.value.scrollIntoView({ block: 'start' })
+    }
+}
+
+function pilihDariKotak(peristiwa) {
+    pilihKelas(daftarKelas.value.find((satu) => String(satu.kunci ?? '') === peristiwa.target.value))
+}
+
+// Panah kiri dan kanan di papan ketik, pola LembarJawaban, kecuali selagi
+// mengetik, mencari, atau kartu tanya terbuka.
+function tanganiTombol(peristiwa) {
+    if (tab.value !== 'nilai' || mencari.value || pertanyaan.value
+        || ['INPUT', 'TEXTAREA', 'SELECT'].includes(peristiwa.target.tagName)
+        || peristiwa.altKey || peristiwa.ctrlKey || peristiwa.metaKey || peristiwa.shiftKey) {
+        return
+    }
+
+    if (peristiwa.key === 'ArrowLeft') {
+        pilihKelas(sebelumnya.value)
+    } else if (peristiwa.key === 'ArrowRight') {
+        pilihKelas(berikutnya.value)
+    }
+}
+
+onMounted(() => window.addEventListener('keydown', tanganiTombol))
+onUnmounted(() => window.removeEventListener('keydown', tanganiTombol))
 
 function penanda(satu) {
     return [
@@ -180,9 +247,76 @@ function simpanKunci(satu) {
                 aria-label="Cari siswa"
             >
 
-            <p v-if="rekap.length && daftar.length === 0" class="kartu mt-4 text-center text-base text-slate-600">
+            <p v-if="mencari && daftar.length === 0" class="kartu mt-4 text-center text-base text-slate-600">
                 Tidak ada siswa yang cocok.
             </p>
+
+            <template v-if="! mencari && kelasAktif">
+                <!-- Tombol jenjang hanya kalau paketnya berisi lebih dari satu
+                     jenjang, pola tombol jenjang Jadwalkan ujian. -->
+                <div v-if="kelompok.length > 1" role="group" aria-label="Jenjang" class="mt-4 flex flex-wrap gap-2">
+                    <button
+                        v-for="satu in kelompok"
+                        :key="satu.kunci ?? 'lainnya'"
+                        type="button"
+                        class="tombol grow basis-0 px-2 sm:grow-0 sm:basis-auto sm:px-5"
+                        :class="jenjangAktif.kunci === satu.kunci ? 'tombol-utama' : 'tombol-sekunder'"
+                        :aria-pressed="jenjangAktif.kunci === satu.kunci"
+                        @click="pilihJenjang(satu.kunci)"
+                    >
+                        <span v-if="satu.kunci === null">{{ satu.nama }}</span>
+                        <span v-else><span class="sr-only sm:not-sr-only">Kelas </span>{{ satu.nama.replace('Kelas ', '') }}</span>
+                        <span class="text-sm font-normal opacity-80">{{ satu.jumlah }}</span>
+                    </button>
+                </div>
+
+                <!-- Pindah kelas: Sebelumnya, kotak pilihan kelas, Berikutnya.
+                     Di HP tombolnya hanya ikon, pola Koreksi esai. -->
+                <div ref="bilahKelas" class="mt-4 flex scroll-mt-24 items-center gap-2">
+                    <button
+                        type="button"
+                        class="tombol tombol-sekunder tombol-kecil shrink-0"
+                        aria-label="Kelas sebelumnya"
+                        :disabled="! sebelumnya"
+                        @click="pilihKelas(sebelumnya)"
+                    >
+                        <Ikon nama="kembali" kelas="h-5 w-5 shrink-0" />
+                        <span class="sr-only sm:not-sr-only">Sebelumnya</span>
+                    </button>
+
+                    <div class="min-w-0 grow sm:mx-auto sm:max-w-sm">
+                        <label for="pilih-kelas" class="sr-only">Kelas</label>
+                        <select
+                            id="pilih-kelas"
+                            class="isian font-semibold"
+                            :value="String(kelasAktif.kunci ?? '')"
+                            @change="pilihDariKotak"
+                        >
+                            <option v-for="satu in daftarKelas" :key="satu.kunci ?? 'tanpa'" :value="String(satu.kunci ?? '')">
+                                {{ satu.nama }}
+                            </option>
+                        </select>
+                    </div>
+
+                    <button
+                        type="button"
+                        class="tombol tombol-sekunder tombol-kecil shrink-0"
+                        aria-label="Kelas berikutnya"
+                        :disabled="! berikutnya"
+                        @click="pilihKelas(berikutnya)"
+                    >
+                        <span class="sr-only sm:not-sr-only">Berikutnya</span>
+                        <Ikon nama="panah" kelas="h-5 w-5 shrink-0" />
+                    </button>
+                </div>
+
+                <p class="mt-2 text-center text-sm text-slate-600 tabular-nums">
+                    <span class="whitespace-nowrap">Kelas {{ letak + 1 }} dari {{ daftarKelas.length }}</span>
+                    · <span class="whitespace-nowrap">{{ kelasAktif.jumlah }} siswa</span>
+                    · <span class="whitespace-nowrap">{{ kelasAktif.sudah_dinilai }} sudah dinilai</span>
+                    · <span class="whitespace-nowrap">Rata rata kelas {{ kelasAktif.rata_rata ?? '-' }}</span>
+                </p>
+            </template>
 
             <!-- Di HP tiap siswa satu kartu, pola TabelPaket. Tabelnya baru
                  mulai wadah 768 piksel, bukan layar md, sejak 28 November 2026,
@@ -191,7 +325,11 @@ function simpanKunci(satu) {
             <ul v-if="daftar.length" class="daftar mt-4 @3xl:hidden">
                 <li v-for="satu in daftar" :key="satu.id" class="p-4">
                     <div class="flex items-start justify-between gap-3">
-                        <p class="min-w-0 text-base font-semibold">{{ satu.nama }}</p>
+                        <p class="min-w-0 text-base font-semibold">
+                            <span v-if="satu.absen" class="mr-1 font-normal text-slate-500 tabular-nums">{{ satu.absen }}.</span>
+                            {{ satu.nama }}
+                            <span v-if="mencari" class="block text-sm font-normal text-slate-600">{{ satu.kelas || 'Tanpa kelas' }}</span>
+                        </p>
                         <p class="shrink-0 text-xl font-bold tabular-nums">{{ satu.nilai ?? '-' }}</p>
                     </div>
                     <p class="mt-1 text-sm text-slate-600 tabular-nums">
@@ -216,7 +354,9 @@ function simpanKunci(satu) {
                 <table class="w-full border-collapse text-left text-base">
                     <thead>
                         <tr class="kepala-tabel [&>th:last-child]:pr-4">
+                            <th class="w-px text-right">No</th>
                             <th>Nama</th>
+                            <th v-if="mencari">Kelas</th>
                             <th>NISN</th>
                             <th v-if="! jawabanDibuang" class="text-right">Benar</th>
                             <th class="text-right">Waktu</th>
@@ -230,12 +370,14 @@ function simpanKunci(satu) {
                             :key="satu.id"
                             class="transition-colors hover:bg-slate-50 [&>td]:px-3 [&>td]:py-3 [&>td]:align-middle [&>td:first-child]:pl-5 [&>td:last-child]:pr-4"
                         >
+                            <td class="text-right text-slate-500 tabular-nums">{{ satu.absen ?? '-' }}</td>
                             <td>
                                 <p class="font-semibold">{{ satu.nama }}</p>
                                 <div v-if="penanda(satu).length" class="mt-1 flex flex-wrap gap-1.5">
                                     <Lencana v-for="tanda in penanda(satu)" :key="tanda.kata" :warna="tanda.warna">{{ tanda.kata }}</Lencana>
                                 </div>
                             </td>
+                            <td v-if="mencari" class="whitespace-nowrap">{{ satu.kelas || 'Tanpa kelas' }}</td>
                             <td class="whitespace-nowrap text-slate-600 tabular-nums">{{ satu.nomor_induk ?? satu.identitas }}</td>
                             <td v-if="! jawabanDibuang" class="text-right tabular-nums">{{ satu.jumlah_benar }}</td>
                             <td class="whitespace-nowrap text-right tabular-nums">
@@ -255,6 +397,31 @@ function simpanKunci(satu) {
                     </tbody>
                 </table>
             </div>
+            </div>
+
+            <!-- Diulang di bawah tabel dengan nama kelas tujuannya, supaya guru
+                 yang sudah menggulir sampai bawah tidak perlu naik lagi. -->
+            <div v-if="! mencari && kelasAktif && daftarKelas.length > 1" class="mt-4 flex flex-wrap justify-between gap-2">
+                <button
+                    type="button"
+                    class="tombol tombol-sekunder tombol-kecil"
+                    :class="sebelumnya ? '' : 'invisible'"
+                    :disabled="! sebelumnya"
+                    @click="pilihKelas(sebelumnya)"
+                >
+                    <Ikon nama="kembali" kelas="h-5 w-5 shrink-0" />
+                    {{ sebelumnya?.nama }}
+                </button>
+                <button
+                    type="button"
+                    class="tombol tombol-sekunder tombol-kecil"
+                    :class="berikutnya ? '' : 'invisible'"
+                    :disabled="! berikutnya"
+                    @click="pilihKelas(berikutnya)"
+                >
+                    {{ berikutnya?.nama }}
+                    <Ikon nama="panah" kelas="h-5 w-5 shrink-0" />
+                </button>
             </div>
         </template>
 
