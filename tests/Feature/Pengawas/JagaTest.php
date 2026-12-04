@@ -209,6 +209,40 @@ class JagaTest extends TestCase
         );
     }
 
+    // X LAYKES A dibagi dua ruang, bagian kedua duduk di ruang bernama
+    // X LAYKES B bersama kelasnya sendiri. Dulu pilihan ruang hanya menulis
+    // nama ruang, dan pengawas bagian kedua tidak tahu harus memilih yang
+    // mana, laporan pemilik produk 4 Desember 2026.
+    public function test_pilihan_ruang_menyebut_kelas_dan_bagiannya(): void
+    {
+        $laykesA = $this->kelasSepuluh('X LAYKES A');
+        $laykesB = $this->kelasSepuluh('X LAYKES B');
+        $ruangA = $this->ruang('X LAYKES A');
+        $ruangB = $this->ruang('X LAYKES B');
+
+        $this->duduk($ruangA, $laykesA, 'Ani', 1);
+        $this->duduk($ruangA, $laykesA, 'Budi', 2);
+        $this->duduk($ruangB, $laykesA, 'Citra', 3);
+        $this->duduk($ruangB, $laykesA, 'Dodi', 4);
+        $this->duduk($ruangB, $laykesB, 'Eka', 1);
+
+        $this->get($this->alamat())->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('ruang.0.ruangan', 'X LAYKES A')
+                ->where('ruang.0.kelas', [['nama' => 'X LAYKES A', 'bagian' => 1]])
+                ->where('ruang.1.ruangan', 'X LAYKES B')
+                ->where('ruang.1.kelas', [
+                    ['nama' => 'X LAYKES A', 'bagian' => 2],
+                    ['nama' => 'X LAYKES B', 'bagian' => null],
+                ])
+                ->where('ruang.1.jam.0.kelas', [
+                    ['nama' => 'X LAYKES A', 'bagian' => 2, 'tingkat' => 10, 'siswa' => 2, 'dari' => 3, 'sampai' => 4],
+                    ['nama' => 'X LAYKES B', 'bagian' => null, 'tingkat' => 10, 'siswa' => 1, 'dari' => 1, 'sampai' => 1],
+                ])
+                ->where('ruang.2.kelas', [['nama' => 'XII DKV 1', 'bagian' => null]])
+        );
+    }
+
     public function test_link_yang_tidak_dikenal_mati(): void
     {
         $this->get('/pengawas/jaga/'.str_repeat('x', 32))->assertInertia(
@@ -515,7 +549,8 @@ class JagaTest extends TestCase
                 ->has('sesudah.berikutnya.ruang', 2)
                 ->where('sesudah.berikutnya.ruang.0.ruangan', 'Lab 1')
                 ->where('sesudah.berikutnya.ruang.0.keadaan', 'kosong')
-                ->where('sesudah.berikutnya.ruang.0.kelas', ['XII DKV 1'])
+                ->where('sesudah.berikutnya.ruang.0.kelas.0.nama', 'XII DKV 1')
+                ->where('sesudah.berikutnya.ruang.0.kelas.0.bagian', null)
                 ->where('sesudah.berikutnya.ruang.0.mapel', ['Matematika'])
                 ->where('sesudah.berikutnya.ruang.1.ruangan', 'Ruang 9')
                 ->where('sesudah.berikutnya.ruang.1.keadaan', 'terisi')
@@ -643,6 +678,29 @@ class JagaTest extends TestCase
             'jadwal_selesai' => now()->addHours(2),
             'status' => 'terjadwal',
         ]);
+    }
+
+    private function kelasSepuluh(string $nama): Kelas
+    {
+        return Kelas::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'tahun_ajaran_id' => $this->tahun->id,
+            'nama' => $nama,
+            'tingkat' => 10,
+        ]);
+    }
+
+    private function duduk(SesiUjian $ruang, Kelas $kelas, string $nama, int $absen): void
+    {
+        $siswa = Pengguna::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'peran' => Peran::Siswa,
+            'nama' => $nama,
+            'identitas' => 'siswa'.strtolower($nama),
+            'kata_sandi' => 'rahasia123',
+        ]);
+        $kelas->siswa()->attach($siswa->id, ['nomor_absen' => $absen]);
+        $ruang->peserta()->create(['siswa_id' => $siswa->id, 'paket_id' => $this->paket->id, 'status' => 'belum_masuk']);
     }
 
     private function ruangSekolahLain(): SesiUjian

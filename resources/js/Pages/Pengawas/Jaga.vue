@@ -67,6 +67,31 @@ const ruangDipilih = ref(null)
 
 const jamTampil = computed(() => ruangTampil.value.find((satu) => satu.ruangan === ruangDipilih.value)?.jam ?? [])
 
+// Kelas yang dibagi ke beberapa ruang bernomor, misalnya X LAYKES A (2),
+// sama dengan absen pengawas. 4 Desember 2026.
+function sebutKelas(kelas) {
+    return kelas.nama + (kelas.bagian ? ' (' + kelas.bagian + ')' : '')
+}
+
+function potonganKelas(kelas) {
+    return [
+        sebutKelas(kelas),
+        kelas.dari ? 'absen ' + kelas.dari + (kelas.sampai !== kelas.dari ? ' - ' + kelas.sampai : '') : null,
+        kelas.siswa + ' siswa',
+    ].filter(Boolean)
+}
+
+// Pilihan ruang menyebut kelas yang duduk di sana, supaya pengawas bagian
+// kedua X LAYKES A tahu ruangnya X LAYKES B. Ruang yang isinya satu kelas
+// utuh senama tidak ditulis dobel.
+function tulisanRuang(satu) {
+    const sendiri = satu.kelas.length === 1 && ! satu.kelas[0].bagian && satu.kelas[0].nama === satu.ruangan
+
+    return satu.kelas.length === 0 || sendiri
+        ? satu.ruangan
+        : satu.ruangan + ' · ' + satu.kelas.map(sebutKelas).join(', ')
+}
+
 // Nama mapel jadi tulisan pilihan. Jam ditambahkan hanya kalau dua pilihan di
 // ruang yang sama bermapel sama, misalnya satu paket dibagi dua jam.
 function tulisanMapel(satu) {
@@ -180,6 +205,7 @@ function ganti(satu) {
             <div v-else-if="sesudah.berikutnya.milik" class="rounded-xl border-2 border-merek-200 bg-merek-50 px-4 py-3">
                 <p class="text-base text-slate-600">Ruang Anda berikutnya, pukul {{ sesudah.berikutnya.mulai }}</p>
                 <p class="mt-1 text-base font-semibold">{{ sesudah.berikutnya.milik.ruangan }}</p>
+                <p v-if="sesudah.berikutnya.milik.kelas.length" class="text-base">{{ sesudah.berikutnya.milik.kelas.map(sebutKelas).join(', ') }}</p>
                 <p class="text-base text-slate-600">{{ sesudah.berikutnya.milik.mapel.join(', ') }}</p>
                 <p v-if="! sesudah.berikutnya.milik.bisa_dibuka" class="mt-1 text-base text-merek-800">
                     Daftar hadir mulai {{ sesudah.berikutnya.milik.bisa_dibuka_mulai }}
@@ -217,7 +243,7 @@ function ganti(satu) {
                             <span class="min-w-0">
                                 <span class="block text-base font-semibold wrap-break-word">{{ satu.ruangan }}</span>
                                 <span class="block text-base text-slate-600 wrap-break-word">
-                                    {{ [satu.kelas.join(', '), satu.mapel.join(', ')].filter(Boolean).join(' · ') }}
+                                    {{ [satu.kelas.map(sebutKelas).join(', '), satu.mapel.join(', ')].filter(Boolean).join(' · ') }}
                                 </span>
                                 <span v-if="satu.keadaan !== 'kosong'" class="block text-base">Diawasi {{ satu.pengawas }}</span>
                             </span>
@@ -288,6 +314,7 @@ function ganti(satu) {
                             class="rounded-xl border-2 border-merek-200 bg-merek-50 px-4 py-3"
                         >
                             <p class="text-base font-semibold">{{ satu.ruangan }}</p>
+                            <p v-if="satu.kelas.length" class="text-base wrap-break-word">{{ satu.kelas.map(sebutKelas).join(', ') }}</p>
                             <p v-if="satu.mapel.length" class="text-base wrap-break-word">{{ satu.mapel.join(', ') }}</p>
                             <p class="text-base text-slate-600">
                                 {{ satu.mulai }} - {{ satu.selesai }}
@@ -346,7 +373,7 @@ function ganti(satu) {
                                 :value="satu.ruangan"
                                 :disabled="satu.keadaan !== 'kosong'"
                             >
-                                {{ satu.keadaan === 'kosong' ? satu.ruangan : satu.ruangan + ' · diawasi ' + satu.pengawas }}
+                                {{ tulisanRuang(satu) }}{{ satu.keadaan === 'kosong' ? '' : ' · diawasi ' + satu.pengawas }}
                             </option>
                         </select>
                     </Isian>
@@ -365,9 +392,27 @@ function ganti(satu) {
                         </select>
                     </Isian>
 
-                    <p v-if="jamTerpilih" class="text-base text-slate-600">
-                        Pukul {{ jamTerpilih.mulai }} - {{ jamTerpilih.selesai }}
-                    </p>
+                    <div v-if="jamTerpilih">
+                        <p class="text-base text-slate-600">
+                            Pukul {{ jamTerpilih.mulai }} - {{ jamTerpilih.selesai }}
+                        </p>
+
+                        <!-- Rentang absen supaya pengawas tahu siswa mana yang
+                             duduk di ruangnya. 4 Desember 2026. -->
+                        <template v-if="jamTerpilih.kelas.length">
+                            <p class="mt-3 text-base font-semibold">Di ruang ini</p>
+                            <ul class="mt-1 space-y-1">
+                                <li v-for="kelas in jamTerpilih.kelas" :key="sebutKelas(kelas)" class="text-base text-slate-600">
+                                    <template v-for="(potongan, urut) in potonganKelas(kelas)" :key="urut">
+                                        <span
+                                            class="whitespace-nowrap"
+                                            :class="urut === 0 ? ['text-slate-900', { 'font-semibold': kelas.bagian }] : ''"
+                                        >{{ potongan }}{{ urut < potonganKelas(kelas).length - 1 ? ' ·' : '' }}</span>{{ ' ' }}
+                                    </template>
+                                </li>
+                            </ul>
+                        </template>
+                    </div>
                 </div>
             </template>
 

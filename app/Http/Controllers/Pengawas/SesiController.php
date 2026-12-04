@@ -6,7 +6,6 @@ use App\Enums\Peran;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Pengawas\NotifikasiRequest;
 use App\Http\Requests\Pengawas\PulihkanRuangRequest;
-use App\Models\Kelas;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\PesertaUjian;
@@ -16,6 +15,7 @@ use App\Support\BarisJadwal;
 use App\Support\BukaRuang;
 use App\Support\ImporSiswa;
 use App\Support\KeadaanPeserta;
+use App\Support\KelasRuang;
 use App\Support\LinkPengawas;
 use App\Support\NomorSesi;
 use App\Support\NotifikasiPengawas;
@@ -615,54 +615,9 @@ class SesiController extends Controller
         $namaUjian = TampilanSekolah::namaLengkap($sekolah);
         $nomor = 0;
 
-        // Tiap siswa berkelas: ruang, jam mulai, dan kelasnya di tahun ajaran
-        // sesi itu. Siswa tanpa kelas tidak ikut, ruangnya tetap jadi baris.
-        $duduk = $ruang
-            ->flatMap(fn (SesiUjian $satu) => $peserta[$satu->id]->map(function (PesertaUjian $siswa) use ($satu) {
-                $kelas = $siswa->siswa->kelas->firstWhere('tahun_ajaran_id', $satu->tahun_ajaran_id);
-
-                return $kelas ? [
-                    'sesi' => $satu->id,
-                    'ruang' => $satu->ruangan,
-                    'mulai' => $satu->jadwal_mulai->format('H:i'),
-                    'paket' => $siswa->paket_id,
-                    'kelas' => $kelas,
-                    'siswa' => $siswa->siswa_id,
-                ] : null;
-            }))
-            ->filter()
-            ->values();
-
-        // Kelas yang dibagi lewat Bagi kelas ditandai (1), (2), keputusan
-        // pemilik produk 1 Desember 2026. Dibagi berarti siswa satu kelas
-        // mengerjakan ujian yang sama (paket yang sama) di lebih dari satu ruang
-        // pada jam yang sama. Siswa yang pindah ruang karena mapel lain,
-        // misalnya Agama Kristen, tidak membuat kelasnya bertanda. Dulu itu
-        // ikut, dan ruang XI LAYKES A tertulis XI LAYKES A (2) karena siswa
-        // Kristen dengan absen kecil duduk di ruang lain.
-        $terbagi = $duduk
-            ->groupBy(fn (array $satu) => $satu['kelas']->id.'|'.$satu['mulai'].'|'.$satu['paket'])
-            ->filter(fn (Collection $isi) => $isi->pluck('ruang')->unique()->count() > 1)
-            ->flatten(1);
-        $absen = AbsenKelas::nomor($terbagi->map(fn (array $satu) => $satu['kelas']->id));
-
-        // Nomor bagian per kelas per jam. Bagian yang duduk di ruang bernama
-        // sama dengan kelasnya selalu (1), sisanya menurut absen terkecil
-        // siswanya di ruang itu.
-        $bagian = $terbagi
-            ->groupBy(fn (array $satu) => $satu['kelas']->id.'|'.$satu['mulai'])
-            ->map(fn (Collection $isi) => $isi
-                ->groupBy('ruang')
-                ->map(fn (Collection $diRuang, int|string $nama) => [
-                    strcasecmp(trim((string) $nama), trim($diRuang->first()['kelas']->nama)) !== 0,
-                    $diRuang->min(fn (array $satu) => $absen[$satu['kelas']->id][$satu['siswa']] ?? PHP_INT_MAX),
-                ])
-                ->sort()
-                ->keys()
-                ->flip()
-                ->map(fn (int $letak) => $letak + 1)
-                ->all())
-            ->all();
+        // Kelas dan tanda bagian tiap ruang dari KelasRuang, yang juga dipakai
+        // link pengawas bersama.
+        $kelasRuang = KelasRuang::untuk($ruang, $peserta);
 
         // Satu ruang satu baris selama kelasnya sama, jamnya dari mulai pertama
         // sampai selesai terakhir, sesuai gambar contoh pemilik produk 1
@@ -674,33 +629,15 @@ class SesiController extends Controller
         // jenjang terkecil siswanya (sama dengan tab jenjang daftar hadir
         // siswa), lalu urut nama ruang dan jam. Mata pelajaran sengaja tidak
         // dikirim, karena kolomnya diisi tangan pengawas.
-        //
-        // Kelas hanya ditulis di ruang tempat operator menaruhnya, keputusan
-        // pemilik produk 1 Desember 2026. Ujian utama kelas di satu jam adalah
-        // paket yang dikerjakan paling sedikit seperempat siswanya di jam itu,
-        // misalnya Agama Islam. Siswa Kristen yang ujian di ruang lain tidak
-        // membuat kelasnya tertulis di sana. Ruang yang isinya hanya siswa
-        // seperti itu tetap menulis kelas mereka, supaya kolomnya tidak kosong.
-        $utama = $duduk
-            ->groupBy(fn (array $satu) => $satu['kelas']->id.'|'.$satu['mulai'])
-            ->map(fn (Collection $isi) => $isi->countBy('paket')->filter(fn (int $jumlah) => $jumlah * 4 >= $isi->count())->keys()->all());
-
         $kelompok = $ruang
-            ->map(function (SesiUjian $satu) use ($duduk, $bagian, $utama) {
-                $mulai = $satu->jadwal_mulai->format('H:i');
-                $diRuang = $duduk->where('sesi', $satu->id);
-                $ditempatkan = $diRuang->filter(fn (array $siswa) => in_array($siswa['paket'], $utama[$siswa['kelas']->id.'|'.$mulai]));
-                $kelas = ($ditempatkan->isEmpty() ? $diRuang : $ditempatkan)->pluck('kelas')->unique('id');
+            ->map(function (SesiUjian $satu) use ($kelasRuang) {
+                $kelas = collect($kelasRuang[$satu->id]);
 
                 return [
                     'mulai' => $satu->jadwal_mulai,
                     'selesai' => $satu->jadwal_selesai,
                     'ruang' => $satu->ruangan,
-                    'kelas' => $kelas
-                        ->sort(fn (Kelas $a, Kelas $b) => UrutKelas::banding($a->nama, $b->nama))
-                        ->map(fn (Kelas $kelas) => ['nama' => $kelas->nama, 'bagian' => $bagian[$kelas->id.'|'.$mulai][$satu->ruangan] ?? null])
-                        ->values()
-                        ->all(),
+                    'kelas' => $kelas->map(fn (array $isi) => ['nama' => $isi['nama'], 'bagian' => $isi['bagian']])->all(),
                     'tingkat' => $kelas->min('tingkat'),
                 ];
             })
