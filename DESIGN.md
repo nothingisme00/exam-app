@@ -209,8 +209,8 @@ Bilah samping staf:
   sendiri kalau perangkatnya minta gerakan dikurangi.
 - Pil butir aktif meluncur ke butir yang diklik, butir mengecil sedikit
   saat ditekan, dan di HP bilah bisa ditutup dengan menggeser ke kiri.
-- Sejak 4 Desember 2026 tombol buka tutup bilah adalah ubin singkatan
-  sekolah (misalnya GIM) di pojok kiri atas, menggantikan tombol tiga garis.
+- Tombol buka tutup bilah ikon tiga garis di pojok kiri atas, sejak 6
+  Desember 2026 menggantikan ubin singkatan sekolah 4 Desember.
 - Keadaannya diingat per perangkat lewat `resources/js/bilah.js`. Yang
   belum pernah memilih mulai dengan bilah tampil di layar lebar dan
   tersembunyi di HP.
@@ -223,7 +223,7 @@ Bilah samping staf:
   memilih menu, karena kalau tidak ia menutupi halaman tujuan.
 - Selama tersembunyi di HP bilahnya inert, jadi Tab tidak masuk ke tautan
   yang tidak terlihat. Deret ikon di layar lebar tetap bisa dipakai.
-- Paling atas ubin singkatan sekolah sebagai tombol buka tutup, lalu nama
+- Paling atas tombol tiga garis untuk buka tutup, lalu nama
   sekolah dan peran. Tanpa logo, atas permintaan pemilik produk 1 Oktober 2026,
   karena ubin logo menghimpit nama sekolah. Logo tetap tampil di layar
   masuk. Paling bawah satu tombol Keluar bergaris dan bertulisan,

@@ -63,9 +63,10 @@ computed `gerak` di `Utama.vue`. Batas 1024 piksel dibaca dari `layarLg` di
 
 Yang ikut:
 
-1. **Dibatalkan 4 Desember 2026: tombol buka tutup sekarang ubin singkatan
-   sekolah,** lihat bagian beranda guru mengikuti gambar contoh di akhir
-   berkas. Kalimat berikut sejarahnya. **Satu tombol tiga garis yang diam
+1. **Tombol tiga garis lagi sejak 6 Desember 2026,** `Ikon nama="menu"`
+   bertulisan `slate-700` tanpa latar, membatalkan ubin singkatan sekolah 4
+   Desember 2026. Lihat bagian bilah biru muda di akhir berkas. Kalimat
+   berikut sejarahnya. **Satu tombol tiga garis yang diam
    dan tetap tiga garis,** di
    `fixed top-4.5 left-2`, keputusan pemilik produk. Panah yang sempat ada
    di hari yang sama dibatalkan. Tombolnya abu tua `slate-700` sejak bilah
@@ -12624,7 +12625,9 @@ kelompok `text-white/50`, Keluar `text-red-300`. Hal yang gampang rusak:
 1. **Aside wajib kelas `bilah-tinta`.** Di tema gelap `--color-white` jadi
    warna kartu, jadi `white/70` hilang di atas biru tua. `.bilah-tinta`
    mengembalikannya ke putih. Kartu Langkah berikutnya memakainya juga.
-2. **Ubin dari `singkatan` di `resources/js/merek.js`,** huruf pertama sampai
+2. **Dibatalkan 6 Desember 2026, kembali tombol tiga garis.** `singkatan`
+   sudah dihapus dari `merek.js`. Kalimat berikut sejarahnya.
+   **Ubin dari `singkatan` di `resources/js/merek.js`,** huruf pertama sampai
    tiga kata sesudah kata jenjang (SMKS Galang Insan Mandiri jadi GIM). Pola
    `JENJANG` sekarang ikut melewati SMKS. Ubin itu tombol buka tutup yang
    sama (`aria-controls`, `aria-expanded`), `size-12` di `fixed top-4
@@ -12825,3 +12828,10 @@ Paket soal menjorok, induk yang dilipat menampung pil, deret ikon 6 ikon dan
 mengetuk Laporan membuka bilah beserta isinya, mode gelap, dan HP 360 dengan
 butir 44 piksel tanpa geser ke samping. Guru dan superadmin belum dilihat
 lewat browser. Tesnya di `BerandaTest` dan `SimulasiTest`.
+
+**Tombol buka tutup kembali ikon tiga garis** di hari yang sama, permintaan
+pemilik produk dengan tangkapan ubin GIM. `Ikon nama="menu"` `h-6 w-6`
+bertulisan `slate-700` tanpa latar, sentuh berlatar putih, tetap `size-12` di
+`fixed top-4 left-2` supaya pengganjal `h-12 w-12` di kepala bilah dan bilah
+atas tidak berubah. `singkatan` beserta tesnya dihapus dari `merek.js`, karena
+tidak ada lagi yang memakainya. `JENJANG` tetap untuk huruf ikon tab.

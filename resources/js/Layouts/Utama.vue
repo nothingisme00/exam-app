@@ -5,7 +5,6 @@ import { bacaBilahTertutup, bacaKelompokBuka, bacaPil, simpanBilahTertutup, simp
 import { belumDilihat, tandaiDilihat } from '../dikembalikan.js'
 import { layarLg, layarSm, papanKetikTerbuka } from '../layar.js'
 import { JEDA_PERIKSA_DETIK, isiKartu, perluTampil, periksaPembaruan, tandaiDitutup } from '../pembaruan.js'
-import { singkatan } from '../merek.js'
 import { segarBerkala } from '../segar.js'
 import { buangSemuaDraf } from '../soal/draf.js'
 import { jawabPertanyaan, pertanyaan } from '../tanya.js'
@@ -114,9 +113,6 @@ const urutWarna = ref(urutSedang.value)
 // Nama dan logo di kepala bilah samping. Servernya yang memilih antara
 // nama sekolah dan nama aplikasi, karena superadmin tidak punya sekolah.
 const merek = computed(() => halaman.props.merek)
-
-// Ubin tombol buka tutup bilah, misalnya GIM, sejak 4 Desember 2026.
-const ubin = computed(() => singkatan(merek.value?.nama) || 'U')
 
 // Bilah hanya melebar dan menyempit, keputusan pemilik produk 3 Oktober
 // 2026. Di layar lebar bilah yang tertutup tinggal deret ikon 64 piksel yang
@@ -442,7 +438,7 @@ function tekanUrungkan() {
          November 2026. Kelas staf hanya latar dan mode gelap. -->
     <div class="rapi min-h-screen" :class="{ staf: adaMenu }">
         <!-- Latar gelap hanya di layar sempit, tempat bilah menutupi halaman.
-             Menekannya sama dengan menekan ubin buka tutup. -->
+             Menekannya sama dengan menekan tombol buka tutup. -->
         <Transition
             enter-from-class="opacity-0"
             leave-to-class="opacity-0"
@@ -457,23 +453,21 @@ function tekanUrungkan() {
             />
         </Transition>
 
-        <!-- Satu tombol buka tutup berupa ubin singkatan sekolah, misalnya GIM,
-             keputusan pemilik produk 4 Desember 2026 yang menggantikan tombol
-             tiga garis 3 Oktober 2026. Ubinnya biru warna sekolah, jadi terbaca
-             di atas bilah biru muda maupun bilah atas HP yang terang. Letaknya
-             sama dengan pengganjal di kepala bilah dan di bilah atas. Paling
-             depan di urutan Tab. -->
+        <!-- Satu tombol buka tutup berupa ikon tiga garis, keputusan pemilik
+             produk 6 Desember 2026 yang membatalkan ubin singkatan sekolah 4
+             Desember. Letaknya sama dengan pengganjal di kepala bilah dan di
+             bilah atas. Paling depan di urutan Tab. -->
         <button
             v-if="pakaiBilah"
             type="button"
-            class="fixed top-4 left-2 z-45 flex size-12 items-center justify-center rounded-xl bg-merek-700 text-base font-bold tracking-tight text-white hover:bg-merek-600"
+            class="fixed top-4 left-2 z-45 flex size-12 items-center justify-center rounded-xl text-slate-700 hover:bg-white hover:text-slate-900"
             aria-controls="bilah-samping"
             :aria-expanded="! bilahTertutup"
             :aria-label="bilahTertutup ? 'Tampilkan menu' : 'Sembunyikan menu'"
             :title="bilahTertutup ? 'Tampilkan menu' : 'Sembunyikan menu'"
             @click="aturBilah(! bilahTertutup)"
         >
-            {{ ubin }}
+            <Ikon nama="menu" kelas="h-6 w-6" />
         </button>
 
         <!-- Hanya melebar dan menyempit: 64 ke 288 piksel di layar lebar, 0
@@ -506,7 +500,7 @@ function tekanUrungkan() {
                  kelompok dan kaki bilah sengaja rapat supaya menu operator
                  muat di tinggi 720. -->
             <div class="flex h-20 shrink-0 items-center gap-3 px-2">
-                <!-- Tempat ubin buka tutup yang melayang di atasnya. -->
+                <!-- Tempat tombol buka tutup yang melayang di atasnya. -->
                 <span class="h-12 w-12 shrink-0" aria-hidden="true" />
 
                 <!-- Sengaja tanpa logo, karena ubin logo menghimpit nama
@@ -663,7 +657,7 @@ function tekanUrungkan() {
         >
             <!-- Bilah atas halaman, selalu tampil dan menempel di atas, atas
                  permintaan pemilik produk 1 Oktober 2026. Untuk staf isinya
-                 ubin buka tutup selama bilah samping tertutup, lalu judul
+                 tombol buka tutup selama bilah samping tertutup, lalu judul
                  halaman di kanan, tanpa nama sekolah. Tingginya minimal h-20,
                  sama dengan kepala bilah, supaya keduanya segaris. Siswa tidak
                  punya menu, jadi untuknya tetap ada logo, nama sekolah, dan
@@ -684,7 +678,7 @@ function tekanUrungkan() {
 
                 <!-- 80 piksel, sama dengan kepala bilah samping. Siswa 79
                      ditambah garis bawah 1 piksel. Jarak antar isi dirapatkan
-                     di HP supaya ubin buka tutup, judul, dan satu tombol muat
+                     di HP supaya tombol buka tutup, judul, dan satu tombol muat
                      dalam satu baris. Guru di HP cukup 64 piksel, karena tidak
                      ada kepala bilah yang perlu disejajarkan. Baris judul staf
                      selebar dan sejajar dengan main, supaya judul segaris dengan isi
@@ -699,7 +693,7 @@ function tekanUrungkan() {
                     ]"
                 >
                     <div v-if="! pakaiBilah || bilahTertutup" class="flex shrink-0 items-center gap-3" :class="{ 'lg:hidden': pakaiBilah }">
-                        <!-- Tempat ubin buka tutup yang melayang di atasnya,
+                        <!-- Tempat tombol buka tutup yang melayang di atasnya,
                              hanya di HP. Di layar lebar tombolnya duduk di
                              deret ikon. -->
                         <span v-if="pakaiBilah" class="h-12 w-12 shrink-0" aria-hidden="true" />
