@@ -121,15 +121,19 @@ const bilahKelas = ref(null)
 
 function pilihJenjang(kunci) {
     pilihan.value = { jenjang: kunci, kelas: kelompok.value.find((satu) => satu.kunci === kunci)?.kelas[0]?.kunci ?? null }
+    urut.value = { kolom: null, naik: true }
     nextTick(geserTab)
 }
 
 function pilihKelas(kelas) {
-    if (! kelas) {
+    if (! kelas || kelas === kelasAktif.value) {
         return
     }
 
     pilihan.value = { jenjang: jenjangAktif.value.kunci, kelas: kelas.kunci }
+    // Kelas baru selalu mulai urut absen, permintaan pemilik produk
+    // 6 Desember 2026. Pindah jenjang juga.
+    urut.value = { kolom: null, naik: true }
 
     // Tombol bawah tabel dipakai sesudah menggulir sampai bawah, jadi kelas
     // berikutnya dibuka dari atasnya.

@@ -12861,7 +12861,9 @@ dan DESIGN.md sudah diperbarui. Hal yang gampang rusak:
    Waktu dan Nilai mulai turun, tekan kedua membalik, tekan ketiga kembali ke
    absen. Di HP lewat kotak pilihan Urutkan, karena kartu HP tanpa judul kolom.
 4. **Pilihan urut lewat `useRemember` kunci `rekap-urut-{paket}`,** jadi tetap
-   sesudah kembali dari Lihat jawaban. Excel, cetak daftar nilai, dan urutan
+   sesudah kembali dari Lihat jawaban, tetapi kembali ke absen begitu tab
+   kelas atau jenjang berganti (`pilihKelas`, `pilihJenjang`), permintaan
+   pemilik produk di hari yang sama. Excel, cetak daftar nilai, dan urutan
    Lihat jawaban tidak berubah.
 
 **Analisis soal berupa papan nomor dan rincian satu soal,** pilihan pemilik
