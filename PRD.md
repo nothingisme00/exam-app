@@ -475,7 +475,7 @@ Daya beda negatif adalah lampu merah. Artinya siswa yang menguasai materi justru
 
 **Nomor soal.** Setiap kartu analisis menyebut nomor soal sungguhan, sama dengan nomor di lembar jawaban siswa, walaupun kartunya diurutkan menurut masalahnya.
 
-**Rekap nilai diurutkan menurut nama siswa,** bukan nilai, karena urutan nilai terbaca seperti peringkat. Berkas Excel tidak berubah.
+**Rekap nilai mulai urut nomor absen per kelas,** bukan nilai, karena urutan nilai terbaca seperti peringkat. Guru boleh mengurutkan sendiri menurut nama, waktu, atau nilai lewat judul kolom (keputusan pemilik produk 6 Desember 2026), dan nomor di depan tetap nomor absen. Berkas Excel dan cetak daftar nilai tidak berubah.
 
 **Untuk esai** cukup rata rata skor dan sebarannya per soal.
 

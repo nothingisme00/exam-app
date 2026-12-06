@@ -157,8 +157,8 @@ class AnalisisButirTest extends TestCase
 
         $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/rekap')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman
-                ->where('paket.label', 'Ujian Akhir Semester')
-                ->where('paket.judul', 'Matematika, Kelas XII')
+                ->where('paket.label', 'Ujian Akhir Semester · Kelas XII')
+                ->where('paket.judul', 'Matematika')
                 ->where('paket.jumlah_soal', 2)
         );
     }

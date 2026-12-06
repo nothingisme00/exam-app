@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { kelompokRekap, rataRata } from '../../resources/js/rekap.js'
+import { keadaanButir, kelompokRekap, rataRata, urutkanSiswa } from '../../resources/js/rekap.js'
 
 // Rekap nilai guru per jenjang dan kelas, 4 Desember 2026.
 const siswa = (nama, kelas, tingkat, absen, nilai = 80) => ({
@@ -60,5 +60,48 @@ describe('rataRata', () => {
     it('melewati nilai kosong dan kosong kalau belum ada nilai', () => {
         expect(rataRata([{ nilai: 70 }, { nilai: null }, { nilai: 75.5 }])).toBe(72.75)
         expect(rataRata([{ nilai: null }])).toBeNull()
+    })
+})
+
+describe('urutkanSiswa', () => {
+    const daftar = [
+        { nama: 'Citra', absen: 1, nilai: 70, lama_menit: 30 },
+        { nama: 'ani', absen: 2, nilai: null, lama_menit: null },
+        { nama: 'Budi', absen: 3, nilai: 90, lama_menit: 12 },
+        { nama: 'Dodi', absen: 4, nilai: 70, lama_menit: 20 },
+    ]
+    const nama = (hasil) => hasil.map((satu) => satu.nama)
+
+    it('tanpa kolom tetap urut absen', () => {
+        expect(urutkanSiswa(daftar, null)).toBe(daftar)
+    })
+
+    it('mengurutkan nama tanpa membedakan huruf besar', () => {
+        expect(nama(urutkanSiswa(daftar, 'nama'))).toEqual(['ani', 'Budi', 'Citra', 'Dodi'])
+        expect(nama(urutkanSiswa(daftar, 'nama', false))).toEqual(['Dodi', 'Citra', 'Budi', 'ani'])
+    })
+
+    it('nilai kosong paling akhir di kedua arah dan yang sama tetap urut absen', () => {
+        expect(nama(urutkanSiswa(daftar, 'nilai', false))).toEqual(['Budi', 'Citra', 'Dodi', 'ani'])
+        expect(nama(urutkanSiswa(daftar, 'nilai'))).toEqual(['Citra', 'Dodi', 'Budi', 'ani'])
+    })
+
+    it('mengurutkan waktu mengerjakan', () => {
+        expect(nama(urutkanSiswa(daftar, 'waktu'))).toEqual(['Budi', 'Dodi', 'Citra', 'ani'])
+    })
+})
+
+describe('keadaanButir', () => {
+    const butir = (lain) => ({ perlu_diperiksa: false, daya_beda: 0.4, kesukaran: 0.6, ...lain })
+
+    it('memilah periksa, revisi, dan baik', () => {
+        expect(keadaanButir(butir({ perlu_diperiksa: true }))).toBe('periksa')
+        expect(keadaanButir(butir({ daya_beda: 0.25 }))).toBe('revisi')
+        expect(keadaanButir(butir({ kesukaran: 0.95 }))).toBe('revisi')
+        expect(keadaanButir(butir())).toBe('baik')
+    })
+
+    it('daya beda kosong hanya membaca kesukaran', () => {
+        expect(keadaanButir(butir({ daya_beda: null }))).toBe('baik')
     })
 })

@@ -21,6 +21,29 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-06-2',
+        'versi' => '1.84',
+        'guru' => [
+            [
+                'ikon' => 'hasil',
+                'judul' => 'Rekap nilai bisa diurutkan',
+                'isi' => [
+                    'Tekan judul kolom Nama, Waktu, atau Nilai',
+                    'Di HP lewat kotak Urutkan',
+                ],
+            ],
+            [
+                'ikon' => 'ubah',
+                'judul' => 'Analisis soal lebih ringkas',
+                'isi' => [
+                    'Papan nomor soal berwarna menurut keadaannya',
+                    'Ketuk nomor untuk melihat rincian soalnya',
+                ],
+            ],
+        ],
+        'operator' => [],
+    ],
+    [
         'id' => '2026-12-06',
         'versi' => '1.83',
         'guru' => [

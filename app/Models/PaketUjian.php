@@ -93,12 +93,20 @@ class PaketUjian extends Model
             : ($sebutan[$this->jenis_ujian] ?? $this->jenis_ujian).' '.$this->mapel->kode.' '.$tujuan;
     }
 
-    // "Matematika, Kelas X" untuk judul kartu paket beranda guru.
+    // Judul kartu paket beranda guru dan Rekap nilai: nama mapel saja, dan
+    // tujuannya pindah ke tulisan kecil di atasnya lewat labelJudul, keputusan
+    // pemilik produk 6 Desember 2026. Dulu "Matematika, Kelas X".
     public function judulMapel(): string
+    {
+        return $this->tujuan() === null ? $this->nama : $this->mapel->nama;
+    }
+
+    // "Ujian Akhir Semester · Kelas X", tulisan kecil di atas judulMapel.
+    public function labelJudul(string $ujian): string
     {
         $tujuan = $this->tujuan();
 
-        return $tujuan === null ? $this->nama : $this->mapel->nama.', '.$tujuan;
+        return $tujuan === null ? $ujian : $ujian.' · '.$tujuan;
     }
 
     // Potongan terakhir nama usulan "UAS - Matematika - Kelas X", atau null

@@ -12835,3 +12835,62 @@ bertulisan `slate-700` tanpa latar, sentuh berlatar putih, tetap `size-12` di
 `fixed top-4 left-2` supaya pengganjal `h-12 w-12` di kepala bilah dan bilah
 atas tidak berubah. `singkatan` beserta tesnya dihapus dari `merek.js`, karena
 tidak ada lagi yang memakainya. `JENJANG` tetap untuk huruf ikon tab.
+
+## Perubahan 6 Desember 2026: Rekap nilai bisa diurutkan dan analisis soal berpapan nomor
+
+Tiga permintaan pemilik produk untuk `Guru/RekapNilai.vue`. Tidak ada migrasi.
+
+**Judul tanpa koma.** Judul besar cukup nama mapel, dan tujuannya pindah ke
+tulisan kecil di atasnya: "Ujian Akhir Semester · Kelas X" lalu "Koding dan
+Kecerdasan Artifisial". Pilihan pemilik produk, titik tengah sebaris dan nama
+paket utuh tidak dipilih. `PaketUjian::judulMapel` mengembalikan nama mapel
+saja, dan `labelJudul($ujian)` menambahkan tujuan ke label. Dipakai
+`HasilController::rekap` dan kartu paket beranda guru (`PekerjaanGuru::paketSaya`).
+
+**Urut Nama, Waktu, dan Nilai,** keputusan pemilik produk yang sengaja
+melonggarkan larangan peringkat. Sudah ditanyakan dan tetap dipilih. PRD 7.7
+dan DESIGN.md sudah diperbarui. Hal yang gampang rusak:
+
+1. **Bawaannya tetap nomor absen,** dan nomor di depan tiap baris selalu nomor
+   absen, bukan nomor urut. Jangan menulis nomor peringkat.
+2. **Satu pintu `urutkanSiswa` di `resources/js/rekap.js`,** diuji
+   `tests/js/rekap.test.js`. Yang kosong (belum mengumpulkan) selalu paling
+   akhir di kedua arah, dan pengurutannya stabil jadi yang sama tetap urut
+   absen.
+3. **Judul kolom pola Setoran soal** dengan `aria-sort`. Nama mulai naik,
+   Waktu dan Nilai mulai turun, tekan kedua membalik, tekan ketiga kembali ke
+   absen. Di HP lewat kotak pilihan Urutkan, karena kartu HP tanpa judul kolom.
+4. **Pilihan urut lewat `useRemember` kunci `rekap-urut-{paket}`,** jadi tetap
+   sesudah kembali dari Lihat jawaban. Excel, cetak daftar nilai, dan urutan
+   Lihat jawaban tidak berubah.
+
+**Analisis soal berupa papan nomor dan rincian satu soal,** pilihan pemilik
+produk dari pratinjau, menggantikan satu kartu besar per soal. Dari atas:
+kartu ringkasan tiga angka (Perlu diperiksa, Perlu diperbaiki, Baik), lalu
+papan nomor di kiri mulai 1024 piksel dan rincian di kanan. Hal yang gampang
+rusak:
+
+1. **Warna ubin dari `keadaanButir` di `rekap.js`:** periksa kalau
+   `perlu_diperiksa`, revisi kalau daya beda di bawah 0,30 atau kesukaran di
+   atas 0,90, ambang yang sama dengan saran di `AnalisisButir`. Ubin yang baik
+   putih, bukan hijau.
+2. **Papan diurut nomor di layar,** sedangkan server tetap mengurut menurut
+   masalahnya, jadi soal yang terbuka pertama kali (`butir[0]`) adalah yang
+   paling bermasalah. `?tab=butir` dan tombol Periksa soal kartu Rilis selalu
+   membuka soal itu.
+3. **Soal terpilih lewat `useRemember` berisi objek `{ id }`, bukan angka.**
+   `useRemember` Inertia membaca `data.__remember`, jadi null langsung galat.
+4. **`AnalisisButir::satuButir` membawa `jumlah_peserta`** untuk "Benar 8 dari
+   10 siswa".
+5. **Kotak daya beda tidak digambar kalau peserta kurang dari 30,** dan kotak
+   kesukaran jadi selebar kartu. Angka analisis dua desimal lewat `duaAngka`.
+6. **Panah kiri dan kanan di tab analisis pindah soal** lewat `tanganiTombol`
+   yang sama dengan tab nilai. Di HP mengetuk ubin menggulir rincian masuk
+   pandangan lewat `layarLg`.
+
+Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 sebagai Budi SMK
+Contoh paket 19 dan 21: urut nilai di tabel dan kotak Urutkan HP, papan nomor
+dengan 8 soal bermasalah di paket 21, soal pilihan ganda dengan sebaran, tanpa
+geser ke samping di HP, lalu mode gelap dengan Perbaiki kunci terbuka (tidak
+disimpan). Tesnya di `tests/js/rekap.test.js`, `AnalisisButirTest`, dan
+`BerandaGuruTest`.

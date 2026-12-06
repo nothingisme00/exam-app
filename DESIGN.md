@@ -356,7 +356,7 @@ Aturan ini bukan selera. Melanggarnya menimbulkan masalah nyata di hari ujian.
 
 **Gambar soal bisa diketuk untuk diperbesar.** Wajib, karena soal jurusan DKV berisi foto dan desain yang tidak terbaca di layar enam inci.
 
-**Tidak ada peringkat siswa di manapun.**
+**Tidak ada peringkat siswa di manapun.** Satu pengecualian sejak 6 Desember 2026: guru boleh mengurutkan Rekap nilai menurut nilai lewat judul kolom, tetapi bawaannya nomor absen dan tidak ada nomor peringkat yang ditulis.
 
 ---
 
@@ -786,30 +786,40 @@ TAB PERTAMA, rekap nilai. Satu kartu ringkasan berisi angka berlabel "Rata rata"
 "Sudah dinilai 28 dari 30", dan "Esai menunggu" kalau ada, dengan tombol
 "Unduh rekap Excel". Lalu tabel berisi nama siswa, NISN, jumlah benar, lama
 pengerjaan, nilai, dan tombol "Lihat jawaban", dengan penanda kecil di bawah
-nama untuk siswa yang ujiannya pernah dibuka kembali. Diurutkan menurut nama,
-bukan nilai, karena urutan nilai terbaca seperti peringkat. Kotak cari nama atau
+nama untuk siswa yang ujiannya pernah dibuka kembali. Mulai urut nomor absen,
+bukan nilai, karena urutan nilai terbaca seperti peringkat. Sejak 6 Desember 2026
+judul kolom Nama, Waktu, dan Nilai bisa ditekan untuk mengurutkan, dan di HP
+lewat kotak Urutkan. Kotak cari nama atau
 NISN kalau siswanya lebih dari sepuluh. Di bawah 768 piksel, tabel berubah jadi
 daftar kartu: nama dan nilai sebaris, keterangan di bawahnya, lalu tombol
 "Lihat jawaban" selebar kartu. Tidak ada rekap per bab.
 
 TAB KEDUA, analisis butir soal. INI BAGIAN PENTING.
 
-Di paling atas, kotak peringatan merah kalau ada soal bermasalah:
-"2 soal perlu Anda periksa sebelum nilai dirilis. Daya bedanya negatif, yang
-biasanya berarti kunci jawabannya salah."
+Sejak 6 Desember 2026 berupa papan nomor dan rincian satu soal, bukan satu
+kartu besar per soal yang memanjang belasan layar.
 
-Lalu daftar soal, DIURUTKAN DARI YANG PALING BERMASALAH, bukan dari nomor satu.
-Setiap soal berupa kartu berisi:
-- "Nomor 7" sesuai nomor soal sungguhan, bukan urutan kartu, lalu potongan
-  teks soal
-- Tiga angka berdampingan, masing masing dengan angka, label, dan saran:
-  "0,18 · Daya beda rendah · Sebaiknya dibuang"
-  "0,92 · Terlalu mudah · Pertimbangkan diganti"
-- Sebaran pilihan berupa batang mendatar sederhana: A 5%, B 78%, C 12%, D 5%, E 0%,
-  dengan kunci jawaban bertulisan "Kunci". Pilihan yang dipilih kurang dari 5
-  persen diberi keterangan "Hampir tidak dipilih". Keterangan duduk di bawah
-  batang, bukan di sampingnya, supaya batangnya tidak terdorong habis di HP.
-- Tombol kecil "Perbaiki kunci" pada soal yang ditandai bermasalah
+Di paling atas, kartu ringkasan berisi tiga angka: Perlu diperiksa, Perlu
+diperbaiki, dan Baik. Kalau ada yang perlu diperiksa, satu kalimat merah di
+bawahnya menyebut bahwa biasanya kunci jawabannya salah ketik.
+
+Lalu papan nomor soal urut nomor, enam sebaris di HP dan di kolom kiri mulai
+1024 piksel. Ubin merah muda untuk perlu diperiksa, kuning untuk perlu
+diperbaiki, putih untuk baik. Yang terpilih bercincin warna sekolah.
+
+Di kanan, rincian satu soal. Yang terbuka pertama kali adalah soal paling
+bermasalah. Isinya:
+- "Soal 7" sesuai nomor soal sungguhan, lencana keadaan dan jenis, lalu teks
+  soal utuh
+- Kotak Tingkat kesukaran dan Daya beda, masing masing angka dua desimal,
+  label, batang berskala dengan garis batas label, dan saran tindakan.
+  Kotak daya beda tidak ada kalau peserta kurang dari 30
+- "Benar 8 dari 10 siswa"
+- Sebaran pilihan: bulatan huruf (kunci hijau), teks pilihan, batang, dan
+  persen. Kunci bertulisan "Kunci", pilihan yang dipilih kurang dari 5 persen
+  bertulisan "Hampir tidak dipilih"
+- Tombol "Perbaiki kunci", lalu tombol soal sebelum dan sesudahnya. Panah kiri
+  dan kanan di papan ketik juga pindah soal
 
 Jangan menampilkan angka tanpa label dan tanpa saran tindakan.
 

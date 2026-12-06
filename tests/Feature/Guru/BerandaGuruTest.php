@@ -102,8 +102,8 @@ class BerandaGuruTest extends TestCase
     {
         $kartu = $this->kartu($this->paket->id);
 
-        $this->assertSame('Ujian Akhir Semester', $kartu['label']);
-        $this->assertSame('Matematika, Kelas XII', $kartu['judul']);
+        $this->assertSame('Ujian Akhir Semester · Kelas XII', $kartu['label']);
+        $this->assertSame('Matematika', $kartu['judul']);
         $this->assertSame('UAS MTK Kelas XII', $kartu['singkat']);
         $this->assertSame('25 Nov, 08:50 · 1 kelas · 3 soal', $kartu['meta']);
     }

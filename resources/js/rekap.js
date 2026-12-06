@@ -1,8 +1,8 @@
 // Rekap nilai guru dipilah per jenjang lalu per kelas, satu kelas sekali
 // tampil, keputusan pemilik produk 4 Desember 2026. Siswa urut buku absen,
-// sama dengan daftar hadir, bukan urutan nilai karena DESIGN.md melarang
-// peringkat. Siswa tanpa kelas di tahun ajaran paket masuk Tanpa kelas, dan
-// jenjangnya Lainnya, keduanya paling akhir.
+// sama dengan daftar hadir. Urut nama, waktu, dan nilai hanya kalau guru
+// sendiri menekan judul kolom, lewat urutkanSiswa. Siswa tanpa kelas di tahun
+// ajaran paket masuk Tanpa kelas, dan jenjangnya Lainnya, keduanya paling akhir.
 const bandingNama = (a, b) => a.localeCompare(b, 'id', { numeric: true, sensitivity: 'base' })
 
 export function rataRata(siswa) {
@@ -52,4 +52,42 @@ export function kelompokRekap(rekap) {
 
             return { ...satu, kelas, jumlah: kelas.reduce((n, isi) => n + isi.jumlah, 0) }
         })
+}
+
+// Urut nama, waktu, atau nilai lewat judul kolom, keputusan pemilik produk
+// 6 Desember 2026. Bawaannya tetap absen (kolom null). Yang kosong, misalnya
+// belum mengumpulkan, selalu paling akhir di kedua arah. Sort bawaan stabil,
+// jadi yang sama tetap urut absen.
+const NILAI_KOLOM = { waktu: 'lama_menit', nilai: 'nilai' }
+
+export function urutkanSiswa(siswa, kolom, naik = true) {
+    if (! kolom) {
+        return siswa
+    }
+
+    const arah = naik ? 1 : -1
+
+    if (kolom === 'nama') {
+        return [...siswa].sort((a, b) => arah * bandingNama(a.nama, b.nama))
+    }
+
+    const isi = (satu) => satu[NILAI_KOLOM[kolom]] ?? null
+
+    return [...siswa].sort((a, b) => (isi(a) === null) - (isi(b) === null)
+        || (isi(a) === null ? 0 : arah * (isi(a) - isi(b))))
+}
+
+// Warna ubin papan nomor analisis soal, 6 Desember 2026. Ambangnya sama dengan
+// saran server di AnalisisButir: daya beda di bawah 0,30 perlu diperbaiki,
+// kesukaran di atas 0,90 pertimbangkan diganti.
+export function keadaanButir(satu) {
+    if (satu.perlu_diperiksa) {
+        return 'periksa'
+    }
+
+    if ((satu.daya_beda !== null && satu.daya_beda < 0.3) || satu.kesukaran > 0.9) {
+        return 'revisi'
+    }
+
+    return 'baik'
 }

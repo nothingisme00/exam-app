@@ -80,7 +80,7 @@ class PekerjaanGuru
 
                 return [
                     'id' => $satu->id,
-                    'label' => $namaLengkap[$satu->jenis_ujian] ?? $satu->jenis_ujian,
+                    'label' => $satu->labelJudul($namaLengkap[$satu->jenis_ujian] ?? $satu->jenis_ujian),
                     'judul' => $satu->judulMapel(),
                     'singkat' => $satu->namaSingkat($sebutan),
                     'meta' => implode(' · ', array_filter([

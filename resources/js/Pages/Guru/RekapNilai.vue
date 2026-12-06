@@ -2,13 +2,14 @@
 import { Link, router, useRemember } from '@inertiajs/vue3'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
+import { JENIS } from '../../Komponen/IsiSoal.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import TeksRumus from '../../Komponen/TeksRumus.vue'
 import Utama from '../../Layouts/Utama.vue'
-import { kelompokRekap } from '../../rekap.js'
+import { layarLg } from '../../layar.js'
+import { keadaanButir, kelompokRekap, urutkanSiswa } from '../../rekap.js'
 import { tanyaRilis } from '../../rilis.js'
 import { pertanyaan } from '../../tanya.js'
-import { datar } from '../../soal/rumus.js'
 
 const props = defineProps({
     paket: { type: Object, required: true },
@@ -37,6 +38,7 @@ async function rilisNilai() {
         router.post('/guru/hasil/' + props.paket.id + '/rilis', {}, { preserveScroll: true })
     } else if (jawab === 'periksa') {
         tab.value = 'butir'
+        soalDipilih.value = { id: props.butir[0]?.soal_id ?? null }
     }
 }
 const kata = ref('')
@@ -61,20 +63,58 @@ const berikutnya = computed(() => daftarKelas.value[letak.value + 1])
 
 const mencari = computed(() => kata.value.trim() !== '')
 
-// Selama mencari, hasilnya dari seluruh paket, supaya siswa yang dicari tidak
-// tersembunyi di kelas lain. Urutannya tetap jenjang, kelas, lalu absen.
-// Tidak pernah urut nilai, karena DESIGN.md melarang peringkat siswa.
-const daftar = computed(() => {
-    if (! mencari.value) {
-        return kelasAktif.value?.siswa ?? []
+// Urut nama, waktu, dan nilai lewat judul kolom, keputusan pemilik produk
+// 6 Desember 2026. Bawaannya absen, jadi urut nilai hanya kalau guru sendiri
+// menekan. Diingat bersama kelasnya saat kembali dari Lihat jawaban.
+const urut = useRemember({ kolom: null, naik: true }, 'rekap-urut-' + props.paket.id)
+
+// Nama mulai naik, waktu dan nilai mulai turun. Tekan kedua membalik, tekan
+// ketiga kembali ke absen.
+function urutLewat(kolom) {
+    const awal = kolom === 'nama'
+
+    if (urut.value.kolom !== kolom) {
+        urut.value = { kolom, naik: awal }
+    } else if (urut.value.naik === awal) {
+        urut.value = { kolom, naik: ! awal }
+    } else {
+        urut.value = { kolom: null, naik: true }
     }
+}
 
+const arahKolom = (kolom) => (urut.value.kolom !== kolom ? 'none' : urut.value.naik ? 'ascending' : 'descending')
+
+// Kotak pilihan urutan di HP, karena kartu HP tidak punya judul kolom.
+const PILIHAN_URUT = [
+    { nilai: 'absen', kata: 'No absen', kolom: null, naik: true },
+    { nilai: 'nama', kata: 'Nama A-Z', kolom: 'nama', naik: true },
+    { nilai: 'nama-turun', kata: 'Nama Z-A', kolom: 'nama', naik: false },
+    { nilai: 'nilai-turun', kata: 'Nilai tertinggi', kolom: 'nilai', naik: false },
+    { nilai: 'nilai-naik', kata: 'Nilai terendah', kolom: 'nilai', naik: true },
+    { nilai: 'waktu-naik', kata: 'Waktu tercepat', kolom: 'waktu', naik: true },
+    { nilai: 'waktu-turun', kata: 'Waktu terlama', kolom: 'waktu', naik: false },
+]
+const urutHp = computed({
+    get: () => PILIHAN_URUT.find((satu) => satu.kolom === urut.value.kolom && satu.naik === urut.value.naik)?.nilai ?? 'absen',
+    set: (nilai) => {
+        const pilih = PILIHAN_URUT.find((satu) => satu.nilai === nilai)
+        urut.value = { kolom: pilih.kolom, naik: pilih.naik }
+    },
+})
+
+// Selama mencari, hasilnya dari seluruh paket, supaya siswa yang dicari tidak
+// tersembunyi di kelas lain. Urutannya jenjang, kelas, lalu absen, kecuali
+// guru memilih urutan lain.
+const daftar = computed(() => {
     const cari = kata.value.trim().toLowerCase()
+    const siswa = ! mencari.value
+        ? kelasAktif.value?.siswa ?? []
+        : kelompok.value
+            .flatMap((satu) => satu.kelas.flatMap((isi) => isi.siswa))
+            .filter((satu) => satu.nama.toLowerCase().includes(cari)
+                || (satu.nomor_induk ?? satu.identitas).toLowerCase().startsWith(cari))
 
-    return kelompok.value
-        .flatMap((satu) => satu.kelas.flatMap((isi) => isi.siswa))
-        .filter((satu) => satu.nama.toLowerCase().includes(cari)
-            || (satu.nomor_induk ?? satu.identitas).toLowerCase().startsWith(cari))
+    return urutkanSiswa(siswa, urut.value.kolom, urut.value.naik)
 })
 
 const bilahKelas = ref(null)
@@ -118,19 +158,23 @@ function geserTab() {
     }
 }
 
-// Panah kiri dan kanan di papan ketik, pola LembarJawaban, kecuali selagi
-// mengetik, mencari, atau kartu tanya terbuka.
+// Panah kiri dan kanan di papan ketik, pola LembarJawaban: pindah kelas di
+// tab nilai, pindah soal di tab analisis. Tidak selagi mengetik, mencari,
+// atau kartu tanya terbuka.
 function tanganiTombol(peristiwa) {
-    if (tab.value !== 'nilai' || mencari.value || pertanyaan.value
+    const mundur = peristiwa.key === 'ArrowLeft'
+
+    if ((! mundur && peristiwa.key !== 'ArrowRight')
+        || (tab.value === 'nilai' && mencari.value) || pertanyaan.value
         || ['INPUT', 'TEXTAREA', 'SELECT'].includes(peristiwa.target.tagName)
         || peristiwa.altKey || peristiwa.ctrlKey || peristiwa.metaKey || peristiwa.shiftKey) {
         return
     }
 
-    if (peristiwa.key === 'ArrowLeft') {
-        pilihKelas(sebelumnya.value)
-    } else if (peristiwa.key === 'ArrowRight') {
-        pilihKelas(berikutnya.value)
+    if (tab.value === 'nilai') {
+        pilihKelas(mundur ? sebelumnya.value : berikutnya.value)
+    } else {
+        pilihSoal(mundur ? soalSebelum.value : soalSesudah.value)
     }
 }
 
@@ -189,6 +233,59 @@ const kotakRingkas = computed(() => {
 
 const bisaDilihat = (satu) => ! props.jawabanDibuang && satu.status !== 'belum_masuk'
 const alamatLembar = (satu) => '/guru/hasil/' + props.paket.id + '/peserta/' + satu.id
+
+// Analisis soal berupa papan nomor dan rincian satu soal, keputusan pemilik
+// produk 6 Desember 2026, menggantikan satu kartu besar per soal. Papan urut
+// nomor, sedangkan server mengurut menurut masalahnya, jadi soal yang terbuka
+// pertama kali adalah yang paling bermasalah. Ubin yang baik putih, bukan
+// hijau, supaya warna hanya menandai yang perlu dikerjakan.
+const KEADAAN = {
+    periksa: { kata: 'Perlu diperiksa', lencana: 'merah', titik: 'bg-red-500', ubin: 'border-red-300 bg-red-50 text-red-800 hover:bg-red-100' },
+    revisi: { kata: 'Perlu diperbaiki', lencana: 'kuning', titik: 'bg-amber-500', ubin: 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100' },
+    baik: { kata: 'Baik', lencana: 'hijau', titik: 'border border-slate-300 bg-white', ubin: 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50' },
+}
+
+const butirUrut = computed(() => [...props.butir].sort((a, b) => a.nomor - b.nomor))
+const jumlahKeadaan = computed(() => {
+    const hitung = { periksa: 0, revisi: 0, baik: 0 }
+    props.butir.forEach((satu) => hitung[keadaanButir(satu)]++)
+
+    return hitung
+})
+
+const soalDipilih = useRemember({ id: props.butir[0]?.soal_id ?? null }, 'rekap-soal-' + props.paket.id)
+
+// Dibuka dari tombol Periksa soal kartu Rilis lewat ?tab=butir.
+if (tab.value === 'butir') {
+    soalDipilih.value = { id: props.butir[0]?.soal_id ?? null }
+}
+
+const letakSoal = computed(() => Math.max(0, butirUrut.value.findIndex((satu) => satu.soal_id === soalDipilih.value.id)))
+const butirAktif = computed(() => butirUrut.value[letakSoal.value])
+const soalSebelum = computed(() => butirUrut.value[letakSoal.value - 1])
+const soalSesudah = computed(() => butirUrut.value[letakSoal.value + 1])
+const rincian = ref(null)
+
+function pilihSoal(satu) {
+    if (! satu) {
+        return
+    }
+
+    soalDipilih.value = { id: satu.soal_id }
+    perbaikan.value = null
+
+    // Di HP rinciannya di bawah papan, jadi digulir masuk pandangan.
+    if (! layarLg.value) {
+        nextTick(() => rincian.value?.scrollIntoView({ block: 'start' }))
+    }
+}
+
+// 0.2 jadi "0,20", supaya angka analisis selalu sama panjang.
+const duaAngka = (angka) => angka.toFixed(2).replace('.', ',')
+
+// Daya beda bisa negatif, batangnya mulai dari nol.
+const lebarBatang = (angka) => Math.round(Math.min(1, Math.max(0, angka)) * 100) + '%'
+const warnaDayaBeda = (angka) => (angka < 0.2 ? 'text-red-700' : angka < 0.3 ? 'text-amber-700' : 'text-emerald-700')
 
 function bukaPerbaikan(satu) {
     perbaikan.value = perbaikan.value === satu.soal_id ? null : satu.soal_id
@@ -358,6 +455,14 @@ function simpanKunci(satu) {
                  mulai wadah 768 piksel, bukan layar md, sejak 28 November 2026,
                  karena di 1024 dengan bilah samping terbuka wadahnya 688. -->
             <div class="@container">
+            <!-- Kartu HP tidak punya judul kolom, jadi urutannya lewat kotak
+                 pilihan. Isinya sama dengan judul kolom tabel. -->
+            <label v-if="daftar.length > 1" class="mt-4 flex items-center justify-end gap-2 @3xl:hidden">
+                <span class="text-sm text-slate-600">Urutkan</span>
+                <select v-model="urutHp" class="isian w-auto py-2">
+                    <option v-for="satu in PILIHAN_URUT" :key="satu.nilai" :value="satu.nilai">{{ satu.kata }}</option>
+                </select>
+            </label>
             <!-- Seluruh kartu satu tautan ke Lihat jawaban, tanpa tombol
                  selebar kartu, supaya satu layar HP muat lebih banyak siswa. -->
             <ul v-if="daftar.length" class="daftar mt-4 @3xl:hidden">
@@ -377,8 +482,8 @@ function simpanKunci(satu) {
                             </p>
                             <p class="mt-0.5 text-sm text-slate-600 tabular-nums">
                                 <template v-if="mencari"><span class="whitespace-nowrap">{{ satu.kelas || 'Tanpa kelas' }}</span> · </template>
-                                <template v-for="(isi, urut) in keterangan(satu)" :key="urut">
-                                    <template v-if="urut"> · </template><span class="whitespace-nowrap">{{ isi }}</span>
+                                <template v-for="(isi, ke) in keterangan(satu)" :key="ke">
+                                    <template v-if="ke"> · </template><span class="whitespace-nowrap">{{ isi }}</span>
                                 </template>
                             </p>
                         </div>
@@ -397,15 +502,27 @@ function simpanKunci(satu) {
                     <thead>
                         <!-- Biru tua seperti bilah menu, keputusan pemilik produk 4 Desember
                          2026. bilah-tinta menjaga tulisannya putih di tema gelap. -->
-                        <tr class="kepala-tabel bilah-tinta bg-tinta text-white [&>th]:border-tinta [&>th:last-child]:pr-4">
+                        <!-- Nama, Waktu, dan Nilai bisa ditekan untuk mengurutkan,
+                             keputusan pemilik produk 6 Desember 2026, pola judul
+                             kolom Setoran soal. -->
+                        <tr class="kepala-tabel bilah-tinta bg-tinta text-white [&>th]:border-tinta [&>th]:py-2 [&>th:last-child]:pr-4">
                             <th class="w-px text-right">No</th>
-                            <th>Nama</th>
+                            <th :aria-sort="arahKolom('nama')">
+                                <button type="button" class="-mx-2 inline-flex min-h-9 items-center gap-1 rounded-md px-2 font-semibold hover:bg-white/10" @click="urutLewat('nama')">
+                                    Nama
+                                    <span aria-hidden="true" :class="urut.kolom === 'nama' ? '' : 'opacity-50'">{{ urut.kolom === 'nama' ? (urut.naik ? '↑' : '↓') : '↕' }}</span>
+                                </button>
+                            </th>
                             <th v-if="mencari">Kelas</th>
                             <th>NISN</th>
                             <th v-if="! jawabanDibuang" class="text-right">Benar</th>
                             <th v-if="! jawabanDibuang" class="text-right">Salah</th>
-                            <th class="text-right">Waktu</th>
-                            <th class="text-right">Nilai</th>
+                            <th v-for="kolom in ['waktu', 'nilai']" :key="kolom" class="text-right" :aria-sort="arahKolom(kolom)">
+                                <button type="button" class="-mx-2 inline-flex min-h-9 items-center gap-1 rounded-md px-2 font-semibold hover:bg-white/10" @click="urutLewat(kolom)">
+                                    <span aria-hidden="true" :class="urut.kolom === kolom ? '' : 'opacity-50'">{{ urut.kolom === kolom ? (urut.naik ? '↑' : '↓') : '↕' }}</span>
+                                    {{ kolom === 'waktu' ? 'Waktu' : 'Nilai' }}
+                                </button>
+                            </th>
                             <th class="w-px"><span class="sr-only">Lihat jawaban</span></th>
                         </tr>
                     </thead>
@@ -491,160 +608,232 @@ function simpanKunci(satu) {
             dihitung lagi. Nilai dan rekapnya tetap ada.
         </p>
 
-        <template v-else>
-            <div
-                v-if="jumlahPerluDiperiksa > 0"
-                class="mt-4 rounded-xl border border-red-200 bg-red-50 p-4"
-            >
-                <p class="text-base font-semibold text-red-800">
-                    {{ jumlahPerluDiperiksa }} soal perlu Anda periksa sebelum nilai dirilis
-                </p>
-                <p class="mt-1 text-base text-red-800">
-                    Daya bedanya negatif atau hampir tidak ada yang benar, yang biasanya
-                    berarti kunci jawabannya salah ketik.
-                </p>
-            </div>
+        <!-- Papan nomor dan rincian satu soal, keputusan pemilik produk
+             6 Desember 2026. Dulu satu kartu besar per soal dan 30 soal
+             memanjang belasan layar. -->
+        <template v-else-if="butirAktif">
+            <section class="kartu mt-4">
+                <div class="flex flex-wrap items-baseline justify-between gap-2">
+                    <h2 class="judul-kelompok">Analisis soal</h2>
+                    <p class="text-sm text-slate-600">{{ butir.length }} soal</p>
+                </div>
 
-            <p
-                v-if="! pesertaCukup"
-                class="mt-4 rounded-xl border border-slate-300 bg-slate-100 px-4 py-3 text-base"
-            >
-                Peserta belum cukup untuk menghitung daya beda. Perlu paling sedikit
-                {{ pesertaMinimal }} peserta.
-            </p>
-
-            <ul class="mt-4 space-y-3">
-                <li
-                    v-for="satu in butir"
-                    :key="satu.soal_id"
-                    class="rounded-2xl border-2 bg-white p-4 sm:p-6"
-                    :class="satu.perlu_diperiksa ? 'border-red-300' : 'border-slate-200/80'"
-                >
-                    <!-- Nomor soal sungguhan dari server. Urutan kartu ini
-                         menurut masalahnya, bukan nomor soal. -->
-                    <div class="flex flex-wrap items-center gap-2">
-                        <h2 class="text-base font-semibold">Nomor {{ satu.nomor }}</h2>
-                        <Lencana v-if="satu.perlu_diperiksa" warna="merah">Perlu diperiksa</Lencana>
+                <dl class="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
+                    <div v-for="(isi, kunci) in KEADAAN" :key="kunci" class="rounded-2xl bg-slate-50 p-3 sm:p-4">
+                        <dt class="flex items-center gap-2 text-sm text-slate-600">
+                            <span class="size-2.5 shrink-0 rounded-full" :class="isi.titik"></span>
+                            {{ isi.kata }}
+                        </dt>
+                        <dd class="mt-1 text-2xl leading-tight font-bold tabular-nums" :class="{ 'text-red-700': kunci === 'periksa' && jumlahKeadaan.periksa > 0 }">
+                            {{ jumlahKeadaan[kunci] }}
+                        </dd>
                     </div>
-                    <p class="mt-1 line-clamp-2 text-base text-slate-700">{{ datar(satu.teks) }}</p>
+                </dl>
 
-                    <div class="mt-3 grid gap-3 sm:grid-cols-2">
-                        <div class="rounded-lg bg-slate-50 p-3">
-                            <p class="text-sm text-slate-600">Tingkat kesukaran</p>
-                            <p class="mt-0.5 text-base">
-                                <span class="text-lg font-semibold tabular-nums">{{ satu.kesukaran }}</span>
-                                · {{ satu.label_kesukaran }}
-                            </p>
-                            <p class="mt-1 text-sm text-slate-600">{{ satu.saran_kesukaran }}</p>
-                        </div>
+                <p v-if="jumlahPerluDiperiksa > 0" class="mt-3 text-sm text-red-800">
+                    Daya beda negatif atau hampir tidak ada yang benar biasanya berarti kunci
+                    jawabannya salah ketik. Periksa sebelum nilai dirilis.
+                </p>
+                <p v-if="! pesertaCukup" class="mt-3 text-sm text-slate-600">
+                    Daya beda belum dihitung. Perlu paling sedikit {{ pesertaMinimal }} peserta.
+                </p>
+            </section>
 
-                        <div v-if="satu.daya_beda !== null" class="rounded-lg bg-slate-50 p-3">
-                            <p class="text-sm text-slate-600">Daya beda</p>
-                            <p class="mt-0.5 text-base">
-                                <span
-                                    class="text-lg font-semibold tabular-nums"
-                                    :class="satu.daya_beda < 0 ? 'text-red-700' : ''"
-                                >{{ satu.daya_beda }}</span>
-                                · {{ satu.label_daya_beda }}
-                            </p>
-                            <p class="mt-1 text-sm text-slate-600">{{ satu.saran_daya_beda }}</p>
-                        </div>
-                    </div>
-
-                    <!-- Huruf, batang, dan persen saja dalam satu baris.
-                         Keterangan turun ke bawah batang, kalau tidak di HP
-                         batangnya terdorong habis dan tulisannya terpotong. -->
-                    <ul v-if="satu.sebaran.length" class="mt-4 space-y-2">
-                        <li
-                            v-for="(pilih, nomor) in satu.sebaran"
-                            :key="nomor"
-                            class="grid grid-cols-[1.5rem_minmax(0,1fr)_3.5rem] items-center gap-x-3"
+            <div class="mt-4 grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start">
+                <!-- Ubin 44 piksel, enam sebaris di HP dan lima di samping
+                     rincian mulai 1024 piksel. -->
+                <section class="kartu lg:sticky lg:top-24" aria-labelledby="judul-nomor-soal">
+                    <h2 id="judul-nomor-soal" class="judul-kelompok">Nomor soal</h2>
+                    <div class="mt-3 grid grid-cols-6 gap-2 lg:grid-cols-5">
+                        <button
+                            v-for="satu in butirUrut"
+                            :key="satu.soal_id"
+                            type="button"
+                            class="flex min-h-11 items-center justify-center rounded-tombol border text-base font-semibold tabular-nums transition-colors"
+                            :class="[KEADAAN[keadaanButir(satu)].ubin, satu === butirAktif ? 'ring-2 ring-merek-700' : '']"
+                            :aria-pressed="satu === butirAktif"
+                            :aria-label="'Soal ' + satu.nomor + ', ' + KEADAAN[keadaanButir(satu)].kata"
+                            @click="pilihSoal(satu)"
                         >
-                            <span
-                                class="text-base font-semibold"
-                                :class="pilih.benar ? 'text-emerald-700' : 'text-slate-600'"
-                            >{{ HURUF[nomor] }}</span>
+                            {{ satu.nomor }}
+                        </button>
+                    </div>
+                </section>
 
-                            <span class="h-3 overflow-hidden rounded-full bg-slate-100">
+                <article ref="rincian" class="kartu scroll-mt-24">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="text-xl font-bold">Soal {{ butirAktif.nomor }}</h2>
+                        <Lencana :warna="KEADAAN[keadaanButir(butirAktif)].lencana">{{ KEADAAN[keadaanButir(butirAktif)].kata }}</Lencana>
+                        <Lencana>{{ JENIS[butirAktif.jenis] ?? butirAktif.jenis }}</Lencana>
+                    </div>
+                    <p class="mt-3 text-base whitespace-pre-line wrap-break-word text-slate-800">
+                        <TeksRumus :teks="butirAktif.teks" />
+                    </p>
+
+                    <div class="mt-5 grid gap-3" :class="{ 'sm:grid-cols-2': butirAktif.daya_beda !== null }">
+                        <div class="rounded-2xl bg-slate-50 p-4">
+                            <p class="text-sm text-slate-600">Tingkat kesukaran</p>
+                            <p class="mt-1 flex items-baseline gap-2">
+                                <span class="text-2xl font-bold tabular-nums">{{ duaAngka(butirAktif.kesukaran) }}</span>
+                                <span class="text-base font-semibold">{{ butirAktif.label_kesukaran }}</span>
+                            </p>
+                            <!-- Batang 0 sampai 1 dengan garis di 0,30 dan 0,70,
+                                 batas Sukar, Sedang, dan Mudah. -->
+                            <div class="relative mt-3 h-2 overflow-hidden rounded-full bg-slate-200">
+                                <span class="block h-full rounded-full bg-merek-700" :style="{ width: lebarBatang(butirAktif.kesukaran) }"></span>
+                                <span class="absolute inset-y-0 left-[30%] w-0.5 bg-white"></span>
+                                <span class="absolute inset-y-0 left-[70%] w-0.5 bg-white"></span>
+                            </div>
+                            <p class="mt-1 flex justify-between text-xs text-slate-500" aria-hidden="true">
+                                <span>Sukar</span><span>Sedang</span><span>Mudah</span>
+                            </p>
+                            <p class="mt-2 text-sm text-slate-600">{{ butirAktif.saran_kesukaran }}</p>
+                        </div>
+
+                        <!-- Tanpa kotak kalau peserta kurang, karena ringkasan di
+                             atas sudah menyebut alasannya. -->
+                        <div v-if="butirAktif.daya_beda !== null" class="rounded-2xl bg-slate-50 p-4">
+                            <p class="text-sm text-slate-600">Daya beda</p>
+                            <p class="mt-1 flex items-baseline gap-2">
+                                <span class="text-2xl font-bold tabular-nums" :class="warnaDayaBeda(butirAktif.daya_beda)">{{ duaAngka(butirAktif.daya_beda) }}</span>
+                                <span class="text-base font-semibold">{{ butirAktif.label_daya_beda }}</span>
+                            </p>
+                            <!-- Garis di 0,20, 0,30, dan 0,40, batas label
+                                 di AnalisisButir. -->
+                            <div class="relative mt-3 h-2 overflow-hidden rounded-full bg-slate-200">
+                                <span class="block h-full rounded-full bg-merek-700" :style="{ width: lebarBatang(butirAktif.daya_beda) }"></span>
+                                <span class="absolute inset-y-0 left-[20%] w-0.5 bg-white"></span>
+                                <span class="absolute inset-y-0 left-[30%] w-0.5 bg-white"></span>
+                                <span class="absolute inset-y-0 left-[40%] w-0.5 bg-white"></span>
+                            </div>
+                            <p class="mt-1 flex justify-between text-xs text-slate-500" aria-hidden="true">
+                                <span>Rendah</span><span>Sangat baik</span>
+                            </p>
+                            <p class="mt-2 text-sm text-slate-600">{{ butirAktif.saran_daya_beda }}</p>
+                        </div>
+                    </div>
+
+                    <p class="mt-3 text-sm text-slate-600 tabular-nums">
+                        Benar {{ butirAktif.jumlah_benar }} dari {{ butirAktif.jumlah_peserta }} siswa
+                    </p>
+
+                    <template v-if="butirAktif.sebaran.length">
+                        <h3 class="mt-5 text-base font-semibold">Jawaban siswa</h3>
+                        <ul class="mt-3 space-y-3">
+                            <li
+                                v-for="(pilih, nomor) in butirAktif.sebaran"
+                                :key="pilih.id"
+                                class="grid grid-cols-[2rem_minmax(0,1fr)_3.5rem] items-start gap-x-3"
+                            >
                                 <span
-                                    class="block h-full"
-                                    :class="pilih.benar ? 'bg-emerald-600' : 'bg-slate-400'"
-                                    :style="{ width: pilih.persen + '%' }"
-                                ></span>
-                            </span>
+                                    class="flex size-8 items-center justify-center rounded-full text-sm font-bold"
+                                    :class="pilih.benar ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'"
+                                >{{ HURUF[nomor] }}</span>
+                                <div class="min-w-0">
+                                    <p class="text-sm wrap-break-word text-slate-700">
+                                        <TeksRumus :teks="pilih.teks" />
+                                        <span v-if="pilih.benar" class="ml-1 font-semibold text-emerald-700">· Kunci</span>
+                                        <span v-else-if="pilih.tidak_berfungsi" class="ml-1 text-slate-500">· Hampir tidak dipilih</span>
+                                    </p>
+                                    <img v-if="pilih.gambar" :src="pilih.gambar" :alt="'Gambar pilihan ' + HURUF[nomor]" loading="lazy" class="mt-1 block max-h-16 rounded-lg border border-slate-200">
+                                    <span class="mt-1.5 block h-2 overflow-hidden rounded-full bg-slate-100">
+                                        <span
+                                            class="block h-full rounded-full"
+                                            :class="pilih.benar ? 'bg-emerald-600' : 'bg-slate-400'"
+                                            :style="{ width: pilih.persen + '%' }"
+                                        ></span>
+                                    </span>
+                                </div>
+                                <span class="pt-1 text-right text-sm font-semibold tabular-nums">{{ desimal(pilih.persen) }}%</span>
+                            </li>
+                        </ul>
+                    </template>
 
-                            <span class="text-right text-base tabular-nums">{{ pilih.persen }}%</span>
+                    <div v-if="butirAktif.jenis !== 'esai'" class="mt-5">
+                        <button
+                            v-if="perbaikan !== butirAktif.soal_id"
+                            type="button"
+                            class="tombol tombol-sekunder tombol-kecil"
+                            @click="bukaPerbaikan(butirAktif)"
+                        >
+                            <Ikon nama="ubah" kelas="h-5 w-5" />
+                            Perbaiki kunci
+                        </button>
 
-                            <!-- Pengecoh yang hampir tidak dipilih siapapun
-                                 sebaiknya diganti. Ditulis dengan kata guru,
-                                 bukan istilah pengecoh tidak berfungsi. -->
-                            <span v-if="pilih.benar" class="col-span-2 col-start-2 text-sm font-semibold text-emerald-700">Kunci</span>
-                            <span v-else-if="pilih.tidak_berfungsi" class="col-span-2 col-start-2 text-sm text-slate-500">
-                                Hampir tidak dipilih
-                            </span>
-                        </li>
-                    </ul>
+                        <div v-else class="rounded-2xl border border-slate-200 p-4">
+                            <p class="text-base font-semibold">Tandai jawaban yang benar</p>
+                            <p class="mt-1 text-sm text-slate-600">
+                                Nilai seluruh peserta dihitung ulang, dan perubahannya tercatat permanen.
+                            </p>
 
-                    <div v-if="satu.jenis !== 'esai'" class="mt-4">
+                            <ul class="mt-3 space-y-2">
+                                <li v-for="(pilih, nomor) in butirAktif.sebaran" :key="pilih.id">
+                                    <label class="flex min-h-11 items-center gap-3">
+                                        <!-- Pilihan ganda biasa satu kunci, keputusan
+                                             pemilik produk 12 Oktober 2026. -->
+                                        <input
+                                            v-if="butirAktif.jenis !== 'pgk'"
+                                            type="radio"
+                                            :name="'kunci-' + butirAktif.soal_id"
+                                            :checked="kunciBaru.includes(nomor)"
+                                            class="h-5 w-5 shrink-0"
+                                            @change="kunciBaru = [nomor]"
+                                        >
+                                        <input
+                                            v-else
+                                            v-model="kunciBaru"
+                                            type="checkbox"
+                                            :value="nomor"
+                                            class="h-5 w-5 shrink-0"
+                                        >
+                                        <span class="text-base">
+                                            {{ HURUF[nomor] }}. <TeksRumus :teks="pilih.teks" />
+                                            <img v-if="pilih.gambar" :src="pilih.gambar" :alt="'Gambar pilihan ' + HURUF[nomor]" loading="lazy" class="mt-1 block max-h-24 rounded-lg border border-slate-200">
+                                        </span>
+                                    </label>
+                                </li>
+                            </ul>
+
+                            <div class="mt-3 flex flex-col gap-2 sm:flex-row">
+                                <button
+                                    type="button"
+                                    class="tombol tombol-utama"
+                                    :disabled="kunciBaru.length === 0"
+                                    @click="simpanKunci(butirAktif)"
+                                >
+                                    Simpan kunci dan hitung ulang
+                                </button>
+                                <button type="button" class="tombol tombol-sekunder" @click="perbaikan = null">
+                                    Batal
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-5 flex justify-between gap-2 border-t border-slate-100 pt-4">
                         <button
                             type="button"
                             class="tombol tombol-sekunder tombol-kecil"
-                            @click="bukaPerbaikan(satu)"
+                            :class="soalSebelum ? '' : 'invisible'"
+                            :disabled="! soalSebelum"
+                            @click="pilihSoal(soalSebelum)"
                         >
-                            Perbaiki kunci
+                            <Ikon nama="kembali" kelas="h-5 w-5 shrink-0" />
+                            Soal {{ soalSebelum?.nomor }}
+                        </button>
+                        <button
+                            type="button"
+                            class="tombol tombol-sekunder tombol-kecil"
+                            :class="soalSesudah ? '' : 'invisible'"
+                            :disabled="! soalSesudah"
+                            @click="pilihSoal(soalSesudah)"
+                        >
+                            Soal {{ soalSesudah?.nomor }}
+                            <Ikon nama="panah" kelas="h-5 w-5 shrink-0" />
                         </button>
                     </div>
-
-                    <div v-if="perbaikan === satu.soal_id" class="mt-3 rounded-xl border border-slate-200 p-4">
-                        <p class="text-base font-medium">Tandai jawaban yang benar</p>
-                        <p class="mt-1 text-base text-slate-600">
-                            Nilai seluruh peserta dihitung ulang, dan perubahannya tercatat permanen.
-                        </p>
-
-                        <ul class="mt-3 space-y-2">
-                            <li v-for="(pilih, nomor) in satu.sebaran" :key="nomor">
-                                <label class="flex items-center gap-3">
-                                    <!-- Pilihan ganda biasa satu kunci, keputusan
-                                         pemilik produk 12 Oktober 2026. -->
-                                    <input
-                                        v-if="satu.jenis !== 'pgk'"
-                                        type="radio"
-                                        :name="'kunci-' + satu.soal_id"
-                                        :checked="kunciBaru.includes(nomor)"
-                                        class="h-5 w-5"
-                                        @change="kunciBaru = [nomor]"
-                                    >
-                                    <input
-                                        v-else
-                                        v-model="kunciBaru"
-                                        type="checkbox"
-                                        :value="nomor"
-                                        class="h-5 w-5"
-                                    >
-                                    <span class="text-base">
-                                        {{ HURUF[nomor] }}. <TeksRumus :teks="pilih.teks" />
-                                        <img v-if="pilih.gambar" :src="pilih.gambar" :alt="'Gambar pilihan ' + HURUF[nomor]" loading="lazy" class="mt-1 block max-h-24 rounded-lg border border-slate-200">
-                                    </span>
-                                </label>
-                            </li>
-                        </ul>
-
-                        <div class="mt-3 flex flex-col gap-2 sm:flex-row">
-                            <button
-                                type="button"
-                                class="tombol tombol-utama"
-                                :disabled="kunciBaru.length === 0"
-                                @click="simpanKunci(satu)"
-                            >
-                                Simpan kunci dan hitung ulang
-                            </button>
-                            <button type="button" class="tombol tombol-sekunder" @click="perbaikan = null">
-                                Batal
-                            </button>
-                        </div>
-                    </div>
-                </li>
-            </ul>
+                </article>
+            </div>
         </template>
     </Utama>
 </template>

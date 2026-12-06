@@ -89,6 +89,8 @@ class AnalisisButir
             'teks' => $soal->teks,
             'bobot' => $soal->pivot->bobot,
             'jumlah_benar' => $benar->count(),
+            // "Benar 17 dari 18 siswa" di rincian analisis soal.
+            'jumlah_peserta' => $jumlahPeserta,
             'kesukaran' => $kesukaran,
             'label_kesukaran' => self::labelKesukaran($kesukaran),
             'saran_kesukaran' => self::saranKesukaran($kesukaran),
