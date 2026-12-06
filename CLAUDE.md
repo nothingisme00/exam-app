@@ -12240,9 +12240,9 @@ susulan di Jadwal ujian menuju ke sini. Hal yang gampang rusak:
    mapel dan jenis ujian. Yang punya kepesertaan berarti tidak datang dan
    tercentang. Sisanya di bawah Belum pernah dijadwalkan. Paket tanpa calon
    tidak ditawarkan.
-2. **Simpannya lewat `simpanJadwal` yang sama,** satu butir `sesi` dan
-   `susulan: true`, jadi penjaga jam, ruang, dan siswa yang sudah ikut tetap
-   satu tempat. `susulan` hanya membuat pengalihan kembali ke halaman susulan.
+2. **Dibatalkan 6 Desember 2026:** simpannya lewat `simpanSusulan` sendiri,
+   lihat bagian susulan beberapa ujian di akhir berkas. Kunci `susulan` di
+   `JadwalkanRequest` sudah dibuang.
 3. **Ruang kosong tetap ada** sebagai bagian terlipat Ruang kosong saja di
    bawah halaman itu, lewat `POST /operator/sesi` yang lama.
 
@@ -12896,3 +12896,49 @@ dengan 8 soal bermasalah di paket 21, soal pilihan ganda dengan sebaran, tanpa
 geser ke samping di HP, lalu mode gelap dengan Perbaiki kunci terbuka (tidak
 disimpan). Tesnya di `tests/js/rekap.test.js`, `AnalisisButirTest`, dan
 `BerandaGuruTest`.
+
+## Perubahan 6 Desember 2026: susulan beberapa ujian dalam satu ruang
+
+Langkah Ujian di Jadwal susulan dulu satu kotak pilihan panjang berisi semua
+paket semua jenjang, dan satu formulir hanya satu paket. Pemilik produk minta
+pilihannya tertata, dan menjawab bahwa **satu ruang susulan kadang berisi
+beberapa ujian lintas jenjang dan lintas mapel**. Paket yang hanya berisi siswa
+belum pernah dijadwalkan dipilih **dipisah di bawah** (disembunyikan dan
+dibiarkan tercampur tidak dipilih). PRD 7.4 sudah diperbarui. Tidak ada
+migrasi.
+
+Layarnya `Operator/JadwalSusulan.vue`: langkah Ujian berupa centang dengan
+tombol Semua, X, XI, XII berangka tidak datang dan bertitik kalau ada yang
+dicentang, pil ujian terpilih bertombol x, lalu satu baris per paket. Langkah
+Siswa satu kelompok per ujian dengan Centang semua dan Kosongkan sendiri.
+Langkah Ruang dan jam tetap satu ruang dan satu mulai. Alamatnya
+`POST /operator/sesi/susulan` (`SesiUjianController::simpanSusulan`,
+`SusulanRequest`) dengan `ruangan`, `jadwal_mulai`, dan `ujian` berisi
+`{ paket_id, siswa_id }`. Hal yang gampang rusak:
+
+1. **Urutan pemeriksaan `simpanSusulan` sama dengan `simpanJadwal`:** siswa
+   ganda, `JadwalSiswa::sudahIkut` per paket, jadwal yang ditumpangi (sudah
+   dibuka atau ulangan harian ditolak), `ruangTerpakai`, `sibuk`, lalu satu
+   transaksi. Semua galat berkunci `ujian`. Jam selesai dari durasi terlama dan
+   jadwal yang ditumpangi hanya dimundurkan, sama dengan ruang dua jenjang.
+2. **Satu siswa satu ujian per jam.** Server menolak siswa yang sama di dua
+   ujian. Layar tidak mencentang sendiri siswa yang sudah tercentang di ujian
+   lain, menulis "Juga dicentang di ...", dan mematikan tombol lewat
+   `alasanMati`. Peta siswa ke ujian lewat `letakSiswa` di `resources/js/jadwal.js`.
+3. **Pengelompokan lewat `susunSusulan`,** judul lewat `judulPaket` yang
+   sekarang dipakai juga `kelompokPaket`, jadi judul baris Jadwalkan ujian dan
+   susulan selalu sama. Server mengirim `mapel`, `jurusan`, `agama`, dan
+   `jenis_ujian` di tiap paket untuk itu.
+4. **Batas 20 ujian kembar** di `SesiUjianController::SUSULAN_PALING_BANYAK`
+   dan `UJIAN_PALING_BANYAK` di layar.
+5. **Urutan isian `ujian` adalah urutan dicentang,** dan langkah Siswa ikut
+   urutan itu. Jangan menyimpannya sebagai objek berkunci nomor paket, karena
+   kunci angka di JavaScript selalu terurut naik.
+
+Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 sebagai operator
+SMK Contoh dengan paket uji Kelas X sementara yang sudah dihapus lagi: tombol
+Semua, centang Bahasa Indonesia X dan Matematika XII, lalu Jadwalkan membuat
+satu jadwal Ruang Susulan berisi dua paket sampai 09.00, bagian Belum pernah
+dijadwalkan terlipat, dan mode gelap. Siswa ganda baru lewat tes, karena data
+dev tidak punya siswa yang tidak datang di dua ujian. Tesnya di
+`SesiUjianTest` dan `tests/js/jadwal.test.js`.

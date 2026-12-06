@@ -214,6 +214,7 @@ Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix(
     Route::post('sesi/jadwalkan', [SesiUjianController::class, 'simpanJadwal']);
     Route::post('sesi/batalkan', [SesiUjianController::class, 'batalkan']);
     Route::get('sesi/susulan', [SesiUjianController::class, 'susulan']);
+    Route::post('sesi/susulan', [SesiUjianController::class, 'simpanSusulan']);
 
     Route::get('sesi/{sesi}', [SesiUjianController::class, 'lihat']);
     Route::put('sesi/{sesi}', [SesiUjianController::class, 'update']);

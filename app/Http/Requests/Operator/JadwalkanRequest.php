@@ -46,8 +46,6 @@ class JadwalkanRequest extends Isian
             'sesi.*.siswa_id.*' => [
                 Rule::exists('pengguna', 'id')->where('sekolah_id', $sekolahId)->where('peran', Peran::Siswa->value),
             ],
-            // Dari formulir susulan, yang kembali ke halamannya sendiri.
-            'susulan' => ['sometimes', 'boolean'],
         ];
     }
 

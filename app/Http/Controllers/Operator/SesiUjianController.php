@@ -7,6 +7,7 @@ use App\Http\Requests\Operator\BagiKelasRequest;
 use App\Http\Requests\Operator\BatalkanUjianRequest;
 use App\Http\Requests\Operator\JadwalkanRequest;
 use App\Http\Requests\Operator\SesiRequest;
+use App\Http\Requests\Operator\SusulanRequest;
 use App\Http\Requests\Operator\TambahPesertaRequest;
 use App\Models\Kelas;
 use App\Models\PaketUjian;
@@ -40,6 +41,9 @@ class SesiUjianController extends Controller
     // Satu butir kiriman Jadwalkan ujian berarti satu ruang pada satu jam, jadi
     // batasnya ruang dikali sesi. Layarnya paling banyak empat sesi.
     public const JADWAL_PALING_BANYAK = 60;
+
+    // Ujian dalam satu ruang susulan, kembar dengan layar Jadwal susulan.
+    public const SUSULAN_PALING_BANYAK = 20;
 
     public function index(Request $request): Response
     {
@@ -257,6 +261,11 @@ class SesiUjianController extends Controller
                     return [
                         'id' => $satu->id,
                         'nama' => $satu->nama,
+                        // Untuk judul baris, sama dengan Jadwalkan ujian.
+                        'mapel' => $satu->mapel->nama,
+                        'jurusan' => $satu->mapel->jurusan,
+                        'agama' => $satu->mapel->agama,
+                        'jenis_ujian' => $satu->jenis_ujian,
                         'tingkat' => PaketUjian::namaTingkat($satu->tingkat),
                         'tingkat_angka' => $satu->tingkat,
                         'durasi_menit' => $satu->durasi_menit,
@@ -541,8 +550,7 @@ class SesiUjianController extends Controller
         $ruang = array_unique(array_column($susunan, 'ruangan'));
         $jam = count(array_unique(array_map(fn (array $satu) => $satu['mulai']->format('Y-m-d H:i'), $susunan)));
 
-        // Formulir susulan kembali ke halamannya sendiri, 3 Desember 2026.
-        $balik = redirect($request->boolean('susulan') ? '/operator/sesi/susulan' : '/operator/sesi/jadwalkan?'.http_build_query([
+        $balik = redirect('/operator/sesi/jadwalkan?'.http_build_query([
             'mulai' => $lanjut->format('Y-m-d\TH:i'),
             // Untuk tombol Jam yang sama, jenjang lain di jam yang sama.
             'sebelumnya' => collect($susunan)->min(fn (array $satu) => $satu['mulai'])->format('Y-m-d\TH:i'),
@@ -553,6 +561,115 @@ class SesiUjianController extends Controller
         return $dilewati === 0
             ? $balik
             : $balik->with('pesan', $dilewati.' siswa dilewati karena sudah dijadwalkan untuk '.$namaUjian().'.');
+    }
+
+    // Jadwal susulan: satu ruang pada satu jam berisi satu atau beberapa ujian
+    // lintas jenjang dan mapel, keputusan pemilik produk 6 Desember 2026.
+    // Urutan pemeriksaannya sama dengan simpanJadwal, hanya satu ruang banyak
+    // paket, bukan satu paket banyak ruang.
+    public function simpanSusulan(SusulanRequest $request): RedirectResponse
+    {
+        $tahun = $request->tahun;
+        $isian = $request->validated();
+        $ruangan = $isian['ruangan'];
+        $mulai = Carbon::parse($isian['jadwal_mulai']);
+
+        // Satu siswa hanya bisa mengerjakan satu ujian pada satu jam.
+        $semuaSiswa = array_merge(...array_column($isian['ujian'], 'siswa_id'));
+        $ganda = array_keys(array_filter(array_count_values($semuaSiswa), fn (int $kali) => $kali > 1));
+
+        if ($ganda !== []) {
+            throw ValidationException::withMessages([
+                'ujian' => Pengguna::whereKey($ganda[0])->value('nama').' dicentang di dua ujian. Satu siswa satu ujian per jam.',
+            ]);
+        }
+
+        $paket = PaketUjian::whereKey(array_column($isian['ujian'], 'paket_id'))->get()->keyBy('id');
+        $ujian = [];
+        $dilewati = 0;
+
+        foreach ($isian['ujian'] as $satu) {
+            $sisa = array_values(array_diff(array_unique($satu['siswa_id']), JadwalSiswa::sudahIkut($paket[$satu['paket_id']])));
+            $dilewati += count(array_unique($satu['siswa_id'])) - count($sisa);
+
+            if ($sisa !== []) {
+                $ujian[] = ['paket' => $paket[$satu['paket_id']], 'siswa_id' => $sisa];
+            }
+        }
+
+        if ($ujian === []) {
+            throw ValidationException::withMessages(['ujian' => 'Siswa yang dicentang sudah ikut semua ujiannya.']);
+        }
+
+        // Ruang berisi beberapa ujian selesai ikut yang paling lama, sama dengan
+        // ruang dua jenjang di Jadwalkan ujian.
+        $selesai = $mulai->copy()->addMinutes(max(array_map(fn (array $satu) => $satu['paket']->durasi_menit, $ujian)));
+        $siswa = array_merge(...array_column($ujian, 'siswa_id'));
+        $sebut = $ruangan.' jam '.$mulai->format('H:i');
+
+        $ada = SesiUjian::where('tahun_ajaran_id', $tahun->id)
+            ->where('ruangan', $ruangan)
+            ->where('jadwal_mulai', $mulai)
+            ->first();
+
+        if ($ada && $ada->status !== 'terjadwal') {
+            throw ValidationException::withMessages([
+                'ujian' => 'Sesi di '.$sebut.' sudah dibuka, jadi pesertanya tidak bisa ditambah dari sini.',
+            ]);
+        }
+
+        if ($ada?->adalahUlangan()) {
+            throw ValidationException::withMessages(['ujian' => $sebut.' dipakai ulangan harian. Pilih ruang atau jam lain.']);
+        }
+
+        $alasan = JadwalSiswa::ruangTerpakai($tahun->id, $ruangan, $mulai, $selesai)
+            ?? JadwalSiswa::sibuk($siswa, $mulai, $selesai);
+
+        if ($alasan !== null) {
+            throw ValidationException::withMessages(['ujian' => $alasan]);
+        }
+
+        $jumlah = DB::transaction(function () use ($request, $tahun, $ruangan, $mulai, $selesai, $ada, $ujian) {
+            $sesi = $ada;
+
+            if (! $sesi) {
+                $sesi = new SesiUjian([
+                    'tahun_ajaran_id' => $tahun->id,
+                    'ruangan' => $ruangan,
+                    'jadwal_mulai' => $mulai,
+                    'jadwal_selesai' => $selesai,
+                ]);
+                $sesi->status = 'terjadwal';
+                $sesi->nama = $this->namaSesi($request, $sesi, $ujian[0]['paket']->jenis_ujian);
+                $sesi->save();
+            } elseif ($selesai->gt($sesi->jadwal_selesai)) {
+                $sesi->update(['jadwal_selesai' => $selesai]);
+            }
+
+            $sudahAda = $sesi->peserta()->pluck('siswa_id')->all();
+            $jumlah = 0;
+
+            foreach ($ujian as $satu) {
+                foreach (array_diff($satu['siswa_id'], $sudahAda) as $siswaId) {
+                    $sesi->peserta()->create([
+                        'siswa_id' => $siswaId,
+                        'paket_id' => $satu['paket']->id,
+                        'status' => 'belum_masuk',
+                    ]);
+                    $jumlah++;
+                }
+            }
+
+            return $jumlah;
+        });
+
+        $balik = redirect('/operator/sesi/susulan')->with('berhasil', $jumlah.' siswa '
+            .(count($ujian) > 1 ? 'dari '.count($ujian).' ujian ' : '')
+            .'sudah dijadwalkan di '.$ruangan.'.');
+
+        return $dilewati === 0
+            ? $balik
+            : $balik->with('pesan', $dilewati.' siswa dilewati karena sudah ikut ujiannya.');
     }
 
     // Nama jadwal tidak ditanyakan sejak 13 Oktober 2026, karena isinya sudah

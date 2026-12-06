@@ -844,6 +844,23 @@ function kategoriPaket(paket) {
     return paket.jurusan ? 'jurusan' : 'umum'
 }
 
+// Pembuat judul untuk paket satu jenjang, dipakai Jadwalkan ujian dan Jadwal
+// susulan.
+function judulPaket(daftar) {
+    const lengkap = (butir) => [butir.mapel, butir.jurusan ?? butir.agama].filter(Boolean).join(' · ')
+    const kembar = (semua, nama) => semua.filter((lain) => lain === nama).length > 1
+    const mapel = daftar.map((butir) => butir.mapel)
+    const sebutan = daftar.map(lengkap)
+
+    return (butir) => {
+        if (! kembar(mapel, butir.mapel)) {
+            return butir.mapel
+        }
+
+        return kembar(sebutan, lengkap(butir)) ? butir.nama : lengkap(butir)
+    }
+}
+
 export function kelompokPaket(paket) {
     const jenjang = new Map()
 
@@ -869,18 +886,7 @@ export function kelompokPaket(paket) {
     return [...jenjang.values()]
         .sort((a, b) => (a.kunci ?? Infinity) - (b.kunci ?? Infinity))
         .map((satu) => {
-            const lengkap = (butir) => [butir.mapel, butir.jurusan ?? butir.agama].filter(Boolean).join(' · ')
-            const kembar = (daftar, nama) => daftar.filter((lain) => lain === nama).length > 1
-            const mapel = satu.paket.map((butir) => butir.mapel)
-            const sebutan = satu.paket.map(lengkap)
-            const judul = (butir) => {
-                if (! kembar(mapel, butir.mapel)) {
-                    return butir.mapel
-                }
-
-                return kembar(sebutan, lengkap(butir)) ? butir.nama : lengkap(butir)
-            }
-
+            const judul = judulPaket(satu.paket)
             const daftar = satu.paket
                 .map((butir) => ({ ...butir, judul: judul(butir), kategori: kategoriPaket(butir) }))
                 .sort((a, b) => a.penuh - b.penuh)
@@ -893,4 +899,52 @@ export function kelompokPaket(paket) {
                     .filter((butir) => butir.paket.length > 0),
             }
         })
+}
+
+// Langkah Ujian di Jadwal susulan, keputusan pemilik produk 6 Desember 2026:
+// satu ruang susulan bisa berisi beberapa ujian lintas jenjang dan mapel.
+// Paket dikelompokkan per jenjang seperti Jadwalkan ujian, dan yang hanya
+// berisi siswa belum pernah dijadwalkan (biasanya ujiannya belum digelar)
+// dipisah di bawah. Urutan server, tidak datang terbanyak dulu, tetap.
+export function susunSusulan(paket) {
+    const jenjang = new Map()
+
+    for (const satu of paket) {
+        const kunci = satu.tingkat_angka ?? null
+
+        if (! jenjang.has(kunci)) {
+            jenjang.set(kunci, { kunci, nama: kunci === null ? 'Lainnya' : satu.tingkat, paket: [] })
+        }
+
+        jenjang.get(kunci).paket.push(satu)
+    }
+
+    return [...jenjang.values()]
+        .sort((a, b) => (a.kunci ?? Infinity) - (b.kunci ?? Infinity))
+        .map(({ paket: isi, ...satu }) => {
+            const judul = judulPaket(isi)
+            const daftar = isi.map((butir) => ({ ...butir, judul: judul(butir) }))
+
+            return {
+                ...satu,
+                tidakDatang: daftar.filter((butir) => butir.tidak_datang > 0),
+                belumPernah: daftar.filter((butir) => ! butir.tidak_datang),
+                jumlahTidakDatang: daftar.reduce((jumlah, butir) => jumlah + butir.tidak_datang, 0),
+            }
+        })
+}
+
+// Ujian mana saja yang mencentang tiap siswa, dari { paket_id: [siswa_id] }.
+// Siswa di lebih dari satu ujian tidak bisa disimpan, karena satu siswa
+// hanya mengerjakan satu ujian pada satu jam.
+export function letakSiswa(pilihan) {
+    const letak = new Map()
+
+    for (const [paket, siswa] of Object.entries(pilihan)) {
+        for (const id of siswa) {
+            letak.set(id, [...(letak.get(id) ?? []), Number(paket)])
+        }
+    }
+
+    return letak
 }

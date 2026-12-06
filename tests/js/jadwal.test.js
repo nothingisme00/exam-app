@@ -18,6 +18,8 @@ import {
     susunJadwal,
     susunJadwalHari,
     susunRuang,
+    susunSusulan,
+    letakSiswa,
     titikMapel,
     tujuanPindah,
     ujianDiSesi,
@@ -1035,5 +1037,52 @@ describe('siswa ujian lain ikut ruang kelasnya di jam itu', () => {
 
         expect(papan.terisi.map((satu) => satu.nama)).toEqual(['X TLM', 'XI FARMASI A'])
         expect(papan.kosong.map((satu) => satu.nama)).toEqual(['XI LAYKES A'])
+    })
+})
+
+// Jadwal susulan berisi beberapa ujian lintas jenjang dan mapel, keputusan
+// pemilik produk 6 Desember 2026.
+describe('pilihan ujian jadwal susulan', () => {
+    const paket = (id, mapel, tingkat, tidakDatang, nama = 'UAS ' + mapel) => ({
+        id,
+        nama,
+        mapel,
+        tingkat_angka: tingkat,
+        tingkat: tingkat ? 'Kelas ' + { 10: 'X', 11: 'XI' }[tingkat] : null,
+        tidak_datang: tidakDatang,
+        siswa: [],
+    })
+
+    it('per jenjang lewat angka, Lainnya paling akhir, belum pernah dipisah', () => {
+        const kelompok = susunSusulan([
+            paket(1, 'Fisika', null, 1),
+            paket(2, 'Matematika', 11, 3),
+            paket(3, 'Sejarah', 10, 0),
+            paket(4, 'Biologi', 10, 2),
+        ])
+
+        expect(kelompok.map((satu) => [satu.nama, satu.jumlahTidakDatang])).toEqual([['Kelas X', 2], ['Kelas XI', 3], ['Lainnya', 1]])
+        expect(kelompok[0].tidakDatang.map((satu) => satu.id)).toEqual([4])
+        expect(kelompok[0].belumPernah.map((satu) => satu.id)).toEqual([3])
+        expect(kelompok.at(-1).kunci).toBeNull()
+    })
+
+    it('judul nama mapel, nama paket kalau mapelnya kembar di jenjang itu', () => {
+        const [kelas] = susunSusulan([
+            paket(1, 'Kimia', 10, 1, 'UTS Kimia X'),
+            paket(2, 'Kimia', 10, 0, 'UAS Kimia X'),
+            paket(3, 'Fisika', 10, 1),
+        ])
+
+        expect(kelas.tidakDatang.map((satu) => satu.judul)).toEqual(['UTS Kimia X', 'Fisika'])
+        expect(kelas.belumPernah[0].judul).toBe('UAS Kimia X')
+    })
+
+    it('letak siswa menyebut tiap ujian yang mencentangnya', () => {
+        const letak = letakSiswa({ 7: [1, 2], 8: [2, 3] })
+
+        expect(letak.get(1)).toEqual([7])
+        expect(letak.get(2)).toEqual([7, 8])
+        expect(letak.get(3)).toEqual([8])
     })
 })

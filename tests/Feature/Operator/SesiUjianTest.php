@@ -8,6 +8,7 @@ use App\Models\Mapel;
 use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\PesertaUjian;
+use App\Models\Sekolah;
 use App\Models\SesiUjian;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -1364,17 +1365,131 @@ class SesiUjianTest extends TestCase
         [$absen] = $this->isiKelas($this->kelas, ['Budi Pratama']);
         $this->sesiDitutup()->peserta()->create(['siswa_id' => $absen->id, 'paket_id' => $paket->id, 'status' => 'belum_masuk']);
 
-        $this->actingAs($this->panitia)->post('/operator/sesi/jadwalkan', [
-            'paket_id' => $paket->id,
-            'susulan' => true,
-            'sesi' => [['ruangan' => 'Ruang Susulan', 'jadwal_mulai' => '2026-12-10 07:30', 'siswa_id' => [$absen->id]]],
-        ])->assertRedirect('/operator/sesi/susulan')->assertSessionHas('berhasil');
+        $this->actingAs($this->panitia)->post('/operator/sesi/susulan', [
+            'ruangan' => 'Ruang Susulan',
+            'jadwal_mulai' => '2026-12-10 07:30',
+            'ujian' => [['paket_id' => $paket->id, 'siswa_id' => [$absen->id]]],
+        ])->assertRedirect('/operator/sesi/susulan')->assertSessionHas('berhasil', '1 siswa sudah dijadwalkan di Ruang Susulan.');
 
         $this->assertSame(1, SesiUjian::where('ruangan', 'Ruang Susulan')->firstOrFail()->peserta()->count());
 
         // Siswanya sudah terjadwal lagi, jadi tidak ditawarkan lagi.
         $this->get('/operator/sesi/susulan')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman->has('paket', 0)
+        );
+    }
+
+    // Satu ruang susulan berisi beberapa ujian lintas jenjang dan mapel,
+    // keputusan pemilik produk 6 Desember 2026. Satu jadwal, satu token, jam
+    // selesai dari ujian terlama.
+    public function test_susulan_beberapa_ujian_lintas_jenjang_di_satu_ruang(): void
+    {
+        $mtk = $this->paketTerkunci('UAS Matematika', ['durasi_menit' => 60]);
+        $mtk->kelas()->attach($this->kelas->id);
+        [$budi] = $this->isiKelas($this->kelas, ['Budi Pratama']);
+
+        $tkj = $this->buatKelas('X TKJ 1');
+        $tkj->update(['tingkat' => 10]);
+        $bin = $this->paketTerkunci('UAS Bahasa', ['durasi_menit' => 90, 'tingkat' => 10, 'mapel_id' => $this->mapelLain()->id]);
+        $bin->kelas()->attach($tkj->id);
+        [$rina] = $this->isiKelas($tkj, ['Rina Wati']);
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/susulan', [
+            'ruangan' => 'Ruang Susulan',
+            'jadwal_mulai' => '2026-12-10 07:30',
+            'ujian' => [
+                ['paket_id' => $mtk->id, 'siswa_id' => [$budi->id]],
+                ['paket_id' => $bin->id, 'siswa_id' => [$rina->id]],
+            ],
+        ])->assertSessionHasNoErrors()
+            ->assertSessionHas('berhasil', '2 siswa dari 2 ujian sudah dijadwalkan di Ruang Susulan.');
+
+        $sesi = SesiUjian::where('ruangan', 'Ruang Susulan')->sole();
+
+        $this->assertSame('09:00', $sesi->jadwal_selesai->format('H:i'));
+        $this->assertEquals(
+            [$budi->id => $mtk->id, $rina->id => $bin->id],
+            $sesi->peserta()->pluck('paket_id', 'siswa_id')->all(),
+        );
+    }
+
+    public function test_susulan_menolak_siswa_yang_sama_di_dua_ujian(): void
+    {
+        $mtk = $this->paketTerkunci('UAS Matematika');
+        $bin = $this->paketTerkunci('UAS Bahasa', ['mapel_id' => $this->mapelLain()->id]);
+        [$budi] = $this->isiKelas($this->kelas, ['Budi Pratama']);
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/susulan', [
+            'ruangan' => 'Ruang Susulan',
+            'jadwal_mulai' => '2026-12-10 07:30',
+            'ujian' => [
+                ['paket_id' => $mtk->id, 'siswa_id' => [$budi->id]],
+                ['paket_id' => $bin->id, 'siswa_id' => [$budi->id]],
+            ],
+        ])->assertSessionHasErrors(['ujian' => 'Budi Pratama dicentang di dua ujian. Satu siswa satu ujian per jam.']);
+
+        $this->assertSame(0, SesiUjian::count());
+    }
+
+    public function test_susulan_melewati_siswa_yang_sudah_ikut(): void
+    {
+        $mtk = $this->paketTerkunci('UAS Matematika');
+        [$hadir, $absen] = $this->isiKelas($this->kelas, ['Ahmad Fauzi', 'Budi Pratama']);
+        $this->sesiDitutup()->peserta()->create(['siswa_id' => $hadir->id, 'paket_id' => $mtk->id, 'status' => 'dikumpulkan']);
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/susulan', [
+            'ruangan' => 'Ruang Susulan',
+            'jadwal_mulai' => '2026-12-10 07:30',
+            'ujian' => [['paket_id' => $mtk->id, 'siswa_id' => [$hadir->id, $absen->id]]],
+        ])->assertSessionHas('pesan', '1 siswa dilewati karena sudah ikut ujiannya.');
+
+        $this->assertSame([$absen->id], SesiUjian::where('ruangan', 'Ruang Susulan')->sole()->peserta()->pluck('siswa_id')->all());
+    }
+
+    public function test_susulan_menolak_ruang_yang_sudah_dibuka(): void
+    {
+        $mtk = $this->paketTerkunci('UAS Matematika');
+        [$budi] = $this->isiKelas($this->kelas, ['Budi Pratama']);
+        $ada = $this->sesiPada('Ruang Susulan', '2026-12-10 07:30', '2026-12-10 09:00');
+        $ada->forceFill(['status' => 'berjalan', 'token' => '123456'])->save();
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/susulan', [
+            'ruangan' => 'Ruang Susulan',
+            'jadwal_mulai' => '2026-12-10 07:30',
+            'ujian' => [['paket_id' => $mtk->id, 'siswa_id' => [$budi->id]]],
+        ])->assertSessionHasErrors(['ujian' => 'Sesi di Ruang Susulan jam 07:30 sudah dibuka, jadi pesertanya tidak bisa ditambah dari sini.']);
+
+        $this->assertSame(0, $ada->peserta()->count());
+    }
+
+    public function test_susulan_menolak_paket_sekolah_lain(): void
+    {
+        $lain = Sekolah::create(['nama' => 'SMK Tetangga', 'aktif' => true]);
+        $paket = $this->paketTerkunci('UAS Matematika');
+        $paket->forceFill(['sekolah_id' => $lain->id])->save();
+        [$budi] = $this->isiKelas($this->kelas, ['Budi Pratama']);
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/susulan', [
+            'ruangan' => 'Ruang Susulan',
+            'jadwal_mulai' => '2026-12-10 07:30',
+            'ujian' => [['paket_id' => $paket->id, 'siswa_id' => [$budi->id]]],
+        ])->assertSessionHasErrors('ujian.0.paket_id');
+
+        $this->assertSame(0, SesiUjian::count());
+    }
+
+    public function test_halaman_susulan_membawa_mapel_untuk_judul(): void
+    {
+        $paket = $this->paketTerkunci('UAS Matematika');
+        $paket->kelas()->attach($this->kelas->id);
+        $this->isiKelas($this->kelas, ['Budi Pratama']);
+
+        $this->actingAs($this->panitia)->get('/operator/sesi/susulan')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('paket.0.mapel', $this->mapel->nama)
+                ->where('paket.0.jurusan', null)
+                ->where('paket.0.agama', null)
+                ->where('paket.0.jenis_ujian', 'UAS')
         );
     }
 
