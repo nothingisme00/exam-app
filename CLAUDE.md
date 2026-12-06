@@ -123,10 +123,11 @@ Yang berbeda hanya akibat ukuran layar, dan tiga hal ini sengaja:
 Selama tersembunyi di HP bilahnya `inert`, jadi Tab tidak masuk ke tautan
 yang tidak terlihat.
 
-**Bilah samping biru tua tetap untuk semua sekolah sejak 4 Desember 2026,**
-lihat bagian beranda guru mengikuti gambar contoh di akhir berkas. Sebelumnya
-putih sejak 27 November 2026, lihat bagian tampilan staf menu putih. Paragraf
-berikut sejarah yang lebih lama.
+**Bilah samping biru muda pucat tetap untuk semua sekolah sejak 6 Desember
+2026,** lihat bagian bilah biru muda dan menu gaya aplikasi pemerintah di akhir
+berkas. Sebelumnya biru tua sejak 4 Desember 2026, lihat bagian beranda guru
+mengikuti gambar contoh, lalu putih sejak 27 November 2026, lihat bagian
+tampilan staf menu putih. Paragraf berikut sejarah yang lebih lama.
 
 **Bilah memakai warna sekolah `merek-800` sejak 30 September 2026,**
 jadi ikut kelima palet. Dulu tinta biru kehitaman, dan pemilik produk
@@ -12169,7 +12170,7 @@ dibuat: semua butir tampil sebagai ikon dan tiap ikon membuka halamannya
 sendiri, sama dengan deret ikon sebelumnya. Kotak kecil di samping ikon tidak
 dipilih. PRD 7.4 sudah diperbarui. Tidak ada migrasi.
 
-**Menu operator:** Beranda, Persiapan ujian (Setoran soal, Paket ujian, Jadwal
+**Menu operator (nama dan susunannya dibatalkan 6 Desember 2026, lihat bagian menu gaya aplikasi pemerintah di akhir berkas):** Beranda, Persiapan ujian (Setoran soal, Paket ujian, Jadwal
 ujian), Hari ujian, Rapor, Data induk (Mata pelajaran, Guru, Siswa), Lainnya
 (Simulasi, Pengaturan). Papan pantau ruang berganti nama jadi **Hari ujian**.
 Hal yang gampang rusak:
@@ -12616,7 +12617,7 @@ Huruf tetap Inter, bukan huruf gambar. Label kapital "UJIAN AKHIR SEMESTER"
 dan "LANGKAH BERIKUTNYA" diikuti sebagai pengecualian aturan label huruf
 biasa, khusus beranda guru. Tidak ada migrasi.
 
-**Bilah biru tua.** Token `--color-tinta` di `@theme`, bukan token merek.
+**Bilah biru tua, dibatalkan 6 Desember 2026** (sekarang biru muda pucat, lihat akhir berkas). Token `--color-tinta` di `@theme`, bukan token merek.
 Butir `text-white/70`, butir aktif putih di pil `bg-merek-700`, judul
 kelompok `text-white/50`, Keluar `text-red-300`. Hal yang gampang rusak:
 
@@ -12756,3 +12757,71 @@ Diperiksa lewat browse di 320, 360, dan 1366 piksel di porta 8020 sebagai Budi
 SMK Contoh dengan mapel DPK DKV, DPK TKJ, KK TKJ, dan Agama Kristen sementara
 yang sudah dihapus lagi, juga mode gelap dan kartu Ubah paket 20. Tesnya di
 `tests/js/mapel.test.js`.
+
+## Perubahan 6 Desember 2026: bilah biru muda dan menu gaya aplikasi pemerintah
+
+Pemilik produk minta bilah samping biru muda, dan sub-menu yang mirip aplikasi
+TKA tetapi lebih modern, karena judul kelompok kecil 3 Desember bukan yang
+dimaksud. Lalu minta nama menu yang umum dan jelas. Dipilih dari pratinjau:
+**biru muda pucat** (biru muda cerah dan gradasi tidak dipilih), **butir induk
+berikon dengan anak menjorok** (anak di kotak dan panel melayang di samping
+tidak dipilih), **nama gaya aplikasi pemerintah** seperti Dapodik dan TKA (per
+tahap ujian dan nama lama dirapikan tidak dipilih), dan **judul halaman ikut
+berganti**. Ini membatalkan bilah biru tua 4 Desember dan susunan menu operator
+3 Desember. Tidak ada migrasi.
+
+**Menu operator:**
+
+| Kelompok | Butir |
+| --- | --- |
+| (tanpa induk) | Beranda |
+| Data master | Mata pelajaran, Guru, Siswa |
+| Manajemen ujian | Pengumpulan soal, Paket soal, Jadwal ujian |
+| (tanpa induk) | Pemantauan ujian |
+| Laporan | Hasil ujian, Rapor |
+| Pengaturan | Pengaturan sekolah, Simulasi |
+
+Ditulis huruf biasa, bukan huruf kapital tiap kata seperti di pratinjau,
+mengikuti aturan label. Judul halaman yang ikut: Pengumpulan soal
+(`PapanSetoran.vue`), Paket soal (`Operator/PaketUjian.vue`), Pengaturan
+sekolah (`Operator/Pengaturan.vue`), dan Pemantauan ujian di beranda
+Pengawasan untuk operator saja (`bisaCari`). Guru dan pengawas tetap
+Pengawasan. Langkah alur kerja beranda Data induk jadi Data master, Hari ujian
+tetap karena itu nama tahap. Menu guru dan superadmin tidak berubah namanya.
+Alamat tidak berubah.
+
+Hal yang gampang rusak:
+
+1. **Kelompok menu membawa ikon di elemen ketiga** konstanta `MENU_*` di
+   `HandleInertiaRequests`, dikirim sebagai `tautan.N.ikon`. Kelompok yang
+   tinggal satu butir dibuang judul dan ikonnya, misalnya Pengaturan milik
+   operator latihan, jadi saringan operator latihan wajib meneruskan elemen
+   ketiga.
+2. **Warna lewat token `--color-langit`** (`#eaf2fd`, gelap `#232a36`), tetap
+   untuk semua sekolah. Tulisan memakai slate biasa yang terbalik sendiri di
+   mode gelap, jadi aside tidak lagi memakai `bilah-tinta`. Token `tinta` tetap
+   untuk kartu Langkah berikutnya dan kepala tabel Rekap nilai.
+3. **Butir induk `<button aria-expanded>` setinggi butir biasa** di
+   `Utama.vue`, dengan ikon kelompok dan panah yang berputar lewat properti
+   `rotate`. Induk yang berisi halaman yang dipilih bertulisan tebal dan
+   ikonnya `merek-700`. Anak di `<ul>` `ml-6 border-l pl-2` dengan titik, tanpa
+   ikon. **Garis tuntun wajib border, bukan elemen absolute,** supaya
+   `offsetParent` butir tetap `daftarMenu`.
+4. **Pil ikut menjorok:** `taruhPil` menyimpan `kiri` (`offsetLeft`), lalu pil
+   memakai `translate(kiri, atas)` dan lebar `calc(100% - kiri)`, jadi tepi
+   kanannya selalu tepi daftar walaupun bilah sedang melebar.
+5. **`butirAktif` jatuh ke induk bertanda `data-induk-aktif`** kalau butir
+   yang dibuka tersembunyi, yaitu kelompoknya dilipat atau bilahnya deret
+   ikon. Induknya bertulisan putih lewat `indukDiPil`.
+6. **Deret ikon hanya butir biasa dan induk,** jadi menu operator tinggal 6
+   ikon. `terbuka` bernilai false untuk kelompok berjudul selama `deretIkon`.
+   Mengetuk induk di sana membuka bilah sekaligus kelompoknya lewat
+   `alihKelompok`.
+7. Keadaan lipat tetap `bilah-kelompok` berkunci judul, jadi judul lama yang
+   tersimpan di perangkat cukup diabaikan.
+
+Diperiksa lewat browse di porta 8020 sebagai operator SMK Contoh: 1366 dengan
+Paket soal menjorok, induk yang dilipat menampung pil, deret ikon 6 ikon dan
+mengetuk Laporan membuka bilah beserta isinya, mode gelap, dan HP 360 dengan
+butir 44 piksel tanpa geser ke samping. Guru dan superadmin belum dilihat
+lewat browser. Tesnya di `BerandaTest` dan `SimulasiTest`.

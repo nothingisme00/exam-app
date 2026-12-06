@@ -55,7 +55,7 @@ class SesiController extends Controller
     // Lebih dari itu tulisannya terlipat.
     private const ABSEN_HURUF_KELAS = 24;
 
-    public const PESAN_TANPA_PENGAWAS = 'Mode pengawas sedang mati. Nyalakan dulu di Pengaturan.';
+    public const PESAN_TANPA_PENGAWAS = 'Mode pengawas sedang mati. Nyalakan dulu di Pengaturan sekolah.';
 
     // Operator melihat semua ruang yang ujian hari ini beserta angka keadaan
     // tiap ruang, supaya tidak perlu membuka papan pantau satu per satu.

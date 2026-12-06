@@ -152,6 +152,9 @@ const gerak = computed(() => (bilahTertutup.value
 const daftarMenu = useTemplateRef('daftarMenu')
 const pil = ref(null)
 
+// Pil ikut menjorok ke butir anak sejak 6 Desember 2026, jadi tepi kirinya
+// dari offsetLeft butir. Tepi kanannya selalu tepi daftar, jadi tidak perlu
+// lebar yang berubah selama bilah melebar.
 function taruhPil(butir, meluncur) {
     // Butir di kelompok yang dilipat tidak punya letak, jadi tanpa pil.
     if (! butir || butir.offsetParent === null) {
@@ -160,22 +163,30 @@ function taruhPil(butir, meluncur) {
         return
     }
 
-    pil.value = { atas: butir.offsetTop, tinggi: butir.offsetHeight, meluncur }
+    pil.value = { atas: butir.offsetTop, kiri: butir.offsetLeft, tinggi: butir.offsetHeight, meluncur }
     simpanPil(butir.offsetTop)
 }
 
-const butirAktif = () => daftarMenu.value?.querySelector('[aria-current="page"]')
+// Butir yang sedang dibuka, atau induknya kalau kelompoknya dilipat atau
+// bilahnya tinggal deret ikon.
+function butirAktif() {
+    const aktif = daftarMenu.value?.querySelector('[aria-current="page"]')
+
+    return aktif?.offsetParent ? aktif : daftarMenu.value?.querySelector('[data-induk-aktif]')
+}
 
 // Tinggi butir berganti 44 ke 40 piksel di 1024, jadi letaknya dihitung ulang.
 const taruhUlang = () => taruhPil(butirAktif(), false)
 
-// Kelompok berjudul bisa dilipat, keputusan pemilik produk 3 Desember 2026,
-// supaya menu operator ringkas. Kelompok yang belum pernah dipilih terbuka
-// kalau berisi halaman yang sedang dibuka. Di deret ikon semua butir tampil,
-// karena tiap ikon langsung membuka halamannya.
+// Kelompok berjudul tampil sebagai butir induk berikon yang dibuka untuk
+// melihat anaknya, keputusan pemilik produk 6 Desember 2026 yang mengganti
+// judul kelompok kecil 3 Desember. Kelompok yang belum pernah dipilih
+// terbuka kalau berisi halaman yang sedang dibuka. Di deret ikon anaknya
+// tidak tampil, karena tidak punya ikon.
 const kelompokBuka = ref(bacaKelompokBuka())
 const deretIkon = computed(() => bilahTertutup.value && layarLg.value)
 const adaHalaman = (satu) => satu.butir.some((butir) => butir.urut === urutSedang.value)
+const adaWarna = (satu) => satu.butir.some((butir) => butir.urut === urutWarna.value)
 
 // Halaman yang dibuka lewat tautan di isi bisa milik kelompok yang dilipat.
 // Kelompoknya dibuka supaya pil dan butir aktifnya tetap terlihat.
@@ -186,13 +197,24 @@ for (const satu of menu.value) {
     }
 }
 
-const terbuka = (satu) => ! satu.judul || deretIkon.value || (kelompokBuka.value[satu.judul] ?? adaHalaman(satu))
+const terbuka = (satu) => ! satu.judul || (! deretIkon.value && (kelompokBuka.value[satu.judul] ?? adaHalaman(satu)))
+
+// Pil duduk di induk selama anaknya tersembunyi, jadi tulisannya putih.
+const indukDiPil = (satu) => adaWarna(satu) && ! terbuka(satu)
 
 // Letak butir bergeser saat kelompok dibuka atau dilipat, dan saat bilah
-// berganti dengan deret ikon, jadi pilnya ditaruh ulang.
+// berganti dengan deret ikon, jadi pilnya ditaruh ulang. Induk yang diketuk
+// di deret ikon membuka bilahnya sekaligus kelompok itu.
 function alihKelompok(satu) {
-    kelompokBuka.value = { ...kelompokBuka.value, [satu.judul]: ! terbuka(satu) }
+    const buka = deretIkon.value || ! terbuka(satu)
+
+    kelompokBuka.value = { ...kelompokBuka.value, [satu.judul]: buka }
     simpanKelompokBuka(kelompokBuka.value)
+
+    if (deretIkon.value) {
+        aturBilah(false)
+    }
+
     nextTick(taruhUlang)
 }
 
@@ -207,7 +229,7 @@ onMounted(() => {
     if (! aktif || lama === null || lama === aktif.offsetTop || (bilahTertutup.value && ! layarLg.value)) {
         taruhPil(aktif, false)
     } else {
-        pil.value = { atas: lama, tinggi: aktif.offsetHeight, meluncur: false }
+        pil.value = { atas: lama, kiri: aktif.offsetLeft, tinggi: aktif.offsetHeight, meluncur: false }
         requestAnimationFrame(() => requestAnimationFrame(() => taruhPil(aktif, true)))
     }
 
@@ -438,7 +460,7 @@ function tekanUrungkan() {
         <!-- Satu tombol buka tutup berupa ubin singkatan sekolah, misalnya GIM,
              keputusan pemilik produk 4 Desember 2026 yang menggantikan tombol
              tiga garis 3 Oktober 2026. Ubinnya biru warna sekolah, jadi terbaca
-             di atas bilah biru tua maupun bilah atas HP yang terang. Letaknya
+             di atas bilah biru muda maupun bilah atas HP yang terang. Letaknya
              sama dengan pengganjal di kepala bilah dan di bilah atas. Paling
              depan di urutan Tab. -->
         <button
@@ -464,7 +486,7 @@ function tekanUrungkan() {
         <aside
             v-if="pakaiBilah"
             id="bilah-samping"
-            class="bilah-tinta fixed inset-y-0 left-0 z-40 flex touch-pan-y flex-col overflow-hidden bg-tinta transition-[width,transform]"
+            class="fixed inset-y-0 left-0 z-40 flex touch-pan-y flex-col overflow-hidden border-r border-slate-200 bg-langit transition-[width,transform]"
             :class="[gerak, bilahTertutup ? 'bilah-ringkas w-0 lg:w-16' : 'w-72']"
             :style="geser !== null ? { transform: 'translateX(' + geser + 'px)', transition: 'none' } : null"
             :inert="bilahTertutup && ! layarLg"
@@ -473,9 +495,9 @@ function tekanUrungkan() {
             @touchend="akhirSentuh"
             @touchcancel="akhirSentuh"
         >
-            <!-- Biru tua tetap untuk semua sekolah sejak 4 Desember 2026, lewat
-                 token tinta, bukan warna sekolah. Kelas bilah-tinta menjaga
-                 tulisannya tetap putih di tema gelap.
+            <!-- Biru muda pucat tetap untuk semua sekolah sejak 6 Desember 2026,
+                 lewat token langit, bukan warna sekolah. Tulisannya kelas slate
+                 biasa, jadi ikut terbalik sendiri di mode gelap.
 
                  Nama sekolah dan peran hanya di sini, tidak di bilah atas,
                  keputusan pemilik produk 1 Oktober 2026. Tingginya dipatok
@@ -492,10 +514,10 @@ function tekanUrungkan() {
                      dipatok supaya nama dua baris tidak terlipat ulang
                      selama bilah melebar. -->
                 <div class="teks-bilah w-52 shrink-0">
-                    <p class="line-clamp-2 text-base leading-tight font-semibold text-white" :title="merek.nama">
+                    <p class="line-clamp-2 text-base leading-tight font-semibold text-slate-900" :title="merek.nama">
                         {{ merek.nama }}
                     </p>
-                    <p class="mt-0.5 truncate text-sm leading-tight text-white/60" :title="pengguna.nama">
+                    <p class="mt-0.5 truncate text-sm leading-tight text-slate-500" :title="pengguna.nama">
                         {{ pengguna.nama }}
                     </p>
                 </div>
@@ -503,33 +525,65 @@ function tekanUrungkan() {
 
             <nav class="grow overflow-x-hidden overflow-y-auto px-2 pt-1 pb-2">
                 <div ref="daftarMenu" class="relative">
+                    <!-- Lebarnya dikurangi tepi kiri, jadi tepi kanan pil selalu
+                         tepi daftar walaupun ia menjorok ke butir anak. -->
                     <div
                         v-if="pil"
-                        class="pointer-events-none absolute inset-x-0 top-0 rounded-tombol bg-merek-700"
-                        :class="pil.meluncur ? 'transition-transform duration-320 ease-laci motion-reduce:transition-none' : ''"
-                        :style="{ height: pil.tinggi + 'px', transform: 'translateY(' + pil.atas + 'px)' }"
+                        class="pointer-events-none absolute top-0 left-0 rounded-tombol bg-merek-700"
+                        :class="pil.meluncur ? 'transition-[transform,width] duration-320 ease-laci motion-reduce:transition-none' : ''"
+                        :style="{
+                            height: pil.tinggi + 'px',
+                            width: 'calc(100% - ' + pil.kiri + 'px)',
+                            transform: 'translate(' + pil.kiri + 'px, ' + pil.atas + 'px)',
+                        }"
                         aria-hidden="true"
                     />
 
                     <div v-for="(satu, urutan) in menu" :key="urutan" :class="urutan > 0 ? 'mt-1' : ''">
-                        <!-- Kelompok berjudul bisa dilipat, keputusan pemilik
-                             produk 3 Desember 2026. Di deret ikon judulnya
-                             diganti garis tipis dan semua butirnya tampil,
-                             jadi tiap ikon langsung membuka halamannya. -->
-                        <div v-if="satu.judul && deretIkon" class="mx-3 my-1.5 border-t border-white/10" aria-hidden="true" />
+                        <!-- Butir induk berikon, keputusan pemilik produk 6
+                             Desember 2026, mirip aplikasi TKA. Diketuk membuka
+                             anaknya di bawah. Di deret ikon anaknya tidak
+                             tampil, dan mengetuk induk membuka bilah beserta
+                             kelompoknya. Butir wajib relative supaya di atas
+                             pil, dan data-induk-aktif menampung pil selama
+                             anaknya tersembunyi. -->
                         <button
-                            v-else-if="satu.judul"
+                            v-if="satu.judul"
                             type="button"
-                            class="judul-kelompok-bilah flex h-8 w-full items-center justify-between gap-2 rounded-tombol px-3 whitespace-nowrap text-white/50 hover:bg-white/10 hover:text-white"
+                            class="butir-bilah relative flex min-h-11 w-full items-center gap-3 rounded-tombol px-3 py-2 text-base whitespace-nowrap lg:min-h-10"
+                            :class="indukDiPil(satu)
+                                ? 'font-semibold text-white'
+                                : adaWarna(satu)
+                                    ? 'font-semibold text-slate-900 hover:bg-white'
+                                    : 'text-slate-700 hover:bg-white hover:text-slate-900'"
+                            :title="bilahTertutup ? satu.judul : undefined"
+                            :data-induk-aktif="adaHalaman(satu) ? '' : undefined"
                             :aria-expanded="terbuka(satu)"
                             :aria-controls="'kelompok-' + urutan"
                             @click="alihKelompok(satu)"
                         >
-                            {{ satu.judul }}
-                            <Ikon nama="panah" :kelas="'h-4 w-4 shrink-0 transition-transform motion-reduce:transition-none' + (terbuka(satu) ? ' rotate-90' : '')" />
+                            <Ikon
+                                :nama="satu.ikon ?? 'lainnya'"
+                                :kelas="'h-6 w-6 shrink-0' + (adaWarna(satu) && ! indukDiPil(satu) ? ' text-merek-700' : '')"
+                            />
+
+                            <span class="teks-bilah shrink-0">{{ satu.judul }}</span>
+
+                            <span class="teks-bilah ml-auto flex shrink-0">
+                                <Ikon nama="panah" :kelas="'h-4 w-4 transition-[rotate] motion-reduce:transition-none' + (terbuka(satu) ? ' rotate-90' : '')" />
+                            </span>
                         </button>
 
-                        <ul v-show="terbuka(satu)" :id="'kelompok-' + urutan" class="space-y-1">
+                        <!-- Anak menjorok dengan garis tuntun dan titik, tanpa
+                             ikon. Garisnya border, bukan elemen absolute, supaya
+                             offsetParent butir tetap daftarMenu dan pil tetap
+                             tepat letaknya. -->
+                        <ul
+                            v-show="terbuka(satu)"
+                            :id="'kelompok-' + urutan"
+                            class="space-y-1"
+                            :class="satu.judul ? 'mt-1 ml-6 border-l border-slate-300 pl-2' : ''"
+                        >
                             <li v-for="butir in satu.butir" :key="butir.alamat">
                                 <!-- 40 piksel di layar lebar supaya deret ikon
                                      operator muat di tinggi 720 piksel. Di layar
@@ -537,8 +591,6 @@ function tekanUrungkan() {
                                      Butir yang sedang dibuka duduk di atas pil
                                      biru warna sekolah bertulisan putih, supaya
                                      letak orang terbaca sekilas.
-                                     Pilnya satu benda di belakang semua butir,
-                                     jadi butir wajib relative supaya di atasnya.
                                      Warnanya dari urutWarna supaya berganti
                                      seketika saat diklik, tetapi aria-current tetap
                                      dari server karena itu halaman yang sungguhan
@@ -549,13 +601,20 @@ function tekanUrungkan() {
                                     class="butir-bilah relative flex min-h-11 w-full items-center gap-3 rounded-tombol px-3 py-2 text-base whitespace-nowrap lg:min-h-10"
                                     :class="butir.urut === urutWarna
                                         ? 'font-semibold text-white'
-                                        : 'text-white/70 hover:bg-white/10 hover:text-white'"
+                                        : 'text-slate-700 hover:bg-white hover:text-slate-900'"
                                     :title="bilahTertutup ? butir.nama : undefined"
                                     :data-urut="butir.urut"
                                     :aria-current="butir.sedang ? 'page' : undefined"
                                     @click="pilihMenu($event, butir.urut)"
                                 >
+                                    <span
+                                        v-if="satu.judul"
+                                        class="size-1.5 shrink-0 rounded-full"
+                                        :class="butir.urut === urutWarna ? 'bg-white' : 'bg-slate-400'"
+                                        aria-hidden="true"
+                                    />
                                     <Ikon
+                                        v-else
                                         :nama="butir.ikon"
                                         kelas="h-6 w-6 shrink-0"
                                     />
@@ -578,7 +637,7 @@ function tekanUrungkan() {
                     class="butir-bilah flex min-h-11 w-full items-center gap-3 rounded-tombol px-3 py-2 text-base whitespace-nowrap lg:min-h-10"
                     :class="halaman.url.startsWith('/guru/akun')
                         ? 'bg-merek-700 font-semibold text-white'
-                        : 'text-white/70 hover:bg-white/10 hover:text-white'"
+                        : 'text-slate-700 hover:bg-white hover:text-slate-900'"
                     :title="bilahTertutup ? 'Akun saya' : undefined"
                     @click="pilihMenu"
                 >
@@ -588,7 +647,7 @@ function tekanUrungkan() {
 
                 <button
                     type="button"
-                    class="butir-bilah flex min-h-11 w-full items-center gap-3 rounded-tombol px-3 py-2 text-base font-medium whitespace-nowrap text-red-300 hover:bg-white/10 hover:text-red-200"
+                    class="butir-bilah flex min-h-11 w-full items-center gap-3 rounded-tombol px-3 py-2 text-base font-medium whitespace-nowrap text-red-700 hover:bg-white hover:text-red-800"
                     :title="bilahTertutup ? 'Keluar' : undefined"
                     @click="keluar"
                 >

@@ -45,6 +45,9 @@
        sama untuk semua sekolah atas pilihan pemilik produk 4 Desember 2026,
        jadi bukan token merek. Menggantikan bilah putih 27 November 2026. */
     --color-tinta: #101b3d;
+    /* Biru muda pucat bilah samping staf, sama untuk semua sekolah, pilihan
+       pemilik produk 6 Desember 2026 yang menggantikan biru tua tinta. */
+    --color-langit: #eaf2fd;
 
     --color-merek-50: #eef4fc;
     --color-merek-100: #d9e6f8;
@@ -148,6 +151,8 @@
 
     --color-white: #2e2f33;
     --color-latar: #232427;
+    /* Bilah samping tetap kebiruan tetapi gelap, supaya tidak menyilaukan. */
+    --color-langit: #232a36;
 
     --color-slate-50: #292a2e;
     --color-slate-100: #333438;
@@ -951,12 +956,6 @@ body {
        yang membuat halaman terasa seperti formulir kantor. */
     .judul-kelompok {
         @apply text-lg font-bold tracking-tight text-slate-900;
-    }
-
-    /* Judul kelompok di bilah samping putih sejak 27 November 2026. Abu
-       slate-500 masih di atas 4,5 banding 1 pada putih, slate-400 tidak. */
-    .judul-kelompok-bilah {
-        @apply text-sm font-semibold text-slate-500;
     }
 
     /* Tampilan staf menu putih, pilihan pemilik produk 27 November 2026 dari

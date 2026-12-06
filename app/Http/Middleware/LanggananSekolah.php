@@ -35,7 +35,7 @@ class LanggananSekolah
 
         return back()->with('pesan', 'Masa berlangganan sudah habis, jadi data belum bisa diubah. '.(
             $pengguna->peran === Peran::Operator
-                ? 'Bayar lewat menu Pengaturan'.($kontak !== '' ? ", atau hubungi {$kontak}." : '.')
+                ? 'Bayar lewat menu Pengaturan sekolah'.($kontak !== '' ? ", atau hubungi {$kontak}." : '.')
                 : 'Minta operator sekolah memperpanjangnya.'
         ));
     }

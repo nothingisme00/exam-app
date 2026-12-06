@@ -524,9 +524,9 @@ class SimulasiTest extends TestCase
                 ->where('pilihanKelas.0.nama', 'XII DKV 1')
                 ->where('pilihanKelas.0.jumlah_siswa', 3)
                 ->where('pilihanKelas.1.jumlah_siswa', 2)
-                ->where('tautan.4.judul', 'Lainnya')
-                ->where('tautan.4.butir.0.nama', 'Simulasi')
-                ->where('tautan.4.butir.0.sedang', true)
+                ->where('tautan.5.judul', 'Pengaturan')
+                ->where('tautan.5.butir.1.nama', 'Simulasi')
+                ->where('tautan.5.butir.1.sedang', true)
         );
     }
 
@@ -625,12 +625,13 @@ class SimulasiTest extends TestCase
         );
 
         // Alamatnya 404 untuk operator latihan, jadi butirnya tidak ada, dan
-        // Pengaturan yang tinggal sendiri tidak dijadikan kelompok lipat.
+        // Pengaturan sekolah yang tinggal sendiri tidak dijadikan induk.
         $this->get('/operator/pengaturan')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman
                 ->where('adalahLatihan', true)
-                ->where('tautan.4.judul', '')
-                ->where('tautan.4.butir', fn ($butir) => collect($butir)->pluck('nama')->all() === ['Pengaturan'])
+                ->where('tautan.5.judul', '')
+                ->where('tautan.5.ikon', null)
+                ->where('tautan.5.butir', fn ($butir) => collect($butir)->pluck('nama')->all() === ['Pengaturan sekolah'])
         );
 
         $this->get('/operator/simulasi')->assertNotFound();

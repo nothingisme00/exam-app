@@ -17,12 +17,13 @@ class HandleInertiaRequests extends Middleware
 {
     protected $rootView = 'app';
 
-    // Menu bilah samping. Bentuknya kelompok berjudul lalu daftar butirnya.
-    // Judul kosong berarti butirnya tampil tanpa kepala kelompok, dipakai
-    // untuk menu pendek yang tidak perlu dipilah.
+    // Menu bilah samping. Bentuknya judul kelompok, daftar butirnya, lalu ikon
+    // kelompok. Judul kosong berarti butirnya berdiri sendiri. Kelompok
+    // berjudul tampil sebagai butir induk berikon yang dibuka untuk melihat
+    // anaknya, keputusan pemilik produk 6 Desember 2026.
     //
-    // Tiap butir berisi nama, alamat untuk tautan, dan pola untuk menandai
-    // menu mana yang sedang dibuka.
+    // Tiap butir berisi nama, alamat untuk tautan, pola untuk menandai menu
+    // mana yang sedang dibuka, dan ikon.
     private const MENU_SUPERADMIN = [
         ['', [
             ['Beranda', '/superadmin', 'superadmin', 'beranda'],
@@ -31,47 +32,46 @@ class HandleInertiaRequests extends Middleware
             ['Sekolah', '/superadmin/sekolah', 'superadmin/sekolah*', 'sekolah'],
             ['Langganan', '/superadmin/langganan', 'superadmin/langganan*', 'langganan'],
             ['Paket', '/superadmin/paket', 'superadmin/paket*', 'paket'],
-        ]],
+        ], 'sekolah'],
         ['Sistem', [
             ['Pengaturan', '/superadmin/pengaturan', 'superadmin/pengaturan*', 'pengaturan'],
             ['Jejak', '/superadmin/jejak', 'superadmin/jejak*', 'jejak'],
-        ]],
+        ], 'pengaturan'],
     ];
 
-    // Operator memegang seluruh pekerjaan yang dulu dibagi admin dan
-    // panitia, jadi menunya panjang. Sejak 3 Desember 2026 disusun menurut
-    // urutan kerja dan kelompok berjudul bisa dilipat di Utama.vue,
-    // keputusan pemilik produk, supaya menu ringkas dan masih ada tempat
-    // untuk butir baru.
+    // Nama gaya aplikasi pemerintah seperti Dapodik dan TKA, pilihan pemilik
+    // produk 6 Desember 2026, menggantikan urutan kerja 3 Desember. Judul
+    // halaman tujuannya ikut sama dengan nama butirnya.
     private const MENU_OPERATOR = [
         ['', [
             ['Beranda', '/operator', 'operator', 'beranda'],
         ]],
-        ['Persiapan ujian', [
-            ['Setoran soal', '/operator/setoran', 'operator/setoran*', 'setoran'],
-            ['Paket ujian', '/operator/paket', 'operator/paket*', 'paket'],
-            ['Jadwal ujian', '/operator/sesi', 'operator/sesi*', 'sesi'],
-        ]],
-        ['', [
-            // Hari ujian operator ikut memantau ruangan lewat papan pantau.
-            ['Hari ujian', '/pengawas', 'pengawas*', 'pantau'],
-            // Sejak 3 Desember 2026, nilai seluruh sekolah satu jenis ujian.
-            ['Hasil ujian', '/operator/hasil', 'operator/hasil*', 'hasil'],
-            ['Rapor', '/operator/rapor', 'operator/rapor*', 'nilai'],
-        ]],
         // Kelas ikut di Siswa sejak 4 Oktober 2026, karena kelas ikut dibuat
         // saat berkas siswa diimpor.
-        ['Data induk', [
+        ['Data master', [
             ['Mata pelajaran', '/operator/mapel', 'operator/mapel*', 'mapel'],
             ['Guru', '/operator/staf', 'operator/staf*', 'guru'],
             ['Siswa', '/operator/siswa', 'operator/siswa*', 'siswa'],
+        ], 'sekolah'],
+        ['Manajemen ujian', [
+            ['Pengumpulan soal', '/operator/setoran', 'operator/setoran*', 'setoran'],
+            ['Paket soal', '/operator/paket', 'operator/paket*', 'paket'],
+            ['Jadwal ujian', '/operator/sesi', 'operator/sesi*', 'sesi'],
+        ], 'paket'],
+        ['', [
+            // Operator ikut memantau ruangan lewat papan pantau.
+            ['Pemantauan ujian', '/pengawas', 'pengawas*', 'pantau'],
         ]],
+        ['Laporan', [
+            ['Hasil ujian', '/operator/hasil', 'operator/hasil*', 'hasil'],
+            ['Rapor', '/operator/rapor', 'operator/rapor*', 'nilai'],
+        ], 'hasil'],
         // Tahun ajaran, tampilan sekolah, langganan, dan akun berbagi satu
-        // layar Pengaturan sejak 4 Oktober 2026.
-        ['Lainnya', [
+        // layar Pengaturan sekolah sejak 4 Oktober 2026.
+        ['Pengaturan', [
+            ['Pengaturan sekolah', '/operator/pengaturan', 'operator/pengaturan*', 'pengaturan'],
             ['Simulasi', '/operator/simulasi', 'operator/simulasi*', 'simulasi'],
-            ['Pengaturan', '/operator/pengaturan', 'operator/pengaturan*', 'pengaturan'],
-        ]],
+        ], 'pengaturan'],
     ];
 
     // Empat pintu sesuai PRD bagian 11.5. Nilai ditambah 28 Oktober 2026,
@@ -193,7 +193,7 @@ class HandleInertiaRequests extends Middleware
         // empat pintu guru tidak bertambah permanen jadi lima.
         //
         // Namanya Pengawasan, sama dengan judul halaman tujuannya, bukan
-        // Hari ujian seperti di menu operator. Di HP guru butir ini
+        // Pemantauan ujian seperti di menu operator. Di HP guru butir ini
         // jadi satu dari lima di nav bawah, dan nama panjang tidak muat.
         if ($pengguna?->peran === Peran::Guru && self::mengawasHariIni($pengguna)) {
             $menu[0][1][] = ['Pengawasan', '/pengawas', 'pengawas*', 'pantau'];
@@ -204,14 +204,16 @@ class HandleInertiaRequests extends Middleware
             $menu = array_map(fn (array $kelompok) => [
                 $kelompok[0],
                 array_values(array_filter($kelompok[1], fn (array $satu) => $satu[1] !== '/operator/simulasi')),
+                $kelompok[2] ?? null,
             ], $menu);
         }
 
         // Kelompok berjudul bisa dilipat di layar. Yang tinggal satu butir,
-        // misalnya Lainnya milik operator latihan, dibuang judulnya supaya
-        // tidak ada lipatan berisi satu butir.
+        // misalnya Pengaturan milik operator latihan, dibuang judul dan
+        // ikonnya supaya tidak ada induk berisi satu butir.
         return array_map(fn (array $kelompok) => [
             'judul' => count($kelompok[1]) > 1 ? $kelompok[0] : '',
+            'ikon' => count($kelompok[1]) > 1 ? ($kelompok[2] ?? null) : null,
             'butir' => array_map(fn (array $satu) => [
                 'nama' => $satu[0],
                 'alamat' => $satu[1],

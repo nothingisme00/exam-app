@@ -12,7 +12,7 @@ defineProps({
 
 <template>
     <Utama
-        judul="Paket ujian"
+        judul="Paket soal"
         :keterangan="tahunAjaran ? tahunAjaran.nama + ' semester ' + tahunAjaran.semester : ''"
         lebar="max-w-none"
     >

@@ -21,6 +21,30 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-06',
+        'versi' => '1.83',
+        'guru' => [
+            [
+                'ikon' => 'menu',
+                'judul' => 'Menu biru muda',
+                'isi' => [
+                    'Menu samping kini berwarna biru muda',
+                ],
+            ],
+        ],
+        'operator' => [
+            [
+                'ikon' => 'menu',
+                'judul' => 'Menu lebih rapi',
+                'isi' => [
+                    'Menu samping kini berwarna biru muda',
+                    'Ketuk Data master atau Laporan untuk membuka isinya',
+                    'Nama menu: Paket soal, Pemantauan ujian, dan lainnya',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-12-05',
         'versi' => '1.82',
         'guru' => [

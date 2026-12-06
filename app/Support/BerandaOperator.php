@@ -99,7 +99,7 @@ class BerandaOperator
 
         return [
             [
-                'judul' => 'Data induk',
+                'judul' => 'Data master',
                 'kalimat' => 'Isi mapel, guru, dan siswa.',
                 'alamat' => $alamatKurang ?? '/operator/mapel',
                 'selesai' => $kalimatKurang === null,

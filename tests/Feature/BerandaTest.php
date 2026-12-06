@@ -77,32 +77,30 @@ class BerandaTest extends TestCase
         $this->actingAs($operator)->get('/operator')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman
                 ->where('tautan.0.butir.0.ikon', 'beranda')
-                ->where('tautan.2.butir.0.ikon', 'pantau')
+                ->where('tautan.3.butir.0.ikon', 'pantau')
         );
     }
 
-    // Menu operator disusun menurut urutan kerja sejak 3 Desember 2026, dan
-    // kelompok berjudul bisa dilipat di layar. Pengaturan tetap paling bawah
-    // karena paling jarang dibuka.
-    public function test_menu_operator_urut_kerja_dengan_kelompok_lipat(): void
+    // Nama gaya aplikasi pemerintah seperti Dapodik dan TKA sejak 6 Desember
+    // 2026. Kelompok berjudul tampil sebagai butir induk berikon yang dibuka
+    // untuk melihat anaknya, jadi tiap kelompok berjudul membawa ikon.
+    public function test_menu_operator_gaya_aplikasi_pemerintah(): void
     {
         $operator = $this->buatAkun(Peran::Operator, 'operator');
 
         $this->actingAs($operator)->get('/operator/paket')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman
-                ->where('tautan.0.judul', '')
-                ->where('tautan.1.judul', 'Persiapan ujian')
-                ->where('tautan.1.butir', fn ($butir) => collect($butir)->pluck('nama')->all() === ['Setoran soal', 'Paket ujian', 'Jadwal ujian'])
-                ->where('tautan.1.butir.1.sedang', true)
-                ->where('tautan.2.judul', '')
-                ->where('tautan.2.butir', fn ($butir) => collect($butir)->pluck('nama')->all() === ['Hari ujian', 'Hasil ujian', 'Rapor'])
-                ->where('tautan.2.butir.0.alamat', '/pengawas')
-                ->where('tautan.3.judul', 'Data induk')
-                ->where('tautan.3.butir', fn ($butir) => collect($butir)->pluck('nama')->all() === ['Mata pelajaran', 'Guru', 'Siswa'])
-                ->where('tautan.4.judul', 'Lainnya')
-                ->where('tautan.4.butir.1.nama', 'Pengaturan')
-                ->where('tautan.4.butir.1.alamat', '/operator/pengaturan')
-                ->where('tautan.4.butir.1.ikon', 'pengaturan')
+                ->where('tautan', fn ($kelompok) => collect($kelompok)->map(fn ($satu) => [$satu['judul'], $satu['ikon'], collect($satu['butir'])->pluck('nama')->all()])->all() === [
+                    ['', null, ['Beranda']],
+                    ['Data master', 'sekolah', ['Mata pelajaran', 'Guru', 'Siswa']],
+                    ['Manajemen ujian', 'paket', ['Pengumpulan soal', 'Paket soal', 'Jadwal ujian']],
+                    ['', null, ['Pemantauan ujian']],
+                    ['Laporan', 'hasil', ['Hasil ujian', 'Rapor']],
+                    ['Pengaturan', 'pengaturan', ['Pengaturan sekolah', 'Simulasi']],
+                ])
+                ->where('tautan.2.butir.1.sedang', true)
+                ->where('tautan.3.butir.0.alamat', '/pengawas')
+                ->where('tautan.5.butir.0.alamat', '/operator/pengaturan')
         );
     }
 

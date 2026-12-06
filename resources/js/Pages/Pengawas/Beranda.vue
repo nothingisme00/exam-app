@@ -211,7 +211,7 @@ onUnmounted(() => hentikan?.())
 
 <template>
     <Utama
-        judul="Pengawasan"
+        :judul="bisaCari ? 'Pemantauan ujian' : 'Pengawasan'"
         :keterangan="bisaCari ? 'Semua ruang hari ini · ' + hariIni : 'Sesi yang Anda awasi'"
         :lebar="bisaCari ? 'max-w-none' : 'max-w-3xl'"
     >
