@@ -40,6 +40,14 @@ class KumpulkanPeserta
             ])->save();
 
             PenilaiOtomatis::hitung($peserta);
+
+            // Ujian berikutnya siswa ini di jadwal susulan yang sama langsung
+            // tercatat hadir, supaya papan pantau tidak menyebutnya Tidak
+            // hadir dan ia bisa langsung mulai. Lihat UjianBeruntun.
+            UjianBeruntun::berikutnya($peserta)?->forceFill([
+                'hadir' => true,
+                'dari_rumah' => $peserta->dari_rumah,
+            ])->save();
         });
     }
 }

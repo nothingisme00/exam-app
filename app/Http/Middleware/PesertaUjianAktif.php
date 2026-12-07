@@ -7,6 +7,7 @@ use App\Models\Pengguna;
 use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
 use App\Support\CatatanAudit;
+use App\Support\UjianBeruntun;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -98,13 +99,17 @@ class PesertaUjianAktif
         // ruang pagi belum ditutup dulu kepesertaan pagi yang sudah
         // dikumpulkan yang terambil. Bukan peserta_id, karena isian itu milik
         // hitungan keluar dari isi perangkat, yang bisa milik ujian lain.
-        // Kiriman lama tanpa tujuan tetap seperti dulu.
+        // Kiriman lama tanpa tujuan tetap seperti dulu, dan sejak satu siswa
+        // boleh beberapa ujian di satu jadwal (7 Desember 2026) yang belum
+        // dikumpulkan dan paling awal diambil lebih dulu, bukan acak.
         $peserta = PesertaUjian::where('siswa_id', $siswa->id)
             ->when($request->filled('tujuan'), fn ($isi) => $isi->whereKey($request->integer('tujuan')))
-            ->when($token === '', fn ($isi) => $isi->where('dari_rumah', true))
+            ->when($token === '' && ! $request->filled('tujuan'), fn ($isi) => $isi->where('dari_rumah', true))
             ->whereHas('sesi', fn ($sesi) => $sesi
                 ->when($token !== '', fn ($isi) => $isi->where('token', $token))
                 ->where('status', 'berjalan'))
+            ->orderByRaw("status = 'dikumpulkan'")
+            ->orderBy('id')
             ->lockForUpdate()
             ->first();
 
@@ -117,9 +122,23 @@ class PesertaUjianAktif
             return $ruangSekolahnya ? 'bukan_peserta' : 'token_salah';
         }
 
+        // Ujian kedua di jadwal susulan yang sama boleh dimulai tanpa token
+        // begitu ujian sebelumnya dikumpulkan, dan tidak boleh sebelum itu.
+        // Aturannya di UjianBeruntun.
+        $urutan = UjianBeruntun::untuk($peserta);
+
+        if ($urutan['antre']) {
+            return 'ujian_sebelumnya';
+        }
+
+        if ($token === '' && ! $peserta->dari_rumah && ! $urutan['lanjutan']) {
+            return 'token_salah';
+        }
+
         // Token bisa dipotret lalu dikirim ke teman di rumah. Yang
         // membuktikan siswa ada di ruangan adalah centang dari pengawas.
-        if (! $peserta->hadir) {
+        // Ujian lanjutan mewarisi bukti dari ujian pertamanya.
+        if (! $peserta->hadir && ! $urutan['lanjutan']) {
             return 'belum_hadir';
         }
 

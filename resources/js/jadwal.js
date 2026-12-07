@@ -14,7 +14,7 @@ export function jamBerikutnya(mulai, durasiMenit) {
     return tambahMenit(mulai, durasiMenit + JEDA_MENIT)
 }
 
-function tambahMenit(mulai, menit) {
+export function tambahMenit(mulai, menit) {
     const waktu = new Date(mulai)
 
     if (! mulai || Number.isNaN(waktu.getTime())) {
@@ -909,7 +909,7 @@ export function kelompokPaket(paket) {
 // operator memilih jenjang, lalu semua siswa yang tidak datang beserta semua
 // ujiannya terpilih sendiri. Satu baris per siswa. Urutan ujian tiap siswa
 // adalah urutan paket dari server (paling banyak tidak datang dulu), sama
-// untuk semua siswa, dan itulah urutan gilirannya di susunGiliran. Paket
+// untuk semua siswa, dan itulah urutan pengerjaannya. Paket
 // yang belum punya siswa tidak datang, biasanya ujian yang belum digelar,
 // tidak ikut. Judul mapel kembar dibedakan per jenjang lewat judulPaket.
 export function siswaSusulan(paket) {
@@ -949,40 +949,29 @@ export function siswaSusulan(paket) {
         || a.nama.localeCompare(b.nama, 'id'))
 }
 
-export const JEDA_GILIRAN_MENIT = 5
+// Siswa yang bolong beberapa ujian mengerjakannya satu per satu di jadwal
+// susulan yang sama dan langsung lanjut, keputusan pemilik produk 7 Desember
+// 2026. Dari [{ nama, durasi: [menit tiap ujian menurut urutan] }]:
+// - terlama: siswa yang paling lama selesai kalau semua dikerjakan penuh,
+//   untuk mengisi jam selesai sendiri.
+// - mulaiTerakhir: siswa yang ujian terakhirnya paling lambat bisa dimulai.
+//   Jam selesai tidak boleh sebelum itu, kembar dengan simpanSusulan.
+export function lamaSusulan(siswa) {
+    let terlama = null
+    let mulaiTerakhir = null
 
-// Siswa yang bolong beberapa ujian mengerjakannya berurutan di ruang yang
-// sama, keputusan pemilik produk 7 Desember 2026. Ujian pertama tiap siswa
-// (menurut urutan larik ujian) masuk giliran 1, ujian keduanya giliran 2, dan
-// seterusnya. Giliran berikutnya mulai 5 menit sesudah ujian terlama giliran
-// sebelumnya selesai, kecuali jamnya diubah operator di jamDiubah[nomor].
-// Tiap giliran disimpan server sebagai satu jadwal dengan token sendiri.
-export function susunGiliran(ujian, durasi, mulai, jamDiubah = {}) {
-    const ke = new Map()
-    const isi = []
+    for (const satu of siswa) {
+        const menit = satu.durasi.reduce((jumlah, butir) => jumlah + butir, 0)
+        const terakhir = menit - (satu.durasi.at(-1) ?? 0)
 
-    for (const { paket_id: paket, siswa_id: siswa } of ujian) {
-        for (const id of siswa) {
-            const nomor = ke.get(id) ?? 0
+        if (! terlama || menit > terlama.menit) {
+            terlama = { nama: satu.nama, jumlah: satu.durasi.length, menit }
+        }
 
-            ke.set(id, nomor + 1)
-            isi[nomor] ??= new Map()
-            isi[nomor].set(paket, [...(isi[nomor].get(paket) ?? []), id])
+        if (! mulaiTerakhir || terakhir > mulaiTerakhir.menit) {
+            mulaiTerakhir = { nama: satu.nama, menit: terakhir }
         }
     }
 
-    let sebelumnya = ''
-
-    return isi.map((paket, nomor) => {
-        const awal = nomor === 0 ? mulai : (jamDiubah[nomor] || tambahMenit(sebelumnya, JEDA_GILIRAN_MENIT))
-        const akhir = tambahMenit(awal, Math.max(0, ...[...paket.keys()].map((id) => durasi[id] ?? 0)))
-
-        sebelumnya = akhir
-
-        return {
-            mulai: awal,
-            selesai: akhir,
-            ujian: [...paket].map(([paketId, siswa]) => ({ paket_id: paketId, siswa_id: siswa })),
-        }
-    })
+    return { terlama, mulaiTerakhir }
 }

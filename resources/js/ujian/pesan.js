@@ -14,6 +14,9 @@ export const PESAN_KODE = {
     sudah_dikumpulkan: 'Ujian ini sudah dikumpulkan.',
     waktu_habis: 'Waktu ujian sudah habis.',
     terlalu_sering: 'Tunggu satu menit, lalu ketik tokennya sekali lagi dengan teliti.',
+    // Ujian kedua di jadwal susulan yang sama, sebelum ujian pertamanya
+    // dikumpulkan. Tidak menyebut pengawas, jadi berlaku untuk keduanya.
+    ujian_sebelumnya: 'Kumpulkan dulu ujian sebelumnya, lalu mulai ujian ini.',
     // Diberi HP sendiri dari balasan 401 dan 419, misalnya kata sandi siswa
     // diganti operator di tengah ujian.
     perlu_masuk: 'Anda perlu masuk lagi. Jawaban yang sudah diisi tetap tersimpan di perangkat ini.',

@@ -7,6 +7,9 @@ import Utama from '../../Layouts/Utama.vue'
 // karena keterangan itu disembunyikan di HP.
 defineProps({
     pesanSelesai: { type: String, required: true },
+    // Ujian berikutnya di jadwal susulan yang sama, langsung bisa dimulai
+    // tanpa token, keputusan pemilik produk 7 Desember 2026.
+    berikutnya: { type: Object, default: null },
 })
 </script>
 
@@ -24,8 +27,12 @@ defineProps({
         </template>
 
         <div class="kartu text-center">
-            <p class="text-base whitespace-pre-line">{{ pesanSelesai }}</p>
-            <a href="/siswa" class="tombol tombol-utama mt-4">Kembali ke daftar ujian</a>
+            <!-- Pesan sekolah biasanya menyuruh meninggalkan ruangan, jadi
+                 diganti selama masih ada ujian berikutnya. -->
+            <p v-if="berikutnya" class="text-base">Masih ada {{ berikutnya.mapel }}. Tetap di ruangan dan lanjutkan sekarang.</p>
+            <p v-else class="text-base whitespace-pre-line">{{ pesanSelesai }}</p>
+            <a v-if="berikutnya" href="/siswa" class="tombol tombol-utama mt-4">Lanjut ke {{ berikutnya.mapel }}</a>
+            <a v-else href="/siswa" class="tombol tombol-utama mt-4">Kembali ke daftar ujian</a>
         </div>
     </Utama>
 </template>

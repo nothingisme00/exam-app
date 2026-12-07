@@ -30,8 +30,8 @@ return [
                 'judul' => 'Susulan per jenjang',
                 'isi' => [
                     'Ketuk Kelas X, semua siswa yang tidak datang terpilih',
-                    'Beberapa ujian dikerjakan berurutan, jeda 5 menit',
-                    'Jam tiap giliran bisa diubah di Ruang dan jam',
+                    'Satu token, siswa langsung lanjut ke ujian berikutnya',
+                    'Jam selesai susulan bisa diatur sendiri',
                 ],
             ],
         ],

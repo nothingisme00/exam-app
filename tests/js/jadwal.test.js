@@ -19,7 +19,8 @@ import {
     susunJadwalHari,
     susunRuang,
     siswaSusulan,
-    susunGiliran,
+    lamaSusulan,
+    tambahMenit,
     titikMapel,
     tujuanPindah,
     ujianDiSesi,
@@ -1085,38 +1086,20 @@ describe('jadwal susulan', () => {
 
         expect(satu.ujian.map((butir) => butir.judul)).toEqual(['UTS Kimia X', 'UAS Kimia X'])
     })
-
-    const durasi = { 7: 90, 8: 60, 9: 45 }
-
-    it('siswa dengan beberapa ujian mengerjakannya berurutan menurut urutan centang', () => {
-        const giliran = susunGiliran([
-            { paket_id: 8, siswa_id: [1, 2] },
-            { paket_id: 7, siswa_id: [1, 3] },
-        ], durasi, '2026-12-08T07:30')
-
-        expect(giliran).toEqual([
-            { mulai: '2026-12-08T07:30', selesai: '2026-12-08T09:00', ujian: [{ paket_id: 8, siswa_id: [1, 2] }, { paket_id: 7, siswa_id: [3] }] },
-            { mulai: '2026-12-08T09:05', selesai: '2026-12-08T10:35', ujian: [{ paket_id: 7, siswa_id: [1] }] },
+    it('lama susulan menyebut siswa terlama dan ujian terakhir yang paling lambat dimulai', () => {
+        const { terlama, mulaiTerakhir } = lamaSusulan([
+            { nama: 'Budi', durasi: [90] },
+            { nama: 'Siti', durasi: [90, 45] },
+            { nama: 'Rina', durasi: [60, 60, 30] },
         ])
+
+        expect(terlama).toEqual({ nama: 'Rina', jumlah: 3, menit: 150 })
+        expect(mulaiTerakhir).toEqual({ nama: 'Rina', menit: 120 })
+        expect(lamaSusulan([])).toEqual({ terlama: null, mulaiTerakhir: null })
     })
 
-    it('jam giliran yang diubah dipakai, giliran sesudahnya ikut bergeser', () => {
-        const giliran = susunGiliran([
-            { paket_id: 7, siswa_id: [1] },
-            { paket_id: 8, siswa_id: [1] },
-            { paket_id: 9, siswa_id: [1] },
-        ], durasi, '2026-12-08T07:30', { 1: '2026-12-08T10:00' })
-
-        expect(giliran.map((satu) => [satu.mulai, satu.selesai])).toEqual([
-            ['2026-12-08T07:30', '2026-12-08T09:00'],
-            ['2026-12-08T10:00', '2026-12-08T11:00'],
-            ['2026-12-08T11:05', '2026-12-08T11:50'],
-        ])
-    })
-
-    it('tanpa jam mulai jamnya kosong', () => {
-        const giliran = susunGiliran([{ paket_id: 7, siswa_id: [1] }, { paket_id: 8, siswa_id: [1] }], durasi, '')
-
-        expect(giliran.map((satu) => satu.mulai)).toEqual(['', ''])
+    it('tambah menit disusun dari angka, bukan jam UTC', () => {
+        expect(tambahMenit('2026-12-08T23:30', 45)).toBe('2026-12-09T00:15')
+        expect(tambahMenit('', 45)).toBe('')
     })
 })

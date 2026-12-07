@@ -9,6 +9,7 @@ use App\Models\PesertaUjian;
 use App\Models\TahunAjaran;
 use App\Support\BukaRuang;
 use App\Support\TampilanSekolah;
+use App\Support\UjianBeruntun;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -21,10 +22,23 @@ class UjianController extends Controller
         // tidak menyebut pengawas, kecuali ulangan harian yang dijaga gurunya.
         $pakaiPengawas = $request->user()->sekolah->pakaiPengawas();
 
-        $ujian = PesertaUjian::where('siswa_id', $request->user()->id)
+        $semua = PesertaUjian::where('siswa_id', $request->user()->id)
             ->with(['sesi', 'paket.mapel:id,nama'])
             ->whereHas('sesi', fn ($isi) => $isi->whereDate('jadwal_mulai', '>=', now()->subDay()))
-            ->get()
+            ->orderBy('id')
+            ->get();
+
+        // Beberapa ujian di satu jadwal susulan dikerjakan berurutan, lihat
+        // UjianBeruntun. Dibaca dari daftar yang sudah dimuat, tanpa query.
+        $sejadwal = $semua->groupBy('sesi_id');
+        $urutan = fn (PesertaUjian $satu) => UjianBeruntun::baca(
+            $sejadwal[$satu->sesi_id]->filter(fn (PesertaUjian $lain) => $lain->id < $satu->id)
+        );
+        $judulSebelumnya = fn (PesertaUjian $satu) => $sejadwal[$satu->sesi_id]
+            ->filter(fn (PesertaUjian $lain) => $lain->id < $satu->id && $lain->status !== 'dikumpulkan')
+            ->first()?->paket->mapel->nama;
+
+        $ujian = $semua
             // Ujian yang belum sempat dimulai dan tidak bisa dimulai lagi,
             // karena ruangnya ditutup atau jam selesainya lewat, tidak
             // ditampilkan, keputusan pemilik produk 19 November 2026. Dulu
@@ -34,11 +48,12 @@ class UjianController extends Controller
             ->reject(fn (PesertaUjian $satu) => $satu->status === 'belum_masuk'
                 && ($satu->sesi->status === 'ditutup' || now()->gt($satu->sesi->jadwal_selesai)))
             ->sortBy(fn (PesertaUjian $satu) => $satu->sesi->jadwal_mulai)
-            ->map(function (PesertaUjian $satu) use ($pakaiPengawas) {
+            ->map(function (PesertaUjian $satu) use ($pakaiPengawas, $urutan, $judulSebelumnya) {
                 // PRD 7.3: operator yang menentukan apakah siswa boleh melihat
                 // nilai sesudah dirilis. Kalau tidak boleh, angkanya tidak
                 // dikirim sama sekali, bukan sekadar disembunyikan layar.
                 $terlihat = $satu->dirilis && $satu->paket->tampilkan_nilai;
+                $beruntun = $urutan($satu);
 
                 return [
                     'id' => $satu->id,
@@ -64,7 +79,12 @@ class UjianController extends Controller
                     // masuk sendiri. Pengawas dulu yang menekan tombol izinkan.
                     'bisa_mulai' => $satu->sesi->status === 'berjalan'
                         && $satu->status !== 'dikumpulkan'
-                        && $satu->token_sesi === null,
+                        && $satu->token_sesi === null
+                        && ! $beruntun['antre'],
+                    // Ujian kedua di jadwal susulan yang sama: menunggu ujian
+                    // sebelumnya, lalu dimulai tanpa token.
+                    'antre' => $beruntun['antre'] ? $judulSebelumnya($satu) : null,
+                    'lanjutan' => $beruntun['lanjutan'],
                     'perlu_izin' => $satu->sesi->status === 'berjalan'
                         && $satu->status === 'mengerjakan'
                         && $satu->token_sesi !== null,
@@ -185,6 +205,26 @@ class UjianController extends Controller
     {
         return Inertia::render('Siswa/Selesai', [
             'pesanSelesai' => TampilanSekolah::isi($request->user()->sekolah)['pesan_selesai'],
+            // Ujian berikutnya di jadwal susulan yang sama, yang sekarang
+            // bisa langsung dimulai tanpa token. Lihat UjianBeruntun.
+            'berikutnya' => $this->berikutnya($request->user()),
         ]);
+    }
+
+    private function berikutnya(Pengguna $siswa): ?array
+    {
+        $calon = PesertaUjian::where('siswa_id', $siswa->id)
+            ->where('status', 'belum_masuk')
+            ->whereHas('sesi', fn ($sesi) => $sesi->where('status', 'berjalan')->where('jadwal_selesai', '>=', now()))
+            ->whereExists(fn ($sebelumnya) => $sebelumnya->from('peserta_ujian as lain')
+                ->whereColumn('lain.sesi_id', 'peserta_ujian.sesi_id')
+                ->whereColumn('lain.siswa_id', 'peserta_ujian.siswa_id')
+                ->whereColumn('lain.id', '<', 'peserta_ujian.id'))
+            ->with('paket.mapel:id,nama')
+            ->orderBy('id')
+            ->get()
+            ->first(fn (PesertaUjian $satu) => UjianBeruntun::untuk($satu)['lanjutan']);
+
+        return $calon ? ['mapel' => $calon->paket->mapel->nama] : null;
     }
 }

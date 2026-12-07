@@ -40,12 +40,9 @@ class SesiUjianController extends Controller
 {
     // Satu butir kiriman Jadwalkan ujian berarti satu ruang pada satu jam, jadi
     // batasnya ruang dikali sesi. Layarnya paling banyak empat sesi.
+    // Dipakai juga sebagai batas ujian di satu jadwal susulan, karena memilih
+    // X, XI, dan XII sekaligus bisa lebih dari 20 ujian.
     public const JADWAL_PALING_BANYAK = 60;
-
-    // Giliran dalam satu jadwal susulan. Ujian per giliran memakai
-    // JADWAL_PALING_BANYAK, karena memilih X, XI, dan XII sekaligus bisa lebih
-    // dari 20 ujian di giliran pertama.
-    public const SUSULAN_PALING_BANYAK = 20;
 
     public function index(Request $request): Response
     {
@@ -217,7 +214,7 @@ class SesiUjianController extends Controller
     // rinci jadwal. Calonnya siswa sasaran paket yang belum ikut ujian itu,
     // aturan yang sama dengan JadwalSiswa::sudahIkut. Yang pernah dijadwalkan
     // berarti tidak datang dan langsung tercentang. Simpannya lewat
-    // simpanSusulan, per giliran untuk siswa yang bolong beberapa ujian.
+    // simpanSusulan, satu jadwal untuk semua ujiannya.
     public function susulan(Request $request): Response
     {
         $tahun = TahunAjaran::aktif($request->user()->sekolah_id);
@@ -565,161 +562,128 @@ class SesiUjianController extends Controller
             : $balik->with('pesan', $dilewati.' siswa dilewati karena sudah dijadwalkan untuk '.$namaUjian().'.');
     }
 
-    // Jadwal susulan: satu ruang berisi satu atau beberapa ujian lintas jenjang
-    // dan mapel (6 Desember 2026). Siswa yang bolong beberapa ujian
-    // mengerjakannya berurutan, satu giliran satu jadwal di ruang yang sama
-    // (7 Desember 2026), keputusan pemilik produk. Gilirannya disusun layar
-    // lewat susunGiliran di resources/js/jadwal.js. Urutan pemeriksaan tiap
-    // giliran sama dengan simpanJadwal, dan semuanya sebelum satu transaksi.
+    // Jadwal susulan: satu ruang dan satu token, berisi satu atau beberapa
+    // ujian lintas jenjang dan mapel (6 Desember 2026). Siswa yang bolong
+    // beberapa ujian mengerjakannya satu per satu di jadwal yang sama dan
+    // langsung lanjut, dengan jam selesai dari operator (7 Desember 2026),
+    // keputusan pemilik produk. Urutannya urutan id, jadi baris dibuat per
+    // ujian menurut urutan kiriman lalu per siswa. Lihat UjianBeruntun.
     public function simpanSusulan(SusulanRequest $request): RedirectResponse
     {
         $tahun = $request->tahun;
         $isian = $request->validated();
         $ruangan = $isian['ruangan'];
-        $giliran = collect($isian['giliran'])
-            ->map(fn (array $satu) => ['mulai' => Carbon::parse($satu['jadwal_mulai']), 'ujian' => $satu['ujian']])
-            ->sortBy(fn (array $satu) => $satu['mulai']->timestamp)
-            ->values()
-            ->all();
+        $mulai = Carbon::parse($isian['jadwal_mulai']);
+        $selesai = Carbon::parse($isian['jadwal_selesai']);
 
-        // Satu siswa satu ujian per giliran, dan tiap ujian sekali per siswa.
-        $pasangan = [];
-
-        foreach ($giliran as $satu) {
-            $semuaSiswa = array_merge(...array_column($satu['ujian'], 'siswa_id'));
-            $ganda = array_keys(array_filter(array_count_values($semuaSiswa), fn (int $kali) => $kali > 1));
-
-            if ($ganda !== []) {
-                throw ValidationException::withMessages([
-                    'giliran' => Pengguna::whereKey($ganda[0])->value('nama').' dicentang di dua ujian pada jam yang sama.',
-                ]);
-            }
-
-            foreach ($satu['ujian'] as $butir) {
-                foreach ($butir['siswa_id'] as $siswaId) {
-                    if (isset($pasangan[$siswaId.'|'.$butir['paket_id']])) {
-                        throw ValidationException::withMessages([
-                            'giliran' => Pengguna::whereKey($siswaId)->value('nama').' dijadwalkan dua kali untuk ujian yang sama.',
-                        ]);
-                    }
-
-                    $pasangan[$siswaId.'|'.$butir['paket_id']] = true;
-                }
-            }
-        }
-
-        $paket = PaketUjian::whereKey(collect($giliran)->flatMap(fn (array $satu) => array_column($satu['ujian'], 'paket_id'))->unique()->all())
-            ->get()
-            ->keyBy('id');
-        $sudahIkut = $paket->map(fn (PaketUjian $satu) => JadwalSiswa::sudahIkut($satu));
-        $jadwal = [];
+        $paket = PaketUjian::whereKey(array_column($isian['ujian'], 'paket_id'))->get()->keyBy('id');
+        $ujian = [];
         $dilewati = 0;
 
-        foreach ($giliran as $satu) {
-            $ujian = [];
+        foreach ($isian['ujian'] as $satu) {
+            $semua = array_unique($satu['siswa_id']);
+            $sisa = array_values(array_diff($semua, JadwalSiswa::sudahIkut($paket[$satu['paket_id']])));
+            $dilewati += count($semua) - count($sisa);
 
-            foreach ($satu['ujian'] as $butir) {
-                $semua = array_unique($butir['siswa_id']);
-                $sisa = array_values(array_diff($semua, $sudahIkut[$butir['paket_id']]));
-                $dilewati += count($semua) - count($sisa);
-
-                if ($sisa !== []) {
-                    $ujian[] = ['paket' => $paket[$butir['paket_id']], 'siswa_id' => $sisa];
-                }
-            }
-
-            // Ruang berisi beberapa ujian selesai ikut yang paling lama, sama
-            // dengan ruang dua jenjang di Jadwalkan ujian.
-            if ($ujian !== []) {
-                $jadwal[] = [
-                    'mulai' => $satu['mulai'],
-                    'selesai' => $satu['mulai']->copy()->addMinutes(max(array_map(fn (array $butir) => $butir['paket']->durasi_menit, $ujian))),
-                    'ujian' => $ujian,
-                ];
+            if ($sisa !== []) {
+                $ujian[] = ['paket' => $paket[$satu['paket_id']], 'siswa_id' => $sisa];
             }
         }
 
-        if ($jadwal === []) {
-            throw ValidationException::withMessages(['giliran' => 'Siswa yang dicentang sudah ikut semua ujiannya.']);
+        if ($ujian === []) {
+            throw ValidationException::withMessages(['ujian' => 'Siswa yang dicentang sudah ikut semua ujiannya.']);
         }
 
-        foreach ($jadwal as $nomor => &$satu) {
-            $mulai = $satu['mulai'];
-            $sebut = $ruangan.' jam '.$mulai->format('H:i');
+        // Ujian terakhir tiap siswa wajib masih bisa dimulai sebelum jam
+        // selesai, kalau ujian sebelumnya dikerjakan penuh. Kembar dengan
+        // lamaSusulan di resources/js/jadwal.js.
+        $durasi = [];
 
-            if ($nomor > 0 && $mulai->lt($jadwal[$nomor - 1]['selesai'])) {
+        foreach ($ujian as $satu) {
+            foreach ($satu['siswa_id'] as $siswaId) {
+                $durasi[$siswaId][] = $satu['paket']->durasi_menit;
+            }
+        }
+
+        foreach ($durasi as $siswaId => $menit) {
+            $mulaiTerakhir = $mulai->copy()->addMinutes(array_sum($menit) - end($menit));
+
+            if ($mulaiTerakhir->gt($selesai)) {
                 throw ValidationException::withMessages([
-                    'giliran' => 'Giliran '.($nomor + 1).' mulai sebelum giliran '.$nomor.' selesai pukul '.$jadwal[$nomor - 1]['selesai']->format('H:i').'.',
+                    'ujian' => Pengguna::whereKey($siswaId)->value('nama').' baru bisa mulai ujian terakhirnya pukul '
+                        .$mulaiTerakhir->format('H:i').', sesudah jam selesai.',
                 ]);
             }
-
-            $satu['ada'] = SesiUjian::where('tahun_ajaran_id', $tahun->id)
-                ->where('ruangan', $ruangan)
-                ->where('jadwal_mulai', $mulai)
-                ->first();
-
-            if ($satu['ada'] && $satu['ada']->status !== 'terjadwal') {
-                throw ValidationException::withMessages([
-                    'giliran' => 'Sesi di '.$sebut.' sudah dibuka, jadi pesertanya tidak bisa ditambah dari sini.',
-                ]);
-            }
-
-            if ($satu['ada']?->adalahUlangan()) {
-                throw ValidationException::withMessages(['giliran' => $sebut.' dipakai ulangan harian. Pilih ruang atau jam lain.']);
-            }
-
-            $alasan = JadwalSiswa::ruangTerpakai($tahun->id, $ruangan, $mulai, $satu['selesai'])
-                ?? JadwalSiswa::sibuk(array_merge(...array_column($satu['ujian'], 'siswa_id')), $mulai, $satu['selesai']);
-
-            if ($alasan !== null) {
-                throw ValidationException::withMessages(['giliran' => $alasan]);
-            }
         }
-        unset($satu);
 
-        $terjadwal = DB::transaction(function () use ($request, $tahun, $ruangan, $jadwal) {
+        $siswa = array_keys($durasi);
+        $sebut = $ruangan.' jam '.$mulai->format('H:i');
+
+        $ada = SesiUjian::where('tahun_ajaran_id', $tahun->id)
+            ->where('ruangan', $ruangan)
+            ->where('jadwal_mulai', $mulai)
+            ->first();
+
+        if ($ada && $ada->status !== 'terjadwal') {
+            throw ValidationException::withMessages([
+                'ujian' => 'Sesi di '.$sebut.' sudah dibuka, jadi pesertanya tidak bisa ditambah dari sini.',
+            ]);
+        }
+
+        if ($ada?->adalahUlangan()) {
+            throw ValidationException::withMessages(['ujian' => $sebut.' dipakai ulangan harian. Pilih ruang atau jam lain.']);
+        }
+
+        $alasan = JadwalSiswa::ruangTerpakai($tahun->id, $ruangan, $mulai, $selesai)
+            ?? JadwalSiswa::sibuk($siswa, $mulai, $selesai);
+
+        if ($alasan !== null) {
+            throw ValidationException::withMessages(['ujian' => $alasan]);
+        }
+
+        $terjadwal = DB::transaction(function () use ($request, $tahun, $ruangan, $mulai, $selesai, $ada, $ujian) {
+            $sesi = $ada;
+
+            if (! $sesi) {
+                $sesi = new SesiUjian([
+                    'tahun_ajaran_id' => $tahun->id,
+                    'ruangan' => $ruangan,
+                    'jadwal_mulai' => $mulai,
+                    'jadwal_selesai' => $selesai,
+                ]);
+                $sesi->status = 'terjadwal';
+                $sesi->nama = $this->namaSesi($request, $sesi, $ujian[0]['paket']->jenis_ujian);
+                $sesi->save();
+            } elseif ($selesai->gt($sesi->jadwal_selesai)) {
+                $sesi->update(['jadwal_selesai' => $selesai]);
+            }
+
+            $sudahAda = $sesi->peserta()->get(['siswa_id', 'paket_id'])
+                ->map(fn (PesertaUjian $satu) => $satu->siswa_id.'|'.$satu->paket_id)
+                ->flip();
             $terjadwal = [];
 
-            foreach ($jadwal as $satu) {
-                $sesi = $satu['ada'];
-
-                if (! $sesi) {
-                    $sesi = new SesiUjian([
-                        'tahun_ajaran_id' => $tahun->id,
-                        'ruangan' => $ruangan,
-                        'jadwal_mulai' => $satu['mulai'],
-                        'jadwal_selesai' => $satu['selesai'],
-                    ]);
-                    $sesi->status = 'terjadwal';
-                    $sesi->nama = $this->namaSesi($request, $sesi, $satu['ujian'][0]['paket']->jenis_ujian);
-                    $sesi->save();
-                } elseif ($satu['selesai']->gt($sesi->jadwal_selesai)) {
-                    $sesi->update(['jadwal_selesai' => $satu['selesai']]);
-                }
-
-                $sudahAda = $sesi->peserta()->pluck('siswa_id')->all();
-
-                foreach ($satu['ujian'] as $butir) {
-                    foreach (array_diff($butir['siswa_id'], $sudahAda) as $siswaId) {
-                        $sesi->peserta()->create([
-                            'siswa_id' => $siswaId,
-                            'paket_id' => $butir['paket']->id,
-                            'status' => 'belum_masuk',
-                        ]);
-                        $terjadwal[] = $siswaId;
+            foreach ($ujian as $satu) {
+                foreach ($satu['siswa_id'] as $siswaId) {
+                    if ($sudahAda->has($siswaId.'|'.$satu['paket']->id)) {
+                        continue;
                     }
+
+                    $sesi->peserta()->create([
+                        'siswa_id' => $siswaId,
+                        'paket_id' => $satu['paket']->id,
+                        'status' => 'belum_masuk',
+                    ]);
+                    $terjadwal[] = $siswaId;
                 }
             }
 
             return $terjadwal;
         });
 
-        $jumlahUjian = collect($jadwal)->flatMap(fn (array $satu) => array_map(fn (array $butir) => $butir['paket']->id, $satu['ujian']))->unique()->count();
-
         $balik = redirect('/operator/sesi/susulan')->with('berhasil', count(array_unique($terjadwal)).' siswa '
-            .($jumlahUjian > 1 ? 'dari '.$jumlahUjian.' ujian ' : '')
-            .'sudah dijadwalkan di '.$ruangan
-            .(count($jadwal) > 1 ? ' dalam '.count($jadwal).' giliran' : '').'.');
+            .(count($ujian) > 1 ? 'dari '.count($ujian).' ujian ' : '')
+            .'sudah dijadwalkan di '.$ruangan.'.');
 
         return $dilewati === 0
             ? $balik
@@ -1104,10 +1068,12 @@ class SesiUjianController extends Controller
             $iniDihapus = false;
 
             foreach ($asal as $satu) {
+                // Semua baris, bukan satu per siswa: siswa susulan bisa punya
+                // beberapa ujian di jadwal yang sama, lihat UjianBeruntun.
                 $baris = PesertaUjian::where('sesi_id', $satu->id)
                     ->whereIn('siswa_id', $pindah)
                     ->where('status', 'belum_masuk')
-                    ->pluck('id', 'siswa_id');
+                    ->get(['id', 'siswa_id']);
 
                 if ($baris->isEmpty()) {
                     continue;
@@ -1127,7 +1093,7 @@ class SesiUjianController extends Controller
                     $ruang->jadwal_selesai = $satu->jadwal_selesai;
                 }
 
-                PesertaUjian::whereKey($baris->values())->update(['sesi_id' => $ruang->id]);
+                PesertaUjian::whereKey($baris->pluck('id'))->update(['sesi_id' => $ruang->id]);
                 $ruang->nama = $this->namaSesi($request, $ruang);
                 $ruang->save();
 
@@ -1139,7 +1105,7 @@ class SesiUjianController extends Controller
                     $iniDihapus = $iniDihapus || $satu->id === $sesi->id;
                 }
 
-                $siswa = [...$siswa, ...$baris->keys()->all()];
+                $siswa = [...$siswa, ...$baris->pluck('siswa_id')->all()];
                 $jadwal++;
             }
 

@@ -269,6 +269,12 @@ async function mulai(satu) {
                                         Anda mengerjakan dari rumah, jadi tidak perlu token.
                                     </p>
 
+                                    <!-- Ujian kedua di jadwal susulan yang sama, keputusan
+                                         pemilik produk 7 Desember 2026. -->
+                                    <p v-else-if="satu.lanjutan" class="text-base text-slate-600">
+                                        Lanjutan dari ujian sebelumnya, jadi tidak perlu token.
+                                    </p>
+
                                     <label v-else class="block">
                                         <span class="block text-base font-semibold">Token ruangan</span>
                                         <span class="block text-base text-slate-600">
@@ -310,7 +316,7 @@ async function mulai(satu) {
                                     <button
                                         type="submit"
                                         class="tombol tombol-utama w-full sm:w-auto sm:grow"
-                                        :disabled="(! satu.dari_rumah && token.length !== 6) || sedangMulai"
+                                        :disabled="(! satu.dari_rumah && ! satu.lanjutan && token.length !== 6) || sedangMulai"
                                     >
                                         {{ sedangMulai ? 'Sedang menyiapkan soal' : 'Masuk dan mulai mengerjakan' }}
                                     </button>
@@ -375,6 +381,7 @@ async function mulai(satu) {
                             <p class="text-base text-slate-600">
                                 <span class="whitespace-nowrap">{{ satu.dari_rumah ? 'Dari rumah' : satu.ruangan }}</span> · <span class="whitespace-nowrap">{{ satu.durasi_menit }} menit</span>
                             </p>
+                            <p v-if="satu.antre" class="text-base text-merek-700">Sesudah {{ satu.antre }}</p>
                         </div>
                         <Lencana v-if="satu.status === 'mengerjakan'" warna="kuning" class="shrink-0">Sedang dikerjakan</Lencana>
                     </li>

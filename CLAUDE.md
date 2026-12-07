@@ -12908,8 +12908,9 @@ dibiarkan tercampur tidak dipilih). PRD 7.4 sudah diperbarui. Tidak ada
 migrasi.
 
 **Layar dan bentuk kiriman di bagian ini sudah diganti 7 Desember 2026,**
-lihat bagian susulan per jenjang di akhir berkas. Butir 1 tetap berlaku per
-giliran, butir 2 sampai 5 sejarah.
+lihat bagian susulan per jenjang, serentak, dan langsung lanjut di akhir
+berkas. Butir 1 tetap berlaku kecuali jam selesai yang kini diisi operator,
+butir 2 sampai 5 sejarah.
 
 Layarnya `Operator/JadwalSusulan.vue`: langkah Ujian berupa centang dengan
 tombol Semua, X, XI, XII berangka tidak datang dan bertitik kalau ada yang
@@ -12925,9 +12926,8 @@ Langkah Ruang dan jam tetap satu ruang dan satu mulai. Alamatnya
    dibuka atau ulangan harian ditolak), `ruangTerpakai`, `sibuk`, lalu satu
    transaksi. Semua galat berkunci `ujian`. Jam selesai dari durasi terlama dan
    jadwal yang ditumpangi hanya dimundurkan, sama dengan ruang dua jenjang.
-2. **Dibatalkan 7 Desember 2026:** siswa di dua ujian kini dijadwalkan
-   berurutan per giliran, lihat bagian susulan per jenjang di akhir berkas. Satu
-   siswa satu ujian sekarang berarti per giliran.
+2. **Dibatalkan 7 Desember 2026:** siswa di beberapa ujian kini mengerjakannya
+   satu per satu di jadwal yang sama, lihat bagian di akhir berkas.
 3. **Pengelompokan lewat `susunSusulan`,** judul lewat `judulPaket` yang
    sekarang dipakai juga `kelompokPaket`, jadi judul baris Jadwalkan ujian dan
    susulan selalu sama. Server mengirim `mapel`, `jurusan`, `agama`, dan
@@ -12946,63 +12946,93 @@ dijadwalkan terlipat, dan mode gelap. Siswa ganda baru lewat tes, karena data
 dev tidak punya siswa yang tidak datang di dua ujian. Tesnya di
 `SesiUjianTest` dan `tests/js/jadwal.test.js`.
 
-## Perubahan 7 Desember 2026: susulan per jenjang dan berurutan per siswa
+## Perubahan 7 Desember 2026: susulan per jenjang, serentak, dan langsung lanjut
 
 Siswa yang bolong dua mapel dulu harus dijadwalkan lewat dua formulir susulan,
-karena satu siswa hanya boleh di satu ujian per jam. Versi pertama di hari yang
-sama memecahnya jadi giliran, tetapi layarnya masih mencentang ujian satu per
-satu dan daftar siswanya berulang per mapel. Pemilik produk menilainya ribet
-lewat tangkapan Kelas X berisi 14 siswa dan 6 ujian, lalu memilih:
+karena satu siswa hanya boleh di satu ujian per jam. Di hari yang sama ada dua
+versi yang ditolak pemilik produk: centang ujian satu per satu dengan daftar
+siswa berulang per mapel (ribet), lalu giliran berjeda 5 menit yang tiap
+gilirannya jadwal dan token sendiri (tidak dipahami, dan siswa harus menunggu).
+Pertanyaan yang berhasil: Siti bolong Matematika dan Bahasa Inggris, Budi
+bolong Bahasa Indonesia, lalu apa yang terjadi sesudah Siti selesai
+Matematika. Keputusannya:
 
 1. **Pilih jenjang saja.** Ketuk Kelas X, maka semua siswa Kelas X yang tidak
    datang beserta semua ujiannya terpilih, satu baris per siswa dengan pil
    ujian bernomor urut. Siswa atau ujian tertentu bisa dilepas, dan beberapa
-   jenjang boleh dipilih sekaligus. Tetap per ujian tetapi otomatis tidak
-   dipilih.
-2. **Urut per siswa.** Ujian pertama tiap siswa masuk giliran 1, ujian keduanya
-   giliran 2, dan seterusnya, jadi siswa yang hanya bolong satu mapel selesai
-   di giliran 1. Urut per mapel tidak dipilih.
-3. **Jeda 5 menit, jam tiap giliran tetap bisa diubah.** Otomatis tanpa isian
-   tidak dipilih.
+   jenjang boleh dipilih sekaligus di satu ruang.
+2. **Serentak dan langsung lanjut.** Satu jadwal, satu token, semua mulai
+   bersama. Begitu Siti mengumpulkan Matematika, ia langsung mulai Bahasa
+   Inggris tanpa menunggu siapa pun dan tanpa token baru. Tunggu jam kedua dan
+   satu ujian per hari tidak dipilih.
+3. **Jam selesai diisi operator**, terisi sendiri dari siswa yang paling lama.
+   Siswa boleh memulai ujian berikutnya sampai jam itu dan tetap mendapat waktu
+   penuh, sama dengan Simulasi.
 
-Semua giliran di ruang yang sama, dan tiap giliran satu jadwal dengan token
-dan daftar hadir sendiri, jadi pengawas menekan Buka sesi tiap giliran. PRD
-7.4 sudah diperbarui. Tidak ada migrasi.
+PRD 7.4 sudah diperbarui. Migrasinya
+`2026_12_07_000100_peserta_beruntun_satu_sesi`: `UNIQUE (sesi_id, siswa_id)`
+di `peserta_ujian` diganti `UNIQUE (sesi_id, siswa_id, paket_id)`, jadi satu
+siswa boleh beberapa baris di satu jadwal, satu per paket.
 
+**Satu pintu `App\Support\UjianBeruntun`.** Baris seorang siswa di satu jadwal
+dikerjakan menurut urutan id. **Antre** berarti masih ada baris sebelumnya yang
+belum dikumpulkan. **Lanjutan** berarti semua baris sebelumnya sudah
+dikumpulkan, dan boleh dimulai tanpa token karena siswa sudah terbukti di
+ruangan saat memulai ujian pertamanya. `baca` dari daftar yang sudah dimuat,
+`untuk` dengan satu query. Hal yang gampang rusak:
+
+1. **`PesertaUjianAktif::lewatTokenRuangan`** memeriksa antre lebih dulu (kode
+   `ujian_sebelumnya`, kalimatnya di `ujian/pesan.js` tanpa menyebut pengawas),
+   baru token kosong yang hanya sah untuk `dari_rumah` atau lanjutan, lalu
+   `belum_hadir` yang dilewati baris lanjutan. Tanpa `tujuan` urutannya belum
+   dikumpulkan dulu lalu id, supaya HP lama tidak mengambil baris acak.
+2. **`KumpulkanPeserta::tutup`** memberi `hadir` true dan `dari_rumah` ke baris
+   berikutnya yang `belum_masuk` di transaksi yang sama, supaya papan pantau
+   tidak menyebutnya Tidak hadir.
+3. **`KeadaanPeserta::daftar` membuang baris antre** dan memberi kunci
+   `berikutnya` (mapel sesudahnya yang belum dimulai, ditulis "Lalu Bahasa
+   Indonesia" di `BarisPeserta.vue`), jadi papan pantau, daftar hadir sebelum dibuka, Semua siswa
+   hari ini, Cari peserta, pita tidak hadir, dan angka ringkasan melihat siswa
+   itu sekali. Saudaranya dicari dari daftar yang dimuat, jadi query pemanggil
+   wajib memuat semua baris siswa itu di jadwal yang sama. `menit_buka_kembali`
+   null selagi saudaranya `mengerjakan`, dan
+   `Api\PengawasController::bukaKembali` menolak 422 lewat
+   `UjianBeruntun::adaYangDikerjakan`, karena HP hanya memegang satu ujian dan
+   mesin ujian membuang isi perangkat milik peserta lain.
+4. **Beranda siswa:** tiap kartu membawa `antre` (mapel sebelumnya) dan
+   `lanjutan`. Baris antre ada di Berikutnya bertulisan "Sesudah Matematika",
+   baris lanjutan tanpa kotak token seperti `dari_rumah`. Halaman selesai
+   membawa `berikutnya` untuk tombol "Lanjut ke Bahasa Inggris" ke `/siswa`,
+   dan selama itu pesan selesai sekolah (biasanya menyuruh meninggalkan
+   ruangan) diganti "Masih ada Bahasa Inggris. Tetap di ruangan".
+5. **`PindahRuang` dan `bagiKelas` membawa semua baris siswa itu.** `bagiKelas`
+   dulu `pluck('id', 'siswa_id')`, yang hanya menyisakan satu baris per siswa.
+6. **Tempat yang sengaja dibiarkan:** `simpanJadwal` dan `tambahPeserta` tetap
+   melewati siswa yang sudah ada di jadwal itu, jadi baris beruntun hanya lahir
+   dari Jadwal susulan. Daftar hadir cetak per mapel menulis siswa itu di tiap
+   lembar mapelnya. `JadwalSiswa::sibuk` tanpa `kecualiSesi` menolak menumpang
+   jadwal susulan yang sudah berisi siswa yang sama.
+
+**Jadwal susulan** (`Operator/JadwalSusulan.vue`, `simpanSusulan`,
+`SusulanRequest`). Kiriman `{ ruangan, jadwal_mulai, jadwal_selesai, ujian }`.
 Hal yang gampang rusak:
 
-1. **Baris siswa dari `siswaSusulan` di `resources/js/jadwal.js`,** diuji
-   `tests/js/jadwal.test.js`. Urutan ujian tiap siswa adalah urutan paket dari
-   server (paling banyak tidak datang dulu), sama untuk semua siswa, dan itulah
-   urutan gilirannya. Paket tanpa siswa tidak datang, biasanya ujian yang belum
-   digelar, tidak ditawarkan sama sekali. Siswa yang semua ujiannya belum
-   pernah dijadwalkan ada di bagian terlipat dan mulai tidak tercentang.
-   `susunSusulan` dan `letakSiswa` sudah dibuang.
-2. **Pilihan operator di peta `pilihan` berkunci `siswa|paket`,** yang hanya
-   berisi yang diubah. Bawaannya `tidak_datang`. Pil ujian berupa tombol di
-   luar `<label>` `Centang`, karena tombol di dalam label ikut mengalihkan
-   kotak centangnya. Barisnya `grid`, kalau tidak kotak `Centang` menyempit.
-3. **Gilirannya disusun `susunGiliran`** dan dikirim sebagai `giliran` berisi
-   `jadwal_mulai` dan `ujian`. `JEDA_GILIRAN_MENIT` 5. Jam yang diubah
-   operator di `jamDiubah` berkunci nomor giliran. **Mengganti jam Mulai
-   mengosongkan `jamDiubah`** lewat `watch`. Versi pertama tidak, dan pemilik
-   produk mendapat giliran 2 pukul 10:00 sesudah giliran 1 pukul 10:45.
-   Mengubah giliran k membuang jam yang diubah sesudahnya supaya ikut bergeser.
-4. **`SusulanRequest` sengaja tanpa `distinct` di `paket_id`,** karena satu
-   ujian boleh muncul di dua giliran untuk siswa yang berbeda. `distinct`
-   Laravel di wildcard bersarang membandingkan seluruh giliran. Ujian per
-   giliran paling banyak `JADWAL_PALING_BANYAK` (60), karena memilih X, XI,
-   dan XII sekaligus bisa lebih dari 20. `SUSULAN_PALING_BANYAK` batas giliran.
-5. **`simpanSusulan` memeriksa semuanya sebelum satu transaksi:** siswa ganda
-   di satu giliran, pasangan siswa dan ujian di dua giliran, `sudahIkut` sekali
-   per paket, giliran yang mulai sebelum giliran sebelumnya selesai, lalu per
-   giliran jadwal yang ditumpangi, `ruangTerpakai`, dan `sibuk`. Giliran yang
-   semua siswanya sudah ikut dibuang. Semua galat berkunci `giliran`.
+1. **Baris siswa dari `siswaSusulan` di `resources/js/jadwal.js`.** Urutan
+   ujian tiap siswa adalah urutan paket dari server (paling banyak tidak datang
+   dulu), dan server membuat baris per ujian lalu per siswa menurut urutan
+   kiriman, jadi id tiap siswa urut sesuai nomor pilnya. Paket tanpa siswa
+   tidak datang tidak ditawarkan. Siswa yang semua ujiannya belum pernah
+   dijadwalkan ada di bagian terlipat dan mulai tidak tercentang.
+2. **Pilihan operator di peta `pilihan` berkunci `siswa|paket`,** hanya yang
+   diubah, bawaannya `tidak_datang`. Pil ujian berupa tombol di luar `<label>`
+   `Centang`, dan barisnya `grid` supaya kotak `Centang` tidak menyempit.
+3. **Jam selesai kembar di `lamaSusulan` dan `simpanSusulan`:** ujian terakhir
+   tiap siswa wajib bisa dimulai sebelum jam selesai kalau ujian sebelumnya
+   dikerjakan penuh. Jam selesai terisi sendiri dari `lamaSusulan(...).terlama`
+   dan ikut bergeser saat Mulai diubah, lalu jaraknya dipertahankan sesudah
+   operator mengubahnya (`jarak`). `tambahMenit` disusun dari angka, bukan UTC.
+4. Batas ujian per kiriman `JADWAL_PALING_BANYAK` (60), karena memilih X, XI,
+   dan XII sekaligus bisa lebih dari 20. `SUSULAN_PALING_BANYAK` sudah dibuang.
 
-Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 dengan paket 20
-SMK Contoh yang dikunci sementara dan satu ruang ditutup berisi Hendra yang
-tidak datang Bahasa Indonesia: Kelas XII langsung berisi Hendra (Matematika
-lalu Bahasa Indonesia) dan Joko, ganti jam Mulai menggeser giliran 2, lalu
-Jadwalkan membuat dua jadwal Ruang Susulan yang benar. Data ujinya sudah
-dihapus dan paket 20 kembali draf. Tesnya di `SesiUjianTest` dan
-`tests/js/jadwal.test.js`.
+Tesnya di `tests/Feature/Api/UjianBeruntunTest.php`, `SesiUjianTest`,
+`tests/js/jadwal.test.js`, dan `tests/js/pesan.test.js`.

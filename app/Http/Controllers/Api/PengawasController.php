@@ -15,6 +15,7 @@ use App\Support\BukaRuang;
 use App\Support\CatatanAudit;
 use App\Support\KeadaanPeserta;
 use App\Support\KumpulkanPeserta;
+use App\Support\UjianBeruntun;
 use App\Support\WewenangPengawas;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -201,6 +202,12 @@ class PengawasController extends Controller
 
             if ($menit === null) {
                 return response()->json(['message' => 'Siswa ini masih mengerjakan.'], 422);
+            }
+
+            // HP hanya memegang satu ujian, jadi ujian lain siswa ini di jadwal
+            // susulan yang sama dikumpulkan dulu. Lihat UjianBeruntun.
+            if (UjianBeruntun::adaYangDikerjakan($peserta)) {
+                return response()->json(['message' => 'Siswa ini sedang mengerjakan ujian lain di ruang ini. Tunggu sampai dikumpulkan.'], 422);
             }
 
             // Ruang yang sudah ditutup ikut dibuka lagi, keputusan pemilik

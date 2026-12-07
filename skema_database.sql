@@ -422,7 +422,10 @@ CREATE TABLE peserta_ujian (
     soal_terpilih       jsonb,        -- soal yang diterima, diundi sekali saat mulai. Kosong berarti semua
     created_at          timestamptz NOT NULL DEFAULT now(),
     updated_at          timestamptz NOT NULL DEFAULT now(),
-    UNIQUE (sesi_id, siswa_id)
+    -- Satu siswa boleh beberapa baris di satu jadwal, satu per paket, sejak
+    -- 7 Desember 2026: susulan beberapa ujian dikerjakan berurutan menurut id
+    -- di jadwal yang sama dengan satu token. Lihat App\Support\UjianBeruntun.
+    CONSTRAINT peserta_ujian_sesi_siswa_paket UNIQUE (sesi_id, siswa_id, paket_id)
 );
 
 -- Papan pantau pengawas menyegar setiap setengah menit.

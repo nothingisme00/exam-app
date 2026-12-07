@@ -51,7 +51,18 @@ class KeadaanPeserta
         $kelas = fn (PesertaUjian $satu) => $satu->siswa->kelas->firstWhere('tahun_ajaran_id', $satu->sesi->tahun_ajaran_id);
         $absen = $denganAbsen ? AbsenKelas::nomor($peserta->map(fn (PesertaUjian $satu) => $kelas($satu)?->id)) : [];
 
+        // Siswa yang punya beberapa ujian di satu jadwal susulan hanya tampil
+        // sekali, di ujian yang sedang gilirannya, dengan tulisan ujian
+        // sesudahnya. Ujian yang masih antre disembunyikan, supaya daftar
+        // hadir, angka, dan pita tidak hadir tidak menghitungnya. Lihat
+        // UjianBeruntun, keputusan pemilik produk 7 Desember 2026.
+        $sejadwal = $peserta->sortBy('id')->groupBy(fn (PesertaUjian $satu) => $satu->sesi_id.'|'.$satu->siswa_id);
+        $saudara = fn (PesertaUjian $satu) => $sejadwal[$satu->sesi_id.'|'.$satu->siswa_id];
+
         return $peserta
+            ->reject(fn (PesertaUjian $satu) => UjianBeruntun::baca(
+                $saudara($satu)->filter(fn (PesertaUjian $lain) => $lain->id < $satu->id)
+            )['antre'])
             ->map(fn (PesertaUjian $satu) => [
                 'id' => $satu->id,
                 'sesi_id' => $satu->sesi_id,
@@ -99,7 +110,15 @@ class KeadaanPeserta
                     : null,
                 'pernah_dibuka_kembali' => $satu->jumlah_buka_kembali > 0,
                 'pengawas_boleh_buka_kembali' => WewenangPengawas::pengawasBolehBukaKembali($satu),
-                'menit_buka_kembali' => self::menitBukaKembali($satu),
+                // Tidak dibuka kembali selagi ujian lain siswa itu di jadwal
+                // yang sama sedang dikerjakan, supaya dua ujian tidak berjalan
+                // bersamaan di HP yang hanya memegang satu ujian.
+                'menit_buka_kembali' => $saudara($satu)->contains(fn (PesertaUjian $lain) => $lain->id !== $satu->id && $lain->status === 'mengerjakan')
+                    ? null
+                    : self::menitBukaKembali($satu),
+                'berikutnya' => $saudara($satu)
+                    ->first(fn (PesertaUjian $lain) => $lain->id > $satu->id && $lain->status === 'belum_masuk')
+                    ?->paket->mapel->nama,
                 'dikumpulkan_oleh' => $satu->dikumpulkanOleh?->nama,
                 'dari_rumah' => $satu->dari_rumah,
                 'jumlah_keluar' => $satu->jumlah_keluar,

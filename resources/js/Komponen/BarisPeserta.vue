@@ -138,7 +138,8 @@ const adaRincian = computed(() => props.orang.keadaan !== 'belum_masuk'
     || props.orang.jumlah_keluar
     || props.orang.pernah_dibuka_kembali
     || props.orang.sampai_jam_sesi
-    || props.orang.dikumpulkan_oleh)
+    || props.orang.dikumpulkan_oleh
+    || props.orang.berikutnya)
 
 // Baris tanpa tombol langsung menjadi satu tombol besar yang membuka lembar
 // Bantu. Tombol kecil di samping nama dulu menghimpit nama siswa di HP.
@@ -401,6 +402,11 @@ async function bukaKembali() {
                 </span>
                 <span v-if="orang.dikumpulkan_oleh" class="mt-1 block text-sm text-slate-600">
                     Dikumpulkan oleh {{ orang.dikumpulkan_oleh }}
+                </span>
+                <!-- Ujian berikutnya di jadwal susulan yang sama, 7 Desember
+                     2026. Barisnya muncul begitu ujian ini dikumpulkan. -->
+                <span v-if="orang.berikutnya" class="mt-1 block text-sm text-merek-700">
+                    Lalu {{ orang.berikutnya }}
                 </span>
             </span>
 

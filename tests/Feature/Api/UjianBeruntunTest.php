@@ -1,0 +1,167 @@
+<?php
+
+namespace Tests\Feature\Api;
+
+use App\Enums\Peran;
+use App\Models\PaketUjian;
+use App\Models\PesertaUjian;
+use App\Models\SesiUjian;
+use App\Support\KeadaanPeserta;
+use App\Support\PindahRuang;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia;
+use Tests\Concerns\MembuatSesiUjian;
+use Tests\TestCase;
+
+// Susulan serentak, keputusan pemilik produk 7 Desember 2026: siswa yang
+// bolong beberapa ujian mengerjakannya satu per satu di jadwal susulan yang
+// sama, lalu langsung lanjut tanpa menunggu dan tanpa token baru. Siti punya
+// Matematika (baris pertama) dan Bahasa Indonesia (baris kedua) di satu ruang.
+class UjianBeruntunTest extends TestCase
+{
+    use MembuatSesiUjian;
+    use RefreshDatabase;
+
+    private PaketUjian $paketKedua;
+
+    private PesertaUjian $kedua;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->siapkanSesi();
+
+        $this->paketKedua = $this->buatPaketDraf([
+            'nama' => 'UAS Ganjil Bahasa Indonesia',
+            'mapel_id' => $this->mapelLain()->id,
+            'status' => 'terkunci',
+            'dikunci_pada' => now(),
+            'durasi_menit' => 60,
+        ]);
+
+        foreach ($this->isiBankSoal(2, 'Teks') as $nomor => $soal) {
+            $this->paketKedua->soal()->attach($soal->id, ['urutan' => $nomor + 1, 'bobot' => 1]);
+        }
+
+        // Belum dicentang hadir: centangnya baru menyusul begitu ujian
+        // pertamanya dikumpulkan.
+        $this->kedua = $this->sesi->peserta()->create([
+            'siswa_id' => $this->siswa->id,
+            'paket_id' => $this->paketKedua->id,
+            'status' => 'belum_masuk',
+        ]);
+    }
+
+    public function test_ujian_kedua_menunggu_yang_pertama_lalu_dimulai_tanpa_token(): void
+    {
+        $this->mulai('482913', $this->kedua)->assertStatus(422)->assertJsonPath('kode', 'ujian_sebelumnya');
+
+        $tokenSesi = $this->mulai('482913', $this->peserta)->assertOk()->json('token_sesi');
+
+        $this->mulai('', $this->kedua)->assertStatus(422)->assertJsonPath('kode', 'ujian_sebelumnya');
+
+        $this->kirimSinkron($tokenSesi, [], 'kumpulkan')->assertOk();
+
+        $this->assertTrue($this->kedua->fresh()->hadir);
+
+        $this->mulai('', $this->kedua)->assertOk();
+        $this->assertSame('mengerjakan', $this->kedua->fresh()->status);
+    }
+
+    // Token kosong hanya sah untuk ujian lanjutan dan siswa dari rumah.
+    public function test_ujian_pertama_tetap_wajib_token(): void
+    {
+        $this->mulai('', $this->peserta)->assertStatus(422)->assertJsonPath('kode', 'token_salah');
+    }
+
+    // HP lama tanpa tujuan mengambil ujian yang belum dikumpulkan dan paling
+    // awal, bukan acak.
+    public function test_tanpa_tujuan_yang_pertama_diambil(): void
+    {
+        $this->mulaiUjian();
+
+        $this->assertSame('mengerjakan', $this->peserta->fresh()->status);
+        $this->assertSame('belum_masuk', $this->kedua->fresh()->status);
+    }
+
+    public function test_beranda_dan_halaman_selesai_mengantar_ke_ujian_berikutnya(): void
+    {
+        $this->actingAs($this->siswa)->get('/siswa')->assertInertia(fn (AssertableInertia $halaman) => $halaman
+            ->where('ujian.0.antre', null)
+            ->where('ujian.1.antre', 'Matematika')
+            ->where('ujian.1.bisa_mulai', false)
+            ->where('ujian.1.lanjutan', false));
+
+        $tokenSesi = $this->mulaiUjian()['token_sesi'];
+        $this->kirimSinkron($tokenSesi, [], 'kumpulkan')->assertOk();
+
+        $this->actingAs($this->siswa)->get('/siswa')->assertInertia(fn (AssertableInertia $halaman) => $halaman
+            ->where('ujian.1.antre', null)
+            ->where('ujian.1.bisa_mulai', true)
+            ->where('ujian.1.lanjutan', true));
+
+        $this->actingAs($this->siswa)->get('/siswa/selesai')->assertInertia(fn (AssertableInertia $halaman) => $halaman
+            ->where('berikutnya.mapel', 'Bahasa Indonesia'));
+    }
+
+    // Papan pantau hanya menampilkan Siti sekali, di ujian yang sedang
+    // gilirannya, supaya daftar hadir dan angkanya tidak menghitung dua kali.
+    public function test_papan_pantau_menyembunyikan_ujian_yang_antre(): void
+    {
+        $daftar = KeadaanPeserta::daftar($this->sesi->peserta());
+
+        $this->assertSame([$this->peserta->id], $daftar->pluck('id')->all());
+        $this->assertSame('Bahasa Indonesia', $daftar[0]['berikutnya']);
+
+        $tokenSesi = $this->mulaiUjian()['token_sesi'];
+        $this->kirimSinkron($tokenSesi, [], 'kumpulkan')->assertOk();
+
+        $daftar = KeadaanPeserta::daftar($this->sesi->peserta())->keyBy('id');
+
+        $this->assertCount(2, $daftar);
+        $this->assertFalse($daftar[$this->kedua->id]['tidak_hadir']);
+    }
+
+    // HP hanya memegang satu ujian, jadi dua ujian tidak boleh berjalan
+    // bersamaan lewat Buka kembali.
+    public function test_buka_kembali_ditolak_selagi_ujian_lain_dikerjakan(): void
+    {
+        $operator = $this->buatAkun(Peran::Operator, 'operator');
+
+        $tokenSesi = $this->mulaiUjian()['token_sesi'];
+        $this->kirimSinkron($tokenSesi, [], 'kumpulkan')->assertOk();
+        $this->mulai('', $this->kedua)->assertOk();
+
+        $this->actingAs($operator)
+            ->postJson('/api/pengawas/peserta/'.$this->peserta->id.'/buka-kembali', ['alasan' => 'perangkat_rusak'])
+            ->assertStatus(422);
+
+        $this->assertSame('dikumpulkan', $this->peserta->fresh()->status);
+    }
+
+    public function test_pindah_ruang_membawa_ujian_berikutnya(): void
+    {
+        $this->mulaiUjian();
+
+        $tujuan = SesiUjian::create([
+            'tahun_ajaran_id' => $this->tahun->id,
+            'nama' => 'Lab 1',
+            'ruangan' => 'Lab 1',
+            'jadwal_mulai' => now()->subMinutes(10),
+            'jadwal_selesai' => now()->addHours(3),
+            'status' => 'berjalan',
+            'token' => '111222',
+        ]);
+
+        $this->assertNull(PindahRuang::pindah($this->peserta->fresh(), $tujuan));
+
+        $this->assertSame($tujuan->id, $this->peserta->fresh()->sesi_id);
+        $this->assertSame($tujuan->id, $this->kedua->fresh()->sesi_id);
+    }
+
+    private function mulai(string $token, PesertaUjian $tujuan): TestResponse
+    {
+        return $this->actingAs($this->siswa)->postJson('/api/ujian/mulai', ['token' => $token, 'tujuan' => $tujuan->id]);
+    }
+}

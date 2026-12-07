@@ -96,6 +96,15 @@ class PindahRuang
             $alasan = self::alasan($peserta, $tujuan);
 
             if ($alasan === null) {
+                // Ujian berikutnya siswa ini di jadwal susulan yang sama ikut
+                // pindah, supaya tetap berurutan di satu ruang. Lihat
+                // UjianBeruntun.
+                PesertaUjian::where('sesi_id', $peserta->sesi_id)
+                    ->where('siswa_id', $peserta->siswa_id)
+                    ->where('id', '>', $peserta->id)
+                    ->where('status', 'belum_masuk')
+                    ->update(['sesi_id' => $tujuan->id]);
+
                 $peserta->forceFill(['sesi_id' => $tujuan->id])->save();
             }
 
