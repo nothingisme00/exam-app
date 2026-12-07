@@ -52,6 +52,8 @@ const jenjang = computed(() => {
 const awal = props.paket.find((satu) => satu.id === props.paketAwal)
 const dipilih = ref(jenjang.value.length ? [awal ? (awal.tingkat_angka ?? null) : jenjang.value[0].kunci] : [])
 
+const rekapJenjang = computed(() => jenjang.value.filter((satu) => satu.jumlah))
+
 // Kunci jenjang ditulis sebagai teks, karena Lainnya berkunci null.
 const tersalin = ref('')
 const gagalSalin = ref(false)
@@ -265,20 +267,33 @@ const kosong = useForm({ ruangan: '', jadwal_mulai: '', jadwal_selesai: '' })
                     <!-- Rekap siswa yang belum ujian untuk grup WhatsApp guru,
                          satu tombol per jenjang, keputusan pemilik produk 7
                          Desember 2026. Tidak bergantung pada jenjang yang dipilih. -->
-                    <div v-if="jenjang.some((satu) => satu.jumlah)" class="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-4">
-                        <span class="text-sm text-slate-600">Rekap untuk WhatsApp</span>
-                        <template v-for="satu in jenjang" :key="'salin-' + (satu.kunci ?? 'lainnya')">
+                    <div v-if="rekapJenjang.length" class="space-y-2 border-t border-slate-200 pt-4">
+                        <p class="text-sm font-medium text-slate-700">Salin rekap untuk WhatsApp</p>
+                        <!-- Tombol sama lebar, supaya tidak terlipat tidak rata.
+                             Di HP cukup X, XI, XII seperti tombol jenjang. -->
+                        <div
+                            class="grid gap-2"
+                            :class="{
+                                1: 'grid-cols-1 sm:max-w-48',
+                                2: 'grid-cols-2 sm:max-w-96',
+                                3: 'grid-cols-3',
+                            }[rekapJenjang.length] ?? 'grid-cols-2 sm:grid-cols-4'"
+                        >
                             <button
-                                v-if="satu.jumlah"
+                                v-for="satu in rekapJenjang"
+                                :key="'salin-' + (satu.kunci ?? 'lainnya')"
                                 type="button"
-                                class="tombol tombol-sekunder tombol-kecil"
+                                class="tombol tombol-sekunder tombol-kecil justify-center px-2"
+                                :aria-label="'Salin rekap ' + satu.nama"
                                 @click="salinRekap(satu)"
                             >
-                                <Ikon :nama="tersalin === String(satu.kunci) ? 'centang' : 'salin'" kelas="h-4 w-4" />
-                                {{ tersalin === String(satu.kunci) ? 'Tersalin' : 'Salin ' + satu.nama }}
+                                <Ikon :nama="tersalin === String(satu.kunci) ? 'centang' : 'salin'" kelas="h-4 w-4 shrink-0" />
+                                <span v-if="tersalin === String(satu.kunci)" class="truncate">Tersalin</span>
+                                <span v-else-if="satu.kunci === null" class="truncate">{{ satu.nama }}</span>
+                                <span v-else class="truncate"><span class="sr-only sm:not-sr-only">Kelas </span>{{ satu.nama.replace('Kelas ', '') }}</span>
                             </button>
-                        </template>
-                        <p v-if="gagalSalin" class="basis-full text-sm text-amber-800">Tidak bisa menyalin di browser ini.</p>
+                        </div>
+                        <p v-if="gagalSalin" class="text-sm text-amber-800">Tidak bisa menyalin di browser ini.</p>
                     </div>
                 </section>
 

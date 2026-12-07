@@ -13035,13 +13035,20 @@ Hal yang gampang rusak:
    dan XII sekaligus bisa lebih dari 20. `SUSULAN_PALING_BANYAK` sudah dibuang.
 5. **Salin rekap untuk WhatsApp per jenjang** di kartu Jenjang, permintaan
    pemilik produk di malam yang sama. Ditanya isinya, ia memilih rekap siswa
-   yang belum ujian (per mapel, siswa dan kelasnya, jumlah di akhir), bukan
-   pengumuman jadwal dengan jam dan ruang. Teksnya dari `rekapSusulan` di
+   yang belum ujian, bukan pengumuman jadwal dengan jam dan ruang. Bentuknya
+   satu nomor per siswa (`1. *Nama* - Kelas`, urut kelas lalu nama) dengan
+   mapelnya menjorok di bawah (`     • Mapel`, lima spasi lalu titik bulat),
+   lalu jumlah di akhir. Belum dicoba ditempel di WhatsApp sungguhan. Versi pertama
+   dikelompokkan per mapel, dan pemilik produk memintanya per siswa. Teksnya dari `rekapSusulan` di
    `resources/js/jadwal.js`, judul mapel lewat `judulPaket` yang sama dengan
    halaman, dan sebutan ujian dari `sebutUjian` yang dikirim halaman, hanya
    kalau semua paket jenjang itu satu jenis. Tombolnya untuk tiap jenjang yang
    punya siswa tidak datang, tidak bergantung pada jenjang yang dipilih, dan
-   menyalin lewat `salinTeks` yang punya cadangan untuk alamat http.
+   menyalin lewat `salinTeks` yang punya cadangan untuk alamat http. Bentuknya
+   tulisan "Salin rekap untuk WhatsApp" di atas, lalu tombol sama lebar dalam
+   grid (tiga sebaris, empat jadi dua kali dua di HP), bertulisan X, XI, XII
+   di HP dan Kelas X di laptop. Versi pertama menaruh tulisan dan tombol di
+   satu baris `flex-wrap`, dan pemilik produk menilai lipatannya berantakan.
 
 Tesnya di `tests/Feature/Api/UjianBeruntunTest.php`, `SesiUjianTest`,
 `tests/js/jadwal.test.js`, dan `tests/js/pesan.test.js`.
