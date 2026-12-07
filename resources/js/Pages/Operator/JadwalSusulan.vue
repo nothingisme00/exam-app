@@ -118,16 +118,48 @@ const tampil = computed(() => siswaJenjang.value.filter((satu) => cocokCari(satu
 const tidakDatang = computed(() => tampil.value.filter((satu) => satu.tidakDatang))
 const belumPernah = computed(() => tampil.value.filter((satu) => ! satu.tidakDatang))
 
-const ujian = computed(() => props.paket
+// Ujian dan siswanya menurut urutan server, yang juga urutan pengerjaan.
+const ujianDari = (daftar) => props.paket
     .map((paket) => ({
         paket_id: paket.id,
-        siswa_id: siswaJenjang.value
+        siswa_id: daftar
             .filter((siswa) => siswa.ujian.some((satu) => satu.paket_id === paket.id && nyala(siswa, satu)))
             .map((siswa) => siswa.id),
     }))
-    .filter((satu) => satu.siswa_id.length))
+    .filter((satu) => satu.siswa_id.length)
+
+const ujian = computed(() => ujianDari(siswaJenjang.value))
 
 const jumlahSiswa = computed(() => siswaJenjang.value.filter(ikut).length)
+
+// Satu ruang untuk semua, atau satu ruang per jenjang dengan token dan
+// pengawas sendiri, keputusan pemilik produk 7 Desember 2026. Pilihannya
+// hanya muncul kalau siswa yang dicentang dari lebih dari satu jenjang.
+const perJenjang = ref(false)
+const namaRuang = ref({})
+
+const jenjangTerisi = computed(() => jenjang.value.filter((satu) =>
+    siswaJenjang.value.some((siswa) => siswa.tingkat === satu.kunci && ikut(siswa))))
+
+const pisah = computed(() => perJenjang.value && jenjangTerisi.value.length > 1)
+
+function namaUntuk(satu) {
+    return namaRuang.value[String(satu.kunci)]
+        ?? isian.ruangan.trim() + ' ' + (satu.kunci === null ? satu.nama : satu.nama.replace('Kelas ', ''))
+}
+
+function ubahNamaRuang(satu, nilai) {
+    namaRuang.value = { ...namaRuang.value, [String(satu.kunci)]: nilai }
+}
+
+const ruangKirim = computed(() => pisah.value
+    ? jenjangTerisi.value
+        .map((satu) => ({
+            ruangan: namaUntuk(satu).trim(),
+            ujian: ujianDari(siswaJenjang.value.filter((siswa) => siswa.tingkat === satu.kunci)),
+        }))
+        .filter((satu) => satu.ujian.length)
+    : [{ ruangan: isian.ruangan.trim(), ujian: ujian.value }])
 
 const durasiPaket = computed(() => Object.fromEntries(props.paket.map((satu) => [satu.id, satu.durasi_menit ?? 0])))
 
@@ -173,8 +205,14 @@ const alasanMati = computed(() => {
         return 'Pilih jenjang dan siswanya dulu'
     }
 
-    if (isian.ruangan.trim() === '') {
+    const nama = ruangKirim.value.map((satu) => satu.ruangan.toLowerCase())
+
+    if (nama.includes('')) {
         return 'Tulis nama ruangnya'
+    }
+
+    if (new Set(nama).size !== nama.length) {
+        return 'Nama ruang tiap jenjang harus berbeda'
     }
 
     if (isian.jadwal_mulai === '') {
@@ -195,7 +233,7 @@ const alasanMati = computed(() => {
 })
 
 const galat = computed(() => [...new Set(Object.entries(isian.errors)
-    .filter(([kunci]) => kunci === 'ujian' || kunci.startsWith('ujian.'))
+    .filter(([kunci]) => ['ujian', 'ruang'].some((awal) => kunci === awal || kunci.startsWith(awal + '.')))
     .map(([, pesan]) => pesan))])
 
 function simpan() {
@@ -204,12 +242,14 @@ function simpan() {
     }
 
     isian
-        .transform((data) => ({ ...data, ruangan: data.ruangan.trim(), ujian: ujian.value }))
+        .transform((data) => ({ jadwal_mulai: data.jadwal_mulai, jadwal_selesai: data.jadwal_selesai, ruang: ruangKirim.value }))
         .post('/operator/sesi/susulan', {
             preserveScroll: true,
             // Halaman yang sama dimuat lagi dengan calon yang sudah berkurang.
             onSuccess: () => {
                 pilihan.value = {}
+                namaRuang.value = {}
+                perJenjang.value = false
                 jarak.value = null
                 isian.jadwal_mulai = ''
                 isian.jadwal_selesai = ''
@@ -365,12 +405,44 @@ const kosong = useForm({ ruangan: '', jadwal_mulai: '', jadwal_selesai: '' })
                         <h2 class="text-lg font-semibold">Ruang dan jam</h2>
                     </div>
 
+                    <!-- Siswa dari beberapa jenjang: satu ruang dengan satu token dan
+                         satu pengawas, atau satu ruang per jenjang dengan token dan
+                         pengawas sendiri. Keputusan pemilik produk 7 Desember 2026. -->
+                    <div v-if="jenjangTerisi.length > 1" role="group" aria-label="Ruang" class="grid grid-cols-2 gap-2 sm:max-w-md">
+                        <button
+                            v-for="[nilai, tulisan] in [[false, 'Satu ruang'], [true, 'Per jenjang']]"
+                            :key="tulisan"
+                            type="button"
+                            class="tombol px-2"
+                            :class="perJenjang === nilai ? 'tombol-utama' : 'tombol-sekunder'"
+                            :aria-pressed="perJenjang === nilai"
+                            @click="perJenjang = nilai"
+                        >
+                            {{ tulisan }}
+                        </button>
+                    </div>
+
+                    <datalist id="daftar-ruang-susulan">
+                        <option v-for="nama in ruangan" :key="nama" :value="nama" />
+                    </datalist>
+
                     <div class="grid gap-4 sm:grid-cols-2">
-                        <Isian v-slot="{ id }" v-model="isian.ruangan" label="Ruangan" :kesalahan="isian.errors.ruangan" class="sm:col-span-2">
+                        <template v-if="pisah">
+                            <label v-for="satu in jenjangTerisi" :key="'ruang-' + (satu.kunci ?? 'lainnya')" class="block">
+                                <span class="block text-base font-medium">Ruang {{ satu.nama }}</span>
+                                <input
+                                    :value="namaUntuk(satu)"
+                                    type="text"
+                                    maxlength="50"
+                                    list="daftar-ruang-susulan"
+                                    class="isian mt-2"
+                                    @input="ubahNamaRuang(satu, $event.target.value)"
+                                >
+                            </label>
+                        </template>
+
+                        <Isian v-else v-slot="{ id }" v-model="isian.ruangan" label="Ruangan" class="sm:col-span-2">
                             <input :id="id" v-model="isian.ruangan" type="text" maxlength="50" list="daftar-ruang-susulan" class="isian mt-2">
-                            <datalist id="daftar-ruang-susulan">
-                                <option v-for="nama in ruangan" :key="nama" :value="nama" />
-                            </datalist>
                         </Isian>
 
                         <Isian v-slot="{ id }" v-model="isian.jadwal_mulai" label="Mulai" :kesalahan="isian.errors.jadwal_mulai">

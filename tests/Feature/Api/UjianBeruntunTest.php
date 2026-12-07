@@ -3,10 +3,13 @@
 namespace Tests\Feature\Api;
 
 use App\Enums\Peran;
+use App\Models\Kelas;
 use App\Models\PaketUjian;
+use App\Models\Pengguna;
 use App\Models\PesertaUjian;
 use App\Models\SesiUjian;
 use App\Support\KeadaanPeserta;
+use App\Support\KelasRuang;
 use App\Support\PindahRuang;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
@@ -158,6 +161,38 @@ class UjianBeruntunTest extends TestCase
 
         $this->assertSame($tujuan->id, $this->peserta->fresh()->sesi_id);
         $this->assertSame($tujuan->id, $this->kedua->fresh()->sesi_id);
+    }
+
+    // Kelas siswa yang bolong lima ujian tetap tertulis di link pengawas dan
+    // absen pengawas. Dulu seperempat dihitung dari baris, jadi tiap paket
+    // hanya 1 dari 5 baris dan kelasnya hilang, laporan pemilik produk 7
+    // Desember 2026.
+    public function test_kelas_siswa_dengan_banyak_ujian_tetap_tertulis_di_ruangnya(): void
+    {
+        foreach (range(1, 3) as $nomor) {
+            $paket = $this->buatPaketDraf(['nama' => 'Ujian '.$nomor, 'status' => 'terkunci', 'dikunci_pada' => now()]);
+            $this->sesi->peserta()->create(['siswa_id' => $this->siswa->id, 'paket_id' => $paket->id, 'status' => 'belum_masuk']);
+        }
+
+        $lain = Kelas::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'tahun_ajaran_id' => $this->tahun->id,
+            'nama' => 'XII TKJ 1',
+            'tingkat' => 12,
+        ]);
+        $budi = Pengguna::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'peran' => Peran::Siswa,
+            'nama' => 'Budi Santoso',
+            'identitas' => 'budi12345',
+            'kata_sandi' => 'rahasia123',
+        ]);
+        $lain->siswa()->attach($budi->id, ['nomor_absen' => 1]);
+        $this->sesi->peserta()->create(['siswa_id' => $budi->id, 'paket_id' => $this->paket->id, 'status' => 'belum_masuk']);
+
+        $kelas = KelasRuang::untuk(collect([$this->sesi]))[$this->sesi->id];
+
+        $this->assertSame(['XII DKV 1', 'XII TKJ 1'], array_column($kelas, 'nama'));
     }
 
     private function mulai(string $token, PesertaUjian $tujuan): TestResponse

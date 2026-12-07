@@ -42,6 +42,14 @@ return [
                     'Siap ditempel di WhatsApp',
                 ],
             ],
+            [
+                'ikon' => 'kelas',
+                'judul' => 'Ruang susulan per jenjang',
+                'isi' => [
+                    'Pilih satu ruang atau satu ruang per jenjang',
+                    'Tiap ruang punya token dan pengawas sendiri',
+                ],
+            ],
         ],
     ],
     [

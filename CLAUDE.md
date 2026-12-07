@@ -13014,7 +13014,8 @@ ruangan saat memulai ujian pertamanya. `baca` dari daftar yang sudah dimuat,
    jadwal susulan yang sudah berisi siswa yang sama.
 
 **Jadwal susulan** (`Operator/JadwalSusulan.vue`, `simpanSusulan`,
-`SusulanRequest`). Kiriman `{ ruangan, jadwal_mulai, jadwal_selesai, ujian }`.
+`SusulanRequest`). Kiriman `{ jadwal_mulai, jadwal_selesai, ruang }`, tiap
+butir `ruang` berisi `ruangan` dan `ujian`, lihat butir 6.
 Hal yang gampang rusak:
 
 1. **Baris siswa dari `siswaSusulan` di `resources/js/jadwal.js`.** Urutan
@@ -13049,6 +13050,33 @@ Hal yang gampang rusak:
    grid (tiga sebaris, empat jadi dua kali dua di HP), bertulisan X, XI, XII
    di HP dan Kelas X di laptop. Versi pertama menaruh tulisan dan tombol di
    satu baris `flex-wrap`, dan pemilik produk menilai lipatannya berantakan.
+6. **Satu ruang atau Per jenjang,** keputusan pemilik produk di malam yang
+   sama, ditanya lewat contoh layar. Tombolnya hanya muncul kalau siswa yang
+   dicentang dari lebih dari satu jenjang (`jenjangTerisi`), bawaannya Satu
+   ruang. Per jenjang membuat satu jadwal per jenjang di jam yang sama, dengan
+   token, pengawas, dan daftar hadir sendiri. Nama tiap ruang dari peta
+   `namaRuang` berkunci jenjang, yang belum diubah mengikuti nama ruang umum
+   ditambah jenjangnya (Ruang Susulan X). Kirimannya disusun `ruangKirim`.
+   Satu pengawas memegang dua ruang terpisah tidak dipilih.
+7. **`simpanSusulan` memeriksa semua ruang dulu, baru satu transaksi.** Nama
+   ruang kembar tanpa peduli huruf besar dan siswa di dua ruang ditolak,
+   `sudahIkut` sekali per paket untuk semua ruang, dan ruang yang semua
+   siswanya sudah ikut dilewati. Paling banyak `SusulanRequest::RUANG_PALING_BANYAK`
+   (10) ruang. Galat tetap berkunci `ujian`, dan layar ikut membaca kunci
+   berawalan `ruang`. Tes susulan di `SesiUjianTest` mengirim lewat helper
+   `satuRuang`.
+8. **Ujian utama `KelasRuang` dihitung per siswa, bukan per baris,**
+   laporan pemilik produk di malam yang sama: link pengawas bersama Ruang
+   Susulan hanya menulis X DKV dan X SPA. Siswa yang bolong lima ujian punya
+   lima baris, jadi tiap paketnya hanya 1 dari 5 baris, di bawah seperempat,
+   dan kelasnya dibuang. Absen pengawas ikut benar karena satu pintu. Tesnya
+   `test_kelas_siswa_dengan_banyak_ujian_tetap_tertulis_di_ruangnya`.
+
+Per jenjang diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 dengan
+paket 20 yang dikunci sementara untuk Kelas X: dua jadwal Ruang Susulan X dan
+Ruang Susulan XII di jam yang sama, dan `KelasRuang` menulis kelas masing
+masing. Data ujinya sudah dihapus dan paket 20 kembali draf. Link pengawas
+bersama untuk siswa dengan banyak ujian hanya lewat tes.
 
 Tesnya di `tests/Feature/Api/UjianBeruntunTest.php`, `SesiUjianTest`,
 `tests/js/jadwal.test.js`, dan `tests/js/pesan.test.js`.

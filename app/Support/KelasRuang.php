@@ -78,9 +78,21 @@ class KelasRuang
         // misalnya Agama Islam. Siswa Kristen yang ujian di ruang lain tidak
         // membuat kelasnya tertulis di sana. Ruang yang isinya hanya siswa
         // seperti itu tetap menulis kelas mereka, supaya kolomnya tidak kosong.
+        //
+        // Dihitung per siswa, bukan per baris, sejak 7 Desember 2026. Siswa
+        // susulan punya satu baris per ujian di jadwal yang sama, dan dulu
+        // siswa yang bolong lima ujian membuat tiap paket hanya 1 dari 5
+        // baris, jadi kelasnya hilang dari link pengawas.
         $utama = $duduk
             ->groupBy(fn (array $satu) => $satu['kelas']->id.'|'.$satu['mulai'])
-            ->map(fn (Collection $isi) => $isi->countBy('paket')->filter(fn (int $jumlah) => $jumlah * 4 >= $isi->count())->keys()->all());
+            ->map(function (Collection $isi) {
+                $siswa = $isi->pluck('siswa')->unique()->count();
+
+                return $isi->groupBy('paket')
+                    ->filter(fn (Collection $paket) => $paket->pluck('siswa')->unique()->count() * 4 >= $siswa)
+                    ->keys()
+                    ->all();
+            });
 
         return $sesi->mapWithKeys(function (SesiUjian $satu) use ($duduk, $bagian, $utama) {
             $mulai = $satu->jadwal_mulai->format('H:i');
