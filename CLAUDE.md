@@ -12921,10 +12921,9 @@ Langkah Ruang dan jam tetap satu ruang dan satu mulai. Alamatnya
    dibuka atau ulangan harian ditolak), `ruangTerpakai`, `sibuk`, lalu satu
    transaksi. Semua galat berkunci `ujian`. Jam selesai dari durasi terlama dan
    jadwal yang ditumpangi hanya dimundurkan, sama dengan ruang dua jenjang.
-2. **Satu siswa satu ujian per jam.** Server menolak siswa yang sama di dua
-   ujian. Layar tidak mencentang sendiri siswa yang sudah tercentang di ujian
-   lain, menulis "Juga dicentang di ...", dan mematikan tombol lewat
-   `alasanMati`. Peta siswa ke ujian lewat `letakSiswa` di `resources/js/jadwal.js`.
+2. **Dibatalkan 7 Desember 2026:** siswa di dua ujian kini dijadwalkan
+   berurutan per giliran, lihat bagian susulan berurutan di akhir berkas. Satu
+   siswa satu ujian sekarang berarti per giliran.
 3. **Pengelompokan lewat `susunSusulan`,** judul lewat `judulPaket` yang
    sekarang dipakai juga `kelompokPaket`, jadi judul baris Jadwalkan ujian dan
    susulan selalu sama. Server mengirim `mapel`, `jurusan`, `agama`, dan
@@ -12942,3 +12941,40 @@ satu jadwal Ruang Susulan berisi dua paket sampai 09.00, bagian Belum pernah
 dijadwalkan terlipat, dan mode gelap. Siswa ganda baru lewat tes, karena data
 dev tidak punya siswa yang tidak datang di dua ujian. Tesnya di
 `SesiUjianTest` dan `tests/js/jadwal.test.js`.
+
+## Perubahan 7 Desember 2026: susulan berurutan per siswa
+
+Siswa yang bolong dua mapel dulu harus dijadwalkan lewat dua formulir susulan,
+karena satu siswa hanya boleh di satu ujian per jam. Pemilik produk memilih
+**urut per siswa**: ujian pertama tiap siswa menurut urutan dicentang masuk
+giliran 1, ujian keduanya giliran 2, dan seterusnya, jadi siswa yang hanya
+bolong satu mapel selesai di giliran 1. Urut per mapel (semua siswa satu mapel
+menunggu gilirannya) tidak dipilih. **Jeda 5 menit**, dan jam tiap giliran
+boleh diubah operator. Semua giliran di ruang yang sama, dan tiap giliran satu
+jadwal dengan token dan daftar hadir sendiri, jadi pengawas menekan Buka sesi
+tiap giliran. PRD 7.4 sudah diperbarui. Tidak ada migrasi.
+
+Hal yang gampang rusak:
+
+1. **Gilirannya disusun layar lewat `susunGiliran` di `resources/js/jadwal.js`,**
+   diuji `tests/js/jadwal.test.js`, dan dikirim sebagai `giliran` berisi
+   `jadwal_mulai` dan `ujian`. `JEDA_GILIRAN_MENIT` 5. Jam diubah operator di
+   `jamDiubah` berkunci nomor giliran, dan mengubah giliran k membuang jam
+   yang diubah sesudahnya supaya ikut bergeser.
+2. **Urutan ujian tiap siswa adalah urutan `isian.ujian`,** yaitu urutan
+   dicentang, ditulis bernomor di pil ujian terpilih. `letakSiswa` sekarang
+   menerima larik `isian.ujian`, bukan objek berkunci paket, karena kunci
+   angka di objek JavaScript selalu terurut naik dan urutannya hilang.
+3. **`SusulanRequest` sengaja tanpa `distinct` di `paket_id`,** karena satu
+   ujian boleh muncul di dua giliran untuk siswa yang berbeda. `distinct`
+   Laravel di wildcard bersarang membandingkan seluruh giliran.
+4. **`simpanSusulan` memeriksa semuanya sebelum satu transaksi:** siswa ganda
+   di satu giliran, pasangan siswa dan ujian di dua giliran, `sudahIkut` sekali
+   per paket, giliran yang mulai sebelum giliran sebelumnya selesai, lalu per
+   giliran jadwal yang ditumpangi, `ruangTerpakai`, dan `sibuk`. Giliran yang
+   semua siswanya sudah ikut dibuang. Semua galat berkunci `giliran`.
+5. Centang ujian sekarang mencentang semua siswa tidak datang, juga yang sudah
+   tercentang di ujian lain, dan langkah Siswa menulis "Giliran 2, sesudah
+   Matematika". `bebas()` sudah dibuang.
+
+Tesnya di `SesiUjianTest` dan `tests/js/jadwal.test.js`.

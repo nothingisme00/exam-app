@@ -7,13 +7,14 @@ import Isian from '../../Komponen/Isian.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { cocokCari } from '../../hadir.js'
-import { letakSiswa, susunSusulan } from '../../jadwal.js'
+import { letakSiswa, susunGiliran, susunSusulan } from '../../jadwal.js'
 
 // Satu formulir susulan, keputusan pemilik produk 3 Desember 2026. Sejak 6
 // Desember 2026 satu ruang susulan bisa berisi beberapa ujian lintas jenjang
 // dan mapel: centang ujiannya, siswa yang tidak datang sudah tercentang, tulis
-// ruang dan jam, lalu simpan. Semua tersimpan di satu jadwal dengan satu
-// token lewat simpanSusulan.
+// ruang dan jam, lalu simpan. Sejak 7 Desember 2026 siswa yang bolong beberapa
+// ujian mengerjakannya berurutan per giliran di ruang yang sama, lewat
+// susunGiliran. Tiap giliran satu jadwal dengan token sendiri.
 const props = defineProps({
     tahunAjaran: { type: Object, default: null },
     // Paket terkunci yang masih punya calon susulan, paling banyak yang
@@ -27,9 +28,11 @@ const props = defineProps({
 const UJIAN_PALING_BANYAK = 20
 const PAKET_TANPA_CARI = 6
 
-// Urutan ujian di isian adalah urutan dicentang, jadi langkah Siswa ikut
-// urutan itu.
+// Urutan ujian di isian adalah urutan dicentang, jadi langkah Siswa dan urutan
+// giliran tiap siswa ikut urutan itu.
 const isian = useForm({ ruangan: 'Ruang Susulan', jadwal_mulai: '', ujian: [] })
+// Jam giliran 2 dan seterusnya yang diubah operator, berkunci nomor giliran.
+const jamDiubah = ref({})
 
 const kelompok = computed(() => susunSusulan(props.paket))
 const semuaPaket = computed(() => new Map(kelompok.value.flatMap((satu) => [...satu.tidakDatang, ...satu.belumPernah])
@@ -61,16 +64,10 @@ const kelompokTampil = computed(() => {
 
 const terpilihUjian = computed(() => new Set(isian.ujian.map((satu) => satu.paket_id)))
 const jenjangTerpilih = computed(() => new Set(isian.ujian.map((satu) => semuaPaket.value.get(satu.paket_id)?.tingkat_angka ?? null)))
-const letak = computed(() => letakSiswa(Object.fromEntries(isian.ujian.map((satu) => [satu.paket_id, satu.siswa_id]))))
+const letak = computed(() => letakSiswa(isian.ujian))
 
 function pilihanDi(paketId) {
     return isian.ujian.find((satu) => satu.paket_id === paketId)
-}
-
-// Siswa yang sudah tercentang di ujian lain tidak ikut tercentang, karena
-// satu siswa hanya mengerjakan satu ujian pada satu jam.
-function bebas(siswa) {
-    return siswa.filter((satu) => ! letak.value.has(satu.id)).map((satu) => satu.id)
 }
 
 function centangUjian(paket, nyala) {
@@ -86,7 +83,7 @@ function centangUjian(paket, nyala) {
         return
     }
 
-    isian.ujian = [...isian.ujian, { paket_id: paket.id, siswa_id: bebas(paket.siswa.filter((satu) => satu.tidak_datang)) }]
+    isian.ujian = [...isian.ujian, { paket_id: paket.id, siswa_id: paket.siswa.filter((satu) => satu.tidak_datang).map((satu) => satu.id) }]
 }
 
 function alihSiswa(paketId, siswaId, nyala) {
@@ -97,9 +94,9 @@ function alihSiswa(paketId, siswaId, nyala) {
 
 function pilihSemua(paketId, nyala) {
     const pilihan = pilihanDi(paketId)
-    const lain = bebas(semuaPaket.value.get(paketId).siswa)
+    const semua = semuaPaket.value.get(paketId).siswa.map((satu) => satu.id)
 
-    pilihan.siswa_id = nyala ? [...new Set([...pilihan.siswa_id, ...lain])] : []
+    pilihan.siswa_id = nyala ? [...new Set([...pilihan.siswa_id, ...semua])] : []
 }
 
 if (props.paketAwal && semuaPaket.value.has(props.paketAwal)) {
@@ -123,32 +120,42 @@ const kelompokSiswa = computed(() => isian.ujian.map((pilihan) => {
     }
 }))
 
-function ujianLain(siswaId, paketId) {
-    return (letak.value.get(siswaId) ?? [])
-        .filter((satu) => satu !== paketId)
-        .map((satu) => semuaPaket.value.get(satu)?.judul)
-        .join(', ')
+const judulUjian = (paketId) => semuaPaket.value.get(paketId)?.judul
+
+// "Giliran 2, sesudah Matematika" untuk siswa yang dicentang di beberapa ujian.
+function giliranSiswa(siswaId, paketId) {
+    const daftar = letak.value.get(siswaId) ?? []
+    const nomor = daftar.indexOf(paketId)
+
+    if (daftar.length < 2) {
+        return ''
+    }
+
+    return 'Giliran ' + (nomor + 1) + (nomor === 0
+        ? ', lalu ' + judulUjian(daftar[1])
+        : ', sesudah ' + judulUjian(daftar[nomor - 1]))
 }
 
 const jumlahSiswa = computed(() => isian.ujian.reduce((jumlah, satu) => jumlah + satu.siswa_id.length, 0))
 
-const dua = (angka) => String(angka).padStart(2, '0')
+const durasiPaket = computed(() => Object.fromEntries(props.paket.map((satu) => [satu.id, satu.durasi_menit ?? 0])))
+const giliran = computed(() => susunGiliran(isian.ujian, durasiPaket.value, isian.jadwal_mulai, jamDiubah.value))
+const jam = (teks) => teks ? teks.slice(11, 16) : '--:--'
 
-// Ruang berisi beberapa ujian selesai ikut ujian terlama, sama dengan server.
-const durasi = computed(() => isian.ujian.map((satu) => semuaPaket.value.get(satu.paket_id)?.durasi_menit ?? 0))
-const terlama = computed(() => Math.max(0, ...durasi.value))
-
-const selesai = computed(() => {
-    const waktu = new Date(isian.jadwal_mulai)
-
-    if (! isian.jadwal_mulai || Number.isNaN(waktu.getTime()) || ! terlama.value) {
-        return null
+// Mengubah jam satu giliran membuang jam yang diubah sesudahnya, supaya
+// giliran berikutnya ikut bergeser.
+function ubahJam(nomor, nilai) {
+    jamDiubah.value = {
+        ...Object.fromEntries(Object.entries(jamDiubah.value).filter(([kunci]) => Number(kunci) < nomor)),
+        [nomor]: nilai,
     }
+}
 
-    waktu.setMinutes(waktu.getMinutes() + terlama.value)
-
-    return dua(waktu.getHours()) + ':' + dua(waktu.getMinutes())
-})
+// Satu giliran: ruang berisi beberapa ujian selesai ikut ujian terlama, sama
+// dengan server.
+const durasi = computed(() => (giliran.value[0]?.ujian ?? []).map((satu) => durasiPaket.value[satu.paket_id]))
+const terlama = computed(() => Math.max(0, ...durasi.value))
+const selesai = computed(() => giliran.value.length === 1 && giliran.value[0].selesai ? jam(giliran.value[0].selesai) : null)
 
 // Hal pertama yang masih kurang, ditulis di samping tombol supaya operator
 // tahu kenapa tombolnya mati.
@@ -163,23 +170,21 @@ const alasanMati = computed(() => {
         return 'Centang siswa ' + semuaPaket.value.get(kosong.paket_id).judul + ' atau lepas ujiannya'
     }
 
-    const ganda = [...letak.value].find(([, paket]) => paket.length > 1)
-
-    if (ganda) {
-        const nama = props.paket.flatMap((satu) => satu.siswa).find((satu) => satu.id === ganda[0])?.nama
-
-        return nama + ' dicentang di dua ujian. Satu siswa satu ujian per jam'
-    }
-
     if (isian.ruangan.trim() === '') {
         return 'Tulis nama ruangnya'
     }
 
-    return isian.jadwal_mulai === '' ? 'Isi jam mulainya' : null
+    if (isian.jadwal_mulai === '') {
+        return 'Isi jam mulainya'
+    }
+
+    const nomor = giliran.value.findIndex((satu, ke) => ke > 0 && (! satu.mulai || satu.mulai < giliran.value[ke - 1].selesai))
+
+    return nomor > 0 ? 'Giliran ' + (nomor + 1) + ' mulai sebelum giliran ' + nomor + ' selesai' : null
 })
 
 const galat = computed(() => [...new Set(Object.entries(isian.errors)
-    .filter(([kunci]) => kunci === 'ujian' || kunci.startsWith('ujian.'))
+    .filter(([kunci]) => kunci === 'giliran' || kunci.startsWith('giliran.'))
     .map(([, pesan]) => pesan))])
 
 function simpan() {
@@ -188,13 +193,17 @@ function simpan() {
     }
 
     isian
-        .transform((data) => ({ ...data, ruangan: data.ruangan.trim() }))
+        .transform((data) => ({
+            ruangan: data.ruangan.trim(),
+            giliran: giliran.value.map((satu) => ({ jadwal_mulai: satu.mulai, ujian: satu.ujian })),
+        }))
         .post('/operator/sesi/susulan', {
             preserveScroll: true,
             // Halaman yang sama dimuat lagi dengan calon yang sudah berkurang.
             onSuccess: () => {
                 isian.ujian = []
                 isian.jadwal_mulai = ''
+                jamDiubah.value = {}
                 cariSiswa.value = ''
             },
         })
@@ -230,12 +239,13 @@ const kosong = useForm({ ruangan: '', jadwal_mulai: '', jadwal_selesai: '' })
                     </div>
 
                     <!-- Ujian yang sudah dicentang, juga yang ada di jenjang lain. -->
-                    <ul v-if="isian.ujian.length" class="flex flex-wrap gap-2" aria-label="Ujian yang dipilih">
+                    <ol v-if="isian.ujian.length" class="flex flex-wrap gap-2" aria-label="Ujian yang dipilih">
                         <li
-                            v-for="satu in isian.ujian"
+                            v-for="(satu, urut) in isian.ujian"
                             :key="satu.paket_id"
                             class="flex items-center gap-1 rounded-full border border-merek-200 bg-merek-50 py-1 pr-1 pl-3 text-sm text-merek-800"
                         >
+                            <span v-if="isian.ujian.length > 1" class="font-semibold tabular-nums">{{ urut + 1 }}.</span>
                             <span>{{ semuaPaket.get(satu.paket_id).judul }}</span>
                             <span v-if="semuaPaket.get(satu.paket_id).tingkat" class="text-merek-700">· {{ semuaPaket.get(satu.paket_id).tingkat.replace('Kelas ', '') }}</span>
                             <button
@@ -247,7 +257,8 @@ const kosong = useForm({ ruangan: '', jadwal_mulai: '', jadwal_selesai: '' })
                                 <Ikon nama="tutup" kelas="h-4 w-4" />
                             </button>
                         </li>
-                    </ul>
+                    </ol>
+                    <p v-if="giliran.length > 1" class="text-base text-slate-600">Siswa yang ikut beberapa ujian mengerjakannya berurutan sesuai nomor ini.</p>
 
                     <!-- Pola tombol jenjang Jadwalkan ujian. Titik menandai
                          jenjang yang ujiannya sudah dicentang. -->
@@ -387,8 +398,8 @@ const kosong = useForm({ ruangan: '', jadwal_mulai: '', jadwal_selesai: '' })
                                             <span>{{ orang.nama }}</span>
                                             <span class="text-slate-600">{{ orang.kelas }}</span>
                                         </span>
-                                        <span v-if="ujianLain(orang.id, satu.paket.id)" class="block text-sm text-amber-800">
-                                            Juga dicentang di {{ ujianLain(orang.id, satu.paket.id) }}
+                                        <span v-if="satu.pilihan.has(orang.id) && giliranSiswa(orang.id, satu.paket.id)" class="block text-sm text-merek-700">
+                                            {{ giliranSiswa(orang.id, satu.paket.id) }}
                                         </span>
                                     </Centang>
                                 </div>
@@ -423,6 +434,29 @@ const kosong = useForm({ ruangan: '', jadwal_mulai: '', jadwal_selesai: '' })
                         <template v-if="new Set(durasi).size > 1">ujian terlama {{ terlama }} menit</template>
                         <template v-else>{{ terlama }} menit</template>
                     </p>
+
+                    <!-- Siswa yang ikut beberapa ujian, keputusan pemilik produk
+                         7 Desember 2026. Tiap giliran satu jadwal dan satu token. -->
+                    <ol v-if="giliran.length > 1" class="daftar" aria-label="Giliran">
+                        <li v-for="(satu, nomor) in giliran" :key="nomor" class="space-y-2 p-4">
+                            <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                                <h3 class="text-base font-semibold">Giliran {{ nomor + 1 }}</h3>
+                                <span class="text-base text-slate-600 tabular-nums">{{ jam(satu.mulai) }} - {{ jam(satu.selesai) }}</span>
+                            </div>
+                            <p class="text-sm text-slate-600">
+                                {{ satu.ujian.map((butir) => judulUjian(butir.paket_id) + ' ' + butir.siswa_id.length + ' siswa').join(', ') }}
+                            </p>
+                            <label v-if="nomor > 0" class="block max-w-xs">
+                                <span class="text-sm font-medium text-slate-700">Mulai giliran {{ nomor + 1 }}</span>
+                                <input
+                                    type="datetime-local"
+                                    class="isian mt-1"
+                                    :value="satu.mulai"
+                                    @input="ubahJam(nomor, $event.target.value)"
+                                >
+                            </label>
+                        </li>
+                    </ol>
                 </section>
 
                 <div v-if="isian.ujian.length" class="space-y-2">

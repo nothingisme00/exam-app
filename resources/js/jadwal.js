@@ -11,13 +11,17 @@ const dua = (angka) => String(angka).padStart(2, '0')
 // perangkat. Disusun ulang dari angka, bukan toISOString, karena UTC
 // menggeser jamnya tujuh jam di WIB.
 export function jamBerikutnya(mulai, durasiMenit) {
+    return tambahMenit(mulai, durasiMenit + JEDA_MENIT)
+}
+
+function tambahMenit(mulai, menit) {
     const waktu = new Date(mulai)
 
     if (! mulai || Number.isNaN(waktu.getTime())) {
         return ''
     }
 
-    waktu.setMinutes(waktu.getMinutes() + durasiMenit + JEDA_MENIT)
+    waktu.setMinutes(waktu.getMinutes() + menit)
 
     return `${waktu.getFullYear()}-${dua(waktu.getMonth() + 1)}-${dua(waktu.getDate())}T${dua(waktu.getHours())}:${dua(waktu.getMinutes())}`
 }
@@ -934,17 +938,55 @@ export function susunSusulan(paket) {
         })
 }
 
-// Ujian mana saja yang mencentang tiap siswa, dari { paket_id: [siswa_id] }.
-// Siswa di lebih dari satu ujian tidak bisa disimpan, karena satu siswa
-// hanya mengerjakan satu ujian pada satu jam.
-export function letakSiswa(pilihan) {
+// Ujian mana saja yang mencentang tiap siswa, menurut urutan ujian
+// dicentang, dari [{ paket_id, siswa_id }]. Letak di larik itu nomor
+// gilirannya, lihat susunGiliran.
+export function letakSiswa(ujian) {
     const letak = new Map()
 
-    for (const [paket, siswa] of Object.entries(pilihan)) {
+    for (const { paket_id: paket, siswa_id: siswa } of ujian) {
         for (const id of siswa) {
-            letak.set(id, [...(letak.get(id) ?? []), Number(paket)])
+            letak.set(id, [...(letak.get(id) ?? []), paket])
         }
     }
 
     return letak
+}
+
+export const JEDA_GILIRAN_MENIT = 5
+
+// Siswa yang bolong beberapa ujian mengerjakannya berurutan di ruang yang
+// sama, keputusan pemilik produk 7 Desember 2026. Ujian pertama tiap siswa
+// (menurut urutan dicentang) masuk giliran 1, ujian keduanya giliran 2, dan
+// seterusnya. Giliran berikutnya mulai 5 menit sesudah ujian terlama giliran
+// sebelumnya selesai, kecuali jamnya diubah operator di jamDiubah[nomor].
+// Tiap giliran disimpan server sebagai satu jadwal dengan token sendiri.
+export function susunGiliran(ujian, durasi, mulai, jamDiubah = {}) {
+    const ke = new Map()
+    const isi = []
+
+    for (const { paket_id: paket, siswa_id: siswa } of ujian) {
+        for (const id of siswa) {
+            const nomor = ke.get(id) ?? 0
+
+            ke.set(id, nomor + 1)
+            isi[nomor] ??= new Map()
+            isi[nomor].set(paket, [...(isi[nomor].get(paket) ?? []), id])
+        }
+    }
+
+    let sebelumnya = ''
+
+    return isi.map((paket, nomor) => {
+        const awal = nomor === 0 ? mulai : (jamDiubah[nomor] || tambahMenit(sebelumnya, JEDA_GILIRAN_MENIT))
+        const akhir = tambahMenit(awal, Math.max(0, ...[...paket.keys()].map((id) => durasi[id] ?? 0)))
+
+        sebelumnya = akhir
+
+        return {
+            mulai: awal,
+            selesai: akhir,
+            ujian: [...paket].map(([paketId, siswa]) => ({ paket_id: paketId, siswa_id: siswa })),
+        }
+    })
 }

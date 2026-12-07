@@ -1367,8 +1367,7 @@ class SesiUjianTest extends TestCase
 
         $this->actingAs($this->panitia)->post('/operator/sesi/susulan', [
             'ruangan' => 'Ruang Susulan',
-            'jadwal_mulai' => '2026-12-10 07:30',
-            'ujian' => [['paket_id' => $paket->id, 'siswa_id' => [$absen->id]]],
+            'giliran' => [['jadwal_mulai' => '2026-12-10 07:30', 'ujian' => [['paket_id' => $paket->id, 'siswa_id' => [$absen->id]]]]],
         ])->assertRedirect('/operator/sesi/susulan')->assertSessionHas('berhasil', '1 siswa sudah dijadwalkan di Ruang Susulan.');
 
         $this->assertSame(1, SesiUjian::where('ruangan', 'Ruang Susulan')->firstOrFail()->peserta()->count());
@@ -1396,11 +1395,10 @@ class SesiUjianTest extends TestCase
 
         $this->actingAs($this->panitia)->post('/operator/sesi/susulan', [
             'ruangan' => 'Ruang Susulan',
-            'jadwal_mulai' => '2026-12-10 07:30',
-            'ujian' => [
+            'giliran' => [['jadwal_mulai' => '2026-12-10 07:30', 'ujian' => [
                 ['paket_id' => $mtk->id, 'siswa_id' => [$budi->id]],
                 ['paket_id' => $bin->id, 'siswa_id' => [$rina->id]],
-            ],
+            ]]],
         ])->assertSessionHasNoErrors()
             ->assertSessionHas('berhasil', '2 siswa dari 2 ujian sudah dijadwalkan di Ruang Susulan.');
 
@@ -1413,7 +1411,53 @@ class SesiUjianTest extends TestCase
         );
     }
 
-    public function test_susulan_menolak_siswa_yang_sama_di_dua_ujian(): void
+    // Siswa yang bolong beberapa ujian mengerjakannya berurutan, satu giliran
+    // satu jadwal di ruang yang sama, keputusan pemilik produk 7 Desember 2026.
+    public function test_susulan_berurutan_jadi_satu_jadwal_per_giliran(): void
+    {
+        $mtk = $this->paketTerkunci('UAS Matematika', ['durasi_menit' => 90]);
+        $bin = $this->paketTerkunci('UAS Bahasa', ['durasi_menit' => 60, 'mapel_id' => $this->mapelLain()->id]);
+        [$budi, $siti] = $this->isiKelas($this->kelas, ['Budi Pratama', 'Siti Rahma']);
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/susulan', [
+            'ruangan' => 'Ruang Susulan',
+            'giliran' => [
+                ['jadwal_mulai' => '2026-12-10 07:30', 'ujian' => [
+                    ['paket_id' => $mtk->id, 'siswa_id' => [$siti->id]],
+                    ['paket_id' => $bin->id, 'siswa_id' => [$budi->id]],
+                ]],
+                ['jadwal_mulai' => '2026-12-10 09:05', 'ujian' => [['paket_id' => $bin->id, 'siswa_id' => [$siti->id]]]],
+            ],
+        ])->assertSessionHasNoErrors()
+            ->assertSessionHas('berhasil', '2 siswa dari 2 ujian sudah dijadwalkan di Ruang Susulan dalam 2 giliran.');
+
+        $sesi = SesiUjian::where('ruangan', 'Ruang Susulan')->orderBy('jadwal_mulai')->get();
+
+        $this->assertSame([['07:30', '09:00'], ['09:05', '10:05']], $sesi->map(fn (SesiUjian $satu) => [
+            $satu->jadwal_mulai->format('H:i'), $satu->jadwal_selesai->format('H:i'),
+        ])->all());
+        $this->assertEquals([$siti->id => $mtk->id, $budi->id => $bin->id], $sesi[0]->peserta()->pluck('paket_id', 'siswa_id')->all());
+        $this->assertEquals([$siti->id => $bin->id], $sesi[1]->peserta()->pluck('paket_id', 'siswa_id')->all());
+    }
+
+    public function test_susulan_menolak_giliran_yang_bertumpuk(): void
+    {
+        $mtk = $this->paketTerkunci('UAS Matematika', ['durasi_menit' => 90]);
+        $bin = $this->paketTerkunci('UAS Bahasa', ['mapel_id' => $this->mapelLain()->id]);
+        [$budi] = $this->isiKelas($this->kelas, ['Budi Pratama']);
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/susulan', [
+            'ruangan' => 'Ruang Susulan',
+            'giliran' => [
+                ['jadwal_mulai' => '2026-12-10 07:30', 'ujian' => [['paket_id' => $mtk->id, 'siswa_id' => [$budi->id]]]],
+                ['jadwal_mulai' => '2026-12-10 08:30', 'ujian' => [['paket_id' => $bin->id, 'siswa_id' => [$budi->id]]]],
+            ],
+        ])->assertSessionHasErrors(['giliran' => 'Giliran 2 mulai sebelum giliran 1 selesai pukul 09:00.']);
+
+        $this->assertSame(0, SesiUjian::count());
+    }
+
+    public function test_susulan_menolak_siswa_yang_sama_di_dua_ujian_satu_giliran(): void
     {
         $mtk = $this->paketTerkunci('UAS Matematika');
         $bin = $this->paketTerkunci('UAS Bahasa', ['mapel_id' => $this->mapelLain()->id]);
@@ -1421,12 +1465,27 @@ class SesiUjianTest extends TestCase
 
         $this->actingAs($this->panitia)->post('/operator/sesi/susulan', [
             'ruangan' => 'Ruang Susulan',
-            'jadwal_mulai' => '2026-12-10 07:30',
-            'ujian' => [
+            'giliran' => [['jadwal_mulai' => '2026-12-10 07:30', 'ujian' => [
                 ['paket_id' => $mtk->id, 'siswa_id' => [$budi->id]],
                 ['paket_id' => $bin->id, 'siswa_id' => [$budi->id]],
+            ]]],
+        ])->assertSessionHasErrors(['giliran' => 'Budi Pratama dicentang di dua ujian pada jam yang sama.']);
+
+        $this->assertSame(0, SesiUjian::count());
+    }
+
+    public function test_susulan_menolak_ujian_yang_sama_dua_kali_untuk_satu_siswa(): void
+    {
+        $mtk = $this->paketTerkunci('UAS Matematika', ['durasi_menit' => 60]);
+        [$budi] = $this->isiKelas($this->kelas, ['Budi Pratama']);
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/susulan', [
+            'ruangan' => 'Ruang Susulan',
+            'giliran' => [
+                ['jadwal_mulai' => '2026-12-10 07:30', 'ujian' => [['paket_id' => $mtk->id, 'siswa_id' => [$budi->id]]]],
+                ['jadwal_mulai' => '2026-12-10 09:00', 'ujian' => [['paket_id' => $mtk->id, 'siswa_id' => [$budi->id]]]],
             ],
-        ])->assertSessionHasErrors(['ujian' => 'Budi Pratama dicentang di dua ujian. Satu siswa satu ujian per jam.']);
+        ])->assertSessionHasErrors(['giliran' => 'Budi Pratama dijadwalkan dua kali untuk ujian yang sama.']);
 
         $this->assertSame(0, SesiUjian::count());
     }
@@ -1439,8 +1498,7 @@ class SesiUjianTest extends TestCase
 
         $this->actingAs($this->panitia)->post('/operator/sesi/susulan', [
             'ruangan' => 'Ruang Susulan',
-            'jadwal_mulai' => '2026-12-10 07:30',
-            'ujian' => [['paket_id' => $mtk->id, 'siswa_id' => [$hadir->id, $absen->id]]],
+            'giliran' => [['jadwal_mulai' => '2026-12-10 07:30', 'ujian' => [['paket_id' => $mtk->id, 'siswa_id' => [$hadir->id, $absen->id]]]]],
         ])->assertSessionHas('pesan', '1 siswa dilewati karena sudah ikut ujiannya.');
 
         $this->assertSame([$absen->id], SesiUjian::where('ruangan', 'Ruang Susulan')->sole()->peserta()->pluck('siswa_id')->all());
@@ -1455,9 +1513,8 @@ class SesiUjianTest extends TestCase
 
         $this->actingAs($this->panitia)->post('/operator/sesi/susulan', [
             'ruangan' => 'Ruang Susulan',
-            'jadwal_mulai' => '2026-12-10 07:30',
-            'ujian' => [['paket_id' => $mtk->id, 'siswa_id' => [$budi->id]]],
-        ])->assertSessionHasErrors(['ujian' => 'Sesi di Ruang Susulan jam 07:30 sudah dibuka, jadi pesertanya tidak bisa ditambah dari sini.']);
+            'giliran' => [['jadwal_mulai' => '2026-12-10 07:30', 'ujian' => [['paket_id' => $mtk->id, 'siswa_id' => [$budi->id]]]]],
+        ])->assertSessionHasErrors(['giliran' => 'Sesi di Ruang Susulan jam 07:30 sudah dibuka, jadi pesertanya tidak bisa ditambah dari sini.']);
 
         $this->assertSame(0, $ada->peserta()->count());
     }
@@ -1471,9 +1528,8 @@ class SesiUjianTest extends TestCase
 
         $this->actingAs($this->panitia)->post('/operator/sesi/susulan', [
             'ruangan' => 'Ruang Susulan',
-            'jadwal_mulai' => '2026-12-10 07:30',
-            'ujian' => [['paket_id' => $paket->id, 'siswa_id' => [$budi->id]]],
-        ])->assertSessionHasErrors('ujian.0.paket_id');
+            'giliran' => [['jadwal_mulai' => '2026-12-10 07:30', 'ujian' => [['paket_id' => $paket->id, 'siswa_id' => [$budi->id]]]]],
+        ])->assertSessionHasErrors('giliran.0.ujian.0.paket_id');
 
         $this->assertSame(0, SesiUjian::count());
     }

@@ -20,6 +20,7 @@ import {
     susunRuang,
     susunSusulan,
     letakSiswa,
+    susunGiliran,
     titikMapel,
     tujuanPindah,
     ujianDiSesi,
@@ -1079,10 +1080,44 @@ describe('pilihan ujian jadwal susulan', () => {
     })
 
     it('letak siswa menyebut tiap ujian yang mencentangnya', () => {
-        const letak = letakSiswa({ 7: [1, 2], 8: [2, 3] })
+        const letak = letakSiswa([{ paket_id: 8, siswa_id: [2, 3] }, { paket_id: 7, siswa_id: [1, 2] }])
 
         expect(letak.get(1)).toEqual([7])
-        expect(letak.get(2)).toEqual([7, 8])
+        expect(letak.get(2)).toEqual([8, 7])
         expect(letak.get(3)).toEqual([8])
+    })
+
+    const durasi = { 7: 90, 8: 60, 9: 45 }
+
+    it('siswa dengan beberapa ujian mengerjakannya berurutan menurut urutan centang', () => {
+        const giliran = susunGiliran([
+            { paket_id: 8, siswa_id: [1, 2] },
+            { paket_id: 7, siswa_id: [1, 3] },
+        ], durasi, '2026-12-08T07:30')
+
+        expect(giliran).toEqual([
+            { mulai: '2026-12-08T07:30', selesai: '2026-12-08T09:00', ujian: [{ paket_id: 8, siswa_id: [1, 2] }, { paket_id: 7, siswa_id: [3] }] },
+            { mulai: '2026-12-08T09:05', selesai: '2026-12-08T10:35', ujian: [{ paket_id: 7, siswa_id: [1] }] },
+        ])
+    })
+
+    it('jam giliran yang diubah dipakai, giliran sesudahnya ikut bergeser', () => {
+        const giliran = susunGiliran([
+            { paket_id: 7, siswa_id: [1] },
+            { paket_id: 8, siswa_id: [1] },
+            { paket_id: 9, siswa_id: [1] },
+        ], durasi, '2026-12-08T07:30', { 1: '2026-12-08T10:00' })
+
+        expect(giliran.map((satu) => [satu.mulai, satu.selesai])).toEqual([
+            ['2026-12-08T07:30', '2026-12-08T09:00'],
+            ['2026-12-08T10:00', '2026-12-08T11:00'],
+            ['2026-12-08T11:05', '2026-12-08T11:50'],
+        ])
+    })
+
+    it('tanpa jam mulai jamnya kosong', () => {
+        const giliran = susunGiliran([{ paket_id: 7, siswa_id: [1] }, { paket_id: 8, siswa_id: [1] }], durasi, '')
+
+        expect(giliran.map((satu) => satu.mulai)).toEqual(['', ''])
     })
 })
