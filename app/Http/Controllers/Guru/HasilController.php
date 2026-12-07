@@ -14,6 +14,7 @@ use App\Support\AnalisisButir;
 use App\Support\CatatanAudit;
 use App\Support\GambarSoal;
 use App\Support\KoreksiEsai;
+use App\Support\LaporanNilai;
 use App\Support\PaketSoalUntukPerangkat;
 use App\Support\PenilaiOtomatis;
 use App\Support\RekapNilaiExcel;
@@ -504,8 +505,8 @@ class HasilController extends Controller
     }
 
     // Daftar nilai kertas untuk wali kelas, keputusan pemilik produk 16 Oktober
-    // 2026: satu kelas satu lembar, tanda tangan guru saja. Urut nama, karena
-    // urutan nilai terbaca seperti peringkat.
+    // 2026: satu kelas satu lembar, tanda tangan guru saja. Isinya dari
+    // LaporanNilai, dipakai juga operator.
     public function cetak(Request $request, PaketUjian $paket): View|RedirectResponse
     {
         $this->pastikanBolehAtasPaket($request, $paket);
@@ -518,27 +519,7 @@ class HasilController extends Controller
             return redirect('/guru/hasil/'.$paket->id.'/rekap')->with('pesan', $alasan);
         }
 
-        $rekap = collect(AnalisisButir::rekap($paket))
-            ->sortBy([['kelas', 'asc'], ['nama', 'asc']]);
-
-        $sekolah = $request->user()->sekolah;
-        $tahun = $paket->tahunAjaran;
-
-        return view('laporan-nilai', [
-            'sekolah' => $sekolah->nama,
-            'simulasi' => $sekolah->adalahLatihan(),
-            'logo' => TampilanSekolah::merek($sekolah)['logo'],
-            'paket' => $paket,
-            'jenis' => TampilanSekolah::sebutan($sekolah)[$paket->jenis_ujian] ?? $paket->jenis_ujian,
-            'tahunAjaran' => 'Semester '.($tahun->semester === 1 ? 'Ganjil' : 'Genap').' · Tahun Pelajaran '.$tahun->nama,
-            'guru' => $request->user()->nama,
-            'jumlahSoal' => $paket->jumlah_soal_dikerjakan ?? $paket->soal()->count(),
-            // Jumlah benar dihitung dari jawaban mentah, jadi kolomnya hilang
-            // sesudah dibuang. Nilainya tetap ada di peserta_ujian.
-            'adaBenar' => $paket->jawaban_dibuang_pada === null,
-            'kelas' => $rekap->groupBy('kelas'),
-            'jumlah' => $rekap->count(),
-        ]);
+        return view('laporan-nilai', LaporanNilai::data($request->user()->sekolah, $paket));
     }
 
     // Lembar yang beredar tidak boleh berisi nilai yang masih bisa berubah.

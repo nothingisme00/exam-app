@@ -26,6 +26,7 @@
         .atas { max-width: 800px; margin: 0 auto 16px; }
         .atas h1 { margin: 0 0 4px; font-size: 20px; }
         .atas p { margin: 0; color: #475569; font-size: 16px; }
+        .atas .catatan { margin-top: 8px; color: #92400e; font-weight: 600; }
 
         .tombol {
             display: inline-block;
@@ -110,11 +111,17 @@
     <div class="atas">
         <h1>Daftar nilai {{ $paket->nama }}</h1>
         <p>{{ $kelas->count() }} kelas, {{ $jumlah }} siswa. Tiap kelas dicetak di lembar sendiri.</p>
+        {{-- Hanya operator, yang boleh mencetak sebelum nilainya lengkap. --}}
+        @if ($catatan)<p class="catatan">{{ $catatan }}</p>@endif
         <button type="button" class="tombol" onclick="window.print()">Cetak</button>
     </div>
 
     @foreach ($kelas as $namaKelas => $siswa)
-        @php($ikut = $siswa->whereNotNull('nilai'))
+        {{-- Mengikuti dibaca dari status, karena nilai siswa yang esainya belum
+             dikoreksi masih kosong di cetakan operator. Rata rata hanya dari
+             nilai yang sudah ada. --}}
+        @php($ikut = $siswa->where('status', 'dikumpulkan'))
+        @php($bernilai = $siswa->whereNotNull('nilai'))
         <div class="lembar">
             <div class="kop">
                 @if ($logo)<img src="{{ $logo }}" alt="">@endif
@@ -189,7 +196,7 @@
                         </tr>
                         <tr>
                             <td>4. Rata rata nilai kelas</td>
-                            <td>: <span class="isian">{{ $ikut->isEmpty() ? '-' : round($ikut->avg('nilai'), 2) }}</span></td>
+                            <td>: <span class="isian">{{ $bernilai->isEmpty() ? '-' : round($bernilai->avg('nilai'), 2) }}</span></td>
                         </tr>
                     </table>
                 </div>

@@ -3,12 +3,16 @@
 namespace App\Http\Controllers\Operator;
 
 use App\Http\Controllers\Controller;
-use App\Models\Mapel;
 use App\Models\PaketUjian;
 use App\Models\Sekolah;
 use App\Models\TahunAjaran;
+use App\Support\AnalisisButir;
 use App\Support\HasilUjian;
 use App\Support\HasilUjianExcel;
+use App\Support\KoreksiEsai;
+use App\Support\LaporanNilai;
+use App\Support\RekapNilaiExcel;
+use App\Support\SegelPaket;
 use App\Support\TampilanSekolah;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -62,8 +66,7 @@ class HasilUjianController extends Controller
         set_time_limit(0);
 
         $leger = self::leger($request, $tahun, $jenis);
-        // Nama mapel ikut di judul lembar dan nama berkas kalau diunduh per mapel.
-        $sebutan = trim(TampilanSekolah::sebutan($sekolah)[$jenis].' '.$leger['mapel']);
+        $sebutan = TampilanSekolah::sebutan($sekolah)[$jenis];
         $lembar = HasilUjianExcel::buat($sekolah, $tahun, $sebutan, $leger['hasil']);
 
         return response()->streamDownload(
@@ -88,8 +91,8 @@ class HasilUjianController extends Controller
 
         set_time_limit(0);
 
-        ['hasil' => $hasil, 'jenjang' => $jenjang, 'semua' => $semua, 'mapel' => $mapel] = self::leger($request, $tahun, $jenis);
-        $sebutan = trim(TampilanSekolah::sebutan($sekolah)[$jenis].' '.$mapel);
+        ['hasil' => $hasil, 'jenjang' => $jenjang, 'semua' => $semua] = self::leger($request, $tahun, $jenis);
+        $sebutan = TampilanSekolah::sebutan($sekolah)[$jenis];
         $tampilan = TampilanSekolah::isi($sekolah);
         // Sekolah latihan sengaja tanpa logo, jadi kopnya nama dan logo
         // sekolah asli, sama dengan kartu ujian simulasi.
@@ -105,7 +108,6 @@ class HasilUjianController extends Controller
             'logo' => TampilanSekolah::alamatBerkas($kop['logo']),
             'logoKedua' => TampilanSekolah::alamatBerkas($kop['logo_kedua']),
             'ujian' => TampilanSekolah::namaLengkap($sekolah)[$jenis],
-            'mapel' => $mapel,
             'semester' => $tahun->semester === 1 ? 'Ganjil' : 'Genap',
             'tahunPelajaran' => $tahun->nama,
             'kelas' => $hasil['kelas']->map(fn (array $blok) => [...$blok, 'rata' => self::rata($blok)]),
@@ -125,22 +127,65 @@ class HasilUjianController extends Controller
         ]);
     }
 
-    // Nilai seluruh sekolah, disaring mapel kalau ?mapel= punya paket di
-    // jenis ujian ini, lalu jenjang kalau ?jenjang= ada di daftarnya. Yang
-    // tidak ada dianggap semua, sama dengan tab jenjang daftar hadir.
-    // Ringkasan disaring lewat jenjang paket, tabel kelas lewat jenjang
-    // kelas. Dipakai unduh Excel dan halaman cetak. Mengembalikan hasil, nama
-    // jenjang dan mapelnya, dan semua jenjang untuk tab halaman cetak.
-    private static function leger(Request $request, TahunAjaran $tahun, string $jenis): array
+    // Tombol Cetak dan Unduh di tiap baris mapel, sama persis dengan milik
+    // guru, keputusan pemilik produk 7 Desember 2026. Operator boleh mencetak
+    // sebelum nilainya lengkap, dan sebabnya ditulis di bilah atas yang tidak
+    // tercetak.
+    public function cetakPaket(Request $request, PaketUjian $paket): View|RedirectResponse
     {
-        $mapel = Mapel::where('sekolah_id', $tahun->sekolah_id)->find((int) $request->query('mapel'));
-        $hasil = HasilUjian::untuk($tahun, $jenis, denganLeger: true, mapel: $mapel?->id);
-
-        if ($mapel && $hasil['paket']->isEmpty()) {
-            $mapel = null;
-            $hasil = HasilUjian::untuk($tahun, $jenis, denganLeger: true);
+        if ($tolak = self::belumDiujikan($request, $paket)) {
+            return $tolak;
         }
 
+        $data = LaporanNilai::data($request->user()->sekolah, $paket);
+        $tertahan = $data['kelas']->flatten(1)->where('status', 'dikumpulkan')->whereNull('nilai')->count();
+
+        return view('laporan-nilai', [
+            ...$data,
+            'catatan' => match (true) {
+                KoreksiEsai::alasanBelumBisa($paket) !== null => 'Ujian belum selesai, nilai di lembar ini belum lengkap.',
+                $tertahan > 0 => $tertahan.' siswa nilainya menunggu koreksi esai.',
+                default => null,
+            },
+        ]);
+    }
+
+    public function unduhPaket(Request $request, PaketUjian $paket): StreamedResponse|RedirectResponse
+    {
+        if ($tolak = self::belumDiujikan($request, $paket)) {
+            return $tolak;
+        }
+
+        $lembar = RekapNilaiExcel::buat($paket, AnalisisButir::rekap($paket));
+
+        return response()->streamDownload(
+            fn () => (new Xlsx($lembar))->save('php://output'),
+            RekapNilaiExcel::namaBerkas($paket),
+            ['content-type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+        );
+    }
+
+    // Yang dibaca hanya nilai, bukan isi soal, jadi paket tersegel cukup
+    // ditolak tanpa catatan audit. Ulangan harian 404 seperti layar paket.
+    private static function belumDiujikan(Request $request, PaketUjian $paket): ?RedirectResponse
+    {
+        PaketUjianController::pastikanBoleh($request, $paket);
+
+        if (in_array($paket->status, ['terkunci', 'selesai'], true) && ! SegelPaket::tersegel($paket)) {
+            return null;
+        }
+
+        return redirect('/operator/hasil')->with('pesan', 'Paket ini belum diujikan.');
+    }
+
+    // Nilai seluruh sekolah, disaring jenjang kalau ?jenjang= ada di
+    // daftarnya. Yang tidak ada dianggap semua, sama dengan tab jenjang daftar
+    // hadir. Ringkasan disaring lewat jenjang paket, tabel kelas lewat jenjang
+    // kelas. Dipakai unduh Excel dan halaman cetak. Mengembalikan hasil, nama
+    // jenjangnya, dan semua jenjang untuk tab halaman cetak.
+    private static function leger(Request $request, TahunAjaran $tahun, string $jenis): array
+    {
+        $hasil = HasilUjian::untuk($tahun, $jenis, denganLeger: true);
         $semua = $hasil['jenjang'];
         $tingkat = (int) $request->query('jenjang');
         $jenjang = null;
@@ -154,7 +199,7 @@ class HasilUjianController extends Controller
             $jenjang = PaketUjian::namaTingkat($tingkat);
         }
 
-        return ['hasil' => $hasil, 'jenjang' => $jenjang, 'semua' => $semua, 'mapel' => $mapel?->nama];
+        return ['hasil' => $hasil, 'jenjang' => $jenjang, 'semua' => $semua];
     }
 
     // Rata rata tiap mapel dari sel bernilai angka saja, sama dengan rumus

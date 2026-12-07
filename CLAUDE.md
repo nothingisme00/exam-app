@@ -12406,21 +12406,30 @@ kelas di kanan beserta kota dan tanggal cetak. Kepala sekolah sempat ikut di
 kiri meniru rapor, lalu dibuang atas permintaan pemilik produk di hari yang
 sama. Jangan mengembalikannya tanpa bertanya.
 
-**Unduh dan cetak per mapel** di hari yang sama, atas permintaan pemilik
-produk: tiap baris paket di layar punya tombol Cetak dan Unduh untuk mapel itu
-di jenjangnya, lewat `?mapel=` di kedua alamat. Hal yang gampang rusak:
+**Cetak dan Unduh di baris tiap mapel sama persis dengan milik guru** sejak 7
+Desember 2026, keputusan pemilik produk. Ini menggantikan unduh dan cetak per
+mapel lewat `?mapel=` di hari yang sama, yang sudah dibuang beserta parameter
+`mapel:` di `HasilUjian::untuk`. Cetak PDF, Unduh semua jenjang, dan tombol per
+jenjang tetap tabel hasil ujian per kelas. Pilihan pemilik produk: hanya tombol
+per baris (semua tombol tidak dipilih), operator boleh mencetak sebelum lengkap
+(ditahan seperti guru tidak dipilih), dan Unduh ikut disamakan. Alamatnya
+`GET /operator/hasil/{paket}/cetak` dan `/unduh` (`HasilUjianController::cetakPaket`
+dan `unduhPaket`). Hal yang gampang rusak:
 
-1. **`?mapel=` dibaca di `leger()`** dari mapel sekolah itu saja. Mapel yang
-   tidak ada atau tanpa paket di jenis ujian itu jatuh ke semua mapel, sama
-   dengan jenjang.
-2. **`HasilUjian::untuk(mapel:)` menyaring paketnya,** lalu siswa yang semua
-   selnya strip dibuang dari blok kelas, dan kelas yang jadi kosong ikut
-   dibuang. Jadi Agama Kristen hanya berisi siswa Kristen, dan mapel jurusan
-   hanya siswa jurusannya.
-3. **Kolom agama bernama mapelnya kalau mapel agama hanya satu,** bukan
-   Pendidikan Agama.
-4. Nama mapel ikut di nama berkas Excel dan judul PDF, misalnya
-   "Nilai UAS Matematika Semester Ganjil 2026-2027.xlsx".
+1. **Satu pembangun data `App\Support\LaporanNilai::data`,** dipakai cetak guru
+   dan operator, jadi lembarnya tidak bisa berbeda pendapat. Nama guru dari
+   `paket.pembuat`, yang untuk guru sama dengan akun yang mencetak. Unduh
+   memakai `RekapNilaiExcel` yang sama dengan guru.
+2. **Paket draf, diajukan, atau tersegel dibalas `pesan` "Paket ini belum
+   diujikan."** tanpa catatan audit, karena yang dibaca hanya nilai. Ulangan
+   harian 404 lewat `PaketUjianController::pastikanBoleh`. Layar tidak
+   menggambar tombolnya untuk baris Belum ujian.
+3. **`catatan` di bilah atas yang tidak tercetak** menyebut kenapa nilainya
+   belum lengkap, hanya untuk operator. Dihitung tanpa menulis apa pun, jadi
+   operator tidak memanggil `esaiBelumDikoreksi`.
+4. **Kotak keterangan `laporan-nilai.blade.php` menghitung Mengikuti ujian dari
+   status `dikumpulkan`,** rata rata dari nilai yang sudah ada. Untuk guru
+   hasilnya sama, karena guru hanya bisa mencetak sesudah semua nilai terisi.
 
 Hal yang gampang rusak di laporan cetak:
 

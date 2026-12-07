@@ -170,7 +170,7 @@
                     <td class="label">Wali kelas</td>
                     <td>: {{ $blok['wali'] ?: '-' }}</td>
                     <td class="kanan">Mata pelajaran</td>
-                    <td>: {{ $mapel ?? count($blok['kolom']) }}</td>
+                    <td>: {{ count($blok['kolom']) }}</td>
                 </tr>
             </table>
 

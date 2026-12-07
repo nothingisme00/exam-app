@@ -39,14 +39,12 @@ class HasilUjian
     // jenjang: tiap jenjang yang punya paket, untuk tombol jenjang di layar.
     // kelas: blok leger per kelas, hanya kalau diminta, karena berkasnya saja
     // yang memakainya.
-    // Dengan $mapel hanya paket mapel itu, untuk unduh dan cetak per mapel.
-    public static function untuk(TahunAjaran $tahun, string $jenis, bool $denganLeger = false, ?int $mapel = null): array
+    public static function untuk(TahunAjaran $tahun, string $jenis, bool $denganLeger = false): array
     {
         $paket = PaketUjian::where('sekolah_id', $tahun->sekolah_id)
             ->where('tahun_ajaran_id', $tahun->id)
             ->where('jenis_ujian', $jenis)
             ->whereIn('status', ['terkunci', 'selesai'])
-            ->when($mapel, fn ($isi) => $isi->where('mapel_id', $mapel))
             ->with(['mapel:id,nama,jurusan,agama', 'pembuat:id,nama', 'kelas:kelas.id'])
             ->withCount([
                 'peserta as dikumpulkan' => fn ($isi) => $isi->where('status', 'dikumpulkan'),
@@ -120,7 +118,6 @@ class HasilUjian
             return [
                 'id' => $satu->id,
                 'nama' => $satu->nama,
-                'mapel_id' => $satu->mapel_id,
                 'mapel' => $satu->mapel->nama,
                 'tingkat' => $satu->tingkat,
                 'jenjang' => PaketUjian::namaTingkat($satu->tingkat) ?? 'Lainnya',
@@ -155,18 +152,6 @@ class HasilUjian
 
         $leger = $denganLeger ? self::leger($paket, $peserta, $ikutMapel, $kelas, $sasaran) : collect();
 
-        // Per mapel hanya siswa yang memang punya mapel itu, misalnya siswa
-        // Islam untuk Agama Islam. Kelas tanpa siswa seperti itu dibuang.
-        if ($mapel) {
-            $leger = $leger
-                ->map(fn (array $blok) => [...$blok, 'siswa' => array_values(array_filter(
-                    $blok['siswa'],
-                    fn (array $siswa) => collect($siswa['sel'])->contains(fn (array $sel) => $sel['teks'] !== '—'),
-                ))])
-                ->filter(fn (array $blok) => $blok['siswa'] !== [])
-                ->values();
-        }
-
         return [
             'paket' => $ringkas,
             'jenjang' => $jenjang,
@@ -187,8 +172,7 @@ class HasilUjian
         // Pendidikan Agama dulu seperti rapor, lalu mapel umum, lalu mapel
         // jurusan, masing masing urut nama seperti menu Mata pelajaran.
         // Kolomnya bernama Pendidikan Agama kalau berisi lebih dari satu
-        // mapel agama, selain itu nama mapelnya sendiri, misalnya di cetak
-        // per mapel Agama Islam.
+        // mapel agama, selain itu nama mapelnya sendiri.
         $satuAgama = $mapel->whereNotNull('agama')->count() === 1;
         $judul = $mapel
             ->sort(fn (Mapel $a, Mapel $b) => self::kelompok($a) <=> self::kelompok($b) ?: strnatcasecmp($a->nama, $b->nama))

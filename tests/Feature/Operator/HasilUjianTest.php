@@ -12,7 +12,9 @@ use App\Models\SesiUjian;
 use App\Models\TahunAjaran;
 use App\Support\HasilUjian;
 use App\Support\HasilUjianExcel;
+use App\Support\RekapNilaiExcel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
@@ -339,49 +341,69 @@ class HasilUjianTest extends TestCase
             ->assertSee('Hasil ujian simulasi UAS', false);
     }
 
-    // Unduh dan cetak per mapel dari tombol di tiap baris mapel, permintaan
-    // pemilik produk 3 Desember 2026.
-    public function test_unduh_dan_cetak_per_mapel_hanya_berisi_mapel_itu(): void
+    // Cetak dan unduh di tiap baris mapel sama dengan milik guru, keputusan
+    // pemilik produk 7 Desember 2026.
+    public function test_cetak_per_paket_sama_dengan_cetak_guru(): void
     {
-        $bahasa = $this->mapelLain();
-        $this->buatPaketDraf(['nama' => 'UAS Bahasa', 'mapel_id' => $bahasa->id, 'status' => 'terkunci'])->kelas()->attach($this->kelas->id);
-        $this->kumpulkan(85);
+        $this->kumpulkan(80);
+        $this->sesi->update(['status' => 'ditutup']);
 
-        $balasan = $this->actingAs($this->operator)->get('/operator/hasil/unduh?jenis=UAS&mapel='.$this->mapel->id);
-        $balasan->assertDownload('Nilai UAS Matematika Semester Ganjil 2026-2027.xlsx');
-        $berkas = $this->buka($balasan);
+        $guru = $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/cetak')
+            ->assertOk()->assertViewIs('laporan-nilai');
+        $operator = $this->actingAs($this->operator)->get('/operator/hasil/'.$this->paket->id.'/cetak')
+            ->assertOk()->assertViewIs('laporan-nilai')->assertViewHas('catatan', null);
 
-        $this->assertSame(['NO', 'NISN', 'NAMA SISWA', 'Matematika', 'CATATAN'], $this->baris($berkas->getSheetByName('Kelas XII'), 6, 'E'));
-        $this->assertSame('Matematika', $berkas->getSheetByName('Ringkasan')->getCell('B7')->getValue());
-        $this->assertNull($berkas->getSheetByName('Ringkasan')->getCell('B8')->getValue());
+        $isi = fn (TestResponse $balasan) => collect($balasan->original->getData())
+            ->except(['catatan', 'paket'])
+            ->map(fn ($nilai) => $nilai instanceof Collection ? $nilai->toArray() : $nilai)
+            ->all();
 
-        $this->actingAs($this->operator)->get('/operator/hasil/cetak?jenis=UAS&mapel='.$bahasa->id)
-            ->assertOk()
-            ->assertSee('Hasil ujian UAS Bahasa Indonesia Semester Ganjil 2026-2027', false)
-            ->assertSee('Belum jadwal')
-            ->assertDontSee('85,00');
-
-        // Mapel sekolah lain atau tanpa paket dianggap semua mapel.
-        $this->actingAs($this->operator)->get('/operator/hasil/unduh?jenis=UAS&mapel=999999')
-            ->assertDownload('Nilai UAS Semester Ganjil 2026-2027.xlsx');
+        $this->assertEquals($isi($guru), $isi($operator));
+        $operator->assertSeeInOrder(['DAFTAR NILAI PESERTA UJIAN', 'Benar', 'Salah', 'Nilai', 'Waktu', 'Siti Rahma', '('.$this->guru->nama.')']);
     }
 
-    public function test_cetak_per_mapel_agama_hanya_siswa_agama_itu(): void
+    // Operator boleh mencetak sebelum lengkap. Siswa yang sudah mengumpulkan
+    // tetap terhitung mengikuti walau nilainya masih ditahan.
+    public function test_cetak_per_paket_tetap_bisa_sebelum_lengkap(): void
     {
-        $islam = Mapel::create(['sekolah_id' => $this->guru->sekolah_id, 'kode' => 'PAI', 'nama' => 'Agama Islam', 'agama' => 'Islam']);
-        $kristen = Mapel::create(['sekolah_id' => $this->guru->sekolah_id, 'kode' => 'PAK', 'nama' => 'Agama Kristen', 'agama' => 'Kristen']);
-        $this->siswa->update(['agama' => 'Islam']);
-        $this->siswaBaru('Budi Santoso', 2)->update(['agama' => 'Kristen']);
+        $this->kumpulkan(null);
 
-        foreach ([$islam, $kristen] as $mapel) {
-            $this->buatPaketDraf(['nama' => 'UAS '.$mapel->nama, 'mapel_id' => $mapel->id, 'status' => 'terkunci'])->kelas()->attach($this->kelas->id);
+        $this->actingAs($this->operator)->get('/operator/hasil/'.$this->paket->id.'/cetak')
+            ->assertOk()
+            ->assertViewHas('catatan', 'Ujian belum selesai, nilai di lembar ini belum lengkap.')
+            ->assertSeeTextInOrder(['Mengikuti ujian', '1 orang', 'Tidak mengikuti ujian', '0 orang']);
+
+        $this->sesi->update(['status' => 'ditutup']);
+
+        $this->actingAs($this->operator)->get('/operator/hasil/'.$this->paket->id.'/cetak')
+            ->assertOk()
+            ->assertViewHas('catatan', '1 siswa nilainya menunggu koreksi esai.');
+    }
+
+    public function test_unduh_per_paket_sama_dengan_unduh_guru(): void
+    {
+        $this->kumpulkan(80);
+
+        $this->actingAs($this->operator)->get('/operator/hasil/'.$this->paket->id.'/unduh')
+            ->assertDownload(RekapNilaiExcel::namaBerkas($this->paket));
+    }
+
+    public function test_per_paket_menolak_paket_yang_belum_diujikan(): void
+    {
+        $belum = $this->buatPaketDraf(['nama' => 'UAS Bahasa', 'mapel_id' => $this->mapelLain()->id, 'status' => 'terkunci']);
+        $draf = $this->buatPaketDraf(['nama' => 'UAS Draf']);
+        $ulangan = $this->buatPaketDraf(['nama' => 'Ulangan Bab 1', 'jenis_ujian' => PaketUjian::ULANGAN, 'status' => 'terkunci']);
+
+        foreach ([$belum, $draf] as $paket) {
+            foreach (['cetak', 'unduh'] as $aksi) {
+                $this->actingAs($this->operator)->get('/operator/hasil/'.$paket->id.'/'.$aksi)
+                    ->assertRedirect('/operator/hasil')
+                    ->assertSessionHas('pesan', 'Paket ini belum diujikan.');
+            }
         }
 
-        $blok = HasilUjian::untuk($this->tahun, 'UAS', denganLeger: true, mapel: $islam->id)['kelas'];
-
-        $this->assertCount(1, $blok);
-        $this->assertSame(['Agama Islam'], array_column($blok[0]['kolom'], 'judul'));
-        $this->assertSame(['Siti Rahma'], array_column($blok[0]['siswa'], 'nama'));
+        $this->actingAs($this->operator)->get('/operator/hasil/'.$ulangan->id.'/cetak')->assertNotFound();
+        $this->actingAs($this->guru)->get('/operator/hasil/'.$this->paket->id.'/cetak')->assertRedirect();
     }
 
     private function keadaan(): array

@@ -21,6 +21,22 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-07-2',
+        'versi' => '1.87',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'cetak',
+                'judul' => 'Cetak nilai seperti guru',
+                'isi' => [
+                    'Cetak di baris mapel sama dengan lembar guru',
+                    'Unduh memberi Excel rekap nilai yang sama',
+                    'Bisa dicetak walau esai belum dikoreksi',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-12-07',
         'versi' => '1.86',
         'guru' => [],
