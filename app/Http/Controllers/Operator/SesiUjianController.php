@@ -42,7 +42,9 @@ class SesiUjianController extends Controller
     // batasnya ruang dikali sesi. Layarnya paling banyak empat sesi.
     public const JADWAL_PALING_BANYAK = 60;
 
-    // Ujian dalam satu ruang susulan, kembar dengan layar Jadwal susulan.
+    // Giliran dalam satu jadwal susulan. Ujian per giliran memakai
+    // JADWAL_PALING_BANYAK, karena memilih X, XI, dan XII sekaligus bisa lebih
+    // dari 20 ujian di giliran pertama.
     public const SUSULAN_PALING_BANYAK = 20;
 
     public function index(Request $request): Response

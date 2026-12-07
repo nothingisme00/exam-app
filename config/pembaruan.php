@@ -27,10 +27,10 @@ return [
         'operator' => [
             [
                 'ikon' => 'sesi',
-                'judul' => 'Susulan berurutan',
+                'judul' => 'Susulan per jenjang',
                 'isi' => [
-                    'Siswa yang bolong beberapa ujian dijadwalkan sekaligus',
-                    'Ujiannya dikerjakan berurutan per giliran, jeda 5 menit',
+                    'Ketuk Kelas X, semua siswa yang tidak datang terpilih',
+                    'Beberapa ujian dikerjakan berurutan, jeda 5 menit',
                     'Jam tiap giliran bisa diubah di Ruang dan jam',
                 ],
             ],

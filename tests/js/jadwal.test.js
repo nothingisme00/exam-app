@@ -18,8 +18,7 @@ import {
     susunJadwal,
     susunJadwalHari,
     susunRuang,
-    susunSusulan,
-    letakSiswa,
+    siswaSusulan,
     susunGiliran,
     titikMapel,
     tujuanPindah,
@@ -1040,51 +1039,51 @@ describe('siswa ujian lain ikut ruang kelasnya di jam itu', () => {
         expect(papan.kosong.map((satu) => satu.nama)).toEqual(['XI LAYKES A'])
     })
 })
-
-// Jadwal susulan berisi beberapa ujian lintas jenjang dan mapel, keputusan
-// pemilik produk 6 Desember 2026.
-describe('pilihan ujian jadwal susulan', () => {
-    const paket = (id, mapel, tingkat, tidakDatang, nama = 'UAS ' + mapel) => ({
+// Jadwal susulan per jenjang dan berurutan per siswa, keputusan pemilik
+// produk 7 Desember 2026.
+describe('jadwal susulan', () => {
+    const orang = (id, nama, kelas, tidakDatang = true) => ({ id, nama, kelas, tidak_datang: tidakDatang })
+    const paket = (id, mapel, tingkat, siswa, nama = 'UAS ' + mapel) => ({
         id,
         nama,
         mapel,
         tingkat_angka: tingkat,
         tingkat: tingkat ? 'Kelas ' + { 10: 'X', 11: 'XI' }[tingkat] : null,
-        tidak_datang: tidakDatang,
-        siswa: [],
+        tidak_datang: siswa.filter((satu) => satu.tidak_datang).length,
+        siswa,
     })
 
-    it('per jenjang lewat angka, Lainnya paling akhir, belum pernah dipisah', () => {
-        const kelompok = susunSusulan([
-            paket(1, 'Fisika', null, 1),
-            paket(2, 'Matematika', 11, 3),
-            paket(3, 'Sejarah', 10, 0),
-            paket(4, 'Biologi', 10, 2),
+    it('satu baris per siswa, ujiannya menurut urutan paket, urut kelas lalu nama', () => {
+        const baris = siswaSusulan([
+            paket(1, 'Agama Islam', 10, [orang(5, 'Cut Zahra', 'X LAYKES B'), orang(4, 'Mujahid', 'X DKV')]),
+            paket(2, 'Matematika', 10, [orang(5, 'Cut Zahra', 'X LAYKES B'), orang(6, 'Ani', 'X LAYKES B', false)]),
         ])
 
-        expect(kelompok.map((satu) => [satu.nama, satu.jumlahTidakDatang])).toEqual([['Kelas X', 2], ['Kelas XI', 3], ['Lainnya', 1]])
-        expect(kelompok[0].tidakDatang.map((satu) => satu.id)).toEqual([4])
-        expect(kelompok[0].belumPernah.map((satu) => satu.id)).toEqual([3])
-        expect(kelompok.at(-1).kunci).toBeNull()
+        expect(baris.map((satu) => [satu.nama, satu.tidakDatang, satu.ujian.map((butir) => [butir.judul, butir.tidak_datang])])).toEqual([
+            ['Mujahid', true, [['Agama Islam', true]]],
+            ['Ani', false, [['Matematika', false]]],
+            ['Cut Zahra', true, [['Agama Islam', true], ['Matematika', true]]],
+        ])
+        expect(baris[0].jenjang).toBe('Kelas X')
     })
 
-    it('judul nama mapel, nama paket kalau mapelnya kembar di jenjang itu', () => {
-        const [kelas] = susunSusulan([
-            paket(1, 'Kimia', 10, 1, 'UTS Kimia X'),
-            paket(2, 'Kimia', 10, 0, 'UAS Kimia X'),
-            paket(3, 'Fisika', 10, 1),
+    it('ujian tanpa siswa tidak datang tidak ikut, kelas berangka dibaca angka', () => {
+        const baris = siswaSusulan([
+            paket(1, 'Fisika', 10, [orang(1, 'Budi', 'X 10'), orang(2, 'Ani', 'X 9')]),
+            paket(2, 'Sejarah', 10, [orang(3, 'Citra', 'X 1', false)]),
         ])
 
-        expect(kelas.tidakDatang.map((satu) => satu.judul)).toEqual(['UTS Kimia X', 'Fisika'])
-        expect(kelas.belumPernah[0].judul).toBe('UAS Kimia X')
+        expect(baris.map((satu) => satu.kelas)).toEqual(['X 9', 'X 10'])
     })
 
-    it('letak siswa menyebut tiap ujian yang mencentangnya', () => {
-        const letak = letakSiswa([{ paket_id: 8, siswa_id: [2, 3] }, { paket_id: 7, siswa_id: [1, 2] }])
+    it('judul nama paket kalau mapelnya kembar di jenjang itu', () => {
+        const [satu] = siswaSusulan([
+            paket(1, 'Kimia', 10, [orang(1, 'Budi', 'X 1')], 'UTS Kimia X'),
+            paket(2, 'Kimia', 10, [orang(1, 'Budi', 'X 1')], 'UAS Kimia X'),
+            paket(3, 'Kimia', 11, [orang(2, 'Ani', 'XI 1')]),
+        ])
 
-        expect(letak.get(1)).toEqual([7])
-        expect(letak.get(2)).toEqual([8, 7])
-        expect(letak.get(3)).toEqual([8])
+        expect(satu.ujian.map((butir) => butir.judul)).toEqual(['UTS Kimia X', 'UAS Kimia X'])
     })
 
     const durasi = { 7: 90, 8: 60, 9: 45 }

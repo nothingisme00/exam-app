@@ -905,59 +905,55 @@ export function kelompokPaket(paket) {
         })
 }
 
-// Langkah Ujian di Jadwal susulan, keputusan pemilik produk 6 Desember 2026:
-// satu ruang susulan bisa berisi beberapa ujian lintas jenjang dan mapel.
-// Paket dikelompokkan per jenjang seperti Jadwalkan ujian, dan yang hanya
-// berisi siswa belum pernah dijadwalkan (biasanya ujiannya belum digelar)
-// dipisah di bawah. Urutan server, tidak datang terbanyak dulu, tetap.
-export function susunSusulan(paket) {
-    const jenjang = new Map()
+// Jadwal susulan per jenjang, keputusan pemilik produk 7 Desember 2026:
+// operator memilih jenjang, lalu semua siswa yang tidak datang beserta semua
+// ujiannya terpilih sendiri. Satu baris per siswa. Urutan ujian tiap siswa
+// adalah urutan paket dari server (paling banyak tidak datang dulu), sama
+// untuk semua siswa, dan itulah urutan gilirannya di susunGiliran. Paket
+// yang belum punya siswa tidak datang, biasanya ujian yang belum digelar,
+// tidak ikut. Judul mapel kembar dibedakan per jenjang lewat judulPaket.
+export function siswaSusulan(paket) {
+    const judul = new Map()
 
-    for (const satu of paket) {
-        const kunci = satu.tingkat_angka ?? null
+    for (const kunci of new Set(paket.map((satu) => satu.tingkat_angka ?? null))) {
+        const sejenjang = paket.filter((satu) => (satu.tingkat_angka ?? null) === kunci)
+        const tulis = judulPaket(sejenjang)
 
-        if (! jenjang.has(kunci)) {
-            jenjang.set(kunci, { kunci, nama: kunci === null ? 'Lainnya' : satu.tingkat, paket: [] })
-        }
-
-        jenjang.get(kunci).paket.push(satu)
+        sejenjang.forEach((satu) => judul.set(satu.id, tulis(satu)))
     }
 
-    return [...jenjang.values()]
-        .sort((a, b) => (a.kunci ?? Infinity) - (b.kunci ?? Infinity))
-        .map(({ paket: isi, ...satu }) => {
-            const judul = judulPaket(isi)
-            const daftar = isi.map((butir) => ({ ...butir, judul: judul(butir) }))
+    const baris = new Map()
 
-            return {
-                ...satu,
-                tidakDatang: daftar.filter((butir) => butir.tidak_datang > 0),
-                belumPernah: daftar.filter((butir) => ! butir.tidak_datang),
-                jumlahTidakDatang: daftar.reduce((jumlah, butir) => jumlah + butir.tidak_datang, 0),
+    for (const satu of paket.filter((butir) => butir.tidak_datang > 0)) {
+        for (const siswa of satu.siswa) {
+            if (! baris.has(siswa.id)) {
+                baris.set(siswa.id, {
+                    id: siswa.id,
+                    nama: siswa.nama,
+                    kelas: siswa.kelas,
+                    tingkat: satu.tingkat_angka ?? null,
+                    jenjang: satu.tingkat_angka ? satu.tingkat : 'Lainnya',
+                    tidakDatang: false,
+                    ujian: [],
+                })
             }
-        })
-}
 
-// Ujian mana saja yang mencentang tiap siswa, menurut urutan ujian
-// dicentang, dari [{ paket_id, siswa_id }]. Letak di larik itu nomor
-// gilirannya, lihat susunGiliran.
-export function letakSiswa(ujian) {
-    const letak = new Map()
+            const isi = baris.get(siswa.id)
 
-    for (const { paket_id: paket, siswa_id: siswa } of ujian) {
-        for (const id of siswa) {
-            letak.set(id, [...(letak.get(id) ?? []), paket])
+            isi.tidakDatang ||= siswa.tidak_datang
+            isi.ujian.push({ paket_id: satu.id, judul: judul.get(satu.id), tidak_datang: siswa.tidak_datang })
         }
     }
 
-    return letak
+    return [...baris.values()].sort((a, b) => a.kelas.localeCompare(b.kelas, 'id', { numeric: true })
+        || a.nama.localeCompare(b.nama, 'id'))
 }
 
 export const JEDA_GILIRAN_MENIT = 5
 
 // Siswa yang bolong beberapa ujian mengerjakannya berurutan di ruang yang
 // sama, keputusan pemilik produk 7 Desember 2026. Ujian pertama tiap siswa
-// (menurut urutan dicentang) masuk giliran 1, ujian keduanya giliran 2, dan
+// (menurut urutan larik ujian) masuk giliran 1, ujian keduanya giliran 2, dan
 // seterusnya. Giliran berikutnya mulai 5 menit sesudah ujian terlama giliran
 // sebelumnya selesai, kecuali jamnya diubah operator di jamDiubah[nomor].
 // Tiap giliran disimpan server sebagai satu jadwal dengan token sendiri.

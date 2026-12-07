@@ -1440,6 +1440,24 @@ class SesiUjianTest extends TestCase
         $this->assertEquals([$siti->id => $bin->id], $sesi[1]->peserta()->pluck('paket_id', 'siswa_id')->all());
     }
 
+    // Memilih X, XI, dan XII sekaligus bisa lebih dari 20 ujian di giliran
+    // pertama, jadi batas ujian per giliran sama dengan Jadwalkan ujian.
+    public function test_susulan_menerima_lebih_dari_20_ujian_dalam_satu_giliran(): void
+    {
+        $mtk = $this->paketTerkunci('UAS Matematika');
+        $siswa = $this->isiKelas($this->kelas, array_map(fn (int $nomor) => 'Siswa '.$nomor, range(1, 21)));
+
+        $this->actingAs($this->panitia)->post('/operator/sesi/susulan', [
+            'ruangan' => 'Ruang Susulan',
+            'giliran' => [['jadwal_mulai' => '2026-12-10 07:30', 'ujian' => array_map(
+                fn ($satu) => ['paket_id' => $mtk->id, 'siswa_id' => [$satu->id]],
+                $siswa,
+            )]],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(21, SesiUjian::where('ruangan', 'Ruang Susulan')->sole()->peserta()->count());
+    }
+
     public function test_susulan_menolak_giliran_yang_bertumpuk(): void
     {
         $mtk = $this->paketTerkunci('UAS Matematika', ['durasi_menit' => 90]);

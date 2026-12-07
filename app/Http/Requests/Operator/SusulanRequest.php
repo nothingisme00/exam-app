@@ -34,7 +34,7 @@ class SusulanRequest extends Isian
             'ruangan' => ['required', 'string', 'max:50'],
             'giliran' => ['required', 'array', 'min:1', 'max:'.SesiUjianController::SUSULAN_PALING_BANYAK],
             'giliran.*.jadwal_mulai' => ['required', 'date'],
-            'giliran.*.ujian' => ['required', 'array', 'min:1', 'max:'.SesiUjianController::SUSULAN_PALING_BANYAK],
+            'giliran.*.ujian' => ['required', 'array', 'min:1', 'max:'.SesiUjianController::JADWAL_PALING_BANYAK],
             'giliran.*.ujian.*.paket_id' => [
                 'required',
                 Rule::exists('paket_ujian', 'id')
