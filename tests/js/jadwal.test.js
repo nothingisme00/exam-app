@@ -18,6 +18,7 @@ import {
     susunJadwal,
     susunJadwalHari,
     susunRuang,
+    rekapSusulan,
     siswaSusulan,
     lamaSusulan,
     tambahMenit,
@@ -1050,8 +1051,41 @@ describe('jadwal susulan', () => {
         mapel,
         tingkat_angka: tingkat,
         tingkat: tingkat ? 'Kelas ' + { 10: 'X', 11: 'XI' }[tingkat] : null,
+        jenis_ujian: nama.split(' ')[0],
         tidak_datang: siswa.filter((satu) => satu.tidak_datang).length,
         siswa,
+    })
+
+    it('rekap WhatsApp per mapel satu jenjang, siswa urut kelas lalu nama', () => {
+        const daftar = [
+            paket(1, 'Agama Islam', 10, [orang(5, 'Zahra', 'X LAYKES B'), orang(4, 'Mujahid', 'X DKV'), orang(6, 'Ani', 'X DKV', false)]),
+            paket(2, 'Matematika', 10, [orang(5, 'Zahra', 'X LAYKES B')]),
+            paket(3, 'Fisika', 11, [orang(7, 'Budi', 'XI 1')]),
+        ]
+
+        expect(rekapSusulan(daftar, 10, (jenis) => jenis === 'UAS' ? 'PAS' : jenis)).toBe([
+            '*SISWA BELUM UJIAN PAS - KELAS X*',
+            '',
+            '*Agama Islam* (2 siswa)',
+            '1. Mujahid - X DKV',
+            '2. Zahra - X LAYKES B',
+            '',
+            '*Matematika* (1 siswa)',
+            '1. Zahra - X LAYKES B',
+            '',
+            'Jumlah: 2 siswa, 2 ujian',
+        ].join('\n'))
+    })
+
+    it('rekap tanpa sebutan kalau jenis ujiannya campur, kosong kalau tidak ada yang belum ujian', () => {
+        const daftar = [
+            paket(1, 'Kimia', 10, [orang(1, 'Budi', 'X 1')], 'UTS Kimia X'),
+            paket(2, 'Kimia', 10, [orang(1, 'Budi', 'X 1')], 'UAS Kimia X'),
+            paket(3, 'Sejarah', null, [orang(2, 'Ani', 'X 1', false)]),
+        ]
+
+        expect(rekapSusulan(daftar, 10).split('\n').slice(0, 3)).toEqual(['*SISWA BELUM UJIAN - KELAS X*', '', '*UTS Kimia X* (1 siswa)'])
+        expect(rekapSusulan(daftar, null)).toBeNull()
     })
 
     it('satu baris per siswa, ujiannya menurut urutan paket, urut kelas lalu nama', () => {

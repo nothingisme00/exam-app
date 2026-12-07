@@ -34,6 +34,14 @@ return [
                     'Jam selesai susulan bisa diatur sendiri',
                 ],
             ],
+            [
+                'ikon' => 'salin',
+                'judul' => 'Salin rekap susulan',
+                'isi' => [
+                    'Satu tombol per jenjang di Jadwal susulan',
+                    'Siap ditempel di WhatsApp',
+                ],
+            ],
         ],
     ],
     [

@@ -949,6 +949,43 @@ export function siswaSusulan(paket) {
         || a.nama.localeCompare(b.nama, 'id'))
 }
 
+// Rekap siswa yang belum ujian satu jenjang untuk ditempel di WhatsApp,
+// keputusan pemilik produk 7 Desember 2026. Per mapel menurut urutan server,
+// siswanya urut kelas lalu nama. Sebutan ujian hanya ditulis kalau semua
+// paket jenjang itu satu jenis, lewat sebut dari halaman, karena sebutUjian
+// membaca props Inertia. Null kalau tidak ada siswa yang belum ujian.
+export function rekapSusulan(paket, tingkat, sebut = (jenis) => jenis) {
+    const isi = paket.filter((satu) => (satu.tingkat_angka ?? null) === tingkat)
+    const judul = judulPaket(isi)
+    const daftar = isi
+        .map((satu) => ({
+            judul: judul(satu),
+            siswa: satu.siswa
+                .filter((orang) => orang.tidak_datang)
+                .sort((a, b) => a.kelas.localeCompare(b.kelas, 'id', { numeric: true }) || a.nama.localeCompare(b.nama, 'id')),
+        }))
+        .filter((satu) => satu.siswa.length)
+
+    if (daftar.length === 0) {
+        return null
+    }
+
+    const jenis = new Set(isi.filter((satu) => satu.tidak_datang > 0).map((satu) => satu.jenis_ujian))
+    const nama = tingkat === null ? 'Lainnya' : isi[0].tingkat
+    const baris = ['*SISWA BELUM UJIAN ' + (jenis.size === 1 ? sebut([...jenis][0]) + ' - ' : '- ') + nama.toUpperCase() + '*']
+
+    for (const satu of daftar) {
+        baris.push('', '*' + satu.judul + '* (' + satu.siswa.length + ' siswa)')
+        satu.siswa.forEach((orang, urut) => baris.push((urut + 1) + '. ' + orang.nama + ' - ' + orang.kelas))
+    }
+
+    const siswa = new Set(daftar.flatMap((satu) => satu.siswa.map((orang) => orang.id)))
+
+    baris.push('', 'Jumlah: ' + siswa.size + ' siswa, ' + daftar.length + ' ujian')
+
+    return baris.join('\n')
+}
+
 // Siswa yang bolong beberapa ujian mengerjakannya satu per satu di jadwal
 // susulan yang sama dan langsung lanjut, keputusan pemilik produk 7 Desember
 // 2026. Dari [{ nama, durasi: [menit tiap ujian menurut urutan] }]:

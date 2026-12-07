@@ -13033,6 +13033,15 @@ Hal yang gampang rusak:
    operator mengubahnya (`jarak`). `tambahMenit` disusun dari angka, bukan UTC.
 4. Batas ujian per kiriman `JADWAL_PALING_BANYAK` (60), karena memilih X, XI,
    dan XII sekaligus bisa lebih dari 20. `SUSULAN_PALING_BANYAK` sudah dibuang.
+5. **Salin rekap untuk WhatsApp per jenjang** di kartu Jenjang, permintaan
+   pemilik produk di malam yang sama. Ditanya isinya, ia memilih rekap siswa
+   yang belum ujian (per mapel, siswa dan kelasnya, jumlah di akhir), bukan
+   pengumuman jadwal dengan jam dan ruang. Teksnya dari `rekapSusulan` di
+   `resources/js/jadwal.js`, judul mapel lewat `judulPaket` yang sama dengan
+   halaman, dan sebutan ujian dari `sebutUjian` yang dikirim halaman, hanya
+   kalau semua paket jenjang itu satu jenis. Tombolnya untuk tiap jenjang yang
+   punya siswa tidak datang, tidak bergantung pada jenjang yang dipilih, dan
+   menyalin lewat `salinTeks` yang punya cadangan untuk alamat http.
 
 Tesnya di `tests/Feature/Api/UjianBeruntunTest.php`, `SesiUjianTest`,
 `tests/js/jadwal.test.js`, dan `tests/js/pesan.test.js`.

@@ -7,7 +7,9 @@ import Isian from '../../Komponen/Isian.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { cocokCari } from '../../hadir.js'
-import { lamaSusulan, siswaSusulan, tambahMenit } from '../../jadwal.js'
+import { lamaSusulan, rekapSusulan, siswaSusulan, tambahMenit } from '../../jadwal.js'
+import { salinTeks } from '../../salin.js'
+import { sebutUjian } from '../../sebutan.js'
 
 // Jadwal susulan per jenjang, keputusan pemilik produk 7 Desember 2026:
 // ketuk Kelas X, maka semua siswa Kelas X yang tidak datang beserta semua
@@ -49,6 +51,31 @@ const jenjang = computed(() => {
 // dibuka dari tombol Jadwal susulan, atau jenjang pertama.
 const awal = props.paket.find((satu) => satu.id === props.paketAwal)
 const dipilih = ref(jenjang.value.length ? [awal ? (awal.tingkat_angka ?? null) : jenjang.value[0].kunci] : [])
+
+// Kunci jenjang ditulis sebagai teks, karena Lainnya berkunci null.
+const tersalin = ref('')
+const gagalSalin = ref(false)
+
+async function salinRekap(satu) {
+    const isi = rekapSusulan(props.paket, satu.kunci, sebutUjian)
+
+    if (! isi) {
+        return
+    }
+
+    const berhasil = await salinTeks(isi)
+
+    gagalSalin.value = ! berhasil
+
+    if (berhasil) {
+        tersalin.value = String(satu.kunci)
+        setTimeout(() => {
+            if (tersalin.value === String(satu.kunci)) {
+                tersalin.value = ''
+            }
+        }, 2000)
+    }
+}
 
 function alihJenjang(kunci) {
     dipilih.value = dipilih.value.includes(kunci)
@@ -233,6 +260,25 @@ const kosong = useForm({ ruangan: '', jadwal_mulai: '', jadwal_selesai: '' })
                             <span v-else><span class="sr-only sm:not-sr-only">Kelas </span>{{ satu.nama.replace('Kelas ', '') }}</span>
                             <span v-if="satu.jumlah" class="text-sm font-normal opacity-80">{{ satu.jumlah }}</span>
                         </button>
+                    </div>
+
+                    <!-- Rekap siswa yang belum ujian untuk grup WhatsApp guru,
+                         satu tombol per jenjang, keputusan pemilik produk 7
+                         Desember 2026. Tidak bergantung pada jenjang yang dipilih. -->
+                    <div v-if="jenjang.some((satu) => satu.jumlah)" class="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-4">
+                        <span class="text-sm text-slate-600">Rekap untuk WhatsApp</span>
+                        <template v-for="satu in jenjang" :key="'salin-' + (satu.kunci ?? 'lainnya')">
+                            <button
+                                v-if="satu.jumlah"
+                                type="button"
+                                class="tombol tombol-sekunder tombol-kecil"
+                                @click="salinRekap(satu)"
+                            >
+                                <Ikon :nama="tersalin === String(satu.kunci) ? 'centang' : 'salin'" kelas="h-4 w-4" />
+                                {{ tersalin === String(satu.kunci) ? 'Tersalin' : 'Salin ' + satu.nama }}
+                            </button>
+                        </template>
+                        <p v-if="gagalSalin" class="basis-full text-sm text-amber-800">Tidak bisa menyalin di browser ini.</p>
                     </div>
                 </section>
 
