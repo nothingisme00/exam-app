@@ -200,7 +200,12 @@ class AnalisisButir
                 'siswa.kelas' => fn ($kelas) => $kelas->where('tahun_ajaran_id', $paket->tahun_ajaran_id),
                 'dikumpulkanOleh:id,nama',
             ])
-            ->get();
+            ->get()
+            // Siswa susulan punya baris tidak datang di ruang pertama dan baris
+            // di ruang susulan. Yang ditulis cukup satu, yang paling jauh.
+            ->groupBy('siswa_id')
+            ->map(fn ($milik) => $milik->reduce(fn ($pilih, PesertaUjian $satu) => HasilUjian::lebihJauh($pilih, $satu)))
+            ->values();
 
         // Layar rekap guru dipilah per kelas dan urut buku absen, sama
         // dengan daftar hadir, keputusan pemilik produk 4 Desember 2026.

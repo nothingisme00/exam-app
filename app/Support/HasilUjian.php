@@ -274,8 +274,10 @@ class HasilUjian
         ]);
     }
 
-    // Dikumpulkan terakhir, lalu mengerjakan, lalu belum masuk terakhir.
-    private static function lebihJauh(?PesertaUjian $a, PesertaUjian $b): PesertaUjian
+    // Kepesertaan yang paling jauh dari dua: dikumpulkan terakhir, lalu
+    // mengerjakan, lalu belum masuk terakhir. Dipakai juga rekap nilai guru
+    // supaya siswa susulan hanya ditulis sekali.
+    public static function lebihJauh(?PesertaUjian $a, PesertaUjian $b): PesertaUjian
     {
         if ($a === null) {
             return $b;

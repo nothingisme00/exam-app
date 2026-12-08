@@ -13087,6 +13087,14 @@ Hal yang gampang rusak:
    lima baris, jadi tiap paketnya hanya 1 dari 5 baris, di bawah seperempat,
    dan kelasnya dibuang. Absen pengawas ikut benar karena satu pintu. Tesnya
    `test_kelas_siswa_dengan_banyak_ujian_tetap_tertulis_di_ruangnya`.
+9. **Siswa susulan ditulis sekali di rekap nilai guru,** laporan pemilik
+   produk 8 Desember 2026: namanya muncul dua kali di cetak daftar nilai, satu
+   bertanda strip dari ruang pertama yang tidak ia datangi. `AnalisisButir::rekap`
+   sekarang memilih satu kepesertaan per siswa lewat `HasilUjian::lebihJauh`
+   (sekarang public), jadi layar Rekap nilai, Excel, dan cetak guru maupun
+   operator ikut. Hitungan siswa di daftar Hasil memakai
+   `count(distinct siswa_id)`. Tesnya
+   `test_siswa_susulan_ditulis_sekali_dengan_nilai_susulannya`.
 
 Per jenjang diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 dengan
 paket 20 yang dikunci sementara untuk Kelas X: dua jadwal Ruang Susulan X dan

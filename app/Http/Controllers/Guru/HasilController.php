@@ -40,7 +40,8 @@ class HasilController extends Controller
             ->whereIn('status', ['terkunci', 'selesai'])
             ->with('mapel:id,nama')
             ->withCount([
-                'peserta',
+                // Per siswa, karena siswa susulan punya dua kepesertaan.
+                'peserta' => fn ($isi) => $isi->select(DB::raw('count(distinct siswa_id)')),
                 'peserta as sudah_mengumpulkan' => fn ($isi) => $isi->where('status', 'dikumpulkan'),
                 'peserta as sudah_dirilis' => fn ($isi) => $isi->where('dirilis', true),
                 'soal as jumlah_esai' => fn ($isi) => $isi->where('jenis', 'esai'),

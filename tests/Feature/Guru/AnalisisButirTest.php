@@ -115,6 +115,37 @@ class AnalisisButirTest extends TestCase
         );
     }
 
+    // Siswa susulan punya dua kepesertaan di paket yang sama: tidak datang di
+    // ruang pertama, lalu mengerjakan di ruang susulan. Namanya cukup sekali,
+    // laporan pemilik produk 8 Desember 2026.
+    public function test_siswa_susulan_ditulis_sekali_dengan_nilai_susulannya(): void
+    {
+        $this->isiPeserta(2, fn (int $nomor) => [0 => true, 1 => true, 2 => true]);
+
+        $susulan = $this->paket->peserta()->first();
+        $ruangPertama = $this->sesi->replicate()->fill(['ruangan' => 'Ruang Lama', 'status' => 'ditutup']);
+        $ruangPertama->save();
+        $ruangPertama->peserta()->create([
+            'siswa_id' => $susulan->siswa_id,
+            'paket_id' => $this->paket->id,
+            'status' => 'belum_masuk',
+        ]);
+
+        $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/rekap')->assertInertia(
+            function (AssertableInertia $halaman) use ($susulan) {
+                $rekap = collect($halaman->toArray()['props']['rekap']);
+
+                $this->assertCount(2, $rekap);
+                $this->assertSame($susulan->id, $rekap->firstWhere('nama', $susulan->siswa->nama)['id']);
+                $this->assertEquals(100, $rekap->firstWhere('id', $susulan->id)['nilai']);
+            }
+        );
+
+        $this->actingAs($this->guru)->get('/guru/hasil')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('paket.0.jumlah_peserta', 2)
+        );
+    }
+
     // Rekap per kelas, keputusan pemilik produk 4 Desember 2026. Absen dari
     // buku absen kelas, bukan urutan nama.
     public function test_rekap_membawa_kelas_jenjang_dan_absen(): void
