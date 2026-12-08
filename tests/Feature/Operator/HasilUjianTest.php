@@ -113,6 +113,34 @@ class HasilUjianTest extends TestCase
         $this->assertSame('belum_ujian', $this->keadaan()[$belum->nama]);
     }
 
+    // Masih ada siswa yang belum ujian: belum lengkap tetapi tetap boleh
+    // dicetak, keputusan pemilik produk 8 Desember 2026. Siswa yang sudah
+    // mengerjakan susulan tidak terhitung lagi.
+    public function test_paket_yang_siswanya_belum_ujian_semua_belum_lengkap(): void
+    {
+        $this->kumpulkan(80);
+        $this->sesi->update(['status' => 'ditutup']);
+        $siti = $this->siswaBaru('Siti', 2);
+        $this->sesi->peserta()->create(['siswa_id' => $siti->id, 'paket_id' => $this->paket->id, 'status' => 'belum_masuk']);
+
+        $paket = HasilUjian::untuk($this->tahun, 'UAS')['paket']->first();
+        $this->assertSame('belum_semua', $paket['keadaan']);
+        $this->assertSame(1, $paket['belum_ikut']);
+        $this->assertSame('1 belum ujian', $paket['keadaan_teks']);
+        $this->assertSame(1, $paket['dikumpulkan']);
+
+        $this->actingAs($this->operator)->get('/operator/hasil/'.$this->paket->id.'/cetak')->assertOk();
+
+        $susulan = $this->sesi->replicate()->fill(['ruangan' => 'Ruang Susulan']);
+        $susulan->save();
+        $susulan->peserta()->create(['siswa_id' => $siti->id, 'paket_id' => $this->paket->id, 'status' => 'dikumpulkan', 'dikumpulkan_pada' => now(), 'nilai' => 70]);
+
+        $paket = HasilUjian::untuk($this->tahun, 'UAS')['paket']->first();
+        $this->assertSame('lengkap', $paket['keadaan']);
+        $this->assertSame(0, $paket['belum_ikut']);
+        $this->assertSame(2, $paket['siswa']);
+    }
+
     public function test_berkas_berisi_ringkasan_lalu_leger_per_jenjang(): void
     {
         $bahasa = $this->buatPaketDraf(['nama' => 'UAS Bahasa', 'mapel_id' => $this->mapelLain()->id, 'status' => 'terkunci']);

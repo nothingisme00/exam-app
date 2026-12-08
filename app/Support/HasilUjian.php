@@ -45,7 +45,7 @@ class HasilUjian
             ->where('tahun_ajaran_id', $tahun->id)
             ->where('jenis_ujian', $jenis)
             ->whereIn('status', ['terkunci', 'selesai'])
-            ->with(['mapel:id,nama,jurusan,agama', 'pembuat:id,nama', 'kelas:kelas.id'])
+            ->with(['mapel:id,nama,jurusan,agama', 'pembuat:id,nama', 'kelas:kelas.id,kelas.nama'])
             ->withCount([
                 'peserta as dikumpulkan' => fn ($isi) => $isi->where('status', 'dikumpulkan'),
                 'peserta as dirilis' => fn ($isi) => $isi->where('status', 'dikumpulkan')->where('dirilis', true),
@@ -101,19 +101,29 @@ class HasilUjian
                 ? 0
                 : max(0, $satu->dikumpulkan * $satu->jumlah_esai - (int) $esaiBerskor->get($satu->id, 0));
 
-            $keadaan = match (true) {
-                $tersegel->get($satu->id, false) => 'belum_ujian',
-                KoreksiEsai::alasanBelumBisa($satu) !== null => 'berjalan',
-                $esaiBelum > 0 => 'esai',
-                default => 'lengkap',
-            };
-
             // Siswa yang sudah ikut paket lain bermapel sama tidak ditagih di
             // sini, karena ia sudah tercatat di sana. Sama dengan aturan
             // JadwalSiswa::sudahIkut.
             $belumDijadwalkan = $sasaran[$satu->id]
                 ->reject(fn ($siswa) => isset($ikutMapel[$satu->mapel_id][$siswa->id]))
                 ->count();
+
+            // Siswa yang belum mengumpulkan di mapel ini, dari kepesertaan
+            // terbaiknya, jadi yang sudah mengerjakan susulan tidak terhitung.
+            $milik = $peserta->where('paket_id', $satu->id)->unique('siswa_id');
+            $belumIkut = $milik->filter(fn (PesertaUjian $orang) => $ikutMapel[$satu->mapel_id][$orang->siswa_id]->status !== 'dikumpulkan')
+                ->count() + $belumDijadwalkan;
+            $siswa = $milik->count() + $belumDijadwalkan;
+
+            // Belum semua ujian tetap belum lengkap, tetapi boleh dicetak dan
+            // diunduh, keputusan pemilik produk 8 Desember 2026.
+            $keadaan = match (true) {
+                $tersegel->get($satu->id, false) => 'belum_ujian',
+                KoreksiEsai::alasanBelumBisa($satu) !== null => 'berjalan',
+                $esaiBelum > 0 => 'esai',
+                $belumIkut > 0 => 'belum_semua',
+                default => 'lengkap',
+            };
 
             return [
                 'id' => $satu->id,
@@ -125,8 +135,10 @@ class HasilUjian
                 'tingkat' => $satu->tingkat,
                 'jenjang' => PaketUjian::namaTingkat($satu->tingkat) ?? 'Lainnya',
                 'guru' => $satu->pembuat?->nama,
-                'siswa' => $peserta->where('paket_id', $satu->id)->unique('siswa_id')->count() + $belumDijadwalkan,
-                'dikumpulkan' => $satu->dikumpulkan,
+                'rombel' => $satu->kelas->pluck('nama')->values(),
+                'siswa' => $siswa,
+                'dikumpulkan' => $siswa - $belumIkut,
+                'belum_ikut' => $belumIkut,
                 'belum_dijadwalkan' => $belumDijadwalkan,
                 'esai_belum' => $esaiBelum,
                 'dirilis' => $satu->dikumpulkan > 0 && $satu->dirilis >= $satu->dikumpulkan,
@@ -135,6 +147,7 @@ class HasilUjian
                     'belum_ujian' => 'Belum ujian',
                     'berjalan' => 'Ujian belum selesai',
                     'esai' => $esaiBelum.' esai belum dikoreksi',
+                    'belum_semua' => $belumIkut.' belum ujian',
                     'lengkap' => 'Lengkap',
                 },
             ];

@@ -47,6 +47,7 @@ class HasilUjianExcel
     private const KEADAAN = [
         'lengkap' => ['D1FAE5', '065F46'],
         'esai' => ['FEF3C7', '92400E'],
+        'belum_semua' => ['FEF3C7', '92400E'],
         'berjalan' => [self::ABU, self::ABU_TULISAN],
         'belum_ujian' => [self::ABU, self::ABU_TULISAN],
     ];

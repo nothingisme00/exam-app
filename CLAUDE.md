@@ -12393,13 +12393,38 @@ Hal yang gampang rusak:
     sembilan halaman ditambah satu halaman Ringkasan.
 12. Seluruh sekolah dibaca dalam sekitar 13 query, diukur di SMK Contoh.
 
-**Tombol saring Semua, Umum, tiap jurusan, dan Agama** di atas Perlu
-diselesaikan sejak 8 Desember 2026, permintaan pemilik produk, urutannya sama
-dengan langkah Mapel untuk di Paket baru. Hanya kelompok yang punya paket di
-jenjang yang sedang dibuka, hanya kalau lebih dari satu, dan kembali ke Semua
-begitu jenjang berganti. Tiap paket membawa `jurusan` dan `agama` mapelnya
-dari `HasilUjian::untuk`. Hanya menyaring layar, unduhan dan cetak per jenjang
-tetap seluruh mapel.
+**Layar ditata ulang 8 Desember 2026 mengikuti gambar contoh "Rekap
+Kelengkapan Nilai" pemilik produk.** Dari atas: tombol UTS dan UAS, kartu
+jenjang berjajar (lencana Lengkap atau "3 belum", "19 / 19 mapel", batang),
+kartu ringkasan jenjang (Cetak, Unduh rekap, empat kotak Rombel, Siswa, Mata
+pelajaran, Kelengkapan, lalu "Siap dicetak" atau "Belum lengkap"), lalu kartu
+Daftar mata pelajaran berisi cari mapel atau guru, tombol Semua, Umum, tiap
+jurusan, Agama (urutan langkah Mapel untuk di Paket baru), kotak bersambung
+status Semua, Belum lengkap, Lengkap, dan satu tabel. Bagian Perlu
+diselesaikan dan Lengkap yang terpisah sudah dibuang. Yang sengaja tidak
+diikuti dari gambar: kalimat penjelasan di bawah judul, judul kolom kapital,
+dan judul halaman selain Hasil ujian. Hal yang gampang rusak:
+
+1. **Keadaan `belum_semua`,** keputusan pemilik produk: esai beres tetapi
+   masih ada siswa sasaran yang belum mengumpulkan, ditulis "3 belum ujian".
+   Dihitung belum lengkap, tetapi Cetak dan Unduh paket itu tetap bisa, karena
+   yang ditolak hanya `belum_ujian` (paket tersegel). `HasilUjianExcel::KEADAAN`
+   memakai warna kuning yang sama dengan `esai`.
+2. **`belum_ikut` dan `dikumpulkan` dari kepesertaan terbaik siswa di mapel
+   itu** (`$ikutMapel`), ditambah `belum_dijadwalkan`, jadi siswa yang tidak
+   datang lalu sudah mengerjakan susulan tidak terhitung belum ujian.
+   `dirilis` tetap membaca hitungan `dikumpulkan` milik paket itu sendiri.
+3. **`rombel` dari relasi `kelas` yang dimuat `kelas.id,kelas.nama`,** ditulis
+   dua nama lalu "+ 5 kelas" kalau lebih dari tiga.
+4. **Tabelnya `tabel-hp-sedang`,** kembaran `tabel-hp-lebar` di `app.css`
+   yang menumpuk di bawah wadah 48rem, karena enam kolom ini muat sekitar 760
+   piksel. Diukur tanpa luap di 1024 (jadi kartu, bilah terbuka), 1366, dan
+   1920.
+5. Saringan jurusan, status, dan cari hanya di layar dan kembali kosong begitu
+   jenjang berganti. Angka tombol status dihitung sesudah saringan jurusan dan
+   cari. Unduhan dan cetak per jenjang tetap seluruh mapel.
+
+Tesnya `test_paket_yang_siswanya_belum_ujian_semua_belum_lengkap`.
 
 **Laporan resmi berkop untuk PDF** di hari yang sama, atas permintaan pemilik
 produk. Alamatnya `GET /operator/hasil/cetak?jenis=&jenjang=`

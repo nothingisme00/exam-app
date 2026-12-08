@@ -864,6 +864,36 @@ body {
         }
     }
 
+    /* Sama dengan tabel-hp-lebar untuk tabel sekitar 760 piksel, misalnya
+       daftar mapel Hasil ujian operator. 8 Desember 2026. */
+    @container (max-width: 47.99rem) {
+        .tabel-hp-sedang thead {
+            @apply sr-only;
+        }
+
+        .tabel-hp-sedang tbody,
+        .tabel-hp-sedang td {
+            display: block !important;
+        }
+
+        .tabel-hp-sedang tr {
+            display: flex !important;
+            flex-direction: column;
+            padding: 0.75rem 1rem !important;
+        }
+
+        .tabel-hp-sedang td {
+            padding: 0.125rem 0 !important;
+            text-align: left !important;
+            white-space: normal !important;
+        }
+
+        .tabel-hp-sedang td[data-label]::before {
+            content: attr(data-label) ' ';
+            @apply text-slate-500;
+        }
+    }
+
     /* Baris judul tabel. Huruf biasa, bukan kapital, sejak Gaya Berwarna. */
     /* Kotak bersambung berlatar abu, pilihan terpilih jadi kotak putih timbul.
        Dipakai pilihan kelas dan jenjang Rekap nilai sejak 4 Desember 2026.
