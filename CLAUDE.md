@@ -13185,3 +13185,53 @@ Diperiksa lewat Excel 2016 laptop dengan data SMK Contoh: dibuka tanpa
 perbaikan, tiga slicer cache, dan memilih satu kelas di slicer menyisakan baris
 kelas itu saja. WPS dan Excel HP belum dicoba. Tesnya di
 `tests/Feature/Operator/UnduhDataSiswaTest.php`.
+
+## Perubahan 8 Desember 2026: halaman Siswa mengikuti gambar contoh
+
+Pemilik produk mengirim gambar contoh halaman Data Siswa. Dipilih: **isi
+halaman Siswa saja** (menu samping ikut tidak dipilih), **titik tiga di tiap
+baris berisi Cetak kartu, Buat kata sandi baru, dan Hapus siswa**, **Cetak
+kartu kelas ini dan Cetak semua kartu tetap dua tombol**, dan **tulisan jumlah
+tanpa tombol halaman**. Ini membatalkan keputusan 3 Oktober 2026 yang menaruh
+Hapus dan Kata sandi baru di dalam formulir Ubah. Server tidak berubah, tidak
+ada migrasi.
+
+Dari atas `Operator/Siswa.vue`: judul Data siswa dengan `atasJudul` Data master
+(pengganti breadcrumb gambar), Impor dari Excel dan Tambah siswa di celah
+`aksi`, kotak **Filter siswa**, formulir kelas atau siswa kalau terbuka, lalu
+kotak tabel kelas berisi cari, Cetak kartu, Cetak semua kartu, Unduh data,
+tabel, dan "Menampilkan 3 dari 10 siswa". Yang sengaja tidak diikuti dari
+gambar: kalimat di bawah judul, judul kolom kapital, dan Ubah kelas serta
+Tambah kelas bergaya tautan biru, sesuai aturan 5 Oktober. Hal yang gampang
+rusak:
+
+1. **Saringan satu nilai per jenis,** `saring = { jenjang, jurusan, agama }`
+   dengan null berarti semua, menggantikan centang 13 November. Artinya tetap:
+   jenjang dan jurusan memendekkan pilihan kelas, jurusan dan agama menyaring
+   siswa kelas yang dibuka. Atur ulang hanya tampil selama ada saringan. Cari
+   (`cari`) hanya di layar, mencocokkan nama, username, dan NISN, dan ikut
+   membatasi Pilih semua.
+2. **Kotak Filter `@container`:** empat kolom mulai `@5xl`, dua kolom mulai
+   `@xl`, dan semua baris label `min-h-11` supaya kotak isian sejajar walaupun
+   kolom Kelas berisi tombol Ubah kelas dan Tambah kelas. Di 1366 dengan bilah
+   terbuka dua kolom, dengan bilah tertutup empat kolom. Dulu satu grid empat
+   kolom `lg:` membuat "Semua jurusan" terlipat dua baris.
+3. **Dua tampilan siswa di kotak tabel `@container`:** daftar kartu tiga baris
+   di bawah `@4xl` (Pilih semua, kotak centang, bulatan huruf, nama, "No 1 ·
+   username · NISN", lalu jurusan, agama, ikon Ubah, dan titik tiga), dan tabel
+   `hidden @4xl:table`. Chrome lama tanpa container query selalu mendapat
+   daftar kartu. `tabel-hp-lebar` sengaja tidak dipakai, karena tiap kolom jadi
+   satu baris berlabel dan satu siswa setinggi 140 piksel di HP.
+4. **Bulatan huruf awal** dari kata pertama dan terakhir nama, warnanya dari
+   jumlah kode huruf nama (`warnaHuruf`), jadi siswa yang sama selalu sama.
+   Empat pasangan tingkat 50 dan 700 yang sudah dibalik palet gelap.
+5. **Lembar titik tiga `KartuPopup lembar`,** ditutup dulu lewat `dariLembar`
+   sebelum `tanya`, supaya tidak ada dua kartu bertumpuk. Cetak kartu satu
+   siswa lewat `?siswa=` yang sudah ada sejak 1 Desember.
+6. Bilah `kaki` untuk siswa yang dicentang tidak berubah.
+
+Diperiksa lewat browse di porta 8020 sebagai operator SMK Contoh di 1920,
+1366 (bilah terbuka dan tertutup, mode gelap), 360, dan 320: tanpa geser ke
+samping, `.wadah-tabel` tanpa luap, cari Joko menyisakan 1 dari 10, jenjang X
+memindah ke X TKJ 1, Atur ulang, lembar titik tiga, dan dua siswa dicentang
+memunculkan bilah bawah. Hapus dan Buat kata sandi baru tidak ditekan.

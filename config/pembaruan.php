@@ -21,6 +21,22 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-08-2',
+        'versi' => '1.89',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'siswa',
+                'judul' => 'Halaman Siswa baru',
+                'isi' => [
+                    'Saring kelas, jenjang, jurusan, dan agama',
+                    'Cari siswa lewat nama, NISN, atau username',
+                    'Hapus dan kata sandi baru di tombol titik tiga',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-12-08',
         'versi' => '1.88',
         'guru' => [],
