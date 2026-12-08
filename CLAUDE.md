@@ -13036,6 +13036,13 @@ Hal yang gampang rusak:
 2. **Pilihan operator di peta `pilihan` berkunci `siswa|paket`,** hanya yang
    diubah, bawaannya `tidak_datang`. Pil ujian berupa tombol di luar `<label>`
    `Centang`, dan barisnya `grid` supaya kotak `Centang` tidak menyempit.
+   **Belum pernah dijadwalkan dikelompokkan per kelas** sejak 8 Desember 2026,
+   permintaan pemilik produk karena 97 siswa memanjang belasan layar: satu
+   baris per kelas berisi kotak centang kelas (penuh atau setengah, di luar
+   tombol buka tutup, pola langkah Peserta Jadwalkan ujian) dan "3/21", mulai
+   tertutup, terbuka semua selama mencari. Kelompoknya `kelasBelumPernah`,
+   dipotong berurutan karena `siswaSusulan` sudah urut kelas. Siswa yang tidak
+   datang tetap daftar biasa.
 3. **Jam selesai kembar di `lamaSusulan` dan `simpanSusulan`:** ujian terakhir
    tiap siswa wajib bisa dimulai sebelum jam selesai kalau ujian sebelumnya
    dikerjakan penuh. Jam selesai terisi sendiri dari `lamaSusulan(...).terlama`

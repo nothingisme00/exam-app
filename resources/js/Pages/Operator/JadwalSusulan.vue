@@ -118,6 +118,41 @@ const tampil = computed(() => siswaJenjang.value.filter((satu) => cocokCari(satu
 const tidakDatang = computed(() => tampil.value.filter((satu) => satu.tidakDatang))
 const belumPernah = computed(() => tampil.value.filter((satu) => ! satu.tidakDatang))
 
+// Belum pernah dijadwalkan dikelompokkan per kelas supaya tidak memanjang,
+// permintaan pemilik produk 8 Desember 2026. Urutannya sudah kelas lalu nama
+// dari siswaSusulan, jadi cukup dipotong berurutan.
+const kelasBelumPernah = computed(() => belumPernah.value.reduce((hasil, siswa) => {
+    const akhir = hasil.at(-1)
+
+    if (akhir?.nama === siswa.kelas) {
+        akhir.siswa.push(siswa)
+    } else {
+        hasil.push({ nama: siswa.kelas, siswa: [siswa] })
+    }
+
+    return hasil
+}, []))
+
+const kelasBuka = ref(new Set())
+const kelasTerbuka = (kelas) => cariSiswa.value.trim() !== '' || kelasBuka.value.has(kelas.nama)
+
+function bukaTutupKelas(kelas) {
+    const baru = new Set(kelasBuka.value)
+
+    baru.has(kelas.nama) ? baru.delete(kelas.nama) : baru.add(kelas.nama)
+    kelasBuka.value = baru
+}
+
+const jumlahIkut = (kelas) => kelas.siswa.filter(ikut).length
+
+// Kotak centang ditulis ulang dari keadaan sesudah diubah, pola centangKelas
+// di Jadwalkan ujian.
+function centangKelas(kelas, kejadian) {
+    kelas.siswa.forEach((siswa) => alihSiswa(siswa, kejadian.target.checked))
+    kejadian.target.checked = jumlahIkut(kelas) === kelas.siswa.length
+    kejadian.target.indeterminate = jumlahIkut(kelas) > 0 && jumlahIkut(kelas) < kelas.siswa.length
+}
+
 // Ujian dan siswanya menurut urutan server, yang juga urutan pengerjaan.
 const ujianDari = (daftar) => props.paket
     .map((paket) => ({
@@ -351,50 +386,112 @@ const kosong = useForm({ ruangan: '', jadwal_mulai: '', jadwal_selesai: '' })
 
                     <!-- Satu baris per siswa. Pil ujian bernomor urut
                          pengerjaannya, dan bisa diketuk untuk dilepas. -->
-                    <template v-for="[daftar, lipat] in [[tidakDatang, false], [belumPernah, true]]" :key="String(lipat)">
-                        <component
-                            :is="lipat ? 'details' : 'div'"
-                            v-if="daftar.length"
-                            :class="lipat ? 'group rounded-xl border border-slate-200' : ''"
-                            :open="lipat ? cariSiswa.trim() !== '' || daftar.some(ikut) : undefined"
-                        >
-                            <summary v-if="lipat" class="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 text-base text-slate-700">
-                                <Ikon nama="panah" kelas="h-4 w-4 transition-[rotate] group-open:rotate-90" />
-                                Belum pernah dijadwalkan
-                                <span class="text-sm text-slate-500">{{ daftar.length }} siswa</span>
-                            </summary>
+                    <ul v-if="tidakDatang.length" class="grid gap-3">
+                        <li v-for="siswa in tidakDatang" :key="siswa.id" class="grid gap-2">
+                            <Centang :model-value="ikut(siswa)" @update:model-value="alihSiswa(siswa, $event)">
+                                <span class="flex flex-wrap justify-between gap-x-3">
+                                    <span class="font-semibold">{{ siswa.nama }}</span>
+                                    <span class="text-slate-600">{{ siswa.kelas }}</span>
+                                </span>
+                            </Centang>
 
-                            <ul class="grid gap-3" :class="lipat ? 'px-3 pb-3' : ''">
-                                <li v-for="siswa in daftar" :key="siswa.id" class="grid gap-2">
-                                    <Centang :model-value="ikut(siswa)" @update:model-value="alihSiswa(siswa, $event)">
-                                        <span class="flex flex-wrap justify-between gap-x-3">
-                                            <span class="font-semibold">{{ siswa.nama }}</span>
-                                            <span class="text-slate-600">{{ siswa.kelas }}</span>
-                                        </span>
-                                    </Centang>
+                            <div class="flex flex-wrap gap-2 pl-4 sm:pl-11">
+                                <button
+                                    v-for="satu in siswa.ujian"
+                                    :key="satu.paket_id"
+                                    type="button"
+                                    class="flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm sm:min-h-9"
+                                    :class="nyala(siswa, satu)
+                                        ? 'border-merek-200 bg-merek-50 text-merek-800'
+                                        : 'border-dashed border-slate-300 text-slate-500 hover:bg-slate-50'"
+                                    :aria-pressed="nyala(siswa, satu)"
+                                    :aria-label="(nyala(siswa, satu) ? 'Lepas ' : 'Pasang ') + satu.judul + ' untuk ' + siswa.nama"
+                                    @click="alihUjian(siswa, satu)"
+                                >
+                                    <span v-if="nyala(siswa, satu)" class="font-semibold tabular-nums">{{ nomorUjian(siswa, satu) }}</span>
+                                    <Ikon v-else nama="tambah" kelas="h-3.5 w-3.5" />
+                                    {{ satu.judul }}
+                                </button>
+                            </div>
+                        </li>
+                    </ul>
 
-                                    <div class="flex flex-wrap gap-2 pl-4 sm:pl-11">
-                                        <button
-                                            v-for="satu in siswa.ujian"
-                                            :key="satu.paket_id"
-                                            type="button"
-                                            class="flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm sm:min-h-9"
-                                            :class="nyala(siswa, satu)
-                                                ? 'border-merek-200 bg-merek-50 text-merek-800'
-                                                : 'border-dashed border-slate-300 text-slate-500 hover:bg-slate-50'"
-                                            :aria-pressed="nyala(siswa, satu)"
-                                            :aria-label="(nyala(siswa, satu) ? 'Lepas ' : 'Pasang ') + satu.judul + ' untuk ' + siswa.nama"
-                                            @click="alihUjian(siswa, satu)"
+                    <details
+                        v-if="belumPernah.length"
+                        class="group rounded-xl border border-slate-200"
+                        :open="cariSiswa.trim() !== '' || belumPernah.some(ikut)"
+                    >
+                        <summary class="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 text-base text-slate-700">
+                            <Ikon nama="panah" kelas="h-4 w-4 transition-[rotate] group-open:rotate-90" />
+                            Belum pernah dijadwalkan
+                            <span class="text-sm text-slate-500">{{ belumPernah.length }} siswa · {{ kelasBelumPernah.length }} kelas</span>
+                        </summary>
+
+                        <!-- Satu baris per kelas, siswanya muncul kalau dibuka.
+                             Kotak centang kelas di luar tombol buka tutup, pola
+                             langkah Peserta di Jadwalkan ujian. -->
+                        <ul class="daftar mx-3 mb-3">
+                            <li v-for="(kelas, urut) in kelasBelumPernah" :key="kelas.nama">
+                                <div class="flex items-stretch">
+                                    <label class="flex min-h-12 min-w-0 cursor-pointer items-center gap-3 py-2 pr-2 pl-4">
+                                        <input
+                                            type="checkbox"
+                                            class="h-5 w-5 shrink-0 accent-merek-700"
+                                            :checked="jumlahIkut(kelas) === kelas.siswa.length"
+                                            :indeterminate="jumlahIkut(kelas) > 0 && jumlahIkut(kelas) < kelas.siswa.length"
+                                            @change="centangKelas(kelas, $event)"
                                         >
-                                            <span v-if="nyala(siswa, satu)" class="font-semibold tabular-nums">{{ nomorUjian(siswa, satu) }}</span>
-                                            <Ikon v-else nama="tambah" kelas="h-3.5 w-3.5" />
-                                            {{ satu.judul }}
-                                        </button>
-                                    </div>
-                                </li>
-                            </ul>
-                        </component>
-                    </template>
+                                        <span class="truncate text-base font-semibold">{{ kelas.nama }}</span>
+                                    </label>
+                                    <button
+                                        type="button"
+                                        class="flex min-h-12 grow items-center justify-end gap-3 py-2 pr-4 pl-2 text-base text-slate-600 hover:bg-slate-50"
+                                        :aria-expanded="kelasTerbuka(kelas)"
+                                        :aria-controls="'susulan-kelas-' + urut"
+                                        @click="bukaTutupKelas(kelas)"
+                                    >
+                                        <span class="sr-only">Siswa {{ kelas.nama }},</span>
+                                        <span class="tabular-nums">{{ jumlahIkut(kelas) }}/{{ kelas.siswa.length }}</span>
+                                        <Ikon
+                                            nama="panah"
+                                            :kelas="'h-5 w-5 shrink-0 text-slate-500 transition-transform motion-reduce:transition-none' + (kelasTerbuka(kelas) ? ' rotate-90' : '')"
+                                        />
+                                    </button>
+                                </div>
+
+                                <ul
+                                    v-show="kelasTerbuka(kelas)"
+                                    :id="'susulan-kelas-' + urut"
+                                    class="grid gap-3 border-t border-slate-100 p-3"
+                                >
+                                    <li v-for="siswa in kelas.siswa" :key="siswa.id" class="grid gap-2">
+                                        <Centang :model-value="ikut(siswa)" @update:model-value="alihSiswa(siswa, $event)">
+                                            <span class="font-semibold">{{ siswa.nama }}</span>
+                                        </Centang>
+
+                                        <div class="flex flex-wrap gap-2 pl-4 sm:pl-11">
+                                            <button
+                                                v-for="satu in siswa.ujian"
+                                                :key="satu.paket_id"
+                                                type="button"
+                                                class="flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm sm:min-h-9"
+                                                :class="nyala(siswa, satu)
+                                                    ? 'border-merek-200 bg-merek-50 text-merek-800'
+                                                    : 'border-dashed border-slate-300 text-slate-500 hover:bg-slate-50'"
+                                                :aria-pressed="nyala(siswa, satu)"
+                                                :aria-label="(nyala(siswa, satu) ? 'Lepas ' : 'Pasang ') + satu.judul + ' untuk ' + siswa.nama"
+                                                @click="alihUjian(siswa, satu)"
+                                            >
+                                                <span v-if="nyala(siswa, satu)" class="font-semibold tabular-nums">{{ nomorUjian(siswa, satu) }}</span>
+                                                <Ikon v-else nama="tambah" kelas="h-3.5 w-3.5" />
+                                                {{ satu.judul }}
+                                            </button>
+                                        </div>
+                                    </li>
+                                </ul>
+                            </li>
+                        </ul>
+                    </details>
 
                     <p v-if="tampil.length === 0" class="text-base text-slate-600">Tidak ada siswa yang cocok.</p>
                 </section>
