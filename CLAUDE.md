@@ -13235,3 +13235,24 @@ Diperiksa lewat browse di porta 8020 sebagai operator SMK Contoh di 1920,
 samping, `.wadah-tabel` tanpa luap, cari Joko menyisakan 1 dari 10, jenjang X
 memindah ke X TKJ 1, Atur ulang, lembar titik tiga, dan dua siswa dicentang
 memunculkan bilah bawah. Hapus dan Buat kata sandi baru tidak ditekan.
+
+**Halaman Guru dibuat sama di hari yang sama,** permintaan pemilik produk.
+`Operator/Staf.vue` sekarang berjudul Data guru dengan `atasJudul` Data master,
+Impor dari Excel dan Tambah guru di celah `aksi`, kotak **Filter guru** (Wali
+kelas, Mata pelajaran, Status, Atur ulang), lalu kotak tabel berisi cari, Atur
+wali kelas, Tabel akun guru, tabel, dan "Menampilkan 1 dari 1 guru". Penyaring
+tetap `saring` di `resources/js/guru.js`. Hal yang gampang rusak:
+
+1. **Bulatan huruf awal satu komponen `Komponen/BulatanNama.vue`,** dipakai
+   halaman Siswa dan Guru. Jangan menulis lagi hurufnya di halaman.
+2. **Tabel guru baru tampil mulai wadah 62rem** (`@min-[62rem]:table`), sama
+   dengan batas `tabel-hp-lebar` yang dulu. Diukur: wadah 996 piksel (1366
+   dengan bilah terbuka) tanpa luap, wadah 910 piksel (1280) meluap 62 piksel
+   kalau tabel, jadi di sana dan di bawahnya kartu.
+3. **Guru tanpa kotak centang dan titik tiga,** karena guru tidak punya
+   tindakan banyak sekaligus dan sisanya ada di halaman rincian lewat Buka.
+   Kartu HP tanpa kata sandi, yang tetap lewat ikon mata di tabel atau Tabel
+   akun guru.
+
+Diperiksa lewat browse di 1920, 1366, 1280, 1024, dan 360 tanpa luap dan tanpa
+geser ke samping.

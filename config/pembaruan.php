@@ -34,6 +34,14 @@ return [
                     'Hapus dan kata sandi baru di tombol titik tiga',
                 ],
             ],
+            [
+                'ikon' => 'guru',
+                'judul' => 'Halaman Guru ikut baru',
+                'isi' => [
+                    'Saring wali kelas, mapel, dan status di atas',
+                    'Cari guru di atas tabel',
+                ],
+            ],
         ],
     ],
     [

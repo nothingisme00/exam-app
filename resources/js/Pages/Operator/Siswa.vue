@@ -6,6 +6,7 @@ import Isian from '../../Komponen/Isian.vue'
 import KartuPopup from '../../Komponen/KartuPopup.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
+import BulatanNama from '../../Komponen/BulatanNama.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { tanya } from '../../tanya.js'
 
@@ -52,25 +53,6 @@ const siswaTampil = computed(() => {
         && (saring.value.agama === null || saring.value.agama === satu.agama)
         && (kata === '' || [satu.nama, satu.identitas, satu.nomor_induk ?? ''].some((isi) => isi.toLowerCase().includes(kata))))
 })
-
-// Bulatan huruf awal di samping nama. Warnanya dari kode huruf nama, jadi
-// siswa yang sama selalu berwarna sama.
-const WARNA_HURUF = [
-    'bg-merek-50 text-merek-700',
-    'bg-orange-50 text-orange-700',
-    'bg-emerald-50 text-emerald-700',
-    'bg-violet-50 text-violet-700',
-]
-
-function hurufAwal(nama) {
-    const kata = nama.trim().split(/\s+/)
-
-    return (kata[0][0] + (kata.length > 1 ? kata.at(-1)[0] : '')).toUpperCase()
-}
-
-function warnaHuruf(nama) {
-    return WARNA_HURUF[[...nama].reduce((jumlah, huruf) => jumlah + huruf.charCodeAt(0), 0) % WARNA_HURUF.length]
-}
 
 // Titik tiga di tiap baris berisi Cetak kartu, Buat kata sandi baru, dan
 // Hapus, keputusan pemilik produk 8 Desember 2026. Dulu dua yang terakhir di
@@ -632,13 +614,7 @@ async function hapus(satu) {
                                     @change="alihPilih(satu.id)"
                                 >
                             </label>
-                            <span
-                                class="flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
-                                :class="warnaHuruf(satu.nama)"
-                                aria-hidden="true"
-                            >
-                                {{ hurufAwal(satu.nama) }}
-                            </span>
+                            <BulatanNama :nama="satu.nama" ukuran="size-9" />
                             <div class="min-w-0 grow">
                                 <p class="font-semibold wrap-break-word">{{ satu.nama }}</p>
                                 <p class="meta">
@@ -715,13 +691,7 @@ async function hapus(satu) {
                                 <td class="tabular-nums text-slate-600">{{ satu.nomor_absen ?? '-' }}</td>
                                 <td>
                                     <div class="flex items-center gap-3">
-                                        <span
-                                            class="flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
-                                            :class="warnaHuruf(satu.nama)"
-                                            aria-hidden="true"
-                                        >
-                                            {{ hurufAwal(satu.nama) }}
-                                        </span>
+                                        <BulatanNama :nama="satu.nama" />
                                         <span class="min-w-0 font-semibold wrap-break-word">{{ satu.nama }}</span>
                                     </div>
                                 </td>
