@@ -21,6 +21,31 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-08-3',
+        'versi' => '1.90',
+        'guru' => [
+            [
+                'ikon' => 'paket',
+                'judul' => 'Daftar lebih rapi',
+                'isi' => [
+                    'Paket ujian, Hasil, dan Nilai punya kotak Filter',
+                    'Cari paket atau buku nilai di atas daftar',
+                ],
+            ],
+        ],
+        'operator' => [
+            [
+                'ikon' => 'paket',
+                'judul' => 'Semua daftar seragam',
+                'isi' => [
+                    'Paket soal, Pengumpulan soal, Rapor, Wali kelas',
+                    'Kotak Filter, cari, dan jumlah di tiap daftar',
+                    'Kelompok menu tertulis di atas judul halaman',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-12-08-2',
         'versi' => '1.89',
         'guru' => [],

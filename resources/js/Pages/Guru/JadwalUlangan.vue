@@ -1,6 +1,7 @@
 <script setup>
 import { Link, router, useForm } from '@inertiajs/vue3'
 import { computed, ref, watch } from 'vue'
+import Ikon from '../../Komponen/Ikon.vue'
 import Isian from '../../Komponen/Isian.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
@@ -118,12 +119,16 @@ function ubahNilai() {
 
 <template>
     <Utama
+        atas-judul="Paket ujian"
         :judul="paket.nama"
         :keterangan="[paket.mapel, paket.jenjang, 'Ulangan harian'].filter(Boolean).join(' · ')"
         lebar="max-w-4xl"
     >
         <template v-if="draf || bolehLihatSoal" #aksi>
-            <Link :href="alamat" class="tombol tombol-sekunder tombol-kecil">{{ draf ? 'Kembali ke soal' : 'Lihat soal' }}</Link>
+            <Link :href="alamat" class="tombol tombol-sekunder tombol-kecil">
+                <Ikon nama="kembali" kelas="h-5 w-5" />
+                {{ draf ? 'Kembali ke soal' : 'Lihat soal' }}
+            </Link>
         </template>
 
         <div class="space-y-6">

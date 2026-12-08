@@ -296,7 +296,7 @@ watch(() => props.latihan?.kelas, (kelas) => {
 </script>
 
 <template>
-    <Utama judul="Simulasi">
+    <Utama atas-judul="Pengaturan" judul="Simulasi">
         <template v-if="latihan" #status>
             <span class="pil">{{ keadaan }}</span>
         </template>

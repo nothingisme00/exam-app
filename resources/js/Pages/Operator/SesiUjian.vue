@@ -119,7 +119,7 @@ async function batalkan(sesi, ujian) {
 <template>
     <!-- Selebar layar dengan kolom kanan, keputusan pemilik produk 29 November
          2026, karena di monitor 1920 separuh layar dulu kosong. -->
-    <Utama judul="Jadwal ujian" lebar="max-w-none">
+    <Utama atas-judul="Manajemen ujian" judul="Jadwal ujian" lebar="max-w-none">
         <!-- Jalur kedua di samping jalur utama. Sejak 3 Desember 2026 satu
              formulir susulan di halamannya sendiri, dengan siswa yang tidak
              datang sudah tercentang. Ruang kosong untuk ruang campuran ada di

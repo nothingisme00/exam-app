@@ -137,13 +137,16 @@ onUnmounted(() => window.removeEventListener('keydown', tanganiTombol))
 </script>
 
 <template>
-    <Utama judul="Koreksi esai" :keterangan="paket.nama" lebar="max-w-3xl">
+    <Utama atas-judul="Hasil ujian" judul="Koreksi esai" :keterangan="paket.nama" lebar="max-w-3xl">
         <template v-if="banyakEsai" #status>
             <span class="pil">Esai {{ urutEsai + 1 }} dari {{ daftarEsai.length }}</span>
         </template>
 
         <template #aksi>
-            <Link href="/guru/hasil" class="tombol tombol-sekunder tombol-kecil">Kembali ke hasil</Link>
+            <Link href="/guru/hasil" class="tombol tombol-sekunder tombol-kecil">
+                <Ikon nama="kembali" kelas="h-5 w-5" />
+                Kembali ke hasil
+            </Link>
         </template>
 
         <!-- Pindah esai di atas, dekat soal yang sedang dikoreksi, dengan

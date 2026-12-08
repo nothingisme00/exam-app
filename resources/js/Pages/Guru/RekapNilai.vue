@@ -313,7 +313,10 @@ function simpanKunci(satu) {
         lebar="max-w-5xl"
     >
         <template #aksi>
-            <Link href="/guru/hasil" class="tombol tombol-sekunder tombol-kecil">Kembali ke hasil</Link>
+            <Link href="/guru/hasil" class="tombol tombol-sekunder tombol-kecil">
+                <Ikon nama="kembali" kelas="h-5 w-5" />
+                Kembali ke hasil
+            </Link>
         </template>
 
         <!-- Kotak bersambung dua kolom sama lebar, pola jenis ujian di Setoran

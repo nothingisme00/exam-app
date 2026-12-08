@@ -95,7 +95,7 @@ onUnmounted(() => window.removeEventListener('keydown', tanganiTombol))
 </script>
 
 <template>
-    <Utama :judul="peserta.nama" :keterangan="paket.nama + ' · ' + peserta.nomor" lebar="max-w-3xl">
+    <Utama atas-judul="Hasil ujian" :judul="peserta.nama" :keterangan="paket.nama + ' · ' + peserta.nomor" lebar="max-w-3xl">
         <template #status>
             <span class="pil">
                 <template v-if="peserta.nilai !== null">Nilai {{ peserta.nilai }}</template>
@@ -106,6 +106,7 @@ onUnmounted(() => window.removeEventListener('keydown', tanganiTombol))
 
         <template #aksi>
             <Link :href="'/guru/hasil/' + paket.id + '/rekap'" class="tombol tombol-sekunder tombol-kecil">
+                <Ikon nama="kembali" kelas="h-5 w-5" />
                 Kembali ke rekap
             </Link>
         </template>

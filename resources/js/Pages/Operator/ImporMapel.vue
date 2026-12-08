@@ -43,9 +43,12 @@ function simpan() {
 </script>
 
 <template>
-    <Utama judul="Impor mata pelajaran" lebar="max-w-none">
+    <Utama atas-judul="Data master · Mata pelajaran" judul="Impor mata pelajaran" lebar="max-w-none">
         <template #aksi>
-            <Link href="/operator/mapel" class="tombol tombol-sekunder tombol-kecil">Kembali</Link>
+            <Link href="/operator/mapel" class="tombol tombol-sekunder tombol-kecil">
+                <Ikon nama="kembali" kelas="h-5 w-5" />
+                Kembali
+            </Link>
         </template>
 
         <form class="kartu" @submit.prevent="kirim">

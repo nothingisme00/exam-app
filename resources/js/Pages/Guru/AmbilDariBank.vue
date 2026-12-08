@@ -134,9 +134,12 @@ function ambil() {
 </script>
 
 <template>
-    <Utama judul="Ambil dari bank" :keterangan="paket.nama" lebar="max-w-4xl">
+    <Utama atas-judul="Paket ujian" judul="Ambil dari bank" :keterangan="paket.nama" lebar="max-w-4xl">
         <template #aksi>
-            <Link :href="'/guru/paket/' + paket.id" class="tombol tombol-sekunder tombol-kecil">Kembali ke soal</Link>
+            <Link :href="'/guru/paket/' + paket.id" class="tombol tombol-sekunder tombol-kecil">
+                <Ikon nama="kembali" kelas="h-5 w-5" />
+                Kembali ke soal
+            </Link>
         </template>
 
         <!-- Dulu bank kosong selalu menulis belum ada soal, padahal soalnya

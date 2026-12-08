@@ -1,10 +1,13 @@
 <script setup>
 import { Link, useForm } from '@inertiajs/vue3'
 import { computed, ref, watch } from 'vue'
+import BulatanNama from '../../Komponen/BulatanNama.vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Isian from '../../Komponen/Isian.vue'
 import KartuPopup from '../../Komponen/KartuPopup.vue'
 import Kosong from '../../Komponen/Kosong.vue'
+import KotakDaftar from '../../Komponen/KotakDaftar.vue'
+import KotakFilter from '../../Komponen/KotakFilter.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { jumlahCocok, kelompokkanMapel, sasaranMapel } from '../../mapel.js'
@@ -44,6 +47,22 @@ watch(pilihanKelas, (baru) => {
     }
 })
 
+// Saringan dan cari, disamakan dengan halaman Siswa 8 Desember 2026.
+const STATUS = [['semua', 'Semua buku'], ['belum', 'Belum dikirim'], ['tengah', 'Tengah semester terkirim'], ['akhir', 'Terkirim']]
+const status = ref('semua')
+const cari = ref('')
+
+const tampil = computed(() => {
+    const kata = cari.value.trim().toLowerCase()
+
+    return props.buku.filter((satu) => {
+        const keadaan = satu.akhir ? 'akhir' : (satu.tengah ? 'tengah' : 'belum')
+
+        return (status.value === 'semua' || keadaan === status.value)
+            && (kata === '' || [satu.mapel, satu.kelas].some((isi) => isi.toLowerCase().includes(kata)))
+    })
+})
+
 function buka() {
     isian.reset()
     isian.clearErrors()
@@ -56,7 +75,7 @@ function ambil() {
 </script>
 
 <template>
-    <Utama judul="Nilai">
+    <Utama judul="Nilai" lebar="max-w-none">
         <Kosong v-if="! adaTahunAjaran" judul="Belum ada tahun ajaran yang dipakai" ikon="tahun">
             Operator belum membuka tahun ajaran.
         </Kosong>
@@ -72,14 +91,6 @@ function ambil() {
                 <Link :href="'/guru/rapor/' + satu.id" class="tombol tombol-utama mt-4 w-full sm:mt-0 sm:w-auto">Buka</Link>
             </section>
 
-            <div class="mb-3 flex items-center justify-between gap-4">
-                <h2 class="text-lg font-semibold">Buku nilai saya</h2>
-                <button v-if="buku.length" type="button" class="tombol tombol-sekunder tombol-kecil" @click="buka">
-                    <Ikon nama="tambah" kelas="h-5 w-5" />
-                    Ambil buku nilai
-                </button>
-            </div>
-
             <Kosong v-if="! buku.length" judul="Belum ada buku nilai" ikon="nilai">
                 <template #aksi>
                     <button type="button" class="tombol tombol-utama" @click="buka">
@@ -89,19 +100,54 @@ function ambil() {
                 </template>
             </Kosong>
 
-            <ul v-else class="daftar">
-                <li v-for="satu in buku" :key="satu.id">
-                    <Link :href="'/guru/nilai/' + satu.id" class="flex min-h-14 items-center justify-between gap-3 px-5 py-3 hover:bg-slate-50">
-                        <span class="min-w-0">
-                            <span class="block font-medium">{{ satu.mapel }}</span>
-                            <span class="block text-base text-slate-600">{{ satu.kelas }}</span>
-                        </span>
-                        <Lencana v-if="satu.akhir" warna="hijau">Terkirim</Lencana>
-                        <Lencana v-else-if="satu.tengah" warna="biru">Tengah semester terkirim</Lencana>
-                        <Lencana v-else>Belum dikirim</Lencana>
-                    </Link>
-                </li>
-            </ul>
+            <template v-else>
+                <KotakFilter judul="Filter buku nilai" :aktif="status !== 'semua'" @atur-ulang="status = 'semua'">
+                    <div class="grid gap-x-4 @xl:grid-cols-2">
+                        <div class="min-w-0">
+                            <label for="saring-status" class="label-kecil flex min-h-11 items-center">Status</label>
+                            <select id="saring-status" v-model="status" class="isian mt-2">
+                                <option v-for="[kunci, nama] in STATUS" :key="kunci" :value="kunci">{{ nama }}</option>
+                            </select>
+                        </div>
+                    </div>
+                </KotakFilter>
+
+                <KotakDaftar class="mt-4" judul="Buku nilai saya" :jumlah="buku.length" satuan="buku" :tampil="tampil.length">
+                    <template #alat>
+                        <input
+                            v-model="cari"
+                            type="search"
+                            class="isian basis-full @2xl:w-64 @2xl:basis-auto"
+                            placeholder="Cari mapel atau kelas"
+                            aria-label="Cari mapel atau kelas"
+                        >
+                        <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="buka">
+                            <Ikon nama="tambah" kelas="h-5 w-5" />
+                            Ambil buku nilai
+                        </button>
+                    </template>
+
+                    <p v-if="tampil.length === 0" class="px-4 py-6 text-base text-slate-600 sm:px-5">
+                        Tidak ada buku nilai yang cocok.
+                    </p>
+
+                    <ul v-else class="divide-y divide-slate-100">
+                        <li v-for="satu in tampil" :key="satu.id">
+                            <Link :href="'/guru/nilai/' + satu.id" class="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-slate-50 sm:px-5">
+                                <BulatanNama :nama="satu.mapel" />
+                                <span class="min-w-0 grow">
+                                    <span class="block font-semibold">{{ satu.mapel }}</span>
+                                    <span class="block text-base text-slate-600">{{ satu.kelas }}</span>
+                                </span>
+                                <Lencana v-if="satu.akhir" warna="hijau">Terkirim</Lencana>
+                                <Lencana v-else-if="satu.tengah" warna="biru">Tengah semester terkirim</Lencana>
+                                <Lencana v-else>Belum dikirim</Lencana>
+                                <Ikon nama="panah" kelas="h-5 w-5 shrink-0 text-slate-400" />
+                            </Link>
+                        </li>
+                    </ul>
+                </KotakDaftar>
+            </template>
         </template>
 
         <KartuPopup v-if="terbuka" @tutup="terbuka = false">

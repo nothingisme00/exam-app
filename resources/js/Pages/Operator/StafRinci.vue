@@ -1,5 +1,6 @@
 <script setup>
 import { Link, router, useForm } from '@inertiajs/vue3'
+import Ikon from '../../Komponen/Ikon.vue'
 import Isian from '../../Komponen/Isian.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { tanya } from '../../tanya.js'
@@ -28,9 +29,12 @@ async function sandiBaru() {
 </script>
 
 <template>
-    <Utama :judul="staf.nama" :keterangan="'Guru · ' + staf.identitas" lebar="max-w-3xl">
+    <Utama atas-judul="Data master · Guru" :judul="staf.nama" :keterangan="'Guru · ' + staf.identitas" lebar="max-w-3xl">
         <template #aksi>
-            <Link href="/operator/staf" class="tombol tombol-sekunder tombol-kecil">Kembali ke daftar</Link>
+            <Link href="/operator/staf" class="tombol tombol-sekunder tombol-kecil">
+                <Ikon nama="kembali" kelas="h-5 w-5" />
+                Kembali ke daftar
+            </Link>
         </template>
 
         <form class="kartu space-y-4" @submit.prevent="simpanAkun">

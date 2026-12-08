@@ -50,9 +50,12 @@ function simpan() {
 </script>
 
 <template>
-    <Utama judul="Impor guru" lebar="max-w-none">
+    <Utama atas-judul="Data master · Guru" judul="Impor guru" lebar="max-w-none">
         <template #aksi>
-            <Link href="/operator/staf" class="tombol tombol-sekunder tombol-kecil">Kembali</Link>
+            <Link href="/operator/staf" class="tombol tombol-sekunder tombol-kecil">
+                <Ikon nama="kembali" kelas="h-5 w-5" />
+                Kembali
+            </Link>
         </template>
 
         <form class="kartu" @submit.prevent="kirim">

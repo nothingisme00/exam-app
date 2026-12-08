@@ -3,6 +3,7 @@ import { Link, router, useForm } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 import AturanPaket from '../../Komponen/AturanPaket.vue'
 import IsiSoal, { JENIS } from '../../Komponen/IsiSoal.vue'
+import Ikon from '../../Komponen/Ikon.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import RincianNilai from '../../Komponen/RincianNilai.vue'
 import UnduhSoal from '../../Komponen/UnduhSoal.vue'
@@ -141,6 +142,7 @@ async function buangJawaban() {
 
 <template>
     <Utama
+        atas-judul="Manajemen ujian · Paket soal"
         :judul="paket.nama"
         :keterangan="paket.guru ?? 'guru sudah dihapus'"
         lebar="max-w-4xl"
@@ -149,7 +151,10 @@ async function buangJawaban() {
             <button v-if="! hapusBerat" type="button" class="tombol tombol-bahaya tombol-kecil" @click="hapusPaket">
                 Hapus paket
             </button>
-            <Link href="/operator/paket" class="tombol tombol-sekunder tombol-kecil">Daftar paket</Link>
+            <Link href="/operator/paket" class="tombol tombol-sekunder tombol-kecil">
+                <Ikon nama="kembali" kelas="h-5 w-5" />
+                Daftar paket
+            </Link>
             <Link
                 v-if="berikutnya"
                 :href="'/operator/paket/' + berikutnya.id"

@@ -273,6 +273,7 @@ async function kirim() {
 
 <template>
     <Utama
+        atas-judul="Paket ujian"
         :judul="paket.nama"
         :keterangan="[paket.mapel, paket.jenjang, sebutUjian(paket.jenis_ujian)].filter(Boolean).join(' · ')"
         :lebar="bisaDiubah ? 'max-w-6xl' : 'max-w-4xl'"

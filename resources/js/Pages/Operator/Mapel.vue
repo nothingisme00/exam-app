@@ -5,6 +5,8 @@ import BulatanNama from '../../Komponen/BulatanNama.vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Isian from '../../Komponen/Isian.vue'
 import Kosong from '../../Komponen/Kosong.vue'
+import KotakDaftar from '../../Komponen/KotakDaftar.vue'
+import KotakFilter from '../../Komponen/KotakFilter.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { tanya } from '../../tanya.js'
@@ -189,15 +191,8 @@ async function hapus(mapel) {
         </Kosong>
 
         <template v-else>
-            <section class="kartu @container">
-                <div class="flex items-center justify-between gap-3">
-                    <h2 class="text-lg font-semibold">Filter mata pelajaran</h2>
-                    <button v-if="adaSaringan" type="button" class="tombol tombol-sekunder tombol-kecil" @click="aturUlang">
-                        Atur ulang
-                    </button>
-                </div>
-
-                <div class="mt-3 grid gap-x-4 gap-y-3 @xl:grid-cols-2">
+            <KotakFilter judul="Filter mata pelajaran" :aktif="adaSaringan" @atur-ulang="aturUlang">
+                <div class="grid gap-x-4 gap-y-3 @xl:grid-cols-2">
                     <div class="min-w-0">
                         <p class="label-kecil flex min-h-11 items-center">Kategori</p>
                         <!-- Tombolnya boleh menyusut dan dirapatkan di HP, supaya
@@ -224,14 +219,16 @@ async function hapus(mapel) {
                         </select>
                     </div>
                 </div>
-            </section>
+            </KotakFilter>
 
-            <section class="wadah-tabel @container mt-4">
-                <div class="flex flex-wrap items-center gap-3 border-b border-slate-200 px-4 py-4 sm:px-5">
-                    <div class="flex min-w-0 grow items-center gap-2">
-                        <h2 class="text-lg font-semibold">Daftar mata pelajaran</h2>
-                        <Lencana class="shrink-0 whitespace-nowrap">{{ daftar.length }} mapel</Lencana>
-                    </div>
+            <KotakDaftar
+                class="mt-4"
+                judul="Daftar mata pelajaran"
+                :jumlah="daftar.length"
+                satuan="mapel"
+                :tampil="mapelTampil.length"
+            >
+                <template #alat>
                     <input
                         v-model="cari"
                         type="search"
@@ -239,7 +236,7 @@ async function hapus(mapel) {
                         placeholder="Cari nama atau kode"
                         aria-label="Cari nama atau kode mata pelajaran"
                     >
-                </div>
+                </template>
 
                 <p v-if="mapelTampil.length === 0" class="px-4 py-6 text-base text-slate-600 sm:px-5">
                     Tidak ada mata pelajaran yang cocok.
@@ -323,11 +320,7 @@ async function hapus(mapel) {
                         </tbody>
                     </table>
                 </template>
-
-                <p class="border-t border-slate-200 px-4 py-3 text-sm text-slate-600 sm:px-5">
-                    Menampilkan {{ mapelTampil.length }} dari {{ daftar.length }} mata pelajaran
-                </p>
-            </section>
+            </KotakDaftar>
         </template>
     </Utama>
 </template>

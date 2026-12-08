@@ -5,6 +5,8 @@ import { pilihanMapel, saring } from '../../guru.js'
 import Ikon from '../../Komponen/Ikon.vue'
 import Isian from '../../Komponen/Isian.vue'
 import Kosong from '../../Komponen/Kosong.vue'
+import KotakDaftar from '../../Komponen/KotakDaftar.vue'
+import KotakFilter from '../../Komponen/KotakFilter.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import BulatanNama from '../../Komponen/BulatanNama.vue'
 import Utama from '../../Layouts/Utama.vue'
@@ -131,15 +133,8 @@ function aturUlang() {
         </Kosong>
 
         <template v-else>
-            <section class="kartu @container">
-                <div class="flex items-center justify-between gap-3">
-                    <h2 class="text-lg font-semibold">Filter guru</h2>
-                    <button v-if="adaSaringan" type="button" class="tombol tombol-sekunder tombol-kecil" @click="aturUlang">
-                        Atur ulang
-                    </button>
-                </div>
-
-                <div class="mt-3 grid gap-x-4 gap-y-3 @xl:grid-cols-3">
+            <KotakFilter judul="Filter guru" :aktif="adaSaringan" @atur-ulang="aturUlang">
+                <div class="grid gap-x-4 gap-y-3 @xl:grid-cols-3">
                     <div class="min-w-0">
                         <label for="saring-wali" class="label-kecil flex min-h-11 items-center">Wali kelas</label>
                         <select id="saring-wali" v-model="wali" class="isian mt-2">
@@ -164,33 +159,32 @@ function aturUlang() {
                         </select>
                     </div>
                 </div>
-            </section>
+            </KotakFilter>
 
-            <section class="wadah-tabel @container mt-4">
-                <div class="flex flex-wrap items-center gap-3 border-b border-slate-200 px-4 py-4 sm:px-5">
-                    <div class="flex min-w-0 grow items-center gap-2">
-                        <h2 class="text-lg font-semibold">Daftar guru</h2>
-                        <Lencana class="shrink-0 whitespace-nowrap">{{ daftar.length }} guru</Lencana>
-                    </div>
-
-                    <div class="flex basis-full flex-wrap gap-2 @4xl:basis-auto">
-                        <input
-                            v-model="cari"
-                            type="search"
-                            class="isian basis-full @2xl:w-64 @2xl:basis-auto"
-                            placeholder="Cari nama atau username"
-                            aria-label="Cari nama atau username"
-                        >
-                        <Link href="/operator/staf/wali-kelas" class="tombol tombol-sekunder tombol-kecil">
-                            <Ikon nama="kelas" kelas="h-5 w-5" />
-                            Atur wali kelas
-                        </Link>
-                        <a href="/operator/staf/akun-guru" target="_blank" rel="noopener" class="tombol tombol-sekunder tombol-kecil">
-                            <Ikon nama="cetak" kelas="h-5 w-5" />
-                            Tabel akun guru
-                        </a>
-                    </div>
-                </div>
+            <KotakDaftar
+                class="mt-4"
+                judul="Daftar guru"
+                :jumlah="daftar.length"
+                satuan="guru"
+                :tampil="baris.length"
+            >
+                <template #alat>
+                    <input
+                        v-model="cari"
+                        type="search"
+                        class="isian basis-full @2xl:w-64 @2xl:basis-auto"
+                        placeholder="Cari nama atau username"
+                        aria-label="Cari nama atau username"
+                    >
+                    <Link href="/operator/staf/wali-kelas" class="tombol tombol-sekunder tombol-kecil">
+                        <Ikon nama="kelas" kelas="h-5 w-5" />
+                        Atur wali kelas
+                    </Link>
+                    <a href="/operator/staf/akun-guru" target="_blank" rel="noopener" class="tombol tombol-sekunder tombol-kecil">
+                        <Ikon nama="cetak" kelas="h-5 w-5" />
+                        Tabel akun guru
+                    </a>
+                </template>
 
                 <p v-if="baris.length === 0" class="px-4 py-6 text-base text-slate-600 sm:px-5">
                     Tidak ada guru yang cocok dengan penyaring itu.
@@ -294,11 +288,7 @@ function aturUlang() {
                         </tbody>
                     </table>
                 </template>
-
-                <p class="border-t border-slate-200 px-4 py-3 text-sm text-slate-600 sm:px-5">
-                    Menampilkan {{ baris.length }} dari {{ daftar.length }} guru
-                </p>
-            </section>
+            </KotakDaftar>
         </template>
     </Utama>
 </template>

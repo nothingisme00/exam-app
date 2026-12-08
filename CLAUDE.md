@@ -13278,3 +13278,51 @@ formulir Ubah, begitu juga kartu tanya ganti kategori. Hal yang gampang rusak:
 Diperiksa lewat browse di 1366, 1024, 360, dan 320: saringan Jurusan tanpa mapel
 jurusan menulis tidak ada yang cocok, cari "mtk" menyisakan 1 dari 2, dan Ubah
 membuka formulir.
+
+**Semua halaman operator dan guru disamakan di hari yang sama,** permintaan
+pemilik produk. Dipilih: **operator dan guru** (superadmin tidak), dan **kepala
+semua halaman, kotak Filter dan kotak daftar hanya di halaman daftar**.
+Halaman yang tampilannya sudah dipilih khusus (Beranda operator dan guru,
+Jadwal ujian, Jadwalkan ujian, Jadwal susulan, Hasil ujian operator,
+Pemantauan, Rekap nilai, Buku nilai, tulis soal) hanya kepalanya. Hal yang
+gampang rusak:
+
+1. **Dua komponen bersama:** `Komponen/KotakFilter.vue` (kartu `@container`,
+   judul, Atur ulang lewat prop `aktif` dan emit `atur-ulang`) dan
+   `Komponen/KotakDaftar.vue` (`wadah-tabel @container`, judul, lencana
+   jumlah, slot `alat` untuk cari dan tombol, kaki "Menampilkan x dari y"
+   kalau prop `tampil` diisi). Halaman daftar baru wajib memakainya, jangan
+   menulis ulang kepala dan kaki kotaknya. Siswa, Guru, dan Mata pelajaran
+   sudah dipindah ke sana.
+2. **`atas-judul` berisi kelompok menu,** dan untuk halaman turunan ditambah
+   induknya dengan titik tengah, misalnya "Manajemen ujian · Paket soal" atau
+   "Data master · Guru". Halaman puncak guru (Paket ujian, Hasil, Nilai),
+   Beranda, Pemantauan, Rekap nilai, dan Akun saya tanpa `atas-judul`, karena
+   menu guru tanpa kelompok dan di HP guru `atasJudul` menggantikan nama
+   sekolah. Tombol Kembali di celah `aksi` berikon `kembali`.
+3. **`TabelPaket.vue` punya prop `polos`** yang membuang bingkai `daftar` dan
+   `wadah-tabel` miliknya di dalam KotakDaftar. Beranda operator tetap tanpa
+   `polos`.
+4. **Paket soal operator:** satu KotakFilter (cari, Status berangka, Jenis
+   ujian, Jenjang) untuk dua KotakDaftar Menunggu diperiksa dan Paket lainnya,
+   jadi cari duduk di kotak Filter, bukan di kepala daftar.
+5. **Pengumpulan soal:** hanya bagian Pengumpulan. Jenis ujian jadi `.segmen`,
+   kartu kemajuan tetap di antara filter dan daftar, aturan saring dan urut
+   tetap `resources/js/setoran.js`. Bagian Ketentuan tidak berubah.
+6. **Wali kelas:** saringan Belum ada wali membaca wali yang **tersimpan**
+   (`wali_kelas_id` dari props), bukan isian, supaya baris tidak hilang begitu
+   gurunya dipilih. Kelas yang tersaring tetap ikut terkirim karena
+   formulirnya satu.
+7. **Rapor:** Semester dan Jenjang ikut mengubah batang kemajuan, Status dan
+   cari hanya daftar. Akordeon kelas jadi baris di dalam KotakDaftar, isinya
+   berlatar `slate-50`.
+8. **Guru Paket ujian:** status jadi pilihan berangka, menggantikan
+   `SaringKeadaan` 19 November 2026, dan kotak cari selalu ada. Tabel mulai
+   wadah 62rem, kartu di bawahnya. **Guru Hasil** dan **Nilai** satu daftar
+   baris di dalam KotakDaftar, keadaan Hasil lewat `keadaan()` di halamannya.
+9. Tiga saringan tersusun tiga kolom mulai `@3xl`, supaya tidak 2 lalu 1
+   dengan ruang kosong di 1366 dengan bilah terbuka.
+
+Diperiksa lewat browse sebagai operator SMK Contoh dan Budi di 1366 dan 360:
+semua halaman daftar tanpa luap dan tanpa geser ke samping. Daftar buku nilai
+guru baru lewat build, karena data dev tidak punya buku nilai Budi.

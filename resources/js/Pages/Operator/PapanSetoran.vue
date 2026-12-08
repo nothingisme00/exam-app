@@ -3,6 +3,8 @@ import { Link, router, useForm } from '@inertiajs/vue3'
 import { computed, onMounted, ref } from 'vue'
 import Centang from '../../Komponen/Centang.vue'
 import Kosong from '../../Komponen/Kosong.vue'
+import KotakDaftar from '../../Komponen/KotakDaftar.vue'
+import KotakFilter from '../../Komponen/KotakFilter.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Isian from '../../Komponen/Isian.vue'
 import Utama from '../../Layouts/Utama.vue'
@@ -75,6 +77,14 @@ const status = ref('semua')
 const jenis = ref('semua')
 const jenjang = ref('semua')
 const cari = ref('')
+
+const adaSaringan = computed(() => [jenis.value, status.value, jenjang.value].some((nilai) => nilai !== 'semua'))
+
+function aturUlang() {
+    jenis.value = 'semua'
+    status.value = 'semua'
+    jenjang.value = 'semua'
+}
 
 // Kosong berarti urutan server, paket terbaru dibuat paling atas. Di HP tidak
 // ada judul kolom, jadi urutan inilah yang terlihat.
@@ -248,7 +258,7 @@ async function hapus() {
 </script>
 
 <template>
-    <Utama judul="Pengumpulan soal" lebar="max-w-none">
+    <Utama atas-judul="Manajemen ujian" judul="Pengumpulan soal" lebar="max-w-none">
         <Kosong v-if="! tahunAjaran" judul="Atur tahun ajaran dulu" ikon="tahun">
             <template #aksi>
                 <Link href="/operator/pengaturan" class="tombol tombol-sekunder">Tahun ajaran</Link>
@@ -402,34 +412,57 @@ async function hapus() {
                 </ul>
             </section>
 
-            <section class="@container">
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                    <h2 class="judul-kelompok">Pengumpulan</h2>
-
-                    <!-- Kotak bersambung, bukan pil terpisah, supaya tidak
-                         terbaca satu kelompok dengan penyaring keadaan. Dulu
-                         dua tombol biru Semua dan Semua ujian berdampingan. -->
-                    <div v-if="jenisAda.length > 1" class="flex" role="group" aria-label="Jenis ujian">
-                        <button
-                            v-for="satu in ['semua', ...jenisAda]"
-                            :key="satu"
-                            type="button"
-                            class="tombol tombol-kecil rounded-none first:rounded-l-xl last:rounded-r-xl not-first:-ml-px"
-                            :class="jenis === satu ? 'tombol-utama border border-merek-700' : 'tombol-sekunder'"
-                            :aria-pressed="jenis === satu"
-                            @click="jenis = satu"
-                        >
-                            {{ satu === 'semua' ? 'Semua' : sebutUjian(satu) }}
-                        </button>
-                    </div>
-                </div>
+            <section>
+                <h2 class="judul-kelompok">Pengumpulan</h2>
 
                 <Kosong v-if="tagihan.length === 0" class="mt-3" judul="Belum ada paket bertarget" ikon="setoran" />
 
                 <template v-else>
+                    <!-- Kotak Filter disamakan dengan Data siswa, permintaan
+                         pemilik produk 8 Desember 2026. Jenis ujian menyaring
+                         batang kemajuan, angka di pilihan status, dan tabel.
+                         Status, jenjang, dan cari hanya tabel. -->
+                    <KotakFilter class="mt-3" judul="Filter paket" :aktif="adaSaringan" @atur-ulang="aturUlang">
+                        <div class="grid gap-x-4 gap-y-3 @xl:grid-cols-2 @3xl:grid-cols-3">
+                            <div v-if="jenisAda.length > 1" class="min-w-0">
+                                <p class="label-kecil flex min-h-11 items-center">Jenis ujian</p>
+                                <div class="segmen mt-2" role="group" aria-label="Jenis ujian">
+                                    <button
+                                        v-for="satu in ['semua', ...jenisAda]"
+                                        :key="satu"
+                                        type="button"
+                                        class="segmen-butir grow justify-center"
+                                        :class="{ 'segmen-pilih': jenis === satu }"
+                                        :aria-pressed="jenis === satu"
+                                        @click="jenis = satu"
+                                    >
+                                        {{ satu === 'semua' ? 'Semua' : sebutUjian(satu) }}
+                                    </button>
+                                </div>
+                            </div>
+                            <!-- Angka per keadaan duduk di pilihannya, jadi tidak
+                                 ditulis dua kali, keputusan 13 Oktober 2026. -->
+                            <div class="min-w-0">
+                                <label for="saring-status" class="label-kecil flex min-h-11 items-center">Status</label>
+                                <select id="saring-status" v-model="status" class="isian mt-2">
+                                    <option v-for="[kunci, nama] in KEADAAN" :key="kunci" :value="kunci">
+                                        {{ nama }} ({{ angka.jumlah[kunci] }})
+                                    </option>
+                                </select>
+                            </div>
+                            <div class="min-w-0">
+                                <label for="saring-jenjang" class="label-kecil flex min-h-11 items-center">Jenjang</label>
+                                <select id="saring-jenjang" v-model="jenjang" class="isian mt-2">
+                                    <option value="semua">Semua jenjang</option>
+                                    <option v-for="[angkaJenjang, nama] in jenjangAda" :key="angkaJenjang" :value="angkaJenjang">{{ nama }}</option>
+                                </select>
+                            </div>
+                        </div>
+                    </KotakFilter>
+
                     <!-- Satu batang kemajuan, sama dengan beranda operator.
                          Soal yang melebihi target tidak ikut dihitung. -->
-                    <div class="kartu mt-3">
+                    <div class="kartu mt-4">
                         <div class="sm:flex sm:items-center sm:gap-6">
                             <p class="shrink-0 text-base">
                                 <span class="angka-besar">{{ angka.terkumpul }}</span>
@@ -455,41 +488,35 @@ async function hapus() {
                         </p>
                     </div>
 
-                    <!-- Status, jenjang, dan cari satu baris, permintaan
-                         pemilik produk 13 Oktober 2026. Status dulu deretan
-                         tombol berangka dan terlipat dua baris. Angkanya ikut
-                         pindah ke pilihannya, jadi tetap tidak ditulis dua kali. -->
-                    <div class="mt-4 flex flex-col gap-2 sm:flex-row">
-                        <select v-model="status" class="isian sm:w-52 sm:shrink-0" aria-label="Status">
-                            <option v-for="[kunci, nama] in KEADAAN" :key="kunci" :value="kunci">
-                                {{ nama }} ({{ angka.jumlah[kunci] }})
-                            </option>
-                        </select>
-                        <select v-model="jenjang" class="isian sm:w-48 sm:shrink-0" aria-label="Jenjang">
-                            <option value="semua">Semua jenjang</option>
-                            <option v-for="[angkaJenjang, nama] in jenjangAda" :key="angkaJenjang" :value="angkaJenjang">{{ nama }}</option>
-                        </select>
-                        <input
-                            v-model="cari"
-                            type="search"
-                            class="isian"
-                            placeholder="Cari guru, mapel, paket"
-                            aria-label="Cari guru, mapel, atau paket"
-                        >
-                    </div>
+                    <KotakDaftar
+                        class="mt-4"
+                        judul="Paket"
+                        :jumlah="sejenis.length"
+                        satuan="paket"
+                        :tampil="baris.length"
+                    >
+                        <template #alat>
+                            <input
+                                v-model="cari"
+                                type="search"
+                                class="isian basis-full @2xl:w-64 @2xl:basis-auto"
+                                placeholder="Cari guru, mapel, paket"
+                                aria-label="Cari guru, mapel, atau paket"
+                            >
+                        </template>
 
-                    <p v-if="baris.length === 0" class="mt-4 text-base text-slate-600">
-                        Tidak ada paket yang cocok dengan penyaring itu.
-                    </p>
+                        <p v-if="baris.length === 0" class="px-4 py-6 text-base text-slate-600 sm:px-5">
+                            Tidak ada paket yang cocok dengan penyaring itu.
+                        </p>
 
-                    <template v-else>
+                        <template v-else>
                         <!-- Di HP tiap paket satu kartu, sama dengan
                              TabelPaket. Dulu tabel sembilan kolom yang di HP
                              jadi sembilan baris label per paket. Tabelnya
                              mulai wadah 768 piksel sejak 28 November 2026,
                              bukan layar md, karena di 1024 dengan bilah
                              samping terbuka wadahnya 688 dan tabelnya meluap. -->
-                        <ul class="daftar mt-3 @3xl:hidden">
+                        <ul class="divide-y divide-slate-100 @3xl:hidden">
                             <li v-for="satu in baris" :key="satu.id" class="p-4">
                                 <div class="flex items-start justify-between gap-3">
                                     <p class="min-w-0 text-base font-semibold">{{ satu.paket }}</p>
@@ -514,7 +541,7 @@ async function hapus() {
                             </li>
                         </ul>
 
-                        <div class="wadah-tabel mt-3 hidden @3xl:block">
+                        <div class="hidden @3xl:block">
                             <table class="w-full border-collapse text-left text-base">
                                 <thead>
                                     <tr class="kepala-tabel [&>th:last-child]:pr-4">
@@ -573,7 +600,8 @@ async function hapus() {
                                 </tbody>
                             </table>
                         </div>
-                    </template>
+                        </template>
+                    </KotakDaftar>
                 </template>
             </section>
         </div>

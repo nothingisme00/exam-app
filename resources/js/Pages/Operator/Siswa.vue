@@ -5,6 +5,8 @@ import Ikon from '../../Komponen/Ikon.vue'
 import Isian from '../../Komponen/Isian.vue'
 import KartuPopup from '../../Komponen/KartuPopup.vue'
 import Kosong from '../../Komponen/Kosong.vue'
+import KotakDaftar from '../../Komponen/KotakDaftar.vue'
+import KotakFilter from '../../Komponen/KotakFilter.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import BulatanNama from '../../Komponen/BulatanNama.vue'
 import Utama from '../../Layouts/Utama.vue'
@@ -363,15 +365,8 @@ async function hapus(satu) {
             <!-- Kotak Filter siswa dan kotak tabel kelas mengikuti gambar contoh
                  pemilik produk 8 Desember 2026. Ubah kelas dan Tambah kelas
                  tetap tombol kecil, bukan tulisan biru bergaya tautan. -->
-            <section class="kartu @container">
-                <div class="flex items-center justify-between gap-3">
-                    <h2 class="text-lg font-semibold">Filter siswa</h2>
-                    <button v-if="adaSaringan" type="button" class="tombol tombol-sekunder tombol-kecil" @click="aturUlang">
-                        Atur ulang
-                    </button>
-                </div>
-
-                <div class="mt-3 grid gap-x-4 gap-y-3 @xl:grid-cols-2 @5xl:grid-cols-[2fr_auto_1fr_1fr]">
+            <KotakFilter judul="Filter siswa" :aktif="adaSaringan" @atur-ulang="aturUlang">
+                <div class="grid gap-x-4 gap-y-3 @xl:grid-cols-2 @5xl:grid-cols-[2fr_auto_1fr_1fr]">
                     <div class="min-w-0">
                         <div class="flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-1">
                             <label for="pilih-kelas" class="label-kecil">Kelas</label>
@@ -439,7 +434,7 @@ async function hapus(satu) {
                         </select>
                     </div>
                 </div>
-            </section>
+            </KotakFilter>
 
             <form v-if="terbuka" class="kartu mt-4 space-y-4" @submit.prevent="simpan">
                 <h2 class="text-lg font-semibold">
@@ -536,51 +531,51 @@ async function hapus(satu) {
 
             <Kosong v-if="siswa.length === 0" class="mt-4" :judul="kelasTerpilih.nama + ' masih kosong'" ikon="siswa" />
 
-            <section v-else class="wadah-tabel @container mt-4">
-                <div class="flex flex-wrap items-center gap-3 border-b border-slate-200 px-4 py-4 sm:px-5">
-                    <div class="flex min-w-0 grow items-center gap-2">
-                        <h2 class="text-lg font-semibold wrap-break-word">Kelas {{ kelasTerpilih.nama }}</h2>
-                        <Lencana class="shrink-0 whitespace-nowrap">{{ siswa.length }} siswa</Lencana>
-                    </div>
-
-                    <div class="flex basis-full flex-wrap gap-2 @4xl:basis-auto">
-                        <input
-                            v-model="cari"
-                            type="search"
-                            class="isian basis-full @2xl:w-64 @2xl:basis-auto"
-                            placeholder="Cari nama, NISN, username"
-                            aria-label="Cari nama, NISN, atau username"
-                        >
-                        <a
-                            :href="'/operator/kartu/' + kelasTerpilih.id"
-                            target="_blank"
-                            rel="noopener"
-                            class="tombol tombol-sekunder tombol-kecil"
-                        >
-                            <Ikon nama="cetak" kelas="h-5 w-5" />
-                            Cetak kartu
-                        </a>
-                        <!-- Semua kelas sekaligus, satu lembar per kelas, keputusan
-                             pemilik produk 22 November 2026. -->
-                        <a
-                            v-if="kelas.length > 1"
-                            href="/operator/kartu/semua"
-                            target="_blank"
-                            rel="noopener"
-                            class="tombol tombol-sekunder tombol-kecil"
-                        >
-                            <Ikon nama="cetak" kelas="h-5 w-5" />
-                            Cetak semua kartu
-                        </a>
-                        <!-- Semua siswa dalam satu Excel berslicer Jenjang,
-                             Jurusan, dan Kelas, keputusan pemilik produk 8
-                             Desember 2026. -->
-                        <a href="/operator/siswa/unduh" class="tombol tombol-sekunder tombol-kecil">
-                            <Ikon nama="unduh" kelas="h-5 w-5" />
-                            Unduh data
-                        </a>
-                    </div>
-                </div>
+            <KotakDaftar
+                v-else
+                class="mt-4"
+                :judul="'Kelas ' + kelasTerpilih.nama"
+                :jumlah="siswa.length"
+                satuan="siswa"
+                :tampil="siswaTampil.length"
+            >
+                <template #alat>
+                    <input
+                        v-model="cari"
+                        type="search"
+                        class="isian basis-full @2xl:w-64 @2xl:basis-auto"
+                        placeholder="Cari nama, NISN, username"
+                        aria-label="Cari nama, NISN, atau username"
+                    >
+                    <a
+                        :href="'/operator/kartu/' + kelasTerpilih.id"
+                        target="_blank"
+                        rel="noopener"
+                        class="tombol tombol-sekunder tombol-kecil"
+                    >
+                        <Ikon nama="cetak" kelas="h-5 w-5" />
+                        Cetak kartu
+                    </a>
+                    <!-- Semua kelas sekaligus, satu lembar per kelas, keputusan
+                         pemilik produk 22 November 2026. -->
+                    <a
+                        v-if="kelas.length > 1"
+                        href="/operator/kartu/semua"
+                        target="_blank"
+                        rel="noopener"
+                        class="tombol tombol-sekunder tombol-kecil"
+                    >
+                        <Ikon nama="cetak" kelas="h-5 w-5" />
+                        Cetak semua kartu
+                    </a>
+                    <!-- Semua siswa dalam satu Excel berslicer Jenjang,
+                         Jurusan, dan Kelas, keputusan pemilik produk 8
+                         Desember 2026. -->
+                    <a href="/operator/siswa/unduh" class="tombol tombol-sekunder tombol-kecil">
+                        <Ikon nama="unduh" kelas="h-5 w-5" />
+                        Unduh data
+                    </a>
+                </template>
 
                 <p v-if="siswaTampil.length === 0" class="px-4 py-6 text-base text-slate-600 sm:px-5">
                     Tidak ada siswa {{ kelasTerpilih.nama }} yang cocok.
@@ -728,11 +723,7 @@ async function hapus(satu) {
                         </tbody>
                     </table>
                 </template>
-
-                <p class="border-t border-slate-200 px-4 py-3 text-sm text-slate-600 sm:px-5">
-                    Menampilkan {{ siswaTampil.length }} dari {{ siswa.length }} siswa
-                </p>
-            </section>
+            </KotakDaftar>
         </template>
 
         <template v-if="dipilih.length" #kaki>

@@ -75,9 +75,12 @@ function simpan() {
 </script>
 
 <template>
-    <Utama judul="Impor siswa" lebar="max-w-none">
+    <Utama atas-judul="Data master · Siswa" judul="Impor siswa" lebar="max-w-none">
         <template #aksi>
-            <Link href="/operator/siswa" class="tombol tombol-sekunder tombol-kecil">Kembali</Link>
+            <Link href="/operator/siswa" class="tombol tombol-sekunder tombol-kecil">
+                <Ikon nama="kembali" kelas="h-5 w-5" />
+                Kembali
+            </Link>
         </template>
 
         <Kosong v-if="! adaTahunAjaran" judul="Belum ada tahun ajaran aktif" ikon="tahun">

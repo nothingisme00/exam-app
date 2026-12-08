@@ -265,6 +265,7 @@ async function hapusJadwal() {
 
 <template>
     <Utama
+        atas-judul="Manajemen ujian · Jadwal ujian"
         :judul="sesi.nama"
         :keterangan="jumlahPeserta + ' siswa'"
         lebar="max-w-5xl"
@@ -273,12 +274,16 @@ async function hapusJadwal() {
             <!-- Beranda Papan pantau hanya berisi ujian hari ini, jadi tanpa
                  tautan ini siswa dari ujian kemarin tidak bisa ditolong lagi,
                  misalnya dibuka kembali. -->
-            <Link :href="'/pengawas/sesi/' + sesi.id" class="tombol tombol-sekunder tombol-kecil">Papan pantau</Link>
+            <Link :href="'/pengawas/sesi/' + sesi.id" class="tombol tombol-sekunder tombol-kecil">
+                <Ikon nama="pantau" kelas="h-5 w-5" />
+                Papan pantau
+            </Link>
             <a
                 :href="'/pengawas/sesi/' + sesi.id + '/daftar-hadir'"
                 target="_blank"
                 class="tombol tombol-sekunder tombol-kecil"
             >
+                <Ikon nama="cetak" kelas="h-5 w-5" />
                 Cetak daftar hadir
             </a>
             <!-- Ruang ini untuk setiap hari ujiannya mulai tanggal jadwal ini,
@@ -289,9 +294,13 @@ async function hapusJadwal() {
                 target="_blank"
                 class="tombol tombol-sekunder tombol-kecil"
             >
+                <Ikon nama="cetak" kelas="h-5 w-5" />
                 Semua hari di ruang ini
             </a>
-            <Link href="/operator/sesi" class="tombol tombol-sekunder tombol-kecil">Kembali ke daftar</Link>
+            <Link href="/operator/sesi" class="tombol tombol-sekunder tombol-kecil">
+                <Ikon nama="kembali" kelas="h-5 w-5" />
+                Kembali ke daftar
+            </Link>
         </template>
 
         <form class="kartu space-y-4" @submit.prevent="simpanJadwal">

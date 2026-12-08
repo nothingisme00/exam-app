@@ -34,7 +34,7 @@ function kirim() {
 </script>
 
 <template>
-    <Utama judul="Unggah Excel" :keterangan="paket.nama" lebar="max-w-3xl">
+    <Utama atas-judul="Paket ujian" judul="Unggah Excel" :keterangan="paket.nama" lebar="max-w-3xl">
         <Link :href="'/guru/paket/' + paket.id" class="tombol tombol-sekunder tombol-kecil mb-2">Kembali ke soal</Link>
 
         <form class="kartu space-y-5" @submit.prevent="kirim">

@@ -9,6 +9,9 @@ import { sebutUjian } from '../sebutan.js'
 // paket supaya operator membaca paket dengan satu cara saja.
 defineProps({
     paket: { type: Array, required: true },
+    // Di dalam KotakDaftar bingkai milik tabel dan kartunya dibuang, supaya
+    // tidak berbingkai ganda. Beranda operator tetap memakai bingkainya.
+    polos: { type: Boolean, default: false },
 })
 
 const status = lencanaPaket
@@ -21,7 +24,7 @@ const status = lencanaPaket
     <div class="@container">
         <!-- Kartu sampai wadah 896 piksel. Tabel selebar itu harus digeser ke
              samping kalau lebih sempit, dan kolom yang terpotong tidak terbaca. -->
-        <ul class="daftar @4xl:hidden">
+        <ul class="@4xl:hidden" :class="polos ? 'divide-y divide-slate-100' : 'daftar'">
             <li v-for="satu in paket" :key="satu.id" class="p-4">
                 <div class="flex items-start justify-between gap-3">
                     <p class="min-w-0 text-base font-semibold">{{ satu.nama }}</p>
@@ -58,7 +61,7 @@ const status = lencanaPaket
              November 2026. Dulu hanya dua kolom yang boleh, dan mapel panjang
              mendorong kolom Soal dan Peserta keluar wadah tanpa terlihat,
              karena batang gulir disembunyikan di seluruh aplikasi. -->
-        <div class="wadah-tabel hidden @4xl:block">
+        <div class="hidden @4xl:block" :class="{ 'wadah-tabel': ! polos }">
             <table class="w-full border-collapse text-left text-base">
                 <thead>
                     <tr class="kepala-tabel [&>th:last-child]:pr-4">

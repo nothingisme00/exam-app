@@ -320,7 +320,7 @@ function fokusPertama() {
 <template>
     <!-- Kelas ikut di judul, karena keterangan disembunyikan di HP dan guru
          yang memegang beberapa kelas harus tahu buku mana yang terbuka. -->
-    <Utama :judul="buku.mapel + ' ' + buku.kelas" :keterangan="pemegang ? '' : (buku.guru ?? 'Belum dipegang guru')" :lebar="tabTampil === 'ringkasan' ? 'max-w-none' : 'max-w-3xl'">
+    <Utama atas-judul="Nilai" :judul="buku.mapel + ' ' + buku.kelas" :keterangan="pemegang ? '' : (buku.guru ?? 'Belum dipegang guru')" :lebar="tabTampil === 'ringkasan' ? 'max-w-none' : 'max-w-3xl'">
         <template #status>
             <span v-if="buku.akhir" class="pil">Terkirim</span>
             <span v-else-if="keadaan === 'menyimpan'" class="pil">Menyimpan</span>
@@ -328,7 +328,10 @@ function fokusPertama() {
         </template>
 
         <template #aksi>
-            <Link :href="pemegang ? '/guru/nilai' : '/guru/rapor/' + buku.kelas_id" class="tombol tombol-sekunder tombol-kecil">Kembali</Link>
+            <Link :href="pemegang ? '/guru/nilai' : '/guru/rapor/' + buku.kelas_id" class="tombol tombol-sekunder tombol-kecil">
+                <Ikon nama="kembali" kelas="h-5 w-5" />
+                Kembali
+            </Link>
         </template>
 
         <p v-if="keadaan === 'terputus'" class="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-base text-amber-900">

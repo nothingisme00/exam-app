@@ -1,7 +1,10 @@
 <script setup>
 import { Link, useForm } from '@inertiajs/vue3'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import Ikon from '../../Komponen/Ikon.vue'
 import Kosong from '../../Komponen/Kosong.vue'
+import KotakDaftar from '../../Komponen/KotakDaftar.vue'
+import KotakFilter from '../../Komponen/KotakFilter.vue'
 import Utama from '../../Layouts/Utama.vue'
 
 // Wali kelas semua kelas di satu tabel, keputusan pemilik produk 16 November
@@ -19,6 +22,20 @@ const isian = useForm({
 
 const tanpaWali = computed(() => props.kelas.filter((satu) => ! isian.wali[satu.id]).length)
 
+// Saringan dan cari, disamakan dengan Data siswa 8 Desember 2026. Belum ada
+// wali dibaca dari yang tersimpan, bukan isian, supaya baris tidak hilang
+// begitu gurunya dipilih. Kelas yang tersaring tetap ikut terkirim.
+const hanyaKosong = ref(false)
+const cari = ref('')
+const belumTersimpan = computed(() => props.kelas.filter((satu) => ! satu.wali_kelas_id).length)
+
+const kelasTampil = computed(() => {
+    const kata = cari.value.trim().toLowerCase()
+
+    return props.kelas.filter((satu) => (! hanyaKosong.value || ! satu.wali_kelas_id)
+        && (kata === '' || satu.nama.toLowerCase().includes(kata)))
+})
+
 function simpan() {
     isian.put('/operator/staf/wali-kelas', {
         preserveScroll: true,
@@ -28,9 +45,12 @@ function simpan() {
 </script>
 
 <template>
-    <Utama judul="Wali kelas" lebar="max-w-none">
+    <Utama atas-judul="Data master · Guru" judul="Wali kelas" lebar="max-w-none">
         <template #aksi>
-            <Link href="/operator/staf" class="tombol tombol-sekunder tombol-kecil">Kembali ke guru</Link>
+            <Link href="/operator/staf" class="tombol tombol-sekunder tombol-kecil">
+                <Ikon nama="kembali" kelas="h-5 w-5" />
+                Kembali ke guru
+            </Link>
         </template>
 
         <Kosong v-if="! adaTahunAjaran" judul="Belum ada tahun ajaran yang dipakai" ikon="tahun">
@@ -51,45 +71,85 @@ function simpan() {
             </template>
         </Kosong>
 
-        <form v-else id="formulir-wali" @submit.prevent="simpan">
-            <p v-if="isian.errors.wali" class="mb-3 text-base text-red-700">{{ isian.errors.wali }}</p>
+        <template v-else>
+            <KotakFilter judul="Filter kelas" :aktif="hanyaKosong" @atur-ulang="hanyaKosong = false">
+                <p class="label-kecil flex min-h-11 items-center">Wali kelas</p>
+                <div class="segmen mt-2" role="group" aria-label="Wali kelas">
+                    <button
+                        type="button"
+                        class="segmen-butir"
+                        :class="{ 'segmen-pilih': ! hanyaKosong }"
+                        :aria-pressed="! hanyaKosong"
+                        @click="hanyaKosong = false"
+                    >
+                        Semua kelas
+                    </button>
+                    <button
+                        type="button"
+                        class="segmen-butir"
+                        :class="{ 'segmen-pilih': hanyaKosong }"
+                        :aria-pressed="hanyaKosong"
+                        @click="hanyaKosong = true"
+                    >
+                        Belum ada wali ({{ belumTersimpan }})
+                    </button>
+                </div>
+            </KotakFilter>
 
-            <div class="wadah-tabel">
-                <table class="tabel-hp w-full border-collapse text-left text-base">
-                    <thead>
-                        <tr class="kepala-tabel">
-                            <th>Kelas</th>
-                            <th class="w-72">Wali kelas</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100">
-                        <tr
-                            v-for="satu in kelas"
-                            :key="satu.id"
-                            class="[&>td]:px-3 [&>td]:py-2.5 [&>td:first-child]:pl-5 [&>td:last-child]:pr-5"
+            <form id="formulir-wali" class="mt-4" @submit.prevent="simpan">
+                <p v-if="isian.errors.wali" class="mb-3 text-base text-red-700">{{ isian.errors.wali }}</p>
+
+                <KotakDaftar judul="Kelas" :jumlah="kelas.length" satuan="kelas" :tampil="kelasTampil.length">
+                    <template #alat>
+                        <input
+                            v-model="cari"
+                            type="search"
+                            class="isian basis-full @2xl:w-64 @2xl:basis-auto"
+                            placeholder="Cari kelas"
+                            aria-label="Cari kelas"
                         >
-                            <td class="font-semibold">
-                                <label :for="'wali-' + satu.id">{{ satu.nama }}</label>
-                            </td>
-                            <td>
-                                <select
-                                    :id="'wali-' + satu.id"
-                                    v-model="isian.wali[satu.id]"
-                                    class="isian"
-                                    :class="{ 'isian-salah': isian.errors['wali.' + satu.id] }"
-                                >
-                                    <option :value="null">Belum ada</option>
-                                    <option v-for="orang in guru" :key="orang.id" :value="orang.id">{{ orang.nama }}</option>
-                                </select>
-                                <p v-if="isian.errors['wali.' + satu.id]" class="mt-1 text-base text-red-700">
-                                    {{ isian.errors['wali.' + satu.id] }}
-                                </p>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </form>
+                    </template>
+
+                    <p v-if="kelasTampil.length === 0" class="px-4 py-6 text-base text-slate-600 sm:px-5">
+                        Tidak ada kelas yang cocok.
+                    </p>
+
+                    <table v-else class="tabel-hp w-full border-collapse text-left text-base">
+                        <thead>
+                            <tr class="kepala-tabel">
+                                <th>Kelas</th>
+                                <th class="w-72">Wali kelas</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <tr
+                                v-for="satu in kelasTampil"
+                                :key="satu.id"
+                                class="[&>td]:px-3 [&>td]:py-2.5 [&>td:first-child]:pl-5 [&>td:last-child]:pr-5"
+                            >
+                                <td class="font-semibold">
+                                    <label :for="'wali-' + satu.id">{{ satu.nama }}</label>
+                                </td>
+                                <td>
+                                    <select
+                                        :id="'wali-' + satu.id"
+                                        v-model="isian.wali[satu.id]"
+                                        class="isian"
+                                        :class="{ 'isian-salah': isian.errors['wali.' + satu.id] }"
+                                    >
+                                        <option :value="null">Belum ada</option>
+                                        <option v-for="orang in guru" :key="orang.id" :value="orang.id">{{ orang.nama }}</option>
+                                    </select>
+                                    <p v-if="isian.errors['wali.' + satu.id]" class="mt-1 text-base text-red-700">
+                                        {{ isian.errors['wali.' + satu.id] }}
+                                    </p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </KotakDaftar>
+            </form>
+        </template>
 
         <template v-if="adaTahunAjaran && kelas.length && guru.length" #kaki>
             <div class="flex items-center justify-between gap-4">

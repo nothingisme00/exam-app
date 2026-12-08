@@ -115,7 +115,7 @@ const persenKumpul = (satu) => (satu.siswa ? Math.floor((satu.dikumpulkan / satu
 </script>
 
 <template>
-    <Utama judul="Hasil ujian" lebar="max-w-none">
+    <Utama atas-judul="Laporan" judul="Hasil ujian" lebar="max-w-none">
         <template v-if="paket.length" #aksi>
             <a :href="alamatCetak()" target="_blank" class="tombol tombol-sekunder tombol-kecil">
                 <Ikon nama="cetak" kelas="h-5 w-5 shrink-0" />

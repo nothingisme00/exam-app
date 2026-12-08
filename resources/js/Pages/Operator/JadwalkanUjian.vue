@@ -659,9 +659,12 @@ if (props.paketAwal) {
 </script>
 
 <template>
-    <Utama judul="Jadwalkan ujian" lebar="max-w-4xl" samping-menempel>
+    <Utama atas-judul="Manajemen ujian · Jadwal ujian" judul="Jadwalkan ujian" lebar="max-w-4xl" samping-menempel>
         <template #aksi>
-            <Link href="/operator/sesi" class="tombol tombol-sekunder tombol-kecil">Kembali ke jadwal</Link>
+            <Link href="/operator/sesi" class="tombol tombol-sekunder tombol-kecil">
+                <Ikon nama="kembali" kelas="h-5 w-5" />
+                Kembali ke jadwal
+            </Link>
         </template>
 
         <Kosong v-if="! tahunAjaran" judul="Belum ada tahun ajaran yang dipakai" ikon="tahun">
