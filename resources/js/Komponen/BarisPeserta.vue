@@ -144,7 +144,9 @@ const urutanKe = computed(() => props.orang.urutan.findIndex((satu) => satu.ini)
 
 // Baris tanpa tombol langsung menjadi satu tombol besar yang membuka lembar
 // Bantu. Tombol kecil di samping nama dulu menghimpit nama siswa di HP.
-const seluruhnyaTombol = computed(() => ! tindakanLangsung.value && adaLembar.value)
+// Kartu siswa susulan tidak pernah satu tombol besar, karena urutan ujiannya
+// punya tombol pelipat di HP. 8 Desember 2026.
+const seluruhnyaTombol = computed(() => ! tindakanLangsung.value && adaLembar.value && ! props.orang.urutan)
 
 const lencana = computed(() => (tidakHadir.value
     ? { warna: 'netral', kata: 'Tidak hadir' }
@@ -427,7 +429,7 @@ async function bukaKembali() {
                 <span class="tombol tombol-sekunder tombol-kecil" aria-hidden="true">Bantu</span>
             </span>
 
-            <div v-else-if="tindakanLangsung" class="mt-auto space-y-2">
+            <div v-else-if="tindakanLangsung || (orang.urutan && adaLembar)" class="mt-auto space-y-2">
                 <div v-if="bisaTandaiHadir && orang.waktu_bisa_dipotong">
                     <p class="mb-2 text-sm font-semibold">Tandai hadir, beri waktu:</p>
                     <div class="grid grid-cols-2 gap-2">

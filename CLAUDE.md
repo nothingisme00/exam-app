@@ -13495,6 +13495,15 @@ Hal yang gampang rusak:
    huruf di kartu 15rem. Ketahuan lewat browse.
 5. Catatan Keluar halaman umum tidak ditulis di kartu susulan, karena sudah
    ditulis per ujian di urutannya.
+6. **Urutan menurun di HP mulai terlipat,** permintaan pemilik produk di hari
+   yang sama: tombol "Urutan ujian · 2 dari 5" ber-`aria-expanded` lalu hanya
+   langkah giliran sekarang, diketuk menampilkan semua. Catatan kuning keluar
+   halaman tetap di luar lipatan. Langkah mendatar di layar lebar tanpa
+   pelipat. Tidak diingat, kartu yang dipasang ulang terlipat lagi.
+7. **Kartu siswa susulan tidak pernah satu tombol besar** (`seluruhnyaTombol`
+   bernilai false kalau ada `urutan`), karena tombol pelipat tidak boleh di
+   dalam tombol. Kakinya menggambar tombol Bantu sungguhan lewat
+   `tindakanLangsung || (orang.urutan && adaLembar)`.
 
 Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 dengan ruang uji
 sementara SMK Contoh (dua mapel, satu siswa susulan tiga ujian) yang sudah
