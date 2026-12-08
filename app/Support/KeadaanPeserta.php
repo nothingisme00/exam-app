@@ -116,9 +116,16 @@ class KeadaanPeserta
                 'menit_buka_kembali' => $saudara($satu)->contains(fn (PesertaUjian $lain) => $lain->id !== $satu->id && $lain->status === 'mengerjakan')
                     ? null
                     : self::menitBukaKembali($satu),
-                'berikutnya' => $saudara($satu)
-                    ->first(fn (PesertaUjian $lain) => $lain->id > $satu->id && $lain->status === 'belum_masuk')
-                    ?->paket->mapel->nama,
+                // Semua ujian siswa itu di jadwal susulan yang sama, urut
+                // dikerjakan, supaya pengawas tahu ia sedang ujian ke berapa.
+                // Null untuk siswa satu ujian. 8 Desember 2026.
+                'urutan' => $saudara($satu)->count() > 1
+                    ? $saudara($satu)->map(fn (PesertaUjian $lain) => [
+                        'mapel' => $lain->paket->mapel->nama,
+                        'selesai' => $lain->status === 'dikumpulkan',
+                        'ini' => $lain->id === $satu->id,
+                    ])->values()->all()
+                    : null,
                 'dikumpulkan_oleh' => $satu->dikumpulkanOleh?->nama,
                 'dari_rumah' => $satu->dari_rumah,
                 'jumlah_keluar' => $satu->jumlah_keluar,

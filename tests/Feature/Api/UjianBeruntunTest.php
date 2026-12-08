@@ -115,7 +115,10 @@ class UjianBeruntunTest extends TestCase
         $daftar = KeadaanPeserta::daftar($this->sesi->peserta());
 
         $this->assertSame([$this->peserta->id], $daftar->pluck('id')->all());
-        $this->assertSame('Bahasa Indonesia', $daftar[0]['berikutnya']);
+        $this->assertSame([
+            ['mapel' => 'Matematika', 'selesai' => false, 'ini' => true],
+            ['mapel' => 'Bahasa Indonesia', 'selesai' => false, 'ini' => false],
+        ], $daftar[0]['urutan']);
 
         $tokenSesi = $this->mulaiUjian()['token_sesi'];
         $this->kirimSinkron($tokenSesi, [], 'kumpulkan')->assertOk();
@@ -124,6 +127,31 @@ class UjianBeruntunTest extends TestCase
 
         $this->assertCount(2, $daftar);
         $this->assertFalse($daftar[$this->kedua->id]['tidak_hadir']);
+        $this->assertSame([
+            ['mapel' => 'Matematika', 'selesai' => true, 'ini' => false],
+            ['mapel' => 'Bahasa Indonesia', 'selesai' => false, 'ini' => true],
+        ], $daftar[$this->kedua->id]['urutan']);
+    }
+
+    public function test_siswa_satu_ujian_tanpa_urutan(): void
+    {
+        $this->kedua->delete();
+
+        $this->assertNull(KeadaanPeserta::daftar($this->sesi->peserta())->first()['urutan']);
+    }
+
+    // Rinci jadwal operator menulis Ujian ke-2 dari 3 di samping nama, supaya
+    // urutannya terbaca sebelum hari ujian. 8 Desember 2026.
+    public function test_rinci_jadwal_menyebut_urutan_ujian_siswa(): void
+    {
+        $operator = $this->buatAkun(Peran::Operator, 'operator');
+        $this->sesi->update(['status' => 'terjadwal', 'token' => null]);
+
+        $this->actingAs($operator)->get('/operator/sesi/'.$this->sesi->id)
+            ->assertInertia(fn (AssertableInertia $halaman) => $halaman
+                ->where('kelompok', fn ($kelompok) => collect($kelompok)
+                    ->mapWithKeys(fn ($satu) => [$satu['paket_id'] => [$satu['peserta'][0]['ke'], $satu['peserta'][0]['dari']]])
+                    ->all() == [$this->paket->id => [1, 2], $this->paketKedua->id => [2, 2]]));
     }
 
     // HP hanya memegang satu ujian, jadi dua ujian tidak boleh berjalan

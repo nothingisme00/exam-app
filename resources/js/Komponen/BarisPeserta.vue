@@ -139,7 +139,7 @@ const adaRincian = computed(() => props.orang.keadaan !== 'belum_masuk'
     || props.orang.pernah_dibuka_kembali
     || props.orang.sampai_jam_sesi
     || props.orang.dikumpulkan_oleh
-    || props.orang.berikutnya)
+    || props.orang.urutan)
 
 // Baris tanpa tombol langsung menjadi satu tombol besar yang membuka lembar
 // Bantu. Tombol kecil di samping nama dulu menghimpit nama siswa di HP.
@@ -403,10 +403,16 @@ async function bukaKembali() {
                 <span v-if="orang.dikumpulkan_oleh" class="mt-1 block text-sm text-slate-600">
                     Dikumpulkan oleh {{ orang.dikumpulkan_oleh }}
                 </span>
-                <!-- Ujian berikutnya di jadwal susulan yang sama, 7 Desember
-                     2026. Barisnya muncul begitu ujian ini dikumpulkan. -->
-                <span v-if="orang.berikutnya" class="mt-1 block text-sm text-merek-700">
-                    Lalu {{ orang.berikutnya }}
+                <!-- Urutan ujian siswa susulan di jadwal yang sama, 8 Desember
+                     2026. Yang selesai bercentang, yang sedang gilirannya tebal. -->
+                <span v-if="orang.urutan" class="mt-1 flex flex-wrap gap-x-1.5 text-sm text-merek-700">
+                    <span class="whitespace-nowrap">Ujian {{ orang.urutan.findIndex((satu) => satu.ini) + 1 }} dari {{ orang.urutan.length }}:</span>
+                    <span
+                        v-for="(satu, i) in orang.urutan"
+                        :key="i"
+                        class="whitespace-nowrap"
+                        :class="satu.ini ? 'font-semibold' : ''"
+                    >{{ satu.mapel }}{{ satu.selesai ? ' ✓' : '' }}{{ i < orang.urutan.length - 1 ? ',' : '' }}</span>
                 </span>
             </span>
 

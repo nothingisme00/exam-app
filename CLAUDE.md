@@ -13032,8 +13032,13 @@ ruangan saat memulai ujian pertamanya. `baca` dari daftar yang sudah dimuat,
    berikutnya yang `belum_masuk` di transaksi yang sama, supaya papan pantau
    tidak menyebutnya Tidak hadir.
 3. **`KeadaanPeserta::daftar` membuang baris antre** dan memberi kunci
-   `berikutnya` (mapel sesudahnya yang belum dimulai, ditulis "Lalu Bahasa
-   Indonesia" di `BarisPeserta.vue`), jadi papan pantau, daftar hadir sebelum dibuka, Semua siswa
+   `urutan` (semua ujian siswa itu di jadwal yang sama urut id, tiap butir
+   `mapel`, `selesai`, `ini`, null untuk siswa satu ujian), ditulis "Ujian 2
+   dari 3: Matematika ✓, **Bahasa Indonesia**, Bahasa Jerman" di
+   `BarisPeserta.vue` sejak 8 Desember 2026, permintaan pemilik produk supaya
+   pengawas tahu urutannya. Dulu kunci `berikutnya` yang hanya menulis "Lalu
+   Bahasa Indonesia". Rinci jadwal operator menulis "Ujian ke-2 dari 3" di
+   bawah nama lewat `ke` dan `dari` di `kelompokPeserta`. Jadi papan pantau, daftar hadir sebelum dibuka, Semua siswa
    hari ini, Cari peserta, pita tidak hadir, dan angka ringkasan melihat siswa
    itu sekali. Saudaranya dicari dari daftar yang dimuat, jadi query pemanggil
    wajib memuat semua baris siswa itu di jadwal yang sama. `menit_buka_kembali`

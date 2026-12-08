@@ -477,7 +477,10 @@ async function hapusJadwal() {
 
                 <ul class="mt-2 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200">
                     <li v-for="orang in satu.peserta" :key="orang.id" class="flex items-center gap-3 px-4 py-2">
-                        <span class="grow text-base">{{ orang.nama }}</span>
+                        <span class="grow text-base">
+                            {{ orang.nama }}
+                            <span v-if="orang.dari" class="block text-sm whitespace-nowrap text-merek-700">Ujian ke-{{ orang.ke }} dari {{ orang.dari }}</span>
+                        </span>
                         <span class="text-base text-slate-600">{{ orang.identitas }}</span>
                         <button
                             v-if="bisaDiubah && orang.status === 'belum_masuk'"

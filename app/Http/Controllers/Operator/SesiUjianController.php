@@ -1214,9 +1214,16 @@ class SesiUjianController extends Controller
 
     private function kelompokPeserta(SesiUjian $sesi): array
     {
-        return $sesi->peserta()
+        $peserta = $sesi->peserta()
             ->with(['siswa:id,nama,identitas', 'paket:id,nama'])
-            ->get()
+            ->orderBy('id')
+            ->get();
+
+        // Siswa susulan yang punya beberapa ujian di jadwal ini ditulis Ujian
+        // ke-2 dari 3, urutan UjianBeruntun yaitu urutan id. 8 Desember 2026.
+        $urutan = $peserta->groupBy('siswa_id')->map(fn ($isi) => $isi->pluck('id')->flip());
+
+        return $peserta
             ->groupBy('paket_id')
             ->map(fn ($isi) => [
                 'paket_id' => $isi->first()->paket_id,
@@ -1227,6 +1234,8 @@ class SesiUjianController extends Controller
                         'nama' => $satu->siswa->nama,
                         'identitas' => $satu->siswa->identitas,
                         'status' => $satu->status,
+                        'ke' => $urutan[$satu->siswa_id]->count() > 1 ? $urutan[$satu->siswa_id][$satu->id] + 1 : null,
+                        'dari' => $urutan[$satu->siswa_id]->count() > 1 ? $urutan[$satu->siswa_id]->count() : null,
                     ])->values(),
             ])
             ->values()
