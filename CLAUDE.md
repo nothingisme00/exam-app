@@ -12393,6 +12393,14 @@ Hal yang gampang rusak:
     sembilan halaman ditambah satu halaman Ringkasan.
 12. Seluruh sekolah dibaca dalam sekitar 13 query, diukur di SMK Contoh.
 
+**Tombol saring Semua, Umum, tiap jurusan, dan Agama** di atas Perlu
+diselesaikan sejak 8 Desember 2026, permintaan pemilik produk, urutannya sama
+dengan langkah Mapel untuk di Paket baru. Hanya kelompok yang punya paket di
+jenjang yang sedang dibuka, hanya kalau lebih dari satu, dan kembali ke Semua
+begitu jenjang berganti. Tiap paket membawa `jurusan` dan `agama` mapelnya
+dari `HasilUjian::untuk`. Hanya menyaring layar, unduhan dan cetak per jenjang
+tetap seluruh mapel.
+
 **Laporan resmi berkop untuk PDF** di hari yang sama, atas permintaan pemilik
 produk. Alamatnya `GET /operator/hasil/cetak?jenis=&jenjang=`
 (`HasilUjianController::cetak`), halamannya `resources/views/hasil-ujian.blade.php`,

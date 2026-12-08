@@ -69,6 +69,18 @@ class HasilUjianTest extends TestCase
                 ->where('jenjang', [['tingkat' => 12, 'nama' => 'Kelas XII', 'kelas' => 1, 'siswa' => 1]]));
     }
 
+    // Untuk tombol saring per jurusan, permintaan pemilik produk 8 Desember 2026.
+    public function test_tiap_paket_membawa_jurusan_dan_agama_mapelnya(): void
+    {
+        $this->paket->mapel->update(['jurusan' => 'DKV']);
+
+        $this->actingAs($this->operator)
+            ->get('/operator/hasil')
+            ->assertInertia(fn (AssertableInertia $halaman) => $halaman
+                ->where('paket.0.jurusan', 'DKV')
+                ->where('paket.0.agama', null));
+    }
+
     public function test_guru_tidak_bisa_membuka_hasil_ujian_operator(): void
     {
         $this->actingAs($this->guru)->get('/operator/hasil')->assertRedirect();

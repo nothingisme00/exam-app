@@ -34,8 +34,34 @@ const perJenjang = computed(() => props.jenjang.map((satu) => {
 const pilihan = ref((perJenjang.value.find((satu) => satu.lengkap < satu.paket.length) ?? perJenjang.value[0])?.nama)
 const aktif = computed(() => perJenjang.value.find((satu) => satu.nama === pilihan.value) ?? perJenjang.value[0])
 
-const perlu = computed(() => aktif.value?.paket.filter((satu) => satu.keadaan !== 'lengkap') ?? [])
-const selesai = computed(() => aktif.value?.paket.filter((satu) => satu.keadaan === 'lengkap') ?? [])
+// Saring per jurusan, permintaan pemilik produk 8 Desember 2026. Tombolnya
+// Semua, Umum, tiap jurusan, lalu Agama, sama dengan langkah Mapel untuk di
+// Paket baru. Hanya kelompok yang punya paket di jenjang ini.
+const kelompokPaket = (satu) => (satu.agama ? 'agama' : satu.jurusan ? 'jurusan:' + satu.jurusan : 'umum')
+
+const pilihanKelompok = computed(() => {
+    const ada = new Set(aktif.value?.paket.map(kelompokPaket) ?? [])
+    const jurusan = [...ada].filter((satu) => satu.startsWith('jurusan:'))
+        .sort((a, b) => a.localeCompare(b, 'id', { numeric: true }))
+        .map((satu) => ({ kunci: satu, nama: satu.slice(8) }))
+
+    return [
+        ...(ada.has('umum') ? [{ kunci: 'umum', nama: 'Umum' }] : []),
+        ...jurusan,
+        ...(ada.has('agama') ? [{ kunci: 'agama', nama: 'Agama' }] : []),
+    ]
+})
+
+const kelompok = ref(null)
+const saring = (daftar) => (kelompok.value ? daftar.filter((satu) => kelompokPaket(satu) === kelompok.value) : daftar)
+
+function pilihJenjang(nama) {
+    pilihan.value = nama
+    kelompok.value = null
+}
+
+const perlu = computed(() => saring(aktif.value?.paket.filter((satu) => satu.keadaan !== 'lengkap') ?? []))
+const selesai = computed(() => saring(aktif.value?.paket.filter((satu) => satu.keadaan === 'lengkap') ?? []))
 const persen = computed(() => (aktif.value?.paket.length ? Math.floor((aktif.value.lengkap / aktif.value.paket.length) * 100) : 0))
 
 // Nama paket hanya ditulis kalau mapelnya punya lebih dari satu paket di
@@ -105,7 +131,7 @@ const persenKumpul = (satu) => (satu.siswa ? Math.round((satu.dikumpulkan / satu
                     class="tombol grow basis-0 px-2 sm:grow-0 sm:basis-auto sm:px-5"
                     :class="aktif.nama === satu.nama ? 'tombol-utama' : 'tombol-sekunder'"
                     :aria-pressed="aktif.nama === satu.nama"
-                    @click="pilihan = satu.nama"
+                    @click="pilihJenjang(satu.nama)"
                 >
                     <span v-if="satu.lengkap < satu.paket.length" class="size-2 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />
                     <span v-if="satu.nama.startsWith('Kelas ')"><span class="sr-only sm:not-sr-only">Kelas </span>{{ satu.nama.replace('Kelas ', '') }}</span>
@@ -155,6 +181,20 @@ const persenKumpul = (satu) => (satu.siswa ? Math.round((satu.dikumpulkan / satu
                 </div>
             </section>
 
+            <div v-if="pilihanKelompok.length > 1" class="mt-6 flex flex-wrap gap-2" role="group" aria-label="Jurusan">
+                <button
+                    v-for="satu in [{ kunci: null, nama: 'Semua' }, ...pilihanKelompok]"
+                    :key="satu.kunci ?? 'semua'"
+                    type="button"
+                    class="tombol tombol-kecil px-4"
+                    :class="kelompok === satu.kunci ? 'tombol-utama' : 'tombol-sekunder'"
+                    :aria-pressed="kelompok === satu.kunci"
+                    @click="kelompok = satu.kunci"
+                >
+                    {{ satu.nama }}
+                </button>
+            </div>
+
             <h2 class="mt-6 mb-2 flex items-center gap-2 text-base font-semibold">
                 Perlu diselesaikan
                 <Lencana v-if="perlu.length" warna="kuning">{{ perlu.length }}</Lencana>
@@ -192,7 +232,7 @@ const persenKumpul = (satu) => (satu.siswa ? Math.round((satu.dikumpulkan / satu
 
             <div v-else class="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-base text-emerald-900">
                 <Ikon nama="centang" kelas="h-5 w-5 shrink-0" />
-                Semua mapel {{ aktif.nama }} sudah lengkap.
+                Semua mapel {{ kelompok ? pilihanKelompok.find((satu) => satu.kunci === kelompok)?.nama + ' ' : '' }}{{ aktif.nama }} sudah lengkap.
             </div>
 
             <template v-if="selesai.length">

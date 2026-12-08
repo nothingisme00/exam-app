@@ -119,6 +119,9 @@ class HasilUjian
                 'id' => $satu->id,
                 'nama' => $satu->nama,
                 'mapel' => $satu->mapel->nama,
+                // Untuk tombol Umum, tiap jurusan, dan Agama di layar.
+                'jurusan' => $satu->mapel->jurusan,
+                'agama' => $satu->mapel->agama,
                 'tingkat' => $satu->tingkat,
                 'jenjang' => PaketUjian::namaTingkat($satu->tingkat) ?? 'Lainnya',
                 'guru' => $satu->pembuat?->nama,
