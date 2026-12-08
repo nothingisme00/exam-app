@@ -13326,3 +13326,71 @@ gampang rusak:
 Diperiksa lewat browse sebagai operator SMK Contoh dan Budi di 1366 dan 360:
 semua halaman daftar tanpa luap dan tanpa geser ke samping. Daftar buku nilai
 guru baru lewat build, karena data dev tidak punya buku nilai Budi.
+
+## Perubahan 8 Desember 2026: beranda guru dan kartu rilis
+
+Pemilik produk mengirim dua gambar contoh: beranda guru baru dan kartu "Rilis
+nilai ke siswa?". Dipilih: **KKM per paket diisi guru**, **Pintasan cepat dan
+Aktivitas terbaru keduanya dibuat**, **kartu rilis dipakai semua tombol Rilis
+nilai** (Beranda, Hasil, Rekap nilai, layar selesai Koreksi esai), dan **tugas
+lain jadi baris kecil di bawah kartu Perlu dikerjakan**. Kotak profil kanan
+atas dari 4 Desember 2026 dibuang, sesuai gambar. PRD 7.3 dan 11.5 sudah
+diperbarui. Migrasinya `2026_12_08_000100_tambah_kkm_ke_paket_ujian`.
+
+**KKM.** Kolom `paket_ujian.kkm smallint` boleh kosong, CHECK 0 sampai 100.
+Diisi di Paket baru dan kartu Ubah mapel dan kelas lewat `aturanKelas` di
+`PaketBaruRequest` (dipakai `UbahPaketRequest` juga), dan di kartu ringkasan
+Rekap nilai lewat `PUT /guru/paket/{paket}/kkm` (`PaketUjianController::kkm`,
+`KkmRequest`) kapan saja, karena KKM tidak mengubah nilai. Salin ke jenjang
+lain membawanya. Kosong berarti tanpa KKM, dan kotak serta kolom KKM di
+beranda tidak tampil. Hal yang gampang rusak:
+
+1. **Penjaga `KkmRequest` lewat `pastikanBolehAtasPaket`,** jadi guru lain
+   dibalas 404, bukan 403. Alamatnya sudah di `IsolasiSekolahTest`.
+2. **KKM hanya dipakai menghitung di bawah KKM di beranda.** Nilai di rekap,
+   cetak, dan Excel tetap tanpa warna lulus atau tidak lulus.
+
+**Kartu rilis `Komponen/KartuRilis.vue`,** isinya dari `App\Support\InfoRilis::isi`
+(siswa yang menerima, jumlah kelas, rata-rata, `tampilkan_nilai`,
+`perlu_diperiksa`). `HasilController::infoRilis` tetap penjaga syaratnya
+(ujian selesai, esai beres) lalu memanggil `InfoRilis`. `resources/js/rilis.js`
+dan tesnya sudah dihapus. Hal yang gampang rusak:
+
+1. **Aturan 2 Desember tetap:** kalau ada soal yang mungkin salah kunci,
+   tombol keduanya Periksa soal dan menutup kartu berarti periksa, bukan
+   merilis.
+2. **Kartu hanya mengabarkan lewat emit,** jadi tiap halaman tetap mengirim
+   rilisnya sendiri. Rekap nilai membuka tab Analisis soal di tempat, halaman
+   lain berkunjung ke `rekap?tab=butir`. Panah papan ketik Rekap nilai mati
+   selama kartunya terbuka.
+3. Di beranda kartu dibuka dari Perlu dikerjakan kalau pekerjaan paling atas
+   jenisnya rilis. `DashboardController::guru` menambah `info` ke pekerjaan
+   itu saja, karena `InfoRilis` membaca analisis butir.
+
+**Beranda** (`Pages/Guru/Beranda.vue`, `lebar="max-w-7xl"`). Judul "Halo,
+nama lengkap", keterangan hari dan jumlah tugas. Kolom kanan 22rem mulai 1280
+piksel, di bawahnya turun ke bawah. Hal yang gampang rusak:
+
+1. **Enam langkah di `PekerjaanGuru::langkah`:** Draf, Disetujui (Dijadwalkan
+   untuk ulangan harian), Diujikan, Dikoreksi, Siap dirilis, Dirilis. Siap
+   dirilis bertulisan Menunggu Anda selagi sekarang.
+2. **Di bawah KKM satu `withCount` bersyarat** di `paketSaya`, siswa
+   dikumpulkan dengan `nilai < kkm` lewat `whereColumn`.
+3. **Rekap per kelas satu query untuk semua paket tampil,** `rekapKelas`,
+   peserta join `anggota_kelas` di tahun ajaran paket, urut rata-rata terendah
+   dan yang belum bernilai paling akhir. Kartu menampilkan lima kelas.
+4. **Aktivitas terbaru disusun `PekerjaanGuru::aktivitas` dari data yang
+   ada,** tanpa tabel catatan: dikirim (`diajukan_pada`), dikembalikan,
+   disetujui (`dikunci_pada`), ujian dilaksanakan (jadwal `JadwalGuru` yang
+   sudah lewat), dan semua esai selesai dikoreksi (jam jawaban esai terakhir,
+   kolom `jawaban.diperbarui_pada`, bukan `updated_at`). Paling banyak lima.
+5. **Ujian berikutnya dari `PekerjaanGuru::berikutnya`,** tiga jadwal yang
+   belum mulai, duduk di slot baru `Kalender.vue` di bawah kalendernya.
+6. Label kapital Perlu dikerjakan dan Ujian berikutnya tetap pengecualian
+   beranda guru.
+
+Diperiksa lewat browse sebagai Budi SMK Contoh di 1366, 1920, dan 360 piksel
+tanpa geser ke samping, dengan KKM 75 sementara di paket 21 yang sudah
+dikosongkan lagi, dan kartu rilis dibuka dari Hasil lalu ditutup tanpa merilis.
+Tesnya di `BerandaGuruTest`, `PaketBaruTest`, `RilisNilaiTest`,
+`KoreksiEsaiTest`, dan `IsolasiSekolahTest`.

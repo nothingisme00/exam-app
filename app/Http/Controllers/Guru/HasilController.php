@@ -13,6 +13,7 @@ use App\Models\Soal;
 use App\Support\AnalisisButir;
 use App\Support\CatatanAudit;
 use App\Support\GambarSoal;
+use App\Support\InfoRilis;
 use App\Support\KoreksiEsai;
 use App\Support\LaporanNilai;
 use App\Support\PaketSoalUntukPerangkat;
@@ -99,27 +100,7 @@ class HasilController extends Controller
             return null;
         }
 
-        $siswa = $paket->peserta()->where('status', 'dikumpulkan')->where('dirilis', false)->count();
-
-        if ($siswa === 0) {
-            return null;
-        }
-
-        // Sesudah jawaban mentah dibuang, analisis butir menganggap semua soal
-        // tidak pernah dijawab benar, jadi tidak dibaca.
-        $butir = $paket->jawaban_dibuang_pada === null ? $butir ?? AnalisisButir::hitung($paket) : [];
-
-        return [
-            'siswa' => $siswa,
-            // Supaya konfirmasi Rilis tidak menjanjikan siswa melihat
-            // nilainya kalau operator tidak mengizinkan.
-            'tampilkan_nilai' => (bool) $paket->tampilkan_nilai,
-            // Esai tidak punya kunci, jadi tidak ikut.
-            'perlu_diperiksa' => collect($butir)
-                ->where('perlu_diperiksa', true)
-                ->where('jenis', '!=', 'esai')
-                ->count(),
-        ];
+        return InfoRilis::isi($paket, $butir);
     }
 
     // Pintu dari tombol Mulai koreksi di beranda dan Koreksi esai di daftar
@@ -399,6 +380,7 @@ class HasilController extends Controller
                 'judul' => $paket->judulMapel(),
                 // Untuk kolom Salah, rumusnya sama dengan cetak daftar nilai.
                 'jumlah_soal' => $paket->jumlah_soal_dikerjakan ?? $paket->soal()->count(),
+                'kkm' => $paket->kkm,
             ],
             'rekap' => $rekap,
             'ringkasan' => [

@@ -1,14 +1,14 @@
 <script setup>
-import { Link, router, useRemember } from '@inertiajs/vue3'
+import { Link, router, useForm, useRemember } from '@inertiajs/vue3'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import { JENIS } from '../../Komponen/IsiSoal.vue'
+import KartuRilis from '../../Komponen/KartuRilis.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import TeksRumus from '../../Komponen/TeksRumus.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { layarLg } from '../../layar.js'
 import { keadaanButir, kelompokRekap, urutkanSiswa } from '../../rekap.js'
-import { tanyaRilis } from '../../rilis.js'
 import { pertanyaan } from '../../tanya.js'
 
 const props = defineProps({
@@ -31,15 +31,32 @@ const TAB = [{ nilai: 'nilai', kata: 'Rekap nilai' }, { nilai: 'butir', kata: 'A
 // ?tab=butir dari kartu Rilis yang menyebut soal mungkin salah kunci.
 const tab = ref(new URLSearchParams(window.location.search).get('tab') === 'butir' ? 'butir' : 'nilai')
 
-async function rilisNilai() {
-    const jawab = await tanyaRilis(props.paket.nama, props.rilis)
+// Kartu Rilis nilai ke siswa, 8 Desember 2026. Periksa pindah ke tab Analisis
+// soal di halaman ini, mulai dari soal yang paling bermasalah.
+const rilisDibuka = ref(false)
 
-    if (jawab === 'rilis') {
-        router.post('/guru/hasil/' + props.paket.id + '/rilis', {}, { preserveScroll: true })
-    } else if (jawab === 'periksa') {
-        tab.value = 'butir'
-        soalDipilih.value = { id: props.butir[0]?.soal_id ?? null }
-    }
+const isianKkm = useForm({ kkm: props.paket.kkm ?? '' })
+
+function simpanKkm() {
+    isianKkm.put('/guru/paket/' + props.paket.id + '/kkm', { preserveScroll: true, onSuccess: () => isianKkm.defaults() })
+}
+const mengirim = ref(false)
+
+function rilisNilai() {
+    mengirim.value = true
+    router.post('/guru/hasil/' + props.paket.id + '/rilis', {}, {
+        preserveScroll: true,
+        onFinish: () => {
+            mengirim.value = false
+            rilisDibuka.value = false
+        },
+    })
+}
+
+function periksaSoal() {
+    rilisDibuka.value = false
+    tab.value = 'butir'
+    soalDipilih.value = { id: props.butir[0]?.soal_id ?? null }
 }
 const kata = ref('')
 const perbaikan = ref(null)
@@ -169,7 +186,7 @@ function tanganiTombol(peristiwa) {
     const mundur = peristiwa.key === 'ArrowLeft'
 
     if ((! mundur && peristiwa.key !== 'ArrowRight')
-        || (tab.value === 'nilai' && mencari.value) || pertanyaan.value
+        || (tab.value === 'nilai' && mencari.value) || pertanyaan.value || rilisDibuka.value
         || ['INPUT', 'TEXTAREA', 'SELECT'].includes(peristiwa.target.tagName)
         || peristiwa.altKey || peristiwa.ctrlKey || peristiwa.metaKey || peristiwa.shiftKey) {
         return
@@ -348,7 +365,7 @@ function simpanKunci(satu) {
                     <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
                         <!-- Pintu yang sama dengan daftar Hasil, supaya guru tidak
                              kembali ke sana hanya untuk merilis. -->
-                        <button v-if="rilis" type="button" class="tombol tombol-utama tombol-kecil" @click="rilisNilai">
+                        <button v-if="rilis" type="button" class="tombol tombol-utama tombol-kecil" @click="rilisDibuka = true">
                             Rilis nilai
                         </button>
                         <!-- Tautan biasa, karena tujuannya halaman cetak di luar
@@ -396,6 +413,25 @@ function simpanKunci(satu) {
                         </div>
                     </div>
                 </dl>
+
+                <!-- KKM diisi guru kapan saja, juga sesudah diujikan, karena tidak
+                     mengubah nilai. Dipakai Di bawah KKM di beranda, 8 Desember
+                     2026. -->
+                <form class="mt-4 flex flex-wrap items-end gap-2 border-t border-slate-200 pt-4" @submit.prevent="simpanKkm">
+                    <label for="isian-kkm" class="w-full text-sm font-semibold text-slate-600 sm:w-auto sm:self-center">KKM</label>
+                    <input
+                        id="isian-kkm"
+                        v-model="isianKkm.kkm"
+                        type="text"
+                        inputmode="numeric"
+                        maxlength="3"
+                        placeholder="Tidak wajib"
+                        class="isian w-32"
+                        :class="{ 'isian-salah': isianKkm.errors.kkm }"
+                    >
+                    <button type="submit" class="tombol tombol-sekunder tombol-kecil" :disabled="isianKkm.processing || ! isianKkm.isDirty">Simpan</button>
+                    <p v-if="isianKkm.errors.kkm" class="w-full text-base text-red-700">{{ isianKkm.errors.kkm }}</p>
+                </form>
             </section>
             <p v-if="belumBisaCetak" class="mt-2 text-sm text-slate-600">{{ belumBisaCetak }}</p>
 
@@ -842,5 +878,15 @@ function simpanKunci(satu) {
                 </article>
             </div>
         </template>
+
+        <KartuRilis
+            v-if="rilisDibuka && rilis"
+            :nama="paket.nama"
+            :info="rilis"
+            :mengirim="mengirim"
+            @rilis="rilisNilai"
+            @periksa="periksaSoal"
+            @tutup="rilisDibuka = false"
+        />
     </Utama>
 </template>

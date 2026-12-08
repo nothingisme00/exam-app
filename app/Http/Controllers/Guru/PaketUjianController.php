@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Guru;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Guru\KkmRequest;
 use App\Http\Requests\Guru\PaketBaruRequest;
 use App\Http\Requests\Guru\SalinPaketRequest;
 use App\Http\Requests\Guru\SusunSoalRequest;
@@ -166,7 +167,7 @@ class PaketUjianController extends Controller
         $tingkat = $this->periksaKelas($isian['kelas_ids'], $mapel);
 
         $paket = DB::transaction(fn () => $this->buatPaket(
-            $request, $tahun, $mapel, $isian['jenis_ujian'], $isian['nama'], $tingkat, $isian['kelas_ids'],
+            $request, $tahun, $mapel, $isian['jenis_ujian'], $isian['nama'], $tingkat, $isian['kelas_ids'], $isian['kkm'] ?? null,
         ));
 
         return redirect('/guru/paket/'.$paket->id)
@@ -175,7 +176,7 @@ class PaketUjianController extends Controller
 
     // Dipakai Buat paket dan Salin ke jenjang lain. Dipanggil di dalam
     // transaksi pemanggilnya.
-    private function buatPaket(Request $request, TahunAjaran $tahun, Mapel $mapel, string $jenis, string $nama, int $tingkat, array $kelasIds): PaketUjian
+    private function buatPaket(Request $request, TahunAjaran $tahun, Mapel $mapel, string $jenis, string $nama, int $tingkat, array $kelasIds, ?int $kkm = null): PaketUjian
     {
         // Aturan paketnya datang dari ketentuan jenis ujian yang ditetapkan
         // operator di awal tahun, dan operator masih bisa mengubahnya sampai
@@ -213,6 +214,7 @@ class PaketUjianController extends Controller
             // Disalin, bukan dibaca dari ketentuan tiap kali, supaya mengubah
             // ketentuan hanya berlaku untuk paket baru.
             'jenis_soal_boleh' => $ketentuan?->jenis_soal_boleh,
+            'kkm' => $kkm,
             'dibuat_oleh' => $request->user()->id,
             'status' => 'draf',
         ]);
@@ -252,7 +254,7 @@ class PaketUjianController extends Controller
             $satu = $this->buatPaket(
                 $request, $tahun, $mapel, $paket->jenis_ujian,
                 PaketUjian::namaUsulan($sebutan, $mapel, $tahun->id, $tingkat, $kelasIds),
-                $tingkat, $kelasIds,
+                $tingkat, $kelasIds, $paket->kkm,
             );
 
             SoalDalamPaket::salinPaket($paket, $satu, $request->user());
@@ -287,6 +289,7 @@ class PaketUjianController extends Controller
                 'jenjang' => PaketUjian::namaTingkat($paket->tingkat),
                 'jenis_ujian' => $paket->jenis_ujian,
                 'durasi_menit' => $paket->durasi_menit,
+                'kkm' => $paket->kkm,
                 'acak_soal' => $paket->acak_soal,
                 'jumlah_soal_ditulis' => $paket->jumlah_soal_ditulis,
                 'jumlah_soal_dikerjakan' => $paket->jumlah_soal_dikerjakan,
@@ -404,7 +407,7 @@ class PaketUjianController extends Controller
         }
 
         DB::transaction(function () use ($paket, $isian, $tingkat, $mapel, $idSoal) {
-            $paket->update(['nama' => $isian['nama'], 'tingkat' => $tingkat, 'mapel_id' => $mapel->id]);
+            $paket->update(['nama' => $isian['nama'], 'tingkat' => $tingkat, 'mapel_id' => $mapel->id, 'kkm' => $isian['kkm'] ?? null]);
             $paket->kelas()->sync(array_unique($isian['kelas_ids']));
 
             // Soalnya ikut pindah, karena soal.mapel_id menahan operator
@@ -414,6 +417,16 @@ class PaketUjianController extends Controller
         });
 
         return back()->with('berhasil', $gantiMapel ? 'Mapel dan kelas tujuan tersimpan.' : 'Kelas tujuan tersimpan.');
+    }
+
+    // KKM bisa diubah kapan saja, juga sesudah paket dikirim atau diujikan,
+    // karena tidak mengubah nilai dan bukan rahasia. Keputusan pemilik produk
+    // 8 Desember 2026, dipakai isian KKM di Rekap nilai.
+    public function kkm(KkmRequest $request, PaketUjian $paket): RedirectResponse
+    {
+        $paket->update($request->validated());
+
+        return back()->with('berhasil', 'KKM tersimpan.');
     }
 
     // Menulis soal dan memasukkannya ke paket adalah satu langkah. Kalau

@@ -101,5 +101,8 @@ const singkat = (teks) => new Date(tampil.value.tahun, tampil.value.bulan, Numbe
             </li>
         </ul>
         <p v-else class="mt-3 border-t border-slate-200 pt-3 text-sm text-slate-500">Tidak ada jadwal bulan ini</p>
+
+        <!-- Tambahan di bawah kalender, misalnya Ujian berikutnya di beranda guru. -->
+        <slot />
     </div>
 </template>

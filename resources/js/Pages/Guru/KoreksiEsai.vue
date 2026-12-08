@@ -3,10 +3,10 @@ import { Link, router } from '@inertiajs/vue3'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Kosong from '../../Komponen/Kosong.vue'
+import KartuRilis from '../../Komponen/KartuRilis.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import TeksRumus from '../../Komponen/TeksRumus.vue'
 import Utama from '../../Layouts/Utama.vue'
-import { tanyaRilis } from '../../rilis.js'
 import { datar } from '../../soal/rumus.js'
 
 const props = defineProps({
@@ -18,14 +18,21 @@ const props = defineProps({
     rilis: { type: Object, default: null },
 })
 
-async function rilisNilai() {
-    const jawab = await tanyaRilis(props.paket.nama, props.rilis)
+// Kartu Rilis nilai ke siswa, 8 Desember 2026. preserveState supaya layar
+// selesai tetap dan tombolnya hilang sendiri begitu rilis dari server null.
+const rilisDibuka = ref(false)
+const mengirim = ref(false)
 
-    if (jawab === 'rilis') {
-        router.post('/guru/hasil/' + props.paket.id + '/rilis', {}, { preserveScroll: true, preserveState: true })
-    } else if (jawab === 'periksa') {
-        router.visit('/guru/hasil/' + props.paket.id + '/rekap?tab=butir')
-    }
+function rilisNilai() {
+    mengirim.value = true
+    router.post('/guru/hasil/' + props.paket.id + '/rilis', {}, {
+        preserveScroll: true,
+        preserveState: true,
+        onFinish: () => {
+            mengirim.value = false
+            rilisDibuka.value = false
+        },
+    })
 }
 
 const nomor = ref(props.jawaban.findIndex((satu) => satu.skor === null))
@@ -202,7 +209,7 @@ onUnmounted(() => window.removeEventListener('keydown', tanganiTombol))
                     v-else-if="rilis"
                     type="button"
                     class="tombol tombol-utama tombol-kecil"
-                    @click="rilisNilai"
+                    @click="rilisDibuka = true"
                 >
                     Rilis nilai
                 </button>
@@ -326,5 +333,16 @@ onUnmounted(() => window.removeEventListener('keydown', tanganiTombol))
                 </button>
             </div>
         </template>
+
+        <KartuRilis
+            v-if="rilisDibuka && rilis"
+            :nama="paket.nama"
+            :info="rilis"
+            :rekap="'/guru/hasil/' + paket.id + '/rekap'"
+            :mengirim="mengirim"
+            @rilis="rilisNilai"
+            @periksa="router.visit('/guru/hasil/' + paket.id + '/rekap?tab=butir')"
+            @tutup="rilisDibuka = false"
+        />
     </Utama>
 </template>

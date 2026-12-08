@@ -29,6 +29,7 @@ const isian = useForm({
     nama: props.paket.nama,
     mapel_id: props.untuk.mapel.id,
     kelas_ids: [...props.untuk.kelas_ids],
+    kkm: props.paket.kkm ?? '',
 })
 const tingkat = ref(props.untuk.tingkat)
 const jenjangTerpilih = computed(() => props.jenjang.find((satu) => satu.tingkat === tingkat.value) ?? null)
@@ -92,6 +93,22 @@ function simpan() {
             </PilihSasaran>
 
             <Isian v-model="isian.nama" label="Nama paket" :kesalahan="isian.errors.nama" />
+
+            <!-- KKM diisi guru, 8 Desember 2026. Hanya untuk menghitung siswa
+                 di bawahnya di beranda dan rekap, tidak mengubah nilai. -->
+            <Isian v-slot="{ id, salah }" v-model="isian.kkm" label="KKM" :kesalahan="isian.errors.kkm">
+                <input
+                    :id="id"
+                    v-model="isian.kkm"
+                    type="text"
+                    inputmode="numeric"
+                    maxlength="3"
+                    placeholder="Tidak wajib"
+                    autocomplete="off"
+                    class="isian mt-2 sm:max-w-40"
+                    :class="{ 'isian-salah': salah }"
+                >
+            </Isian>
         </form>
 
         <template #tombol>

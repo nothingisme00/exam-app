@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Support\BerandaOperator;
 use App\Support\DaftarSekolah;
+use App\Support\InfoRilis;
 use App\Support\JadwalGuru;
 use App\Support\PekerjaanGuru;
 use App\Support\PerpanjangLangganan;
@@ -64,11 +66,20 @@ class DashboardController extends Controller
         $jadwal = JadwalGuru::untuk($guru);
         $pekerjaan = PekerjaanGuru::untuk($guru);
 
+        // Tombol Periksa dan rilis nilai di kartu Perlu dikerjakan membuka kartu
+        // rilis langsung di beranda, 8 Desember 2026. Hanya tugas pertama,
+        // karena isinya membaca analisis butir.
+        if (($pekerjaan[0]['jenis'] ?? null) === 'rilis') {
+            $pekerjaan[0]['info'] = InfoRilis::isi(PaketUjian::findOrFail($pekerjaan[0]['paket_id']));
+        }
+
         return Inertia::render('Guru/Beranda', [
             'angka' => PekerjaanGuru::angka($guru),
             'paket' => PekerjaanGuru::paketSaya($guru, $jadwal, $pekerjaan[0]['paket_id'] ?? null),
             'pekerjaan' => $pekerjaan,
             'tanggal' => TanggalPenting::guru($guru, $jadwal),
+            'berikutnya' => PekerjaanGuru::berikutnya($jadwal),
+            'aktivitas' => PekerjaanGuru::aktivitas($guru, $jadwal),
             // Ditulis server, karena data bahasa Indonesia di Chrome lama belum
             // tentu ada, sama dengan beranda siswa.
             'hariIni' => now()->translatedFormat('l, j F Y'),

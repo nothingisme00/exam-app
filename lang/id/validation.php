@@ -104,6 +104,7 @@ return [
         'operator_kata_sandi' => 'kata sandi operator',
         'operator_nama' => 'nama operator',
         'nomor_induk' => 'NISN',
+        'kkm' => 'KKM',
         'npsn' => 'NPSN',
         'email' => 'surel',
         'mapel_id' => 'mata pelajaran',

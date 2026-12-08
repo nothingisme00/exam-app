@@ -56,6 +56,8 @@ class PaketBaruRequest extends Isian
     {
         return [
             'nama' => ['required', 'string', 'max:150'],
+            // KKM diisi guru, 8 Desember 2026. Kosong berarti tanpa KKM.
+            'kkm' => ['nullable', 'integer', 'min:0', 'max:100'],
             'kelas_ids' => ['required', 'array', 'min:1'],
             'kelas_ids.*' => ['integer', Rule::exists('kelas', 'id')->where('tahun_ajaran_id', $tahunAjaranId)],
         ];

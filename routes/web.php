@@ -329,6 +329,7 @@ Route::middleware(['auth', 'peran:guru', 'langganan', 'perawatan'])->prefix('gur
     Route::get('paket/template/{jenis}', [ImporSoalController::class, 'template']);
     Route::get('paket/{paket}', [PaketUjianController::class, 'lihat']);
     Route::put('paket/{paket}', [PaketUjianController::class, 'ubah']);
+    Route::put('paket/{paket}/kkm', [PaketUjianController::class, 'kkm']);
     Route::post('paket/{paket}/salin', [PaketUjianController::class, 'salin']);
     Route::post('paket/{paket}/soal', [PaketUjianController::class, 'tulisSoal']);
     // POST, bukan PUT, karena kirimannya bisa membawa berkas gambar.

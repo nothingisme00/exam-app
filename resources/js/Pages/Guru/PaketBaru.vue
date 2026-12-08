@@ -38,6 +38,7 @@ const isian = useForm({
     mapel_id: props.mapel.length === 1 ? props.mapel[0].id : null,
     jenis_ujian: props.jenisAwal ?? props.jenisUjian.at(-1),
     kelas_ids: [],
+    kkm: '',
 })
 
 const mapelTerpilih = computed(() => props.mapel.find((satu) => satu.id === isian.mapel_id) ?? null)
@@ -186,6 +187,22 @@ const bisaDibuat = computed(() => props.adaTahunAjaran && props.jenjang.length >
                 </fieldset>
 
                 <Isian v-model="isian.nama" label="Nama paket" :kesalahan="isian.errors.nama" />
+
+                <!-- KKM diisi guru, 8 Desember 2026. Hanya untuk menghitung siswa
+                     di bawahnya di beranda dan rekap, tidak mengubah nilai. -->
+                <Isian v-slot="{ id, salah }" v-model="isian.kkm" label="KKM" :kesalahan="isian.errors.kkm">
+                    <input
+                        :id="id"
+                        v-model="isian.kkm"
+                        type="text"
+                        inputmode="numeric"
+                        maxlength="3"
+                        placeholder="Tidak wajib"
+                        autocomplete="off"
+                        class="isian mt-2 sm:max-w-40"
+                        :class="{ 'isian-salah': salah }"
+                    >
+                </Isian>
             </section>
         </form>
 

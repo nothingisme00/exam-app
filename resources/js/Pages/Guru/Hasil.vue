@@ -1,26 +1,39 @@
 <script setup>
 import { Link, router } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
+import KartuRilis from '../../Komponen/KartuRilis.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import KotakDaftar from '../../Komponen/KotakDaftar.vue'
 import KotakFilter from '../../Komponen/KotakFilter.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
-import { tanyaRilis } from '../../rilis.js'
 import { sebutUjian } from '../../sebutan.js'
 
 const props = defineProps({
     paket: { type: Array, required: true },
 })
 
-async function rilis(satu) {
-    const jawab = await tanyaRilis(satu.nama, satu.rilis)
+// Kartu Rilis nilai ke siswa, 8 Desember 2026. Periksa membuka tab Analisis
+// soal di rekap paket itu.
+const rilisDibuka = ref(null)
+const mengirim = ref(false)
 
-    if (jawab === 'rilis') {
-        router.post('/guru/hasil/' + satu.id + '/rilis', {}, { preserveScroll: true })
-    } else if (jawab === 'periksa') {
-        router.visit('/guru/hasil/' + satu.id + '/rekap?tab=butir')
-    }
+function rilis() {
+    const satu = rilisDibuka.value
+    mengirim.value = true
+    router.post('/guru/hasil/' + satu.id + '/rilis', {}, {
+        preserveScroll: true,
+        onFinish: () => {
+            mengirim.value = false
+            rilisDibuka.value = null
+        },
+    })
+}
+
+function periksa() {
+    const satu = rilisDibuka.value
+    rilisDibuka.value = null
+    router.visit('/guru/hasil/' + satu.id + '/rekap?tab=butir')
 }
 
 // Satu keadaan per paket, urutan sama dengan lencananya. Dipakai penyaring
@@ -157,7 +170,7 @@ const bisaKoreksi = (satu) => satu.jumlah_esai > 0 && ! satu.jawaban_dibuang && 
                             <!-- Hanya kalau server menyebut siap, yaitu ujian selesai dan
                                  esai beres. Tetap ada selama masih ada siswa yang
                                  mengumpulkan tapi belum dirilis, misalnya susulan. -->
-                            <button v-if="satu.rilis" type="button" class="tombol tombol-utama tombol-kecil" @click="rilis(satu)">
+                            <button v-if="satu.rilis" type="button" class="tombol tombol-utama tombol-kecil" @click="rilisDibuka = satu">
                                 Rilis nilai
                             </button>
                         </div>
@@ -165,5 +178,16 @@ const bisaKoreksi = (satu) => satu.jumlah_esai > 0 && ! satu.jawaban_dibuang && 
                 </ul>
             </KotakDaftar>
         </template>
+
+        <KartuRilis
+            v-if="rilisDibuka"
+            :nama="rilisDibuka.nama"
+            :info="rilisDibuka.rilis"
+            :rekap="'/guru/hasil/' + rilisDibuka.id + '/rekap'"
+            :mengirim="mengirim"
+            @rilis="rilis"
+            @periksa="periksa"
+            @tutup="rilisDibuka = null"
+        />
     </Utama>
 </template>

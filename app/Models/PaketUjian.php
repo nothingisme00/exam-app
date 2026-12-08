@@ -18,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'durasi_menit', 'acak_soal', 'acak_pilihan', 'tampilkan_nilai', 'status',
     'dibuat_oleh', 'disetujui_oleh', 'catatan_panitia', 'dikunci_pada',
     'jumlah_soal_ditulis', 'jumlah_soal_dikerjakan', 'tingkat',
-    'jawaban_dibuang_pada', 'diajukan_pada', 'jenis_soal_boleh', 'dikembalikan_pada',
+    'jawaban_dibuang_pada', 'diajukan_pada', 'jenis_soal_boleh', 'dikembalikan_pada', 'kkm',
 ])]
 class PaketUjian extends Model
 {
@@ -137,6 +137,7 @@ class PaketUjian extends Model
             'durasi_menit' => 'integer',
             'jumlah_soal_ditulis' => 'integer',
             'jumlah_soal_dikerjakan' => 'integer',
+            'kkm' => 'integer',
             'acak_soal' => 'boolean',
             'acak_pilihan' => 'boolean',
             'tampilkan_nilai' => 'boolean',

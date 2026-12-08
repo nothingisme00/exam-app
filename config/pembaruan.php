@@ -21,6 +21,38 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-08-4',
+        'versi' => '1.91',
+        'guru' => [
+            [
+                'ikon' => 'beranda',
+                'judul' => 'Beranda baru',
+                'isi' => [
+                    'Tugas yang perlu dikerjakan paling atas',
+                    'Enam langkah ujian dan rekap per kelas',
+                    'Pintasan cepat dan aktivitas terbaru di kanan',
+                ],
+            ],
+            [
+                'ikon' => 'hasil',
+                'judul' => 'KKM tiap paket',
+                'isi' => [
+                    'Isi KKM saat membuat paket atau di Rekap nilai',
+                    'Beranda menyebut siswa di bawah KKM',
+                ],
+            ],
+            [
+                'ikon' => 'unggah',
+                'judul' => 'Rilis nilai lebih jelas',
+                'isi' => [
+                    'Kartu rilis menyebut jumlah siswa dan rata-rata',
+                    'Bisa langsung dirilis dari beranda',
+                ],
+            ],
+        ],
+        'operator' => [],
+    ],
+    [
         'id' => '2026-12-08-3',
         'versi' => '1.90',
         'guru' => [

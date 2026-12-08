@@ -3,15 +3,19 @@ import { Link } from '@inertiajs/vue3'
 import { computed } from 'vue'
 import Ikon from './Ikon.vue'
 
-// Kartu biru tua di kanan atas beranda guru, mengikuti gambar contoh pemilik
-// produk 4 Desember 2026. Isinya pekerjaan paling atas dari
-// App\Support\PekerjaanGuru::untuk. Biru tuanya token tinta, sama dengan
-// bilah samping, dan kelas bilah-tinta menjaga tulisannya putih di tema gelap.
+// Kartu Perlu dikerjakan di beranda guru, mengikuti gambar contoh pemilik
+// produk 8 Desember 2026: biru muda, ubin ikon, label kapital, judul, satu
+// kalimat, dan tombol di kanan. Dulu biru tua bernama Langkah berikutnya (4
+// Desember 2026). Isinya pekerjaan paling atas dari
+// App\Support\PekerjaanGuru::untuk. Nilai yang siap dirilis membuka kartu
+// rilis langsung di beranda lewat emit rilis.
 const props = defineProps({
     // null berarti tidak ada yang perlu dikerjakan.
     pekerjaan: { type: Object, default: null },
     adaPaket: { type: Boolean, default: false },
 })
+
+defineEmits(['rilis'])
 
 const IKON = {
     dikembalikan: 'peringatan',
@@ -29,19 +33,13 @@ function sisa(satu) {
     return satu.sisa_hari >= 0 ? 'sisa ' + satu.sisa_hari + ' hari' : 'lewat ' + -satu.sisa_hari + ' hari'
 }
 
-// Nilai yang siap dirilis tidak perlu menyebut nama paket, karena kartu paket
-// di sebelahnya sudah menyebutnya.
-const judul = computed(() => props.pekerjaan.jenis === 'rilis'
-    ? 'Nilai siap dirilis ke ' + props.pekerjaan.jumlah + ' siswa'
-    : props.pekerjaan.judul)
-
 const kalimat = computed(() => {
     const satu = props.pekerjaan
     const batas = satu.tenggat ? ['batas ' + satu.tenggat] : []
 
     switch (satu.jenis) {
         case 'rilis':
-            return ['Semua esai sudah dikoreksi. Periksa rekap sekali lagi sebelum rilis.']
+            return ['Semua esai sudah dikoreksi. Siswa baru bisa melihat nilai setelah Anda merilisnya.']
         case 'koreksi':
             return [satu.paket]
         case 'setoran':
@@ -54,55 +52,50 @@ const kalimat = computed(() => {
 })
 
 const lewat = computed(() => typeof props.pekerjaan?.sisa_hari === 'number' && props.pekerjaan.sisa_hari < 0)
+const bisaRilis = computed(() => props.pekerjaan?.jenis === 'rilis' && props.pekerjaan.info)
 </script>
 
 <template>
-    <section class="bilah-tinta rounded-3xl bg-tinta p-6 text-white">
-        <template v-if="pekerjaan">
-            <div class="flex items-center gap-3">
-                <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-merek-700">
-                    <Ikon :nama="IKON[pekerjaan.jenis]" kelas="h-6 w-6" />
-                </span>
+    <section class="rounded-2xl border border-merek-200 bg-merek-50 p-5 sm:p-6">
+        <div v-if="pekerjaan" class="flex flex-col gap-4 sm:flex-row sm:items-center">
+            <span class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-merek-700 text-white">
+                <Ikon :nama="IKON[pekerjaan.jenis]" kelas="h-6 w-6" />
+            </span>
+
+            <div class="min-w-0 grow">
                 <!-- Kapital mengikuti gambar contoh, pengecualian aturan label
                      huruf biasa khusus beranda guru. -->
-                <p class="text-sm font-semibold tracking-wide text-white/70 uppercase">Langkah berikutnya</p>
+                <p class="text-sm font-semibold tracking-wide text-merek-700 uppercase">Perlu dikerjakan</p>
+                <h2 class="mt-1 text-lg leading-snug font-bold wrap-break-word">{{ pekerjaan.judul }}</h2>
+                <!-- Sebaris, karena Vue membuang spasi di antara elemen yang ditulis
+                     di baris berbeda. -->
+                <p v-if="kalimat.length || sisa(pekerjaan)" class="mt-1 text-base text-slate-600">
+                    <template v-for="(isi, ke) in kalimat" :key="ke"><span>{{ isi }}</span><template v-if="ke < kalimat.length - 1 || sisa(pekerjaan)"> · </template></template><span v-if="sisa(pekerjaan)" :class="lewat ? 'font-semibold text-red-700' : ''">{{ sisa(pekerjaan) }}</span>
+                </p>
             </div>
 
-            <h2 class="mt-5 text-2xl leading-tight font-bold tracking-tight wrap-break-word">{{ judul }}</h2>
-
-            <!-- Sebaris, karena Vue membuang spasi di antara elemen yang ditulis
-                 di baris berbeda. -->
-            <p v-if="kalimat.length || sisa(pekerjaan)" class="mt-2 text-base whitespace-pre-line text-white/80">
-                <template v-for="(isi, ke) in kalimat" :key="ke"><span>{{ isi }}</span><template v-if="ke < kalimat.length - 1 || sisa(pekerjaan)"> · </template></template><span v-if="sisa(pekerjaan)" :class="lewat ? 'font-semibold text-red-300' : ''">{{ sisa(pekerjaan) }}</span>
-            </p>
-
-            <Link
-                :href="pekerjaan.alamat"
-                class="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-base font-semibold text-tinta hover:bg-white/90"
-            >
+            <button v-if="bisaRilis" type="button" class="tombol tombol-utama shrink-0" @click="$emit('rilis')">
+                Periksa dan rilis nilai
+                <Ikon nama="panah" kelas="h-5 w-5" />
+            </button>
+            <Link v-else :href="pekerjaan.alamat" class="tombol tombol-utama shrink-0">
                 {{ pekerjaan.tombol }}
                 <Ikon nama="panah" kelas="h-5 w-5" />
             </Link>
-        </template>
+        </div>
 
-        <template v-else>
-            <div class="flex items-center gap-3">
-                <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-emerald-600">
-                    <Ikon nama="centang" kelas="h-6 w-6" />
-                </span>
-                <p class="text-sm font-semibold tracking-wide text-white/70 uppercase">Langkah berikutnya</p>
+        <div v-else class="flex flex-col gap-4 sm:flex-row sm:items-center">
+            <span class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
+                <Ikon nama="centang" kelas="h-6 w-6" />
+            </span>
+            <div class="min-w-0 grow">
+                <p class="text-sm font-semibold tracking-wide text-merek-700 uppercase">Perlu dikerjakan</p>
+                <h2 class="mt-1 text-lg font-bold">Tidak ada yang perlu dikerjakan</h2>
             </div>
-
-            <h2 class="mt-5 text-2xl leading-tight font-bold tracking-tight">Tidak ada yang perlu dikerjakan</h2>
-
-            <Link
-                v-if="! adaPaket"
-                href="/guru/paket/baru"
-                class="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-base font-semibold text-tinta hover:bg-white/90"
-            >
+            <Link v-if="! adaPaket" href="/guru/paket/baru" class="tombol tombol-utama shrink-0">
                 <Ikon nama="tambah" kelas="h-5 w-5" />
                 Buat paket soal
             </Link>
-        </template>
+        </div>
     </section>
 </template>

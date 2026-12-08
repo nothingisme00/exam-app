@@ -1,23 +1,26 @@
 <script setup>
-import { Link, usePage } from '@inertiajs/vue3'
-import { computed } from 'vue'
+import { Link, router, usePage } from '@inertiajs/vue3'
+import { computed, ref } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Kalender from '../../Komponen/Kalender.vue'
 import KartuPaketGuru from '../../Komponen/KartuPaketGuru.vue'
+import KartuRilis from '../../Komponen/KartuRilis.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import LangkahBerikutnya from '../../Komponen/LangkahBerikutnya.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
 
-// Beranda guru mengikuti gambar contoh pemilik produk 4 Desember 2026: kartu
-// paket berisi lima langkah dan tiga angka, Langkah berikutnya biru tua,
-// kalender, lalu empat kartu angka. Daftar Perlu dikerjakan sesuai PRD 11.5
-// tetap ada, berupa Langkah berikutnya dan baris kecil di bawahnya.
+// Beranda guru mengikuti gambar contoh pemilik produk 8 Desember 2026: empat
+// kartu angka, Perlu dikerjakan biru muda beserta tugas lainnya, Ujian saya
+// dan Rekap per kelas, lalu kolom kanan Pintasan cepat, kalender dengan Ujian
+// berikutnya, dan Aktivitas terbaru. Daftar Perlu dikerjakan sesuai PRD 11.5.
 const props = defineProps({
     angka: { type: Object, default: null },
     paket: { type: Object, default: () => ({ daftar: [], jumlah: 0 }) },
     pekerjaan: { type: Array, default: () => [] },
     tanggal: { type: Array, default: () => [] },
+    berikutnya: { type: Array, default: () => [] },
+    aktivitas: { type: Array, default: () => [] },
     hariIni: { type: String, default: '' },
     pesanOperator: { type: String, default: '' },
 })
@@ -31,51 +34,70 @@ const SEBUTAN = {
 }
 
 const halaman = usePage()
-const nama = computed(() => halaman.props.pengguna.nama)
-const namaDepan = computed(() => nama.value.trim().split(/\s+/)[0])
-const inisial = computed(() => nama.value.trim().split(/\s+/).slice(0, 2).map((kata) => kata.charAt(0)).join('').toUpperCase())
-const atasJudul = computed(() => [halaman.props.merek?.nama, props.hariIni].filter(Boolean).join(' · '))
+const nama = computed(() => halaman.props.pengguna.nama.trim())
+const keterangan = computed(() => [
+    props.hariIni,
+    props.pekerjaan.length ? props.pekerjaan.length + ' tugas perlu dikerjakan' : null,
+].filter(Boolean).join(' · '))
 
-// "Guru KKA", dari kode mapel paket guru karena aplikasi tidak mencatat mapel
-// yang diajar. Paling banyak dua kode, sisanya "+1".
-const sebutanGuru = computed(() => {
-    const mapel = props.angka?.mapel ?? []
+const esaiMenunggu = computed(() => props.pekerjaan
+    .filter((satu) => satu.jenis === 'koreksi')
+    .reduce((jumlah, satu) => jumlah + satu.jumlah, 0))
 
-    return mapel.length === 0
-        ? 'Guru'
-        : 'Guru ' + mapel.slice(0, 2).join(', ') + (mapel.length > 2 ? ' +' + (mapel.length - 2) : '')
-})
-
-// Empat kartu angka di bawah. Esai menunggu dijumlah dari pekerjaan koreksi,
-// tanpa query sendiri. Ubin warnanya hanya hiasan, karena angkanya tertulis.
+// Empat kartu angka di atas. Ubin warnanya hanya hiasan, karena angkanya
+// tertulis.
 const kotakAngka = computed(() => props.angka && props.angka.paket > 0
     ? [
         { label: 'Paket ujian', isi: props.angka.paket, ikon: 'paket', warna: 'bg-merek-50 text-merek-700', alamat: '/guru/paket' },
         { label: 'Soal ditulis', isi: props.angka.soal, ikon: 'ubah', warna: 'bg-violet-50 text-violet-700', alamat: '/guru/paket' },
         { label: 'Siswa diuji', isi: props.angka.siswa, ikon: 'siswa', warna: 'bg-orange-50 text-orange-700', alamat: '/guru/hasil' },
-        {
-            label: 'Esai menunggu',
-            isi: props.pekerjaan.filter((satu) => satu.jenis === 'koreksi').reduce((jumlah, satu) => jumlah + satu.jumlah, 0),
-            ikon: 'centang',
-            warna: 'bg-emerald-50 text-emerald-700',
-            alamat: '/guru/hasil',
-        },
+        { label: 'Esai belum dikoreksi', isi: esaiMenunggu.value, ikon: 'centang', warna: 'bg-emerald-50 text-emerald-700', alamat: '/guru/hasil' },
     ]
     : [])
+
+// Pintasan cepat. Koreksi esai menuju tugas koreksi pertama kalau ada, dan
+// Unduh rekap hanya kalau sudah ada paket yang punya rekap.
+const pintasan = computed(() => {
+    const koreksi = props.pekerjaan.find((satu) => satu.jenis === 'koreksi')
+    const rekap = props.paket.daftar.find((satu) => satu.rekap)
+
+    return [
+        { kata: 'Buat paket ujian', ikon: 'tambah', warna: 'bg-merek-50 text-merek-700', alamat: '/guru/paket/baru' },
+        {
+            kata: 'Koreksi esai',
+            ikon: 'ubah',
+            warna: 'bg-violet-50 text-violet-700',
+            alamat: koreksi ? koreksi.alamat : '/guru/hasil',
+            samping: esaiMenunggu.value + ' menunggu',
+        },
+        rekap ? { kata: 'Unduh rekap nilai (Excel)', ikon: 'unduh', warna: 'bg-emerald-50 text-emerald-700', alamat: '/guru/hasil/' + rekap.id + '/unduh', unduh: true } : null,
+    ].filter(Boolean)
+})
+
+// Kartu rilis dibuka dari Perlu dikerjakan, isinya dari server.
+const rilisDibuka = ref(false)
+const mengirim = ref(false)
+const tugasRilis = computed(() => (props.pekerjaan[0]?.jenis === 'rilis' ? props.pekerjaan[0] : null))
+
+function rilis() {
+    mengirim.value = true
+    router.post('/guru/hasil/' + tugasRilis.value.paket_id + '/rilis', {}, {
+        preserveScroll: true,
+        onFinish: () => {
+            mengirim.value = false
+            rilisDibuka.value = false
+        },
+    })
+}
+
+function periksa() {
+    rilisDibuka.value = false
+    router.visit('/guru/hasil/' + tugasRilis.value.paket_id + '/rekap?tab=butir')
+}
 </script>
 
 <template>
-    <Utama :judul="'Halo, ' + namaDepan" :atas-judul="atasJudul" lebar="max-w-7xl">
-        <template #profil>
-            <Link href="/guru/akun" class="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white py-1.5 pr-4 pl-1.5 hover:bg-slate-50">
-                <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-merek-50 text-sm font-bold text-merek-700">{{ inisial }}</span>
-                <span class="min-w-0 leading-tight">
-                    <span class="block max-w-56 truncate text-base font-semibold">{{ nama }}</span>
-                    <span class="block text-sm text-slate-600">{{ sebutanGuru }}</span>
-                </span>
-            </Link>
-        </template>
-
+    <Utama :judul="'Halo, ' + nama" :keterangan="keterangan" lebar="max-w-7xl">
         <!-- Pesan dari operator sekolah, misalnya tenggat atau rapat. Warnanya
              mengikuti warna sekolah, beda dengan pengumuman pengelola aplikasi
              yang selalu biru. -->
@@ -86,29 +108,41 @@ const kotakAngka = computed(() => props.angka && props.angka.paket > 0
             {{ pesanOperator }}
         </p>
 
-        <!-- Urutan DOM sama dengan urutan HP: Langkah berikutnya, kartu paket,
-             empat angka, kalender. Mulai 1280 piksel letaknya ditulis tegas,
-             kartu paket di kiri merentang dua baris, dan empat angka selebar
-             halaman di bawah keduanya. -->
-        <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
-            <div class="space-y-3 xl:col-start-2 xl:row-start-1">
-                <LangkahBerikutnya :pekerjaan="pekerjaan[0] ?? null" :ada-paket="paket.daftar.length > 0" />
-
-                <ul v-if="pekerjaan.length > 1" class="daftar" aria-label="Juga perlu dikerjakan">
-                    <li v-for="(satu, urut) in pekerjaan.slice(1)" :key="urut">
-                        <Link :href="satu.alamat" class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
-                            <span class="min-w-0 grow">
-                                <span class="block text-base font-medium wrap-break-word">{{ satu.judul }}</span>
-                                <Lencana class="mt-1" :warna="SEBUTAN[satu.jenis].warna">{{ SEBUTAN[satu.jenis].kata }}</Lencana>
+        <!-- Kolom kanan turun ke bawah kolom kiri di bawah 1280 piksel. -->
+        <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+            <div class="min-w-0 space-y-6">
+                <ul v-if="kotakAngka.length" class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                    <li v-for="satu in kotakAngka" :key="satu.label">
+                        <Link :href="satu.alamat" class="kartu flex h-full items-center gap-3 p-4 transition-colors hover:bg-slate-50 sm:p-4">
+                            <span class="flex size-11 shrink-0 items-center justify-center rounded-xl" :class="satu.warna">
+                                <Ikon :nama="satu.ikon" kelas="h-5 w-5" />
                             </span>
-                            <Ikon nama="panah" kelas="h-5 w-5 shrink-0 text-slate-500" />
+                            <span class="min-w-0 grow">
+                                <span class="block text-2xl leading-tight font-bold tabular-nums">{{ satu.isi }}</span>
+                                <span class="block text-sm text-slate-600">{{ satu.label }}</span>
+                            </span>
+                            <Ikon nama="panah" kelas="hidden h-4 w-4 shrink-0 text-slate-400 sm:block" />
                         </Link>
                     </li>
                 </ul>
-            </div>
 
-            <div class="xl:col-start-1 xl:row-span-2 xl:row-start-1">
-                <KartuPaketGuru v-if="paket.daftar.length" :daftar="paket.daftar" class="h-full" />
+                <div class="space-y-3">
+                    <LangkahBerikutnya :pekerjaan="pekerjaan[0] ?? null" :ada-paket="paket.daftar.length > 0" @rilis="rilisDibuka = true" />
+
+                    <ul v-if="pekerjaan.length > 1" class="daftar" aria-label="Juga perlu dikerjakan">
+                        <li v-for="(satu, urut) in pekerjaan.slice(1)" :key="urut">
+                            <Link :href="satu.alamat" class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
+                                <span class="min-w-0 grow">
+                                    <span class="block text-base font-medium wrap-break-word">{{ satu.judul }}</span>
+                                    <Lencana class="mt-1" :warna="SEBUTAN[satu.jenis].warna">{{ SEBUTAN[satu.jenis].kata }}</Lencana>
+                                </span>
+                                <Ikon nama="panah" kelas="h-5 w-5 shrink-0 text-slate-500" />
+                            </Link>
+                        </li>
+                    </ul>
+                </div>
+
+                <KartuPaketGuru v-if="paket.daftar.length" :daftar="paket.daftar" :jumlah="paket.jumlah" />
 
                 <Kosong v-else judul="Belum ada paket ujian">
                     <template #aksi>
@@ -120,21 +154,67 @@ const kotakAngka = computed(() => props.angka && props.angka.paket > 0
                 </Kosong>
             </div>
 
-            <ul v-if="kotakAngka.length" class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 xl:col-span-2 xl:row-start-3">
-                <li v-for="satu in kotakAngka" :key="satu.label">
-                    <Link :href="satu.alamat" class="kartu flex h-full flex-col gap-3 transition-colors hover:bg-slate-50 sm:flex-row sm:items-center sm:gap-4 sm:p-5">
-                        <span class="flex size-12 shrink-0 items-center justify-center rounded-xl" :class="satu.warna">
-                            <Ikon :nama="satu.ikon" kelas="h-6 w-6" />
-                        </span>
-                        <span class="min-w-0">
-                            <span class="block text-3xl leading-tight font-bold tabular-nums">{{ satu.isi }}</span>
-                            <span class="block text-base text-slate-600">{{ satu.label }}</span>
-                        </span>
-                    </Link>
-                </li>
-            </ul>
+            <div class="min-w-0 space-y-6">
+                <section class="kartu">
+                    <h2 class="text-lg font-semibold">Pintasan cepat</h2>
+                    <ul class="mt-3 space-y-1">
+                        <li v-for="satu in pintasan" :key="satu.kata">
+                            <component
+                                :is="satu.unduh ? 'a' : Link"
+                                :href="satu.alamat"
+                                class="-mx-2 flex min-h-11 items-center gap-3 rounded-tombol px-2 py-1.5 hover:bg-slate-50"
+                            >
+                                <span class="flex size-9 shrink-0 items-center justify-center rounded-lg" :class="satu.warna">
+                                    <Ikon :nama="satu.ikon" kelas="h-5 w-5" />
+                                </span>
+                                <span class="min-w-0 grow text-base font-medium">{{ satu.kata }}</span>
+                                <span v-if="satu.samping" class="shrink-0 text-sm text-slate-500">{{ satu.samping }}</span>
+                            </component>
+                        </li>
+                    </ul>
+                </section>
 
-            <Kalender :tanggal="tanggal" class="xl:col-start-2 xl:row-start-2" />
+                <Kalender :tanggal="tanggal">
+                    <div class="mt-4 border-t border-slate-200 pt-4">
+                        <!-- Kapital mengikuti gambar contoh, pengecualian khusus
+                             beranda guru. -->
+                        <p class="text-sm font-semibold tracking-wide text-slate-500 uppercase">Ujian berikutnya</p>
+                        <ul v-if="berikutnya.length" class="mt-2 space-y-2">
+                            <li v-for="satu in berikutnya" :key="satu.judul + satu.kapan" class="text-base">
+                                <p class="font-semibold">{{ satu.judul }}</p>
+                                <p class="text-sm text-slate-600">{{ satu.kapan }} · {{ satu.isi }}</p>
+                            </li>
+                        </ul>
+                        <p v-else class="mt-2 text-base text-slate-600">Belum ada ujian yang dijadwalkan.</p>
+                    </div>
+                </Kalender>
+
+                <section v-if="aktivitas.length" class="kartu">
+                    <h2 class="text-lg font-semibold">Aktivitas terbaru</h2>
+                    <ol class="mt-4 space-y-4">
+                        <li v-for="(satu, urut) in aktivitas" :key="urut" class="relative flex gap-3">
+                            <!-- Garis tuntun ke kejadian berikutnya. -->
+                            <span v-if="urut < aktivitas.length - 1" class="absolute top-5 bottom-[-1rem] left-[0.4375rem] w-px bg-slate-200" aria-hidden="true" />
+                            <span class="relative mt-1 size-3.5 shrink-0 rounded-full border-2 border-merek-700 bg-white" aria-hidden="true" />
+                            <div class="min-w-0">
+                                <p class="text-base font-semibold">{{ satu.judul }}</p>
+                                <p class="text-sm text-slate-600">{{ satu.isi }} · {{ satu.kapan }}</p>
+                            </div>
+                        </li>
+                    </ol>
+                </section>
+            </div>
         </div>
+
+        <KartuRilis
+            v-if="rilisDibuka && tugasRilis?.info"
+            :nama="tugasRilis.paket"
+            :info="tugasRilis.info"
+            :rekap="'/guru/hasil/' + tugasRilis.paket_id + '/rekap'"
+            :mengirim="mengirim"
+            @rilis="rilis"
+            @periksa="periksa"
+            @tutup="rilisDibuka = false"
+        />
     </Utama>
 </template>

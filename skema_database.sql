@@ -299,6 +299,9 @@ CREATE TABLE paket_ujian (
     -- Tipe soal yang boleh ditulis, disalin dari periode_setoran saat paket
     -- lahir, misalnya ["pg","esai"]. Kosong berarti semua tipe boleh.
     jenis_soal_boleh jsonb,
+    -- KKM diisi guru, 8 Desember 2026. Tidak mengubah nilai, hanya untuk
+    -- menghitung siswa di bawahnya di beranda guru. Kosong berarti tanpa KKM.
+    kkm             smallint CHECK (kkm BETWEEN 0 AND 100),
     status          status_paket NOT NULL DEFAULT 'draf',
     dibuat_oleh     bigint REFERENCES pengguna (id) ON DELETE SET NULL,
     disetujui_oleh  bigint REFERENCES pengguna (id) ON DELETE SET NULL,
