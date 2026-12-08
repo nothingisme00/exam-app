@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cocokCari, kelompokkanHadir, nomorUrut, pilahMapel } from '../../resources/js/hadir.js'
+import { cocokCari, kelompokkanHadir, nomorUrut, pilahMapel, satuPerSiswa } from '../../resources/js/hadir.js'
 
 const siswa = (nama, kelas, mapel) => ({ id: nama, nama, kelas, mapel })
 
@@ -108,5 +108,19 @@ describe('daftar siswa per mapel di papan pantau', () => {
 
     it('ruang satu mapel tetap satu kelompok', () => {
         expect(pilahMapel([siswa('Siti', 'X DKV', 'Matematika'), siswa('Andi', 'X TKJ', 'Matematika')])).toHaveLength(1)
+    })
+})
+
+describe('satu kartu per siswa susulan', () => {
+    const urutan = (ke) => [0, 1, 2].map((i) => ({ mapel: 'M' + i, selesai: i < ke, ini: i === ke }))
+
+    it('siswa susulan disisakan di giliran terakhirnya, siswa lain tidak tersentuh', () => {
+        const hasil = satuPerSiswa([
+            { id: 1, identitas: 'siti', urutan: urutan(0) },
+            { id: 2, identitas: 'budi', urutan: null },
+            { id: 3, identitas: 'siti', urutan: urutan(1) },
+        ])
+
+        expect(hasil.map((orang) => orang.id)).toEqual([2, 3])
     })
 })

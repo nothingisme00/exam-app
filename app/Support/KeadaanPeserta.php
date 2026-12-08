@@ -59,6 +59,12 @@ class KeadaanPeserta
         $sejadwal = $peserta->sortBy('id')->groupBy(fn (PesertaUjian $satu) => $satu->sesi_id.'|'.$satu->siswa_id);
         $saudara = fn (PesertaUjian $satu) => $sejadwal[$satu->sesi_id.'|'.$satu->siswa_id];
 
+        // Dengan soal pengacak tiap siswa menerima sebagian soal paket saja,
+        // jadi pembandingnya soal miliknya sendiri.
+        $jumlahSoal = fn (PesertaUjian $satu) => $satu->soal_terpilih === null
+            ? $satu->paket->soal_count
+            : count($satu->soal_terpilih);
+
         return $peserta
             ->reject(fn (PesertaUjian $satu) => UjianBeruntun::baca(
                 $saudara($satu)->filter(fn (PesertaUjian $lain) => $lain->id < $satu->id)
@@ -100,11 +106,7 @@ class KeadaanPeserta
                 'sesi_dibuka' => $satu->sesi->status !== 'terjadwal',
                 'sesi_ditutup' => $satu->sesi->status === 'ditutup',
                 'terjawab' => $satu->jawaban_count,
-                // Dengan soal pengacak tiap siswa menerima sebagian soal paket
-                // saja, jadi pembandingnya soal miliknya sendiri.
-                'jumlah_soal' => $satu->soal_terpilih === null
-                    ? $satu->paket->soal_count
-                    : count($satu->soal_terpilih),
+                'jumlah_soal' => $jumlahSoal($satu),
                 'sisa_detik' => $satu->waktu_selesai
                     ? max(0, (int) now()->diffInSeconds($satu->waktu_selesai, false))
                     : null,
@@ -124,6 +126,9 @@ class KeadaanPeserta
                         'mapel' => $lain->paket->mapel->nama,
                         'selesai' => $lain->status === 'dikumpulkan',
                         'ini' => $lain->id === $satu->id,
+                        'terjawab' => $lain->jawaban_count,
+                        'jumlah_soal' => $jumlahSoal($lain),
+                        'keluar' => $lain->jumlah_keluar,
                     ])->values()->all()
                     : null,
                 'dikumpulkan_oleh' => $satu->dikumpulkanOleh?->nama,

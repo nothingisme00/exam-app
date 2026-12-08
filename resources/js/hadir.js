@@ -62,3 +62,22 @@ export function cocokCari(orang, cari) {
 
     return kata === '' || orang.nama.toLowerCase().includes(kata) || (orang.identitas ?? '').toLowerCase().startsWith(kata)
 }
+
+// Siswa susulan yang ujian pertamanya sudah dikumpulkan punya dua baris di
+// daftar: yang selesai dan giliran berikutnya. Kartunya cukup satu, yaitu
+// giliran paling akhir, karena urutan ujiannya sudah ditulis di kartu itu.
+// 8 Desember 2026.
+export function satuPerSiswa(daftar) {
+    // Per jadwal, karena Semua siswa hari ini berisi beberapa ruang.
+    const kunci = (orang) => orang.sesi_id + '|' + orang.identitas
+    const ke = (orang) => orang.urutan.findIndex((satu) => satu.ini)
+    const akhir = new Map()
+
+    for (const orang of daftar) {
+        if (orang.urutan && ke(orang) > (akhir.has(kunci(orang)) ? ke(akhir.get(kunci(orang))) : -1)) {
+            akhir.set(kunci(orang), orang)
+        }
+    }
+
+    return daftar.filter((orang) => ! orang.urutan || akhir.get(kunci(orang)) === orang)
+}

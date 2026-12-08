@@ -2,8 +2,8 @@
 import { Link, router } from '@inertiajs/vue3'
 import { onMounted, ref } from 'vue'
 import BarisPeserta from '../../Komponen/BarisPeserta.vue'
-import KepalaDaftarPeserta from '../../Komponen/KepalaDaftarPeserta.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { satuPerSiswa } from '../../hadir.js'
 
 const props = defineProps({
     cari: { type: String, required: true },
@@ -43,10 +43,9 @@ onMounted(() => kotak.value?.focus())
 
         <p v-if="cari.length >= 2 && peserta.length === 0" class="mt-4 text-base text-slate-600">Tidak ditemukan.</p>
 
-        <ul v-if="peserta.length" class="mt-4 space-y-2 @container">
-            <KepalaDaftarPeserta />
+        <ul v-if="peserta.length" class="kisi-siswa mt-4">
             <BarisPeserta
-                v-for="orang in peserta"
+                v-for="orang in satuPerSiswa(peserta)"
                 :key="orang.id"
                 :orang="orang"
                 :alasan="alasanBukaKembali"

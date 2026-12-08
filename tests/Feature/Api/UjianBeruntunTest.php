@@ -116,20 +116,25 @@ class UjianBeruntunTest extends TestCase
 
         $this->assertSame([$this->peserta->id], $daftar->pluck('id')->all());
         $this->assertSame([
-            ['mapel' => 'Matematika', 'selesai' => false, 'ini' => true],
-            ['mapel' => 'Bahasa Indonesia', 'selesai' => false, 'ini' => false],
+            ['mapel' => 'Matematika', 'selesai' => false, 'ini' => true, 'terjawab' => 0, 'jumlah_soal' => 3, 'keluar' => 0],
+            ['mapel' => 'Bahasa Indonesia', 'selesai' => false, 'ini' => false, 'terjawab' => 0, 'jumlah_soal' => 2, 'keluar' => 0],
         ], $daftar[0]['urutan']);
 
         $tokenSesi = $this->mulaiUjian()['token_sesi'];
-        $this->kirimSinkron($tokenSesi, [], 'kumpulkan')->assertOk();
+        $this->kirimSinkron($tokenSesi, [[
+            'soal_id' => $this->soalPaket[0]->id,
+            'pilihan_ids' => [$this->pilihanBenar($this->soalPaket[0])],
+            'versi_lokal' => 1,
+        ]], 'kumpulkan')->assertOk();
+        $this->peserta->update(['jumlah_keluar' => 1]);
 
         $daftar = KeadaanPeserta::daftar($this->sesi->peserta())->keyBy('id');
 
         $this->assertCount(2, $daftar);
         $this->assertFalse($daftar[$this->kedua->id]['tidak_hadir']);
         $this->assertSame([
-            ['mapel' => 'Matematika', 'selesai' => true, 'ini' => false],
-            ['mapel' => 'Bahasa Indonesia', 'selesai' => false, 'ini' => true],
+            ['mapel' => 'Matematika', 'selesai' => true, 'ini' => false, 'terjawab' => 1, 'jumlah_soal' => 3, 'keluar' => 1],
+            ['mapel' => 'Bahasa Indonesia', 'selesai' => false, 'ini' => true, 'terjawab' => 0, 'jumlah_soal' => 2, 'keluar' => 0],
         ], $daftar[$this->kedua->id]['urutan']);
     }
 

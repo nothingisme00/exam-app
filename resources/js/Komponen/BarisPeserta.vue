@@ -16,6 +16,7 @@ import { ambil, kirim } from '../ujian/kirim.js'
 import Ikon from './Ikon.vue'
 import KartuPopup from './KartuPopup.vue'
 import Lencana from './Lencana.vue'
+import UrutanUjian from './UrutanUjian.vue'
 
 // Satu siswa beserta tombol pertolongannya. Dipakai papan pantau satu ruang
 // dan halaman cari peserta lintas ruang, supaya tombol yang sama bekerja
@@ -132,14 +133,14 @@ const pilihanRuang = ref(null)
 
 const adaLembar = computed(() => bisaMasukUlang.value || bisaKumpulkan.value || bisaBukaKembali.value || dariRumahDiLembar.value || bisaPindah.value || props.ruang)
 
-// Kolom jawaban hanya digambar di HP kalau ada isinya. Di layar lebar ia
-// tetap ada walaupun kosong, supaya kolom Tindakan tidak bergeser.
-const adaRincian = computed(() => props.orang.keadaan !== 'belum_masuk'
-    || props.orang.jumlah_keluar
+const adaCatatan = computed(() => props.orang.diam_menit
+    || (props.orang.jumlah_keluar && ! props.orang.urutan)
+    || hanyaOperator.value
     || props.orang.pernah_dibuka_kembali
     || props.orang.sampai_jam_sesi
-    || props.orang.dikumpulkan_oleh
-    || props.orang.urutan)
+    || props.orang.dikumpulkan_oleh)
+
+const urutanKe = computed(() => props.orang.urutan.findIndex((satu) => satu.ini) + 1)
 
 // Baris tanpa tombol langsung menjadi satu tombol besar yang membuka lembar
 // Bantu. Tombol kecil di samping nama dulu menghimpit nama siswa di HP.
@@ -158,6 +159,15 @@ const WARNA_KARTU = {
     hijau: 'border-emerald-200 bg-emerald-50',
     biru: 'border-blue-200 bg-blue-50',
     netral: 'border-slate-300 bg-slate-50',
+}
+
+// Batang jawaban sewarna lencananya, seperti contoh desain.
+const BATANG = {
+    merah: 'bg-red-600',
+    kuning: 'bg-amber-500',
+    hijau: 'bg-emerald-600',
+    biru: 'bg-blue-600',
+    netral: 'bg-slate-400',
 }
 
 const persen = computed(() => (props.orang.jumlah_soal
@@ -330,101 +340,96 @@ async function bukaKembali() {
 </script>
 
 <template>
-    <!-- Satu kerangka untuk semua baris, keputusan pemilik produk 9 Oktober
-         2026: siswa, keadaan, jawaban, lalu tombol selalu paling bawah. Di HP
-         isinya bertumpuk, dan begitu barisnya selebar 832 piksel keempat
-         bagiannya berjajar seperti tabel. Diukur dari lebar baris, bukan
-         layar, karena papan pantau menaruh daftar di kolom kanan sedangkan
-         halaman cari selebar halaman. 832 piksel dipilih supaya laptop 1366
-         dengan menu samping dan halaman selebar max-w-4xl tetap mendapat
-         tabel, sementara Tindakan cukup lebar untuk Izinkan masuk ulang dan
-         Bantu sebaris. Chrome lama yang belum mengenal @container tetap
-         mendapat susunan HP.
-
-         Templat kolom kembar dengan KepalaDaftarPeserta.vue. Kalau satu
-         diubah, ubah yang lain. Tidak memakai .meta, karena titik pemisahnya
-         pindah ke awal baris begitu keterangannya terlipat di HP. -->
-    <!-- Tiap siswa satu kartu terpisah, permintaan pemilik produk 9 Oktober
-         2026, karena baris yang hanya dipisah garis tipis terbaca satu blok.
-         Warnanya mengikuti lencana keadaan lewat WARNA_KARTU. Bingkai dan
+    <!-- Satu kartu per siswa dalam kisi, mengikuti contoh desain pemilik
+         produk 8 Desember 2026: kepala berisi nama dan lencana, lalu jawaban
+         dengan batang, catatan, dan tombol selalu paling bawah. Menggantikan
+         baris yang berjajar seperti tabel mulai 832 piksel. Warna kartu tetap
+         mengikuti lencana keadaan lewat WARNA_KARTU, keputusan 9 Oktober 2026
+         yang ditanyakan lagi dan dipertahankan 8 Desember 2026. Bingkai dan
          garis kiri biru warna sekolah sempat dicoba dan ditolak, jadi jangan
-         menambah garis kiri lagi. -->
-    <li class="@container overflow-hidden rounded-2xl border-2" :class="[WARNA_KARTU[lencana.warna], { 'ring-2 ring-red-500 ring-inset': terkunci }]">
+         menambah garis kiri lagi. Siswa susulan selebar kisi lewat
+         col-span-full, karena urutan ujiannya digambar mendatar. -->
+    <li
+        class="flex flex-col overflow-hidden rounded-2xl border-2"
+        :class="[WARNA_KARTU[lencana.warna], { 'ring-2 ring-red-500 ring-inset': terkunci, 'col-span-full': orang.urutan }]"
+    >
         <component
             :is="seluruhnyaTombol ? 'button' : 'div'"
             :type="seluruhnyaTombol ? 'button' : undefined"
-            class="grid w-full grid-cols-[minmax(0,1fr)_auto] items-start @max-[20rem]:grid-cols-1 gap-x-3 gap-y-2 px-4 py-2.5 text-left @min-[52rem]:grid-cols-[minmax(0,1fr)_9rem_11rem_18rem] @min-[52rem]:items-center @min-[52rem]:gap-x-4"
+            class="flex w-full grow flex-col gap-3 p-4 text-left"
             :class="{ 'transition-colors hover:bg-black/3': seluruhnyaTombol }"
             @click="seluruhnyaTombol && bukaLembar()"
         >
-            <span class="flex min-w-0 gap-2.5">
-                <span v-if="nomor" class="shrink-0 pt-0.5 text-sm text-slate-600 tabular-nums">{{ nomor }}</span>
-                <span class="block min-w-0">
-                    <span class="block text-base font-semibold wrap-break-word">{{ orang.nama }}</span>
-                    <span class="block text-sm text-slate-600">{{ orang.identitas }}</span>
-                    <span v-if="ruang" class="block text-sm text-slate-600">{{ orang.ruangan }}</span>
+            <!-- Nama paling sedikit 9rem. Kalau tidak muat di samping lencana,
+                 lencana turun ke bawah nama, supaya nama tidak terpotong per
+                 huruf di kartu yang sempit. -->
+            <span class="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                <span class="flex min-w-36 flex-1 gap-2.5">
+                    <span v-if="nomor" class="shrink-0 pt-0.5 text-sm text-slate-600 tabular-nums">{{ nomor }}</span>
+                    <span class="block min-w-0">
+                        <span class="block text-base leading-snug font-semibold wrap-break-word">{{ orang.nama }}</span>
+                        <span class="block text-sm text-slate-600">{{ orang.identitas }}</span>
+                        <span v-if="ruang" class="block text-sm text-slate-600">{{ orang.ruangan }}</span>
+                    </span>
+                </span>
+
+                <span class="flex flex-wrap items-center gap-1.5">
+                    <Lencana :warna="lencana.warna">{{ lencana.kata }}</Lencana>
+                    <Lencana v-if="terkunci" warna="merah">Terkunci</Lencana>
+                    <Lencana v-if="orang.dari_rumah">Dari rumah</Lencana>
+                    <!-- Urutan siswa susulan, 8 Desember 2026. -->
+                    <span v-if="orang.urutan" class="text-sm whitespace-nowrap text-slate-600">
+                        Ujian <span class="font-bold text-slate-900">{{ urutanKe }}</span> dari {{ orang.urutan.length }}
+                    </span>
                 </span>
             </span>
 
-            <span class="flex flex-col items-end gap-1 @max-[20rem]:flex-row @max-[20rem]:flex-wrap @max-[20rem]:items-start @min-[52rem]:items-start">
-                <Lencana :warna="lencana.warna">{{ lencana.kata }}</Lencana>
-                <Lencana v-if="terkunci" warna="merah">Terkunci</Lencana>
-                <Lencana v-if="orang.dari_rumah">Dari rumah</Lencana>
+            <UrutanUjian v-if="orang.urutan" :urutan="orang.urutan" :keadaan="orang.keadaan" />
+
+            <span v-else-if="orang.keadaan !== 'belum_masuk'" class="block">
+                <span class="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+                    <span class="text-slate-600">Jawaban <span class="font-semibold text-slate-900 tabular-nums">{{ orang.terjawab }}/{{ orang.jumlah_soal }}</span></span>
+                    <span v-if="sisaMenit !== null" class="text-slate-600 tabular-nums">sisa {{ sisaMenit }} menit</span>
+                </span>
+                <span class="mt-1.5 block h-1.5 rounded-full bg-slate-200" aria-hidden="true">
+                    <span class="block h-1.5 rounded-full" :class="BATANG[lencana.warna]" :style="{ width: persen + '%' }" />
+                </span>
             </span>
 
-            <span class="col-span-2 @max-[20rem]:col-span-1 @min-[52rem]:col-span-1" :class="adaRincian ? 'block' : 'hidden @min-[52rem]:block'">
-                <template v-if="orang.keadaan !== 'belum_masuk'">
-                    <span class="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
-                        <span class="font-semibold text-slate-900 tabular-nums">{{ orang.terjawab }}/{{ orang.jumlah_soal }} jawaban</span>
-                        <span v-if="sisaMenit !== null" class="text-slate-600 tabular-nums">sisa {{ sisaMenit }} menit</span>
-                    </span>
-                    <span class="mt-1.5 block h-1 rounded-full bg-slate-200" aria-hidden="true">
-                        <span class="block h-1 rounded-full bg-emerald-600" :style="{ width: persen + '%' }" />
-                    </span>
-                </template>
-                <span v-if="orang.diam_menit" class="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-red-700">
+            <span v-if="adaCatatan" class="block space-y-1">
+                <span v-if="orang.diam_menit" class="flex items-center gap-1.5 text-sm font-semibold text-red-700">
                     <Ikon nama="peringatan" kelas="h-4 w-4 shrink-0" />
                     Tanpa kabar {{ orang.diam_menit }} menit
                 </span>
-                <span v-if="orang.jumlah_keluar" class="mt-1.5 flex items-center gap-1.5 text-sm font-semibold" :class="terkunci ? 'text-red-700' : 'text-amber-800'">
+                <!-- Siswa susulan menulis keluar halaman per ujian di urutannya. -->
+                <span v-if="orang.jumlah_keluar && ! orang.urutan" class="flex items-center gap-1.5 text-sm font-semibold" :class="terkunci ? 'text-red-700' : 'text-amber-800'">
                     <Ikon nama="peringatan" kelas="h-4 w-4 shrink-0" />
                     Keluar halaman {{ orang.jumlah_keluar }} kali
                 </span>
-                <span v-if="hanyaOperator" class="mt-1 block text-sm text-slate-600">
+                <span v-if="hanyaOperator" class="block text-sm text-slate-600">
                     Hanya operator yang bisa membuka kuncinya
                 </span>
-                <span v-if="orang.pernah_dibuka_kembali" class="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-amber-800">
+                <span v-if="orang.pernah_dibuka_kembali" class="flex items-center gap-1.5 text-sm font-semibold text-amber-800">
                     <Ikon nama="peringatan" kelas="h-4 w-4 shrink-0" />
                     Dibuka kembali
                 </span>
-                <span v-if="orang.sampai_jam_sesi" class="mt-1 block text-sm text-slate-600">
+                <span v-if="orang.sampai_jam_sesi" class="block text-sm text-slate-600">
                     Waktu sampai {{ orang.jam_selesai_sesi }}
                 </span>
-                <span v-if="orang.dikumpulkan_oleh" class="mt-1 block text-sm text-slate-600">
+                <span v-if="orang.dikumpulkan_oleh" class="block text-sm text-slate-600">
                     Dikumpulkan oleh {{ orang.dikumpulkan_oleh }}
-                </span>
-                <!-- Urutan ujian siswa susulan di jadwal yang sama, 8 Desember
-                     2026. Yang selesai bercentang, yang sedang gilirannya tebal. -->
-                <span v-if="orang.urutan" class="mt-1 flex flex-wrap gap-x-1.5 text-sm text-merek-700">
-                    <span class="whitespace-nowrap">Ujian {{ orang.urutan.findIndex((satu) => satu.ini) + 1 }} dari {{ orang.urutan.length }}:</span>
-                    <span
-                        v-for="(satu, i) in orang.urutan"
-                        :key="i"
-                        class="whitespace-nowrap"
-                        :class="satu.ini ? 'font-semibold' : ''"
-                    >{{ satu.mapel }}{{ satu.selesai ? ' ✓' : '' }}{{ i < orang.urutan.length - 1 ? ',' : '' }}</span>
                 </span>
             </span>
 
             <!-- Baris yang seluruhnya tombol tidak boleh berisi tombol lagi,
                  jadi Bantu di sini hanya gambar tombolnya. -->
-            <span v-if="seluruhnyaTombol" class="col-span-2 flex justify-end @max-[20rem]:col-span-1 @min-[52rem]:col-span-1">
+            <span v-if="seluruhnyaTombol" class="mt-auto flex justify-end">
                 <span class="tombol tombol-sekunder tombol-kecil" aria-hidden="true">Bantu</span>
             </span>
 
-            <div v-else-if="tindakanLangsung" class="col-span-2 space-y-2 @max-[20rem]:col-span-1 @min-[52rem]:col-span-1">
+            <div v-else-if="tindakanLangsung" class="mt-auto space-y-2">
                 <div v-if="bisaTandaiHadir && orang.waktu_bisa_dipotong">
-                    <p class="mb-2 text-base font-medium @min-[52rem]:text-sm @min-[52rem]:font-semibold">Tandai hadir, beri waktu:</p>
+                    <p class="mb-2 text-sm font-semibold">Tandai hadir, beri waktu:</p>
                     <div class="grid grid-cols-2 gap-2">
                         <button type="button" class="tombol tombol-sekunder tombol-kecil flex-col gap-0 px-2 py-1.5" @click="tandaiHadir(true)">
                             <span>{{ orang.menit_sampai_jam_sesi }} menit</span>
@@ -438,10 +443,10 @@ async function bukaKembali() {
                 </div>
 
                 <!-- Tindakan langsung lebih dulu, Bantu selalu di ujung kanan
-                     dan selalu bernama Bantu di semua baris. -->
+                     dan selalu bernama Bantu di semua kartu. -->
                 <div
                     v-if="tindakanLangsung === 'izinkan' || tindakanLangsung === 'lanjut' || (bisaTandaiHadir && ! orang.waktu_bisa_dipotong) || bolehDariRumah || adaLembar"
-                    class="flex flex-wrap items-center gap-2 @min-[52rem]:justify-end"
+                    class="flex flex-wrap items-center gap-2"
                 >
                     <button v-if="tindakanLangsung === 'lanjut'" type="button" class="tombol tombol-utama tombol-kecil" @click="izinkanLanjut">
                         Izinkan lanjut
@@ -463,7 +468,7 @@ async function bukaKembali() {
                     <button
                         v-if="adaLembar"
                         type="button"
-                        class="tombol tombol-sekunder tombol-kecil ml-auto @min-[52rem]:ml-0"
+                        class="tombol tombol-sekunder tombol-kecil ml-auto"
                         :aria-label="'Bantu ' + orang.nama"
                         @click="bukaLembar"
                     >

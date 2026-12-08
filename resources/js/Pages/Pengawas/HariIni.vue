@@ -2,10 +2,10 @@
 import { Link, router } from '@inertiajs/vue3'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import BarisPeserta, { KEADAAN } from '../../Komponen/BarisPeserta.vue'
-import KepalaDaftarPeserta from '../../Komponen/KepalaDaftarPeserta.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import SaringKeadaan from '../../Komponen/SaringKeadaan.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { satuPerSiswa } from '../../hadir.js'
 import { JEDA_PANTAU_DETIK } from '../../keluarHalaman.js'
 import { muatUlang, segarBerkala, segarDenganPenanda } from '../../segar.js'
 
@@ -38,7 +38,7 @@ const saring = ref('semua')
 const dasar = computed(() => {
     const cari = kata.value.trim().toLowerCase()
 
-    return props.peserta.filter((orang) => (pilihan.value === null || orang.sesi_id === pilihan.value)
+    return satuPerSiswa(props.peserta).filter((orang) => (pilihan.value === null || orang.sesi_id === pilihan.value)
         && (! tidakHadirSaja.value || perluKeputusan(orang))
         && (cari === '' || orang.nama.toLowerCase().includes(cari) || orang.identitas.startsWith(cari) || orang.nomor_induk?.startsWith(cari)))
 })
@@ -111,8 +111,7 @@ onUnmounted(() => hentikan?.())
 
             <p v-if="tampil.length === 0" class="mt-4 text-base text-slate-600">Tidak ada siswa.</p>
 
-            <ul v-else class="mt-4 space-y-2 @container">
-                <KepalaDaftarPeserta />
+            <ul v-else class="kisi-siswa mt-4">
                 <BarisPeserta
                     v-for="orang in tampil"
                     :key="orang.id"

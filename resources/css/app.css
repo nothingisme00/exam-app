@@ -793,6 +793,15 @@ body {
         @apply relative divide-y divide-slate-100 overflow-hidden rounded-2xl border-2 border-slate-200/80 bg-white;
     }
 
+    /* Kartu siswa di papan pantau, Semua siswa hari ini, dan Cari peserta,
+       mengikuti contoh desain pemilik produk 8 Desember 2026. Satu kolom di
+       HP, lalu sebanyak yang muat selebar 15rem. Kartu siswa susulan selebar
+       kisi lewat col-span-full di BarisPeserta.vue. */
+    .kisi-siswa {
+        @apply grid gap-3;
+        grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+    }
+
     .wadah-tabel {
         @apply relative overflow-x-auto rounded-2xl border-2 border-slate-200/80 bg-white;
     }

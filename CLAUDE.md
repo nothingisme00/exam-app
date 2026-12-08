@@ -2521,6 +2521,10 @@ di samping nama menghimpit nama jadi dua baris. Pemilik produk memilih
 rancangan ulang itu sebagai dasar saat kedua pekerjaan digabung. Aturan
 wewenang tidak berubah. PRD 11.4 sudah diperbarui. Tidak ada migrasi.
 
+**Sejak 8 Desember 2026 kotak Keadaan siswa diganti pil penyaring dan daftar
+siswa jadi kisi kartu,** lihat bagian papan pantau mengikuti contoh desain di
+akhir berkas. Paragraf berikut sejarahnya.
+
 **Papan pantau berupa empat bagian berjudul** sejak sore hari yang sama,
 pilihan pemilik produk dari dua pratinjau karena susunan sebelumnya dinilai
 sangat berantakan dan sulit dibedakan antarbagian. Dari atas: **Token**
@@ -2575,7 +2579,9 @@ siswa berisi 90 tombol. Hal yang gampang rusak di `Komponen/BarisPeserta.vue`:
 4. **Lembar Bantu memakai `KartuPopup` dengan prop `lembar`,** yang menempel
    di bawah layar HP dan kembali ke tengah mulai 640 piksel. Tombolnya
    menutup lembar dulu sebelum `tanya`, supaya tidak ada dua kartu bertumpuk.
-5. **Susunan baris diukur dari lebar barisnya lewat `@container`, bukan
+5. **Dibatalkan 8 Desember 2026:** kartu siswa selalu bersusun di dalam kisi
+   `.kisi-siswa`, dan `KepalaDaftarPeserta.vue` sudah dihapus. Kalimat
+   berikut sejarahnya. **Susunan baris diukur dari lebar barisnya lewat `@container`, bukan
    lebar layar,** karena papan pantau menaruh daftar di kolom kanan sedangkan
    Cari peserta dan Semua siswa hari ini selebar halaman. Mulai baris 832
    piksel (`@min-[52rem]`) keempat bagiannya berjajar seperti tabel dengan
@@ -2608,7 +2614,8 @@ Hal yang gampang rusak di `Pages/Pengawas/PapanPantau.vue`:
    bilah atas yang menempel di HP pengawas.
 
 **`HariIni.vue` tetap memakai tombol penyaring berangka**
-`Komponen/SaringKeadaan.vue`, pola yang dulu juga dipakai Setoran soal sampai
+`Komponen/SaringKeadaan.vue` (berbentuk pil sejak 8 Desember 2026 dan ikut
+dipakai papan pantau), pola yang dulu juga dipakai Setoran soal sampai
 diganti kotak pilihan 13 Oktober 2026. Keempatnya selalu tampil walaupun nol supaya letaknya tidak melompat,
 dan angkanya dihitung **sebelum** saringan keadaan, kalau tidak memilih
 Terputus membuat angka tombol lain jadi nol. Pilihan ruang di halaman itu
@@ -13437,3 +13444,61 @@ di soal 5 tanpa permintaan ke `/siswa/ujian`, papan nomor tertutup oleh tombol
 kembali, Sebelumnya tetap jalan, dan keluar halaman tidak bertambah. Belum
 dicoba menggeser tepi layar di HP Android sungguhan. Tesnya
 `tests/js/kembali.test.js`.
+
+## Perubahan 8 Desember 2026: papan pantau mengikuti contoh desain
+
+Pemilik produk bertanya bagaimana pengawas tahu urutan ujian siswa susulan,
+lalu mengirim empat contoh HTML (reguler dan susulan, laptop dan HP) dan minta
+papan pantau mengikutinya. Ditanyakan tiga hal yang berbeda dari contoh, dan
+pemilik produk memilih: **warna kartu tetap mengikuti keadaannya**
+(`WARNA_KARTU`, keputusan 9 Oktober 2026, contohnya putih), **kartu sesi
+berisi token dan tiga langkah tetap seperti sekarang** (contohnya tanpa
+token), dan **Semua siswa hari ini serta Cari peserta ikut berubah**. Tidak
+ada migrasi, alamat API tetap tujuh, dan tombol pertolongan tidak berubah.
+
+Isinya:
+
+1. **Pil penyaring berangka** `Komponen/SaringKeadaan.vue`: titik sewarna
+   lencana keadaan, terpilih biru tua `tinta`, satu baris yang bisa digeser ke
+   samping di HP. Di papan pantau sebaris dengan kotak cari mulai `lg`, dan
+   menggantikan kotak Keadaan siswa di kolom kiri.
+2. **Kisi kartu siswa** lewat kelas `.kisi-siswa` di `app.css`
+   (`minmax(min(15rem,100%),1fr)`), per mapel seperti sebelumnya. Kartu di
+   `BarisPeserta.vue` selalu bersusun: nama dan username, lencana, "Jawaban
+   18/25" dengan batang sewarna lencana (`BATANG`), catatan, lalu tombol di
+   dasar kartu. Tabel berkolom mulai 832 piksel dan `KepalaDaftarPeserta.vue`
+   sudah dihapus.
+3. **Siswa susulan selebar kisi** (`col-span-full`) di bagian Ujian berurutan,
+   dengan "Ujian 2 dari 3" dan `Komponen/UrutanUjian.vue`: langkah mendatar
+   mulai wadah 40rem, menurun di bawahnya, tiap langkah "Selesai · 25/25",
+   "Dikerjakan · 12/25" dengan batang, atau "Belum dimulai", lalu satu catatan
+   kuning per ujian yang ada keluar halamannya. Mula mula hari itu cukup satu
+   baris "Ujian 2 dari 3: Matematika ✓, Bahasa Indonesia" yang dipilih pemilik
+   produk sebagai bentuk simpel, lalu diganti mengikuti contoh.
+
+Hal yang gampang rusak:
+
+1. **Butir `urutan` dari `KeadaanPeserta::daftar` membawa `mapel`, `selesai`,
+   `ini`, `terjawab`, `jumlah_soal`, dan `keluar`,** dari baris saudara yang
+   sudah dimuat, tanpa query baru. Jumlah soal satu closure `$jumlahSoal`,
+   dipakai baris dan butir urutan.
+2. **`satuPerSiswa` di `resources/js/hadir.js`** menyisakan satu kartu per
+   siswa susulan per jadwal, yaitu baris yang gilirannya paling akhir. Tanpa
+   itu siswa yang ujian pertamanya sudah dikumpulkan tampil dua kali. Dipakai
+   papan pantau, Semua siswa hari ini, dan Cari peserta.
+3. **Angka pil papan pantau dihitung di layar dari daftar sesudah
+   `satuPerSiswa`,** bukan dari `ringkasan` server, supaya angkanya sama dengan
+   kartu yang terlihat. `ringkasan` tetap dikirim alamat `pantau`, tetapi papan
+   tidak membacanya lagi.
+4. **Kepala kartu `flex-wrap` dan nama paling sedikit `min-w-36`,** jadi
+   lencana turun ke bawah nama di kartu sempit. Tanpa itu nama terpotong per
+   huruf di kartu 15rem. Ketahuan lewat browse.
+5. Catatan Keluar halaman umum tidak ditulis di kartu susulan, karena sudah
+   ditulis per ujian di urutannya.
+
+Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 dengan ruang uji
+sementara SMK Contoh (dua mapel, satu siswa susulan tiga ujian) yang sudah
+dihapus lagi: kisi tiga sampai empat kolom di laptop, satu kolom di HP tanpa
+geser ke samping, pil tergeser di HP, urutan mendatar dan menurun, dan Semua
+siswa hari ini. Mode gelap dan tablet 768 belum dilihat. Tesnya di
+`UjianBeruntunTest` dan `tests/js/hadir.test.js`.
