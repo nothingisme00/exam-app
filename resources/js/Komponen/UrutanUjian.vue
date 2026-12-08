@@ -28,7 +28,7 @@ const langkah = computed(() => props.urutan.map((satu, i) => {
     }
 }))
 
-// Bentuk menurun mulai terlipat dan hanya menampilkan giliran sekarang,
+// Mulai terlipat di semua ukuran layar dan hanya menampilkan giliran sekarang,
 // permintaan pemilik produk 8 Desember 2026, karena siswa lima ujian membuat
 // kartunya terlalu tinggi di HP. Tidak diingat: begitu siswa pindah ujian,
 // kartunya dipasang ulang dan terlipat lagi.
@@ -57,21 +57,24 @@ const garis = (i) => (langkah.value[i]?.selesai ? 'bg-emerald-600' : 'bg-slate-2
 
 <template>
     <div class="@container">
-        <!-- Menurun, untuk HP dan wadah sempit, dengan tombol pelipat. Kartu
-             siswa susulan karena itu tidak boleh berupa satu tombol besar. -->
-        <div class="@min-[40rem]:hidden">
-            <button
-                type="button"
-                class="flex min-h-11 w-full items-center justify-between gap-2 rounded-tombol text-left text-sm font-semibold text-slate-700 hover:bg-black/3"
-                :aria-expanded="terbuka"
-                :aria-controls="idDaftar"
-                @click="terbuka = ! terbuka"
-            >
-                <span>Urutan ujian · {{ ke }} dari {{ langkah.length }}</span>
-                <Ikon nama="panah" kelas="h-5 w-5 shrink-0 transition-transform duration-200 motion-reduce:transition-none" :class="terbuka ? '-rotate-90' : 'rotate-90'" />
-            </button>
+        <!-- Tombol pelipat di semua ukuran layar, permintaan pemilik produk 8
+             Desember 2026. Kartu siswa susulan karena itu tidak boleh berupa
+             satu tombol besar. -->
+        <button
+            type="button"
+            class="flex min-h-11 w-full items-center justify-between gap-2 rounded-tombol text-left text-sm font-semibold text-slate-700 hover:bg-black/3"
+            :aria-expanded="terbuka"
+            :aria-controls="idDaftar"
+            @click="terbuka = ! terbuka"
+        >
+            <span>Urutan ujian · {{ ke }} dari {{ langkah.length }}</span>
+            <Ikon nama="panah" kelas="h-5 w-5 shrink-0 transition-transform duration-200 motion-reduce:transition-none" :class="terbuka ? '-rotate-90' : 'rotate-90'" />
+        </button>
 
-            <ol :id="idDaftar" class="mt-1" aria-label="Urutan ujian">
+        <div :id="idDaftar" class="mt-1">
+            <!-- Menurun. Saat terlipat dipakai di semua ukuran dan hanya berisi
+                 giliran sekarang. Saat terbuka hanya di HP dan wadah sempit. -->
+            <ol :class="{ '@min-[40rem]:hidden': terbuka }" aria-label="Urutan ujian">
                 <li v-for="(satu, i) in langkahTampil" :key="satu.nomor" class="flex gap-3" :aria-current="satu.ini ? 'step' : undefined">
                     <span class="flex w-7 shrink-0 flex-col items-center">
                         <span class="flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-bold" :class="BULATAN[satu.jenis]">
@@ -89,34 +92,34 @@ const garis = (i) => (langkah.value[i]?.selesai ? 'bg-emerald-600' : 'bg-slate-2
                     </span>
                 </li>
             </ol>
-        </div>
 
-        <!-- Mendatar, garis penghubung di kiri dan kanan tiap bulatan. Lebih
-             dari enam ujian digeser ke samping. -->
-        <div class="hidden overflow-x-auto @min-[40rem]:block">
-            <ol
-                class="grid"
-                :style="{ gridTemplateColumns: 'repeat(' + langkah.length + ', minmax(7.5rem, 1fr))' }"
-                aria-label="Urutan ujian"
-            >
-                <li v-for="(satu, i) in langkah" :key="i" class="flex flex-col items-center gap-2 text-center" :aria-current="satu.ini ? 'step' : undefined">
-                    <span class="flex w-full items-center" aria-hidden="true">
-                        <span class="h-0.5 grow" :class="i === 0 ? 'bg-transparent' : garis(i - 1)" />
-                        <span class="flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold" :class="BULATAN[satu.jenis]">
-                            <Ikon v-if="satu.selesai" nama="centang" kelas="h-4 w-4" />
-                            <template v-else>{{ satu.nomor }}</template>
+            <!-- Mendatar, garis penghubung di kiri dan kanan tiap bulatan. Lebih
+                 dari enam ujian digeser ke samping. -->
+            <div v-if="terbuka" class="hidden overflow-x-auto @min-[40rem]:block">
+                <ol
+                    class="grid"
+                    :style="{ gridTemplateColumns: 'repeat(' + langkah.length + ', minmax(7.5rem, 1fr))' }"
+                    aria-label="Urutan ujian"
+                >
+                    <li v-for="(satu, i) in langkah" :key="i" class="flex flex-col items-center gap-2 text-center" :aria-current="satu.ini ? 'step' : undefined">
+                        <span class="flex w-full items-center" aria-hidden="true">
+                            <span class="h-0.5 grow" :class="i === 0 ? 'bg-transparent' : garis(i - 1)" />
+                            <span class="flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold" :class="BULATAN[satu.jenis]">
+                                <Ikon v-if="satu.selesai" nama="centang" kelas="h-4 w-4" />
+                                <template v-else>{{ satu.nomor }}</template>
+                            </span>
+                            <span class="h-0.5 grow" :class="i === langkah.length - 1 ? 'bg-transparent' : garis(i)" />
                         </span>
-                        <span class="h-0.5 grow" :class="i === langkah.length - 1 ? 'bg-transparent' : garis(i)" />
-                    </span>
-                    <span class="px-1.5">
-                        <span class="block text-sm leading-snug font-semibold" :class="satu.jenis === 'belum' ? 'text-slate-600' : 'text-slate-900'">{{ satu.mapel }}</span>
-                        <span class="block text-sm" :class="TULISAN[satu.jenis]">{{ satu.kabar }}</span>
-                    </span>
-                    <span v-if="satu.jenis === 'sedang'" class="block h-1 w-3/4 rounded-full bg-merek-50" aria-hidden="true">
-                        <span class="block h-1 rounded-full bg-merek-700" :style="{ width: satu.persen + '%' }" />
-                    </span>
-                </li>
-            </ol>
+                        <span class="px-1.5">
+                            <span class="block text-sm leading-snug font-semibold" :class="satu.jenis === 'belum' ? 'text-slate-600' : 'text-slate-900'">{{ satu.mapel }}</span>
+                            <span class="block text-sm" :class="TULISAN[satu.jenis]">{{ satu.kabar }}</span>
+                        </span>
+                        <span v-if="satu.jenis === 'sedang'" class="block h-1 w-3/4 rounded-full bg-merek-50" aria-hidden="true">
+                            <span class="block h-1 rounded-full bg-merek-700" :style="{ width: satu.persen + '%' }" />
+                        </span>
+                    </li>
+                </ol>
+            </div>
         </div>
 
         <p
