@@ -21,6 +21,22 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-08',
+        'versi' => '1.88',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'unduh',
+                'judul' => 'Unduh data siswa',
+                'isi' => [
+                    'Tombol baru di menu Siswa',
+                    'Semua siswa beserta username dan kata sandi',
+                    'Saring per jenjang, jurusan, dan kelas di Excel',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-12-07-2',
         'versi' => '1.87',
         'guru' => [],

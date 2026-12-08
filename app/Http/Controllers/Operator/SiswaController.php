@@ -11,6 +11,7 @@ use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\TahunAjaran;
 use App\Support\AbsenKelas;
+use App\Support\DataSiswaExcel;
 use App\Support\JadwalSiswa;
 use App\Support\KataSandiKartu;
 use App\Support\SasaranMapel;
@@ -19,6 +20,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 // Siswa satu per satu. Impor seluruh sekolah ada di ImporSiswaController, dan
 // kelasnya diurus dari layar ini juga lewat KelasController.
@@ -121,6 +123,17 @@ class SiswaController extends Controller
         $jadwal = JadwalSiswa::ikutiSasaran(collect([$siswa]));
 
         return back()->with(JadwalSiswa::kabar($jadwal, 'Data siswa sudah diperbarui.'));
+    }
+
+    // Semua siswa dalam satu berkas Excel bertabel dan berslicer, keputusan
+    // pemilik produk 8 Desember 2026.
+    public function unduh(Request $request): BinaryFileResponse
+    {
+        [$jalur, $nama] = DataSiswaExcel::buat($request->user()->sekolah);
+
+        return response()->download($jalur, $nama, [
+            'content-type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ])->deleteFileAfterSend();
     }
 
     // Beberapa siswa pindah kelas sekaligus, keputusan pemilik produk 16

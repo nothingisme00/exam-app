@@ -13137,3 +13137,51 @@ bersama untuk siswa dengan banyak ujian hanya lewat tes.
 
 Tesnya di `tests/Feature/Api/UjianBeruntunTest.php`, `SesiUjianTest`,
 `tests/js/jadwal.test.js`, dan `tests/js/pesan.test.js`.
+
+## Perubahan 8 Desember 2026: unduh data siswa berslicer
+
+Pemilik produk minta semua data siswa bisa diunduh dari menu Siswa dalam satu
+Excel yang bisa disaring dan diurutkan per jenjang, jurusan, dan kelas. Dipilih:
+**slicer asli ditambah tabel berfilter** (tabel berfilter saja tidak dipilih),
+**kolom lengkap dengan username dan kata sandi** (tanpa kata sandi dan data
+induk saja tidak dipilih), dan **tombol di menu Siswa di samping Cetak semua
+kartu** (ikut di halaman cetak kartu tidak dipilih). PRD 7.1 sudah diperbarui.
+Tidak ada migrasi.
+
+Tombol Unduh data siswa di `Operator/Siswa.vue`, alamatnya
+`GET /operator/siswa/unduh` (`SiswaController::unduh`), isinya satu pintu
+`App\Support\DataSiswaExcel`. Satu lembar, tabel Excel A1 berkolom Jenjang,
+Kelas, No absen, NISN, Nama, Jurusan, Agama, Username, Kata sandi, lalu tiga
+slicer Jenjang, Jurusan, Kelas bertumpuk di kolom K sampai M. Hal yang gampang
+rusak:
+
+1. **PhpSpreadsheet tidak mengenal slicer.** Berkasnya disimpan dulu sebagai
+   tabel biasa ke berkas sementara, lalu `pasangSlicer` menulis bagian slicer
+   langsung ke zip-nya: `xl/slicerCaches/slicerCacheN.xml`
+   (`x15:tableSlicerCache` dengan nomor kolom tabel mulai 1),
+   `xl/slicers/slicer1.xml`, `xl/drawings/drawing1.xml`, nama `Slicer_*` di
+   `definedNames`, ext `x15:slicerCaches` di `workbook.xml`, `<drawing>` sebelum
+   `tableParts` dan ext `x14:slicerList` di `sheet1.xml`, relationship, dan
+   content type. Bentuknya disalin dari berkas buatan Excel 2016 lewat COM
+   (`SlicerCaches.Add2` lalu `Slicers.Add`). Kalau PhpSpreadsheet diperbarui,
+   periksa apakah ia mulai menulis `extLst` atau `drawing` sendiri di lembar
+   atau buku kerja, karena penyisipannya lewat `str_replace`.
+2. **Slicer `editAs="absolute"`,** supaya tidak mengecil atau bergeser saat
+   baris disembunyikan saringan. Kelas lebih dari enam ditata dua kolom
+   (`columnCount`), dan tinggi tiap slicer ditakar dari jumlah pilihannya.
+3. **Isinya sama dengan Cetak semua kartu:** kelas dari
+   `KartuController::kelasBersiswa` (404 kalau tidak ada siswa), urut lewat
+   `AbsenKelas::urutkan`, jurusan siswa jatuh ke jurusan kelas, kata sandi
+   kosong ditulis Tidak tersimpan. Semua teks `TYPE_STRING`.
+4. **Kata sandi ikut, keputusan sadar pemilik produk,** sama dengan tabel akun
+   guru. Berkas ini setara setumpuk kartu ujian.
+5. Slicer hanya tampil di Excel 2013 ke atas di laptop. WPS, Google Sheets, dan
+   Excel HP mendapat tabel dengan panah saring dan urut, dan kotak slicernya
+   diganti tulisan yang menyuruh memakai panah itu. Item slicer diurutkan Excel
+   sebagai teks, jadi XII DKV 10 sebelum XII DKV 2.
+6. Sekolah latihan bernama `Data siswa simulasi ...`.
+
+Diperiksa lewat Excel 2016 laptop dengan data SMK Contoh: dibuka tanpa
+perbaikan, tiga slicer cache, dan memilih satu kelas di slicer menyisakan baris
+kelas itu saja. WPS dan Excel HP belum dicoba. Tesnya di
+`tests/Feature/Operator/UnduhDataSiswaTest.php`.

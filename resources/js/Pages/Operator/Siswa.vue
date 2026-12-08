@@ -427,6 +427,17 @@ async function hapus(satu) {
                     >
                         Cetak semua kartu
                     </a>
+                    <!-- Semua siswa dalam satu Excel berslicer Jenjang,
+                         Jurusan, dan Kelas, keputusan pemilik produk 8
+                         Desember 2026. -->
+                    <a
+                        v-if="kelas.some((satu) => satu.jumlah_siswa)"
+                        href="/operator/siswa/unduh"
+                        class="tombol tombol-sekunder"
+                    >
+                        <Ikon nama="unduh" kelas="h-5 w-5" />
+                        Unduh data siswa
+                    </a>
                 </div>
             </div>
 

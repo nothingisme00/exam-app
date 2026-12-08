@@ -300,6 +300,7 @@ Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix(
     Route::get('siswa/impor/template', [ImporSiswaController::class, 'template']);
     Route::delete('siswa/impor', [HapusDataImporController::class, 'siswa']);
     Route::post('siswa/pindah', [SiswaController::class, 'pindah']);
+    Route::get('siswa/unduh', [SiswaController::class, 'unduh']);
     Route::put('siswa/{siswa}', [SiswaController::class, 'update']);
     Route::put('siswa/{siswa}/kata-sandi', [SiswaController::class, 'kataSandi']);
     Route::delete('siswa/{siswa}', [SiswaController::class, 'destroy']);
