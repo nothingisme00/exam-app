@@ -4,6 +4,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import TeksRumus from '../../Komponen/TeksRumus.vue'
 import { buatPenjaga } from '../../ujian/fokus.js'
+import { pasangPenanganKembali } from '../../ujian/kembali.js'
 import { buatPenahanLayar } from '../../ujian/layarMenyala.js'
 import * as layarPenuh from '../../ujian/layarPenuh.js'
 import { buatMesin } from '../../ujian/mesin.js'
@@ -149,6 +150,8 @@ function tandaiRagu(soal) {
 }
 
 // Tidak ada konfirmasi saat pindah soal. Siswa pindah soal ratusan kali.
+// Tiap pindah menambah satu entri riwayat dari ketukan, sebagai tabungan untuk
+// tombol kembali di bawah.
 function keSoal(tujuan) {
     if (tujuan < 0 || tujuan >= jumlah.value) {
         return
@@ -160,26 +163,22 @@ function keSoal(tujuan) {
     window.scrollTo(0, 0)
 }
 
-// Tombol kembali browser memindahkan ke soal sebelumnya, bukan keluar ujian.
+// Tombol kembali dan geser tepi layar tidak memindah soal, keputusan pemilik
+// produk 8 Desember 2026. Di HP Android menggeser dari tepi kanan atau kiri
+// sama dengan tombol kembali, dan dulu tombol kembali memundurkan satu soal.
+// Siswa susulan yang menggeser untuk ke soal berikutnya justru mundur terus,
+// terjebak di soal 1 selama 14 menit, dan nilainya 4,5. Pindah soal hanya
+// lewat Sebelumnya, Berikutnya, dan Nomor soal.
 //
-// Selama layar dikunci, kembali tidak ke mana mana sampai pengawas mengizinkan,
-// permintaan pemilik produk 18 November 2026. Entri yang ditambah di sini bisa
-// dilompati Chrome karena bukan dari ketukan, jadi beranda siswa juga
-// mengembalikan HP yang terkunci ke halaman ini.
-function tanganiKembali(peristiwa) {
-    if (terkunci.value || isi.value.perluToken) {
-        history.pushState({ nomor: nomor.value }, '')
+// Entri yang ditambah di sini bisa dilompati Chrome karena bukan dari ketukan,
+// jadi yang menahan siswa di halaman ini adalah entri dari ketukan keSoal dan
+// Mulai mengerjakan. Kalau habis, siswa keluar dari halaman, terhitung keluar
+// halaman, dan beranda mengembalikannya ke layar terkunci.
+function tanganiKembali() {
+    history.pushState({ nomor: nomor.value }, '')
 
-        return
-    }
-
-    const tujuan = peristiwa.state?.nomor
-
-    nomor.value = typeof tujuan === 'number' ? tujuan : Math.max(0, nomor.value - 1)
-
-    // Semua lapisan ikut tertutup. Dulu hanya papan nomor, jadi gambar soal
-    // yang diperbesar tetap menutupi soal lain dan konfirmasi Kumpulkan tetap
-    // terbuka. Konfirmasi yang sedang mengirim dibiarkan.
+    // Kembali menutup lapisan yang terbuka. Konfirmasi yang sedang mengirim
+    // dibiarkan.
     papan.value = false
     gambarBesar.value = null
 
@@ -324,6 +323,7 @@ function tolakSalin(peristiwa) {
 function mulaiMengerjakan() {
     dimulai.value = true
     penahanLayar.tahan()
+    history.pushState({ nomor: nomor.value }, '')
 
     if (layarPenuhAda) {
         mintaLayarPenuh()
@@ -453,8 +453,7 @@ onMounted(async () => {
     detak = setInterval(detik, 1000)
     mesin.nyalakan()
 
-    history.replaceState({ nomor: 0 }, '')
-    window.addEventListener('popstate', tanganiKembali)
+    pasangPenanganKembali(tanganiKembali)
     if (jagaJendela) {
         window.addEventListener('blur', saatDilepas)
     }
@@ -468,7 +467,7 @@ onMounted(async () => {
 onUnmounted(() => {
     clearInterval(detak)
     mesin.matikan()
-    window.removeEventListener('popstate', tanganiKembali)
+    pasangPenanganKembali(null)
     window.removeEventListener('blur', saatDilepas)
     document.removeEventListener('visibilitychange', saatTersembunyi)
     PERISTIWA_SALIN.forEach((nama) => document.removeEventListener(nama, tolakSalin))

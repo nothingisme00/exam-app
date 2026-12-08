@@ -13394,3 +13394,41 @@ tanpa geser ke samping, dengan KKM 75 sementara di paket 21 yang sudah
 dikosongkan lagi, dan kartu rilis dibuka dari Hasil lalu ditutup tanpa merilis.
 Tesnya di `BerandaGuruTest`, `PaketBaruTest`, `RilisNilaiTest`,
 `KoreksiEsaiTest`, dan `IsolasiSekolahTest`.
+
+## Perubahan 8 Desember 2026: tombol kembali tidak memindah soal
+
+Siswa susulan Carrisa A Qila (peserta 14284, 7 Desember) terjebak di soal 1
+selama 14 menit: soal 1 dijawab ulang 39 kali (`versi_lokal` 39), soal 3 sampai
+25 tidak tersentuh, nilainya 4,5. Data dibaca lewat SSH ke server. Dugaan
+terkuat: di HP Android menggeser dari tepi layar sama dengan tombol kembali, dan
+tombol kembali dulu memundurkan satu soal, jadi siswa yang menggeser untuk ke
+soal berikutnya justru mundur sampai soal 1. Belum dipastikan ke siswanya.
+Pemilik produk memilih **tombol kembali tidak memindah soal**, membatalkan PRD
+11.3 butir 4 yang sudah diperbarui. Tidak ada migrasi, server tidak berubah.
+
+Hal yang gampang rusak:
+
+1. **`tanganiKembali` di `Siswa/Ujian.vue` hanya menambah entri riwayat lagi
+   dan menutup lapisan** (papan nomor, gambar diperbesar, kartu Kumpulkan yang
+   tidak sedang mengirim). Tidak membaca `state.nomor`. Yang menahan siswa di
+   halaman adalah entri dari ketukan, yaitu `keSoal` dan Mulai mengerjakan,
+   karena entri dari `popstate` bisa dilompati Chrome. Kalau habis, siswa
+   keluar halaman dan beranda mengembalikannya ke layar terkunci.
+2. **Inertia tidak boleh membaca `popstate` selama layar ujian terbuka,** lewat
+   `resources/js/ujian/kembali.js`. Dulu tiap tombol kembali membuat Inertia
+   meminta `/siswa/ujian` ke server, dan kalau balasannya berbeda dari halaman
+   yang terbuka, kembali ke riwayat itu memasang ulang layar ujian dari kartu
+   Mulai mengerjakan dan soal 1. Di laptop balasannya sama, jadi itu tidak
+   terjadi saat dicoba, tetapi permintaannya terbukti ada.
+   **`dengarkanKembali()` wajib dipanggil `app.js` sebelum `createInertiaApp`,**
+   supaya terdaftar lebih dulu dari pendengar Inertia dan
+   `stopImmediatePropagation` menahannya. Layar ujian memasang penangannya
+   lewat `pasangPenanganKembali`, bukan `window.addEventListener('popstate')`.
+3. `history.replaceState({ nomor: 0 })` saat layar ujian dibuka sudah dibuang.
+
+Diperiksa lewat browse di 360 piksel di porta 8020 dengan siswa dan ruang uji
+sementara di SMK Contoh yang sudah dihapus lagi: tombol kembali tiga kali tetap
+di soal 5 tanpa permintaan ke `/siswa/ujian`, papan nomor tertutup oleh tombol
+kembali, Sebelumnya tetap jalan, dan keluar halaman tidak bertambah. Belum
+dicoba menggeser tepi layar di HP Android sungguhan. Tesnya
+`tests/js/kembali.test.js`.

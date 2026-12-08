@@ -4,6 +4,7 @@ import { siapkanBunyi } from './bunyi.js'
 import { tandaiMemuat } from './memuat.js'
 import { ikutiMerek } from './merek.js'
 import { ikutiTema } from './tema.js'
+import { dengarkanKembali } from './ujian/kembali.js'
 
 // Huruf disimpan di server sendiri, bukan Google Fonts, supaya ikut masuk
 // /build/ yang disimpan service worker dan tetap tampil saat jaringan mati.
@@ -51,6 +52,9 @@ window.addEventListener('pageshow', (peristiwa) => {
         window.location.reload()
     }
 })
+
+// Wajib sebelum createInertiaApp, lihat ujian/kembali.js.
+dengarkanKembali()
 
 // Tiap halaman jadi potongan sendiri, jadi HP siswa tidak ikut mengunduh
 // layar operator dan guru. Potongan yang pernah dibuka disimpan service

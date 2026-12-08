@@ -864,7 +864,7 @@ Sejak 30 November 2026, atas temuan pemilik produk bahwa siswa membuka Google di
 1. Tombol kumpulkan dekat tombol berikutnya. Taruh di papan nomor soal dan di akhir soal terakhir saja, selalu lewat konfirmasi yang menyebut berapa soal belum terjawab. Keduanya baru hidup di 10 menit terakhir, bagian 9.6
 2. Hitung mundur berkedip merah di menit terakhir. Cukup berubah warna sekali ke kuning di lima menit terakhir tanpa animasi, karena merah tidak pernah muncul di layar siswa
 3. Konfirmasi setiap pindah soal. Siswa pindah soal ratusan kali
-4. Mematikan tombol kembali browser secara agresif. Tangani dengan benar yaitu tombol kembali memindahkan ke soal sebelumnya
+4. Mematikan tombol kembali browser secara agresif. Sejak 8 Desember 2026 tombol kembali dan geser tepi layar tidak memindah soal, hanya menutup papan nomor, gambar yang diperbesar, atau kartu Kumpulkan yang terbuka. Di HP Android geser dari tepi layar sama dengan tombol kembali, dan dulu tombol kembali memundurkan satu soal, jadi siswa yang menggeser untuk ke soal berikutnya justru mundur sampai soal 1. Pindah soal hanya lewat Sebelumnya, Berikutnya, dan Nomor soal
 
 ### 11.4 Layar pengawas
 
