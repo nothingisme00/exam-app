@@ -42,6 +42,14 @@ return [
                     'Cari guru di atas tabel',
                 ],
             ],
+            [
+                'ikon' => 'mapel',
+                'judul' => 'Mata pelajaran ikut baru',
+                'isi' => [
+                    'Saring umum, jurusan, dan agama',
+                    'Cari mapel lewat nama atau kode',
+                ],
+            ],
         ],
     ],
     [

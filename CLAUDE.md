@@ -13256,3 +13256,25 @@ tetap `saring` di `resources/js/guru.js`. Hal yang gampang rusak:
 
 Diperiksa lewat browse di 1920, 1366, 1280, 1024, dan 360 tanpa luap dan tanpa
 geser ke samping.
+
+**Halaman Mata pelajaran ikut di hari yang sama,** permintaan pemilik produk.
+`Operator/Mapel.vue` berjudul Data mata pelajaran dengan pola yang sama dengan
+Guru: kotak **Filter mata pelajaran** (Kategori Semua, Umum, Jurusan, Agama,
+lalu Jurusan kalau lebih dari satu, digabung "dan"), kotak tabel dengan cari
+nama atau kode, tabel No, Mata pelajaran, Kode, Kategori, Soal, Paket tahun
+ini, Ubah, dan daftar kartu di bawah wadah 48rem. Hapus tetap di dalam
+formulir Ubah, begitu juga kartu tanya ganti kategori. Hal yang gampang rusak:
+
+1. **Tabel mulai `@min-[48rem]`.** Diukur: wadah 686 piksel (1024 dengan bilah
+   terbuka) meluap 46 piksel kalau tabel, wadah 996 piksel tanpa luap.
+2. **Tombol Kategori di HP menyusut** (`min-w-0 shrink grow basis-0 px-2`,
+   `.segmen` dijadikan `flex w-full`), karena empat tombol `.segmen-butir`
+   yang `shrink-0` meluap di 360 piksel dan Agama terpotong. Mulai `@xl`
+   kembali `inline-flex` biasa.
+3. **Lencana jumlah di kepala kotak tabel `shrink-0 whitespace-nowrap`** di
+   Siswa, Guru, dan Mata pelajaran, karena di 320 piksel "2 mapel" terlipat dua
+   baris.
+
+Diperiksa lewat browse di 1366, 1024, 360, dan 320: saringan Jurusan tanpa mapel
+jurusan menulis tidak ada yang cocok, cari "mtk" menyisakan 1 dari 2, dan Ubah
+membuka formulir.

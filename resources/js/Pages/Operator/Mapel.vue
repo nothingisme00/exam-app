@@ -1,6 +1,7 @@
 <script setup>
 import { Link, router, useForm } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
+import BulatanNama from '../../Komponen/BulatanNama.vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Isian from '../../Komponen/Isian.vue'
 import Kosong from '../../Komponen/Kosong.vue'
@@ -8,7 +9,7 @@ import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { tanya } from '../../tanya.js'
 
-defineProps({
+const props = defineProps({
     daftar: { type: Array, required: true },
     // Jurusan yang sudah tertulis di data siswa dan kelas, misalnya DKV dan TKJ.
     pilihanJurusan: { type: Array, required: true },
@@ -32,18 +33,38 @@ const kategori = computed({
     },
 })
 
-function sebutKategori(mapel) {
-    if (mapel.jurusan) return 'Jurusan ' + mapel.jurusan
-    if (mapel.agama) return 'Agama ' + mapel.agama
-
-    return 'Umum'
-}
-
 // Mapel agama yang masih Umum tidak menyaring siswanya, jadi diberi tanda,
 // permintaan pemilik produk 28 November 2026.
 function belumBeragama(mapel) {
     return ! mapel.jurusan && ! mapel.agama && /agama/i.test(mapel.nama)
 }
+
+// Saringan dan cari disamakan dengan halaman Siswa dan Guru, permintaan
+// pemilik produk 8 Desember 2026. Semuanya di layar, tanpa bertanya ke server.
+const kategoriSaring = ref('semua')
+const jurusanSaring = ref(null)
+const cari = ref('')
+
+const adaSaringan = computed(() => kategoriSaring.value !== 'semua' || jurusanSaring.value !== null)
+
+function aturUlang() {
+    kategoriSaring.value = 'semua'
+    jurusanSaring.value = null
+}
+
+const KATEGORI = [['semua', 'Semua'], ['umum', 'Umum'], ['jurusan', 'Jurusan'], ['agama', 'Agama']]
+
+const mapelTampil = computed(() => {
+    const kata = cari.value.trim().toLowerCase()
+
+    return props.daftar.filter((mapel) => {
+        const jenis = mapel.jurusan ? 'jurusan' : (mapel.agama ? 'agama' : 'umum')
+
+        return (kategoriSaring.value === 'semua' || kategoriSaring.value === jenis)
+            && (jurusanSaring.value === null || jurusanSaring.value === mapel.jurusan)
+            && (kata === '' || [mapel.nama, mapel.kode].some((isi) => isi.toLowerCase().includes(kata)))
+    })
+})
 
 function tambah() {
     sunting.value = null
@@ -101,18 +122,21 @@ async function hapus(mapel) {
 </script>
 
 <template>
-    <Utama judul="Mata pelajaran">
+    <!-- Disamakan dengan halaman Siswa dan Guru, permintaan pemilik produk 8
+         Desember 2026: kotak Filter lalu kotak tabel dan daftar kartu di HP. -->
+    <Utama judul="Data mata pelajaran" atas-judul="Data master" lebar="max-w-none">
         <template #aksi>
-            <div class="flex flex-wrap gap-2">
-                <Link href="/operator/mapel/impor" class="tombol tombol-sekunder tombol-kecil">Impor dari Excel</Link>
-                <button type="button" class="tombol tombol-utama tombol-kecil" @click="tambah">
-                    <Ikon nama="tambah" kelas="h-5 w-5" />
-                    Tambah mata pelajaran
-                </button>
-            </div>
+            <Link href="/operator/mapel/impor" class="tombol tombol-sekunder tombol-kecil">
+                <Ikon nama="unggah" kelas="h-5 w-5" />
+                Impor dari Excel
+            </Link>
+            <button type="button" class="tombol tombol-utama tombol-kecil" @click="tambah">
+                <Ikon nama="tambah" kelas="h-5 w-5" />
+                Tambah mata pelajaran
+            </button>
         </template>
 
-        <form v-if="terbuka" class="kartu mb-8 space-y-4" @submit.prevent="simpan">
+        <form v-if="terbuka" class="kartu mb-4 space-y-4" @submit.prevent="simpan">
             <h2 class="text-lg font-semibold">
                 {{ sunting ? 'Ubah mata pelajaran' : 'Mata pelajaran baru' }}
             </h2>
@@ -164,25 +188,146 @@ async function hapus(mapel) {
             </template>
         </Kosong>
 
-        <ul v-else class="daftar">
-            <li v-for="mapel in daftar" :key="mapel.id" class="flex items-center gap-3 p-4">
-                <div class="min-w-0 grow">
-                    <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-semibold">
-                        <span class="min-w-0 wrap-break-word">{{ mapel.nama }}</span>
-                        <Lencana v-if="belumBeragama(mapel)" warna="kuning">Belum dipilih agamanya</Lencana>
-                    </p>
-                    <p class="meta mt-1">
-                        <span>Kode {{ mapel.kode }}</span>
-                        <span>{{ sebutKategori(mapel) }}</span>
-                        <span>{{ mapel.jumlah_soal }} soal</span>
-                        <span>{{ mapel.jumlah_paket }} paket tahun ini</span>
-                    </p>
+        <template v-else>
+            <section class="kartu @container">
+                <div class="flex items-center justify-between gap-3">
+                    <h2 class="text-lg font-semibold">Filter mata pelajaran</h2>
+                    <button v-if="adaSaringan" type="button" class="tombol tombol-sekunder tombol-kecil" @click="aturUlang">
+                        Atur ulang
+                    </button>
                 </div>
 
-                <button type="button" class="tombol tombol-sekunder tombol-kecil shrink-0" @click="ubah(mapel)">
-                    Ubah
-                </button>
-            </li>
-        </ul>
+                <div class="mt-3 grid gap-x-4 gap-y-3 @xl:grid-cols-2">
+                    <div class="min-w-0">
+                        <p class="label-kecil flex min-h-11 items-center">Kategori</p>
+                        <!-- Tombolnya boleh menyusut dan dirapatkan di HP, supaya
+                             keempatnya muat di 360 piksel tanpa digeser. -->
+                        <div class="segmen mt-2 flex w-full @xl:inline-flex @xl:w-auto" role="group" aria-label="Kategori">
+                            <button
+                                v-for="[nilai, label] in KATEGORI"
+                                :key="nilai"
+                                type="button"
+                                class="segmen-butir min-w-0 shrink grow basis-0 justify-center px-2 @xl:basis-auto @xl:px-4"
+                                :class="{ 'segmen-pilih': kategoriSaring === nilai }"
+                                :aria-pressed="kategoriSaring === nilai"
+                                @click="kategoriSaring = nilai"
+                            >
+                                {{ label }}
+                            </button>
+                        </div>
+                    </div>
+                    <div v-if="pilihanJurusan.length > 1" class="min-w-0">
+                        <label for="saring-jurusan" class="label-kecil flex min-h-11 items-center">Jurusan</label>
+                        <select id="saring-jurusan" v-model="jurusanSaring" class="isian mt-2">
+                            <option :value="null">Semua jurusan</option>
+                            <option v-for="nama in pilihanJurusan" :key="nama" :value="nama">{{ nama }}</option>
+                        </select>
+                    </div>
+                </div>
+            </section>
+
+            <section class="wadah-tabel @container mt-4">
+                <div class="flex flex-wrap items-center gap-3 border-b border-slate-200 px-4 py-4 sm:px-5">
+                    <div class="flex min-w-0 grow items-center gap-2">
+                        <h2 class="text-lg font-semibold">Daftar mata pelajaran</h2>
+                        <Lencana class="shrink-0 whitespace-nowrap">{{ daftar.length }} mapel</Lencana>
+                    </div>
+                    <input
+                        v-model="cari"
+                        type="search"
+                        class="isian basis-full @2xl:w-64 @2xl:basis-auto"
+                        placeholder="Cari nama atau kode"
+                        aria-label="Cari nama atau kode mata pelajaran"
+                    >
+                </div>
+
+                <p v-if="mapelTampil.length === 0" class="px-4 py-6 text-base text-slate-600 sm:px-5">
+                    Tidak ada mata pelajaran yang cocok.
+                </p>
+
+                <!-- Wadah sempit memakai daftar kartu, sama dengan Siswa dan
+                     Guru. Chrome lama tanpa container query selalu mendapat
+                     daftar ini. -->
+                <template v-else>
+                    <ul class="divide-y divide-slate-100 @min-[48rem]:hidden">
+                        <li v-for="mapel in mapelTampil" :key="mapel.id" class="flex items-start gap-3 px-4 py-3 sm:px-5">
+                            <BulatanNama :nama="mapel.nama" ukuran="size-9" />
+                            <div class="min-w-0 grow">
+                                <p class="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
+                                    <span class="min-w-0 wrap-break-word">{{ mapel.nama }}</span>
+                                    <Lencana v-if="belumBeragama(mapel)" warna="kuning">Belum dipilih agamanya</Lencana>
+                                </p>
+                                <p class="meta">
+                                    <span class="font-mono">{{ mapel.kode }}</span>
+                                    <span>{{ mapel.jumlah_soal }} soal</span>
+                                    <span>{{ mapel.jumlah_paket }} paket tahun ini</span>
+                                </p>
+                                <div class="mt-1 flex flex-wrap items-center gap-2">
+                                    <Lencana v-if="mapel.jurusan" warna="biru">{{ mapel.jurusan }}</Lencana>
+                                    <Lencana v-else-if="mapel.agama">Agama {{ mapel.agama }}</Lencana>
+                                    <span v-else class="text-sm text-slate-600">Umum</span>
+                                    <button type="button" class="tombol tombol-sekunder tombol-kecil ml-auto" @click="ubah(mapel)">
+                                        <Ikon nama="ubah" kelas="h-4 w-4" />
+                                        Ubah
+                                    </button>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+
+                    <table class="hidden w-full border-collapse text-left text-base @min-[48rem]:table">
+                        <thead>
+                            <tr class="kepala-tabel">
+                                <th class="w-12">No</th>
+                                <th class="min-w-56">Mata pelajaran</th>
+                                <th>Kode</th>
+                                <th>Kategori</th>
+                                <th class="text-right">Soal</th>
+                                <th class="text-right">Paket tahun ini</th>
+                                <th class="w-px"><span class="sr-only">Tindakan</span></th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <tr
+                                v-for="(mapel, urut) in mapelTampil"
+                                :key="mapel.id"
+                                class="align-middle [&>td]:px-3 [&>td]:py-3 [&>td:first-child]:pl-5 [&>td:last-child]:pr-5"
+                            >
+                                <td class="tabular-nums text-slate-600">{{ urut + 1 }}</td>
+                                <td>
+                                    <div class="flex items-center gap-3">
+                                        <BulatanNama :nama="mapel.nama" />
+                                        <span class="min-w-0">
+                                            <span class="font-semibold wrap-break-word">{{ mapel.nama }}</span>
+                                            <Lencana v-if="belumBeragama(mapel)" warna="kuning" class="ml-2">Belum dipilih agamanya</Lencana>
+                                        </span>
+                                    </div>
+                                </td>
+                                <td class="whitespace-nowrap">
+                                    <span class="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[0.9375rem] text-slate-700">{{ mapel.kode }}</span>
+                                </td>
+                                <td class="whitespace-nowrap">
+                                    <Lencana v-if="mapel.jurusan" warna="biru">{{ mapel.jurusan }}</Lencana>
+                                    <Lencana v-else-if="mapel.agama">Agama {{ mapel.agama }}</Lencana>
+                                    <span v-else>Umum</span>
+                                </td>
+                                <td class="text-right tabular-nums">{{ mapel.jumlah_soal }}</td>
+                                <td class="text-right tabular-nums">{{ mapel.jumlah_paket }}</td>
+                                <td class="whitespace-nowrap text-right">
+                                    <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="ubah(mapel)">
+                                        <Ikon nama="ubah" kelas="h-4 w-4" />
+                                        Ubah
+                                    </button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </template>
+
+                <p class="border-t border-slate-200 px-4 py-3 text-sm text-slate-600 sm:px-5">
+                    Menampilkan {{ mapelTampil.length }} dari {{ daftar.length }} mata pelajaran
+                </p>
+            </section>
+        </template>
     </Utama>
 </template>

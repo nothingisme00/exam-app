@@ -540,7 +540,7 @@ async function hapus(satu) {
                 <div class="flex flex-wrap items-center gap-3 border-b border-slate-200 px-4 py-4 sm:px-5">
                     <div class="flex min-w-0 grow items-center gap-2">
                         <h2 class="text-lg font-semibold wrap-break-word">Kelas {{ kelasTerpilih.nama }}</h2>
-                        <Lencana>{{ siswa.length }} siswa</Lencana>
+                        <Lencana class="shrink-0 whitespace-nowrap">{{ siswa.length }} siswa</Lencana>
                     </div>
 
                     <div class="flex basis-full flex-wrap gap-2 @4xl:basis-auto">
