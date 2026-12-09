@@ -67,6 +67,10 @@
        pergi. */
     --ease-laci: cubic-bezier(0.32, 0.72, 0, 1);
     --ease-tarik: cubic-bezier(0.4, 0, 1, 1);
+
+    /* Benda yang baru muncul, cepat di awal lalu mengendap. Dipakai kartu
+       popup dan pil kelas di Pembagian ruang sejak 9 Desember 2026. */
+    --ease-muncul: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 /* Warna pilihan sekolah, diatur operator sejak 30 September 2026. Server
@@ -461,7 +465,47 @@ body {
        lalu satu baris akibatnya, supaya pengawas tahu apa yang terjadi
        sebelum menekan. Lebih besar dari tombol kecil karena dua baris. */
     .pilihan-tindakan {
-        @apply flex min-h-16 w-full items-center gap-3 rounded-tombol border border-slate-200 bg-white px-3 py-2.5 text-left text-base transition-colors duration-150 hover:border-merek-200 hover:bg-merek-50 motion-reduce:transition-none;
+        @apply flex min-h-16 w-full items-center gap-3 rounded-tombol border border-slate-200 bg-white px-3 py-2.5 text-left text-base transition-[color,background-color,border-color,translate] duration-150 ease-out hover:border-merek-200 hover:bg-merek-50 active:translate-y-px disabled:active:translate-y-0 motion-reduce:transition-none motion-reduce:active:translate-y-0;
+    }
+
+    /* Kartu popup muncul dari skala 0,96 dan lembar HP naik dari tepi bawah,
+       sejak 9 Desember 2026. Hanya saat terbuka: menutup tetap seketika
+       karena komponennya dilepas v-if. Chrome lama tanpa @starting-style
+       cukup tampil tanpa gerak. Selektor ditulis di luar ::picker supaya
+       tidak dibuang Lightning CSS, lihat catatan kotak pilihan. */
+    dialog.popup[open] {
+        transition: opacity 200ms var(--ease-muncul), scale 200ms var(--ease-muncul), translate 300ms var(--ease-laci);
+    }
+
+    dialog.popup[open]::backdrop {
+        transition: opacity 200ms;
+    }
+
+    @starting-style {
+        dialog.popup[open] {
+            opacity: 0;
+            scale: 0.96;
+        }
+
+        dialog.popup[open]::backdrop {
+            opacity: 0;
+        }
+    }
+
+    @media (max-width: 39.99rem) {
+        @starting-style {
+            dialog.popup-lembar[open] {
+                opacity: 1;
+                scale: 1;
+                translate: 0 100%;
+            }
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        dialog.popup[open] {
+            transition: opacity 150ms;
+        }
     }
 
     .ubin-tindakan {

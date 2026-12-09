@@ -13609,3 +13609,36 @@ Diputuskan dibiarkan: pesan merah di bawah isian yang mendorong tombol Simpan
 turun sesudah kiriman ditolak. Menyisakan satu baris kosong di tiap isian
 ditawarkan dan tidak dipilih, supaya formulir tetap rapat. Membuka formulir
 dan kelompok menu juga menggeser isi, dan itu memang diminta operator.
+
+## Perubahan 9 Desember 2026: gerak kecil di layar operator
+
+Hasil skill find-animation-opportunities, ketiganya dikerjakan atas permintaan
+pemilik produk. Lima tempat lain sengaja tidak digerakkan: buka tutup kelompok
+menu (dipakai puluhan kali sehari), kartu hari dan tabel Jadwal ujian (data
+padat, tersendat di HP 2 GB), kartu siswa terkunci di Pemantauan (sirene dan
+cincin merah sudah cukup), Salin yang berganti Tersalin, dan tekan tahan untuk
+Batalkan ujian (sudah dijaga `tanya`). Jangan menambahkannya tanpa bertanya.
+Tidak ada perubahan server.
+
+1. **Kartu popup dan lembar muncul bergerak,** kelas `popup` dan
+   `popup-lembar` di `KartuPopup.vue` dengan aturan `dialog.popup[open]` dan
+   `@starting-style` di `app.css`. Kartu tengah dari `opacity 0` dan `scale
+   0.96`, 200 ms `ease-muncul`. Lembar di bawah 640 piksel naik dari
+   `translate: 0 100%`, 300 ms `ease-laci`. Hanya saat terbuka: menutup
+   tetap seketika karena komponennya dilepas `v-if`. Chrome lama tanpa
+   `@starting-style` tampil tanpa gerak. Kalau aturannya diubah, cari
+   `starting-style` di CSS hasil bangun, karena Lightning CSS pernah
+   membuang aturan seperti ini diam diam.
+2. **`.pilihan-tindakan` turun satu piksel saat ditekan,** sama dengan
+   `.tombol`, karena di layar sentuh ubin itu dulu tanpa tanda apa pun.
+3. **Pil kelas dan ruang yang baru terisi di Pembagian ruang muncul pelan,**
+   lewat `TransitionGroup` di `DaftarRuang.vue`, 200 ms `ease-muncul`, hanya
+   masuk. Daftarnya ber-`key` jam yang aktif, jadi membuka halaman atau ganti
+   tab jam tidak menganimasikan semua pil. Tanpa animasi keluar supaya ruang
+   lama langsung rapat.
+
+Token baru `--ease-muncul: cubic-bezier(0.23, 1, 0.32, 1)` di `@theme`.
+Diperiksa lewat Chrome di 390 dan 1366 piksel: lembar 40 ms sesudah dibuka
+masih di tengah jalan, kartu tengah 40 ms sesudah dibuka masih `opacity`
+0,75, ubin bergeser 1 piksel saat ditekan, dan ruang yang baru terisi memakai
+kelas gerak masuk.

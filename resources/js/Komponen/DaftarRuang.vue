@@ -370,6 +370,7 @@ function simpanNama() {
              Mengeluarkan kelas tetap lewat Keluarkan. -->
         <div
             v-if="isi.belum.length"
+            :key="'belum-' + aktif"
             :data-ruang="BELUM"
             class="relative mb-3 rounded-xl border-2 px-3 py-2.5"
             :class="disorot(BELUM)
@@ -378,7 +379,7 @@ function simpanNama() {
         >
             <span v-if="tujuanSeret(BELUM)" class="absolute -top-3 right-3 rounded-md bg-merek-700 px-2 py-0.5 text-sm font-medium text-white">Lepas di sini</span>
             <p class="text-base font-semibold text-amber-900">Belum dapat ruang</p>
-            <ul class="mt-2 flex flex-wrap gap-2">
+            <TransitionGroup tag="ul" class="mt-2 flex flex-wrap gap-2" enter-from-class="opacity-0 scale-95 motion-reduce:scale-100" enter-active-class="transition-[opacity,scale] duration-200 ease-muncul motion-reduce:transition-opacity">
                 <li v-for="satu in isi.belum" :key="satu.id">
                     <button
                         type="button"
@@ -398,12 +399,16 @@ function simpanNama() {
                         <span class="text-sm tabular-nums" :class="terpilih.includes(satu.id) ? 'text-white' : 'text-slate-600'">· {{ satu.jumlah }}</span>
                     </button>
                 </li>
-            </ul>
+            </TransitionGroup>
         </div>
 
         <!-- Sorotan seret di dalam baris, supaya baris tidak bergeser saat
              seret dimulai dan tandanya tidak terpotong overflow .daftar. -->
-        <ul v-if="isi.terisi.length" class="daftar">
+        <!-- Pil dan ruang yang baru masuk muncul pelan, supaya operator tahu ke
+             mana kelasnya pindah. Hanya masuk, tanpa appear, dan dipasang ulang
+             tiap ganti jam lewat key, jadi membuka halaman atau ganti tab tidak
+             menganimasikan semuanya. -->
+        <TransitionGroup v-if="isi.terisi.length" :key="'terisi-' + aktif" tag="ul" class="daftar" enter-from-class="opacity-0 scale-95 motion-reduce:scale-100" enter-active-class="transition-[opacity,scale] duration-200 ease-muncul motion-reduce:transition-opacity">
             <li
                 v-for="ruang in isi.terisi"
                 :key="ruang.id"
@@ -449,7 +454,7 @@ function simpanNama() {
 
                 <div class="min-w-0 grow sm:py-0.5">
                     <p v-if="ruang.gabung" class="mb-1.5 text-sm text-merek-800">Bergabung dengan {{ ruang.gabung }}</p>
-                    <ul class="flex flex-wrap gap-2">
+                    <TransitionGroup tag="ul" class="flex flex-wrap gap-2" enter-from-class="opacity-0 scale-95 motion-reduce:scale-100" enter-active-class="transition-[opacity,scale] duration-200 ease-muncul motion-reduce:transition-opacity">
                         <li v-for="kartu in ruang.kartu" :key="kartu.id">
                             <button
                                 type="button"
@@ -469,10 +474,10 @@ function simpanNama() {
                                 <span class="text-sm tabular-nums" :class="terpilih.includes(kartu.id) ? 'text-white' : 'text-slate-600'">· {{ kartu.jumlah }}</span>
                             </button>
                         </li>
-                    </ul>
+                    </TransitionGroup>
                 </div>
             </li>
-        </ul>
+        </TransitionGroup>
 
         <!-- Pil yang diseret, melayang di atas halaman jadi boleh berbayangan. -->
         <div
