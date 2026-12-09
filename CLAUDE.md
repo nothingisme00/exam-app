@@ -13673,6 +13673,45 @@ ms dan kosong lagi sesudah dilepas tanpa mengirim apa pun, lalu mengirim
 sesudah ditahan penuh lewat mouse maupun Spasi (kirimannya dicegat, dan kedua
 mapel SMK Contoh dipakai paket sehingga tidak ada yang terhapus).
 
+## Perubahan 9 Desember 2026: gerak kecil di layar guru
+
+Hasil find-animation-opportunities untuk layar guru, ketiganya dikerjakan atas
+permintaan pemilik produk. Yang sengaja tidak digerakkan: pindah jawaban di
+Koreksi esai (tombol angka, ratusan kali), nav bawah guru, tab kelas dan papan
+Analisis soal di Rekap nilai, soal baru yang masuk daftar, dan ganti paket di
+kartu beranda. Tidak ada perubahan server.
+
+1. **Baris daftar soal meluncur ke tempat barunya** sesudah naik, turun,
+   seret, dan Keluarkan, 200 ms `ease-muncul`, lewat `<TransitionGroup
+   tag="ol" move-class>` di `DaftarSoal.vue`, tanpa gerak masuk dan keluar.
+   Hal yang gampang rusak:
+   - **`cariTujuan` membaca letak lewat `offsetTop`, bukan
+     `getBoundingClientRect`,** dan `ol`-nya `relative` supaya `offsetParent`
+     tepat. Letak yang terbaca di tengah luncuran membuat baris bertukar bolak
+     balik selama diseret. Diukur: seretan satu baris hanya satu pergantian.
+   - `isiDaftar` sekarang instans komponen, jadi elemennya lewat `.$el`.
+   - Luncurannya mulus karena `ubahSusunan` di `PerakitanPaket.vue` mengganti
+     `susunan` saat itu juga. Kalau kelak menunggu server, baris akan
+     melompat balik lalu meluncur lagi.
+2. **Layar Semua jawaban sudah dinilai di Koreksi esai,** bulatan centang
+   membesar dari 0,8 dan memudar masuk 300 ms, ikonnya menyusul 100 ms
+   kemudian. Lewat prop `rayakan` di `Kosong.vue` (`<Transition appear
+   :css="rayakan">`), hanya dari layar itu. Keadaan kosong lain tetap diam.
+   Reduced motion: opacity saja.
+3. **Isi kartu paket asal di Ambil dari bank memudar masuk** 150 ms, opacity
+   saja, lewat `pudarkan` di peristiwa `toggle` dan `element.animate`.
+   **Bukan animasi CSS:** Chrome tidak menghitung ulang gaya isi `<details>`
+   yang tertutup, jadi `details[open] > ...` hanya bergerak saat dibuka
+   pertama kali. Itu sudah dicoba dan gagal di hari yang sama. Kartu pertama
+   ikut memudar sekali saat halaman dibuka.
+
+Diperiksa lewat Chrome di porta 8020 sebagai Budi: paket 20 di 1366 (50 ms
+sesudah Turunkan, baris masih bergeser 8,6 piksel), layar selesai paket 21 di
+390 (60 ms sesudah muncul bulatan 0,73 dan ikon masih 0, 300 ms selesai),
+dan `<details>` buatan dengan penangan yang sama (0,36 di 40 ms, juga saat
+dibuka ulang), karena bank Budi kosong. Skor 0 ke sepuluh esai paket 21 dan
+urutan soal paket 20 sudah dikembalikan seperti semula.
+
 ## Perubahan 9 Desember 2026: daftar nilai semua mapel per jenjang
 
 Pemilik produk minta daftar nilai semua mapel satu jenjang di Hasil ujian

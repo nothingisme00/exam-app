@@ -192,7 +192,7 @@ onUnmounted(() => window.removeEventListener('keydown', tanganiTombol))
 
         <Kosong v-if="jawaban.length === 0" class="mt-4" judul="Belum ada jawaban" ikon="paket" />
 
-        <Kosong v-else-if="selesai" class="mt-4" :judul="'Semua jawaban ' + namaEsai + ' sudah dinilai'" beres>
+        <Kosong v-else-if="selesai" class="mt-4" :judul="'Semua jawaban ' + namaEsai + ' sudah dinilai'" beres rayakan>
             Rata rata skornya {{ rataRata }} dari {{ soal.bobot }}.
 
             <template #aksi>

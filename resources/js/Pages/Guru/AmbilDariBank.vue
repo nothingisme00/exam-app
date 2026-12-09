@@ -82,6 +82,18 @@ function pilihSemua(asal) {
         : [...new Set([...isian.soal, ...id])]
 }
 
+// Isi kartu yang dibuka memudar masuk 150 ms, opacity saja. Tingginya tetap
+// langsung, karena daftar puluhan soal tersendat di HP 2 GB. Lewat toggle,
+// bukan animasi CSS, karena Chrome tidak menghitung ulang gaya isi details
+// yang tertutup, jadi animasi CSS hanya jalan saat dibuka pertama kali.
+function pudarkan(peristiwa) {
+    const isi = peristiwa.target.open && peristiwa.target.querySelector(':scope > .isi-lipat')
+
+    if (isi && ! window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        isi.animate({ opacity: [0, 1] }, { duration: 150, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' })
+    }
+}
+
 const tanda = (soal) => [JENIS[soal.jenis], soal.cerita && 'Cerita', soal.gambar && 'Gambar'].filter(Boolean)
 
 // Pilihan yang melebihi target operator menahan Ambil, dan guru sendiri yang
@@ -195,6 +207,7 @@ function ambil() {
                     :key="satu.id"
                     class="group overflow-hidden rounded-2xl border-2 border-slate-200/80 bg-white"
                     :open="urut === 0 || mencari"
+                    @toggle="pudarkan"
                 >
                     <summary class="flex cursor-pointer list-none items-start gap-3 p-4 sm:p-5 [&::-webkit-details-marker]:hidden">
                         <div class="min-w-0 grow">
@@ -211,7 +224,7 @@ function ambil() {
                         />
                     </summary>
 
-                    <div class="border-t border-slate-200">
+                    <div class="isi-lipat border-t border-slate-200">
                         <!-- Disembunyikan selama mencari, supaya tidak ikut
                              memilih soal yang tidak terlihat. -->
                         <label

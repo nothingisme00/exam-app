@@ -177,29 +177,40 @@ function ikutiSeret(peristiwa) {
 // Letak tujuan dibaca dari baris yang sedang tergambar. Baris yang dilewati
 // sampai tengahnya bertukar tempat dengan yang diseret. Blok cerita dibaca
 // dari judul sampai anggota terakhirnya.
+//
+// Letak baris dibaca lewat offsetTop, bukan getBoundingClientRect, karena
+// baris yang sedang meluncur tergeser transform. Letak di tengah luncuran
+// membuat baris bertukar bolak balik selama diseret.
 function cariTujuan() {
     const s = seret.value
     const kunci = s.jenis === 'blok' ? 'blok' : 'urut'
     const rentang = new Map()
+    const ol = isiDaftar.value?.$el
 
-    isiDaftar.value?.querySelectorAll('[data-' + kunci + ']').forEach((baris) => {
+    if (! ol) {
+        return
+    }
+
+    ol.querySelectorAll('[data-' + kunci + ']').forEach((baris) => {
         if (s.jenis === 'anggota' && Number(baris.dataset.cerita) !== s.cerita) {
             return
         }
 
         const nomor = Number(baris.dataset[kunci])
-        const kotak = baris.getBoundingClientRect()
+        const atas = baris.offsetTop
+        const bawah = atas + baris.offsetHeight
         const lama = rentang.get(nomor)
 
         rentang.set(nomor, lama
-            ? { atas: Math.min(lama.atas, kotak.top), bawah: Math.max(lama.bawah, kotak.bottom) }
-            : { atas: kotak.top, bawah: kotak.bottom })
+            ? { atas: Math.min(lama.atas, atas), bawah: Math.max(lama.bawah, bawah) }
+            : { atas, bawah })
     })
 
+    const y = s.y - ol.getBoundingClientRect().top
     const urut = [...rentang].sort((a, b) => a[0] - b[0])
     const tengah = ([, kotak]) => (kotak.atas + kotak.bawah) / 2
-    const naik = urut.find((satu) => satu[0] < s.ke && s.y < tengah(satu))
-    const turun = urut.filter((satu) => satu[0] > s.ke && s.y > tengah(satu)).at(-1)
+    const naik = urut.find((satu) => satu[0] < s.ke && y < tengah(satu))
+    const turun = urut.filter((satu) => satu[0] > s.ke && y > tengah(satu)).at(-1)
     const ke = naik?.[0] ?? turun?.[0] ?? s.ke
 
     if (ke !== s.ke) {
@@ -282,7 +293,16 @@ function selesaiSeret() {
                 @tutup="kartuTetap = false"
             />
 
-            <ol ref="isiDaftar" class="mt-3 space-y-1" :class="{ 'select-none': seret }">
+            <!-- Baris yang berpindah meluncur ke tempat barunya, supaya guru
+                 tidak kehilangan jejak soal yang baru ia pindah. Hanya gerak
+                 pindah, tanpa gerak masuk dan keluar. -->
+            <TransitionGroup
+                ref="isiDaftar"
+                tag="ol"
+                move-class="transition-transform duration-200 ease-muncul motion-reduce:transition-none"
+                class="relative mt-3 space-y-1"
+                :class="{ 'select-none': seret }"
+            >
                 <template v-for="(satu, urut) in daftar" :key="satu.id">
                     <!-- Judul blok cerita, tepat di atas soal pertamanya. Satu
                          cerita selalu ditahan utuh lewat judulnya. -->
@@ -458,7 +478,7 @@ function selesaiSeret() {
                         </div>
                     </li>
                 </template>
-            </ol>
+            </TransitionGroup>
         </div>
     </div>
 </template>
