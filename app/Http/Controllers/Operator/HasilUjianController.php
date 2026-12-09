@@ -177,10 +177,16 @@ class HasilUjianController extends Controller
         $zip = new ZipArchive;
         $zip->open($berkas, ZipArchive::OVERWRITE);
         $dipakai = [];
+        // Tanda yang ditolak nama berkas Windows dibuang.
+        $bersih = fn (string $teks) => trim(preg_replace('/[\\\\\/:*?"<>|]+/', ' ', $teks));
+        // Folder Umum, tiap jurusan, dan Agama, sama dengan tombol kategori di
+        // Daftar mata pelajaran, keputusan pemilik produk 9 Desember 2026.
+        // Hanya kalau kategorinya lebih dari satu, seperti tombol itu.
+        $kategori = fn (PaketUjian $satu) => $satu->mapel->agama ? 'Agama' : ($satu->mapel->jurusan ?: 'Umum');
+        $pakaiFolder = $paket->map($kategori)->unique()->count() > 1;
 
         foreach ($paket as $satu) {
-            // Tanda yang ditolak nama berkas Windows dibuang, nama kembar diberi nomor.
-            $nama = trim(preg_replace('/[\\\\\/:*?"<>|]+/', ' ', 'Daftar nilai '.$satu->nama));
+            $nama = ($pakaiFolder ? $bersih($kategori($satu)).'/' : '').$bersih('Daftar nilai '.$satu->nama);
             $dipakai[$nama] = ($dipakai[$nama] ?? 0) + 1;
             $zip->addFromString($nama.($dipakai[$nama] > 1 ? ' ('.$dipakai[$nama].')' : '').'.pdf', LaporanNilai::pdf($sekolah, self::laporan($sekolah, $satu)));
         }
@@ -209,7 +215,7 @@ class HasilUjianController extends Controller
             ->where('jenis_ujian', $jenis)
             ->whereIn('status', ['terkunci', 'selesai'])
             ->where('tingkat', $tingkat)
-            ->with(['mapel:id,nama', 'pembuat:id,nama', 'tahunAjaran'])
+            ->with(['mapel:id,nama,jurusan,agama', 'pembuat:id,nama', 'tahunAjaran'])
             ->get();
         $tersegel = SegelPaket::tersegelBanyak($paket);
         $paket = $paket->reject(fn (PaketUjian $satu) => $tersegel->get($satu->id, false))

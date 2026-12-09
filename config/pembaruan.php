@@ -21,6 +21,21 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-09-3',
+        'versi' => '1.94',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'unduh',
+                'judul' => 'Zip dipilah per folder',
+                'isi' => [
+                    'Folder Umum, tiap jurusan, dan Agama',
+                    'Sekolah tanpa jurusan tetap satu folder',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-12-09-2',
         'versi' => '1.93',
         'guru' => [],

@@ -13714,8 +13714,15 @@ gampang rusak:
    juga dipakai `cetakPaket`, hanya di bilah atas cetak browser. PDF dompdf
    memakai media print, jadi bilah itu tidak ikut.
 6. **Nama berkas di zip** `Daftar nilai {nama paket}.pdf`, tanda yang ditolak
-   Windows dibuang dan nama kembar diberi nomor. Zipnya dari berkas sementara
-   dengan `deleteFileAfterSend`.
+   Windows dibuang dan nama kembar diberi nomor per jalur lengkap. Zipnya dari
+   berkas sementara dengan `deleteFileAfterSend`. **Berkas dipilah ke folder
+   Umum, tiap jurusan, dan Agama** menurut mapelnya, permintaan pemilik produk
+   di sore yang sama (folder menurut jurusan kelas, Matematika dipecah per
+   jurusan, ditawarkan dan tidak dipilih). Aturannya sama dengan tombol
+   kategori di Daftar mata pelajaran: `agama` terisi berarti Agama, `jurusan`
+   terisi berarti nama jurusannya, selain itu Umum. Folder hanya dipakai kalau
+   kategorinya lebih dari satu, jadi sekolah tanpa jurusan dan agama tetap
+   mendapat zip rata. Tesnya `test_unduh_zip_dipilah_ke_folder_kategori_mapel`.
 7. **Lamanya diukur:** sekitar 0,19 detik per lembar kelas di laptop, jadi satu
    jenjang 19 mapel × 7 rombel sekitar 25 detik ditambah membaca nilai, memori
    puncak 72 MB. **`fastcgi_read_timeout 180s` di `deploy/nginx.conf`**,

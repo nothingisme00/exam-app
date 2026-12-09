@@ -473,6 +473,37 @@ class HasilUjianTest extends TestCase
         $this->actingAs($this->guru)->get('/operator/hasil/unduh-mapel?jenis=UAS&jenjang=12')->assertRedirect();
     }
 
+    // Folder Umum, jurusan, dan Agama, sama dengan tombol kategori di layar,
+    // keputusan pemilik produk 9 Desember 2026.
+    public function test_unduh_zip_dipilah_ke_folder_kategori_mapel(): void
+    {
+        $this->kumpulkan(80);
+        $dkv = Mapel::create(['sekolah_id' => $this->guru->sekolah_id, 'kode' => 'DPK', 'nama' => 'Dasar Program Keahlian', 'jurusan' => 'DKV']);
+        $kristen = Mapel::create(['sekolah_id' => $this->guru->sekolah_id, 'kode' => 'PAK', 'nama' => 'Agama Kristen', 'agama' => 'Kristen']);
+
+        foreach ([[$dkv, 'UAS DPK DKV', 'Budi', 2], [$kristen, 'UAS Agama Kristen', 'Citra', 3]] as [$mapel, $nama, $siswa, $absen]) {
+            $paket = $this->buatPaketDraf(['nama' => $nama, 'mapel_id' => $mapel->id, 'status' => 'terkunci']);
+            $this->sesi->peserta()->create(['siswa_id' => $this->siswaBaru($siswa, $absen)->id, 'paket_id' => $paket->id, 'status' => 'dikumpulkan', 'dikumpulkan_pada' => now(), 'nilai' => 70]);
+        }
+
+        $balasan = $this->actingAs($this->operator)->get('/operator/hasil/unduh-mapel?jenis=UAS&jenjang=12')->assertOk();
+
+        $zip = new \ZipArchive;
+        $zip->open($balasan->baseResponse->getFile()->getPathname());
+        $nama = collect(range(0, $zip->numFiles - 1))->map(fn (int $ke) => $zip->getNameIndex($ke))->sort()->values()->all();
+
+        $this->assertSame([
+            'Agama/Daftar nilai UAS Agama Kristen.pdf',
+            'DKV/Daftar nilai UAS DPK DKV.pdf',
+            'Umum/Daftar nilai UAS Ganjil Matematika.pdf',
+        ], $nama);
+        foreach ($nama as $satu) {
+            $this->assertStringStartsWith('%PDF', $zip->getFromName($satu));
+        }
+
+        $zip->close();
+    }
+
     public function test_cetak_semua_mapel_jenjang_tanpa_ujian_dialihkan(): void
     {
         $this->actingAs($this->operator)->get('/operator/hasil/cetak-mapel?jenis=UAS&jenjang=10')
