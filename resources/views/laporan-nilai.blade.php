@@ -56,13 +56,18 @@
 
         /* Tiap kelas mulai di lembar baru, supaya bisa diserahkan ke wali
            kelasnya masing masing. */
-        .lembar + .lembar { margin-top: 16px; break-before: page; }
+        .lembar + .lembar { margin-top: 16px; break-before: page; page-break-before: always; }
 
         p { margin: 0; }
 
-        .kop { display: flex; align-items: center; gap: 4mm; margin-bottom: 3mm; padding-bottom: 2mm; border-bottom: 2px solid #0f172a; }
-        .kop img, .kop .pengimbang { flex: none; width: 14mm; height: 14mm; object-fit: contain; }
-        .kop .teks { flex: 1; text-align: center; }
+        /* Kop dan blok bawah berupa tabel, bukan flex, karena halaman ini
+           juga dibuat PDF oleh dompdf di server (unduh zip per mapel), dan
+           dompdf tidak mengenal flex. */
+        .kop { margin-bottom: 3mm; border-bottom: 2px solid #0f172a; }
+        .kop td { padding: 0 0 2mm; vertical-align: middle; }
+        .kop .logo { width: 14mm; }
+        .kop img { display: block; width: 14mm; height: 14mm; object-fit: contain; }
+        .kop .teks { padding-left: 4mm; padding-right: 4mm; text-align: center; }
         .kop .sekolah { font-size: 14px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
         .kop .judul { font-size: 16px; font-weight: 700; }
 
@@ -80,7 +85,7 @@
            melempar tanda tangan sendirian ke lembar kedua. */
         .daftar th, .daftar td { border: 1px solid #0f172a; padding: .3mm 1.5mm; vertical-align: middle; line-height: 1.2; }
         .daftar th { height: 7mm; background: #dbeafe; text-align: center; }
-        tr { break-inside: avoid; }
+        tr { break-inside: avoid; page-break-inside: avoid; }
 
         .no { width: 14mm; text-align: center; }
         .nisn { width: 24mm; }
@@ -89,7 +94,8 @@
            2026. Catatan dari rumah dan keluar halaman tetap ada di Excel. */
         .waktu { width: 20mm; text-align: center; white-space: nowrap; }
 
-        .bawah { display: flex; justify-content: space-between; gap: 8mm; margin-top: 4mm; break-inside: avoid; }
+        .bawah { margin-top: 4mm; break-inside: avoid; page-break-inside: avoid; }
+        .bawah .kiri, .bawah .tanda-tangan { padding: 0; vertical-align: top; }
         .jumlah { width: auto; }
         .jumlah td { padding: .3mm 1mm .3mm 0; }
         .isian { display: inline-block; min-width: 12mm; border-bottom: 1px solid #0f172a; text-align: center; }
@@ -130,19 +136,22 @@
         @php($ikut = $siswa->where('status', 'dikumpulkan'))
         @php($bernilai = $siswa->whereNotNull('nilai'))
         <div class="lembar">
-            <div class="kop">
-                @if ($logo || $logoKedua)
-                    @if ($logoKedua)<img src="{{ $logoKedua }}" alt="">@else<div class="pengimbang"></div>@endif
-                @endif
-                <div class="teks">
-                    <p class="judul">DAFTAR NILAI PESERTA UJIAN</p>
-                    <p class="sekolah">{{ $sekolah }}</p>
-                    <p>{{ $jenis }} · {{ $tahunAjaran }}</p>
-                </div>
-                @if ($logo || $logoKedua)
-                    @if ($logo)<img src="{{ $logo }}" alt="">@else<div class="pengimbang"></div>@endif
-                @endif
-            </div>
+            <table class="kop">
+                <tr>
+                    {{-- Sel logo yang kosong jadi pengimbang, supaya tulisan kop tetap di tengah. --}}
+                    @if ($logo || $logoKedua)
+                        <td class="logo">@if ($logoKedua)<img src="{{ $logoKedua }}" alt="">@endif</td>
+                    @endif
+                    <td class="teks">
+                        <p class="judul">DAFTAR NILAI PESERTA UJIAN</p>
+                        <p class="sekolah">{{ $sekolah }}</p>
+                        <p>{{ $jenis }} · {{ $tahunAjaran }}</p>
+                    </td>
+                    @if ($logo || $logoKedua)
+                        <td class="logo">@if ($logo)<img src="{{ $logo }}" alt="">@endif</td>
+                    @endif
+                </tr>
+            </table>
 
             <table class="info">
                 <tr>
@@ -193,8 +202,8 @@
                 </tbody>
             </table>
 
-            <div class="bawah">
-                <div>
+            <table class="bawah"><tr>
+                <td class="kiri">
                     <p>Keterangan:</p>
                     <table class="jumlah">
                         <tr>
@@ -214,15 +223,15 @@
                             <td>: <span class="isian">{{ $bernilai->isEmpty() ? '-' : round($bernilai->avg('nilai'), 2) }}</span></td>
                         </tr>
                     </table>
-                </div>
+                </td>
 
-                <div class="tanda-tangan">
+                <td class="tanda-tangan">
                     <p>{{ now()->translatedFormat('j F Y') }}</p>
                     <p>Guru mata pelajaran</p>
                     <div class="ruang"></div>
                     <p>({{ $guru }})</p>
-                </div>
-            </div>
+                </td>
+            </tr></table>
         </div>
     @endforeach
     @endforeach

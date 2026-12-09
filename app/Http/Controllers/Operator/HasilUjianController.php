@@ -20,7 +20,9 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use ZipArchive;
 
 // Menu Hasil ujian, keputusan pemilik produk 3 Desember 2026. Operator
 // mengumpulkan nilai seluruh sekolah tanpa meminta guru satu per satu, dan
@@ -145,6 +147,53 @@ class HasilUjianController extends Controller
     // termasuk yang belum lengkap. Yang belum diujikan dilewati.
     public function cetakMapel(Request $request): View|RedirectResponse
     {
+        $pilihan = self::paketJenjang($request);
+
+        if ($pilihan instanceof RedirectResponse) {
+            return $pilihan;
+        }
+
+        ['sekolah' => $sekolah, 'paket' => $paket, 'judul' => $judul] = $pilihan;
+
+        return view('laporan-nilai', LaporanNilai::halaman(
+            $paket->map(fn (PaketUjian $satu) => self::laporan($sekolah, $satu))->all(),
+            $judul,
+        ));
+    }
+
+    // Zip berisi satu PDF per mapel, supaya tiap berkas bisa dikirim ke guru
+    // mapelnya sendiri, keputusan pemilik produk 9 Desember 2026. Isinya sama
+    // dengan Cetak semua mapel, hanya dipecah per mapel.
+    public function unduhMapel(Request $request): BinaryFileResponse|RedirectResponse
+    {
+        $pilihan = self::paketJenjang($request);
+
+        if ($pilihan instanceof RedirectResponse) {
+            return $pilihan;
+        }
+
+        ['sekolah' => $sekolah, 'paket' => $paket, 'judul' => $judul] = $pilihan;
+        $berkas = tempnam(sys_get_temp_dir(), 'nilai');
+        $zip = new ZipArchive;
+        $zip->open($berkas, ZipArchive::OVERWRITE);
+        $dipakai = [];
+
+        foreach ($paket as $satu) {
+            // Tanda yang ditolak nama berkas Windows dibuang, nama kembar diberi nomor.
+            $nama = trim(preg_replace('/[\\\\\/:*?"<>|]+/', ' ', 'Daftar nilai '.$satu->nama));
+            $dipakai[$nama] = ($dipakai[$nama] ?? 0) + 1;
+            $zip->addFromString($nama.($dipakai[$nama] > 1 ? ' ('.$dipakai[$nama].')' : '').'.pdf', LaporanNilai::pdf($sekolah, self::laporan($sekolah, $satu)));
+        }
+
+        $zip->close();
+
+        return response()->download($berkas, $judul.'.zip', ['content-type' => 'application/zip'])->deleteFileAfterSend();
+    }
+
+    // Paket satu jenjang untuk Cetak semua mapel dan Unduh zip, tanpa yang
+    // belum diujikan. Syarat dan urutannya sama dengan HasilUjian::untuk.
+    private static function paketJenjang(Request $request): array|RedirectResponse
+    {
         $sekolah = $request->user()->sekolah;
         $tahun = TahunAjaran::aktif($sekolah->id);
         $jenis = $tahun ? self::jenis($request, HasilUjian::jenisAda($tahun)) : null;
@@ -155,7 +204,6 @@ class HasilUjianController extends Controller
             return self::kosong();
         }
 
-        // Syarat dan urutannya sama dengan HasilUjian::untuk.
         $paket = PaketUjian::where('sekolah_id', $sekolah->id)
             ->where('tahun_ajaran_id', $tahun->id)
             ->where('jenis_ujian', $jenis)
@@ -175,13 +223,13 @@ class HasilUjianController extends Controller
         set_time_limit(0);
 
         $sebutan = TampilanSekolah::sebutan($sekolah)[$jenis];
-        $judul = 'Daftar nilai '.($sekolah->adalahLatihan() ? 'simulasi ' : '').$sebutan.' '.$nama
-            .' Semester '.($tahun->semester === 1 ? 'Ganjil' : 'Genap').' '.str_replace('/', '-', $tahun->nama);
 
-        return view('laporan-nilai', LaporanNilai::halaman(
-            $paket->map(fn (PaketUjian $satu) => self::laporan($sekolah, $satu))->all(),
-            $judul,
-        ));
+        return [
+            'sekolah' => $sekolah,
+            'paket' => $paket,
+            'judul' => 'Daftar nilai '.($sekolah->adalahLatihan() ? 'simulasi ' : '').$sebutan.' '.$nama
+                .' Semester '.($tahun->semester === 1 ? 'Ganjil' : 'Genap').' '.str_replace('/', '-', $tahun->nama),
+        ];
     }
 
     // Isi lembar satu paket beserta sebab nilainya belum lengkap, yang hanya

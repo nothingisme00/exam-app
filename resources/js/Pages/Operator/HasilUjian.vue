@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
+import TulisanTetap from '../../Komponen/TulisanTetap.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { cocokCari } from '../../hadir.js'
 
@@ -111,6 +112,45 @@ const sebutan = computed(() => props.jenis.find((satu) => satu.nilai === props.d
 const alamatUnduh = (tingkat = null) => '/operator/hasil/unduh?jenis=' + props.dipilih + (tingkat ? '&jenjang=' + tingkat : '')
 // Laporan resmi berkop surat, dicetak atau disimpan sebagai PDF lewat browser.
 const alamatCetak = (tingkat = null) => alamatUnduh(tingkat).replace('/unduh?', '/cetak?')
+// Zip satu PDF per mapel dibuat server dan bisa makan puluhan detik, jadi
+// diunduh lewat fetch supaya tombolnya bisa menulis Menyiapkan zip dan tidak
+// ditekan dua kali. Jenjang tanpa ujian dibalas halaman Hasil ujian, bukan
+// zip, jadi alamatnya dibuka biasa supaya pesan kuningnya tampil.
+const menyiapkan = ref(false)
+const gagalZip = ref(false)
+
+async function unduhZip(tingkat) {
+    if (menyiapkan.value) {
+        return
+    }
+
+    const alamat = '/operator/hasil/unduh-mapel?jenis=' + props.dipilih + '&jenjang=' + tingkat
+    menyiapkan.value = true
+    gagalZip.value = false
+
+    try {
+        const balasan = await fetch(alamat)
+
+        if (! balasan.ok || ! balasan.headers.get('content-type')?.includes('zip')) {
+            window.location.href = alamat
+
+            return
+        }
+
+        const sebut = balasan.headers.get('content-disposition') ?? ''
+        const nama = decodeURIComponent(sebut.match(/filename\*=utf-8''([^;]+)/i)?.[1] ?? sebut.match(/filename="?([^";]+)/i)?.[1] ?? 'Daftar nilai.zip')
+        const tautan = document.createElement('a')
+        tautan.href = URL.createObjectURL(await balasan.blob())
+        tautan.download = nama
+        tautan.click()
+        setTimeout(() => URL.revokeObjectURL(tautan.href), 1000)
+    } catch {
+        gagalZip.value = true
+    } finally {
+        menyiapkan.value = false
+    }
+}
+
 const persenKumpul = (satu) => (satu.siswa ? Math.floor((satu.dikumpulkan / satu.siswa) * 100) : 0)
 </script>
 
@@ -186,27 +226,41 @@ const persenKumpul = (satu) => (satu.siswa ? Math.floor((satu.dikumpulkan / satu
             </div>
 
             <section class="kartu">
-                <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-                    <h2 class="text-xl font-semibold">{{ aktif.nama }}</h2>
-                    <div v-if="aktif.tingkat" class="grid w-full gap-2 sm:flex sm:w-auto sm:flex-wrap">
-                        <a :href="alamatCetak(aktif.tingkat)" target="_blank" class="tombol tombol-sekunder tombol-kecil">
-                            <Ikon nama="cetak" kelas="h-5 w-5 shrink-0" />
-                            Cetak
-                        </a>
-                        <!-- Daftar nilai semua mapel jenjang ini, lembarnya sama
-                             dengan Cetak di tiap baris mapel. -->
-                        <a
-                            :href="'/operator/hasil/cetak-mapel?jenis=' + dipilih + '&jenjang=' + aktif.tingkat"
-                            target="_blank"
-                            class="tombol tombol-sekunder tombol-kecil"
-                        >
-                            <Ikon nama="cetak" kelas="h-5 w-5 shrink-0" />
-                            Cetak semua mapel
-                        </a>
-                        <a :href="alamatUnduh(aktif.tingkat)" class="tombol tombol-utama tombol-kecil">
-                            <Ikon nama="unduh" kelas="h-5 w-5 shrink-0" />
-                            Unduh rekap
-                        </a>
+                <h2 class="text-xl font-semibold">{{ aktif.nama }}</h2>
+
+                <!-- Dua kelompok berjudul, keputusan pemilik produk 9 Desember
+                     2026, supaya hasil per kelas untuk wali kelas tidak tertukar
+                     dengan daftar nilai per mapel untuk guru. -->
+                <div v-if="aktif.tingkat" class="mt-4 grid gap-3 md:grid-cols-2">
+                    <div class="rounded-xl border border-slate-200 p-3">
+                        <h3 class="text-sm font-semibold text-slate-600">Untuk wali kelas</h3>
+                        <div class="mt-2 grid gap-2 sm:flex sm:flex-wrap">
+                            <a :href="alamatCetak(aktif.tingkat)" target="_blank" class="tombol tombol-sekunder tombol-kecil">
+                                <Ikon nama="cetak" kelas="h-5 w-5 shrink-0" />
+                                Cetak hasil per kelas
+                            </a>
+                            <a :href="alamatUnduh(aktif.tingkat)" class="tombol tombol-utama tombol-kecil">
+                                <Ikon nama="unduh" kelas="h-5 w-5 shrink-0" />
+                                Unduh rekap
+                            </a>
+                        </div>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 p-3">
+                        <h3 class="text-sm font-semibold text-slate-600">Per mata pelajaran</h3>
+                        <div class="mt-2 grid gap-2 sm:flex sm:flex-wrap">
+                            <!-- Lembarnya sama dengan Cetak di tiap baris mapel. -->
+                            <a :href="'/operator/hasil/cetak-mapel?jenis=' + dipilih + '&jenjang=' + aktif.tingkat" target="_blank" class="tombol tombol-sekunder tombol-kecil">
+                                <Ikon nama="cetak" kelas="h-5 w-5 shrink-0" />
+                                Cetak semua mapel
+                            </a>
+                            <!-- Satu PDF per mapel dalam zip, dibuat server. -->
+                            <button type="button" class="tombol tombol-utama tombol-kecil" :disabled="menyiapkan" @click="unduhZip(aktif.tingkat)">
+                                <Ikon nama="unduh" kelas="h-5 w-5 shrink-0" />
+                                <TulisanTetap :tulisan="['Unduh zip', 'Menyiapkan zip']" :tampil="menyiapkan ? 'Menyiapkan zip' : 'Unduh zip'" />
+                            </button>
+                        </div>
+                        <p v-if="menyiapkan" class="mt-2 text-sm text-slate-600" role="status">Membuat PDF tiap mapel, bisa sampai satu menit.</p>
+                        <p v-else-if="gagalZip" class="mt-2 text-sm text-red-700" role="alert">Zip belum terunduh. Periksa jaringan lalu tekan Unduh zip lagi.</p>
                     </div>
                 </div>
 

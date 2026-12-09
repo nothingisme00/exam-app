@@ -589,6 +589,15 @@ sudo sed -i 's/client_max_body_size 10m;/client_max_body_size 20m;/' /etc/nginx/
 sudo nginx -t && sudo systemctl reload nginx && sudo systemctl restart php8.4-fpm
 ```
 
+**Server yang dipasang sebelum 9 Desember 2026** masih memutus permintaan
+sesudah 60 detik, padahal Unduh zip PDF per mapel satu jenjang di Hasil ujian
+bisa lebih lama. Sekali saja, sebagai pengelola:
+
+```bash
+sudo sed -i 's/fastcgi_hide_header X-Powered-By;/fastcgi_hide_header X-Powered-By;\n        fastcgi_read_timeout 180s;/' /etc/nginx/sites-available/ujian
+sudo nginx -t && sudo systemctl reload nginx
+```
+
 ### Pekan ujian
 
 **H-2.** Perbesar VPS ke 8 vCPU 16 GB dari panel penyedia. Biasanya server

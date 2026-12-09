@@ -446,6 +446,33 @@ class HasilUjianTest extends TestCase
         $this->assertSame(2, substr_count($balasan->getContent(), 'DAFTAR NILAI PESERTA UJIAN'));
     }
 
+    // Zip satu PDF per mapel, keputusan pemilik produk 9 Desember 2026.
+    public function test_unduh_zip_satu_pdf_per_mapel(): void
+    {
+        $this->kumpulkan(80);
+        $bahasa = $this->buatPaketDraf(['nama' => 'UAS Bahasa Indonesia', 'mapel_id' => $this->mapelLain()->id, 'status' => 'terkunci']);
+        $this->sesi->peserta()->create(['siswa_id' => $this->siswaBaru('Budi', 2)->id, 'paket_id' => $bahasa->id, 'status' => 'dikumpulkan', 'dikumpulkan_pada' => now(), 'nilai' => 70]);
+        $this->buatPaketDraf(['nama' => 'UAS Fisika', 'mapel_id' => Mapel::create(['sekolah_id' => $this->guru->sekolah_id, 'kode' => 'FIS', 'nama' => 'Fisika'])->id, 'status' => 'terkunci']);
+
+        $balasan = $this->actingAs($this->operator)->get('/operator/hasil/unduh-mapel?jenis=UAS&jenjang=12')->assertOk();
+        $this->assertStringStartsWith('attachment; filename="Daftar nilai UAS Kelas XII Semester', $balasan->headers->get('content-disposition'));
+
+        $zip = new \ZipArchive;
+        $zip->open($balasan->baseResponse->getFile()->getPathname());
+        $nama = collect(range(0, $zip->numFiles - 1))->map(fn (int $ke) => $zip->getNameIndex($ke))->all();
+
+        $this->assertSame(['Daftar nilai UAS Bahasa Indonesia.pdf', 'Daftar nilai UAS Ganjil Matematika.pdf'], $nama);
+        foreach ($nama as $satu) {
+            $this->assertStringStartsWith('%PDF', $zip->getFromName($satu));
+        }
+
+        $zip->close();
+
+        $this->actingAs($this->operator)->get('/operator/hasil/unduh-mapel?jenis=UAS&jenjang=10')
+            ->assertRedirect('/operator/hasil?jenis=UAS');
+        $this->actingAs($this->guru)->get('/operator/hasil/unduh-mapel?jenis=UAS&jenjang=12')->assertRedirect();
+    }
+
     public function test_cetak_semua_mapel_jenjang_tanpa_ujian_dialihkan(): void
     {
         $this->actingAs($this->operator)->get('/operator/hasil/cetak-mapel?jenis=UAS&jenjang=10')

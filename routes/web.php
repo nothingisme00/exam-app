@@ -232,6 +232,7 @@ Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix(
     Route::get('hasil/unduh', [HasilUjianController::class, 'unduh']);
     Route::get('hasil/cetak', [HasilUjianController::class, 'cetak']);
     Route::get('hasil/cetak-mapel', [HasilUjianController::class, 'cetakMapel']);
+    Route::get('hasil/unduh-mapel', [HasilUjianController::class, 'unduhMapel']);
     Route::get('hasil/{paket}/cetak', [HasilUjianController::class, 'cetakPaket']);
     Route::get('hasil/{paket}/unduh', [HasilUjianController::class, 'unduhPaket']);
 

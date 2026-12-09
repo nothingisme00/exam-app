@@ -21,6 +21,21 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-09-2',
+        'versi' => '1.93',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'unduh',
+                'judul' => 'Unduh zip per mapel',
+                'isi' => [
+                    'Satu PDF daftar nilai tiap mapel',
+                    'Tombol wali kelas dan per mapel dipisah',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-12-09',
         'versi' => '1.92',
         'guru' => [],

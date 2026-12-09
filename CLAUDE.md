@@ -13673,38 +13673,65 @@ ms dan kosong lagi sesudah dilepas tanpa mengirim apa pun, lalu mengirim
 sesudah ditahan penuh lewat mouse maupun Spasi (kirimannya dicegat, dan kedua
 mapel SMK Contoh dipakai paket sehingga tidak ada yang terhapus).
 
-## Perubahan 9 Desember 2026: Cetak semua mapel per jenjang
+## Perubahan 9 Desember 2026: daftar nilai semua mapel per jenjang
 
-Pemilik produk minta satu tombol per jenjang di Hasil ujian operator untuk
-mengunduh daftar nilai semua mapel sekaligus. Dipilih: **PDF yang isinya sama
-persis dengan Cetak per mapel** (satu Excel banyak lembar dan zip tidak
-dipilih), dan **mapel yang belum lengkap ikut**. Tidak ada migrasi.
+Pemilik produk minta daftar nilai semua mapel satu jenjang di Hasil ujian
+operator bisa dicetak dan diunduh sekaligus, dan tombol untuk wali kelas
+dibedakan dari tombol per mapel. Dipilih: **Cetak semua mapel jadi satu PDF**
+lewat jendela cetak browser, **Unduh zip berisi satu PDF per mapel** dibuat
+server (Excel per mapel ditawarkan dan tidak dipilih, dengan sadar bahwa
+server butuh pustaka PDF baru), **mapel yang belum lengkap ikut**, dan **dua
+kelompok tombol berjudul**. Tidak ada migrasi.
 
-Tombol **Cetak semua mapel** di kartu jenjang, di antara Cetak dan Unduh rekap,
-membuka `GET /operator/hasil/cetak-mapel?jenis=&jenjang=`
-(`HasilUjianController::cetakMapel`) di tab baru. Satu halaman berisi lembar
-tiap mapel urut nama, tiap mapel satu lembar per kelas, lalu disimpan sebagai
-satu PDF lewat jendela cetak browser. Hal yang gampang rusak:
+Kartu jenjang sekarang berisi dua kotak: **Untuk wali kelas** (Cetak hasil per
+kelas, dulu Cetak, dan Unduh rekap) dan **Per mata pelajaran** (Cetak semua
+mapel ke `GET /operator/hasil/cetak-mapel`, Unduh zip ke
+`GET /operator/hasil/unduh-mapel`, keduanya `?jenis=&jenjang=`). Hal yang
+gampang rusak:
 
 1. **`laporan-nilai.blade.php` menerima `judul`, `ringkas`, dan `laporan`,**
    larik isi `LaporanNilai::data`, lewat satu pintu `LaporanNilai::halaman`.
    Cetak guru dan Cetak per baris mapel operator memanggilnya dengan satu
    paket. Tiap putaran membuka isinya lewat `extract`, jadi lembarnya tidak
    berubah. Semua `.lembar` tetap bersaudara langsung di `body`.
-2. **Paketnya dibaca langsung,** syarat dan urutannya sama dengan
-   `HasilUjian::untuk` (terkunci atau selesai, jenis, `tingkat`), lalu yang
-   tersegel dibuang lewat `SegelPaket::tersegelBanyak`. Jenjang di luar 7
-   sampai 13 dianggap tidak ada, dan jenjang tanpa mapel yang sudah diujikan
-   dialihkan dengan `pesan`.
-3. **Catatan belum lengkap per mapel** dari `HasilUjianController::laporan`,
-   yang juga dipakai `cetakPaket`, hanya di bilah atas yang tidak tercetak.
-4. Tab Lainnya tidak punya tombol ini, sama dengan Cetak dan Unduh rekap.
-5. Di HP ketiga tombol kartu jenjang selebar kartu (`grid`), di laptop
-   berjajar.
+2. **Halaman itu juga dibuat PDF oleh dompdf** (`dompdf/dompdf` 3.1, PHP
+   murni, tanpa proses tambahan) lewat `LaporanNilai::pdf`. Karena itu **kop
+   dan blok keterangan berupa tabel, bukan flex,** yang tidak dikenal dompdf,
+   dan pindah halaman ditulis juga sebagai `page-break-before`. Pemilih CSS
+   pakai kelas, bukan `> tbody >`. Kalau halaman itu diubah, lihat PDF dompdf
+   juga, bukan hanya cetak browser.
+3. **dompdf hanya boleh memuat data URI** (`allowedProtocols` `data://`,
+   `isRemoteEnabled` false). Logo dikirim `logoPdf` sebagai PNG persegi yang
+   dibaca GD dari cakram public, karena dompdf tidak mengenal `object-fit` dan
+   alamat `/storage`. Huruf `helvetica`, pengganti Arial. Tembolok huruf di
+   `storage/app/dompdf`.
+4. **Pemilihan paket satu pintu `paketJenjang`,** dipakai kedua alamat: syarat
+   dan urutannya sama dengan `HasilUjian::untuk` (terkunci atau selesai, jenis,
+   `tingkat`), yang tersegel dibuang lewat `SegelPaket::tersegelBanyak`, urut
+   nama mapel. Jenjang di luar 7 sampai 13 dianggap tidak ada, dan jenjang
+   tanpa mapel yang sudah diujikan dialihkan dengan `pesan`.
+5. **Catatan belum lengkap per mapel** dari `HasilUjianController::laporan`,
+   juga dipakai `cetakPaket`, hanya di bilah atas cetak browser. PDF dompdf
+   memakai media print, jadi bilah itu tidak ikut.
+6. **Nama berkas di zip** `Daftar nilai {nama paket}.pdf`, tanda yang ditolak
+   Windows dibuang dan nama kembar diberi nomor. Zipnya dari berkas sementara
+   dengan `deleteFileAfterSend`.
+7. **Lamanya diukur:** sekitar 0,19 detik per lembar kelas di laptop, jadi satu
+   jenjang 19 mapel × 7 rombel sekitar 25 detik ditambah membaca nilai, memori
+   puncak 72 MB. **`fastcgi_read_timeout 180s` di `deploy/nginx.conf`**,
+   keputusan pemilik produk, karena bawaan nginx memutus di 60 detik. Server
+   lama disetel sekali lewat PANDUAN.md. Mapel atau rombel yang jauh lebih
+   banyak wajib diukur ulang.
+8. **Unduh zip lewat `fetch` di `HasilUjian.vue`,** supaya tombolnya menulis
+   Menyiapkan zip dan tidak bisa ditekan dua kali. Balasan yang bukan zip
+   (jenjang tanpa ujian, sesi habis) membuka alamatnya biasa supaya pesan atau
+   layar masuk tampil.
+9. Tab Lainnya tidak punya kedua kelompok tombol. Di HP tombol tiap kelompok
+   selebar kotaknya (`grid`), di laptop berjajar.
 
 Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 sebagai operator
-SMK Contoh: tombol tampil, halaman cetak berjudul "Daftar nilai UAS Kelas XII
-Semester Ganjil 2026-2027" dengan dua lembar dan catatan esai, tanpa geser ke
-samping, dan Kelas X dialihkan. Data dev hanya satu mapel UAS, jadi urutan
-banyak mapel dijaga tes. Tesnya `test_cetak_semua_mapel_satu_jenjang` dan
+SMK Contoh, dan PDF dompdf dilihat gambarnya: kop dengan dua logo, 40 siswa
+selembar bersama tanda tangan, satu kelas satu halaman. Data dev hanya satu
+mapel UAS, jadi urutan banyak mapel dijaga tes. Tesnya
+`test_cetak_semua_mapel_satu_jenjang`, `test_unduh_zip_satu_pdf_per_mapel`, dan
 `test_cetak_semua_mapel_jenjang_tanpa_ujian_dialihkan` di `HasilUjianTest`.
