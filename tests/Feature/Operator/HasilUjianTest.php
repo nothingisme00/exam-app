@@ -391,9 +391,9 @@ class HasilUjianTest extends TestCase
         $guru = $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/cetak')
             ->assertOk()->assertViewIs('laporan-nilai');
         $operator = $this->actingAs($this->operator)->get('/operator/hasil/'.$this->paket->id.'/cetak')
-            ->assertOk()->assertViewIs('laporan-nilai')->assertViewHas('catatan', null);
+            ->assertOk()->assertViewIs('laporan-nilai')->assertViewHas('laporan.0.catatan', null);
 
-        $isi = fn (TestResponse $balasan) => collect($balasan->original->getData())
+        $isi = fn (TestResponse $balasan) => collect($balasan->original->getData()['laporan'][0])
             ->except(['catatan', 'paket'])
             ->map(fn ($nilai) => $nilai instanceof Collection ? $nilai->toArray() : $nilai)
             ->all();
@@ -410,14 +410,51 @@ class HasilUjianTest extends TestCase
 
         $this->actingAs($this->operator)->get('/operator/hasil/'.$this->paket->id.'/cetak')
             ->assertOk()
-            ->assertViewHas('catatan', 'Ujian belum selesai, nilai di lembar ini belum lengkap.')
+            ->assertViewHas('laporan.0.catatan', 'Ujian belum selesai, nilai di lembar ini belum lengkap.')
             ->assertSeeTextInOrder(['Mengikuti ujian', '1 orang', 'Tidak mengikuti ujian', '0 orang']);
 
         $this->sesi->update(['status' => 'ditutup']);
 
         $this->actingAs($this->operator)->get('/operator/hasil/'.$this->paket->id.'/cetak')
             ->assertOk()
-            ->assertViewHas('catatan', '1 siswa nilainya menunggu koreksi esai.');
+            ->assertViewHas('laporan.0.catatan', '1 siswa nilainya menunggu koreksi esai.');
+    }
+
+    // Cetak semua mapel satu jenjang, permintaan pemilik produk 9 Desember
+    // 2026. Lembarnya sama dengan cetak per mapel, yang belum lengkap ikut,
+    // yang belum diujikan dan jenjang lain tidak.
+    public function test_cetak_semua_mapel_satu_jenjang(): void
+    {
+        $this->kumpulkan(80);
+        $bahasa = $this->buatPaketDraf(['nama' => 'UAS Bahasa Indonesia', 'mapel_id' => $this->mapelLain()->id, 'status' => 'terkunci']);
+        $this->sesi->peserta()->create(['siswa_id' => $this->siswaBaru('Budi', 2)->id, 'paket_id' => $bahasa->id, 'status' => 'dikumpulkan', 'dikumpulkan_pada' => now(), 'nilai' => 70]);
+        $mapel = fn (string $kode, string $nama) => Mapel::create(['sekolah_id' => $this->guru->sekolah_id, 'kode' => $kode, 'nama' => $nama])->id;
+        $this->buatPaketDraf(['nama' => 'UAS Fisika', 'mapel_id' => $mapel('FIS', 'Fisika'), 'status' => 'terkunci']);
+        $sebelas = $this->buatPaketDraf(['nama' => 'UAS Kimia XI', 'mapel_id' => $mapel('KIM', 'Kimia'), 'tingkat' => 11, 'status' => 'terkunci']);
+        $this->sesi->peserta()->create(['siswa_id' => $this->siswaBaru('Citra', 3)->id, 'paket_id' => $sebelas->id, 'status' => 'dikumpulkan', 'dikumpulkan_pada' => now(), 'nilai' => 60]);
+
+        $balasan = $this->actingAs($this->operator)->get('/operator/hasil/cetak-mapel?jenis=UAS&jenjang=12')
+            ->assertOk()
+            ->assertViewIs('laporan-nilai')
+            ->assertViewHas('laporan', fn (array $laporan) => collect($laporan)->pluck('paket.nama')->all() === ['UAS Bahasa Indonesia', 'UAS Ganjil Matematika'])
+            ->assertViewHas('laporan.1.catatan', 'Ujian belum selesai, nilai di lembar ini belum lengkap.')
+            ->assertSee('<title>Daftar nilai UAS Kelas XII Semester', false)
+            ->assertSeeTextInOrder(['Matematika: Ujian belum selesai', 'Bahasa Indonesia', 'Budi', 'Matematika', 'Siti Rahma'])
+            ->assertDontSee('Fisika')
+            ->assertDontSee('Kimia');
+
+        $this->assertSame(2, substr_count($balasan->getContent(), 'DAFTAR NILAI PESERTA UJIAN'));
+    }
+
+    public function test_cetak_semua_mapel_jenjang_tanpa_ujian_dialihkan(): void
+    {
+        $this->actingAs($this->operator)->get('/operator/hasil/cetak-mapel?jenis=UAS&jenjang=10')
+            ->assertRedirect('/operator/hasil?jenis=UAS')
+            ->assertSessionHas('pesan', 'Belum ada mapel Kelas X yang sudah diujikan.');
+
+        $this->actingAs($this->operator)->get('/operator/hasil/cetak-mapel?jenis=UAS&jenjang=99')
+            ->assertRedirect('/operator/hasil');
+        $this->actingAs($this->guru)->get('/operator/hasil/cetak-mapel?jenis=UAS&jenjang=12')->assertRedirect();
     }
 
     public function test_unduh_per_paket_sama_dengan_unduh_guru(): void

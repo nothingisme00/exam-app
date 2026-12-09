@@ -137,17 +137,68 @@ class HasilUjianController extends Controller
             return $tolak;
         }
 
-        $data = LaporanNilai::data($request->user()->sekolah, $paket);
+        return view('laporan-nilai', LaporanNilai::halaman([self::laporan($request->user()->sekolah, $paket)]));
+    }
+
+    // Cetak semua mapel satu jenjang sekaligus, permintaan pemilik produk
+    // 9 Desember 2026. Lembar tiap mapel sama persis dengan Cetak di barisnya,
+    // termasuk yang belum lengkap. Yang belum diujikan dilewati.
+    public function cetakMapel(Request $request): View|RedirectResponse
+    {
+        $sekolah = $request->user()->sekolah;
+        $tahun = TahunAjaran::aktif($sekolah->id);
+        $jenis = $tahun ? self::jenis($request, HasilUjian::jenisAda($tahun)) : null;
+        $tingkat = (int) $request->query('jenjang');
+        $nama = in_array($tingkat, range(7, 13), true) ? PaketUjian::namaTingkat($tingkat) : null;
+
+        if ($jenis === null || $nama === null) {
+            return self::kosong();
+        }
+
+        // Syarat dan urutannya sama dengan HasilUjian::untuk.
+        $paket = PaketUjian::where('sekolah_id', $sekolah->id)
+            ->where('tahun_ajaran_id', $tahun->id)
+            ->where('jenis_ujian', $jenis)
+            ->whereIn('status', ['terkunci', 'selesai'])
+            ->where('tingkat', $tingkat)
+            ->with(['mapel:id,nama', 'pembuat:id,nama', 'tahunAjaran'])
+            ->get();
+        $tersegel = SegelPaket::tersegelBanyak($paket);
+        $paket = $paket->reject(fn (PaketUjian $satu) => $tersegel->get($satu->id, false))
+            ->sort(fn (PaketUjian $a, PaketUjian $b) => strnatcasecmp($a->mapel->nama, $b->mapel->nama) ?: strnatcasecmp($a->nama, $b->nama))
+            ->values();
+
+        if ($paket->isEmpty()) {
+            return redirect('/operator/hasil?jenis='.$jenis)->with('pesan', 'Belum ada mapel '.$nama.' yang sudah diujikan.');
+        }
+
+        set_time_limit(0);
+
+        $sebutan = TampilanSekolah::sebutan($sekolah)[$jenis];
+        $judul = 'Daftar nilai '.($sekolah->adalahLatihan() ? 'simulasi ' : '').$sebutan.' '.$nama
+            .' Semester '.($tahun->semester === 1 ? 'Ganjil' : 'Genap').' '.str_replace('/', '-', $tahun->nama);
+
+        return view('laporan-nilai', LaporanNilai::halaman(
+            $paket->map(fn (PaketUjian $satu) => self::laporan($sekolah, $satu))->all(),
+            $judul,
+        ));
+    }
+
+    // Isi lembar satu paket beserta sebab nilainya belum lengkap, yang hanya
+    // tampil di bilah atas yang tidak tercetak.
+    private static function laporan(Sekolah $sekolah, PaketUjian $paket): array
+    {
+        $data = LaporanNilai::data($sekolah, $paket);
         $tertahan = $data['kelas']->flatten(1)->where('status', 'dikumpulkan')->whereNull('nilai')->count();
 
-        return view('laporan-nilai', [
+        return [
             ...$data,
             'catatan' => match (true) {
                 KoreksiEsai::alasanBelumBisa($paket) !== null => 'Ujian belum selesai, nilai di lembar ini belum lengkap.',
                 $tertahan > 0 => $tertahan.' siswa nilainya menunggu koreksi esai.',
                 default => null,
             },
-        ]);
+        ];
     }
 
     public function unduhPaket(Request $request, PaketUjian $paket): StreamedResponse|RedirectResponse

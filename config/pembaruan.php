@@ -21,6 +21,21 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-09',
+        'versi' => '1.92',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'cetak',
+                'judul' => 'Cetak semua mapel',
+                'isi' => [
+                    'Tombol baru di kartu jenjang Hasil ujian',
+                    'Daftar nilai semua mapel dalam satu PDF',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-12-08-4',
         'versi' => '1.91',
         'guru' => [

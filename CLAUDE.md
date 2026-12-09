@@ -13672,3 +13672,39 @@ Diperiksa lewat Chrome di 390 dan 1366 piksel: kelompok menu dan kartu hari
 ms dan kosong lagi sesudah dilepas tanpa mengirim apa pun, lalu mengirim
 sesudah ditahan penuh lewat mouse maupun Spasi (kirimannya dicegat, dan kedua
 mapel SMK Contoh dipakai paket sehingga tidak ada yang terhapus).
+
+## Perubahan 9 Desember 2026: Cetak semua mapel per jenjang
+
+Pemilik produk minta satu tombol per jenjang di Hasil ujian operator untuk
+mengunduh daftar nilai semua mapel sekaligus. Dipilih: **PDF yang isinya sama
+persis dengan Cetak per mapel** (satu Excel banyak lembar dan zip tidak
+dipilih), dan **mapel yang belum lengkap ikut**. Tidak ada migrasi.
+
+Tombol **Cetak semua mapel** di kartu jenjang, di antara Cetak dan Unduh rekap,
+membuka `GET /operator/hasil/cetak-mapel?jenis=&jenjang=`
+(`HasilUjianController::cetakMapel`) di tab baru. Satu halaman berisi lembar
+tiap mapel urut nama, tiap mapel satu lembar per kelas, lalu disimpan sebagai
+satu PDF lewat jendela cetak browser. Hal yang gampang rusak:
+
+1. **`laporan-nilai.blade.php` menerima `judul`, `ringkas`, dan `laporan`,**
+   larik isi `LaporanNilai::data`, lewat satu pintu `LaporanNilai::halaman`.
+   Cetak guru dan Cetak per baris mapel operator memanggilnya dengan satu
+   paket. Tiap putaran membuka isinya lewat `extract`, jadi lembarnya tidak
+   berubah. Semua `.lembar` tetap bersaudara langsung di `body`.
+2. **Paketnya dibaca langsung,** syarat dan urutannya sama dengan
+   `HasilUjian::untuk` (terkunci atau selesai, jenis, `tingkat`), lalu yang
+   tersegel dibuang lewat `SegelPaket::tersegelBanyak`. Jenjang di luar 7
+   sampai 13 dianggap tidak ada, dan jenjang tanpa mapel yang sudah diujikan
+   dialihkan dengan `pesan`.
+3. **Catatan belum lengkap per mapel** dari `HasilUjianController::laporan`,
+   yang juga dipakai `cetakPaket`, hanya di bilah atas yang tidak tercetak.
+4. Tab Lainnya tidak punya tombol ini, sama dengan Cetak dan Unduh rekap.
+5. Di HP ketiga tombol kartu jenjang selebar kartu (`grid`), di laptop
+   berjajar.
+
+Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 sebagai operator
+SMK Contoh: tombol tampil, halaman cetak berjudul "Daftar nilai UAS Kelas XII
+Semester Ganjil 2026-2027" dengan dua lembar dan catatan esai, tanpa geser ke
+samping, dan Kelas X dialihkan. Data dev hanya satu mapel UAS, jadi urutan
+banyak mapel dijaga tes. Tesnya `test_cetak_semua_mapel_satu_jenjang` dan
+`test_cetak_semua_mapel_jenjang_tanpa_ujian_dialihkan` di `HasilUjianTest`.

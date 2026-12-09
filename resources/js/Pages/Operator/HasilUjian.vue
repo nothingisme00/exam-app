@@ -188,10 +188,20 @@ const persenKumpul = (satu) => (satu.siswa ? Math.floor((satu.dikumpulkan / satu
             <section class="kartu">
                 <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
                     <h2 class="text-xl font-semibold">{{ aktif.nama }}</h2>
-                    <div v-if="aktif.tingkat" class="flex flex-wrap gap-2">
+                    <div v-if="aktif.tingkat" class="grid w-full gap-2 sm:flex sm:w-auto sm:flex-wrap">
                         <a :href="alamatCetak(aktif.tingkat)" target="_blank" class="tombol tombol-sekunder tombol-kecil">
                             <Ikon nama="cetak" kelas="h-5 w-5 shrink-0" />
                             Cetak
+                        </a>
+                        <!-- Daftar nilai semua mapel jenjang ini, lembarnya sama
+                             dengan Cetak di tiap baris mapel. -->
+                        <a
+                            :href="'/operator/hasil/cetak-mapel?jenis=' + dipilih + '&jenjang=' + aktif.tingkat"
+                            target="_blank"
+                            class="tombol tombol-sekunder tombol-kecil"
+                        >
+                            <Ikon nama="cetak" kelas="h-5 w-5 shrink-0" />
+                            Cetak semua mapel
                         </a>
                         <a :href="alamatUnduh(aktif.tingkat)" class="tombol tombol-utama tombol-kecil">
                             <Ikon nama="unduh" kelas="h-5 w-5 shrink-0" />

@@ -502,7 +502,7 @@ class HasilController extends Controller
             return redirect('/guru/hasil/'.$paket->id.'/rekap')->with('pesan', $alasan);
         }
 
-        return view('laporan-nilai', LaporanNilai::data($request->user()->sekolah, $paket));
+        return view('laporan-nilai', LaporanNilai::halaman([LaporanNilai::data($request->user()->sekolah, $paket)]));
     }
 
     // Lembar yang beredar tidak boleh berisi nilai yang masih bisa berubah.

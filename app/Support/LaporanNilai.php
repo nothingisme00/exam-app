@@ -38,4 +38,21 @@ class LaporanNilai
             'catatan' => null,
         ];
     }
+
+    // Isi laporan-nilai.blade.php untuk satu paket atau lebih, misalnya Cetak
+    // semua mapel satu jenjang di Hasil ujian operator. Tiap paket lembarnya
+    // sama persis dengan cetak per mapel.
+    public static function halaman(array $laporan, ?string $judul = null): array
+    {
+        $pertama = $laporan[0];
+        $lembar = collect($laporan)->sum(fn (array $isi) => $isi['kelas']->count());
+
+        return [
+            'judul' => $judul ?? 'Daftar nilai '.($pertama['simulasi'] ? 'simulasi ' : '').$pertama['paket']->nama,
+            'ringkas' => count($laporan) > 1
+                ? count($laporan).' mapel, '.$lembar.' lembar. Tiap kelas tiap mapel dicetak di lembar sendiri.'
+                : $lembar.' kelas, '.$pertama['jumlah'].' siswa. Tiap kelas dicetak di lembar sendiri.',
+            'laporan' => $laporan,
+        ];
+    }
 }

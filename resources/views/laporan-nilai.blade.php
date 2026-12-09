@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Daftar nilai {{ $simulasi ? 'simulasi ' : '' }}{{ $paket->nama }}</title>
+    <title>{{ $judul }}</title>
     {{-- Halaman cetak berdiri sendiri tanpa Tailwind, sama seperti daftar
          hadir. Kop dan kotak keterangannya kembar dengan daftar-hadir.blade.php,
          dan kopnya juga dengan rapor.blade.php, kalau satu diubah ubah yang
@@ -109,13 +109,20 @@
 </head>
 <body>
     <div class="atas">
-        <h1>Daftar nilai {{ $paket->nama }}</h1>
-        <p>{{ $kelas->count() }} kelas, {{ $jumlah }} siswa. Tiap kelas dicetak di lembar sendiri.</p>
+        <h1>{{ count($laporan) > 1 ? $judul : 'Daftar nilai '.$laporan[0]['paket']->nama }}</h1>
+        <p>{{ $ringkas }}</p>
         {{-- Hanya operator, yang boleh mencetak sebelum nilainya lengkap. --}}
-        @if ($catatan)<p class="catatan">{{ $catatan }}</p>@endif
+        @foreach ($laporan as $isi)
+            @if ($isi['catatan'])<p class="catatan">{{ count($laporan) > 1 ? $isi['paket']->mapel->nama.': ' : '' }}{{ $isi['catatan'] }}</p>@endif
+        @endforeach
         <button type="button" class="tombol" onclick="window.print()">Cetak</button>
     </div>
 
+    {{-- Satu paket satu putaran, isinya LaporanNilai::data. Semua .lembar
+         wajib bersaudara langsung di body, supaya .lembar + .lembar mengganti
+         halaman dan skrip zoom HP menemukannya. --}}
+    @foreach ($laporan as $isi)
+    @php(extract($isi))
     @foreach ($kelas as $namaKelas => $siswa)
         {{-- Mengikuti dibaca dari status, karena nilai siswa yang esainya belum
              dikoreksi masih kosong di cetakan operator. Rata rata hanya dari
@@ -217,6 +224,7 @@
                 </div>
             </div>
         </div>
+    @endforeach
     @endforeach
     <script>
         // Lembar selebar kertas diperkecil utuh supaya muat di layar HP,
