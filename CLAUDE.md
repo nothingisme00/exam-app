@@ -13542,8 +13542,8 @@ dengan daftar hadir. Hal yang gampang rusak:
    **Jangan menulis `@endif@endif` menempel,** Blade tidak membaca yang kedua.
 2. **Kop Excel satu pintu `App\Support\KopExcel::pasang`:** baris digabung
    sampai kolom terakhir dan rata tengah, logo ditempel sebagai PNG karena
-   Excel 2016 tidak mengenal WebP. Dipakai rekap nilai (kepala tabel pindah ke
-   baris 5), hasil ujian (baris 1 sampai 3 tetap, keterangan leger sengaja tidak
+   Excel 2016 tidak mengenal WebP. Dipakai rekap nilai (kepala tabel di baris 10, lihat di bawah),
+   hasil ujian (baris 1 sampai 3 tetap, keterangan leger sengaja tidak
    digabung), dan data siswa (tabel pindah ke `A5`). Template impor, Unduh Excel
    soal, dan Unduh data sekolah sengaja tanpa kop.
 3. **Slicer data siswa menumpang `drawing1.xml` milik logo** di
@@ -13555,3 +13555,26 @@ Diperiksa lewat Excel 2016 laptop: ketiga berkas terbuka tanpa perbaikan, data
 siswa berisi dua logo dan tiga slicer, dan PDF-nya rapi. Daftar nilai 40 siswa
 dengan dua logo tetap selembar. Tesnya di `KopExcelTest`, `LaporanNilaiTest`,
 `RaporTest`, `StafTest`, `SimulasiTest`, dan `UnduhDataSiswaTest`.
+
+**Kolom rekap nilai Excel mengikuti daftar nilai cetak, lebih lengkap,**
+permintaan pemilik produk di hari yang sama. `RekapNilaiExcel` sekarang: kop
+`DAFTAR NILAI PESERTA UJIAN` sama dengan cetak, keterangan Mata pelajaran, Kelas,
+Guru, Jumlah soal di baris 5 sampai 8, lalu tabel berkepala di baris 10:
+NO, NISN, NAMA, KELAS, NO ABSEN, BENAR, SALAH, NILAI, NILAI BULAT, WAKTU
+(MENIT), STATUS, KETERANGAN, lalu Ringkasan per kelas. Hal yang gampang rusak:
+
+1. **Urut kelas lalu nama dan NO mulai dari 1 lagi di tiap kelas,** sama dengan
+   cetak. Dulu urut nilai tertinggi, yang terbaca seperti peringkat.
+2. **Jumlah soal, Benar, Salah, dan Nilai Bulat dihitung sama dengan
+   `LaporanNilai::data` dan `laporan-nilai.blade.php`.** Kalau satu diubah,
+   ubah yang lain. Benar dan Salah hilang sesudah jawaban dibuang, jadi letak
+   kolom sesudahnya bergeser. Kolom dicari lewat judul (`nomorKolom`).
+3. **Siswa tanpa nilai bersel kosong, bukan strip,** supaya rumus rata-rata
+   ringkasan (`AVERAGEIF` ke kolom NILAI) tetap benar.
+4. KETERANGAN berisi `catatan()` ditambah "Dikumpulkan oleh ...". `catatan()`
+   tetap dipakai `HasilUjian`, isinya tidak berubah.
+5. Muat selebar kertas mendatar dan kepala tabel berulang tiap halaman.
+
+Diperiksa lewat Excel 2016 laptop dengan paket 21 SMK Contoh dan nilai contoh:
+selembar, nilai 72,50 jadi 73. Tesnya
+`test_excel_mengikuti_kolom_cetak_dan_lebih_lengkap` di `LaporanNilaiTest`.

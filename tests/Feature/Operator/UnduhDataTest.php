@@ -78,6 +78,7 @@ class UnduhDataTest extends TestCase
             'jumlah_keluar' => 0,
         ]]);
 
-        $this->assertSame(DataType::TYPE_STRING, $lembar->getActiveSheet()->getCell('B5')->getDataType());
+        $this->assertSame('=HYPERLINK("http://contoh.test","Klik")', $lembar->getActiveSheet()->getCell('C11')->getValue());
+        $this->assertSame(DataType::TYPE_STRING, $lembar->getActiveSheet()->getCell('C11')->getDataType());
     }
 }

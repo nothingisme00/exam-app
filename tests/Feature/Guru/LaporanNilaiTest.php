@@ -7,6 +7,8 @@ use App\Models\Jawaban;
 use App\Models\Kelas;
 use App\Models\Pengguna;
 use App\Models\Soal;
+use App\Support\AnalisisButir;
+use App\Support\RekapNilaiExcel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\MembuatSesiUjian;
@@ -167,6 +169,44 @@ class LaporanNilaiTest extends TestCase
                 '<th class="angka">Benar</th>', '<th class="angka">Salah</th>', '<th class="angka">Nilai</th>',
                 'Siti Rahma', '<td class="angka">1</td>', '<td class="angka">2</td>', '<td class="angka">80</td>',
             ], false);
+    }
+
+    // Kolom Excel mengikuti daftar nilai cetak ditambah kelas, absen, status,
+    // keterangan, dan ringkasan per kelas, keputusan pemilik produk 9 Desember
+    // 2026. Urut kelas lalu nama, nomor mulai lagi di tiap kelas.
+    public function test_excel_mengikuti_kolom_cetak_dan_lebih_lengkap(): void
+    {
+        $dua = Kelas::create([
+            'sekolah_id' => $this->guru->sekolah_id,
+            'tahun_ajaran_id' => $this->tahun->id,
+            'nama' => 'XII DKV 2',
+            'tingkat' => 12,
+        ]);
+        $this->tempatkan('Andi Saputra', $this->kelas, ['nilai' => 76.5]);
+        $this->tempatkan('Bayu Pratama', $this->kelas, ['status' => 'belum_masuk', 'hadir' => false]);
+        $this->tempatkan('Citra Lestari', $dua, ['nilai' => 90]);
+
+        $kertas = RekapNilaiExcel::buat($this->paket->fresh(), AnalisisButir::rekap($this->paket))->getActiveSheet();
+        $baris = fn (int $nomor) => $kertas->rangeToArray('A'.$nomor.':L'.$nomor, null, true, false)[0];
+
+        $this->assertSame('DAFTAR NILAI PESERTA UJIAN', $kertas->getCell('A1')->getValue());
+        $this->assertSame(
+            ['NO', 'NISN', 'NAMA', 'KELAS', 'NO ABSEN', 'BENAR', 'SALAH', 'NILAI', 'NILAI BULAT', 'WAKTU (MENIT)', 'STATUS', 'KETERANGAN'],
+            $baris(10),
+        );
+        $this->assertSame([1, 'Andi Saputra', $this->kelas->nama], [$baris(11)[0], $baris(11)[2], $baris(11)[3]]);
+        $this->assertSame([76.5, 77, 'Selesai'], [$baris(11)[7], $baris(11)[8], $baris(11)[10]]);
+        $this->assertSame([2, 'Bayu Pratama', null, null, 'Tidak ikut ujian'], [$baris(12)[0], $baris(12)[2], $baris(12)[5], $baris(12)[7], $baris(12)[10]]);
+        $this->assertSame([3, 'Siti Rahma'], [$baris(13)[0], $baris(13)[2]]);
+        $this->assertSame([1, 'Citra Lestari', 'XII DKV 2'], [$baris(14)[0], $baris(14)[2], $baris(14)[3]]);
+
+        // Ringkasan per kelas: jumlah, mengikuti, tidak mengikuti, rata-rata.
+        $ringkas = fn (int $nomor) => [$baris($nomor)[0], ...array_slice($baris($nomor), 3, 3)];
+        $this->assertSame(['KELAS', 'JUMLAH SISWA', 'IKUT UJIAN', 'TIDAK IKUT'], $ringkas(17));
+        $this->assertSame('RATA-RATA', $kertas->getCell('G17')->getValue());
+        $this->assertSame([$this->kelas->nama, 3, 2, 1], $ringkas(18));
+        $this->assertEquals(78.25, $kertas->getCell('G18')->getCalculatedValue());
+        $this->assertSame(['Semua kelas', 4, 3, 1], $ringkas(20));
     }
 
     // Permintaan pemilik produk 9 Desember 2026: judul lembar di baris

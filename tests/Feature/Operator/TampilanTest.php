@@ -442,7 +442,7 @@ class TampilanTest extends TestCase
 
         $lembar = RekapNilaiExcel::buat($this->buatPaketDraf(), []);
 
-        $this->assertStringEndsWith('· PAS', $lembar->getActiveSheet()->getCell('A2')->getValue());
+        $this->assertStringStartsWith('PAS · Semester', $lembar->getActiveSheet()->getCell('A3')->getValue());
     }
 
     // Yang tersimpan di database tetap UTS dan UAS. Sebutan hanya mengganti
