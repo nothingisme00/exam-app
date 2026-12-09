@@ -91,11 +91,10 @@ class HasilUjianExcel
             $kertas->getColumnDimensionByColumn($nomor + 1)->setWidth($lebar);
         }
 
-        self::kop($kertas, 'HASIL UJIAN '.mb_strtoupper($sebutan), $sekolah, $tahun);
         // Berkasnya boleh diunduh sebelum semua nilai lengkap, jadi jamnya
         // ditulis supaya tidak tertukar dengan unduhan yang lebih baru.
-        $kertas->setCellValue('A3', 'Diunduh '.now()->translatedFormat('j F Y').' pukul '.now()->format('H.i'));
-        $kertas->getStyle('A3')->getFont()->getColor()->setRGB(self::ABU_TULISAN);
+        self::kop($kertas, 6, 'HASIL UJIAN '.mb_strtoupper($sebutan), $sekolah, $tahun,
+            'Diunduh '.now()->translatedFormat('j F Y').' pukul '.now()->format('H.i'));
 
         $baris = 5;
 
@@ -192,7 +191,9 @@ class HasilUjianExcel
 
         $kertas->getColumnDimensionByColumn($ujung)->setWidth(34);
 
-        self::kop($kertas, 'HASIL UJIAN '.mb_strtoupper($sebutan).' · '.mb_strtoupper($nama), $sekolah, $tahun);
+        self::kop($kertas, $ujung, 'HASIL UJIAN '.mb_strtoupper($sebutan).' · '.mb_strtoupper($nama), $sekolah, $tahun);
+        // Keterangan tidak ikut digabung dengan kop, supaya meluber ke kanan
+        // di kelas yang kolomnya sedikit, bukan terpotong.
         $kertas->setCellValue('A3', 'Menunggu: esai belum dikoreksi  ·  Tidak ikut: tidak ikut ujian  ·  Belum jadwal: belum dijadwalkan  ·  —: bukan mapelnya');
         $kertas->getStyle('A3')->getFont()->setSize(9)->getColor()->setRGB(self::ABU_TULISAN);
 
@@ -306,18 +307,13 @@ class HasilUjianExcel
         return $baris;
     }
 
-    private static function kop(Worksheet $kertas, string $judul, Sekolah $sekolah, TahunAjaran $tahun): void
+    private static function kop(Worksheet $kertas, int $ujung, string $judul, Sekolah $sekolah, TahunAjaran $tahun, ?string $ketiga = null): void
     {
-        $kertas->setCellValue('A1', $judul);
-        $kertas->getStyle('A1')->getFont()->setBold(true)->setSize(15)->getColor()->setRGB(self::BIRU_TUA);
-        $kertas->getRowDimension(1)->setRowHeight(24);
-
-        // Sekolah latihan bernama "Latihan · ...", jadi yang ditulis nama aslinya.
-        $nama = $sekolah->adalahLatihan()
-            ? 'Simulasi '.Sekolah::findOrFail($sekolah->latihan_untuk_id)->nama
-            : $sekolah->nama;
-        $kertas->setCellValueExplicit('A2', $nama.'  ·  Semester '.self::semester($tahun).'  ·  Tahun Pelajaran '.$tahun->nama, DataType::TYPE_STRING);
-        $kertas->getStyle('A2')->getFont()->setBold(true)->getColor()->setRGB(self::ABU_TULISAN);
+        KopExcel::pasang($kertas, $sekolah, $ujung, array_filter([
+            $judul,
+            KopExcel::namaSekolah($sekolah).'  ·  Semester '.self::semester($tahun).'  ·  Tahun Pelajaran '.$tahun->nama,
+            $ketiga,
+        ]));
     }
 
     // Kolom catatan melebar sampai kolom paling kanan. Kelas dengan mapel

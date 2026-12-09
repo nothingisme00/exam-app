@@ -177,10 +177,11 @@ class LaporanNilaiTest extends TestCase
         $this->peserta->forceFill(['nilai' => 76.5])->save();
         $this->tempatkan('Andi Saputra', $this->kelas, ['nilai' => 76.4]);
         $this->tempatkan('Bayu Pratama', $this->kelas, ['status' => 'belum_masuk', 'hadir' => false]);
+        $this->guru->sekolah->update(['tampilan' => ['logo' => 'logo/lambang.webp', 'logo_kedua' => 'logo/tutwuri.webp']]);
 
         $this->actingAs($this->guru)->get($this->alamat())
             ->assertOk()
-            ->assertSeeInOrder(['<p class="judul">DAFTAR NILAI PESERTA UJIAN</p>', '<p class="sekolah">'], false)
+            ->assertSeeInOrder(['/storage/logo/tutwuri.webp', '<p class="judul">DAFTAR NILAI PESERTA UJIAN</p>', '<p class="sekolah">', '/storage/logo/lambang.webp'], false)
             ->assertSeeInOrder([
                 '<th class="angka">Nilai</th>', '<th class="angka">Nilai Bulat</th>',
                 'Andi Saputra', '<td class="angka">76.4', '<td class="angka">76</td>',

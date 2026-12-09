@@ -164,13 +164,14 @@ class StafController extends Controller
     {
         $simulasi = $sekolah->adalahLatihan();
         $kop = $simulasi ? Sekolah::findOrFail($sekolah->latihan_untuk_id) : $sekolah;
-        $merek = TampilanSekolah::merek($kop);
+        $logo = TampilanSekolah::logoKop($sekolah);
         $tahun = TahunAjaran::aktif($sekolah->id);
 
         return view('akun-guru', [
             'simulasi' => $simulasi,
             'sekolah' => $kop->nama,
-            'logo' => $merek['logo'],
+            'logo' => $logo['logo'],
+            'logoKedua' => $logo['logoKedua'],
             'aplikasi' => TampilanSekolah::merek($sekolah)['aplikasi'],
             'tahunAjaran' => $tahun?->nama,
             'alamatMasuk' => preg_replace('#^https?://#', '', TampilanSekolah::alamatMasuk($sekolah)),

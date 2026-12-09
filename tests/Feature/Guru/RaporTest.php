@@ -211,6 +211,7 @@ class RaporTest extends TestCase
             'kepala_sekolah' => 'Drs. Ahmad Fauzi', 'kota' => 'Bekasi',
             'nip_kepala_sekolah' => '123', 'sebutan_nomor_kepala' => 'NUPTK',
             'ttd_kepala' => 'ttd/01JBQF8X2N4VQ7K3RMWZH5PTCD.png',
+            'logo' => 'logo/lambang.webp', 'logo_kedua' => 'logo/tutwuri.webp',
         ]]);
         $this->tahun->update(['tanggal_rapor_akhir' => '2026-12-19']);
 
@@ -222,7 +223,8 @@ class RaporTest extends TestCase
         // Tanpa nilai harian dan UTS, nilai akhir Siti hanya dari UAS 90.
         $this->actingAs($this->wali)->get($this->alamat('/cetak?jenis=akhir'))
             ->assertOk()
-            ->assertSee('LAPORAN HASIL BELAJAR')
+            // Kop dua logo dan judul di atas nama sekolah, 9 Desember 2026.
+            ->assertSeeInOrder(['/storage/logo/tutwuri.webp', '<p class="judul">LAPORAN HASIL BELAJAR</p>', '<p class="sekolah">', '/storage/logo/lambang.webp'], false)
             ->assertSee('Siti Rahma')
             ->assertSee('Matematika')
             ->assertSee('Sangat baik memahami aljabar.')

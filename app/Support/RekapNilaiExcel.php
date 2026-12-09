@@ -6,6 +6,7 @@ use App\Models\PaketUjian;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
 
 // Rekap nilai dalam bentuk Excel.
 //
@@ -25,22 +26,24 @@ class RekapNilaiExcel
         $kertas = $lembar->getActiveSheet();
         $kertas->setTitle('Rekap Nilai');
 
-        $kertas->setCellValue('A1', $paket->nama);
-        // Jenis ujian memakai sebutan sekolah, misalnya PAS, sama seperti di layar.
-        $jenis = TampilanSekolah::sebutan($paket->sekolah)[$paket->jenis_ujian] ?? $paket->jenis_ujian;
-        $kertas->setCellValue('A2', $paket->mapel->nama.' · '.$jenis);
-        $kertas->getStyle('A1')->getFont()->setBold(true)->setSize(14);
-
         foreach (self::JUDUL as $nomor => $nama) {
-            $kertas->setCellValue([$nomor + 1, 4], $nama);
+            $kertas->setCellValue([$nomor + 1, 5], $nama);
             $kertas->getColumnDimensionByColumn($nomor + 1)->setWidth($nomor === 1 ? 34 : 16);
         }
 
-        $judul = $kertas->getStyle('A4:F4');
+        // Jenis ujian memakai sebutan sekolah, misalnya PAS, sama seperti di layar.
+        $jenis = TampilanSekolah::sebutan($paket->sekolah)[$paket->jenis_ujian] ?? $paket->jenis_ujian;
+        KopExcel::pasang($kertas, $paket->sekolah, count(self::JUDUL), [
+            $paket->nama,
+            KopExcel::namaSekolah($paket->sekolah),
+            $paket->mapel->nama.' · '.$jenis,
+        ]);
+
+        $judul = $kertas->getStyle('A5:F5');
         $judul->getFont()->setBold(true);
         $judul->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('E2E8F0');
 
-        $baris = 5;
+        $baris = 6;
 
         foreach ($rekap as $satu) {
             $kertas->setCellValueExplicit(
@@ -59,7 +62,10 @@ class RekapNilaiExcel
             $baris++;
         }
 
-        $kertas->freezePane('A5');
+        $kertas->freezePane('A6');
+        // Muat selebar kertas, supaya logo kanan kop tidak terlempar ke
+        // halaman kedua saat dicetak.
+        $kertas->getPageSetup()->setPaperSize(PageSetup::PAPERSIZE_A4)->setFitToWidth(1)->setFitToHeight(0);
 
         return $lembar;
     }

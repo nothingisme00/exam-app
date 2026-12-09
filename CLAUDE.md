@@ -13530,3 +13530,28 @@ Kolom Nilai berdesimal tetap ada. Berlaku untuk cetak guru dan operator karena
 satu view. Excel rekap, layar Rekap nilai, dan rata rata kelas tidak berubah.
 
 Tesnya `test_kop_berjudul_di_atas_dan_nilai_dibulatkan` di `LaporanNilaiTest`.
+
+**Kedua logo di semua lembar cetak dan Excel unduhan,** permintaan pemilik
+produk di hari yang sama: logo kedua di kiri, logo sekolah di kanan, sama
+dengan daftar hadir. Hal yang gampang rusak:
+
+1. **Satu pembaca `TampilanSekolah::logoKop`,** alamat untuk lembar cetak dan
+   jalur untuk Excel. Sekolah latihan memakai logo sekolah asli, jadi daftar
+   nilai dan rapor simulasi sekarang ikut berlogo. Daftar nilai, rapor, akun
+   guru, dan laporan gladi memakai pola kop `daftar-hadir.blade.php`.
+   **Jangan menulis `@endif@endif` menempel,** Blade tidak membaca yang kedua.
+2. **Kop Excel satu pintu `App\Support\KopExcel::pasang`:** baris digabung
+   sampai kolom terakhir dan rata tengah, logo ditempel sebagai PNG karena
+   Excel 2016 tidak mengenal WebP. Dipakai rekap nilai (kepala tabel pindah ke
+   baris 5), hasil ujian (baris 1 sampai 3 tetap, keterangan leger sengaja tidak
+   digabung), dan data siswa (tabel pindah ke `A5`). Template impor, Unduh Excel
+   soal, dan Unduh data sekolah sengaja tanpa kop.
+3. **Slicer data siswa menumpang `drawing1.xml` milik logo** di
+   `DataSiswaExcel::pasangSlicer`, karena satu lembar hanya boleh punya satu
+   drawing, dan nomor `cNvPr` slicer mulai 101 supaya tidak bertabrakan.
+4. Rekap nilai Excel sekarang muat selebar kertas saat dicetak.
+
+Diperiksa lewat Excel 2016 laptop: ketiga berkas terbuka tanpa perbaikan, data
+siswa berisi dua logo dan tiga slicer, dan PDF-nya rapi. Daftar nilai 40 siswa
+dengan dua logo tetap selembar. Tesnya di `KopExcelTest`, `LaporanNilaiTest`,
+`RaporTest`, `StafTest`, `SimulasiTest`, dan `UnduhDataSiswaTest`.

@@ -73,7 +73,8 @@ class SimulasiController extends Controller
 
         return view('laporan-simulasi', [
             'sekolah' => $induk->nama,
-            'logo' => TampilanSekolah::merek($induk)['logo'],
+            'logo' => ($kop = TampilanSekolah::logoKop($induk))['logo'],
+            'logoKedua' => $kop['logoKedua'],
             'hari' => Carbon::parse($mulai ?? now())->translatedFormat('l, j F Y'),
             'laporan' => SimulasiSekolah::laporan($latihan),
         ]);

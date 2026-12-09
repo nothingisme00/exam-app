@@ -487,8 +487,9 @@ class SimulasiTest extends TestCase
             $catatan[$telat->siswa->nama],
         );
 
+        $this->operator->sekolah->update(['tampilan' => ['logo' => 'logo/lambang.webp', 'logo_kedua' => 'logo/tutwuri.webp']]);
         $this->actingAs($this->operator)->get('/operator/simulasi/laporan')->assertOk()
-            ->assertSee('LAPORAN GLADI BERSIH')
+            ->assertSeeInOrder(['/storage/logo/tutwuri.webp', 'LAPORAN GLADI BERSIH', 'SMK Uji', '/storage/logo/lambang.webp'], false)
             ->assertSee('SMK Uji')
             ->assertSee('Dikumpulkan otomatis');
 

@@ -47,11 +47,17 @@ class DataSiswaExcel
         $kertas->setTitle('Data siswa');
 
         foreach (self::JUDUL as $nomor => $nama) {
-            $kertas->setCellValue([$nomor + 1, 1], $nama);
+            $kertas->setCellValue([$nomor + 1, 5], $nama);
             $kertas->getColumnDimensionByColumn($nomor + 1)->setWidth(self::LEBAR[$nomor]);
         }
 
-        $baris = 2;
+        KopExcel::pasang($kertas, $sekolah, count(self::JUDUL), [
+            'DATA SISWA',
+            KopExcel::namaSekolah($sekolah),
+            'Tahun Pelajaran '.$kelas->first()->tahunAjaran->nama.'  ·  Diunduh '.now()->translatedFormat('j F Y'),
+        ]);
+
+        $baris = 6;
         $isi = ['Jenjang' => [], 'Jurusan' => [], 'Kelas' => []];
 
         foreach ($kelas as $satu) {
@@ -84,18 +90,18 @@ class DataSiswaExcel
 
         $akhir = $baris - 1;
 
-        $tabel = new Table('A1:I'.$akhir, 'DataSiswa');
+        $tabel = new Table('A5:I'.$akhir, 'DataSiswa');
         $tabel->setStyle((new TableStyle(TableStyle::TABLE_STYLE_MEDIUM2))->setShowRowStripes(true));
         $kertas->addTable($tabel);
 
-        $kertas->freezePane('A2');
+        $kertas->freezePane('A6');
         $kertas->getPageSetup()
             ->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)
             ->setPaperSize(PageSetup::PAPERSIZE_A4)
             ->setFitToWidth(1)
             ->setFitToHeight(0)
             ->setPrintArea('A1:I'.$akhir)
-            ->setRowsToRepeatAtTopByStartAndEnd(1, 1);
+            ->setRowsToRepeatAtTopByStartAndEnd(5, 5);
         // Kolom slicer sedikit lebar supaya nama kelas muat dua sebaris.
         foreach (['K', 'L', 'M'] as $kolom) {
             $kertas->getColumnDimension($kolom)->setWidth(13);
@@ -125,7 +131,8 @@ class DataSiswaExcel
         $nama = [];
         $slicer = '';
         $jangkar = '';
-        $barisMulai = 1;
+        // Sejajar kepala tabel di baris 5, di bawah kop.
+        $barisMulai = 4;
         $nomor = 0;
 
         foreach (self::SLICER as $judul => $kolom) {
@@ -153,7 +160,7 @@ class DataSiswaExcel
                 .'<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">'
                 .'<mc:Choice xmlns:sle15="http://schemas.microsoft.com/office/drawing/2012/slicer" Requires="sle15">'
                 .'<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr>'
-                .'<xdr:cNvPr id="'.($nomor + 1)."\" name=\"{$judul}\"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>"
+                .'<xdr:cNvPr id="'.(100 + $nomor)."\" name=\"{$judul}\"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>"
                 .'<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic>'
                 .'<a:graphicData uri="http://schemas.microsoft.com/office/drawing/2010/slicer">'
                 ."<sle:slicer xmlns:sle=\"http://schemas.microsoft.com/office/drawing/2010/slicer\" name=\"{$judul}\"/>"
@@ -167,9 +174,15 @@ class DataSiswaExcel
         }
 
         $zip->addFromString('xl/slicers/slicer1.xml', $kepala."<slicers {$ns}>{$slicer}</slicers>");
-        $zip->addFromString('xl/drawings/drawing1.xml', $kepala
-            .'<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" '
-            .'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'.$jangkar.'</xdr:wsDr>');
+
+        // Logo kop sudah ditulis PhpSpreadsheet ke drawing1.xml beserta
+        // rujukannya di lembar, jadi slicer menumpang di sana. Satu lembar
+        // hanya boleh punya satu drawing.
+        $gambarLogo = $zip->getFromName('xl/drawings/drawing1.xml');
+        $zip->addFromString('xl/drawings/drawing1.xml', $gambarLogo !== false
+            ? str_replace('</xdr:wsDr>', $jangkar.'</xdr:wsDr>', $gambarLogo)
+            : $kepala.'<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" '
+                .'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'.$jangkar.'</xdr:wsDr>');
 
         $hubungan = fn (string $id, string $jenis, string $tujuan) => "<Relationship Id=\"{$id}\" Type=\"{$jenis}\" Target=\"{$tujuan}\"/>";
         $relasiSlicerCache = 'http://schemas.microsoft.com/office/2007/relationships/slicerCache';
@@ -193,7 +206,9 @@ class DataSiswaExcel
 
         // Lembar: elemen drawing sebelum tableParts, dan ext x14:slicerList.
         $lembar = $zip->getFromName('xl/worksheets/sheet1.xml');
-        $lembar = str_replace('<tableParts', '<drawing r:id="rIdIrisanGambar"/><tableParts', $lembar);
+        if ($gambarLogo === false) {
+            $lembar = str_replace('<tableParts', '<drawing r:id="rIdIrisanGambar"/><tableParts', $lembar);
+        }
         $lembar = str_replace('</worksheet>', '<extLst><ext uri="{3A4CF648-6AED-40f4-86FF-DC5316D8AED3}" '
             .'xmlns:x15="http://schemas.microsoft.com/office/spreadsheetml/2010/11/main">'
             .'<x14:slicerList xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main">'
@@ -202,7 +217,7 @@ class DataSiswaExcel
 
         $relasiLembar = $zip->getFromName('xl/worksheets/_rels/sheet1.xml.rels');
         $zip->addFromString('xl/worksheets/_rels/sheet1.xml.rels', str_replace('</Relationships>',
-            $hubungan('rIdIrisanGambar', 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing', '../drawings/drawing1.xml')
+            ($gambarLogo === false ? $hubungan('rIdIrisanGambar', 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing', '../drawings/drawing1.xml') : '')
             .$hubungan('rIdIrisanDaftar', 'http://schemas.microsoft.com/office/2007/relationships/slicer', '../slicers/slicer1.xml')
             .'</Relationships>', $relasiLembar));
 
@@ -210,7 +225,7 @@ class DataSiswaExcel
         $timpa = fn (string $bagian, string $isi) => "<Override PartName=\"{$bagian}\" ContentType=\"{$isi}\"/>";
         $tambahan = implode('', array_map(fn ($n) => $timpa("/xl/slicerCaches/slicerCache{$n}.xml", 'application/vnd.ms-excel.slicerCache+xml'), range(1, count($nama))))
             .$timpa('/xl/slicers/slicer1.xml', 'application/vnd.ms-excel.slicer+xml')
-            .$timpa('/xl/drawings/drawing1.xml', 'application/vnd.openxmlformats-officedocument.drawing+xml');
+            .($gambarLogo === false ? $timpa('/xl/drawings/drawing1.xml', 'application/vnd.openxmlformats-officedocument.drawing+xml') : '');
         $zip->addFromString('[Content_Types].xml', str_replace('</Types>', $tambahan.'</Types>', $jenis));
 
         $zip->close();

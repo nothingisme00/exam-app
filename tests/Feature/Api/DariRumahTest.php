@@ -277,7 +277,7 @@ class DariRumahTest extends TestCase
         $this->assertTrue($rekap[0]['dari_rumah']);
         $this->assertSame(3, $rekap[0]['jumlah_keluar']);
 
-        $catatan = RekapNilaiExcel::buat($this->paket, $rekap)->getActiveSheet()->getCell('F5')->getValue();
+        $catatan = RekapNilaiExcel::buat($this->paket, $rekap)->getActiveSheet()->getCell('F6')->getValue();
         $this->assertStringContainsString('Dari rumah', $catatan);
         $this->assertStringContainsString('Keluar halaman 3 kali', $catatan);
     }

@@ -67,9 +67,11 @@ class StafTest extends TestCase
         $this->guru('Budi Santoso', 'hkrt48217', 'sandibudi');
         $this->guru('Sari Honorer', 'pqmn23456', null);
         $this->guru('Guru Pindah', 'wxyz34567', 'sandilama')->update(['aktif' => false]);
+        $this->operator->sekolah->update(['tampilan' => ['logo' => 'logo/lambang.webp', 'logo_kedua' => 'logo/tutwuri.webp']]);
 
         $this->actingAs($this->operator)->get('/operator/staf/akun-guru')
             ->assertOk()
+            ->assertSeeInOrder(['/storage/logo/tutwuri.webp', 'DAFTAR AKUN GURU', '/storage/logo/lambang.webp'], false)
             // Berkop resmi seperti daftar nilai, permintaan pemilik produk
             // 12 November 2026, tanpa tanda tangan.
             ->assertSeeInOrder(['DAFTAR AKUN GURU', 'Alamat masuk', 'Jumlah guru', 'Tanggal cetak'])

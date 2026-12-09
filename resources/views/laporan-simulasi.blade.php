@@ -99,13 +99,17 @@
 
     <div class="lembar">
         <div class="kop">
-            @if ($logo)<img src="{{ $logo }}" alt="">@endif
+            @if ($logo || $logoKedua)
+                @if ($logoKedua)<img src="{{ $logoKedua }}" alt="">@else<div class="pengimbang"></div>@endif
+            @endif
             <div class="teks">
                 <p class="judul">LAPORAN GLADI BERSIH</p>
                 <p class="sekolah">{{ $sekolah }}</p>
                 <p>{{ $hari }}</p>
             </div>
-            @if ($logo)<div class="pengimbang"></div>@endif
+            @if ($logo || $logoKedua)
+                @if ($logo)<img src="{{ $logo }}" alt="">@else<div class="pengimbang"></div>@endif
+            @endif
         </div>
 
         <table class="info">

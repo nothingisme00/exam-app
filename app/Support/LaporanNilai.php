@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\PaketUjian;
 use App\Models\Sekolah;
+use Illuminate\Support\Arr;
 
 // Isi daftar nilai kertas satu paket, laporan-nilai.blade.php. Dipakai cetak
 // guru dan tombol Cetak di tiap baris mapel Hasil ujian operator, supaya
@@ -21,7 +22,7 @@ class LaporanNilai
         return [
             'sekolah' => $sekolah->nama,
             'simulasi' => $sekolah->adalahLatihan(),
-            'logo' => TampilanSekolah::merek($sekolah)['logo'],
+            ...Arr::only(TampilanSekolah::logoKop($sekolah), ['logo', 'logoKedua']),
             'paket' => $paket,
             'jenis' => TampilanSekolah::sebutan($sekolah)[$paket->jenis_ujian] ?? $paket->jenis_ujian,
             'tahunAjaran' => 'Semester '.($tahun->semester === 1 ? 'Ganjil' : 'Genap').' · Tahun Pelajaran '.$tahun->nama,

@@ -174,7 +174,8 @@ class RaporController extends Controller
         return view('rapor', [
             'judul' => $jenis === 'tengah' ? 'LAPORAN HASIL BELAJAR TENGAH SEMESTER' : 'LAPORAN HASIL BELAJAR',
             'sekolah' => $sekolah,
-            'logo' => TampilanSekolah::merek($sekolah)['logo'],
+            'logo' => ($kop = TampilanSekolah::logoKop($sekolah))['logo'],
+            'logoKedua' => $kop['logoKedua'],
             'kepala' => $tampilan['kepala_sekolah'],
             'nipKepala' => $tampilan['nip_kepala_sekolah'],
             'sebutanNomorKepala' => $tampilan['sebutan_nomor_kepala'],

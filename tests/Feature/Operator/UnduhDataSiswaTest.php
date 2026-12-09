@@ -45,7 +45,9 @@ class UnduhDataSiswaTest extends TestCase
         $this->assertStringContainsString('Data siswa 2026-2027.xlsx', $jawaban->headers->get('content-disposition'));
 
         $kertas = $this->baca($jawaban)->getActiveSheet();
-        $baris = $kertas->rangeToArray('A1:I'.$kertas->getHighestDataRow(), null, false, false);
+        // Baris 1 sampai 3 kop, tabelnya mulai baris 5.
+        $this->assertSame(['DATA SISWA', $admin->sekolah->nama], [$kertas->getCell('A1')->getValue(), $kertas->getCell('A2')->getValue()]);
+        $baris = $kertas->rangeToArray('A5:I'.$kertas->getHighestDataRow(), null, false, false);
 
         $this->assertSame(['Jenjang', 'Kelas', 'No absen', 'NISN', 'Nama', 'Jurusan', 'Agama', 'Username', 'Kata sandi'], $baris[0]);
         $this->assertCount(4, $baris);

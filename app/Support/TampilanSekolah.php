@@ -101,6 +101,21 @@ class TampilanSekolah
         ];
     }
 
+    // Dua logo kop lembar cetak dan Excel, keputusan pemilik produk 9 Desember
+    // 2026. Sekolah latihan sengaja tanpa logo, jadi kopnya logo sekolah asli.
+    // Jalurnya untuk Excel, alamatnya untuk lembar cetak.
+    public static function logoKop(Sekolah $sekolah): array
+    {
+        $isi = self::isi($sekolah->adalahLatihan() ? Sekolah::find($sekolah->latihan_untuk_id) : $sekolah);
+
+        return [
+            'logo' => self::alamatBerkas($isi['logo']),
+            'logoKedua' => self::alamatBerkas($isi['logo_kedua']),
+            'jalurLogo' => $isi['logo'],
+            'jalurLogoKedua' => $isi['logo_kedua'],
+        ];
+    }
+
     public static function alamatBerkas(?string $jalur): ?string
     {
         return $jalur ? Storage::disk('public')->url($jalur) : null;

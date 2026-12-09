@@ -124,13 +124,17 @@
         @php($bernilai = $siswa->whereNotNull('nilai'))
         <div class="lembar">
             <div class="kop">
-                @if ($logo)<img src="{{ $logo }}" alt="">@endif
+                @if ($logo || $logoKedua)
+                    @if ($logoKedua)<img src="{{ $logoKedua }}" alt="">@else<div class="pengimbang"></div>@endif
+                @endif
                 <div class="teks">
                     <p class="judul">DAFTAR NILAI PESERTA UJIAN</p>
                     <p class="sekolah">{{ $sekolah }}</p>
                     <p>{{ $jenis }} · {{ $tahunAjaran }}</p>
                 </div>
-                @if ($logo)<div class="pengimbang"></div>@endif
+                @if ($logo || $logoKedua)
+                    @if ($logo)<img src="{{ $logo }}" alt="">@else<div class="pengimbang"></div>@endif
+                @endif
             </div>
 
             <table class="info">
