@@ -9,7 +9,7 @@ export const KEADAAN = {
 
 <script setup>
 import { Link, usePage } from '@inertiajs/vue3'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { pesanGagal } from '../pertolongan.js'
 import { tanya } from '../tanya.js'
 import { ambil, kirim } from '../ujian/kirim.js'
@@ -96,6 +96,18 @@ const dariRumahDiLembar = computed(() => operator.value
 // lewat Izinkan masuk ulang saat HP-nya terputus. Dulu tombol itu tetap
 // tampil untuk pengawas lalu ditolak server.
 const terkunci = computed(() => props.orang.terkunci)
+
+// Kartu yang baru saja terkunci berkedip dua kali lewat garis luar, supaya
+// mata pengawas tertarik ke kartunya selagi sirene berbunyi. Hanya saat
+// berubah dari terbuka ke terkunci, bukan saat halaman dibuka, dan kelasnya
+// dilepas lagi supaya kartu yang dipindah urutannya tidak berkedip ulang.
+const kedip = ref(false)
+watch(terkunci, (baru, lama) => {
+    if (baru && ! lama) {
+        kedip.value = true
+        setTimeout(() => (kedip.value = false), 1400)
+    }
+})
 const hanyaOperator = computed(() => terkunci.value && props.orang.dari_rumah && ! operator.value)
 
 const bisaMasukUlang = computed(() => berjalan.value && ! props.orang.sesi_ditutup && ! hanyaOperator.value)
@@ -353,7 +365,7 @@ async function bukaKembali() {
          col-span-full, karena urutan ujiannya digambar mendatar. -->
     <li
         class="flex flex-col overflow-hidden rounded-2xl border-2"
-        :class="[WARNA_KARTU[lencana.warna], { 'ring-2 ring-red-500 ring-inset': terkunci, 'col-span-full': orang.urutan }]"
+        :class="[WARNA_KARTU[lencana.warna], { 'ring-2 ring-red-500 ring-inset': terkunci, 'kedip-kunci': kedip, 'col-span-full': orang.urutan }]"
     >
         <component
             :is="seluruhnyaTombol ? 'button' : 'div'"

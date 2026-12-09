@@ -6,9 +6,10 @@ export const pertanyaan = ref(null)
 
 // Tulisan tombol kedua boleh diganti lewat batal, misalnya Hanya paket baru,
 // untuk pertanyaan yang jawaban tidaknya tetap melanjutkan sesuatu.
-export function tanya(isi, { tombol = 'Lanjutkan', batal = 'Batal', bahaya = false } = {}) {
+// Dengan tahan, tombolnya harus ditekan dan ditahan, lihat TombolTahan.vue.
+export function tanya(isi, { tombol = 'Lanjutkan', batal = 'Batal', bahaya = false, tahan = false } = {}) {
     return new Promise((jawab) => {
-        pertanyaan.value = { isi, tombol, batal, bahaya, jawab }
+        pertanyaan.value = { isi, tombol, batal, bahaya, tahan, jawab }
     })
 }
 

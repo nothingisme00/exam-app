@@ -508,6 +508,44 @@ body {
         }
     }
 
+    /* Kartu siswa yang baru terkunci di Pemantauan, dua kali 700 ms. Lewat
+       outline supaya cincin merah dari ring tetap ada dan tidak ada yang
+       bergeser. Dipasang BarisPeserta.vue hanya saat baru terkunci. */
+    .kedip-kunci {
+        animation: kedip-kunci 700ms var(--ease-muncul) 2;
+    }
+
+    @keyframes kedip-kunci {
+        from {
+            outline: 3px solid var(--color-red-500);
+            outline-offset: 0;
+        }
+
+        to {
+            outline: 3px solid transparent;
+            outline-offset: 8px;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .kedip-kunci {
+            animation: none;
+        }
+    }
+
+    /* Isi tombol tekan tahan di kartu tanya, dari kiri ke kanan selama 1,5
+       detik, lalu kembali 200 ms kalau dilepas sebelum penuh. Tetap jalan
+       walau gerak dikurangi, karena itu tanda kemajuan, bukan hiasan. */
+    .isi-tahan {
+        clip-path: inset(0 100% 0 0);
+        transition: clip-path 200ms var(--ease-muncul);
+    }
+
+    .isi-tahan-jalan {
+        clip-path: inset(0 0 0 0);
+        transition: clip-path 1500ms linear;
+    }
+
     .ubin-tindakan {
         @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-lg;
     }

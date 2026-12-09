@@ -78,6 +78,7 @@ const ringkas = computed(() => {
             />
         </button>
 
+        <Transition enter-from-class="opacity-0" enter-active-class="transition-opacity duration-150 ease-muncul motion-reduce:transition-none">
         <ul v-if="! dibagi || dibuka" :class="dibagi ? 'ml-3 border-l-2 border-slate-200 pl-1' : ''">
             <li v-for="satu in props.isi" :key="satu.id + '|' + (satu.mapel ?? '')">
                 <Link
@@ -94,5 +95,6 @@ const ringkas = computed(() => {
                 </Link>
             </li>
         </ul>
+        </Transition>
     </div>
 </template>

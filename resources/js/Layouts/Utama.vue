@@ -8,6 +8,7 @@ import { JEDA_PERIKSA_DETIK, isiKartu, perluTampil, periksaPembaruan, tandaiDitu
 import { segarBerkala } from '../segar.js'
 import { buangSemuaDraf } from '../soal/draf.js'
 import { jawabPertanyaan, pertanyaan } from '../tanya.js'
+import TombolTahan from '../Komponen/TombolTahan.vue'
 import { bacaTema, pasangTema, simpanTema } from '../tema.js'
 import Ikon from '../Komponen/Ikon.vue'
 import KartuPembaruan from '../Komponen/KartuPembaruan.vue'
@@ -572,6 +573,7 @@ function tekanUrungkan() {
                              ikon. Garisnya border, bukan elemen absolute, supaya
                              offsetParent butir tetap daftarMenu dan pil tetap
                              tepat letaknya. -->
+                        <Transition enter-from-class="opacity-0" enter-active-class="transition-opacity duration-150 ease-muncul motion-reduce:transition-none">
                         <ul
                             v-show="terbuka(satu)"
                             :id="'kelompok-' + urutan"
@@ -617,6 +619,7 @@ function tekanUrungkan() {
                                 </Link>
                             </li>
                         </ul>
+                        </Transition>
                     </div>
                 </div>
             </nav>
@@ -940,10 +943,13 @@ function tekanUrungkan() {
 
         <KartuPopup v-if="pertanyaan" @tutup="jawabPertanyaan(false)">
             <p class="text-base">{{ pertanyaan.isi }}</p>
+            <p v-if="pertanyaan.tahan" id="keterangan-tahan" class="mt-2 text-sm text-slate-600">Tekan dan tahan tombol {{ pertanyaan.tombol }} sampai penuh.</p>
 
             <template #tombol>
                 <button type="button" class="tombol tombol-sekunder" @click="jawabPertanyaan(false)">{{ pertanyaan.batal }}</button>
+                <TombolTahan v-if="pertanyaan.tahan" :tulisan="pertanyaan.tombol" keterangan="keterangan-tahan" @selesai="jawabPertanyaan(true)" />
                 <button
+                    v-else
                     type="button"
                     class="tombol"
                     :class="pertanyaan.bahaya ? 'tombol-bahaya' : 'tombol-utama'"

@@ -13613,12 +13613,9 @@ dan kelompok menu juga menggeser isi, dan itu memang diminta operator.
 ## Perubahan 9 Desember 2026: gerak kecil di layar operator
 
 Hasil skill find-animation-opportunities, ketiganya dikerjakan atas permintaan
-pemilik produk. Lima tempat lain sengaja tidak digerakkan: buka tutup kelompok
-menu (dipakai puluhan kali sehari), kartu hari dan tabel Jadwal ujian (data
-padat, tersendat di HP 2 GB), kartu siswa terkunci di Pemantauan (sirene dan
-cincin merah sudah cukup), Salin yang berganti Tersalin, dan tekan tahan untuk
-Batalkan ujian (sudah dijaga `tanya`). Jangan menambahkannya tanpa bertanya.
-Tidak ada perubahan server.
+pemilik produk. Lima tempat yang semula saya tolak ikut dikerjakan di hari yang
+sama atas permintaan pemilik produk dengan syarat tetap ringan, lihat butir 4
+sampai 8. Tidak ada perubahan server.
 
 1. **Kartu popup dan lembar muncul bergerak,** kelas `popup` dan
    `popup-lembar` di `KartuPopup.vue` dengan aturan `dialog.popup[open]` dan
@@ -13642,3 +13639,36 @@ Diperiksa lewat Chrome di 390 dan 1366 piksel: lembar 40 ms sesudah dibuka
 masih di tengah jalan, kartu tengah 40 ms sesudah dibuka masih `opacity`
 0,75, ubin bergeser 1 piksel saat ditekan, dan ruang yang baru terisi memakai
 kelas gerak masuk.
+
+Lima tambahan yang ringan. Tidak ada yang menggerakkan tinggi atau tata letak,
+semuanya `opacity`, `outline`, atau `clip-path`:
+
+4. **Kelompok menu bilah samping memudar masuk** 150 ms `ease-muncul` lewat
+   `<Transition>` di `Utama.vue`, hanya saat dibuka. Tanpa `appear`, jadi tiap
+   pindah halaman yang memasang ulang `Utama.vue` tidak ikut memudar.
+5. **Isi kartu hari Jadwal ujian dan sel tabel yang berisi lebih dari satu
+   (`SelJadwal.vue`) memudar masuk** dengan cara yang sama. Tingginya tetap
+   langsung, karena menggerakkan tinggi tabel besar tersendat di HP 2 GB.
+6. **Kartu siswa yang baru terkunci berkedip dua kali** lewat kelas
+   `kedip-kunci` (garis luar merah yang meregang dan pudar, 700 ms). Dipasang
+   `BarisPeserta.vue` lewat `watch` hanya saat `terkunci` berubah dari false ke
+   true, lalu dilepas sesudah 1,4 detik, karena kartu yang dipindah urutannya
+   oleh Vue memulai ulang animasi CSS. Belum dilihat dengan ujian sungguhan.
+7. **Salin dan Tersalin di `TulisanTetap.vue` memudar silang** 150 ms. Tetap
+   `invisible`, bukan hanya `opacity`, supaya pembaca layar tidak membaca
+   keduanya.
+8. **Tekan tahan 1,5 detik untuk Batalkan ujian dan Hapus semua impor,** lewat
+   `tanya(..., { tahan: true })` dan `Komponen/TombolTahan.vue`. Isi merah
+   muda mengisi dari kiri lewat `clip-path`, kembali 200 ms kalau dilepas.
+   Jawabannya dari `setTimeout`, bukan `transitionend`, supaya tetap jalan di
+   browser yang tidak menggerakkannya. Bisa lewat mouse, jari, Spasi, dan
+   Enter, dan kartunya menulis "Tekan dan tahan tombol ... sampai penuh."
+   Tindakan berat lain tetap ketuk biasa. Tambahkan `tahan: true` hanya kalau
+   akibatnya sebesar dua ini.
+
+Diperiksa lewat Chrome di 390 dan 1366 piksel: kelompok menu dan kartu hari
+40 ms sesudah dibuka masih `opacity` 0,8 dan 0,63, Salin 50 ms sesudah ditekan
+0,4 lawan 0,6 dengan lebar tombol tetap, tombol tahan setengah terisi di 700
+ms dan kosong lagi sesudah dilepas tanpa mengirim apa pun, lalu mengirim
+sesudah ditahan penuh lewat mouse maupun Spasi (kirimannya dicegat, dan kedua
+mapel SMK Contoh dipakai paket sehingga tidak ada yang terhapus).

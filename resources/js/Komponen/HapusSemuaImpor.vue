@@ -12,7 +12,7 @@ const props = defineProps({
 })
 
 async function hapus() {
-    if (await tanya('Hapus semua ' + props.sebutan + '? ' + props.dilewati + ' Tidak bisa dibatalkan.', { tombol: 'Hapus semua', bahaya: true })) {
+    if (await tanya('Hapus semua ' + props.sebutan + '? ' + props.dilewati + ' Tidak bisa dibatalkan.', { tombol: 'Hapus semua', bahaya: true, tahan: true })) {
         router.delete(props.alamat, { preserveScroll: true })
     }
 }

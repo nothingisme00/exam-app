@@ -110,7 +110,7 @@ async function batalkan(sesi, ujian) {
     const isi = 'Batalkan ' + ujian.nama + ' jam ' + sesi.jam + '? '
         + angka(ujian.siswa) + ' siswa keluar dari ' + angka(ujian.ruang) + ' ruang. Ruang yang jadi kosong ikut dihapus.'
 
-    if (await tanya(isi, { tombol: 'Batalkan ujian', batal: 'Kembali', bahaya: true })) {
+    if (await tanya(isi, { tombol: 'Batalkan ujian', batal: 'Kembali', bahaya: true, tahan: true })) {
         router.post('/operator/sesi/batalkan', { paket_id: ujian.id, jadwal_mulai: sesi.mulai }, { preserveScroll: true })
     }
 }
@@ -285,6 +285,8 @@ async function batalkan(sesi, ujian) {
                             </button>
                         </h2>
 
+                        <!-- Isi hari memudar masuk 150 ms saat dibuka, tanpa menggerakkan tinggi supaya ringan di HP murah. Menutup seketika. -->
+                        <Transition enter-from-class="opacity-0" enter-active-class="transition-opacity duration-150 ease-muncul motion-reduce:transition-none">
                         <div v-if="hariDibuka(satu)" :id="'isi-' + satu.tanggal" class="space-y-3 px-4 pb-4 @3xl:px-5 @3xl:pb-5">
                             <!-- Satu jenjang tampil sekali lewat tombol X, XI,
                                  XII, keputusan pemilik produk 29 November 2026,
@@ -366,6 +368,7 @@ async function batalkan(sesi, ujian) {
                                 </TabelKelasJam>
                             </template>
                         </div>
+                        </Transition>
                     </section>
                 </div>
             </div>
