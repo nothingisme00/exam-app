@@ -126,8 +126,8 @@
             <div class="kop">
                 @if ($logo)<img src="{{ $logo }}" alt="">@endif
                 <div class="teks">
-                    <p class="sekolah">{{ $sekolah }}</p>
                     <p class="judul">DAFTAR NILAI PESERTA UJIAN</p>
+                    <p class="sekolah">{{ $sekolah }}</p>
                     <p>{{ $jenis }} · {{ $tahunAjaran }}</p>
                 </div>
                 @if ($logo)<div class="pengimbang"></div>@endif
@@ -156,6 +156,7 @@
                         <th>Nama</th>
                         @if ($adaBenar)<th class="angka">Benar</th><th class="angka">Salah</th>@endif
                         <th class="angka">Nilai</th>
+                        <th class="angka">Nilai Bulat</th>
                         <th class="waktu">Waktu</th>
                     </tr>
                 </thead>
@@ -172,6 +173,9 @@
                                 <td class="angka">{{ $satu['nilai'] === null ? '-' : max(0, $jumlahSoal - $satu['jumlah_benar']) }}</td>
                             @endif
                             <td class="angka">{{ $satu['nilai'] ?? '-' }}</td>
+                            {{-- Setengah dibulatkan ke atas, permintaan pemilik produk
+                                 9 Desember 2026. --}}
+                            <td class="angka">{{ $satu['nilai'] === null ? '-' : (int) round((float) $satu['nilai']) }}</td>
                             <td class="waktu">{{ $satu['lama_menit'] === null ? '-' : $satu['lama_menit'].' menit' }}</td>
                         </tr>
                     @endforeach

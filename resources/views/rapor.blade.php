@@ -123,8 +123,8 @@
             <div class="kop">
                 @if ($logo)<img src="{{ $logo }}" alt="">@endif
                 <div class="teks">
-                    <p class="sekolah">{{ $sekolah->nama }}</p>
                     <p class="judul">{{ $judul }}</p>
+                    <p class="sekolah">{{ $sekolah->nama }}</p>
                 </div>
                 @if ($logo)<div class="pengimbang"></div>@endif
             </div>

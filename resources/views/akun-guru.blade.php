@@ -112,8 +112,8 @@
         <div class="kop">
             @if ($logo)<img src="{{ $logo }}" alt="">@endif
             <div class="teks">
-                <p class="sekolah">{{ $sekolah }}</p>
                 <p class="judul">DAFTAR AKUN GURU{{ $simulasi ? ' SIMULASI' : '' }}</p>
+                <p class="sekolah">{{ $sekolah }}</p>
                 <p>Aplikasi {{ $aplikasi }}@if ($tahunAjaran) · Tahun Pelajaran {{ $tahunAjaran }}@endif</p>
             </div>
             @if ($logo)<div class="pengimbang"></div>@endif

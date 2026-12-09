@@ -72,7 +72,7 @@ class LaporanNilaiTest extends TestCase
             ->assertSeeInOrder([
                 'DAFTAR NILAI PESERTA UJIAN', 'Semester Ganjil · Tahun Pelajaran 2026/2027',
                 'Mata pelajaran', 'Matematika', 'XII DKV 1',
-                'Nomor', 'NISN', 'Nama', 'Benar', 'Salah', 'Nilai', 'Waktu',
+                'Nomor', 'NISN', 'Nama', 'Benar', 'Salah', 'Nilai', 'Nilai Bulat', 'Waktu',
                 'Andi Saputra', 'Siti Rahma', 'Rata rata nilai kelas', '75', '('.$this->guru->nama.')',
                 'DAFTAR NILAI PESERTA UJIAN', 'XII DKV 2', 'Bayu Pratama', '90',
             ]);
@@ -166,6 +166,26 @@ class LaporanNilaiTest extends TestCase
             ->assertSeeInOrder([
                 '<th class="angka">Benar</th>', '<th class="angka">Salah</th>', '<th class="angka">Nilai</th>',
                 'Siti Rahma', '<td class="angka">1</td>', '<td class="angka">2</td>', '<td class="angka">80</td>',
+            ], false);
+    }
+
+    // Permintaan pemilik produk 9 Desember 2026: judul lembar di baris
+    // paling atas kop, nama sekolah di bawahnya, dan kolom Nilai Bulat yang
+    // membulatkan ke bilangan terdekat dengan setengah ke atas.
+    public function test_kop_berjudul_di_atas_dan_nilai_dibulatkan(): void
+    {
+        $this->peserta->forceFill(['nilai' => 76.5])->save();
+        $this->tempatkan('Andi Saputra', $this->kelas, ['nilai' => 76.4]);
+        $this->tempatkan('Bayu Pratama', $this->kelas, ['status' => 'belum_masuk', 'hadir' => false]);
+
+        $this->actingAs($this->guru)->get($this->alamat())
+            ->assertOk()
+            ->assertSeeInOrder(['<p class="judul">DAFTAR NILAI PESERTA UJIAN</p>', '<p class="sekolah">'], false)
+            ->assertSeeInOrder([
+                '<th class="angka">Nilai</th>', '<th class="angka">Nilai Bulat</th>',
+                'Andi Saputra', '<td class="angka">76.4', '<td class="angka">76</td>',
+                'Bayu Pratama', '<td class="angka">-</td>', '<td class="angka">-</td>',
+                'Siti Rahma', '<td class="angka">76.5', '<td class="angka">77</td>',
             ], false);
     }
 

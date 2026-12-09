@@ -149,8 +149,8 @@
                     @if ($logoKedua)<img src="{{ $logoKedua }}" alt="">@else<div class="pengimbang"></div>@endif
                 @endif
                 <div class="teks">
-                    <p class="sekolah">{{ $sekolah }}</p>
                     <p class="judul">HASIL UJIAN</p>
+                    <p class="sekolah">{{ $sekolah }}</p>
                     <p class="ujian">{{ $ujian }} · Semester {{ $semester }} · Tahun Pelajaran {{ $tahunPelajaran }}</p>
                     @if ($alamat !== '')<p class="alamat">{{ $alamat }}</p>@endif
                 </div>

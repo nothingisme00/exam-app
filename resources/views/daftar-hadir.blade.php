@@ -180,8 +180,8 @@
                 @if ($logoKedua)<img src="{{ $logoKedua }}" alt="">@else<div class="pengimbang"></div>@endif
             @endif
             <div class="teks">
-                <p class="sekolah">{{ $sekolah }}</p>
                 <p class="judul">DAFTAR HADIR PESERTA UJIAN</p>
+                <p class="sekolah">{{ $sekolah }}</p>
                 <p class="ujian">{{ $satuLembar['ujian'] ? $satuLembar['ujian'].' · ' : '' }}Tahun Pelajaran {{ $tahunPelajaran }}</p>
                 @if ($alamat !== '')<p class="alamat">{{ $alamat }}</p>@endif
             </div>

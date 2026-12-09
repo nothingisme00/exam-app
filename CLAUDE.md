@@ -13513,3 +13513,20 @@ dihapus lagi: kisi tiga sampai empat kolom di laptop, satu kolom di HP tanpa
 geser ke samping, pil tergeser di HP, urutan mendatar dan menurun, dan Semua
 siswa hari ini. Mode gelap dan tablet 768 belum dilihat. Tesnya di
 `UjianBeruntunTest` dan `tests/js/hadir.test.js`.
+
+## Perubahan 9 Desember 2026: judul kop di atas dan kolom Nilai Bulat
+
+**Kop semua lembar cetak: judul lembar di baris paling atas, nama sekolah di
+baris kedua,** permintaan pemilik produk. Berlaku di daftar hadir, absen
+pengawas, hasil ujian, daftar nilai, akun guru, laporan gladi, dan rapor.
+Kartu ujian sudah begitu sejak awal. Hanya dua baris `<p class="judul">` dan
+`<p class="sekolah">` yang ditukar, ukuran hurufnya tidak, jadi tinggi kop dan
+takaran A4 tidak berubah. Lembar cetak baru ikut urutan ini.
+
+**Daftar nilai (`laporan-nilai.blade.php`) punya kolom Nilai Bulat** sesudah
+Nilai, permintaan pemilik produk. Isinya `(int) round((float) nilai)`, jadi
+setengah dibulatkan ke atas (76,5 jadi 77), strip untuk yang belum bernilai.
+Kolom Nilai berdesimal tetap ada. Berlaku untuk cetak guru dan operator karena
+satu view. Excel rekap, layar Rekap nilai, dan rata rata kelas tidak berubah.
+
+Tesnya `test_kop_berjudul_di_atas_dan_nilai_dibulatkan` di `LaporanNilaiTest`.
