@@ -2,6 +2,7 @@
 import { Link } from '@inertiajs/vue3'
 import { ref } from 'vue'
 import Utama from '../../Layouts/Utama.vue'
+import TulisanTetap from '../../Komponen/TulisanTetap.vue'
 
 // Tampil sekali sesudah kode dari HP dinyalakan atau kode cadangan dibuat
 // ulang. Server hanya menyimpan sidiknya, jadi halaman ini tidak bisa dibuka
@@ -37,7 +38,7 @@ async function salin() {
 
             <div class="flex flex-wrap gap-3">
                 <button type="button" class="tombol tombol-sekunder" @click="salin">
-                    {{ tersalin ? 'Tersalin' : 'Salin' }}
+                    <TulisanTetap :tulisan="['Salin', 'Tersalin']" :tampil="tersalin ? 'Tersalin' : 'Salin'" />
                 </button>
                 <Link href="/superadmin" class="tombol tombol-utama">Sudah saya catat</Link>
             </div>

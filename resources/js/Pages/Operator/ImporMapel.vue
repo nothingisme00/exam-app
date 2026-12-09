@@ -8,6 +8,7 @@ import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import UnggahExcel from '../../Komponen/UnggahExcel.vue'
 import Utama from '../../Layouts/Utama.vue'
+import TulisanTetap from '../../Komponen/TulisanTetap.vue'
 
 // Satu halaman untuk unggah dan periksa, seperti impor guru. Kesalahan
 // diperbaiki di Excel lalu diunggah ulang.
@@ -160,7 +161,7 @@ function simpan() {
                     :disabled="menyimpan || jumlahKesalahan > 0 || baru.length === 0"
                     @click="simpan"
                 >
-                    {{ menyimpan ? 'Menyimpan' : 'Simpan ' + baru.length + ' mapel' }}
+                    <TulisanTetap :tulisan="['Simpan ' + baru.length + ' mapel', 'Menyimpan']" :tampil="menyimpan ? 'Menyimpan' : 'Simpan ' + baru.length + ' mapel'" />
                 </button>
             </div>
         </template>

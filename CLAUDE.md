@@ -13578,3 +13578,34 @@ NO, NISN, NAMA, KELAS, NO ABSEN, BENAR, SALAH, NILAI, NILAI BULAT, WAKTU
 Diperiksa lewat Excel 2016 laptop dengan paket 21 SMK Contoh dan nilai contoh:
 selembar, nilai 72,50 jadi 73. Tesnya
 `test_excel_mengikuti_kolom_cetak_dan_lebih_lengkap` di `LaporanNilaiTest`.
+
+## Perubahan 9 Desember 2026: pergeseran tata letak di layar operator
+
+Pemilik produk minta layar operator diperiksa supaya tidak ada isi yang
+melompat sendiri. Diukur dengan skrip Playwright dari skill fix-layout-shift
+di scratchpad, bukan /browse, atas izin pemilik produk karena /browse tidak
+bisa memperlambat jaringan: 19 halaman operator di Slow 4G tanpa cache, lebar
+390 dan 1440. **Saat memuat semuanya 0 pergeseran,** karena aplikasi
+digambar sekaligus di browser sesudah JavaScript dan datanya tiba, dan huruf
+Inter selesai diunduh sebelum halaman pertama tergambar. Huruf cadangan
+berukuran sama sengaja belum dibuat karena tidak terukur ada pergeseran.
+Tidak ada migrasi.
+
+Yang dibetulkan:
+
+1. **Tulisan tombol yang berganti lewat `Komponen/TulisanTetap.vue`.** Semua
+   tulisan ditumpuk di satu sel dan yang lain `invisible`, jadi tombol selalu
+   selebar tulisan terpanjang. Dulu Salin link jadi Tersalin menggeser tombol
+   merah Ganti link 8 piksel tepat sesudah diketuk. Dipakai Salin dan
+   Tersalin di Link pengawas bersama, rinci jadwal, Simulasi, Pemantauan
+   ujian, dan kode cadangan superadmin, serta Simpan dan Menyimpan di impor
+   guru dan mapel. Tombol baru yang tulisannya berganti wajib memakainya.
+2. **Kartu Link pengawas bersama sama bentuknya sebelum dan sesudah link
+   dibuat:** isian baca saja bertulisan samar Belum ada link dan tombol Buat
+   link di baris tombol. Dulu kartunya tumbuh 62 piksel begitu link tiba dari
+   server dan seluruh daftar Jadwal ujian di bawahnya turun.
+
+Diputuskan dibiarkan: pesan merah di bawah isian yang mendorong tombol Simpan
+turun sesudah kiriman ditolak. Menyisakan satu baris kosong di tiap isian
+ditawarkan dan tidak dipilih, supaya formulir tetap rapat. Membuka formulir
+dan kelompok menu juga menggeser isi, dan itu memang diminta operator.

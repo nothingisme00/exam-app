@@ -8,6 +8,7 @@ import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import UnggahExcel from '../../Komponen/UnggahExcel.vue'
 import Utama from '../../Layouts/Utama.vue'
+import TulisanTetap from '../../Komponen/TulisanTetap.vue'
 
 // Satu halaman untuk unggah dan periksa, seperti impor siswa. Kesalahan
 // diperbaiki di Excel lalu diunggah ulang, jadi tidak ada penyuntingan di sini.
@@ -172,7 +173,7 @@ function simpan() {
                     :disabled="menyimpan || jumlahKesalahan > 0 || siapDisimpan === 0"
                     @click="simpan"
                 >
-                    {{ menyimpan ? 'Menyimpan' : 'Simpan ' + siapDisimpan + ' guru' }}
+                    <TulisanTetap :tulisan="['Simpan ' + siapDisimpan + ' guru', 'Menyimpan']" :tampil="menyimpan ? 'Menyimpan' : 'Simpan ' + siapDisimpan + ' guru'" />
                 </button>
             </div>
         </template>

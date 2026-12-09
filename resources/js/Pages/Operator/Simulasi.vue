@@ -12,6 +12,7 @@ import { salinTeks } from '../../salin.js'
 import { muatUlang, segarBerkala } from '../../segar.js'
 import { tanya } from '../../tanya.js'
 import { urutkanRuang } from '../../urutRuang.js'
+import TulisanTetap from '../../Komponen/TulisanTetap.vue'
 
 // Gladi bersih operator, guru, pengawas, dan siswa di sekolah latihan
 // tersendiri, keputusan pemilik produk 18 November 2026. Isinya dibuat
@@ -579,7 +580,7 @@ watch(() => props.latihan?.kelas, (kelas) => {
                                 <p class="text-base font-medium break-all">{{ latihan.alamat }}</p>
                             </div>
                             <button type="button" class="tombol tombol-sekunder tombol-kecil shrink-0" @click="salin('alamat', latihan.alamat)">
-                                {{ tersalin === 'alamat' ? 'Tersalin' : 'Salin' }}
+                                <TulisanTetap :tulisan="['Salin', 'Tersalin']" :tampil="tersalin === 'alamat' ? 'Tersalin' : 'Salin'" />
                             </button>
                         </li>
 
@@ -657,11 +658,11 @@ watch(() => props.latihan?.kelas, (kelas) => {
                                 <p class="font-mono text-sm break-all text-slate-600 select-all">{{ latihan.link_bersama }}</p>
                             </div>
                             <button type="button" class="tombol tombol-utama tombol-kecil shrink-0" @click="salin('bersama', latihan.link_bersama)">
-                                {{ tersalin === 'bersama' ? 'Tersalin' : 'Salin link' }}
+                                <TulisanTetap :tulisan="['Salin link', 'Tersalin']" :tampil="tersalin === 'bersama' ? 'Tersalin' : 'Salin link'" />
                             </button>
                         </div>
                         <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="salin('semua', semuaLink)">
-                            {{ tersalin === 'semua' ? 'Tersalin' : 'Salin semua link' }}
+                            <TulisanTetap :tulisan="['Salin semua link', 'Tersalin']" :tampil="tersalin === 'semua' ? 'Tersalin' : 'Salin semua link'" />
                         </button>
                     </div>
 

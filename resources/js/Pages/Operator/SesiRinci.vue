@@ -7,6 +7,7 @@ import KartuPopup from '../../Komponen/KartuPopup.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { batasBagian, rencanaBagi } from '../../jadwal.js'
 import { tanya } from '../../tanya.js'
+import TulisanTetap from '../../Komponen/TulisanTetap.vue'
 
 const props = defineProps({
     sesi: { type: Object, required: true },
@@ -357,7 +358,7 @@ async function hapusJadwal() {
                         @focus="$event.target.select()"
                     >
                     <button type="button" class="tombol tombol-utama shrink-0" @click="salin">
-                        {{ tersalin ? 'Tersalin' : 'Salin' }}
+                        <TulisanTetap :tulisan="['Salin', 'Tersalin']" :tampil="tersalin ? 'Tersalin' : 'Salin'" />
                     </button>
                 </div>
 

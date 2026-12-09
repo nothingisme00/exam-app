@@ -18,6 +18,7 @@ import { JEDA_PANTAU_DETIK } from '../../keluarHalaman.js'
 import { segarBerkala, segarDenganPenanda } from '../../segar.js'
 import { tanya } from '../../tanya.js'
 import { teksToken } from '../../token.js'
+import TulisanTetap from '../../Komponen/TulisanTetap.vue'
 
 // Operator melihat semua ruang hari ini dalam tabel kelas kali jam per
 // jenjang, keputusan pemilik produk 2 Desember 2026, menggantikan deret kartu
@@ -296,7 +297,7 @@ onUnmounted(() => hentikan?.())
                 <p class="min-w-0 grow basis-48 text-base text-merek-800">Mode pengawas mati. Ruang terbuka sendiri 10 menit sebelum mulai.</p>
                 <button v-if="teksWa" type="button" class="tombol tombol-utama tombol-kecil" @click="salinToken">
                     <Ikon nama="salin" kelas="h-5 w-5" />
-                    {{ tersalin ? 'Tersalin' : 'Salin semua token' }}
+                    <TulisanTetap :tulisan="['Salin semua token', 'Tersalin']" :tampil="tersalin ? 'Tersalin' : 'Salin semua token'" />
                 </button>
                 <Link href="/operator/pengaturan#pengawas" class="tombol tombol-sekunder tombol-kecil">Ubah</Link>
             </div>
@@ -505,7 +506,7 @@ onUnmounted(() => hentikan?.())
                 </Link>
                 <button v-if="dipilih.token" type="button" class="tombol tombol-sekunder tombol-kecil" @click="salinSatuToken(dipilih)">
                     <Ikon nama="salin" kelas="h-5 w-5" />
-                    {{ tokenTersalin ? 'Tersalin' : 'Salin token' }}
+                    <TulisanTetap :tulisan="['Salin token', 'Tersalin']" :tampil="tokenTersalin ? 'Tersalin' : 'Salin token'" />
                 </button>
                 <button
                     v-if="pakaiPengawas && dipilih.status !== 'ditutup'"
