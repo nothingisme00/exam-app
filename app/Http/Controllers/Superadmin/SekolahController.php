@@ -48,6 +48,7 @@ class SekolahController extends Controller
             $sekolah = Sekolah::create([
                 'nama' => $isian['nama'],
                 'npsn' => $isian['npsn'] ?? null,
+                'kode' => $isian['kode'],
                 'alamat' => $isian['alamat'] ?? null,
                 'paket_id' => $isian['paket_id'] ?? null,
                 'aktif' => true,

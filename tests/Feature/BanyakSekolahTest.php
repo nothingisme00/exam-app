@@ -82,6 +82,7 @@ class BanyakSekolahTest extends TestCase
         $this->actingAs($pemilik)->post('/superadmin/sekolah', [
             'nama' => 'SMK Bina Karya',
             'npsn' => '10200300',
+            'kode' => 'SMKBK',
             'berlangganan_sampai' => now()->addYear()->toDateString(),
             'operator_nama' => 'Ibu Sari',
             'operator_identitas' => 'sari',
@@ -90,6 +91,7 @@ class BanyakSekolahTest extends TestCase
 
         $sekolah = Sekolah::where('nama', 'SMK Bina Karya')->firstOrFail();
 
+        $this->assertSame('smkbk', $sekolah->kode);
         $this->assertTrue($sekolah->langgananBerlaku());
         // Tanggalnya tercatat di riwayat sebagai masa awal, supaya pembatalan
         // periode nanti tidak membuat sekolah ini tanpa batas.
@@ -255,6 +257,36 @@ class BanyakSekolahTest extends TestCase
         ])->assertSessionHasErrors(['berlangganan_sampai' => 'Berlaku sampai tidak boleh sebelum hari ini.']);
 
         $this->assertFalse(Sekolah::where('nama', 'SMK Bina Karya')->exists());
+    }
+
+    // Sekolah A dulu dibuat tanpa alamat sendiri, karena formulir ini tidak
+    // menanyakannya, lalu siswanya jatuh ke /masuk yang berisi pilihan semua
+    // sekolah. Keputusan pemilik produk 9 Desember 2026.
+    public function test_sekolah_baru_wajib_diberi_alamat_masuk_sendiri(): void
+    {
+        $pemilik = $this->akun(null, Peran::Superadmin, 'pemilik');
+        Sekolah::create(['nama' => 'SMK Galang', 'aktif' => true, 'kode' => 'gim']);
+
+        $isian = [
+            'nama' => 'SMK Bina Karya',
+            'berlangganan_sampai' => now()->addYear()->toDateString(),
+            'operator_nama' => 'Ibu Sari',
+            'operator_identitas' => 'sari',
+            'operator_kata_sandi' => 'rahasia123',
+        ];
+
+        $this->actingAs($pemilik)->post('/superadmin/sekolah', $isian)
+            ->assertSessionHasErrors(['kode' => 'Alamat masuk wajib diisi.']);
+
+        $this->actingAs($pemilik)->post('/superadmin/sekolah', [...$isian, 'kode' => 'GIM'])
+            ->assertSessionHasErrors(['kode' => 'Kode ini sudah dipakai sekolah lain. Pilih kode lain.']);
+
+        $this->assertFalse(Sekolah::where('nama', 'SMK Bina Karya')->exists());
+
+        $this->actingAs($pemilik)->post('/superadmin/sekolah', [...$isian, 'kode' => 'bina'])->assertRedirect();
+
+        auth()->logout();
+        $this->get('/BINA')->assertOk();
     }
 
     // Formulir Keterangan bisa terbuka lama. Dulu menyimpannya mengirim tanggal

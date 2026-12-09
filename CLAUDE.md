@@ -13781,3 +13781,29 @@ selembar bersama tanda tangan, satu kelas satu halaman. Data dev hanya satu
 mapel UAS, jadi urutan banyak mapel dijaga tes. Tesnya
 `test_cetak_semua_mapel_satu_jenjang`, `test_unduh_zip_satu_pdf_per_mapel`, dan
 `test_cetak_semua_mapel_jenjang_tanpa_ujian_dialihkan` di `HasilUjianTest`.
+
+## Perubahan 9 Desember 2026: alamat masuk wajib saat menambah sekolah
+
+Sekolah klien pertama dibuat tanpa kode alamat masuk, karena formulir Tambah
+sekolah superadmin tidak menanyakannya. Isiannya hanya ada di tab Keterangan
+sesudah sekolah dibuat. Akibatnya alamatnya jatuh ke `/masuk`, yang begitu
+sekolah aktif lebih dari satu menampilkan pilihan sekolah dengan sekolah
+pertama menurut abjad terpilih otomatis, jadi siswa sekolah lain ditolak
+"Username atau kata sandi belum cocok" kalau tidak memperhatikannya. Pemilik
+produk memilih **Alamat masuk wajib di formulir Tambah sekolah**
+(`Superadmin/Sekolah.vue`, di bawah Nama sekolah). Sekolah yang sudah ada diisi
+lewat tab Keterangan. PRD bagian 3 sudah diperbarui. Tidak ada migrasi.
+
+Hal yang gampang rusak:
+
+1. **Aturan kode satu sumber `UbahSekolahRequest::aturanKode` dan
+   `pesanKode`,** dipakai juga `SekolahBaruRequest`. Keduanya mengubah kode ke
+   huruf kecil di `prepareForValidation`.
+2. **Formulir Keterangan tetap boleh kosong,** supaya sekolah lama tanpa kode
+   tetap bisa disimpan. Jangan diwajibkan tanpa bertanya.
+3. Mengganti kode sesudah kartu ujian dicetak membuat alamat dan QR lama 404.
+   `/masuk` tetap berlaku untuk semua sekolah.
+
+Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 dengan
+`SUPERADMIN_DUA_LANGKAH=false` hanya untuk proses server itu. Tesnya
+`test_sekolah_baru_wajib_diberi_alamat_masuk_sendiri` di `BanyakSekolahTest`.

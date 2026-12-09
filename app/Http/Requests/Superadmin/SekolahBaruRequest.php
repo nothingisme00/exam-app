@@ -8,11 +8,20 @@ use App\Support\BatasAkun;
 // Sekolah baru beserta operator pertamanya.
 class SekolahBaruRequest extends Isian
 {
+    protected function prepareForValidation(): void
+    {
+        $this->merge(['kode' => $this->filled('kode') ? strtolower($this->input('kode')) : null]);
+    }
+
     public function rules(): array
     {
         return [
             'nama' => ['required', 'string', 'max:150'],
             'npsn' => ['nullable', 'string', 'max:20'],
+            // Wajib sejak 9 Desember 2026, keputusan pemilik produk. Tanpa
+            // alamat sendiri siswa jatuh ke /masuk yang berisi pilihan semua
+            // sekolah, dan sekolah pertama menurut abjad terpilih otomatis.
+            'kode' => ['required', ...UbahSekolahRequest::aturanKode(null)],
             'alamat' => ['nullable', 'string', 'max:255'],
             // Wajib sejak 13 Oktober 2026, keputusan pemilik produk. Kosong
             // dulu berarti tanpa batas, jadi sekolah baru tidak pernah perlu membayar.
@@ -28,6 +37,8 @@ class SekolahBaruRequest extends Isian
     {
         return [
             ...BatasAkun::pesan('operator_identitas', 'operator_kata_sandi'),
+            ...UbahSekolahRequest::pesanKode(),
+            'kode.required' => 'Alamat masuk wajib diisi.',
             // Pesan bawaannya menulis "sebelum today".
             'berlangganan_sampai.after_or_equal' => 'Berlaku sampai tidak boleh sebelum hari ini.',
         ];

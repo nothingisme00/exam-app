@@ -19,12 +19,14 @@ const WARNA = { berlaku: 'hijau', hampir: 'kuning', habis: 'merah', belum: 'kuni
 const SEBUTAN = { berlaku: 'Berlaku', hampir: 'Segera habis', habis: 'Habis', belum: 'Belum berlangganan', dimatikan: 'Dimatikan', arsip: 'Diarsipkan' }
 
 const terbuka = ref(false)
+const awalAlamat = window.location.host + '/'
 
 // Tanggal berakhir wajib sejak 13 Oktober 2026. Sekolah tanpa tanggal dulu
 // berlaku tanpa batas dan tidak pernah perlu membayar.
 const isian = useForm({
     nama: '',
     npsn: '',
+    kode: '',
     alamat: '',
     berlangganan_sampai: '',
     paket_id: props.paket[0]?.id ?? null,
@@ -56,6 +58,23 @@ function simpan() {
 
             <Isian v-slot="{ id }" label="Nama sekolah" :kesalahan="isian.errors.nama">
                 <input :id="id" v-model="isian.nama" type="text" class="isian mt-2">
+            </Isian>
+
+            <!-- Wajib sejak 9 Desember 2026. Sama dengan isian di tab
+                 Keterangan rincian sekolah. -->
+            <Isian v-slot="{ id }" label="Alamat masuk" :kesalahan="isian.errors.kode">
+                <div class="mt-2 flex items-center gap-2">
+                    <span class="shrink-0 text-base text-slate-600">{{ awalAlamat }}</span>
+                    <input
+                        :id="id"
+                        v-model="isian.kode"
+                        type="text"
+                        maxlength="30"
+                        autocapitalize="off"
+                        class="isian min-w-0"
+                        placeholder="smka"
+                    >
+                </div>
             </Isian>
 
             <Isian v-slot="{ id }" label="NPSN" :kesalahan="isian.errors.npsn">
