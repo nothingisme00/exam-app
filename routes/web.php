@@ -14,6 +14,7 @@ use App\Http\Controllers\Guru\PaketUjianController;
 use App\Http\Controllers\Guru\RaporController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\Operator\AkunController as OperatorAkunController;
+use App\Http\Controllers\Operator\CadanganController;
 use App\Http\Controllers\Operator\HapusDataImporController;
 use App\Http\Controllers\Operator\HasilUjianController;
 use App\Http\Controllers\Operator\ImporGuruController;
@@ -189,6 +190,13 @@ Route::middleware(['auth', 'peran:superadmin', 'dua-langkah'])->prefix('superadm
 Route::post('operator/langganan/bayar', [OperatorLanggananController::class, 'bayar'])
     ->middleware(['auth', 'peran:operator', 'perawatan', 'throttle:10,1,bayar']);
 
+// Mengunduh cadangan data sekolah juga tanpa middleware langganan, karena
+// sekolah yang masanya habis paling butuh datanya.
+Route::middleware(['auth', 'peran:operator', 'perawatan'])->prefix('operator/cadangan')->group(function () {
+    Route::post('unduh', [CadanganController::class, 'unduh'])->middleware('throttle:5,1,cadangan');
+    Route::get('sebelum-pulih', [CadanganController::class, 'unduhSebelumPulih']);
+});
+
 // Kabar lunas dari payment gateway. Tanpa akun, dan dikecualikan dari CSRF di
 // bootstrap/app.php. Pengamannya tanda tangan di PembayaranGateway::kabarSah.
 Route::post('bayar/kabar', [OperatorLanggananController::class, 'kabar'])->middleware('throttle:60,1,kabar');
@@ -254,6 +262,11 @@ Route::middleware(['auth', 'peran:operator', 'langganan', 'perawatan'])->prefix(
     Route::get('simulasi/kartu', [SimulasiController::class, 'kartu']);
     Route::get('simulasi/laporan', [SimulasiController::class, 'laporan']);
     Route::get('simulasi/akun-guru', [SimulasiController::class, 'akunGuru']);
+
+    Route::get('cadangan', [CadanganController::class, 'index']);
+    Route::post('cadangan/periksa', [CadanganController::class, 'periksa']);
+    Route::delete('cadangan/periksa', [CadanganController::class, 'batal']);
+    Route::post('cadangan/pulihkan', [CadanganController::class, 'pulihkan']);
 
     Route::post('tahun-ajaran', [TahunAjaranController::class, 'store']);
     Route::put('tahun-ajaran/{tahunAjaran}', [TahunAjaranController::class, 'update']);

@@ -3,7 +3,7 @@
 //
 // Token CSRF diambil dari kuki karena alamat ujian sengaja ditaruh di
 // kelompok web, supaya identitas siswa tetap dipegang sesi Laravel.
-function tokenCsrf() {
+export function tokenCsrf() {
     const isi = document.cookie.split('; ').find((satu) => satu.startsWith('XSRF-TOKEN='))
 
     return isi ? decodeURIComponent(isi.slice('XSRF-TOKEN='.length)) : ''

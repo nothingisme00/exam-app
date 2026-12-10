@@ -71,6 +71,8 @@ class HandleInertiaRequests extends Middleware
         ['Pengaturan', [
             ['Pengaturan sekolah', '/operator/pengaturan', 'operator/pengaturan*', 'pengaturan'],
             ['Simulasi', '/operator/simulasi', 'operator/simulasi*', 'simulasi'],
+            // Unduh dan pulihkan seluruh data sekolah, 10 Desember 2026.
+            ['Cadangan data', '/operator/cadangan', 'operator/cadangan*', 'cadangan'],
         ], 'pengaturan'],
     ];
 
@@ -199,11 +201,12 @@ class HandleInertiaRequests extends Middleware
             $menu[0][1][] = ['Pengawasan', '/pengawas', 'pengawas*', 'pantau'];
         }
 
-        // Operator latihan simulasi tidak membuat simulasi, alamatnya 404.
+        // Operator latihan simulasi tidak membuat simulasi dan tidak
+        // mencadangkan sekolah tiruannya, alamatnya 404.
         if ($pengguna?->peran === Peran::Operator && $pengguna->sekolah?->latihan_untuk_id !== null) {
             $menu = array_map(fn (array $kelompok) => [
                 $kelompok[0],
-                array_values(array_filter($kelompok[1], fn (array $satu) => $satu[1] !== '/operator/simulasi')),
+                array_values(array_filter($kelompok[1], fn (array $satu) => ! in_array($satu[1], ['/operator/simulasi', '/operator/cadangan'], true))),
                 $kelompok[2] ?? null,
             ], $menu);
         }

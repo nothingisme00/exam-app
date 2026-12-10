@@ -603,6 +603,20 @@ Ulangan harian tidak ikut, karena dijaga gurunya sendiri (bagian 7.12). Ruang ya
 
 Yang diterima dengan sadar: ruang tanpa pengawas kehilangan bukti hadir di bagian 7.1, sama dengan Buka sesi langsung milik operator. Teman di rumah yang menerima token lewat WA bisa ikut mengerjakan dengan waktu penuh. Izinkan dari rumah praktis tidak terpakai, karena semua siswa sudah dianggap hadir dan siswa yang sakit cukup diberi token.
 
+### 7.15 Cadangan data sekolah
+
+Keputusan pemilik produk 10 Desember 2026, saat VPS pertama akan berakhir dan menyelamatkan data masih butuh SSH. Menu **Cadangan data** di kelompok Pengaturan operator berisi:
+
+1. **Unduh cadangan.** Satu berkas zip berisi seluruh data sekolah itu: akun, kelas, mapel, soal beserta gambarnya, paket, jadwal, jawaban, nilai, buku nilai, rapor, logo, dan tanda tangan kepala sekolah. Dikunci kata sandi yang diketik operator dua kali. Kata sandi yang lupa berarti berkasnya tidak bisa dibuka siapa pun. Tetap bisa diunduh walaupun masa berlangganan habis.
+2. **Pulihkan**, dua langkah: unggah berkas dan kata sandinya, lihat ringkasannya, lalu tekan tahan tombol Pulihkan. Boleh ke sekolah yang masih kosong, misalnya sekolah baru di server baru, **dan** menimpa sekolah yang sudah berisi.
+3. **Cadangan sebelum pemulihan terakhir.** Sebelum menimpa, keadaan sekarang dicadangkan otomatis dengan kata sandi yang sama.
+
+Yang ditanyakan dan dipilih: menimpa sekolah berisi juga boleh (hanya sekolah kosong tidak dipilih), dan gembok kata sandi operator (kunci server yang butuh menyalin .env tidak dipilih).
+
+Pengaman menimpa sekolah berisi: berkasnya wajib dibuat server ini untuk sekolah ini, ditolak selama ada ruang ujian berjalan, dan akun operator yang memulihkan tidak ikut tertimpa. Berkas dari server atau sekolah lain hanya boleh ke sekolah kosong, supaya nilai yang diubah di dalam berkas tidak bisa dipulihkan tanpa jejak audit. Catatan audit lama tidak dihapus saat menimpa.
+
+Cadangan ini per sekolah. Cadangan seluruh server tetap urusan pemilik aplikasi (bagian 5.5). Yang tidak ikut: langganan, link pengawas yang sedang berlaku, langganan notifikasi HP pengawas, dan sekolah latihan simulasi. Batas satu berkas 20 MB.
+
 ---
 
 ## 8. Skema database

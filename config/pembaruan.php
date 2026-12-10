@@ -21,6 +21,22 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-10',
+        'versi' => '1.95',
+        'guru' => [],
+        'operator' => [
+            [
+                'ikon' => 'cadangan',
+                'judul' => 'Menu Cadangan data',
+                'isi' => [
+                    'Unduh seluruh data sekolah berkata sandi',
+                    'Pulihkan di server ini atau server baru',
+                    'Ada di menu Pengaturan',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-12-09-3',
         'versi' => '1.94',
         'guru' => [],

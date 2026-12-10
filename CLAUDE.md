@@ -13807,3 +13807,75 @@ Hal yang gampang rusak:
 Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020 dengan
 `SUPERADMIN_DUA_LANGKAH=false` hanya untuk proses server itu. Tesnya
 `test_sekolah_baru_wajib_diberi_alamat_masuk_sendiri` di `BanyakSekolahTest`.
+
+## Perubahan 10 Desember 2026: menu Cadangan data
+
+VPS Domainesia berakhir bulan ini, dan menyelamatkan data sehari sebelumnya
+butuh SSH dan kata sandi server (salinan itu ada di
+`Documents\Cadangan Ujian 2026-12-10` laptop pemilik produk). Pemilik produk
+minta satu menu untuk mencadangkan dan memulihkan. Dipilih: Pulihkan boleh
+menimpa sekolah yang sudah berisi (hanya sekolah kosong tidak dipilih), dan
+berkas dikunci kata sandi yang diketik operator (kunci server yang butuh
+menyalin `.env` tidak dipilih). PRD bagian 7.15. Tidak ada migrasi.
+
+Menu **Cadangan data** di kelompok Pengaturan (`Pages/Operator/Cadangan.vue`,
+`Operator\CadanganController`, isinya satu pintu `App\Support\CadanganSekolah`).
+Satu zip AES-256 lewat `ZipArchive::EM_AES_256`, bisa juga dibuka 7-Zip:
+`manifest.json`, `tanda-tangan.txt` (HMAC `APP_KEY` atas manifest mentah),
+`data/<tabel>.ndjson`, dan `berkas/public|private/...`. Hal yang gampang rusak:
+
+1. **Daftar tabel satu konstanta `CadanganSekolah::TABEL`, urut kunci asing.**
+   Tiap tabel disaring lewat `sekolah_id` atau kolom yang menunjuk tabel di
+   atasnya. **Tabel baru milik sekolah wajib ditambahkan di sana**, kalau tidak
+   isinya tidak ikut tercadang. Kunci asingnya dibaca dari `pg_constraint` saat
+   memulihkan, jadi kolom berkunci asing baru ikut dipetakan sendiri.
+2. **Memulihkan memberi nomor baru ke semua baris** lewat `nextval` per 1000
+   baris, lalu memetakan kunci asing. Kolom bernomor di dalam isian dipetakan
+   di `rapikan`: `soal_terpilih`, `jawaban.pilihan_ids`, `jawaban_beku`,
+   `log_audit.obyek_id`. Kolom isian baru yang menyimpan nomor baris wajib
+   ditambahkan di sana. Kolom wajib yang rujukannya tidak terpetakan membuat
+   barisnya dilewati.
+3. **Menimpa sekolah berisi hanya dengan berkas yang tanda tangannya cocok dan
+   `sekolah_id`-nya sama** (`sah` di `ringkasan.json`). Itu yang menahan nilai
+   yang diedit di dalam berkas dipulihkan tanpa jejak audit, karena siapa pun
+   yang tahu kata sandi bisa mengubah isinya. Berkas lain hanya ke sekolah
+   kosong (`kosong`: tanpa tahun ajaran, mapel, dan akun selain operator).
+4. **Saat menimpa:** ditolak selama ada ruang `berjalan`, keadaan sekarang
+   dicadangkan dulu ke `cadangan/sebelum-pulih-{id}.zip` di cakram `local`
+   dengan kata sandi yang sama, lalu satu transaksi: `kosongkan` (urutan
+   `HapusSekolah`, tanpa baris sekolah, akun operator yang memulihkan,
+   `log_audit`, dan langganan) dan `sisipkan`. `log_audit` berkas hanya dipakai
+   kalau sekolah tujuan kosong.
+5. **Akun operator berkas yang username-nya sama dengan yang memulihkan
+   dipetakan ke dirinya** dan kata sandinya tidak ditimpa, supaya tidak
+   terlempar keluar. Superadmin di berkas dibuang. `remember_token` dan kolom
+   dua langkah tidak dipulihkan. `kata_sandi_kartu` dibuka saat dicadangkan
+   dan dikunci ulang dengan `APP_KEY` server tujuan.
+6. **Ruang berjalan di berkas jadi `ditutup`,** dan `kunci_pengawas` serta
+   `perangkat_pengawas` dikosongkan, karena kunci link unik antarruang dan
+   link dibuat ulang.
+7. **Berkas gambar hanya ditulis kalau cocok `CadanganSekolah::POLA`,** tidak
+   pernah jalur sembarang dari zip. Logo, logo kedua, dan tanda tangan di
+   `tampilan` yang tidak cocok dibuang, supaya `/tanda-tangan-kepala` tidak
+   bisa diarahkan ke berkas privat lain.
+8. **Semua jalur lewat `Storage::disk('local')->path()`, bukan `storage_path()`.**
+   Versi pertama memakai `storage_path` dan tesnya menulis ke penyimpanan
+   sungguhan walaupun `Storage::fake`.
+9. **Langkah periksa menyimpan zip apa adanya, masih terkunci,** di
+   `cadangan/periksa-{id}/`, dan kata sandinya di sesi lewat
+   `Crypt::encryptString` sampai Pulihkan atau Batal. Isinya tidak pernah
+   diurai tanpa kunci di disk.
+10. **Unduh di luar middleware `langganan`** seperti membayar, karena sekolah
+    yang masanya habis paling butuh datanya. Periksa dan Pulihkan di dalamnya.
+    Operator latihan 404 lewat `SimulasiController::induk`, dan butir menunya
+    dibuang.
+11. **Unduh lewat `fetch`** dengan `tokenCsrf` yang sekarang diekspor
+    `ujian/kirim.js`, pola Unduh zip di Hasil ujian.
+12. Diukur dengan data laptop SMK Contoh: cadangan 19 KB dalam 0,3 detik, dan
+    pulang pergi ke sekolah uji kosong sama persis jumlah barisnya tanpa
+    jawaban yang menunjuk pilihan soal lain. Batas satu kiriman 20 MB
+    (`ponytail:` di kelas itu).
+
+Belum dicoba: membuka berkasnya dengan 7-Zip (tidak terpasang di laptop),
+dan memulihkan di server sungguhan. Tesnya di
+`tests/Feature/Operator/CadanganTest.php`.

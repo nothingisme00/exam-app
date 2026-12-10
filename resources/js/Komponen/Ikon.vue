@@ -163,6 +163,9 @@ const BENTUK = {
     // Menu Simulasi: tombol putar di dalam layar, gladi bersih ujian.
     simulasi: ['M3.5 5h17v14h-17z', 'M10 9.2v5.6l4.6-2.8z'],
 
+    // Menu Cadangan data: kotak arsip.
+    cadangan: ['M3.5 4.5h17v4.5h-17z', 'M5 9v10.5h14V9', 'M10 13h4'],
+
     // Bilah alat kotak soal di layar tulis soal.
     gambar: ['M3.5 5h17v14h-17z', 'M3.5 16l5-5 4 4 2.5-2.5 5 5', 'M15.5 9h.01'],
 

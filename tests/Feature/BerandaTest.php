@@ -96,7 +96,7 @@ class BerandaTest extends TestCase
                     ['Manajemen ujian', 'paket', ['Pengumpulan soal', 'Paket soal', 'Jadwal ujian']],
                     ['', null, ['Pemantauan ujian']],
                     ['Laporan', 'hasil', ['Hasil ujian', 'Rapor']],
-                    ['Pengaturan', 'pengaturan', ['Pengaturan sekolah', 'Simulasi']],
+                    ['Pengaturan', 'pengaturan', ['Pengaturan sekolah', 'Simulasi', 'Cadangan data']],
                 ])
                 ->where('tautan.2.butir.1.sedang', true)
                 ->where('tautan.3.butir.0.alamat', '/pengawas')
