@@ -212,12 +212,36 @@ class AnalisisButirTest extends TestCase
                 $isi = $halaman->toArray()['props'];
 
                 $this->assertEquals([
-                    ['jenis' => 'pg', 'nama' => 'PG', 'soal' => 1],
-                    ['jenis' => 'kategori', 'nama' => 'PG kategori', 'soal' => 1],
+                    ['jenis' => 'pg', 'nama' => 'PG', 'soal' => 1, 'sebagian' => false],
+                    ['jenis' => 'kategori', 'nama' => 'PG kategori', 'soal' => 1, 'sebagian' => false],
                     ['jenis' => 'esai', 'nama' => 'Esai', 'maks' => 10],
                 ], $isi['kolomJenis']);
                 $this->assertEquals(['pg' => 1, 'kategori' => 0, 'esai' => 7], $isi['rekap'][0]['per_jenis']);
                 $this->assertSame(1, $isi['rekap'][0]['jumlah_benar']);
+            }
+        );
+    }
+
+    // PG kompleks yang bernilai sebagian tidak terbaca salah, permintaan
+    // pemilik produk 13 Desember 2026.
+    public function test_pg_kompleks_sebagian_dihitung_terpisah(): void
+    {
+        $this->soalPaket[1]->forceFill(['jenis' => 'pgk'])->save();
+        $this->isiPeserta(1, fn () => [0 => true, 1 => false]);
+
+        $peserta = $this->paket->peserta()->first();
+        Jawaban::where('peserta_id', $peserta->id)->where('soal_id', $this->soalPaket[1]->id)->update(['skor' => 0.5]);
+
+        $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/rekap')->assertInertia(
+            function (AssertableInertia $halaman) {
+                $isi = $halaman->toArray()['props'];
+                $butir = collect($isi['butir'])->firstWhere('soal_id', $this->soalPaket[1]->id);
+
+                $this->assertTrue(collect($isi['kolomJenis'])->firstWhere('jenis', 'pgk')['sebagian']);
+                $this->assertSame(1, $isi['rekap'][0]['sebagian']);
+                $this->assertSame(0, $isi['rekap'][0]['per_jenis']['pgk']);
+                $this->assertSame(1, $butir['jumlah_sebagian']);
+                $this->assertSame(0, $butir['jumlah_benar']);
             }
         );
     }

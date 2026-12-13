@@ -21,6 +21,22 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-13-2',
+        'versi' => '1.97',
+        'guru' => [
+            [
+                'ikon' => 'centang',
+                'judul' => 'Nilai PG kompleks lebih jelas',
+                'isi' => [
+                    'Ketuk Cara menilai saat menulis soal',
+                    'Lembar jawaban menulis asal skornya',
+                    'Rekap memisah benar, sebagian, dan salah',
+                ],
+            ],
+        ],
+        'operator' => [],
+    ],
+    [
         'id' => '2026-12-13',
         'versi' => '1.96',
         'guru' => [

@@ -13979,3 +13979,45 @@ Diperiksa lewat browse di porta 8020 sebagai Budi SMK Contoh paket 21 (19 PG dan
 tanpa geser ke samping, dengan nilai yang diisi sementara lalu dikosongkan
 lagi. Excel paket itu dibuka di Excel 2016 lewat COM tanpa pesan perbaikan.
 Tesnya di `AnalisisButirTest` dan `LaporanNilaiTest`.
+
+## Perubahan 13 Desember 2026: penilaian PG kompleks terbaca guru
+
+Pemilik produk minta guru tahu mekanisme penilaian PG kompleks dengan jelas
+tetapi tidak ribet, saat menulis soal dan saat melihat hasil. Rumusnya tidak
+berubah (`PenilaiOtomatis::skorProporsional`). Dipilih: **tombol kecil Cara
+menilai** (contoh yang selalu tampil tidak dipilih), dan **kolom Benar,
+Sebagian, Salah** untuk PG kompleks di rekap (jumlah poin dan dibiarkan tidak
+dipilih). PRD 7.7 sudah diperbarui. Tidak ada migrasi.
+
+Hal yang gampang rusak:
+
+1. **Contoh Cara menilai dari `contohPgk` di `resources/js/soal/pgk.js`,**
+   rumusnya kembar dengan `skorProporsional`, diuji `tests/js/pgk.test.js`
+   dengan contoh buah merah. Kalau satu diubah, ubah yang lain. Paling banyak
+   empat baris (semua kunci, satu kunci, semua kunci ditambah satu salah,
+   semua pilihan), hanya yang masuk akal, ditulis pecahan sederhana.
+2. **Di `TulisSoal.vue` lewat `<details>` `v-if="ganda"`** di bawah judul
+   Ketuk huruf, mulai tertutup tiap halaman dibuka. Hurufnya dihitung dari
+   pilihan yang terisi saja lewat `contohNilai`, karena pilihan kosong dibuang
+   saat disimpan.
+3. **Lembar jawaban `rincianPgk`** dihitung di layar dari `pilihan[].benar`,
+   `dipilih`, `skor`, dan `bobot` yang sudah dikirim, tanpa perubahan server.
+4. **`AnalisisButir::rekap` membawa `sebagian`** (PG kompleks berskor di atas
+   0 dan di bawah bobot) dan `kolomJenis` untuk `pgk` membawa `sebagian: true`.
+   Salah PG kompleks = soal − benar − sebagian. Selama ada kolom PG kompleks,
+   Semua soal juga Benar, Sebagian, Salah, supaya angkanya bisa dijumlah. Paket
+   yang hanya PG kompleks tidak punya kolom per tipe, jadi Salah totalnya
+   tetap menghitung yang sebagian, sama dengan sebelumnya.
+5. **`satuButir` membawa `jumlah_sebagian`** untuk PG kompleks, dan analisis
+   soal menulis "Benar penuh 8 dari 10 siswa · sebagian 5". Kesukaran dan
+   daya beda tetap dari skor penuh.
+6. **`BATAS_TABEL` di `RekapNilai.vue` sekarang daftar batas piksel,** dipilih
+   dari taksiran lebar tabel (697 ditambah 126 per tipe, 80 esai, sekitar 70
+   per kolom Sebagian). Angka 70 ditaksir, belum diukur di browse, karena data
+   dev belum punya paket PG kompleks yang sudah diujikan.
+7. Cetak: kolom Sebagian 11 mm (`.per-tipe .sebagian`). Takaran 40 siswa
+   dengan PG kompleks belum diulang.
+
+Diperiksa lewat browse di porta 8020 sebagai Budi paket 20: Cara menilai dengan
+kunci A, C, E di 1366 dan 360 tanpa menyimpan soal. Lembar jawaban dan rekap
+berkolom Sebagian hanya lewat tes `AnalisisButirTest` dan `LaporanNilaiTest`.

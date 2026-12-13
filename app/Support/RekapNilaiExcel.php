@@ -149,18 +149,29 @@ class RekapNilaiExcel
 
         // Benar dan Salah per tipe, esai berupa jumlah skornya, sama dengan
         // cetak. Kosong kalau paket hanya satu tipe.
+        // PG kompleks bisa bernilai sebagian, jadi ia dan Semua soal mendapat
+        // kolom SEBAGIAN.
         $perTipe = [];
+        $adaSebagian = false;
         foreach ($kolomJenis as $tipe) {
             $angka = fn (array $satu) => $satu['per_jenis'][$tipe['jenis']] ?? 0;
+            $sebagian = fn (array $satu) => ! empty($tipe['sebagian']) ? ($satu['sebagian'] ?? 0) : 0;
             $judul = mb_strtoupper($tipe['nama']);
 
             if (isset($tipe['maks'])) {
                 $perTipe[] = [$judul.' (SKOR DARI '.$tipe['maks'].')', 14, fn (array $satu) => $bernilai($satu) ? $angka($satu) : null];
-            } else {
-                $perTipe[] = [$judul.' BENAR', 10, fn (array $satu) => $bernilai($satu) ? $angka($satu) : null];
-                $perTipe[] = [$judul.' SALAH', 10, fn (array $satu) => $bernilai($satu) ? max(0, $tipe['soal'] - $angka($satu)) : null];
+
+                continue;
             }
+
+            $perTipe[] = [$judul.' BENAR', 10, fn (array $satu) => $bernilai($satu) ? $angka($satu) : null];
+            if (! empty($tipe['sebagian'])) {
+                $adaSebagian = true;
+                $perTipe[] = [$judul.' SEBAGIAN', 11, fn (array $satu) => $bernilai($satu) ? $sebagian($satu) : null];
+            }
+            $perTipe[] = [$judul.' SALAH', 10, fn (array $satu) => $bernilai($satu) ? max(0, $tipe['soal'] - $angka($satu) - $sebagian($satu)) : null];
         }
+        $sebagianTotal = fn (array $satu) => $adaSebagian ? ($satu['sebagian'] ?? 0) : 0;
 
         return array_values(array_filter([
             ['NO', 6, fn (array $satu, int $no) => $no],
@@ -172,7 +183,8 @@ class RekapNilaiExcel
             // Semua soal sesudah kolom per tipe, sama dengan cetak. Soal yang
             // dikosongkan ikut terhitung salah.
             $adaBenar ? [$perTipe ? 'SEMUA SOAL BENAR' : 'BENAR', $perTipe ? 11 : 9, fn (array $satu) => $bernilai($satu) ? $satu['jumlah_benar'] : null] : null,
-            $adaBenar ? [$perTipe ? 'SEMUA SOAL SALAH' : 'SALAH', $perTipe ? 11 : 9, fn (array $satu) => $bernilai($satu) ? max(0, $jumlahSoal - $satu['jumlah_benar']) : null] : null,
+            $adaSebagian ? ['SEMUA SOAL SEBAGIAN', 11, fn (array $satu) => $bernilai($satu) ? $sebagianTotal($satu) : null] : null,
+            $adaBenar ? [$perTipe ? 'SEMUA SOAL SALAH' : 'SALAH', $perTipe ? 11 : 9, fn (array $satu) => $bernilai($satu) ? max(0, $jumlahSoal - $satu['jumlah_benar'] - $sebagianTotal($satu)) : null] : null,
             ['NILAI', 10, fn (array $satu) => $bernilai($satu) ? (float) $satu['nilai'] : null],
             // Setengah dibulatkan ke atas, sama dengan cetak.
             ['NILAI BULAT', 10, fn (array $satu) => $bernilai($satu) ? (int) round((float) $satu['nilai']) : null],

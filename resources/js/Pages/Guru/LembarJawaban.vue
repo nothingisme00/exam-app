@@ -44,6 +44,22 @@ function keadaan(satu) {
     return satu.skor > 0 ? { kata: 'Sebagian', warna: 'kuning' } : { kata: 'Salah', warna: 'merah' }
 }
 
+// Rincian nilai sebagian PG kompleks, permintaan pemilik produk 13 Desember
+// 2026, supaya guru tahu dari mana skornya. Rumusnya di
+// PenilaiOtomatis::skorProporsional.
+function rincianPgk(satu) {
+    if (satu.jenis !== 'pgk' || satu.skor === null || ! satu.pilihan.some((pilih) => pilih.dipilih)) {
+        return null
+    }
+
+    const kunci = satu.pilihan.filter((pilih) => pilih.benar).length
+    const benar = satu.pilihan.filter((pilih) => pilih.dipilih && pilih.benar).length
+    const salah = satu.pilihan.filter((pilih) => pilih.dipilih && ! pilih.benar).length
+    const angka = (nilai) => String(Number(nilai)).replace('.', ',')
+
+    return `Memilih ${benar} dari ${kunci} kunci · ${salah} pilihan salah · Skor ${angka(satu.skor)} dari ${angka(satu.bobot)}`
+}
+
 // Alamat yang sama dengan layar Koreksi esai, supaya batas skor, hitung ulang
 // nilai, dan catatan nilai yang sudah dirilis tetap satu pintu.
 function simpan(satu) {
@@ -121,6 +137,7 @@ onUnmounted(() => window.removeEventListener('keydown', tanganiTombol))
                     <h2 class="text-base font-semibold">Nomor {{ urut + 1 }}</h2>
                     <Lencana :warna="keadaan(satu).warna">{{ keadaan(satu).kata }}</Lencana>
                 </div>
+                <p v-if="rincianPgk(satu)" class="mt-1 text-sm text-slate-600 tabular-nums">{{ rincianPgk(satu) }}</p>
 
                 <p class="mt-2 whitespace-pre-line text-base"><TeksRumus :teks="satu.teks" /></p>
                 <img

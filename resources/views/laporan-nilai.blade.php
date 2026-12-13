@@ -102,6 +102,7 @@
            Isi tabel tetap 12 piksel. */
         .per-tipe th { font-size: 10px; }
         .per-tipe th.total { font-weight: 800; }
+        .per-tipe .sebagian { width: 11mm; }
         .per-tipe td.total { font-weight: 700; }
         .per-tipe .no { width: 9mm; }
         .per-tipe .nisn { width: 20mm; }
@@ -186,6 +187,9 @@
             {{-- Kolom per tipe hanya kalau paket lebih dari satu tipe, lihat
                  AnalisisButir::kolomJenis. --}}
             @php($perTipe = $adaBenar && $kolomJenis)
+            {{-- PG kompleks bisa bernilai sebagian, jadi ia dan Semua soal
+                 mendapat kolom Sebagian, permintaan pemilik produk 13 Desember 2026. --}}
+            @php($adaSebagian = $perTipe && collect($kolomJenis)->contains('sebagian', true))
             @php($baris = $perTipe ? ' rowspan="2"' : '')
             <table class="daftar{{ $perTipe ? ' per-tipe' : '' }}">
                 <thead>
@@ -195,9 +199,9 @@
                         <th{!! $baris !!}>Nama</th>
                         @if ($perTipe)
                             @foreach ($kolomJenis as $tipe)
-                                <th colspan="{{ isset($tipe['maks']) ? 1 : 2 }}">{{ $tipe['nama'] }}</th>
+                                <th colspan="{{ isset($tipe['maks']) ? 1 : (! empty($tipe['sebagian']) ? 3 : 2) }}">{{ $tipe['nama'] }}</th>
                             @endforeach
-                            <th class="total" colspan="2">Semua soal</th>
+                            <th class="total" colspan="{{ $adaSebagian ? 3 : 2 }}">Semua soal</th>
                         @elseif ($adaBenar)
                             <th class="angka">Benar</th><th class="angka">Salah</th>
                         @endif
@@ -211,10 +215,14 @@
                                 @if (isset($tipe['maks']))
                                     <th class="angka lebar">Skor /{{ $tipe['maks'] }}</th>
                                 @else
-                                    <th class="angka">Benar</th><th class="angka">Salah</th>
+                                    <th class="angka">Benar</th>
+                                    @if (! empty($tipe['sebagian']))<th class="angka sebagian">Sebagian</th>@endif
+                                    <th class="angka">Salah</th>
                                 @endif
                             @endforeach
-                            <th class="angka total">Benar</th><th class="angka total">Salah</th>
+                            <th class="angka total">Benar</th>
+                            @if ($adaSebagian)<th class="angka total sebagian">Sebagian</th>@endif
+                            <th class="angka total">Salah</th>
                         </tr>
                     @endif
                 </thead>
@@ -232,7 +240,11 @@
                                     {{-- Esai cukup jumlah skornya, tipe lain benar lalu salah. --}}
                                     <td class="angka">{{ $satu['nilai'] === null ? '-' : $angka }}</td>
                                     @isset($tipe['soal'])
-                                        <td class="angka">{{ $satu['nilai'] === null ? '-' : max(0, $tipe['soal'] - $angka) }}</td>
+                                        @php($sebagian = ! empty($tipe['sebagian']) ? ($satu['sebagian'] ?? 0) : 0)
+                                        @if (! empty($tipe['sebagian']))
+                                            <td class="angka">{{ $satu['nilai'] === null ? '-' : $sebagian }}</td>
+                                        @endif
+                                        <td class="angka">{{ $satu['nilai'] === null ? '-' : max(0, $tipe['soal'] - $angka - $sebagian) }}</td>
                                     @endisset
                                 @endforeach
                             @endif
@@ -241,7 +253,10 @@
                                  13 Desember 2026. --}}
                             @if ($adaBenar)
                                 <td class="angka{{ $perTipe ? ' total' : '' }}">{{ $satu['nilai'] === null ? '-' : $satu['jumlah_benar'] }}</td>
-                                <td class="angka{{ $perTipe ? ' total' : '' }}">{{ $satu['nilai'] === null ? '-' : max(0, $jumlahSoal - $satu['jumlah_benar']) }}</td>
+                                @if ($adaSebagian)
+                                    <td class="angka total">{{ $satu['nilai'] === null ? '-' : ($satu['sebagian'] ?? 0) }}</td>
+                                @endif
+                                <td class="angka{{ $perTipe ? ' total' : '' }}">{{ $satu['nilai'] === null ? '-' : max(0, $jumlahSoal - $satu['jumlah_benar'] - ($adaSebagian ? ($satu['sebagian'] ?? 0) : 0)) }}</td>
                             @endif
                             <td class="angka">{{ $satu['nilai'] ?? '-' }}</td>
                             {{-- Setengah dibulatkan ke atas, permintaan pemilik produk

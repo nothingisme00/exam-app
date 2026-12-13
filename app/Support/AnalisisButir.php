@@ -89,6 +89,10 @@ class AnalisisButir
             'teks' => $soal->teks,
             'bobot' => $soal->pivot->bobot,
             'jumlah_benar' => $benar->count(),
+            // Nilai sebagian PG kompleks, ditulis di samping benar penuh.
+            'jumlah_sebagian' => $soal->jenis === 'pgk'
+                ? $jawaban->filter(fn (Jawaban $satu) => (float) $satu->skor > 0 && (float) $satu->skor < $bobot)->count()
+                : 0,
             // "Benar 17 dari 18 siswa" di rincian analisis soal.
             'jumlah_peserta' => $jumlahPeserta,
             'kesukaran' => $kesukaran,
@@ -188,6 +192,7 @@ class AnalisisButir
         $soal = $paket->soal()->get(['soal.id', 'soal.jenis'])->keyBy('id');
         $benarPer = [];
         $perJenis = [];
+        $sebagianPer = [];
 
         foreach (Jawaban::whereIn('peserta_id', $paket->peserta()->select('id'))->get() as $satu) {
             $milik = $soal[$satu->soal_id] ?? null;
@@ -203,6 +208,11 @@ class AnalisisButir
             // keputusan pemilik produk 13 Desember 2026.
             $perJenis[$satu->peserta_id][$jenis] = ($perJenis[$satu->peserta_id][$jenis] ?? 0)
                 + ($jenis === 'esai' ? (float) $satu->skor : ($penuh ? 1 : 0));
+            // PG kompleks bisa bernilai sebagian, dihitung terpisah supaya
+            // tidak terbaca salah.
+            if ($jenis === 'pgk' && ! $penuh && (float) $satu->skor > 0) {
+                $sebagianPer[$satu->peserta_id] = ($sebagianPer[$satu->peserta_id] ?? 0) + 1;
+            }
         }
 
         $peserta = $paket->peserta()
@@ -241,6 +251,7 @@ class AnalisisButir
                 'skor' => $satu->skor === null ? null : (float) $satu->skor,
                 'jumlah_benar' => $benarPer[$satu->id] ?? 0,
                 'per_jenis' => $perJenis[$satu->id] ?? [],
+                'sebagian' => $sebagianPer[$satu->id] ?? 0,
                 'lama_menit' => $satu->mulai_pada && $satu->dikumpulkan_pada
                     ? (int) round($satu->mulai_pada->diffInMinutes($satu->dikumpulkan_pada))
                     : null,
@@ -270,7 +281,7 @@ class AnalisisButir
         return collect($komposisi)
             ->map(fn (array $isi, string $jenis) => $jenis === 'esai'
                 ? ['jenis' => $jenis, 'nama' => self::NAMA_PENDEK[$jenis], 'maks' => (float) $soal->where('jenis', 'esai')->sum('pivot.bobot')]
-                : ['jenis' => $jenis, 'nama' => self::NAMA_PENDEK[$jenis], 'soal' => $isi['dikerjakan']])
+                : ['jenis' => $jenis, 'nama' => self::NAMA_PENDEK[$jenis], 'soal' => $isi['dikerjakan'], 'sebagian' => $jenis === 'pgk'])
             ->values()
             ->all();
     }

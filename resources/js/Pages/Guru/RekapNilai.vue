@@ -235,26 +235,43 @@ function keterangan(satu) {
 
 // Salah sama dengan cetak daftar nilai: soal dikerjakan dikurangi yang benar,
 // jadi soal yang dikosongkan ikut salah.
-const salah = (satu) => (satu.nilai === null ? '-' : Math.max(0, props.paket.jumlah_soal - satu.jumlah_benar))
-
 // Benar dan Salah per tipe soal, permintaan pemilik produk 13 Desember 2026.
 // kolomJenis kosong kalau paket hanya satu tipe. Esai berupa jumlah skornya.
+// PG kompleks bisa bernilai sebagian, jadi ia dan Semua soal mendapat kolom
+// Sebagian, dan Salah hanya yang bernilai nol atau dikosongkan.
 const perTipe = computed(() => ! props.jawabanDibuang && props.kolomJenis.length > 0)
+const adaSebagian = computed(() => perTipe.value && props.kolomJenis.some((tipe) => tipe.sebagian))
 const angkaTipe = (satu, tipe) => satu.per_jenis?.[tipe.jenis] ?? 0
-const salahTipe = (satu, tipe) => Math.max(0, tipe.soal - angkaTipe(satu, tipe))
+const sebagianTipe = (satu, tipe) => (tipe.sebagian ? satu.sebagian ?? 0 : 0)
+const salahTipe = (satu, tipe) => Math.max(0, tipe.soal - angkaTipe(satu, tipe) - sebagianTipe(satu, tipe))
 const skorEsai = (satu, tipe) => String(angkaTipe(satu, tipe)).replace('.', ',')
-// Batas wadah tabel lawan kartu menurut jumlah tipe, diukur 13 Desember 2026:
-// tanpa kolom per tipe 697 piksel, tiap tipe Benar dan Salah 126, esai 80.
-// Dua tipe muat di laptop 1366 dengan bilah terbuka (wadah 998).
-const BATAS_TABEL = {
-    0: ['@3xl:hidden', 'hidden @3xl:block'],
-    2: ['@min-[60rem]:hidden', 'hidden @min-[60rem]:block'],
-    3: ['@min-[68rem]:hidden', 'hidden @min-[68rem]:block'],
-    4: ['@min-[74rem]:hidden', 'hidden @min-[74rem]:block'],
-}
-const batasTabel = computed(() => BATAS_TABEL[perTipe.value ? props.kolomJenis.length : 0])
-const kelasHp = computed(() => batasTabel.value[0])
-const kelasTabel = computed(() => batasTabel.value[1])
+const salah = (satu) => (satu.nilai === null
+    ? '-'
+    : Math.max(0, props.paket.jumlah_soal - satu.jumlah_benar - (adaSebagian.value ? satu.sebagian ?? 0 : 0)))
+
+// Batas wadah tabel lawan kartu menurut lebar tabelnya, diukur 13 Desember
+// 2026: tanpa kolom per tipe 697 piksel, tiap tipe Benar dan Salah 126, esai
+// 80, tiap kolom Sebagian sekitar 70. Dua tipe tanpa PG kompleks muat di
+// laptop 1366 dengan bilah terbuka (wadah 998). Kelasnya ditulis utuh
+// supaya Tailwind menemukannya.
+const BATAS_TABEL = [
+    [960, '@min-[60rem]:hidden', 'hidden @min-[60rem]:block'],
+    [1088, '@min-[68rem]:hidden', 'hidden @min-[68rem]:block'],
+    [1184, '@min-[74rem]:hidden', 'hidden @min-[74rem]:block'],
+    [1312, '@min-[82rem]:hidden', 'hidden @min-[82rem]:block'],
+]
+const batasTabel = computed(() => {
+    if (! perTipe.value) {
+        return [0, '@3xl:hidden', 'hidden @3xl:block']
+    }
+
+    const lebar = 697 + (adaSebagian.value ? 70 : 0)
+        + props.kolomJenis.reduce((jumlah, tipe) => jumlah + (tipe.soal === undefined ? 80 : 126 + (tipe.sebagian ? 70 : 0)), 0)
+
+    return BATAS_TABEL.find(([batas]) => batas >= lebar) ?? BATAS_TABEL.at(-1)
+})
+const kelasHp = computed(() => batasTabel.value[1])
+const kelasTabel = computed(() => batasTabel.value[2])
 
 // Baris per tipe di kartu HP, tiap potongan tidak terlipat di tengah.
 function rincianTipe(satu) {
@@ -264,7 +281,7 @@ function rincianTipe(satu) {
 
     return props.kolomJenis.map((tipe) => tipe.soal === undefined
         ? `${tipe.nama} ${skorEsai(satu, tipe)}/${tipe.maks}`
-        : `${tipe.nama} ${angkaTipe(satu, tipe)} benar ${salahTipe(satu, tipe)} salah`)
+        : `${tipe.nama} ${angkaTipe(satu, tipe)} benar${tipe.sebagian ? ' ' + sebagianTipe(satu, tipe) + ' sebagian' : ''} ${salahTipe(satu, tipe)} salah`)
 }
 
 // 68.81 jadi "68,81", koma desimal Indonesia.
@@ -593,8 +610,8 @@ function simpanKunci(satu) {
                             <th v-if="mencari" :rowspan="perTipe ? 2 : 1">Kelas</th>
                             <th :rowspan="perTipe ? 2 : 1">NISN</th>
                             <template v-if="perTipe">
-                                <th v-for="tipe in kolomJenis" :key="tipe.jenis" :colspan="tipe.soal === undefined ? 1 : 2" class="text-center">{{ tipe.nama }}</th>
-                                <th colspan="2" class="text-center font-extrabold">Semua soal</th>
+                                <th v-for="tipe in kolomJenis" :key="tipe.jenis" :colspan="tipe.soal === undefined ? 1 : tipe.sebagian ? 3 : 2" class="text-center">{{ tipe.nama }}</th>
+                                <th :colspan="adaSebagian ? 3 : 2" class="text-center font-extrabold">Semua soal</th>
                             </template>
                             <template v-else-if="! jawabanDibuang">
                                 <th class="text-right">Benar</th>
@@ -613,10 +630,12 @@ function simpanKunci(satu) {
                                 <th v-if="tipe.soal === undefined" class="text-right">Skor /{{ tipe.maks }}</th>
                                 <template v-else>
                                     <th class="text-right">Benar</th>
+                                    <th v-if="tipe.sebagian" class="text-right">Sebagian</th>
                                     <th class="text-right">Salah</th>
                                 </template>
                             </template>
                             <th class="text-right font-extrabold">Benar</th>
+                            <th v-if="adaSebagian" class="text-right font-extrabold">Sebagian</th>
                             <th class="text-right font-extrabold">Salah</th>
                         </tr>
                     </thead>
@@ -646,6 +665,7 @@ function simpanKunci(satu) {
                                     <td v-if="tipe.soal === undefined" class="text-right tabular-nums">{{ satu.nilai === null ? '-' : skorEsai(satu, tipe) }}</td>
                                     <template v-else>
                                         <td class="text-right tabular-nums">{{ satu.nilai === null ? '-' : angkaTipe(satu, tipe) }}</td>
+                                        <td v-if="tipe.sebagian" class="text-right tabular-nums">{{ satu.nilai === null ? '-' : sebagianTipe(satu, tipe) }}</td>
                                         <td class="text-right tabular-nums">{{ satu.nilai === null ? '-' : salahTipe(satu, tipe) }}</td>
                                     </template>
                                 </template>
@@ -653,6 +673,7 @@ function simpanKunci(satu) {
                             <!-- Semua soal sesudah kolom per tipe dan lebih tebal,
                                  permintaan pemilik produk 13 Desember 2026. -->
                             <td v-if="! jawabanDibuang" class="text-right tabular-nums" :class="perTipe ? 'font-bold' : ''">{{ satu.nilai === null ? '-' : satu.jumlah_benar }}</td>
+                            <td v-if="adaSebagian" class="text-right font-bold tabular-nums">{{ satu.nilai === null ? '-' : satu.sebagian ?? 0 }}</td>
                             <td v-if="! jawabanDibuang" class="text-right tabular-nums" :class="perTipe ? 'font-bold' : ''">{{ salah(satu) }}</td>
                             <td class="whitespace-nowrap text-right text-slate-600 tabular-nums">
                                 {{ satu.lama_menit !== null ? satu.lama_menit + ' menit' : '-' }}
@@ -819,7 +840,10 @@ function simpanKunci(satu) {
                     </div>
 
                     <p class="mt-3 text-sm text-slate-600 tabular-nums">
-                        Benar {{ butirAktif.jumlah_benar }} dari {{ butirAktif.jumlah_peserta }} siswa
+                        <template v-if="butirAktif.jenis === 'pgk'">
+                            Benar penuh {{ butirAktif.jumlah_benar }} dari {{ butirAktif.jumlah_peserta }} siswa · sebagian {{ butirAktif.jumlah_sebagian ?? 0 }}
+                        </template>
+                        <template v-else>Benar {{ butirAktif.jumlah_benar }} dari {{ butirAktif.jumlah_peserta }} siswa</template>
                     </p>
 
                     <template v-if="butirAktif.sebaran.length">

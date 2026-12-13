@@ -206,6 +206,41 @@ class LaporanNilaiTest extends TestCase
         $this->assertTrue($kertas->getStyle('K11')->getFont()->getBold());
     }
 
+    // PG kompleks yang bernilai sebagian punya kolom sendiri, dan Semua soal
+    // ikut, permintaan pemilik produk 13 Desember 2026.
+    public function test_pg_kompleks_sebagian_di_cetak_dan_excel(): void
+    {
+        $this->soalPaket[1]->forceFill(['jenis' => 'pgk'])->save();
+        $this->soalPaket[2]->forceFill(['jenis' => 'esai'])->save();
+        $this->paket->soal()->updateExistingPivot($this->soalPaket[2]->id, ['bobot' => 10]);
+        foreach ([1, 0.5, 7] as $urut => $skor) {
+            Jawaban::create([
+                'peserta_id' => $this->peserta->id,
+                'soal_id' => $this->soalPaket[$urut]->id,
+                'skor' => $skor,
+                'versi_lokal' => 1,
+            ]);
+        }
+
+        $this->actingAs($this->guru)->get($this->alamat())
+            ->assertOk()
+            ->assertSeeInOrder([
+                '<th colspan="3">PG kompleks</th>', '<th class="total" colspan="3">Semua soal</th>',
+                '<th class="angka sebagian">Sebagian</th>', '<th class="angka total sebagian">Sebagian</th>',
+                'Siti Rahma', '<td class="angka">1</td>', '<td class="angka">0</td>',
+                '<td class="angka">0</td>', '<td class="angka">1</td>', '<td class="angka">0</td>',
+                '<td class="angka">7</td>',
+                '<td class="angka total">1</td>', '<td class="angka total">1</td>', '<td class="angka total">1</td>',
+            ], false);
+
+        $kertas = RekapNilaiExcel::buat($this->paket->fresh(), AnalisisButir::rekap($this->paket))->getActiveSheet();
+        $this->assertSame(
+            ['PG BENAR', 'PG SALAH', 'PG KOMPLEKS BENAR', 'PG KOMPLEKS SEBAGIAN', 'PG KOMPLEKS SALAH', 'ESAI (SKOR DARI 10)', 'SEMUA SOAL BENAR', 'SEMUA SOAL SEBAGIAN', 'SEMUA SOAL SALAH', 'NILAI'],
+            $kertas->rangeToArray('F10:O10', null, true, false)[0],
+        );
+        $this->assertEquals([1, 0, 0, 1, 0, 7, 1, 1, 1, 80], $kertas->rangeToArray('F11:O11', null, true, false)[0]);
+    }
+
     // Kolom Excel mengikuti daftar nilai cetak ditambah kelas, absen, status,
     // keterangan, dan ringkasan per kelas, keputusan pemilik produk 9 Desember
     // 2026. Urut kelas lalu nama, nomor mulai lagi di tiap kelas.

@@ -84,7 +84,8 @@ class PenilaiOtomatis
     // Benar dipilih dibagi jumlah kunci ditambah salah dipilih, pilihan
     // pemilik produk 16 November 2026. Centang salah tidak menghapus centang
     // benar, hanya memperbesar pembagi, jadi asal mencentang semua tidak
-    // pernah mendapat poin penuh.
+    // pernah mendapat poin penuh. Contoh Cara menilai di layar tulis soal
+    // memakai rumus yang sama di resources/js/soal/pgk.js, jadi ubah keduanya.
     private static function skorProporsional(Soal $soal, array $kunci, array $dipilih): float
     {
         $benar = count(array_intersect($dipilih, $kunci));

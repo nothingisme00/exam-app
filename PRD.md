@@ -427,6 +427,8 @@ Berbeda dengan buka kembali, tombol ini tidak pernah menguntungkan siswa, dan sa
 | Menjodohkan | Ditunda | Antarmuka geser di layar HP menyiksa |
 | Isian singkat | Ditunda | Pencocokan teks rawan sengketa |
 
+**Penilaian PG kompleks terbaca guru** (keputusan pemilik produk 13 Desember 2026). Saat menulis soal ada tombol kecil Cara menilai yang membuka contoh dari kunci soal itu sendiri, misalnya kunci A, C, E: memilih A saja dapat 1/3, ditambah satu pilihan salah dapat 3/4. Lembar jawaban menulis asal skornya ("Memilih 2 dari 3 kunci · 1 pilihan salah · Skor 3 dari 6"), rekap nilai, daftar nilai cetak, dan Excel memisah PG kompleks jadi Benar, Sebagian, dan Salah, dan analisis soal menulis jumlah yang benar penuh dan yang sebagian.
+
 **PG kategori** (keputusan pemilik produk 16 November 2026). Satu soal berisi satu pernyataan, dan pilihannya selalu Benar lalu Salah. Guru tidak bisa mengganti tulisannya, dan urutannya tidak diacak supaya siswa tidak salah tekan. Urutan soalnya tetap diacak seperti biasa. Di HP siswa bentuknya sama dengan pilihan ganda, A Benar dan B Salah bertumpuk. Bobotnya separuh soal PG dan sepertiga PG kompleks, karena peluang menebaknya separuh (keputusan pemilik produk 23 November 2026, membatalkan bobot yang sama dengan soal pilihan lain). Beberapa pernyataan dari satu bacaan dikelompokkan lewat soal cerita (bagian 7.3). Satu soal berisi beberapa pernyataan seperti AKM ditawarkan dan tidak dipilih.
 
 Tidak ada sistem nilai minus. Penalti untuk jawaban salah membingungkan siswa dan orang tua, dan manfaatnya tidak sepadan.

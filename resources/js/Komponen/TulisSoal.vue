@@ -4,6 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTem
 import { kecilkanGambar } from '../gambar.js'
 import { bacaDraf, dariDataUrl, keDataUrl, simpanDraf } from '../soal/draf.js'
 import { gantiJenis, hapusPilihan, kunciTerpilih, lembarDariSoal, lembarKosong, PALING_SEDIKIT, pilihanTerisi, tahanPosisi, tandaiKunci, yangKurang } from '../soal/lembar.js'
+import { contohPgk } from '../soal/pgk.js'
 import { datar } from '../soal/rumus.js'
 import { tipeBoleh } from '../soal/tipe.js'
 import { bisaDitulis, pecahSoal, sisipkan, teksTempelan, tempelTeks } from '../soal/tempel.js'
@@ -113,6 +114,17 @@ const jenisTampil = computed(() => Object.fromEntries(Object.entries(JENIS).filt
 const kategori = computed(() => isian.jenis === 'kategori')
 const berpilihan = computed(() => isian.jenis !== 'esai' && ! kategori.value)
 const ganda = computed(() => isian.jenis === 'pgk')
+
+// Contoh Cara menilai dari kunci soal ini sendiri, permintaan pemilik produk
+// 13 Desember 2026. Pilihan kosong dibuang saat disimpan, jadi hurufnya
+// dihitung dari pilihan yang terisi saja, sama dengan yang dilihat siswa.
+const contohNilai = computed(() => {
+    const terisi = isian.pilihan.map((_, nomor) => nomor).filter((nomor) => pilihanTerisi(isian, nomor))
+    const huruf = (nomor) => HURUF[terisi.indexOf(nomor)]
+    const kunci = terisi.filter((nomor) => kunciTerpilih(isian, nomor)).map(huruf)
+
+    return kunci.length ? contohPgk(kunci, terisi.map(huruf)) : []
+})
 const bolehTambah = computed(() => isian.pilihan.length < PALING_BANYAK)
 const bolehHapus = computed(() => isian.pilihan.length > PALING_SEDIKIT)
 const kurang = computed(() => yangKurang(isian))
@@ -765,6 +777,34 @@ function simpan() {
                     <span class="text-base font-medium">Ketuk huruf {{ ganda ? 'semua jawaban' : 'jawaban' }} yang benar</span>
                     <span class="hidden text-sm text-slate-500 lg:inline">Enter ke pilihan berikutnya · Alt+huruf jadi kunci</span>
                 </p>
+
+                <!-- Cara menilai PG kompleks, tertutup sampai diketuk supaya
+                     tidak mengganggu guru yang sudah paham. -->
+                <details v-if="ganda" class="group mt-1">
+                    <summary class="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm text-slate-600 [&::-webkit-details-marker]:hidden">
+                        Nilai sebagian ·
+                        <span class="font-semibold text-merek-700">Cara menilai</span>
+                        <Ikon nama="panah" kelas="h-4 w-4 text-merek-700 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
+                    </summary>
+                    <div class="mb-2 rounded-xl bg-slate-50 p-3 text-sm">
+                        <table v-if="contohNilai.length" class="w-full max-w-sm">
+                            <thead>
+                                <tr class="text-left text-slate-500">
+                                    <th class="pb-1 font-medium">Siswa memilih</th>
+                                    <th class="pb-1 text-right font-medium">Dapat</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="satu in contohNilai" :key="satu.pilih">
+                                    <td class="py-0.5">{{ satu.pilih }}</td>
+                                    <td class="py-0.5 text-right font-semibold tabular-nums">{{ satu.dapat }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <p v-else class="text-slate-600">Tandai kunci dulu untuk melihat contoh.</p>
+                        <p class="mt-2 text-slate-600">Tiap pilihan salah mengurangi nilai. Tidak pernah minus.</p>
+                    </div>
+                </details>
 
                 <p v-if="isian.errors.pilihan" class="mt-1 text-base text-red-700">
                     {{ isian.errors.pilihan }}
