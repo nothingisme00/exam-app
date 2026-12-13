@@ -13898,7 +13898,7 @@ panel `merek-900` di kiri berisi identitas, chip Portal Ujian Online, judul
 besar Sistem Ujian Berbasis Komputer, dan hak cipta, lalu isi di kanan tanpa
 kartu. Slot `judul` sekarang di dalam panel, ditulis dengan kelas `judul-tamu`
 dan keterangan `text-slate-500`. Tombol Masuk tetap rata tanpa bayangan, dan
-placeholder username "Contoh: hkrt48297", bukan angka seperti di gambar.
+kotak username dan kata sandi tanpa placeholder, permintaan pemilik produk.
 
 Hal yang gampang rusak:
 

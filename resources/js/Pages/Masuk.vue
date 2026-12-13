@@ -84,7 +84,6 @@ function kirim() {
                     autocapitalize="off"
                     autocorrect="off"
                     spellcheck="false"
-                    placeholder="Contoh: hkrt48297"
                     class="isian mt-2"
                 >
             </Isian>
@@ -112,7 +111,6 @@ function kirim() {
                         autocapitalize="off"
                         autocorrect="off"
                         spellcheck="false"
-                        placeholder="Masukkan kata sandi"
                         class="isian tanpa-mata-bawaan pr-14"
                     >
 
