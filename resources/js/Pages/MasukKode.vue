@@ -1,5 +1,5 @@
 <script setup>
-import { Link, useForm, usePage } from '@inertiajs/vue3'
+import { Link, useForm } from '@inertiajs/vue3'
 import { computed, nextTick, ref } from 'vue'
 import Isian from '../Komponen/Isian.vue'
 import Tamu from '../Layouts/Tamu.vue'
@@ -8,7 +8,6 @@ import Tamu from '../Layouts/Tamu.vue'
 // cocok, tinggal kode 6 angka dari Google Authenticator, atau satu kode
 // cadangan kalau HP-nya tidak ada. Servernya membedakan keduanya dari
 // bentuknya, jadi tombol mode ini hanya mengganti papan ketik dan isiannya.
-const merek = usePage().props.merek
 
 const isian = useForm({ kode: '' })
 const cadangan = ref(false)
@@ -38,8 +37,7 @@ function kirim() {
 <template>
     <Tamu>
         <template #judul>
-            <h1 class="text-2xl font-bold tracking-tight">{{ merek.aplikasi }}</h1>
-            <p class="mt-1 text-base text-white/90">Kode dari HP</p>
+            <h1 class="judul-tamu">Kode dari HP</h1>
         </template>
 
         <div class="kartu">

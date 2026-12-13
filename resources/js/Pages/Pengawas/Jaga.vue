@@ -202,8 +202,8 @@ function ganti(satu) {
 <template>
     <Tamu ikon="pantau">
         <template #judul>
-            <h1 class="text-2xl font-bold tracking-tight">Pengawas ruang</h1>
-            <p v-if="keadaan === 'pilih'" class="mt-1 text-base text-white/90">{{ hariIni }}</p>
+            <h1 class="judul-tamu">Pengawas ruang</h1>
+            <p v-if="keadaan === 'pilih'" class="mt-2 text-base text-slate-500">{{ hariIni }}</p>
         </template>
 
         <div v-if="keadaan === 'mati'" class="kartu">

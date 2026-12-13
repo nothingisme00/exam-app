@@ -30,10 +30,10 @@ function masuk() {
 <template>
     <Tamu ikon="pantau">
         <template #judul>
-            <h1 class="text-2xl font-bold tracking-tight">Pengawas ruang</h1>
+            <h1 class="judul-tamu">Pengawas ruang</h1>
             <template v-if="sesi">
-                <p class="mt-1 text-base text-white/90">{{ sesi.nama }}</p>
-                <p class="text-base text-white/90">{{ sesi.ruangan }} · {{ sesi.mulai }} - {{ sesi.selesai }}</p>
+                <p class="mt-2 text-base text-slate-500">{{ sesi.nama }}</p>
+                <p class="text-base text-slate-500">{{ sesi.ruangan }} · {{ sesi.mulai }} - {{ sesi.selesai }}</p>
             </template>
         </template>
 

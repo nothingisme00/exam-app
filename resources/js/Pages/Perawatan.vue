@@ -17,7 +17,7 @@ function keluar() {
 <template>
     <Tamu ikon="pengaturan">
         <template #judul>
-            <h1 class="text-2xl font-bold tracking-tight">Sedang dirawat</h1>
+            <h1 class="judul-tamu">Sedang dirawat</h1>
         </template>
 
         <div class="kartu space-y-3">

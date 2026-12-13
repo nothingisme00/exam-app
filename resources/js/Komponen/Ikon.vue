@@ -133,6 +133,9 @@ const BENTUK = {
 
     kembali: ['M15 5.5L8.5 12l6.5 6.5'],
 
+    // Tombol Masuk di layar masuk, 13 Desember 2026.
+    lanjut: ['M5 12h14', 'M13 6l6 6-6 6'],
+
     tutup: ['M6 6l12 12', 'M18 6L6 18'],
 
     // Tandai ragu di layar ujian siswa.

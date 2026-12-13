@@ -1231,6 +1231,88 @@ body {
         outline-color: #fff;
     }
 
+    /* Layouts/Tamu.vue sejak 13 Desember 2026. Warna tembus ditulis tetap,
+       bukan kelas seperti bg-white/10, karena kelas tembus Tailwind memakai
+       color-mix yang belum dikenal Chrome lama. Tinggi 100vh dulu supaya
+       browser yang belum mengenal dvh tetap mendapat tinggi penuh. */
+    .tamu-halaman {
+        min-height: 100vh;
+    }
+
+    /* Lewat @supports, karena Lightning CSS membuang deklarasi 100vh kalau
+       keduanya ditulis berurutan. Ketahuan dari CSS hasil bangun. */
+    @supports (min-height: 100dvh) {
+        .tamu-halaman {
+            min-height: 100dvh;
+        }
+    }
+
+    .judul-tamu {
+        @apply text-2xl leading-tight font-extrabold tracking-tight text-slate-900 sm:text-[2rem];
+    }
+
+    .tamu-lingkaran {
+        position: absolute;
+        border-radius: 9999px;
+        background-color: rgb(255 255 255 / 0.05);
+    }
+
+    .tamu-lingkaran-terang {
+        background-color: rgb(255 255 255 / 0.06);
+    }
+
+    .tamu-lingkaran-merek {
+        background-color: var(--color-merek-600);
+        opacity: 0.55;
+    }
+
+    .tamu-ubin {
+        background-color: rgb(255 255 255 / 0.15);
+        box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.3);
+    }
+
+    .tamu-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        border: 1px solid rgb(255 255 255 / 0.16);
+        border-radius: 9999px;
+        background-color: rgb(255 255 255 / 0.1);
+        padding: 0.5rem 0.875rem;
+        font-size: 0.875rem;
+        font-weight: 500;
+    }
+
+    .tamu-chip::before {
+        content: '';
+        width: 0.5rem;
+        height: 0.5rem;
+        border-radius: 9999px;
+        background-color: #4ade80;
+    }
+
+    /* Panel putih di HP dan tablet berbayang halus. Di laptop isinya duduk
+       langsung di latar putih tanpa kartu. */
+    .panel-tamu {
+        box-shadow: 0 16px 40px rgb(15 23 42 / 0.08);
+    }
+
+    @media (min-width: 64rem) {
+        .panel-tamu {
+            box-shadow: none;
+        }
+    }
+
+    /* Isi halaman sudah duduk di panel putih, jadi .kartu di dalamnya
+       diratakan. Tiga kelas supaya menang atas .rapi .kartu. */
+    .rapi .panel-tamu .kartu {
+        border-width: 0;
+        border-radius: 0;
+        background-color: transparent;
+        padding: 0;
+        box-shadow: none;
+    }
+
     /* Pil keadaan duduk di samping judul di bilah atas halaman, jadi ia
        dikecilkan dan boleh terpotong di HP. Tanpa min-w-0 dan truncate, pil
        yang panjang seperti tenggat setoran melebarkan halaman ke samping. */

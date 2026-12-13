@@ -247,8 +247,9 @@ halaman sungguhan. Isinya:
 4. Keadaan kosong lewat `Komponen/Kosong.vue`, bukan `kartu text-center`
    yang ditulis ulang. Tombol Tambah diawali ikon `tambah`.
 5. Layar masuk, link pengawas, dan halaman perawatan memakai
-   `Layouts/Tamu.vue`: pita berwarna `pita-bulatan` bermotif bulatan lembar
-   jawaban di atas, dan kartu yang menumpang tepi bawahnya.
+   `Layouts/Tamu.vue`. Sejak 13 Desember 2026 bentuknya mengikuti gambar
+   contoh pemilik produk, bukan `pita-bulatan` lagi, lihat bagian layar masuk
+   baru di akhir berkas.
 
 Kelompok pilihan seperti jenis soal memakai tombol biasa yang berjajar, dan
 yang terpilih `tombol-utama`. Kelas `tombol-pil` sudah dihapus 9 Oktober 2026.
@@ -13879,3 +13880,44 @@ Satu zip AES-256 lewat `ZipArchive::EM_AES_256`, bisa juga dibuka 7-Zip:
 Belum dicoba: membuka berkasnya dengan 7-Zip (tidak terpasang di laptop),
 dan memulihkan di server sungguhan. Tesnya di
 `tests/Feature/Operator/CadanganTest.php`.
+
+## Perubahan 13 Desember 2026: layar masuk baru
+
+Pemilik produk mengirim gambar contoh layar masuk (laptop, HP, tablet) beserta
+berkas Blade, dan minta seluruh tampilan masuk dibuat seperti itu. Dipilih dari
+pertanyaan: **huruf tetap Inter** (Plus Jakarta Sans dari Google Fonts tidak
+dipilih), **Ingat saya, Lupa kata sandi, dan Hubungi admin dibuang**, **warna,
+logo, dan nama ikut tiap sekolah**, dan **semua layar ber-`Tamu.vue` ikut**:
+masuk, kode dari HP superadmin, link pengawas per ruang, link pengawas bersama,
+dan halaman perawatan. Server tidak berubah, tidak ada migrasi.
+
+Bentuknya di `Layouts/Tamu.vue`. Di HP dan tablet pita `merek-900` bersudut
+bawah dengan logo, nama sekolah, dan nama aplikasi rata kiri, lalu panel putih
+yang menumpang pita, lalu hak cipta di dasar layar. Mulai 1024 piksel dua kolom:
+panel `merek-900` di kiri berisi identitas, chip Portal Ujian Online, judul
+besar Sistem Ujian Berbasis Komputer, dan hak cipta, lalu isi di kanan tanpa
+kartu. Slot `judul` sekarang di dalam panel, ditulis dengan kelas `judul-tamu`
+dan keterangan `text-slate-500`. Tombol Masuk tetap rata tanpa bayangan, dan
+placeholder username "Contoh: hkrt48297", bukan angka seperti di gambar.
+
+Hal yang gampang rusak:
+
+1. **Warna tembus ditulis tetap di `app.css`** (`.tamu-lingkaran`, `.tamu-ubin`,
+   `.tamu-chip`), bukan kelas seperti `bg-white/10`.
+2. **`.tamu-halaman` memasang `100dvh` lewat `@supports`.** Kalau `100vh` dan
+   `100dvh` ditulis berurutan, Lightning CSS membuang yang pertama dan browser
+   lama kehilangan tinggi penuh. Ketahuan dari CSS hasil bangun.
+3. **`.rapi .panel-tamu .kartu` meratakan kartu di dalam panel,** jadi halaman
+   ber-`Tamu` tetap boleh memakai `.kartu` tanpa jadi kartu di dalam kartu.
+4. **Isi kanan laptop dipusatkan lewat `lg:my-auto`, bukan `justify-center`,**
+   supaya lembar jaga pengawas yang lebih tinggi dari layar tidak terpotong di
+   atas dan tetap bisa digulir.
+5. **Pembungkus lingkaran hiasan wajib `absolute inset-0`.** Tanpa itu ia ikut
+   dihitung anak flex panel kiri dan identitas sekolah jatuh ke tengah.
+6. Tiruan di `AturTampilanSekolah.vue` ikut bentuk HP yang baru.
+7. `pita-bulatan` tetap dipakai pita siswa di `Utama.vue`.
+
+Diperiksa lewat browse di 320, 390, 834, 1366, dan 1440 piksel di porta 8020:
+`/contoh`, `/masuk` dengan pilihan sekolah, salah ketik, link pengawas per
+ruang, dan tiruan di Pengaturan, tanpa geser ke samping. Halaman perawatan,
+kode dari HP, dan lembar jaga hanya lewat kelas yang sama.

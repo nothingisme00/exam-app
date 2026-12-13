@@ -267,27 +267,30 @@ async function hapusTandaTangan() {
                 <!-- Tiruan kecil Layouts/Tamu.vue dan Pages/Masuk.vue. Kalau
                      layar masuk berubah, tiruan ini ikut disesuaikan. -->
                 <div class="tiruan mt-4 overflow-hidden rounded-xl bg-latar" aria-hidden="true">
-                    <div class="pita-bulatan px-4 pt-6 pb-14 text-center">
-                        <div v-if="logo" class="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-white p-1.5">
-                            <img :src="logo" alt="" class="h-full w-full object-contain">
+                    <div class="relative overflow-hidden rounded-b-[20px] bg-merek-900 px-4 pt-4 pb-14 text-white">
+                        <span class="tamu-lingkaran -top-16 -right-12 size-36" />
+                        <span class="tamu-lingkaran tamu-lingkaran-merek -top-10 -right-5 size-20" />
+
+                        <div class="relative flex items-center gap-2.5">
+                            <div class="flex size-9 shrink-0 items-center justify-center rounded-lg" :class="logo ? 'bg-white p-1' : 'tamu-ubin'">
+                                <img v-if="logo" :src="logo" alt="" class="h-full w-full object-contain">
+                                <Ikon v-else nama="sekolah" kelas="h-5 w-5" />
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-sm leading-snug font-bold">{{ namaSekolah }}</p>
+                                <p v-if="aplikasiTampil !== namaSekolah" class="text-xs text-merek-200">{{ aplikasiTampil }}</p>
+                            </div>
                         </div>
-                        <div
-                            v-else
-                            class="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/30 ring-inset"
-                        >
-                            <Ikon nama="sekolah" kelas="h-6 w-6" />
-                        </div>
-                        <p class="mt-3 text-lg font-bold">{{ aplikasiTampil }}</p>
-                        <p v-if="aplikasiTampil !== namaSekolah" class="text-base text-white/90">{{ namaSekolah }}</p>
                     </div>
 
-                    <div class="-mt-10 px-4 pb-4">
-                        <div class="kartu p-4 sm:p-4">
+                    <div class="-mt-10 px-3 pb-3">
+                        <div class="panel-tamu relative space-y-3 rounded-2xl bg-white p-4">
+                            <p class="text-lg leading-tight font-extrabold tracking-tight text-slate-900">Selamat datang kembali</p>
+                            <span class="isian block h-10 min-h-0" />
+                            <span class="isian block h-10 min-h-0" />
                             <span class="tombol tombol-utama w-full">Masuk</span>
                         </div>
-                        <p class="mt-3 text-center text-base text-slate-500">
-                            {{ aplikasiTampil }} &middot; {{ tahun }}
-                        </p>
+                        <p class="mt-3 text-center text-sm text-slate-500">&copy; {{ tahun }} {{ namaSekolah }}</p>
                     </div>
                 </div>
             </section>
