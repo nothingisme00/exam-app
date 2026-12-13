@@ -36,6 +36,7 @@ class LaporanNilai
             // Jumlah benar dihitung dari jawaban mentah, jadi kolomnya hilang
             // sesudah dibuang. Nilainya tetap ada di peserta_ujian.
             'adaBenar' => $paket->jawaban_dibuang_pada === null,
+            'kolomJenis' => AnalisisButir::kolomJenis($paket),
             'kelas' => $rekap->groupBy('kelas'),
             'jumlah' => $rekap->count(),
             'catatan' => null,

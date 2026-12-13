@@ -171,6 +171,41 @@ class LaporanNilaiTest extends TestCase
             ], false);
     }
 
+    // Benar dan Salah per tipe soal di cetak dan Excel, permintaan pemilik
+    // produk 13 Desember 2026. Esai berupa jumlah skornya.
+    public function test_kolom_per_tipe_di_cetak_dan_excel(): void
+    {
+        $this->soalPaket[1]->forceFill(['jenis' => 'kategori'])->save();
+        $this->soalPaket[2]->forceFill(['jenis' => 'esai'])->save();
+        $this->paket->soal()->updateExistingPivot($this->soalPaket[2]->id, ['bobot' => 10]);
+        foreach ([1, 0, 7] as $urut => $skor) {
+            Jawaban::create([
+                'peserta_id' => $this->peserta->id,
+                'soal_id' => $this->soalPaket[$urut]->id,
+                'skor' => $skor,
+                'versi_lokal' => 1,
+            ]);
+        }
+
+        $this->actingAs($this->guru)->get($this->alamat())
+            ->assertOk()
+            ->assertSeeInOrder([
+                '<th colspan="2">Semua soal</th>', '<th colspan="2">PG</th>', '<th colspan="2">PG kategori</th>',
+                '<th colspan="1">Esai</th>', 'Skor /10',
+                'Siti Rahma', '<td class="angka">1</td>', '<td class="angka">2</td>',
+                '<td class="angka">1</td>', '<td class="angka">0</td>',
+                '<td class="angka">0</td>', '<td class="angka">1</td>',
+                '<td class="angka">7</td>', '<td class="angka">80</td>',
+            ], false);
+
+        $kertas = RekapNilaiExcel::buat($this->paket->fresh(), AnalisisButir::rekap($this->paket))->getActiveSheet();
+        $this->assertSame(
+            ['BENAR', 'SALAH', 'PG BENAR', 'PG SALAH', 'PG KATEGORI BENAR', 'PG KATEGORI SALAH', 'ESAI (SKOR DARI 10)', 'NILAI'],
+            $kertas->rangeToArray('F10:M10', null, true, false)[0],
+        );
+        $this->assertEquals([1, 2, 1, 0, 0, 1, 7, 80], $kertas->rangeToArray('F11:M11', null, true, false)[0]);
+    }
+
     // Kolom Excel mengikuti daftar nilai cetak ditambah kelas, absen, status,
     // keterangan, dan ringkasan per kelas, keputusan pemilik produk 9 Desember
     // 2026. Urut kelas lalu nama, nomor mulai lagi di tiap kelas.

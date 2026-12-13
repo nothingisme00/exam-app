@@ -194,6 +194,43 @@ class AnalisisButirTest extends TestCase
         );
     }
 
+    // Kolom Benar dan Salah per tipe soal, permintaan pemilik produk 13
+    // Desember 2026. Esai dicatat jumlah skornya.
+    public function test_rekap_memilah_benar_per_tipe_soal(): void
+    {
+        $this->soalPaket[1]->forceFill(['jenis' => 'kategori'])->save();
+        $this->soalPaket[2]->forceFill(['jenis' => 'esai'])->save();
+        $this->paket->soal()->updateExistingPivot($this->soalPaket[2]->id, ['bobot' => 10]);
+        $this->isiPeserta(1, fn () => [0 => true, 1 => false]);
+
+        $peserta = $this->paket->peserta()->first();
+        Jawaban::where('peserta_id', $peserta->id)->where('soal_id', $this->soalPaket[2]->id)->update(['skor' => 7]);
+        PenilaiOtomatis::hitung($peserta->fresh());
+
+        $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/rekap')->assertInertia(
+            function (AssertableInertia $halaman) {
+                $isi = $halaman->toArray()['props'];
+
+                $this->assertEquals([
+                    ['jenis' => 'pg', 'nama' => 'PG', 'soal' => 1],
+                    ['jenis' => 'kategori', 'nama' => 'PG kategori', 'soal' => 1],
+                    ['jenis' => 'esai', 'nama' => 'Esai', 'maks' => 10],
+                ], $isi['kolomJenis']);
+                $this->assertEquals(['pg' => 1, 'kategori' => 0, 'esai' => 7], $isi['rekap'][0]['per_jenis']);
+                $this->assertSame(1, $isi['rekap'][0]['jumlah_benar']);
+            }
+        );
+    }
+
+    public function test_paket_satu_tipe_tanpa_kolom_per_tipe(): void
+    {
+        $this->isiPeserta(1, fn () => [0 => true]);
+
+        $this->actingAs($this->guru)->get('/guru/hasil/'.$this->paket->id.'/rekap')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman->where('kolomJenis', [])
+        );
+    }
+
     public function test_rekap_per_bab_tidak_dikirim_lagi(): void
     {
         $this->isiPeserta(4, fn (int $nomor) => [0 => true]);

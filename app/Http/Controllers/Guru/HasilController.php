@@ -399,6 +399,7 @@ class HasilController extends Controller
             // mentah, jadi keduanya tidak tersedia lagi sesudah dibuang. Nilai
             // dan skor tetap terbaca karena tersimpan di peserta_ujian.
             'jawabanDibuang' => $paket->jawaban_dibuang_pada !== null,
+            'kolomJenis' => AnalisisButir::kolomJenis($paket),
         ]);
     }
 

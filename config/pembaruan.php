@@ -21,6 +21,31 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-13',
+        'versi' => '1.96',
+        'guru' => [
+            [
+                'ikon' => 'hasil',
+                'judul' => 'Benar dan salah per tipe soal',
+                'isi' => [
+                    'Rekap nilai memisah PG, PG kompleks, PG kategori',
+                    'Esai ditulis jumlah skornya',
+                    'Ikut di cetak daftar nilai dan Excel',
+                ],
+            ],
+        ],
+        'operator' => [
+            [
+                'ikon' => 'hasil',
+                'judul' => 'Benar dan salah per tipe soal',
+                'isi' => [
+                    'Daftar nilai per mapel memisah tiap tipe soal',
+                    'Esai ditulis jumlah skornya',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-12-10',
         'versi' => '1.95',
         'guru' => [],

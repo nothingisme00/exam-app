@@ -21,6 +21,7 @@ const props = defineProps({
     jumlahPerluDiperiksa: { type: Number, required: true },
     esaiBelumDikoreksi: { type: Number, required: true },
     jawabanDibuang: { type: Boolean, default: false },
+    kolomJenis: { type: Array, default: () => [] },
     belumBisaCetak: { type: String, default: null },
     rilis: { type: Object, default: null },
 })
@@ -236,6 +237,36 @@ function keterangan(satu) {
 // jadi soal yang dikosongkan ikut salah.
 const salah = (satu) => (satu.nilai === null ? '-' : Math.max(0, props.paket.jumlah_soal - satu.jumlah_benar))
 
+// Benar dan Salah per tipe soal, permintaan pemilik produk 13 Desember 2026.
+// kolomJenis kosong kalau paket hanya satu tipe. Esai berupa jumlah skornya.
+const perTipe = computed(() => ! props.jawabanDibuang && props.kolomJenis.length > 0)
+const angkaTipe = (satu, tipe) => satu.per_jenis?.[tipe.jenis] ?? 0
+const salahTipe = (satu, tipe) => Math.max(0, tipe.soal - angkaTipe(satu, tipe))
+const skorEsai = (satu, tipe) => String(angkaTipe(satu, tipe)).replace('.', ',')
+// Batas wadah tabel lawan kartu menurut jumlah tipe, diukur 13 Desember 2026:
+// tanpa kolom per tipe 697 piksel, tiap tipe Benar dan Salah 126, esai 80.
+// Dua tipe muat di laptop 1366 dengan bilah terbuka (wadah 998).
+const BATAS_TABEL = {
+    0: ['@3xl:hidden', 'hidden @3xl:block'],
+    2: ['@min-[60rem]:hidden', 'hidden @min-[60rem]:block'],
+    3: ['@min-[68rem]:hidden', 'hidden @min-[68rem]:block'],
+    4: ['@min-[74rem]:hidden', 'hidden @min-[74rem]:block'],
+}
+const batasTabel = computed(() => BATAS_TABEL[perTipe.value ? props.kolomJenis.length : 0])
+const kelasHp = computed(() => batasTabel.value[0])
+const kelasTabel = computed(() => batasTabel.value[1])
+
+// Baris per tipe di kartu HP, tiap potongan tidak terlipat di tengah.
+function rincianTipe(satu) {
+    if (! perTipe.value || satu.nilai === null) {
+        return []
+    }
+
+    return props.kolomJenis.map((tipe) => tipe.soal === undefined
+        ? `${tipe.nama} ${skorEsai(satu, tipe)}/${tipe.maks}`
+        : `${tipe.nama} ${angkaTipe(satu, tipe)} benar ${salahTipe(satu, tipe)} salah`)
+}
+
 // 68.81 jadi "68,81", koma desimal Indonesia.
 const desimal = (angka) => (angka === null || angka === undefined ? '-' : String(angka).replace('.', ','))
 
@@ -327,7 +358,7 @@ function simpanKunci(satu) {
     <Utama
         :judul="paket.judul"
         :atas-judul="paket.label"
-        lebar="max-w-5xl"
+        :lebar="perTipe ? 'max-w-7xl' : 'max-w-5xl'"
     >
         <template #aksi>
             <Link href="/guru/hasil" class="tombol tombol-sekunder tombol-kecil">
@@ -500,7 +531,7 @@ function simpanKunci(satu) {
             <div class="@container">
             <!-- Kartu HP tidak punya judul kolom, jadi urutannya lewat kotak
                  pilihan. Isinya sama dengan judul kolom tabel. -->
-            <label v-if="daftar.length > 1" class="mt-4 flex items-center justify-end gap-2 @3xl:hidden">
+            <label v-if="daftar.length > 1" class="mt-4 flex items-center justify-end gap-2" :class="kelasHp">
                 <span class="text-sm text-slate-600">Urutkan</span>
                 <select v-model="urutHp" class="isian w-auto py-2">
                     <option v-for="satu in PILIHAN_URUT" :key="satu.nilai" :value="satu.nilai">{{ satu.kata }}</option>
@@ -508,7 +539,7 @@ function simpanKunci(satu) {
             </label>
             <!-- Seluruh kartu satu tautan ke Lihat jawaban, tanpa tombol
                  selebar kartu, supaya satu layar HP muat lebih banyak siswa. -->
-            <ul v-if="daftar.length" class="daftar mt-4 @3xl:hidden">
+            <ul v-if="daftar.length" class="daftar mt-4" :class="kelasHp">
                 <li v-for="satu in daftar" :key="satu.id">
                     <component
                         :is="bisaDilihat(satu) ? Link : 'div'"
@@ -529,6 +560,9 @@ function simpanKunci(satu) {
                                     <template v-if="ke"> · </template><span class="whitespace-nowrap">{{ isi }}</span>
                                 </template>
                             </p>
+                            <p v-if="rincianTipe(satu).length" class="mt-0.5 flex flex-wrap gap-x-3 text-sm text-slate-600 tabular-nums">
+                                <span v-for="isi in rincianTipe(satu)" :key="isi" class="whitespace-nowrap">{{ isi }}</span>
+                            </p>
                         </div>
                         <span
                             class="shrink-0 text-lg font-bold tabular-nums"
@@ -540,7 +574,7 @@ function simpanKunci(satu) {
                 </li>
             </ul>
 
-            <div v-if="daftar.length" class="wadah-tabel mt-4 hidden @3xl:block">
+            <div v-if="daftar.length" class="wadah-tabel mt-4" :class="kelasTabel">
                 <table class="w-full border-collapse text-left text-base">
                     <thead>
                         <!-- Biru tua seperti bilah menu, keputusan pemilik produk 4 Desember
@@ -549,24 +583,41 @@ function simpanKunci(satu) {
                              keputusan pemilik produk 6 Desember 2026, pola judul
                              kolom Setoran soal. -->
                         <tr class="kepala-tabel bilah-tinta bg-tinta text-white [&>th]:border-tinta [&>th]:py-2 [&>th:last-child]:pr-4">
-                            <th class="w-px text-right">No</th>
-                            <th :aria-sort="arahKolom('nama')">
+                            <th class="w-px text-right" :rowspan="perTipe ? 2 : 1">No</th>
+                            <th :aria-sort="arahKolom('nama')" :rowspan="perTipe ? 2 : 1">
                                 <button type="button" class="-mx-2 inline-flex min-h-9 items-center gap-1 rounded-md px-2 font-semibold hover:bg-white/10" @click="urutLewat('nama')">
                                     Nama
                                     <span aria-hidden="true" :class="urut.kolom === 'nama' ? '' : 'opacity-50'">{{ urut.kolom === 'nama' ? (urut.naik ? '↑' : '↓') : '↕' }}</span>
                                 </button>
                             </th>
-                            <th v-if="mencari">Kelas</th>
-                            <th>NISN</th>
-                            <th v-if="! jawabanDibuang" class="text-right">Benar</th>
-                            <th v-if="! jawabanDibuang" class="text-right">Salah</th>
-                            <th v-for="kolom in ['waktu', 'nilai']" :key="kolom" class="text-right" :aria-sort="arahKolom(kolom)">
+                            <th v-if="mencari" :rowspan="perTipe ? 2 : 1">Kelas</th>
+                            <th :rowspan="perTipe ? 2 : 1">NISN</th>
+                            <template v-if="perTipe">
+                                <th colspan="2" class="text-center">Semua soal</th>
+                                <th v-for="tipe in kolomJenis" :key="tipe.jenis" :colspan="tipe.soal === undefined ? 1 : 2" class="text-center">{{ tipe.nama }}</th>
+                            </template>
+                            <template v-else-if="! jawabanDibuang">
+                                <th class="text-right">Benar</th>
+                                <th class="text-right">Salah</th>
+                            </template>
+                            <th v-for="kolom in ['waktu', 'nilai']" :key="kolom" class="text-right" :aria-sort="arahKolom(kolom)" :rowspan="perTipe ? 2 : 1">
                                 <button type="button" class="-mx-2 inline-flex min-h-9 items-center gap-1 rounded-md px-2 font-semibold hover:bg-white/10" @click="urutLewat(kolom)">
                                     <span aria-hidden="true" :class="urut.kolom === kolom ? '' : 'opacity-50'">{{ urut.kolom === kolom ? (urut.naik ? '↑' : '↓') : '↕' }}</span>
                                     {{ kolom === 'waktu' ? 'Waktu' : 'Nilai' }}
                                 </button>
                             </th>
-                            <th class="w-px"><span class="sr-only">Lihat jawaban</span></th>
+                            <th class="w-px" :rowspan="perTipe ? 2 : 1"><span class="sr-only">Lihat jawaban</span></th>
+                        </tr>
+                        <tr v-if="perTipe" class="kepala-tabel bilah-tinta bg-tinta text-sm text-white [&>th]:border-tinta [&>th]:py-1.5">
+                            <th class="text-right">Benar</th>
+                            <th class="text-right">Salah</th>
+                            <template v-for="tipe in kolomJenis" :key="tipe.jenis">
+                                <th v-if="tipe.soal === undefined" class="text-right">Skor /{{ tipe.maks }}</th>
+                                <template v-else>
+                                    <th class="text-right">Benar</th>
+                                    <th class="text-right">Salah</th>
+                                </template>
+                            </template>
                         </tr>
                     </thead>
                     <!-- Rapat seperti buku nilai, satu siswa satu baris dan
@@ -592,6 +643,15 @@ function simpanKunci(satu) {
                             <td class="whitespace-nowrap text-slate-600 tabular-nums">{{ satu.nomor_induk ?? satu.identitas }}</td>
                             <td v-if="! jawabanDibuang" class="text-right tabular-nums">{{ satu.nilai === null ? '-' : satu.jumlah_benar }}</td>
                             <td v-if="! jawabanDibuang" class="text-right tabular-nums">{{ salah(satu) }}</td>
+                            <template v-if="perTipe">
+                                <template v-for="tipe in kolomJenis" :key="tipe.jenis">
+                                    <td v-if="tipe.soal === undefined" class="text-right tabular-nums">{{ satu.nilai === null ? '-' : skorEsai(satu, tipe) }}</td>
+                                    <template v-else>
+                                        <td class="text-right tabular-nums">{{ satu.nilai === null ? '-' : angkaTipe(satu, tipe) }}</td>
+                                        <td class="text-right tabular-nums">{{ satu.nilai === null ? '-' : salahTipe(satu, tipe) }}</td>
+                                    </template>
+                                </template>
+                            </template>
                             <td class="whitespace-nowrap text-right text-slate-600 tabular-nums">
                                 {{ satu.lama_menit !== null ? satu.lama_menit + ' menit' : '-' }}
                             </td>

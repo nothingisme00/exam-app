@@ -94,6 +94,19 @@
            2026. Catatan dari rumah dan keluar halaman tetap ada di Excel. */
         .waktu { width: 20mm; text-align: center; white-space: nowrap; }
 
+        /* Benar dan Salah per tipe soal, permintaan pemilik produk 13 Desember
+           2026. Lembar tetap tegak, jadi kolom angka dirapatkan dan judulnya
+           dua baris. Empat tipe menyisakan Nama sekitar 39 mm. */
+        .per-tipe th, .per-tipe td { padding: .3mm .8mm; }
+        /* Hanya judul kolom yang dikecilkan, supaya Benar dan Salah muat 9 mm.
+           Isi tabel tetap 12 piksel. */
+        .per-tipe th { font-size: 10px; }
+        .per-tipe .no { width: 9mm; }
+        .per-tipe .nisn { width: 20mm; }
+        .per-tipe .angka { width: 9mm; }
+        .per-tipe .lebar { width: 12mm; }
+        .per-tipe .waktu { width: 16mm; }
+
         .bawah { margin-top: 4mm; break-inside: avoid; page-break-inside: avoid; }
         .bawah .kiri, .bawah .tanda-tangan { padding: 0; vertical-align: top; }
         .jumlah { width: auto; }
@@ -168,17 +181,40 @@
                 </tr>
             </table>
 
-            <table class="daftar">
+            {{-- Kolom per tipe hanya kalau paket lebih dari satu tipe, lihat
+                 AnalisisButir::kolomJenis. --}}
+            @php($perTipe = $adaBenar && $kolomJenis)
+            @php($baris = $perTipe ? ' rowspan="2"' : '')
+            <table class="daftar{{ $perTipe ? ' per-tipe' : '' }}">
                 <thead>
                     <tr>
-                        <th class="no">Nomor</th>
-                        <th class="nisn">NISN</th>
-                        <th>Nama</th>
-                        @if ($adaBenar)<th class="angka">Benar</th><th class="angka">Salah</th>@endif
-                        <th class="angka">Nilai</th>
-                        <th class="angka">Nilai Bulat</th>
-                        <th class="waktu">Waktu</th>
+                        <th class="no"{!! $baris !!}>Nomor</th>
+                        <th class="nisn"{!! $baris !!}>NISN</th>
+                        <th{!! $baris !!}>Nama</th>
+                        @if ($perTipe)
+                            <th colspan="2">Semua soal</th>
+                            @foreach ($kolomJenis as $tipe)
+                                <th colspan="{{ isset($tipe['maks']) ? 1 : 2 }}">{{ $tipe['nama'] }}</th>
+                            @endforeach
+                        @elseif ($adaBenar)
+                            <th class="angka">Benar</th><th class="angka">Salah</th>
+                        @endif
+                        <th class="angka{{ $perTipe ? ' lebar' : '' }}"{!! $baris !!}>Nilai</th>
+                        <th class="angka"{!! $baris !!}>Nilai Bulat</th>
+                        <th class="waktu"{!! $baris !!}>Waktu</th>
                     </tr>
+                    @if ($perTipe)
+                        <tr>
+                            <th class="angka">Benar</th><th class="angka">Salah</th>
+                            @foreach ($kolomJenis as $tipe)
+                                @if (isset($tipe['maks']))
+                                    <th class="angka lebar">Skor /{{ $tipe['maks'] }}</th>
+                                @else
+                                    <th class="angka">Benar</th><th class="angka">Salah</th>
+                                @endif
+                            @endforeach
+                        </tr>
+                    @endif
                 </thead>
                 <tbody>
                     @foreach ($siswa as $satu)
@@ -191,6 +227,16 @@
                             @if ($adaBenar)
                                 <td class="angka">{{ $satu['nilai'] === null ? '-' : $satu['jumlah_benar'] }}</td>
                                 <td class="angka">{{ $satu['nilai'] === null ? '-' : max(0, $jumlahSoal - $satu['jumlah_benar']) }}</td>
+                            @endif
+                            @if ($perTipe)
+                                @foreach ($kolomJenis as $tipe)
+                                    @php($angka = $satu['per_jenis'][$tipe['jenis']] ?? 0)
+                                    {{-- Esai cukup jumlah skornya, tipe lain benar lalu salah. --}}
+                                    <td class="angka">{{ $satu['nilai'] === null ? '-' : $angka }}</td>
+                                    @isset($tipe['soal'])
+                                        <td class="angka">{{ $satu['nilai'] === null ? '-' : max(0, $tipe['soal'] - $angka) }}</td>
+                                    @endisset
+                                @endforeach
                             @endif
                             <td class="angka">{{ $satu['nilai'] ?? '-' }}</td>
                             {{-- Setengah dibulatkan ke atas, permintaan pemilik produk

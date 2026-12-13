@@ -13921,3 +13921,56 @@ Diperiksa lewat browse di 320, 390, 834, 1366, dan 1440 piksel di porta 8020:
 `/contoh`, `/masuk` dengan pilihan sekolah, salah ketik, link pengawas per
 ruang, dan tiruan di Pengaturan, tanpa geser ke samping. Halaman perawatan,
 kode dari HP, dan lembar jaga hanya lewat kelas yang sama.
+
+## Perubahan 13 Desember 2026: Benar dan Salah per tipe soal
+
+Pemilik produk minta kolom Benar dan Salah untuk tiap tipe soal yang aktif,
+supaya lebih jelas dan transparan. Dipilih: **layar Rekap nilai guru, cetak
+daftar nilai, dan Excel rekap nilai**, **kolom total tetap ada**, **esai ditulis
+jumlah skornya** (benar kalau skor penuh tidak dipilih), dan **cetak tetap A4
+tegak dengan kolom dirapatkan** (mendatar tidak dipilih). PRD 7.8 sudah
+diperbarui. Tidak ada migrasi.
+
+Hal yang gampang rusak:
+
+1. **Kolom per tipe hanya kalau paket lebih dari satu tipe,** keputusan saya
+   yang disebut ke pemilik produk, karena paket satu tipe akan menulis angka
+   yang sama dua kali. Satu pintu `AnalisisButir::kolomJenis`, dari
+   `PengundiSoal::komposisi` (sumber yang sama dengan undian dan poin). Tiap
+   butir `jenis`, `nama` pendek, lalu `soal` (soal tipe itu yang diterima tiap
+   siswa) atau untuk esai `maks` (jumlah bobot esai). Dipakai
+   `HasilController::rekap` (prop `kolomJenis`), `LaporanNilai::data`, dan
+   `RekapNilaiExcel::buat`, jadi cetak operator dan PDF zip ikut.
+2. **Angka tiap siswa kunci `per_jenis` di `AnalisisButir::rekap`,** dihitung
+   di loop jawaban yang sama dengan `jumlah_benar`, tanpa query baru selain
+   soal paket yang kini membawa `jenis`. Benar berarti skor penuh, esai jumlah
+   skornya. Excel membacanya dengan `?? 0`, karena `UnduhDataTest` menulis
+   baris rekap buatan tangan.
+3. **Salah per tipe = `soal` dikurangi benar,** paling kecil 0, strip kalau
+   nilainya belum ada, sama dengan Salah total. Peserta lama tanpa
+   `soal_terpilih` di paket berpengacak bisa terhitung kurang, sama dengan
+   kolom total.
+4. **Layar: batas tabel lawan kartu menurut jumlah tipe** lewat `BATAS_TABEL`
+   di `Guru/RekapNilai.vue`, diukur hari itu: tanpa kolom per tipe 697 piksel,
+   tiap tipe Benar dan Salah 126, esai 80. Dua tipe mulai wadah 60rem (laptop
+   1366 dengan bilah terbuka berwadah 998, jadi tetap tabel), tiga 68rem,
+   empat 74rem. Kelasnya ditulis utuh supaya Tailwind menemukannya. Halaman
+   melebar ke `max-w-7xl` selama ada kolom per tipe. Kartu HP mendapat satu
+   baris "PG 5 benar 14 salah · Esai 0/10".
+5. **Cetak lewat kelas `per-tipe` di `laporan-nilai.blade.php`:** judul dua
+   baris dengan `rowspan` dan `colspan` (tabel, aman untuk dompdf), kolom angka
+   9 mm, judul kolom 10 piksel, isi tetap 12 piksel. Paket satu tipe tidak
+   berubah satu huruf, jadi tes lama tetap. **Ditakar lewat PDF Chrome tanpa
+   layar** dengan Blade dirender langsung: dua tipe 40 siswa selembar. Empat
+   tipe Nama tinggal 37 mm, dan dengan 40 persen nama lebih dari 25 huruf yang
+   terlipat, 32 siswa selembar dan 36 tumpah ke lembar kedua. Diterima, karena
+   paket empat tipe jarang. Mengecilkan isi tabel atau mendatar perlu ditanya.
+6. Excel menambah `PG BENAR`, `PG SALAH`, ..., `ESAI (SKOR DARI 30)` sesudah
+   SALAH. `nomorKolom` mencari lewat judul, jadi NILAI dan ringkasan tidak
+   bergeser.
+
+Diperiksa lewat browse di porta 8020 sebagai Budi SMK Contoh paket 21 (19 PG dan
+1 esai): tabel di 1366 dengan bilah terbuka dan 1920 tanpa luap, kartu di 360
+tanpa geser ke samping, dengan nilai yang diisi sementara lalu dikosongkan
+lagi. Excel paket itu dibuka di Excel 2016 lewat COM tanpa pesan perbaikan.
+Tesnya di `AnalisisButirTest` dan `LaporanNilaiTest`.

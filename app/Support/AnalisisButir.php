@@ -183,15 +183,27 @@ class AnalisisButir
 
     public static function rekap(PaketUjian $paket): array
     {
-        // Kolom bobot ada di dua tabel, jadi harus disebut lengkap. Yang
-        // dipakai adalah salinan di paket_soal, bukan bobot terkini di bank soal.
-        $bobot = $paket->soal()->pluck('paket_soal.bobot', 'soal.id');
+        // Bobot yang dipakai salinan di paket_soal, bukan bobot terkini di
+        // bank soal. Benar berarti skor penuh, untuk semua tipe termasuk esai.
+        $soal = $paket->soal()->get(['soal.id', 'soal.jenis'])->keyBy('id');
+        $benarPer = [];
+        $perJenis = [];
 
-        $benarPer = Jawaban::whereIn('peserta_id', $paket->peserta()->select('id'))
-            ->get()
-            ->filter(fn (Jawaban $satu) => $satu->skor !== null
-                && (float) $satu->skor === (float) ($bobot[$satu->soal_id] ?? -1))
-            ->countBy('peserta_id');
+        foreach (Jawaban::whereIn('peserta_id', $paket->peserta()->select('id'))->get() as $satu) {
+            $milik = $soal[$satu->soal_id] ?? null;
+
+            if ($milik === null || $satu->skor === null) {
+                continue;
+            }
+
+            $jenis = $milik->jenis;
+            $penuh = (float) $satu->skor === (float) $milik->pivot->bobot;
+            $benarPer[$satu->peserta_id] = ($benarPer[$satu->peserta_id] ?? 0) + ($penuh ? 1 : 0);
+            // Esai dicatat jumlah skornya, tipe lain jumlah benarnya,
+            // keputusan pemilik produk 13 Desember 2026.
+            $perJenis[$satu->peserta_id][$jenis] = ($perJenis[$satu->peserta_id][$jenis] ?? 0)
+                + ($jenis === 'esai' ? (float) $satu->skor : ($penuh ? 1 : 0));
+        }
 
         $peserta = $paket->peserta()
             ->with([
@@ -228,6 +240,7 @@ class AnalisisButir
                 'nilai' => $satu->nilai === null ? null : (float) $satu->nilai,
                 'skor' => $satu->skor === null ? null : (float) $satu->skor,
                 'jumlah_benar' => $benarPer[$satu->id] ?? 0,
+                'per_jenis' => $perJenis[$satu->id] ?? [],
                 'lama_menit' => $satu->mulai_pada && $satu->dikumpulkan_pada
                     ? (int) round($satu->mulai_pada->diffInMinutes($satu->dikumpulkan_pada))
                     : null,
@@ -237,6 +250,28 @@ class AnalisisButir
                 'dari_rumah' => $satu->dari_rumah,
                 'jumlah_keluar' => $satu->jumlah_keluar,
             ])
+            ->all();
+    }
+
+    private const NAMA_PENDEK = ['pg' => 'PG', 'pgk' => 'PG kompleks', 'kategori' => 'PG kategori', 'esai' => 'Esai'];
+
+    // Kolom Benar dan Salah per tipe di rekap, cetak, dan Excel. Kosong kalau
+    // paket hanya satu tipe, karena angkanya sama dengan kolom total. Jumlah
+    // soal tiap tipe sama untuk semua siswa sejak undian per tipe.
+    public static function kolomJenis(PaketUjian $paket): array
+    {
+        $soal = $paket->soal()->get(['soal.id', 'soal.jenis', 'soal.stimulus_id']);
+        $komposisi = PengundiSoal::komposisi($soal, $paket->jumlah_soal_dikerjakan);
+
+        if (count($komposisi) < 2) {
+            return [];
+        }
+
+        return collect($komposisi)
+            ->map(fn (array $isi, string $jenis) => $jenis === 'esai'
+                ? ['jenis' => $jenis, 'nama' => self::NAMA_PENDEK[$jenis], 'maks' => (float) $soal->where('jenis', 'esai')->sum('pivot.bobot')]
+                : ['jenis' => $jenis, 'nama' => self::NAMA_PENDEK[$jenis], 'soal' => $isi['dikerjakan']])
+            ->values()
             ->all();
     }
 }

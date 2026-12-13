@@ -50,7 +50,7 @@ class RekapNilaiExcel
             ->sortBy([['kelas', 'asc'], ['nama', 'asc']])
             ->values();
 
-        $kolom = self::kolom($adaBenar, $jumlahSoal);
+        $kolom = self::kolom($adaBenar, $jumlahSoal, $adaBenar ? AnalisisButir::kolomJenis($paket) : []);
         foreach ($kolom as $nomor => [$judul, $lebar]) {
             $kertas->getColumnDimensionByColumn($nomor + 1)->setWidth($lebar);
         }
@@ -140,9 +140,24 @@ class RekapNilaiExcel
 
     // Judul, lebar, dan isi tiap kolom. Benar dan Salah dihitung dari jawaban
     // mentah, jadi ikut hilang sesudah dibuang, sama dengan cetak.
-    private static function kolom(bool $adaBenar, int $jumlahSoal): array
+    private static function kolom(bool $adaBenar, int $jumlahSoal, array $kolomJenis): array
     {
         $bernilai = fn (array $satu) => ($satu['nilai'] ?? null) !== null;
+
+        // Benar dan Salah per tipe sesudah SALAH, esai berupa jumlah skornya,
+        // sama dengan cetak. Kosong kalau paket hanya satu tipe.
+        $perTipe = [];
+        foreach ($kolomJenis as $tipe) {
+            $angka = fn (array $satu) => $satu['per_jenis'][$tipe['jenis']] ?? 0;
+            $judul = mb_strtoupper($tipe['nama']);
+
+            if (isset($tipe['maks'])) {
+                $perTipe[] = [$judul.' (SKOR DARI '.$tipe['maks'].')', 14, fn (array $satu) => $bernilai($satu) ? $angka($satu) : null];
+            } else {
+                $perTipe[] = [$judul.' BENAR', 10, fn (array $satu) => $bernilai($satu) ? $angka($satu) : null];
+                $perTipe[] = [$judul.' SALAH', 10, fn (array $satu) => $bernilai($satu) ? max(0, $tipe['soal'] - $angka($satu)) : null];
+            }
+        }
 
         return array_values(array_filter([
             ['NO', 6, fn (array $satu, int $no) => $no],
@@ -153,6 +168,7 @@ class RekapNilaiExcel
             $adaBenar ? ['BENAR', 9, fn (array $satu) => $bernilai($satu) ? $satu['jumlah_benar'] : null] : null,
             // Soal yang dikosongkan ikut terhitung salah, sama dengan cetak.
             $adaBenar ? ['SALAH', 9, fn (array $satu) => $bernilai($satu) ? max(0, $jumlahSoal - $satu['jumlah_benar']) : null] : null,
+            ...$perTipe,
             ['NILAI', 10, fn (array $satu) => $bernilai($satu) ? (float) $satu['nilai'] : null],
             // Setengah dibulatkan ke atas, sama dengan cetak.
             ['NILAI BULAT', 10, fn (array $satu) => $bernilai($satu) ? (int) round((float) $satu['nilai']) : null],
