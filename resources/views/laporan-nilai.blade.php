@@ -101,6 +101,8 @@
         /* Hanya judul kolom yang dikecilkan, supaya Benar dan Salah muat 9 mm.
            Isi tabel tetap 12 piksel. */
         .per-tipe th { font-size: 10px; }
+        .per-tipe th.total { font-weight: 800; }
+        .per-tipe td.total { font-weight: 700; }
         .per-tipe .no { width: 9mm; }
         .per-tipe .nisn { width: 20mm; }
         .per-tipe .angka { width: 9mm; }
@@ -192,10 +194,10 @@
                         <th class="nisn"{!! $baris !!}>NISN</th>
                         <th{!! $baris !!}>Nama</th>
                         @if ($perTipe)
-                            <th colspan="2">Semua soal</th>
                             @foreach ($kolomJenis as $tipe)
                                 <th colspan="{{ isset($tipe['maks']) ? 1 : 2 }}">{{ $tipe['nama'] }}</th>
                             @endforeach
+                            <th class="total" colspan="2">Semua soal</th>
                         @elseif ($adaBenar)
                             <th class="angka">Benar</th><th class="angka">Salah</th>
                         @endif
@@ -205,7 +207,6 @@
                     </tr>
                     @if ($perTipe)
                         <tr>
-                            <th class="angka">Benar</th><th class="angka">Salah</th>
                             @foreach ($kolomJenis as $tipe)
                                 @if (isset($tipe['maks']))
                                     <th class="angka lebar">Skor /{{ $tipe['maks'] }}</th>
@@ -213,6 +214,7 @@
                                     <th class="angka">Benar</th><th class="angka">Salah</th>
                                 @endif
                             @endforeach
+                            <th class="angka total">Benar</th><th class="angka total">Salah</th>
                         </tr>
                     @endif
                 </thead>
@@ -224,10 +226,6 @@
                             <td>{{ $satu['nama'] }}</td>
                             {{-- Salah adalah soal dikerjakan dikurangi yang benar, jadi soal
                                  yang dikosongkan ikut terhitung salah. --}}
-                            @if ($adaBenar)
-                                <td class="angka">{{ $satu['nilai'] === null ? '-' : $satu['jumlah_benar'] }}</td>
-                                <td class="angka">{{ $satu['nilai'] === null ? '-' : max(0, $jumlahSoal - $satu['jumlah_benar']) }}</td>
-                            @endif
                             @if ($perTipe)
                                 @foreach ($kolomJenis as $tipe)
                                     @php($angka = $satu['per_jenis'][$tipe['jenis']] ?? 0)
@@ -237,6 +235,13 @@
                                         <td class="angka">{{ $satu['nilai'] === null ? '-' : max(0, $tipe['soal'] - $angka) }}</td>
                                     @endisset
                                 @endforeach
+                            @endif
+                            {{-- Semua soal paling kanan sebelum Nilai dan lebih tebal
+                                 selama ada kolom per tipe, permintaan pemilik produk
+                                 13 Desember 2026. --}}
+                            @if ($adaBenar)
+                                <td class="angka{{ $perTipe ? ' total' : '' }}">{{ $satu['nilai'] === null ? '-' : $satu['jumlah_benar'] }}</td>
+                                <td class="angka{{ $perTipe ? ' total' : '' }}">{{ $satu['nilai'] === null ? '-' : max(0, $jumlahSoal - $satu['jumlah_benar']) }}</td>
                             @endif
                             <td class="angka">{{ $satu['nilai'] ?? '-' }}</td>
                             {{-- Setengah dibulatkan ke atas, permintaan pemilik produk

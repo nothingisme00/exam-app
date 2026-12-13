@@ -190,20 +190,20 @@ class LaporanNilaiTest extends TestCase
         $this->actingAs($this->guru)->get($this->alamat())
             ->assertOk()
             ->assertSeeInOrder([
-                '<th colspan="2">Semua soal</th>', '<th colspan="2">PG</th>', '<th colspan="2">PG kategori</th>',
-                '<th colspan="1">Esai</th>', 'Skor /10',
-                'Siti Rahma', '<td class="angka">1</td>', '<td class="angka">2</td>',
-                '<td class="angka">1</td>', '<td class="angka">0</td>',
-                '<td class="angka">0</td>', '<td class="angka">1</td>',
-                '<td class="angka">7</td>', '<td class="angka">80</td>',
+                '<th colspan="2">PG</th>', '<th colspan="2">PG kategori</th>',
+                '<th colspan="1">Esai</th>', '<th class="total" colspan="2">Semua soal</th>', 'Skor /10',
+                'Siti Rahma', '<td class="angka">1</td>', '<td class="angka">0</td>',
+                '<td class="angka">0</td>', '<td class="angka">1</td>', '<td class="angka">7</td>',
+                '<td class="angka total">1</td>', '<td class="angka total">2</td>', '<td class="angka">80</td>',
             ], false);
 
         $kertas = RekapNilaiExcel::buat($this->paket->fresh(), AnalisisButir::rekap($this->paket))->getActiveSheet();
         $this->assertSame(
-            ['BENAR', 'SALAH', 'PG BENAR', 'PG SALAH', 'PG KATEGORI BENAR', 'PG KATEGORI SALAH', 'ESAI (SKOR DARI 10)', 'NILAI'],
+            ['PG BENAR', 'PG SALAH', 'PG KATEGORI BENAR', 'PG KATEGORI SALAH', 'ESAI (SKOR DARI 10)', 'SEMUA SOAL BENAR', 'SEMUA SOAL SALAH', 'NILAI'],
             $kertas->rangeToArray('F10:M10', null, true, false)[0],
         );
-        $this->assertEquals([1, 2, 1, 0, 0, 1, 7, 80], $kertas->rangeToArray('F11:M11', null, true, false)[0]);
+        $this->assertEquals([1, 0, 0, 1, 7, 1, 2, 80], $kertas->rangeToArray('F11:M11', null, true, false)[0]);
+        $this->assertTrue($kertas->getStyle('K11')->getFont()->getBold());
     }
 
     // Kolom Excel mengikuti daftar nilai cetak ditambah kelas, absen, status,

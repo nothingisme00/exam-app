@@ -593,8 +593,8 @@ function simpanKunci(satu) {
                             <th v-if="mencari" :rowspan="perTipe ? 2 : 1">Kelas</th>
                             <th :rowspan="perTipe ? 2 : 1">NISN</th>
                             <template v-if="perTipe">
-                                <th colspan="2" class="text-center">Semua soal</th>
                                 <th v-for="tipe in kolomJenis" :key="tipe.jenis" :colspan="tipe.soal === undefined ? 1 : 2" class="text-center">{{ tipe.nama }}</th>
+                                <th colspan="2" class="text-center font-extrabold">Semua soal</th>
                             </template>
                             <template v-else-if="! jawabanDibuang">
                                 <th class="text-right">Benar</th>
@@ -609,8 +609,6 @@ function simpanKunci(satu) {
                             <th class="w-px" :rowspan="perTipe ? 2 : 1"><span class="sr-only">Lihat jawaban</span></th>
                         </tr>
                         <tr v-if="perTipe" class="kepala-tabel bilah-tinta bg-tinta text-sm text-white [&>th]:border-tinta [&>th]:py-1.5">
-                            <th class="text-right">Benar</th>
-                            <th class="text-right">Salah</th>
                             <template v-for="tipe in kolomJenis" :key="tipe.jenis">
                                 <th v-if="tipe.soal === undefined" class="text-right">Skor /{{ tipe.maks }}</th>
                                 <template v-else>
@@ -618,6 +616,8 @@ function simpanKunci(satu) {
                                     <th class="text-right">Salah</th>
                                 </template>
                             </template>
+                            <th class="text-right font-extrabold">Benar</th>
+                            <th class="text-right font-extrabold">Salah</th>
                         </tr>
                     </thead>
                     <!-- Rapat seperti buku nilai, satu siswa satu baris dan
@@ -641,8 +641,6 @@ function simpanKunci(satu) {
                             </td>
                             <td v-if="mencari" class="whitespace-nowrap">{{ satu.kelas || 'Tanpa kelas' }}</td>
                             <td class="whitespace-nowrap text-slate-600 tabular-nums">{{ satu.nomor_induk ?? satu.identitas }}</td>
-                            <td v-if="! jawabanDibuang" class="text-right tabular-nums">{{ satu.nilai === null ? '-' : satu.jumlah_benar }}</td>
-                            <td v-if="! jawabanDibuang" class="text-right tabular-nums">{{ salah(satu) }}</td>
                             <template v-if="perTipe">
                                 <template v-for="tipe in kolomJenis" :key="tipe.jenis">
                                     <td v-if="tipe.soal === undefined" class="text-right tabular-nums">{{ satu.nilai === null ? '-' : skorEsai(satu, tipe) }}</td>
@@ -652,6 +650,10 @@ function simpanKunci(satu) {
                                     </template>
                                 </template>
                             </template>
+                            <!-- Semua soal sesudah kolom per tipe dan lebih tebal,
+                                 permintaan pemilik produk 13 Desember 2026. -->
+                            <td v-if="! jawabanDibuang" class="text-right tabular-nums" :class="perTipe ? 'font-bold' : ''">{{ satu.nilai === null ? '-' : satu.jumlah_benar }}</td>
+                            <td v-if="! jawabanDibuang" class="text-right tabular-nums" :class="perTipe ? 'font-bold' : ''">{{ salah(satu) }}</td>
                             <td class="whitespace-nowrap text-right text-slate-600 tabular-nums">
                                 {{ satu.lama_menit !== null ? satu.lama_menit + ' menit' : '-' }}
                             </td>

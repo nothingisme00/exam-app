@@ -13965,9 +13965,14 @@ Hal yang gampang rusak:
    tipe Nama tinggal 37 mm, dan dengan 40 persen nama lebih dari 25 huruf yang
    terlipat, 32 siswa selembar dan 36 tumpah ke lembar kedua. Diterima, karena
    paket empat tipe jarang. Mengecilkan isi tabel atau mendatar perlu ditanya.
-6. Excel menambah `PG BENAR`, `PG SALAH`, ..., `ESAI (SKOR DARI 30)` sesudah
-   SALAH. `nomorKolom` mencari lewat judul, jadi NILAI dan ringkasan tidak
-   bergeser.
+6. Excel menambah `PG BENAR`, `PG SALAH`, ..., `ESAI (SKOR DARI 30)`.
+   `nomorKolom` mencari lewat judul, jadi NILAI dan ringkasan tidak bergeser.
+7. **Semua soal paling kanan sebelum Nilai dan lebih tebal,** permintaan
+   pemilik produk di hari yang sama, di cetak (kelas `total`, judul 800 dan
+   isi 700), layar (sesudah kolom per tipe, sebelum Waktu, `font-bold`), dan
+   Excel (`SEMUA SOAL BENAR` dan `SEMUA SOAL SALAH` bercetak tebal). Hanya
+   selama ada kolom per tipe. Paket satu tipe tetap Benar dan Salah biasa di
+   tempat lamanya.
 
 Diperiksa lewat browse di porta 8020 sebagai Budi SMK Contoh paket 21 (19 PG dan
 1 esai): tabel di 1366 dengan bilah terbuka dan 1920 tanpa luap, kartu di 360
