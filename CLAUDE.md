@@ -13916,6 +13916,13 @@ Hal yang gampang rusak:
    dihitung anak flex panel kiri dan identitas sekolah jatuh ke tengah.
 6. Tiruan di `AturTampilanSekolah.vue` ikut bentuk HP yang baru.
 7. `pita-bulatan` tetap dipakai pita siswa di `Utama.vue`.
+8. **Latar kanan laptop berhias** sejak 14 Desember 2026, karena pemilik
+   produk menilainya terlalu sepi: bulatan `merek-50`, cincin `merek-100`,
+   dan dua petak titik (`.tamu-bulat`, `.tamu-cincin`, `.tamu-titik`) di
+   pojok kanan atas, kanan bawah, dan kiri bawah. Pembungkusnya
+   `overflow-hidden` sendiri dan panel isinya `relative`, supaya hiasan
+   tidak membuat isi bisa digulir dan tidak menutupi formulir. Hanya mulai
+   1024 piksel.
 
 Diperiksa lewat browse di 320, 390, 834, 1366, dan 1440 piksel di porta 8020:
 `/contoh`, `/masuk` dengan pilihan sekolah, salah ketik, link pengawas per

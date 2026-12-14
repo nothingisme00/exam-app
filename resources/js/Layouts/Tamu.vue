@@ -69,7 +69,17 @@ const tahun = new Date().getFullYear()
         </header>
 
         <main class="relative -mt-14 flex flex-1 flex-col justify-between gap-6 px-4 pb-5 sm:-mt-22 sm:px-8 sm:pb-7 lg:mt-0 lg:items-center lg:overflow-y-auto lg:px-12 lg:py-8">
-            <div class="panel-tamu mx-auto w-full max-w-[540px] rounded-3xl bg-white px-5 py-7 sm:rounded-[28px] sm:p-12 lg:mx-0 lg:my-auto lg:max-w-sm lg:rounded-none lg:bg-transparent lg:p-0">
+            <!-- Hiasan latar kanan laptop. overflow-hidden sendiri supaya
+                 bulatan yang menjulur tidak membuat isi bisa digulir. -->
+            <div class="pointer-events-none absolute inset-0 hidden overflow-hidden lg:block" aria-hidden="true">
+                <span class="tamu-bulat -right-40 -bottom-48 size-[440px]" />
+                <span class="tamu-cincin -right-16 -bottom-24 size-[300px]" />
+                <span class="tamu-bulat -top-28 -right-24 size-64" />
+                <span class="tamu-titik top-8 right-8 h-28 w-32" />
+                <span class="tamu-titik bottom-12 left-10 h-28 w-40" />
+            </div>
+
+            <div class="panel-tamu relative mx-auto w-full max-w-[540px] rounded-3xl bg-white px-5 py-7 sm:rounded-[28px] sm:p-12 lg:mx-0 lg:my-auto lg:max-w-sm lg:rounded-none lg:bg-transparent lg:p-0">
                 <div class="mb-6 sm:mb-8">
                     <slot name="judul" />
                 </div>
