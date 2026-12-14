@@ -57,11 +57,10 @@ class HandleInertiaRequests extends Middleware
             ['Pengumpulan soal', '/operator/setoran', 'operator/setoran*', 'setoran'],
             ['Paket soal', '/operator/paket', 'operator/paket*', 'paket'],
             ['Jadwal ujian', '/operator/sesi', 'operator/sesi*', 'sesi'],
-        ], 'paket'],
-        ['', [
-            // Operator ikut memantau ruangan lewat papan pantau.
+            // Operator ikut memantau ruangan lewat papan pantau. Di kelompok
+            // ini sejak rancangan Opsi A 14 Desember 2026.
             ['Pemantauan ujian', '/pengawas', 'pengawas*', 'pantau'],
-        ]],
+        ], 'paket'],
         ['Laporan', [
             ['Hasil ujian', '/operator/hasil', 'operator/hasil*', 'hasil'],
             ['Rapor', '/operator/rapor', 'operator/rapor*', 'nilai'],

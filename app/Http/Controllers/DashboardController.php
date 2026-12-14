@@ -54,6 +54,8 @@ class DashboardController extends Controller
         return Inertia::render('Operator/Beranda', [
             ...BerandaOperator::untuk($request->user()->sekolah_id, $request->user()->sekolah->pakaiPengawas()),
             'langganan' => PerpanjangLangganan::ringkasan($request->user()->sekolah),
+            // Chip ujian di atas judul, rancangan Opsi A 14 Desember 2026.
+            'namaUjian' => TampilanSekolah::namaLengkap($request->user()->sekolah),
         ]);
     }
 

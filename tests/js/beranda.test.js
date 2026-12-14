@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { busur, disetujui, lencanaPaket, perJenis, perJenjang, persenBulat, perStatus, potonganDonat, saringDaftarPaket, saringPaket } from '../../resources/js/beranda.js'
+import { disetujui, lencanaPaket, nomorHalaman, perJenis, perJenjang, persenBulat, perStatus, saringDaftarPaket, saringPaket, saringTabelBeranda } from '../../resources/js/beranda.js'
 
 // Grafik ringkasan beranda operator, 19 November 2026. Tiap grafik menyaring
 // tabel Semua paket, jadi penyaring dan hitungannya wajib sama.
@@ -50,40 +50,6 @@ describe('grafik ringkasan beranda operator', () => {
         expect(persenBulat(1110, 1110)).toBe(100)
         expect(persenBulat(0, 0)).toBeNull()
     })
-
-    it('busur setengah lingkaran dari atas ke bawah', () => {
-        expect(busur(50, 50, 40, 0, Math.PI)).toBe('M 50.00 10.00 A 40 40 0 0 1 50.00 90.00')
-    })
-})
-
-// Dulu potongan yang porsinya di bawah celah tergambar terbalik.
-describe('potongan donat', () => {
-    const status = (jumlah) => jumlah.map((n, i) => ({ kunci: 's' + i, jumlah: n }))
-
-    it('porsi kecil jadi titik, tidak pernah busur terbalik', () => {
-        const potongan = potonganDonat(status([199, 1]), { celah: 0.06, ujung: 0.14 })
-
-        expect(potongan[1].titik).toBe(true)
-        for (const satu of potongan) {
-            expect(satu.akhir).toBeGreaterThanOrEqual(satu.mulai)
-        }
-    })
-
-    it('porsi cukup besar jadi busur dengan celah dan ujung', () => {
-        const [a, b] = potonganDonat(status([1, 1]), { celah: 0.06, ujung: 0.14 })
-
-        expect(a.mulai).toBeCloseTo(0.17)
-        expect(a.akhir).toBeCloseTo(Math.PI - 0.17)
-        expect(b.tengah).toBeCloseTo(Math.PI * 1.5)
-        expect(a.porsi + b.porsi).toBe(1)
-    })
-
-    it('satu status saja lingkaran penuh, status kosong dilewati', () => {
-        const potongan = potonganDonat(status([0, 5, 0]))
-
-        expect(potongan).toHaveLength(1)
-        expect(potongan[0].penuh).toBe(true)
-    })
 })
 
 // Beranda dan daftar paket guru, 19 November 2026.
@@ -121,5 +87,30 @@ describe('daftar paket guru', () => {
         expect(saringDaftarPaket(DAFTAR, 'semua', ' fisika ').map((satu) => satu.id)).toEqual([2, 3])
         expect(saringDaftarPaket(DAFTAR, 'semua', 'dkv 2').map((satu) => satu.id)).toEqual([3])
         expect(saringDaftarPaket(DAFTAR, 'terkunci', 'matematika')).toEqual([])
+    })
+})
+
+// Tabel Paket soal beranda operator, rancangan Opsi A 14 Desember 2026.
+describe('tabel paket beranda operator', () => {
+    const PAKET = [
+        { id: 1, nama: 'UAS - Matematika - Kelas X', mapel: 'Matematika', guru: 'Budi', tingkat_angka: 10, terlambat: false },
+        { id: 2, nama: 'UAS - Fisika - Kelas XI', mapel: 'Fisika', guru: 'Rina', tingkat_angka: 11, terlambat: true },
+        { id: 3, nama: 'UAS - Biologi - Kelas X', mapel: 'Biologi', guru: null, tingkat_angka: 10, terlambat: true },
+    ]
+
+    it('pil terlambat, jenjang, dan cari mapel atau guru', () => {
+        expect(saringTabelBeranda(PAKET).map((p) => p.id)).toEqual([1, 2, 3])
+        expect(saringTabelBeranda(PAKET, 'terlambat').map((p) => p.id)).toEqual([2, 3])
+        expect(saringTabelBeranda(PAKET, 10).map((p) => p.id)).toEqual([1, 3])
+        expect(saringTabelBeranda(PAKET, 'semua', ' rina ').map((p) => p.id)).toEqual([2])
+        expect(saringTabelBeranda(PAKET, 10, 'bio').map((p) => p.id)).toEqual([3])
+    })
+
+    it('nomor halaman dengan titik tiga', () => {
+        expect(nomorHalaman(1, 3)).toEqual([1, 2, 3])
+        expect(nomorHalaman(1, 7)).toEqual([1, 2, 3, 4, 5, 6, 7])
+        expect(nomorHalaman(1, 10)).toEqual([1, 2, null, 10])
+        expect(nomorHalaman(5, 10)).toEqual([1, null, 4, 5, 6, null, 10])
+        expect(nomorHalaman(10, 10)).toEqual([1, null, 9, 10])
     })
 })

@@ -21,6 +21,39 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-14',
+        'versi' => '1.98',
+        'guru' => [
+            [
+                'ikon' => 'menu',
+                'judul' => 'Menu samping baru',
+                'isi' => [
+                    'Menu putih dengan logo sekolah di atas',
+                    'Ketuk nama Anda di bawah untuk Akun saya',
+                ],
+            ],
+        ],
+        'operator' => [
+            [
+                'ikon' => 'beranda',
+                'judul' => 'Beranda baru',
+                'isi' => [
+                    'Alur kerja ujian berjajar enam langkah',
+                    'Empat angka utama bisa diketuk',
+                    'Tabel paket bisa dicari dan dipilah jenjang',
+                ],
+            ],
+            [
+                'ikon' => 'menu',
+                'judul' => 'Menu samping baru',
+                'isi' => [
+                    'Semua kelompok menu selalu terbuka',
+                    'Pemantauan ujian pindah ke Manajemen ujian',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-12-13-2',
         'versi' => '1.97',
         'guru' => [

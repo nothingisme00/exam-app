@@ -57,7 +57,7 @@ class BerandaOperator
             'alur' => self::alur($tahun, $paket, $kalimatKurang, $alamatKurang, $semuaPeriode, $pakaiPengawas),
             'periode' => $periode ? [
                 'jenis_ujian' => $periode->jenis_ujian,
-                'tenggat' => $periode->tenggat->translatedFormat('j M'),
+                'tenggat' => $periode->tenggat->translatedFormat('j M Y'),
                 'sisa_hari' => $sisaHari[$periode->jenis_ujian],
             ] : null,
             'ringkasan' => [
@@ -75,7 +75,8 @@ class BerandaOperator
     // 2026, yang mengembalikan sebagian tahapan berurutan sebelum 27 September.
     // Statusnya dibaca dari paket dan periode yang sudah dimuat, ditambah satu
     // query jadwal. Langkah nilai dan rapor tidak pernah bercentang, karena
-    // pekerjaan itu berjalan sampai akhir semester.
+    // pekerjaan itu berjalan sampai akhir semester. Kalimatnya pendek seperti
+    // rancangan Opsi A 14 Desember 2026, karena tampil di bawah tiap langkah.
     private static function alur(?TahunAjaran $tahun, Collection $paket, ?string $kalimatKurang, ?string $alamatKurang, Collection $periode, bool $pakaiPengawas): array
     {
         $jadwal = $tahun === null ? collect() : SesiUjian::where('tahun_ajaran_id', $tahun->id)
@@ -100,21 +101,21 @@ class BerandaOperator
         return [
             [
                 'judul' => 'Data master',
-                'kalimat' => 'Isi mapel, guru, dan siswa.',
+                'kalimat' => 'Mapel, guru, dan siswa',
                 'alamat' => $alamatKurang ?? '/operator/mapel',
                 'selesai' => $kalimatKurang === null,
                 'keterangan' => $kalimatKurang,
             ],
             [
                 'judul' => 'Ketentuan soal',
-                'kalimat' => 'Tetapkan jumlah soal, durasi, dan tenggat.',
+                'kalimat' => 'Jumlah soal, durasi, tenggat',
                 'alamat' => $belumDiatur ? '/operator/setoran?atur='.$belumDiatur : '/operator/setoran',
                 'selesai' => $periode->whereNotNull('jumlah_soal_ditulis')->isNotEmpty(),
                 'keterangan' => $tahun && $periode->whereNotNull('jumlah_soal_ditulis')->isEmpty() ? 'Belum diatur' : null,
             ],
             [
                 'judul' => 'Periksa paket',
-                'kalimat' => 'Periksa soal kiriman guru, lalu kunci.',
+                'kalimat' => 'Periksa lalu kunci soal',
                 'alamat' => $periksa ? '/operator/paket/'.$periksa['id'] : '/operator/paket',
                 'selesai' => $paket->isNotEmpty() && $diajukan + $draf === 0,
                 'keterangan' => match (true) {
@@ -127,21 +128,21 @@ class BerandaOperator
             ],
             [
                 'judul' => 'Jadwal ujian',
-                'kalimat' => 'Atur ruang, jam, dan siswa.',
+                'kalimat' => 'Ruang, jam, dan siswa',
                 'alamat' => $jadwalkan ? '/operator/sesi/jadwalkan?paket='.$jadwalkan['id'] : '/operator/sesi',
                 'selesai' => $terkunci->isNotEmpty() && $tanpaPeserta === 0,
                 'keterangan' => $tanpaPeserta > 0 ? $tanpaPeserta.' paket belum dijadwalkan' : null,
             ],
             [
                 'judul' => 'Hari ujian',
-                'kalimat' => $pakaiPengawas ? 'Buka ruang dan pantau siswa.' : 'Bagikan token dan pantau siswa.',
+                'kalimat' => $pakaiPengawas ? 'Buka ruang, pantau siswa' : 'Bagikan token, pantau siswa',
                 'alamat' => '/pengawas',
                 'selesai' => $jadwal->isNotEmpty() && $jadwal->every(fn (SesiUjian $satu) => $satu->status === 'ditutup'),
                 'keterangan' => $hariIni > 0 ? $hariIni.' ruang hari ini' : null,
             ],
             [
                 'judul' => 'Nilai dan rapor',
-                'kalimat' => 'Pantau koreksi dan kemajuan rapor.',
+                'kalimat' => 'Koreksi dan kemajuan rapor',
                 'alamat' => '/operator/rapor',
                 'selesai' => null,
                 'keterangan' => null,
@@ -239,6 +240,8 @@ class BerandaOperator
                 'id' => $paket->id,
                 'nama' => $paket->nama,
                 'mapel' => $paket->mapel->nama,
+                // Di bawah nama mapel di tabel beranda, misalnya Kelas XI · DKV.
+                'jurusan' => $paket->mapel->jurusan ?? $paket->mapel->agama,
                 'guru' => $paket->pembuat?->nama,
                 'jenis_ujian' => $paket->jenis_ujian,
                 'jenjang' => PaketUjian::namaTingkat($paket->tingkat),

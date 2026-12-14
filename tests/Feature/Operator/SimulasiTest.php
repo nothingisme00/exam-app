@@ -525,9 +525,9 @@ class SimulasiTest extends TestCase
                 ->where('pilihanKelas.0.nama', 'XII DKV 1')
                 ->where('pilihanKelas.0.jumlah_siswa', 3)
                 ->where('pilihanKelas.1.jumlah_siswa', 2)
-                ->where('tautan.5.judul', 'Pengaturan')
-                ->where('tautan.5.butir.1.nama', 'Simulasi')
-                ->where('tautan.5.butir.1.sedang', true)
+                ->where('tautan.4.judul', 'Pengaturan')
+                ->where('tautan.4.butir.1.nama', 'Simulasi')
+                ->where('tautan.4.butir.1.sedang', true)
         );
     }
 
@@ -630,9 +630,9 @@ class SimulasiTest extends TestCase
         $this->get('/operator/pengaturan')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman
                 ->where('adalahLatihan', true)
-                ->where('tautan.5.judul', '')
-                ->where('tautan.5.ikon', null)
-                ->where('tautan.5.butir', fn ($butir) => collect($butir)->pluck('nama')->all() === ['Pengaturan sekolah'])
+                ->where('tautan.4.judul', '')
+                ->where('tautan.4.ikon', null)
+                ->where('tautan.4.butir', fn ($butir) => collect($butir)->pluck('nama')->all() === ['Pengaturan sekolah'])
         );
 
         $this->get('/operator/simulasi')->assertNotFound();

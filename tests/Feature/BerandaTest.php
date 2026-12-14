@@ -77,13 +77,13 @@ class BerandaTest extends TestCase
         $this->actingAs($operator)->get('/operator')->assertInertia(
             fn (AssertableInertia $halaman) => $halaman
                 ->where('tautan.0.butir.0.ikon', 'beranda')
-                ->where('tautan.3.butir.0.ikon', 'pantau')
+                ->where('tautan.2.butir.3.ikon', 'pantau')
         );
     }
 
     // Nama gaya aplikasi pemerintah seperti Dapodik dan TKA sejak 6 Desember
-    // 2026. Kelompok berjudul tampil sebagai butir induk berikon yang dibuka
-    // untuk melihat anaknya, jadi tiap kelompok berjudul membawa ikon.
+    // 2026. Pemantauan ujian di kelompok Manajemen ujian sejak rancangan Opsi A
+    // 14 Desember 2026.
     public function test_menu_operator_gaya_aplikasi_pemerintah(): void
     {
         $operator = $this->buatAkun(Peran::Operator, 'operator');
@@ -93,14 +93,13 @@ class BerandaTest extends TestCase
                 ->where('tautan', fn ($kelompok) => collect($kelompok)->map(fn ($satu) => [$satu['judul'], $satu['ikon'], collect($satu['butir'])->pluck('nama')->all()])->all() === [
                     ['', null, ['Beranda']],
                     ['Data master', 'sekolah', ['Mata pelajaran', 'Guru', 'Siswa']],
-                    ['Manajemen ujian', 'paket', ['Pengumpulan soal', 'Paket soal', 'Jadwal ujian']],
-                    ['', null, ['Pemantauan ujian']],
+                    ['Manajemen ujian', 'paket', ['Pengumpulan soal', 'Paket soal', 'Jadwal ujian', 'Pemantauan ujian']],
                     ['Laporan', 'hasil', ['Hasil ujian', 'Rapor']],
                     ['Pengaturan', 'pengaturan', ['Pengaturan sekolah', 'Simulasi', 'Cadangan data']],
                 ])
                 ->where('tautan.2.butir.1.sedang', true)
-                ->where('tautan.3.butir.0.alamat', '/pengawas')
-                ->where('tautan.5.butir.0.alamat', '/operator/pengaturan')
+                ->where('tautan.2.butir.3.alamat', '/pengawas')
+                ->where('tautan.4.butir.0.alamat', '/operator/pengaturan')
         );
     }
 

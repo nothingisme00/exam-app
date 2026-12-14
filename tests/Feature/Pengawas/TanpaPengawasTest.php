@@ -392,7 +392,7 @@ class TanpaPengawasTest extends TestCase
                 ->where('terbukaSendiriPada', $nanti->jadwal_mulai->copy()->subMinutes(10)->format('H:i'))
         );
         $this->actingAs($this->operator)->get('/operator')->assertInertia(
-            fn (AssertableInertia $halaman) => $halaman->where('alur.4.kalimat', 'Bagikan token dan pantau siswa.')
+            fn (AssertableInertia $halaman) => $halaman->where('alur.4.kalimat', 'Bagikan token, pantau siswa')
         );
 
         $this->actingAs($this->siswa)->get('/siswa')->assertInertia(

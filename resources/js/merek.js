@@ -36,6 +36,17 @@ export function pasangMerek(merek, dokumen = document) {
 // tidak semua SMK berhuruf S. SMKS ikut, sejak 4 Desember 2026.
 const JENJANG = /^(smk|sma|smp|sd|ma|mts|mi)[ns]?\s+((negeri|swasta)\s+)?/i
 
+// Ubin di kepala bilah samping staf untuk sekolah tanpa logo, mengikuti
+// rancangan Opsi A 14 Desember 2026. Huruf pertama sampai tiga kata sesudah
+// kata jenjang, jadi SMKS Galang Insan Mandiri jadi GIM.
+export function singkatan(nama) {
+    return (nama ?? '').trim().replace(JENJANG, '').split(/\s+/)
+        .map((kata) => kata.match(/[\p{L}\p{N}]/u)?.[0] ?? '')
+        .join('')
+        .slice(0, 3)
+        .toUpperCase()
+}
+
 export function ikonTab(merek, warna) {
     if (merek.logo) {
         return merek.logo

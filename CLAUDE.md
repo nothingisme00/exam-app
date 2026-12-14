@@ -124,8 +124,9 @@ Yang berbeda hanya akibat ukuran layar, dan tiga hal ini sengaja:
 Selama tersembunyi di HP bilahnya `inert`, jadi Tab tidak masuk ke tautan
 yang tidak terlihat.
 
-**Bilah samping biru muda pucat tetap untuk semua sekolah sejak 6 Desember
-2026,** lihat bagian bilah biru muda dan menu gaya aplikasi pemerintah di akhir
+**Bilah samping putih dengan kelompok yang selalu terbuka sejak 14 Desember
+2026,** lihat bagian tampilan operator mengikuti rancangan Opsi A di akhir
+berkas. Sebelumnya biru muda pucat sejak 6 Desember 2026, lihat bagian bilah biru muda dan menu gaya aplikasi pemerintah di akhir
 berkas. Sebelumnya biru tua sejak 4 Desember 2026, lihat bagian beranda guru
 mengikuti gambar contoh, lalu putih sejak 27 November 2026, lihat bagian
 tampilan staf menu putih. Paragraf berikut sejarah yang lebih lama.
@@ -555,7 +556,9 @@ dari atas:
 
 Pemilik produk minta halaman ini tidak kosongan dan tidak terlihat seperti
 hasil generator. Jangan menambah deretan kartu angka besar. Tiap angka di
-sini harus bisa ditindaklanjuti dari barisnya sendiri.
+sini harus bisa ditindaklanjuti dari barisnya sendiri. Sejak 14 Desember
+2026 ada empat kartu angka yang masing masing tautan ke halamannya, lihat
+bagian tampilan operator mengikuti rancangan Opsi A di akhir berkas.
 
 **Penempatan peserta memperingatkan paket yang tidak cocok dengan kelas.**
 Tiap paket di rinci sesi membawa `kelas_ids`, yaitu kelas tujuan yang
@@ -14028,3 +14031,73 @@ Hal yang gampang rusak:
 Diperiksa lewat browse di porta 8020 sebagai Budi paket 20: Cara menilai dengan
 kunci A, C, E di 1366 dan 360 tanpa menyimpan soal. Lembar jawaban dan rekap
 berkolom Sebagian hanya lewat tes `AnalisisButirTest` dan `LaporanNilaiTest`.
+
+## Perubahan 14 Desember 2026: tampilan operator mengikuti rancangan Opsi A
+
+Pemilik produk mengirim `Redesign Beranda Operator.html` beserta gambar Opsi A
+(Dasbor ringkas) dan minta tampilan operator dibuat mirip. Dipilih dari
+pertanyaan: **bilah menu ikut gambar untuk semua staf** (putih tanpa lipatan,
+hanya beranda, dan bilah tetap biru muda tidak dipilih), **judul kelompok menu
+dan judul kolom tabel beranda kapital** (huruf biasa tidak dipilih), dan
+**empat kartu angka yang masing masing bisa diketuk** (hanya dibaca dan tidak
+usah tidak dipilih). Ini membatalkan bilah biru muda dan butir induk yang bisa
+dilipat 6 Desember, donat status 19 November, dan susunan beranda 19 November.
+Huruf tetap Inter. Tidak ada migrasi.
+
+**Bilah menu** (`Layouts/Utama.vue`), untuk operator, guru di laptop, dan
+superadmin. Hal yang gampang rusak:
+
+1. **Kepala:** pengganjal tombol tiga garis, ubin 38 piksel berisi logo atau
+   `singkatan` sekolah (dikembalikan ke `resources/js/merek.js`), nama sekolah,
+   dan `Panel {peran}`. Semuanya `teks-bilah`.
+2. **Kelompok selalu terbuka.** Judulnya 11 piksel kapital setinggi `h-7`,
+   dan di deret ikon diganti garis tipis setinggi yang sama, supaya butir tidak
+   bergerak naik turun. `bacaKelompokBuka`, `alihKelompok`, `data-induk-aktif`,
+   dan tombol induk sudah dibuang. Ikon kelompok di prop `tautan` tidak dipakai
+   layar lagi.
+3. **Pil `bg-merek-50` selebar daftar, butir aktif `text-merek-700` tebal.**
+   Pil tidak lagi menjorok, jadi `taruhPil` hanya menyimpan atas dan tinggi.
+4. **Menu operator lebih tinggi dari 720 piksel dan boleh digulir,** keputusan
+   pemilik produk. Saat dipasang, butir aktif yang di bawah digeser masuk
+   pandangan lewat `scrollTop` nav (`tampakkan`), bukan `scrollIntoView`.
+5. **Kaki:** `BulatanNama`, nama, sebutan, dan tombol ikon keluar merah. Untuk
+   guru kartunya tautan ke `/guru/akun`, pengganti butir Akun saya. Di deret
+   ikon hanya tombol keluar.
+6. **Pemantauan ujian di kelompok Manajemen ujian** di `HandleInertiaRequests`,
+   jadi indeks kelompok operator bergeser satu (`BerandaTest`, `SimulasiTest`).
+7. **Slot baru `atas` di bilah atas** untuk chip di atas judul, menggantikan
+   `atasJudul` selama ada isinya.
+
+**Beranda operator** (`Pages/Operator/Beranda.vue`, `max-w-7xl`). Dari atas:
+chip ujian dan tenggat di slot `atas`, pita langganan, kartu Alur kerja ujian,
+Perlu tindakan (hanya kalau ada isinya), empat kartu angka, kartu Kemajuan soal
+dan Penghematan kertas (`Komponen/RingkasanBeranda.vue`), lalu tabel Paket soal.
+Hal yang gampang rusak:
+
+1. **Alur kerja mendatar mulai wadah `@3xl`,** menurun di bawahnya, dan tiap
+   langkah satu tautan ke `alamat`-nya. Kalimat langkah di
+   `BerandaOperator::alur` dipendekkan seperti gambar.
+2. **Kartu angka dihitung di layar dari prop yang ada,** tanpa query baru:
+   Soal terkumpul ke Pengumpulan soal, Paket disetujui ke Paket soal, Peserta
+   ujian ke Jadwal ujian, Kertas ke Pengumpulan soal.
+3. **Batang bertumpuk status menggantikan donat.** Potongan, legenda, dan
+   batang jenjang tetap menyaring tabel tanpa menggulir, dan baris pilihan
+   beserta Lihat dan Lepas tetap. Keterangan melayang dan `potonganDonat`,
+   `busur` sudah dibuang. Potongan cukup `title` dan `aria-label`.
+4. **Tabel Paket soal ditulis di halaman ini,** bukan `TabelPaket.vue` yang
+   dipakai Paket soal. Saringan grafik dulu (`saringPaket`), lalu pil Semua,
+   Terlambat, dan jenjang beserta cari mapel atau guru (`saringTabelBeranda`),
+   lalu 10 per halaman (`nomorHalaman`), keduanya di `beranda.js` dan diuji
+   `tests/js/beranda.test.js`. Halaman kembali ke 1 tiap saringan berubah.
+5. **Baris tabel menulis jenis ujian** kalau paketnya campur UTS dan UAS, kalau
+   tidak dua baris Matematika Kelas XII tidak terbedakan. Paket membawa
+   `jurusan` (jurusan atau agama mapel) dari `BerandaOperator::paket`.
+6. **Chip ujian dari prop `namaUjian`** (`TampilanSekolah::namaLengkap` di
+   `DashboardController::operator`), dan tenggat `j M Y`.
+
+Diperiksa lewat browse di porta 8020 sebagai operator SMK Contoh di 1366
+(bilah terbuka, deret ikon, mode gelap) dan 360, tanpa geser ke samping dan
+`.wadah-tabel` tanpa luap, klik potongan Disetujui menyaring tabel jadi dua
+paket, dan bilah guru di 1366. Superadmin belum dilihat lewat browser. Tesnya di
+`BerandaTest`, `SimulasiTest`, `TanpaPengawasTest`, `BerandaOperatorTest`,
+`tests/js/beranda.test.js`, `bilah.test.js`, dan `merek.test.js`.

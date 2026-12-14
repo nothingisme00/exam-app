@@ -103,39 +103,26 @@ export function persenBulat(terkumpul, target) {
     return target > 0 ? Math.floor((terkumpul / target) * 100) : null
 }
 
-// Letak potongan donat. Tiap potongan dikurangi celah dan dua ujung bulat
-// (ujung = setengah tebal cincin dibagi jari jari, dalam radian). Porsi yang
-// terlalu kecil untuk itu jadi satu titik di tengah porsinya, kalau tidak
-// akhirnya jatuh sebelum awalnya dan busurnya tergambar terbalik.
-export function potonganDonat(status, { celah = 0.06, ujung = 0 } = {}) {
-    const ada = status.filter((satu) => satu.jumlah > 0)
-    const total = ada.reduce((jumlah, satu) => jumlah + satu.jumlah, 0)
-    let sudut = 0
+// Tabel Paket soal beranda operator, rancangan Opsi A 14 Desember 2026: pil
+// Semua, Terlambat, atau satu jenjang (tingkat_angka), lalu cari mapel atau
+// guru. Saringan grafik dipasang lebih dulu lewat saringPaket.
+export function saringTabelBeranda(paket, pil = 'semua', cari = '') {
+    const kata = cari.trim().toLowerCase()
 
-    return ada.map((satu) => {
-        const lebar = (satu.jumlah / total) * Math.PI * 2
-        const awal = sudut
-        sudut += lebar
-        const tengah = awal + lebar / 2
-
-        if (ada.length === 1) {
-            return { ...satu, porsi: 1, tengah, penuh: true }
-        }
-
-        if (lebar <= celah + ujung * 2) {
-            return { ...satu, porsi: satu.jumlah / total, tengah, titik: true, mulai: tengah, akhir: tengah }
-        }
-
-        return { ...satu, porsi: satu.jumlah / total, tengah, mulai: awal + celah / 2 + ujung, akhir: awal + lebar - celah / 2 - ujung }
-    })
+    return paket.filter((satu) => (pil === 'semua' || (pil === 'terlambat' ? satu.terlambat : satu.tingkat_angka === pil))
+        && (kata === '' || [satu.nama, satu.mapel, satu.guru].some((isi) => isi?.toLowerCase().includes(kata))))
 }
 
-// Potongan donat sebagai busur SVG. Sudut dimulai dari atas, searah jarum jam.
-export function busur(cx, cy, r, mulai, akhir) {
-    const titik = (sudut) => [cx + r * Math.sin(sudut), cy - r * Math.cos(sudut)]
-    const [x1, y1] = titik(mulai)
-    const [x2, y2] = titik(akhir)
-    const besar = akhir - mulai > Math.PI ? 1 : 0
+// Nomor halaman yang ditulis, dengan null sebagai titik tiga. Semua kalau
+// tujuh atau kurang, selain itu halaman pertama, terakhir, dan tetangga.
+export function nomorHalaman(sekarang, jumlah) {
+    if (jumlah <= 7) {
+        return Array.from({ length: jumlah }, (_, urut) => urut + 1)
+    }
 
-    return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${besar} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`
+    const tampil = [...new Set([1, sekarang - 1, sekarang, sekarang + 1, jumlah])]
+        .filter((nomor) => nomor >= 1 && nomor <= jumlah)
+        .sort((a, b) => a - b)
+
+    return tampil.flatMap((nomor, urut) => (urut > 0 && nomor - tampil[urut - 1] > 1 ? [null, nomor] : [nomor]))
 }

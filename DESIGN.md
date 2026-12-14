@@ -60,9 +60,9 @@ PRINSIP DESAIN
 SISTEM DESAIN (pakai persis ini di semua layar)
 
 Layar staf menu putih sejak 27 November 2026, pilihan pemilik produk, dan
-bilahnya biru muda pucat sejak 6 Desember 2026. Untuk
+bilahnya putih mengikuti rancangan Opsi A sejak 14 Desember 2026. Untuk
 operator, guru, dan superadmin aturan di bawah ditimpa begini: bilah samping
-biru muda pucat tetap (token langit) dengan butir aktif putih di atas pil merek-700, bilah atas tembus
+putih dengan butir aktif merek-700 tebal di atas pil merek-50, bilah atas tembus
 pandang tanpa garis dengan judul text-2xl sejajar tepi kiri isi yang di tengah, kartu
 daftar dan tabel bergaris 1 piksel bersudut 16 piksel dengan bayangan halus,
 tombol dan isian 10 piksel, lencana bulat penuh, latar #F6F7FB.
@@ -193,14 +193,18 @@ Bilah samping staf:
   diunduh di jaringan sekolah yang lemah.
 - Tombol hanya berisi ikon wajib punya aria-label. Tanpa itu pengguna
   pembaca layar hanya mendengar kata tombol.
-- Bilah samping biru muda pucat tetap untuk semua sekolah sejak 6 Desember
-  2026, token langit. Sebelumnya biru tua token tinta (4 Desember), putih
-  (27 November), warna sekolah merek-800 (30 September), dan sebelum itu
-  tinta biru kehitaman.
-- Tulisan di bilah slate-700, nama sekolah slate-900, sentuh berlatar putih.
-- Kelompok menu tampil sebagai butir induk berikon dengan panah, dan anaknya
-  menjorok di bawahnya dengan garis tuntun dan titik, tanpa ikon, sejak 6
-  Desember 2026, mirip aplikasi TKA. Pil butir aktif ikut menjorok.
+- Bilah samping putih sejak 14 Desember 2026, rancangan Opsi A pilihan
+  pemilik produk. Sebelumnya biru muda pucat token langit (6 Desember), biru
+  tua token tinta (4 Desember), putih (27 November), warna sekolah merek-800
+  (30 September), dan sebelum itu tinta biru kehitaman.
+- Kepala bilah: ubin 38 piksel berisi logo atau singkatan sekolah, nama
+  sekolah tebal, lalu Panel operator. Kaki bilah: bulatan huruf, nama, peran,
+  dan tombol ikon keluar merah.
+- Tulisan di bilah slate-700, nama sekolah slate-900, sentuh berlatar
+  slate-100. Butir aktif merek-700 tebal di atas pil merek-50.
+- Judul kelompok menu kapital kecil 11 piksel berjarak huruf, selalu terbuka
+  tanpa lipatan, dan semua butir berikon 20 piksel. Di deret ikon judulnya
+  jadi garis tipis.
 - Sejak 3 Oktober 2026 bilah hanya melebar dan menyempit, atas permintaan
   pemilik produk. Di layar lebar yang tertutup jadi deret ikon 64 piksel
   dan terbuka 288 piksel. Di HP yang tertutup hilang dan terbuka melebar
