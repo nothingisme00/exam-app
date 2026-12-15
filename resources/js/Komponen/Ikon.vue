@@ -122,6 +122,8 @@ const BENTUK = {
 
     tambah: ['M12 5v14', 'M5 12h14'],
 
+    info: ['M12 21a9 9 0 100-18 9 9 0 000 18z', 'M12 11v5', 'M12 8h.01'],
+
     centang: ['M5 12.5l4.5 4.5L19 7.5'],
 
     // Layar soal siswa yang terkunci sesudah keluar halaman.

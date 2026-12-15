@@ -14238,3 +14238,48 @@ dua ruang uji, dan beranda siswa. Tanpa geser ke samping, `.wadah-tabel` tanpa
 luap, saringan dan Atur ulang di sembilan halaman, nomor halaman dengan 25 mapel
 uji, dan mode gelap. Data ujinya sudah dihapus. Buku nilai guru, pengawas dari
 link, dan HP sungguhan belum dilihat. Tesnya `tests/js/halaman.test.js`.
+
+## Perubahan 15 Desember 2026 malam: Paket baru mengikuti gambar
+
+Pemilik produk mengirim `Paket-Baru-Guru.dc.html` beserta gambarnya. Halaman
+Paket baru guru sekarang tiga kartu bernomor, yaitu Untuk siapa, Ujian, dan
+Identitas paket, lalu kartu Ringkasan paket di kolom kanan. Aturan jenjang,
+mapel, kelas, dan nama paket tidak berubah. Server tidak berubah, tidak ada
+migrasi.
+
+Yang sengaja tidak diikuti dari gambar, sama dengan keputusan sebelumnya:
+huruf tetap Inter, warna ikut palet sekolah, dan kalimat penjelasan dibuang
+(subjudul halaman, pita biru "Mapel umum diikuti semua kelas X", "Hanya mapel
+umum yang ditampilkan", "Terisi otomatis", "Kosongkan bila tidak memakai KKM").
+Artinya sudah terbaca dari kartu yang terpilih dan lencana Hanya siswa LAYKES.
+
+Hal yang gampang rusak:
+
+1. **Mapel untuk berupa kartu berangka** di `Komponen/PilihMapel.vue`, Semua
+   jurusan di atas dan Khusus jurusan di bawah. Angkanya `ringkasKelompok` di
+   `resources/js/mapel.js`, yang memakai `kelasCocok`, jadi sama dengan kelas
+   yang ditawarkan. Sebelum jenjang dipilih kartu menulis jumlah mapel, supaya
+   tingginya tidak berubah. Jurusan tanpa siswa memudar bertulisan Tidak ada
+   siswa. Ini mengganti deret tombol 5 Desember 2026.
+2. **Pilihan yang terpilih bertint lewat `.pilihan-nyala`,** bukan
+   `tombol-utama`, supaya tombol biru penuh di halaman itu hanya Buat paket.
+   Dipakai jenjang, Mapel untuk, dan jenis ujian. Layar lain belum ikut.
+3. **Buat paket hanya digambar di satu tempat:** kartu Ringkasan mulai 1280
+   piksel (`layarXl`) dan celah `kaki` di bawahnya, pola Jadwalkan ujian.
+   Tombolnya di luar formulir dan memakai atribut `form`. Di jendela 1366 kali
+   650 tombolnya berakhir di 559 piksel dan Batal di 636, jadi menambah baris
+   di Ringkasan wajib diukur ulang.
+4. **Baris alasan tombol mati selalu ada tulisannya,** Isian sudah lengkap
+   kalau siap, supaya tombolnya tidak bergeser.
+5. **`PilihSasaran.vue` menulis "2 dari 2 dipilih · 5 siswa" di samping judul
+   Kelas,** jadi prop `ringkasan` sudah dibuang. Kartu Ubah mapel dan kelas
+   ikut karena komponennya sama.
+6. **`.centang` bertransisi warna sendiri,** jadi di dalam `DaftarGerak` wajib
+   dibungkus satu `div` berkunci. Tanpa itu kelasnya melompat, bukan meluncur.
+   Garisnya sekarang 1 piksel di semua layar yang memakainya.
+
+Diperiksa lewat browse sebagai Budi SMK Contoh di 1920, 1440, 1366 kali 650,
+1024, 360, dan 320 dengan tujuh kelas dan sepuluh mapel sementara yang sudah
+dihapus lagi, juga mode gelap, kartu Ubah, dan Salin ke jenjang lain. Tombol
+Buat paket dibuktikan mengirim formulirnya, tetapi paketnya tidak sungguh
+dibuat. Tesnya di `tests/js/mapel.test.js`.

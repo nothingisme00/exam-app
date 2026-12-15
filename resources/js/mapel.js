@@ -50,6 +50,18 @@ export function kelasCocok(jenjang, mapel) {
         .filter((kelas) => ! sasaran || kelas.cocok > 0)
 }
 
+// Kelas dan siswa yang dituju satu kelompok di kartu Mapel untuk. Null sebelum
+// jenjang dipilih, dan untuk Agama karena siswanya tergantung mapel agamanya.
+export function ringkasKelompok(jenjang, judul) {
+    if (! jenjang || ! judul || judul === 'Agama') {
+        return null
+    }
+
+    const kelas = kelasCocok(jenjang, { jurusan: judul === 'Umum' ? null : judul, agama: null })
+
+    return { kelas: kelas.length, siswa: kelas.reduce((jumlah, satu) => jumlah + satu.cocok, 0) }
+}
+
 // Nama paket yang terisi sendiri di Paket baru dan kartu Ubah. Sejak 28
 // November 2026 menyebut tujuan kelasnya, keputusan pemilik produk, karena
 // paket DPK tiap jurusan dulu sama sama tertulis "UAS - Dasar Program

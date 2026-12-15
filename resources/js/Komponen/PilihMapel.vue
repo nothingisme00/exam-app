@@ -1,16 +1,19 @@
 <script setup>
 import { computed, ref, useId, watch } from 'vue'
-import { kelasCocok, kelompokMapel, kelompokkanMapel } from '../mapel.js'
+import { kelompokMapel, kelompokkanMapel, ringkasKelompok } from '../mapel.js'
 import Isian from './Isian.vue'
 
 // Kotak Mata pelajaran di Paket baru dan kartu Ubah mapel dan kelas di
 // halaman paket. Kotak polos kalau operator belum mengisi mapel jurusan atau
 // agama.
 //
-// Sejak 5 Desember 2026 guru memilih kelompoknya dulu lewat tombol Mapel
-// untuk (Umum, tiap jurusan, Agama), lalu kotaknya hanya berisi mapel
-// kelompok itu, permintaan pemilik produk. Dulu satu daftar panjang berpilah,
-// dan Dasar Program Keahlian yang ada di tiap jurusan gampang salah ambil.
+// Sejak 5 Desember 2026 guru memilih kelompoknya dulu lewat Mapel untuk
+// (Umum, tiap jurusan, Agama), lalu kotaknya hanya berisi mapel kelompok itu,
+// permintaan pemilik produk. Dulu satu daftar panjang berpilah, dan Dasar
+// Program Keahlian yang ada di tiap jurusan gampang salah ambil.
+//
+// Sejak 15 Desember 2026 pilihannya kartu berangka dari gambar pemilik produk,
+// Semua jurusan di atas dan Khusus jurusan di bawahnya.
 const id = useId()
 
 const props = defineProps({
@@ -31,13 +34,29 @@ const kelompok = ref(mapelTerpilih.value ? kelompokMapel(mapelTerpilih.value) : 
 
 const isiKelompok = computed(() => daftar.value?.find((satu) => satu.judul === kelompok.value)?.mapel ?? [])
 
-function kosong(judul) {
-    if (! props.jenjang || judul === 'Umum' || judul === 'Agama') {
-        return false
-    }
+// Sebelum jenjang dipilih yang ditulis jumlah mapelnya, supaya tinggi kartu
+// tidak berubah begitu jenjang diketuk. Tiap potongan tidak terlipat sendiri,
+// supaya di HP "144 siswa" tidak terputus di tengah.
+function keterangan(satu, ringkas) {
+    if (satu.judul === 'Agama') return ['Sesuai', 'agama siswa']
+    if (! ringkas) return [satu.mapel.length + ' mapel']
 
-    return ! kelasCocok(props.jenjang, { jurusan: judul, agama: null }).length
+    return ringkas.kelas ? [ringkas.kelas + ' kelas ·', ringkas.siswa + ' siswa'] : ['Tidak ada siswa']
 }
+
+const bagian = computed(() => {
+    const kartu = daftar.value.map((satu) => {
+        const ringkas = ringkasKelompok(props.jenjang, satu.judul)
+        const khusus = satu.judul !== 'Umum' && satu.judul !== 'Agama'
+
+        return { judul: satu.judul, khusus, keterangan: keterangan(satu, ringkas), kosong: khusus && ringkas?.kelas === 0 }
+    })
+
+    return [
+        { judul: 'Semua jurusan', kartu: kartu.filter((satu) => ! satu.khusus) },
+        { judul: 'Khusus jurusan', kartu: kartu.filter((satu) => satu.khusus) },
+    ].filter((satu) => satu.kartu.length)
+})
 
 function pilihKelompok(judul) {
     kelompok.value = judul
@@ -54,7 +73,7 @@ function pilihKelompok(judul) {
 // Jenjang yang diganti sampai jurusan terpilih tidak punya siswa lagi
 // mengosongkan pilihannya, supaya tidak tersisa mapel jurusan tanpa siswa.
 watch(() => props.jenjang, () => {
-    if (kelompok.value && kosong(kelompok.value)) {
+    if (ringkasKelompok(props.jenjang, kelompok.value)?.kelas === 0) {
         kelompok.value = null
         pilihan.value = null
     }
@@ -65,22 +84,35 @@ watch(() => props.jenjang, () => {
     <div v-if="daftar" class="space-y-5">
         <div role="group" :aria-labelledby="id + '-kelompok'">
             <p :id="id + '-kelompok'" class="text-base font-medium">Mapel untuk</p>
-            <!-- Di HP tiga sebaris sama lebar seperti tombol Jenjang, supaya
-                 Agama tidak terlipat sendirian dengan lebar lain. -->
-            <div class="mt-2 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
-                <button
-                    v-for="satu in daftar"
-                    :key="satu.judul"
-                    type="button"
-                    class="tombol px-2 break-all sm:px-5"
-                    :class="kelompok === satu.judul ? 'tombol-utama' : 'tombol-sekunder'"
-                    :aria-pressed="kelompok === satu.judul"
-                    :disabled="kosong(satu.judul)"
-                    :title="kosong(satu.judul) ? 'Belum ada siswa ' + satu.judul + ' di ' + jenjang.nama : null"
-                    @click="pilihKelompok(satu.judul)"
-                >
-                    {{ satu.judul }}
-                </button>
+
+            <div v-for="satu in bagian" :key="satu.judul" class="mt-3">
+                <!-- Judul bagian hanya kalau dua duanya ada. -->
+                <p v-if="bagian.length > 1" class="mb-1.5 text-xs font-semibold tracking-[.06em] text-slate-500 uppercase">{{ satu.judul }}</p>
+
+                <div class="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))]">
+                    <button
+                        v-for="kartu in satu.kartu"
+                        :key="kartu.judul"
+                        type="button"
+                        class="pilihan-kartu"
+                        :class="{ 'pilihan-nyala': kelompok === kartu.judul }"
+                        :aria-pressed="kelompok === kartu.judul"
+                        :disabled="kartu.kosong"
+                        @click="pilihKelompok(kartu.judul)"
+                    >
+                        <span class="flex items-start gap-2">
+                            <span
+                                class="mt-1 size-4 shrink-0 rounded-full bg-white"
+                                :class="kelompok === kartu.judul ? 'border-[5px] border-merek-700' : 'border-[1.5px] border-slate-400'"
+                                aria-hidden="true"
+                            />
+                            <span class="min-w-0 font-semibold wrap-anywhere">{{ kartu.judul }}</span>
+                        </span>
+                        <span class="mt-1 flex flex-wrap gap-x-1 text-sm font-normal text-slate-600 tabular-nums">
+                            <span v-for="potong in kartu.keterangan" :key="potong" class="whitespace-nowrap">{{ potong }}</span>
+                        </span>
+                    </button>
+                </div>
             </div>
         </div>
 

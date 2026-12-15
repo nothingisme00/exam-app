@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { jumlahCocok, kelasCocok, kelompokMapel, kelompokkanMapel, namaPaket, sasaranMapel } from '../../resources/js/mapel.js'
+import { jumlahCocok, kelasCocok, kelompokMapel, kelompokkanMapel, namaPaket, ringkasKelompok, sasaranMapel } from '../../resources/js/mapel.js'
 
 // Kembaran SasaranMapel::jumlahCocok di server.
 describe('jumlahCocok', () => {
@@ -75,6 +75,20 @@ describe('kelasCocok', () => {
         expect(kelasCocok(kelasX, matematika).map((kelas) => kelas.id)).toEqual([1, 2, 3, 4, 5])
         expect(kelasCocok(kelasX, dpkFarmasi).map((kelas) => [kelas.id, kelas.cocok])).toEqual([[2, 36], [3, 35]])
         expect(kelasCocok(null, matematika)).toEqual([])
+    })
+})
+
+// Angka di kartu Mapel untuk di Paket baru.
+describe('ringkasKelompok', () => {
+    it('umum seluruh jenjang, jurusan hanya kelas yang punya siswanya', () => {
+        expect(ringkasKelompok(kelasX, 'Umum')).toEqual({ kelas: 5, siswa: 146 })
+        expect(ringkasKelompok(kelasX, 'FARMASI')).toEqual({ kelas: 2, siswa: 71 })
+        expect(ringkasKelompok(kelasX, 'TKJ')).toEqual({ kelas: 0, siswa: 0 })
+    })
+
+    it('kosong sebelum jenjang dipilih dan untuk agama', () => {
+        expect(ringkasKelompok(null, 'Umum')).toBeNull()
+        expect(ringkasKelompok(kelasX, 'Agama')).toBeNull()
     })
 })
 

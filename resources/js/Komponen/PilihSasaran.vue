@@ -2,6 +2,7 @@
 import { computed, useId, watch } from 'vue'
 import { kelasCocok, sasaranMapel } from '../mapel.js'
 import Centang from './Centang.vue'
+import DaftarGerak from './DaftarGerak.vue'
 import Lencana from './Lencana.vue'
 
 // Untuk siapa paket ini: satu jenjang lalu kelasnya. Dipakai layar Paket baru
@@ -23,8 +24,6 @@ const props = defineProps({
     // { jurusan, agama } milik mapel paketnya, null kalau belum dipilih.
     mapel: { type: Object, default: null },
     kesalahan: { type: String, default: '' },
-    // Paket baru menulis ringkasannya di bilah bawah, jadi di sini dimatikan.
-    ringkasan: { type: Boolean, default: true },
 })
 
 const kelasIds = defineModel('kelasIds', { type: Array, required: true })
@@ -76,19 +75,8 @@ function pilihKelas(id, nyala) {
     kelasIds.value = nyala ? [...kelasIds.value, id] : kelasIds.value.filter((satu) => satu !== id)
 }
 
-const semuaDicentang = computed(() => kelasTampil.value.every((kelas) => kelasIds.value.includes(kelas.id)))
-
-function alihSemua() {
-    if (semuaDicentang.value) {
-        kelasIds.value = []
-    } else {
-        centangSemua()
-    }
-}
-
-const jumlahSiswa = computed(() => kelasTampil.value
-    .filter((kelas) => kelasIds.value.includes(kelas.id))
-    .reduce((jumlah, kelas) => jumlah + kelas.cocok, 0))
+const kelasDicentang = computed(() => kelasTampil.value.filter((kelas) => kelasIds.value.includes(kelas.id)))
+const jumlahSiswa = computed(() => kelasDicentang.value.reduce((jumlah, kelas) => jumlah + kelas.cocok, 0))
 
 defineExpose({ jumlahSiswa })
 </script>
@@ -105,8 +93,8 @@ defineExpose({ jumlahSiswa })
                     v-for="satu in jenjang"
                     :key="satu.tingkat"
                     type="button"
-                    class="tombol px-2 sm:px-5"
-                    :class="tingkat === satu.tingkat ? 'tombol-utama' : 'tombol-sekunder'"
+                    class="tombol tombol-sekunder px-2 sm:px-5"
+                    :class="{ 'pilihan-nyala': tingkat === satu.tingkat }"
                     :aria-pressed="tingkat === satu.tingkat"
                     @click="pilihJenjang(satu)"
                 >
@@ -118,14 +106,27 @@ defineExpose({ jumlahSiswa })
         <slot />
 
         <div role="group" :aria-labelledby="id + '-kelas'">
-            <div class="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                <div class="flex flex-wrap items-center gap-2">
+            <div class="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <p :id="id + '-kelas'" class="text-base font-medium">Kelas</p>
+                    <p v-if="kelasTampil.length" class="text-sm text-slate-600 tabular-nums" aria-live="polite">
+                        {{ kelasDicentang.length }} dari {{ kelasTampil.length }} dipilih · {{ jumlahSiswa }} siswa
+                    </p>
                     <Lencana v-if="sasaran" warna="biru">Hanya siswa {{ sasaran }}</Lencana>
                 </div>
-                <button v-if="kelasTampil.length > 1" type="button" class="tombol tombol-sekunder tombol-kecil" @click="alihSemua">
-                    {{ semuaDicentang ? 'Hapus semua centang' : 'Centang semua' }}
-                </button>
+                <div v-if="kelasTampil.length > 1" class="flex gap-2">
+                    <button
+                        type="button"
+                        class="tombol tombol-sekunder tombol-kecil"
+                        :disabled="kelasDicentang.length === kelasTampil.length"
+                        @click="centangSemua()"
+                    >
+                        Pilih semua
+                    </button>
+                    <button type="button" class="tombol tombol-sekunder tombol-kecil" :disabled="! kelasDicentang.length" @click="kelasIds = []">
+                        Hapus semua
+                    </button>
+                </div>
             </div>
 
             <!-- Setinggi satu baris kelas, supaya kartunya tidak meloncat
@@ -137,25 +138,18 @@ defineExpose({ jumlahSiswa })
                 {{ terpilih ? 'Belum ada siswa ' + sasaran + ' di ' + terpilih.nama : 'Pilih jenjang dulu' }}
             </p>
 
-            <div v-else class="mt-2 grid gap-2 sm:grid-cols-2">
-                <Centang
-                    v-for="kelas in kelasTampil"
-                    :key="kelas.id"
-                    class="w-full"
-                    :model-value="kelasIds.includes(kelas.id)"
-                    @update:model-value="pilihKelas(kelas.id, $event)"
-                >
-                    <span class="flex items-center justify-between gap-3">
-                        <span class="min-w-0 font-medium break-words">{{ kelas.nama }}</span>
-                        <span class="shrink-0 text-sm font-normal text-slate-600 tabular-nums">{{ kelas.cocok }} siswa</span>
-                    </span>
-                </Centang>
-            </div>
-
-            <p v-if="ringkasan && kelasTampil.length" class="mt-3 text-base tabular-nums">
-                <span class="font-semibold">{{ jumlahSiswa }} siswa</span>
-                <span class="text-slate-600"> · {{ kelasIds.length }} kelas</span>
-            </p>
+            <DaftarGerak v-else tag="div" class="mt-2 grid grid-cols-[repeat(auto-fill,minmax(min(13rem,100%),1fr))] gap-2">
+                <!-- Dibungkus, karena transisi warna kotak centang menimpa
+                     transisi letak milik DaftarGerak dan kelasnya melompat. -->
+                <div v-for="kelas in kelasTampil" :key="kelas.id">
+                    <Centang class="w-full" :model-value="kelasIds.includes(kelas.id)" @update:model-value="pilihKelas(kelas.id, $event)">
+                        <span class="flex items-center justify-between gap-3">
+                            <span class="min-w-0 font-medium break-words">{{ kelas.nama }}</span>
+                            <span class="shrink-0 text-sm font-normal text-slate-600 tabular-nums">{{ kelas.cocok }} siswa</span>
+                        </span>
+                    </Centang>
+                </div>
+            </DaftarGerak>
         </div>
 
         <p v-if="kesalahan" class="text-base text-red-700">{{ kesalahan }}</p>

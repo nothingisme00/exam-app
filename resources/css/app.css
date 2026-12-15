@@ -251,7 +251,7 @@
 /* Pengecualian tema gelap. Tulisan putih tetap putih, karena white sudah jadi
    warna kartu. Latar padat tetap warna aslinya, karena tingkatnya sudah jadi
    warna tulisan terang. */
-[data-tema='gelap'] :is(.text-white, .hover\:text-white:hover, .tombol-utama:not(:disabled)) {
+[data-tema='gelap'] :is(.text-white, .nomor-langkah, .hover\:text-white:hover, .tombol-utama:not(:disabled)) {
     color: #fff;
 }
 
@@ -490,13 +490,13 @@ body {
        persen lalu kembali, menggantikan turun satu piksel. Hanya di dalam
        .rapi, jadi layar pengerjaan soal siswa yang di luar .rapi tetap turun
        satu piksel tanpa gerak baru. */
-    .rapi :is(.tombol, .pilihan-tindakan, .segmen-butir, .tombol-halaman, .tekan):active:not(:disabled) {
+    .rapi :is(.tombol, .pilihan-tindakan, .pilihan-kartu, .centang, .segmen-butir, .tombol-halaman, .tekan):active:not(:disabled) {
         translate: none;
         scale: 0.97;
     }
 
     @media (prefers-reduced-motion: reduce) {
-        .rapi :is(.tombol, .pilihan-tindakan, .segmen-butir, .tombol-halaman, .tekan):active {
+        .rapi :is(.tombol, .pilihan-tindakan, .pilihan-kartu, .centang, .segmen-butir, .tombol-halaman, .tekan):active {
             scale: none;
         }
     }
@@ -809,7 +809,7 @@ body {
        Jenjang di Paket baru sudah jadi tombol pilih satu, lihat
        Komponen/PilihSasaran.vue. */
     .centang {
-        @apply inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-tombol border-2 border-slate-200 bg-white px-3 py-1.5 text-base select-none;
+        @apply inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-tombol border border-slate-300 bg-white px-3 py-1.5 text-base transition-[color,background-color,border-color,scale] duration-150 select-none hover:border-merek-200 motion-reduce:transition-none;
     }
 
     .centang input {
@@ -817,7 +817,25 @@ body {
     }
 
     .centang-nyala {
-        @apply border-merek-700 bg-merek-50 font-semibold text-merek-800;
+        @apply border-merek-700 bg-merek-50 font-semibold text-merek-800 hover:border-merek-700;
+    }
+
+    /* Bulatan nomor kartu di Paket baru. */
+    .nomor-langkah {
+        @apply flex size-7 shrink-0 items-center justify-center rounded-full bg-merek-700 text-sm font-semibold text-white;
+    }
+
+    /* Pilih satu dari beberapa yang berjajar: kartu Mapel untuk, tombol
+       jenjang, dan jenis ujian di Paket baru, dari gambar pemilik produk 15
+       Desember 2026. Yang terpilih bertint, bukan biru penuh, supaya tombol
+       biru penuh di halaman itu hanya Buat paket. pilihan-nyala wajib ditulis
+       sesudah tombol-sekunder di berkas ini. */
+    .pilihan-kartu {
+        @apply flex min-h-16 flex-col items-start rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-left text-base transition-[color,background-color,border-color,scale] duration-150 hover:border-merek-200 hover:bg-merek-50 disabled:pointer-events-none disabled:opacity-60 motion-reduce:transition-none sm:px-4;
+    }
+
+    .pilihan-nyala {
+        @apply border-merek-700 bg-merek-50 text-merek-800 hover:border-merek-700;
     }
 
     /* Pecahan bertumpuk di teks soal lewat Komponen/TeksRumus.vue, sejak 19
