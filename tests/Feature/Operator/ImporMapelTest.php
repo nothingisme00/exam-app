@@ -19,7 +19,7 @@ use Tests\Concerns\MembuatAkun;
 use Tests\TestCase;
 
 // Mata pelajaran dari Excel, permintaan pemilik produk 12 November 2026.
-// Template polos: NAMA, KODE, JURUSAN, AGAMA di baris 1, isi mulai baris 2.
+// Template polos: NAMA, KODE, JURUSAN, AGAMA, JENJANG di baris 1, isi mulai baris 2.
 // AGAMA sejak 28 November 2026, karena mapel agama dari Excel dulu selalu
 // jadi Umum dan tidak menyaring siswanya.
 class ImporMapelTest extends TestCase
@@ -50,8 +50,8 @@ class ImporMapelTest extends TestCase
         $buku = IOFactory::load($jalur);
         $kertas = $buku->getSheet(0);
 
-        $this->assertSame(['NAMA', 'KODE', 'JURUSAN', 'AGAMA'], $kertas->rangeToArray('A1:D1')[0]);
-        $this->assertNull($kertas->getCell('E1')->getValue());
+        $this->assertSame(['NAMA', 'KODE', 'JURUSAN', 'AGAMA', 'JENJANG'], $kertas->rangeToArray('A1:E1')[0]);
+        $this->assertNull($kertas->getCell('F1')->getValue());
         $this->assertNull($kertas->getCell('A2')->getValue());
 
         $this->assertSame(['DKV', 'TKJ'], array_column($buku->getSheetByName('Daftar jurusan')->toArray(), 0));
@@ -111,6 +111,30 @@ class ImporMapelTest extends TestCase
 
         $this->assertNull(Mapel::where('kode', 'MTK')->sole()->jurusan);
         $this->assertSame('DKV', Mapel::where('kode', 'DG')->sole()->jurusan);
+    }
+
+    // Kolom JENJANG sejak 15 Desember 2026, kosong berarti semua jenjang.
+    public function test_jenjang_terbaca_dan_yang_salah_ditunjuk_barisnya(): void
+    {
+        $this->baca([
+            ['Sejarah', 'SEJ', '', '', 'X'],
+            ['Fisika', 'FIS', '', '', 'Kelas XI, 12'],
+            ['Kimia', 'KIM', '', '', 'Q'],
+        ])->assertInertia(fn (AssertableInertia $halaman) => $halaman
+            ->where('hasil.mapel.0.sebut_jenjang', 'Kelas X')
+            ->where('hasil.mapel.1.sebut_jenjang', 'Kelas XI, XII')
+            ->where('hasil.kesalahan', [
+                ['baris' => 4, 'pesan' => 'jenjang Q tidak dikenal, tulis seperti X atau X, XI', 'berkas' => null],
+            ])
+        );
+
+        $this->bacaLaluSimpan([
+            ['Sejarah', 'SEJ', '', '', 'X dan XI'],
+            ['Matematika', 'MTK', '', '', ''],
+        ])->assertSessionHas('berhasil');
+
+        $this->assertSame([10, 11], Mapel::where('kode', 'SEJ')->sole()->tingkat);
+        $this->assertNull(Mapel::where('kode', 'MTK')->sole()->tingkat);
     }
 
     // Kode yang sudah ada dilewati, bukan ditolak, supaya berkas yang sama
@@ -185,7 +209,7 @@ class ImporMapelTest extends TestCase
         return $this->actingAs($this->operator)->post('/operator/mapel/impor/simpan', [
             'mapel' => array_map(fn ($satu) => [
                 'baris' => $satu['baris'], 'nama' => $satu['nama'], 'kode' => $satu['kode'],
-                'jurusan' => $satu['jurusan'] ?? '', 'agama' => $satu['agama'] ?? '',
+                'jurusan' => $satu['jurusan'] ?? '', 'agama' => $satu['agama'] ?? '', 'jenjang' => $satu['jenjang'],
             ], $mapel),
         ]);
     }

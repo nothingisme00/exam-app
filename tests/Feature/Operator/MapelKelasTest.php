@@ -105,6 +105,86 @@ class MapelKelasTest extends TestCase
         );
     }
 
+    // Jenjang mapel, keputusan pemilik produk 15 Desember 2026. Kosong
+    // berarti semua jenjang, jadi mapel lama tidak berubah.
+    public function test_jenjang_mapel_tersimpan_urut_dan_kosong_berarti_semua(): void
+    {
+        $admin = $this->buatAkun(Peran::Operator, 'admin');
+
+        $this->actingAs($admin)
+            ->post('/operator/mapel', ['kode' => 'SEJ', 'nama' => 'Sejarah', 'tingkat' => [12, '10', 10]])
+            ->assertSessionHas('berhasil');
+        $this->actingAs($admin)
+            ->post('/operator/mapel', ['kode' => 'MTK', 'nama' => 'Matematika', 'tingkat' => null])
+            ->assertSessionHas('berhasil');
+
+        $sejarah = Mapel::where('kode', 'SEJ')->sole();
+        $matematika = Mapel::where('kode', 'MTK')->sole();
+
+        $this->assertSame([10, 12], $sejarah->tingkat);
+        $this->assertSame('Kelas X, XII', $sejarah->sebutJenjang());
+        $this->assertTrue($sejarah->diJenjang(10));
+        $this->assertFalse($sejarah->diJenjang(11));
+        $this->assertNull($matematika->tingkat);
+        $this->assertTrue($matematika->diJenjang(11));
+
+        $this->actingAs($admin)
+            ->post('/operator/mapel', ['kode' => 'FIS', 'nama' => 'Fisika', 'tingkat' => []])
+            ->assertSessionHasErrors(['tingkat' => 'Pilih minimal satu jenjang.']);
+        $this->actingAs($admin)
+            ->post('/operator/mapel', ['kode' => 'FIS', 'nama' => 'Fisika', 'tingkat' => [6]])
+            ->assertSessionHasErrors('tingkat.0');
+    }
+
+    // Sekolah baru mengisi mapel sebelum siswa, jadi pilihannya tetap ada
+    // walaupun belum punya satu kelas pun.
+    public function test_pilihan_jenjang_dari_kelas_dan_mapel(): void
+    {
+        $admin = $this->buatAkun(Peran::Operator, 'admin');
+        $jenjang = fn () => array_column($this->actingAs($admin)->get('/operator/mapel')->viewData('page')['props']['pilihanJenjang'], 'nama', 'tingkat');
+
+        $this->assertSame([10 => 'Kelas X', 11 => 'Kelas XI', 12 => 'Kelas XII'], $jenjang());
+
+        $tahun = TahunAjaran::create([
+            'sekolah_id' => $admin->sekolah_id, 'nama' => '2026/2027', 'semester' => 1, 'aktif' => true,
+        ]);
+        Kelas::create(['sekolah_id' => $admin->sekolah_id, 'tahun_ajaran_id' => $tahun->id, 'nama' => 'X DKV 1', 'tingkat' => 10]);
+        Mapel::create(['sekolah_id' => $admin->sekolah_id, 'kode' => 'PKL', 'nama' => 'PKL', 'tingkat' => [13]]);
+
+        $this->assertSame([10 => 'Kelas X', 13 => 'Kelas XIII'], $jenjang());
+    }
+
+    // Tombol X, XI, XII di daftar. Hanya jenjangnya yang berubah, dan paket
+    // yang sudah ada tetap dipakai.
+    public function test_jenjang_diubah_langsung_dari_daftar(): void
+    {
+        $admin = $this->buatAkun(Peran::Operator, 'admin');
+        $guru = $this->buatAkun(Peran::Guru, 'budi');
+        $tahun = TahunAjaran::create([
+            'sekolah_id' => $admin->sekolah_id, 'nama' => '2026/2027', 'semester' => 1, 'aktif' => true,
+        ]);
+        // Jurusannya sudah tidak ada di data siswa, dan itu tidak menghalangi.
+        $mapel = Mapel::create(['sekolah_id' => $admin->sekolah_id, 'kode' => 'DG', 'nama' => 'Desain Grafis', 'jurusan' => 'DKV']);
+        PaketUjian::create([
+            'sekolah_id' => $admin->sekolah_id, 'tahun_ajaran_id' => $tahun->id, 'mapel_id' => $mapel->id,
+            'nama' => 'UTS', 'jenis_ujian' => 'UTS', 'tingkat' => 11, 'status' => 'draf', 'dibuat_oleh' => $guru->id,
+        ]);
+
+        $this->actingAs($admin)->put("/operator/mapel/{$mapel->id}/jenjang", ['tingkat' => [10]])
+            ->assertSessionHas('berhasil', 'Desain Grafis untuk Kelas X. 1 paket di jenjang lain tetap dipakai.');
+
+        $this->assertSame([10], $mapel->refresh()->tingkat);
+        $this->assertSame('DKV', $mapel->jurusan);
+
+        $this->actingAs($admin)->put("/operator/mapel/{$mapel->id}/jenjang", ['tingkat' => []])
+            ->assertSessionHasErrors('tingkat');
+        $this->assertSame([10], $mapel->refresh()->tingkat);
+
+        $this->actingAs($admin)->put("/operator/mapel/{$mapel->id}/jenjang", ['tingkat' => null])
+            ->assertSessionHas('berhasil', 'Desain Grafis untuk semua jenjang.');
+        $this->assertNull($mapel->refresh()->tingkat);
+    }
+
     public function test_jurusan_yang_tidak_ada_di_kelas_sekolah_ini_ditolak(): void
     {
         $admin = $this->buatAkun(Peran::Operator, 'admin');

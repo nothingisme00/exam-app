@@ -31,6 +31,7 @@ class MapelRequest extends Isian
             // Keduanya kosong berarti mapel umum. Paling banyak satu sasaran.
             'jurusan' => ['nullable', 'string', Rule::in(SasaranMapel::jurusanSekolah($sekolahId)->all())],
             'agama' => ['nullable', 'string', Rule::in(SasaranMapel::AGAMA), 'prohibits:jurusan'],
+            ...JenjangMapelRequest::aturan(),
         ];
     }
 
@@ -43,6 +44,7 @@ class MapelRequest extends Isian
             'jurusan.in' => 'Pilih jurusan dari daftar.',
             'agama.in' => 'Pilih agama dari daftar.',
             'agama.prohibits' => 'Pilih jurusan atau agama, salah satu saja.',
+            ...JenjangMapelRequest::PESAN,
         ];
     }
 

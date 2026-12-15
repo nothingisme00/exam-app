@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, useId, watch } from 'vue'
-import { kelompokMapel, kelompokkanMapel, ringkasKelompok } from '../mapel.js'
+import { diJenjang, kelompokMapel, kelompokkanMapel, ringkasKelompok } from '../mapel.js'
 import Isian from './Isian.vue'
 
 // Kotak Mata pelajaran di Paket baru dan kartu Ubah mapel dan kelas di
@@ -14,10 +14,13 @@ import Isian from './Isian.vue'
 //
 // Sejak 15 Desember 2026 pilihannya kartu berangka dari gambar pemilik produk,
 // Semua jurusan di atas dan Khusus jurusan di bawahnya.
+//
+// Di hari yang sama mapel yang bukan untuk jenjang terpilih tidak ditawarkan,
+// sesuai tanda operator di menu Mata pelajaran, keputusan pemilik produk.
 const id = useId()
 
 const props = defineProps({
-    // Tiap butir { id, nama, jurusan, agama }.
+    // Tiap butir { id, nama, jurusan, agama, tingkat }.
     mapel: { type: Array, required: true },
     // Jenjang terpilih, bentuknya sama dengan PilihSasaran. Jurusan tanpa
     // siswa di jenjang ini memudar, bukan disembunyikan, pilihan pemilik produk.
@@ -30,26 +33,31 @@ const pilihan = defineModel({ type: Number, default: null })
 const daftar = computed(() => kelompokkanMapel(props.mapel))
 
 const mapelTerpilih = computed(() => props.mapel.find((satu) => satu.id === pilihan.value) ?? null)
-const kelompok = ref(mapelTerpilih.value ? kelompokMapel(mapelTerpilih.value) : null)
+const kelompok = ref(daftar.value && mapelTerpilih.value ? kelompokMapel(mapelTerpilih.value) : null)
 
-const isiKelompok = computed(() => daftar.value?.find((satu) => satu.judul === kelompok.value)?.mapel ?? [])
+// Sebelum jenjang dipilih semua mapel ikut.
+const mapelTampil = computed(() => props.mapel.filter((satu) => ! props.jenjang || diJenjang(satu, props.jenjang.tingkat)))
+const mapelKelompok = (judul) => mapelTampil.value.filter((satu) => kelompokMapel(satu) === judul)
+const isiKelompok = computed(() => mapelKelompok(kelompok.value))
 
 // Sebelum jenjang dipilih yang ditulis jumlah mapelnya, supaya tinggi kartu
 // tidak berubah begitu jenjang diketuk. Tiap potongan tidak terlipat sendiri,
 // supaya di HP "144 siswa" tidak terputus di tengah.
-function keterangan(satu, ringkas) {
-    if (satu.judul === 'Agama') return ['Sesuai', 'agama siswa']
-    if (! ringkas) return [satu.mapel.length + ' mapel']
+function keterangan(judul, jumlah, ringkas) {
+    if (! jumlah) return ['Tidak ada mapel']
+    if (judul === 'Agama') return ['Sesuai', 'agama siswa']
+    if (! ringkas) return [jumlah + ' mapel']
 
     return ringkas.kelas ? [ringkas.kelas + ' kelas ·', ringkas.siswa + ' siswa'] : ['Tidak ada siswa']
 }
 
 const bagian = computed(() => {
-    const kartu = daftar.value.map((satu) => {
-        const ringkas = ringkasKelompok(props.jenjang, satu.judul)
-        const khusus = satu.judul !== 'Umum' && satu.judul !== 'Agama'
+    const kartu = daftar.value.map(({ judul }) => {
+        const ringkas = ringkasKelompok(props.jenjang, judul)
+        const jumlah = mapelKelompok(judul).length
+        const khusus = judul !== 'Umum' && judul !== 'Agama'
 
-        return { judul: satu.judul, khusus, keterangan: keterangan(satu, ringkas), kosong: khusus && ringkas?.kelas === 0 }
+        return { judul, khusus, keterangan: keterangan(judul, jumlah, ringkas), kosong: ! jumlah || (khusus && ringkas?.kelas === 0) }
     })
 
     return [
@@ -70,12 +78,17 @@ function pilihKelompok(judul) {
     }
 }
 
-// Jenjang yang diganti sampai jurusan terpilih tidak punya siswa lagi
-// mengosongkan pilihannya, supaya tidak tersisa mapel jurusan tanpa siswa.
+// Jenjang yang diganti sampai kelompok terpilih tidak punya mapel atau siswa
+// lagi mengosongkan pilihannya, dan mapel yang tidak ada di jenjang baru
+// dilepas, supaya tidak terkirim tanpa terlihat.
 watch(() => props.jenjang, () => {
-    if (ringkasKelompok(props.jenjang, kelompok.value)?.kelas === 0) {
+    if (! kelompok.value) {
+        pilihan.value = mapelTampil.value.some((satu) => satu.id === pilihan.value) ? pilihan.value : null
+    } else if (bagian.value.some((satu) => satu.kartu.some((kartu) => kartu.judul === kelompok.value && kartu.kosong))) {
         kelompok.value = null
         pilihan.value = null
+    } else {
+        pilihKelompok(kelompok.value)
     }
 })
 </script>
@@ -126,8 +139,8 @@ watch(() => props.jenjang, () => {
 
     <Isian v-else v-slot="{ id: idKotak, salah }" label="Mata pelajaran" :kesalahan="kesalahan">
         <select :id="idKotak" v-model="pilihan" class="isian mt-2" :class="{ 'isian-salah': salah }">
-            <option :value="null" disabled>Pilih mapel</option>
-            <option v-for="butir in mapel" :key="butir.id" :value="butir.id">{{ butir.nama }}</option>
+            <option :value="null" disabled>{{ mapelTampil.length ? 'Pilih mapel' : 'Belum ada mapel di ' + jenjang.nama }}</option>
+            <option v-for="butir in mapelTampil" :key="butir.id" :value="butir.id">{{ butir.nama }}</option>
         </select>
     </Isian>
 </template>

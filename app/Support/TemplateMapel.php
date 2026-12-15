@@ -9,7 +9,8 @@ use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 // Template mata pelajaran, permintaan pemilik produk 12 November 2026.
 // Polos seperti template lain, lihat TemplatePolos. JURUSAN dan AGAMA kosong
 // berarti mapel umum. AGAMA sejak 28 November 2026, karena mapel agama dari
-// Excel dulu selalu jadi Umum dan tidak menyaring siswanya.
+// Excel dulu selalu jadi Umum dan tidak menyaring siswanya. JENJANG sejak 15
+// Desember 2026, kosong berarti semua jenjang.
 class TemplateMapel
 {
     public const NAMA_BERKAS = 'Template_Mapel.xlsx';
@@ -23,7 +24,7 @@ class TemplateMapel
         $kertas = $lembar->getActiveSheet();
         $kertas->setTitle('Mapel');
 
-        TemplatePolos::kepala($kertas, ['NAMA' => 36, 'KODE' => 12, 'JURUSAN' => 30, 'AGAMA' => 16]);
+        TemplatePolos::kepala($kertas, ['NAMA' => 36, 'KODE' => 12, 'JURUSAN' => 30, 'AGAMA' => 16, 'JENJANG' => 16]);
 
         // Kode berupa angka tidak berubah jadi bilangan.
         $kertas->getStyle('B2:B'.self::BATAS_BARIS)->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
@@ -40,6 +41,7 @@ class TemplateMapel
             'NAMA dan KODE wajib. Kode tidak boleh sama, misalnya MTK.',
             'JURUSAN dan AGAMA kosong berarti mapel umum. Untuk mapel jurusan, pilih dari daftar.',
             'AGAMA untuk mapel agama, pilih dari daftar. Isi JURUSAN atau AGAMA, salah satu saja.',
+            'JENJANG kosong berarti semua jenjang. Isi X atau X, XI kalau hanya untuk jenjang itu.',
         ]);
 
         return $lembar;

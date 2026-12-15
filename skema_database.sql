@@ -225,6 +225,10 @@ CREATE TABLE mapel (
     -- pengguna.agama-nya sama persis.
     jurusan     varchar(50),
     agama       varchar(20),
+    -- Jenjang tempat mapel ini diajarkan, misalnya [10] untuk Kelas X (15
+    -- Desember 2026). Kosong berarti semua jenjang. Guru tidak melihat mapel
+    -- yang bukan untuk jenjang yang dipilihnya.
+    tingkat     jsonb,
     created_at  timestamptz NOT NULL DEFAULT now(),
     updated_at  timestamptz NOT NULL DEFAULT now(),
     UNIQUE (sekolah_id, kode)

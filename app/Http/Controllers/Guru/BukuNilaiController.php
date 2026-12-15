@@ -63,7 +63,7 @@ class BukuNilaiController extends Controller
                     'jumlah' => $bukuTahunIni->where('kelas_id', $kelas->id)->count(),
                     'terkirim' => $bukuTahunIni->where('kelas_id', $kelas->id)->whereNotNull('dikirim_akhir_pada')->count(),
                 ]),
-            'mapel' => Mapel::where('sekolah_id', $guru->sekolah_id)->orderBy('nama')->get(['id', 'nama', 'jurusan', 'agama']),
+            'mapel' => Mapel::where('sekolah_id', $guru->sekolah_id)->orderBy('nama')->get(['id', 'nama', 'jurusan', 'agama', 'tingkat']),
             // Ringkasan jurusan dan agama siswa tiap kelas, supaya pilihan
             // kelas mapel jurusan dan agama hanya kelas yang punya siswanya.
             'kelas' => $this->kelasDenganRingkasan($tahun->id),
@@ -88,6 +88,10 @@ class BukuNilaiController extends Controller
 
         $mapel = Mapel::find($isian['mapel_id']);
         $kelas = Kelas::find($isian['kelas_id']);
+
+        if (! $mapel->diJenjang($kelas->tingkat)) {
+            throw ValidationException::withMessages(['kelas_id' => $mapel->nama.' hanya untuk '.$mapel->sebutJenjang().'.']);
+        }
 
         // Mapel jurusan dan agama hanya untuk kelas yang punya siswanya, sejak
         // 13 November 2026 dibaca dari siswa, bukan dari kelas.
@@ -329,9 +333,9 @@ class BukuNilaiController extends Controller
 
     private function kelasDenganRingkasan(int $tahunId): array
     {
-        $kelas = Kelas::where('tahun_ajaran_id', $tahunId)->orderBy('tingkat')->orderBy('nama')->get(['id', 'nama']);
+        $kelas = Kelas::where('tahun_ajaran_id', $tahunId)->orderBy('tingkat')->orderBy('nama')->get(['id', 'nama', 'tingkat']);
         $ringkas = SasaranMapel::ringkasKelas($kelas->pluck('id'));
 
-        return $kelas->map(fn (Kelas $satu) => ['id' => $satu->id, 'nama' => $satu->nama, 'ringkas' => $ringkas[$satu->id]])->all();
+        return $kelas->map(fn (Kelas $satu) => ['id' => $satu->id, 'nama' => $satu->nama, 'tingkat' => $satu->tingkat, 'ringkas' => $ringkas[$satu->id]])->all();
     }
 }

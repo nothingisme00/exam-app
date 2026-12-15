@@ -21,6 +21,31 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-15-4',
+        'versi' => '2.02',
+        'guru' => [
+            [
+                'ikon' => 'mapel',
+                'judul' => 'Mapel sesuai jenjang',
+                'isi' => [
+                    'Daftar mapel hanya berisi mapel kelas yang dipilih',
+                    'Berlaku di Paket baru dan Ambil buku nilai',
+                ],
+            ],
+        ],
+        'operator' => [
+            [
+                'ikon' => 'mapel',
+                'judul' => 'Mapel punya jenjang kelas',
+                'isi' => [
+                    'Ketuk X, XI, atau XII di daftar Mata pelajaran',
+                    'Langsung tersimpan tanpa membuka Ubah',
+                    'Template Excel mapel mendapat kolom JENJANG',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-12-15-3',
         'versi' => '2.01',
         'guru' => [

@@ -3,6 +3,7 @@ import DaftarGerak from '../../Komponen/DaftarGerak.vue'
 import { Link, router, useForm } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 import BulatanNama from '../../Komponen/BulatanNama.vue'
+import Centang from '../../Komponen/Centang.vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Isian from '../../Komponen/Isian.vue'
 import Kosong from '../../Komponen/Kosong.vue'
@@ -10,8 +11,10 @@ import KotakDaftar from '../../Komponen/KotakDaftar.vue'
 import IsianCari from '../../Komponen/IsianCari.vue'
 import KakiHalaman from '../../Komponen/KakiHalaman.vue'
 import Lencana from '../../Komponen/Lencana.vue'
+import PilihJenjang from '../../Komponen/PilihJenjang.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { pakaiHalaman } from '../../halaman.js'
+import { diJenjang } from '../../mapel.js'
 import { tanya } from '../../tanya.js'
 
 const props = defineProps({
@@ -19,13 +22,48 @@ const props = defineProps({
     // Jurusan yang sudah tertulis di data siswa dan kelas, misalnya DKV dan TKJ.
     pilihanJurusan: { type: Array, required: true },
     pilihanAgama: { type: Array, required: true },
+    // [{ tingkat: 10, nama: 'Kelas X' }].
+    pilihanJenjang: { type: Array, required: true },
 })
 
 const sunting = ref(null)
 const terbuka = ref(false)
 
+const semuaTingkat = computed(() => props.pilihanJenjang.map((satu) => satu.tingkat))
+
 // Mapel umum menyimpan jurusan dan agama kosong. Paling banyak satu terisi.
-const isian = useForm({ kode: '', nama: '', jurusan: null, agama: null })
+// Jenjang mulai tercentang semua.
+const isian = useForm({ kode: '', nama: '', jurusan: null, agama: null, tingkat: semuaTingkat.value })
+    .transform((data) => ({ ...data, tingkat: kirimTingkat(data.tingkat) }))
+
+// Semua jenjang dikirim kosong, supaya mapelnya ikut jenjang yang baru dibuka
+// tahun depan.
+function kirimTingkat(tingkat) {
+    return tingkat.length === semuaTingkat.value.length ? null : tingkat
+}
+
+function centangJenjang(tingkat, nyala) {
+    isian.tingkat = nyala ? [...isian.tingkat, tingkat] : isian.tingkat.filter((satu) => satu !== tingkat)
+}
+
+// Tombol X, XI, XII di daftar langsung tersimpan. Selama menyimpan barisnya
+// memakai salinan yang sudah diganti, jadi warnanya berganti saat itu juga dan
+// kembali sendiri kalau kirimannya gagal. Ketukan lain menunggu, karena
+// kiriman kedua akan membatalkan yang pertama.
+const menyimpan = ref(null)
+
+function simpanJenjang(mapel, tingkat) {
+    if (menyimpan.value) {
+        return
+    }
+
+    menyimpan.value = { ...mapel, tingkat }
+    router.put(`/operator/mapel/${mapel.id}/jenjang`, { tingkat: kirimTingkat(tingkat) }, {
+        preserveScroll: true,
+        preserveState: true,
+        onFinish: () => (menyimpan.value = null),
+    })
+}
 
 // Satu kotak Kategori untuk dua kolom, nilainya ditulis "jurusan:DKV" atau
 // "agama:Islam" supaya satu pilihan tidak pernah mengisi keduanya.
@@ -48,14 +86,16 @@ function belumBeragama(mapel) {
 // pemilik produk 8 Desember 2026. Semuanya di layar, tanpa bertanya ke server.
 const kategoriSaring = ref('semua')
 const jurusanSaring = ref(null)
+const jenjangSaring = ref(null)
 const cari = ref('')
 
-const adaSaringan = computed(() => kategoriSaring.value !== 'semua' || jurusanSaring.value !== null || cari.value.trim() !== '')
+const adaSaringan = computed(() => kategoriSaring.value !== 'semua' || jurusanSaring.value !== null || jenjangSaring.value !== null || cari.value.trim() !== '')
 
 function aturUlang() {
     cari.value = ''
     kategoriSaring.value = 'semua'
     jurusanSaring.value = null
+    jenjangSaring.value = null
 }
 
 const KATEGORI = [['semua', 'Semua'], ['umum', 'Umum'], ['jurusan', 'Jurusan'], ['agama', 'Agama']]
@@ -68,6 +108,7 @@ const mapelTampil = computed(() => {
 
         return (kategoriSaring.value === 'semua' || kategoriSaring.value === jenis)
             && (jurusanSaring.value === null || jurusanSaring.value === mapel.jurusan)
+            && (jenjangSaring.value === null || diJenjang(mapel, jenjangSaring.value))
             && (kata === '' || [mapel.nama, mapel.kode].some((isi) => isi.toLowerCase().includes(kata)))
     })
 })
@@ -87,6 +128,7 @@ function ubah(mapel) {
     isian.nama = mapel.nama
     isian.jurusan = mapel.jurusan
     isian.agama = mapel.agama
+    isian.tingkat = mapel.tingkat ?? semuaTingkat.value
     terbuka.value = true
 }
 
@@ -177,6 +219,23 @@ async function hapus(mapel) {
                 </select>
             </Isian>
 
+            <!-- Kotak centang, bukan tombol berjajar, dengan alasan yang sama
+                 dengan Kategori. -->
+            <div role="group" aria-labelledby="label-jenjang">
+                <p id="label-jenjang" class="text-base font-medium">Jenjang</p>
+                <div class="mt-2 flex flex-wrap gap-2">
+                    <Centang
+                        v-for="satu in pilihanJenjang"
+                        :key="satu.tingkat"
+                        :model-value="isian.tingkat.includes(satu.tingkat)"
+                        @update:model-value="centangJenjang(satu.tingkat, $event)"
+                    >
+                        {{ satu.nama }}
+                    </Centang>
+                </div>
+                <p v-if="isian.errors.tingkat" class="mt-2 text-base text-red-700">{{ isian.errors.tingkat }}</p>
+            </div>
+
             <div class="flex flex-col gap-2 sm:flex-row">
                 <button type="submit" class="tombol tombol-utama" :disabled="isian.processing">
                     Simpan
@@ -204,7 +263,7 @@ async function hapus(mapel) {
                 @atur-ulang="aturUlang"
             >
                 <template #saringan>
-                    <div class="grid gap-x-4 gap-y-3 @xl:grid-cols-2 @4xl:grid-cols-[minmax(0,1fr)_auto_12rem]">
+                    <div class="grid gap-x-4 gap-y-3 @xl:grid-cols-2 @5xl:grid-cols-[minmax(0,1fr)_auto_12rem_12rem]">
                         <IsianCari id="cari-mapel" v-model="cari" placeholder="Nama atau kode" />
                         <div class="min-w-0">
                             <p class="label-kecil leading-6">Kategori</p>
@@ -231,6 +290,13 @@ async function hapus(mapel) {
                                 <option v-for="nama in pilihanJurusan" :key="nama" :value="nama">{{ nama }}</option>
                             </select>
                         </div>
+                        <div class="min-w-0">
+                            <label for="saring-jenjang" class="label-kecil">Jenjang</label>
+                            <select id="saring-jenjang" v-model="jenjangSaring" class="isian mt-2">
+                                <option :value="null">Semua jenjang</option>
+                                <option v-for="satu in pilihanJenjang" :key="satu.tingkat" :value="satu.tingkat">{{ satu.nama }}</option>
+                            </select>
+                        </div>
                     </div>
                 </template>
 
@@ -238,11 +304,11 @@ async function hapus(mapel) {
                     Tidak ada mata pelajaran yang cocok.
                 </p>
 
-                <!-- Wadah sempit memakai daftar kartu, sama dengan Siswa dan
+                <!-- Wadah di bawah 62rem memakai daftar kartu, sama dengan halaman
                      Guru. Chrome lama tanpa container query selalu mendapat
                      daftar ini. -->
                 <template v-else>
-                    <DaftarGerak tag="ul" class="divide-y divide-slate-100 @min-[48rem]:hidden">
+                    <DaftarGerak tag="ul" class="divide-y divide-slate-100 @min-[62rem]:hidden">
                         <li v-for="mapel in tampil" :key="mapel.id" class="flex items-start gap-3 px-4 py-3 sm:px-5">
                             <BulatanNama :nama="mapel.nama" ukuran="size-9" />
                             <div class="min-w-0 grow">
@@ -259,22 +325,27 @@ async function hapus(mapel) {
                                     <Lencana v-if="mapel.jurusan" warna="biru">{{ mapel.jurusan }}</Lencana>
                                     <Lencana v-else-if="mapel.agama">Agama {{ mapel.agama }}</Lencana>
                                     <span v-else class="text-sm text-slate-600">Umum</span>
-                                    <button type="button" class="tombol tombol-sekunder tombol-kecil ml-auto" @click="ubah(mapel)">
+                                </div>
+                                <!-- Di HP Ubah cukup ikon, supaya sebaris dengan jenjangnya. -->
+                                <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+                                    <PilihJenjang :mapel="menyimpan?.id === mapel.id ? menyimpan : mapel" :pilihan="pilihanJenjang" @ubah="simpanJenjang(mapel, $event)" />
+                                    <button type="button" class="tombol tombol-sekunder tombol-kecil max-sm:w-11 max-sm:px-0" @click="ubah(mapel)">
                                         <Ikon nama="ubah" kelas="h-4 w-4" />
-                                        Ubah
+                                        <span class="sr-only sm:not-sr-only">Ubah</span>
                                     </button>
                                 </div>
                             </div>
                         </li>
                     </DaftarGerak>
 
-                    <table class="hidden w-full border-collapse text-left text-base @min-[48rem]:table">
+                    <table class="hidden w-full border-collapse text-left text-base @min-[62rem]:table">
                         <thead>
                             <tr class="kepala-tabel">
                                 <th class="w-12">No</th>
                                 <th class="min-w-56">Mata pelajaran</th>
                                 <th>Kode</th>
                                 <th>Kategori</th>
+                                <th>Jenjang</th>
                                 <th class="text-right">Soal</th>
                                 <th class="text-right">Paket tahun ini</th>
                                 <th class="w-px"><span class="sr-only">Tindakan</span></th>
@@ -303,6 +374,9 @@ async function hapus(mapel) {
                                     <Lencana v-if="mapel.jurusan" warna="biru">{{ mapel.jurusan }}</Lencana>
                                     <Lencana v-else-if="mapel.agama">Agama {{ mapel.agama }}</Lencana>
                                     <span v-else>Umum</span>
+                                </td>
+                                <td>
+                                    <PilihJenjang :mapel="menyimpan?.id === mapel.id ? menyimpan : mapel" :pilihan="pilihanJenjang" @ubah="simpanJenjang(mapel, $event)" />
                                 </td>
                                 <td class="text-right tabular-nums">{{ mapel.jumlah_soal }}</td>
                                 <td class="text-right tabular-nums">{{ mapel.jumlah_paket }}</td>

@@ -39,13 +39,20 @@ export function jumlahCocok(ringkas, mapel) {
     return ringkas.jumlah
 }
 
+// Operator menandai jenjang tempat mapel diajarkan sejak 15 Desember 2026.
+// Kosong berarti semua jenjang. Kembar dengan Mapel::diJenjang.
+export function diJenjang(mapel, tingkat) {
+    return ! mapel?.tingkat || mapel.tingkat.includes(tingkat)
+}
+
 // Kelas satu jenjang yang bisa dituju mapel itu, masing masing dengan jumlah
-// siswa yang ikut. Kelas tanpa siswa yang cocok tidak ditawarkan. Dipakai
-// PilihSasaran dan namaPaket.
+// siswa yang ikut. Kelas tanpa siswa yang cocok tidak ditawarkan, dan mapel
+// yang bukan untuk jenjang itu tidak punya kelas sama sekali. Dipakai
+// PilihSasaran, SalinKeJenjang, dan namaPaket.
 export function kelasCocok(jenjang, mapel) {
     const sasaran = sasaranMapel(mapel)
 
-    return (jenjang?.kelas ?? [])
+    return (diJenjang(mapel, jenjang?.tingkat) ? jenjang?.kelas ?? [] : [])
         .map((kelas) => ({ ...kelas, cocok: jumlahCocok(kelas.ringkas, mapel) }))
         .filter((kelas) => ! sasaran || kelas.cocok > 0)
 }

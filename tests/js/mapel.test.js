@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { jumlahCocok, kelasCocok, kelompokMapel, kelompokkanMapel, namaPaket, ringkasKelompok, sasaranMapel } from '../../resources/js/mapel.js'
+import { diJenjang, jumlahCocok, kelasCocok, kelompokMapel, kelompokkanMapel, namaPaket, ringkasKelompok, sasaranMapel } from '../../resources/js/mapel.js'
 
 // Kembaran SasaranMapel::jumlahCocok di server.
 describe('jumlahCocok', () => {
@@ -70,11 +70,28 @@ const kelasX = {
 const matematika = { nama: 'Matematika', jurusan: null, agama: null }
 const dpkFarmasi = { nama: 'Dasar Program Keahlian', jurusan: 'FARMASI', agama: null }
 
+// Kembaran Mapel::diJenjang di server.
+describe('diJenjang', () => {
+    it('tanpa jenjang berarti semua', () => {
+        expect(diJenjang({ tingkat: null }, 11)).toBe(true)
+        expect(diJenjang(null, 11)).toBe(true)
+        expect(diJenjang({ tingkat: [10, 11] }, 11)).toBe(true)
+        expect(diJenjang({ tingkat: [10] }, 11)).toBe(false)
+    })
+})
+
 describe('kelasCocok', () => {
     it('mapel umum semua kelas, mapel jurusan hanya kelas yang punya siswanya', () => {
         expect(kelasCocok(kelasX, matematika).map((kelas) => kelas.id)).toEqual([1, 2, 3, 4, 5])
         expect(kelasCocok(kelasX, dpkFarmasi).map((kelas) => [kelas.id, kelas.cocok])).toEqual([[2, 36], [3, 35]])
         expect(kelasCocok(null, matematika)).toEqual([])
+    })
+
+    // Mapel berjenjang, keputusan pemilik produk 15 Desember 2026.
+    it('kosong kalau mapelnya bukan untuk jenjang itu', () => {
+        expect(kelasCocok(kelasX, { ...matematika, tingkat: [11, 12] })).toEqual([])
+        expect(kelasCocok(kelasX, { ...matematika, tingkat: [10] })).toHaveLength(5)
+        expect(kelasCocok(kelasX, { ...matematika, tingkat: null })).toHaveLength(5)
     })
 })
 

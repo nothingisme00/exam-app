@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\Operator;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Operator\JenjangMapelRequest;
 use App\Http\Requests\Operator\MapelRequest;
 use App\Models\BukuNilai;
+use App\Models\Kelas;
 use App\Models\Mapel;
+use App\Models\PaketUjian;
 use App\Models\Pengguna;
 use App\Models\PesertaUjian;
 use App\Models\TahunAjaran;
@@ -38,7 +41,9 @@ class MapelController extends Controller
 
         $daftar = Mapel::where('sekolah_id', $sekolahId)
             ->withCount(['soal', 'paketUjian' => fn ($kueri) => $kueri->where('tahun_ajaran_id', $tahun?->id)])
-            ->orderBy('nama')
+            // Nama yang sama, misalnya Dasar Program Keahlian di tiap jurusan,
+            // tidak bertukar baris sesudah tombol jenjangnya diketuk.
+            ->orderBy('nama')->orderBy('id')
             ->get()
             ->map(fn (Mapel $mapel) => [
                 'id' => $mapel->id,
@@ -46,10 +51,19 @@ class MapelController extends Controller
                 'nama' => $mapel->nama,
                 'jurusan' => $mapel->jurusan,
                 'agama' => $mapel->agama,
+                'tingkat' => $mapel->tingkat,
                 'jumlah_soal' => $mapel->soal_count,
                 'jumlah_paket' => $mapel->paket_ujian_count,
                 'jumlah_terjadwal' => (int) ($terjadwal[$mapel->id] ?? 0),
             ]);
+
+        // Jenjang yang punya kelas tahun ini ditambah yang sudah tertulis di
+        // mapel. Sekolah baru mengisi mapel sebelum siswa, jadi tanpa kelas
+        // pun pilihannya tetap ada.
+        $jenjang = Kelas::where('tahun_ajaran_id', $tahun?->id)->distinct()->pluck('tingkat')
+            ->merge($daftar->pluck('tingkat')->flatten()->filter())
+            ->unique()->sort()->values()
+            ->whenEmpty(fn () => collect([10, 11, 12]));
 
         return Inertia::render('Operator/Mapel', [
             'daftar' => $daftar,
@@ -58,7 +72,24 @@ class MapelController extends Controller
             // Desain Komunikasi Visual.
             'pilihanJurusan' => SasaranMapel::jurusanSekolah($sekolahId),
             'pilihanAgama' => SasaranMapel::AGAMA,
+            'pilihanJenjang' => $jenjang->map(fn (int $satu) => ['tingkat' => $satu, 'nama' => PaketUjian::namaTingkat($satu)]),
         ]);
+    }
+
+    // Tombol X, XI, XII di daftar, keputusan pemilik produk 15 Desember 2026.
+    // Paket dan buku nilai yang sudah ada tidak disentuh, jadi operator cukup
+    // diberi tahu kalau ada paket di jenjang yang baru saja dilepas.
+    public function jenjang(JenjangMapelRequest $request, Mapel $mapel): RedirectResponse
+    {
+        $mapel->update(['tingkat' => $request->validated('tingkat')]);
+
+        $sisa = $mapel->tingkat === null ? 0 : $mapel->paketUjian()
+            ->where('tahun_ajaran_id', TahunAjaran::aktif($mapel->sekolah_id)?->id)
+            ->whereNotIn('tingkat', $mapel->tingkat)
+            ->count();
+
+        return back()->with('berhasil', $mapel->nama.' untuk '.($mapel->sebutJenjang() ?? 'semua jenjang').'.'
+            .($sisa ? " {$sisa} paket di jenjang lain tetap dipakai." : ''));
     }
 
     public function store(MapelRequest $request): RedirectResponse

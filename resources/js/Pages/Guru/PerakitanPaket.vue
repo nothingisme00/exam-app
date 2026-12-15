@@ -104,7 +104,11 @@ const jumlahUntuk = computed(() => [props.untuk.siswa + ' siswa', props.untuk.ma
 
 // Kartu Ubah kelas tujuan. Pilihan kelasnya diambil saat tombol diketuk,
 // bukan ikut setiap halaman paket dibuka, pola kata sandi di daftar Guru.
-const ubahUntuk = ref(false)
+//
+// Pilihannya disalin ke sini, bukan dibaca dari prop. Kiriman yang ditolak
+// server memuat ulang halaman tanpa prop itu, dan kartunya dulu hilang tanpa
+// pesan sehingga guru mengira sudah tersimpan.
+const ubahUntuk = ref(null)
 const memuatKelas = ref(false)
 
 function bukaUbahUntuk() {
@@ -114,14 +118,14 @@ function bukaUbahUntuk() {
         preserveState: true,
         preserveScroll: true,
         showProgress: false,
-        onSuccess: () => (ubahUntuk.value = true),
+        onSuccess: () => (ubahUntuk.value = { jenjang: props.pilihanKelas, mapel: props.pilihanMapel }),
         onFinish: () => (memuatKelas.value = false),
     })
 }
 
 // Kartu Salin ke jenjang lain, pola yang sama dengan Ubah kelas tujuan.
 // Paket yang disegel tidak bisa disalin, jadi tombolnya tidak digambar.
-const salinTerbuka = ref(false)
+const salinJenjang = ref(null)
 const memuatSalin = ref(false)
 const bisaDisalin = computed(() => ! props.isiTersegel && props.ringkasan.jumlah_soal > 0)
 
@@ -132,7 +136,7 @@ function bukaSalin() {
         preserveState: true,
         preserveScroll: true,
         showProgress: false,
-        onSuccess: () => (salinTerbuka.value = true),
+        onSuccess: () => (salinJenjang.value = props.pilihanSalin),
         onFinish: () => (memuatSalin.value = false),
     })
 }
@@ -342,22 +346,22 @@ async function kirim() {
         </div>
 
         <UbahKelasTujuan
-            v-if="ubahUntuk && pilihanKelas && pilihanMapel"
+            v-if="ubahUntuk"
             :alamat="alamat"
             :paket="paket"
             :untuk="untuk"
-            :jenjang="pilihanKelas"
-            :mapel="pilihanMapel"
-            @tutup="ubahUntuk = false"
+            :jenjang="ubahUntuk.jenjang"
+            :mapel="ubahUntuk.mapel"
+            @tutup="ubahUntuk = null"
         />
 
         <SalinKeJenjang
-            v-if="salinTerbuka && pilihanSalin"
+            v-if="salinJenjang"
             :alamat="alamat"
             :mapel="untuk.mapel"
             :jumlah-soal="ringkasan.jumlah_soal"
-            :jenjang="pilihanSalin"
-            @tutup="salinTerbuka = false"
+            :jenjang="salinJenjang"
+            @tutup="salinJenjang = null"
         />
 
         <template v-if="bisaDiubah">

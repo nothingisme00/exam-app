@@ -7,8 +7,8 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
-// Mata pelajaran dari Excel berkolom NAMA, KODE, JURUSAN, AGAMA. Tiga langkah
-// seperti impor guru, dan periksa() dipanggil lagi saat menyimpan karena
+// Mata pelajaran dari Excel berkolom NAMA, KODE, JURUSAN, AGAMA, JENJANG. Tiga
+// langkah seperti impor guru, dan periksa() dipanggil lagi saat menyimpan karena
 // kiriman dari layar tidak dipercaya.
 class ImporMapel
 {
@@ -35,6 +35,7 @@ class ImporMapel
                 'kode' => $sel('KODE', $baris),
                 'jurusan' => $sel('JURUSAN', $baris),
                 'agama' => $sel('AGAMA', $baris),
+                'jenjang' => $sel('JENJANG', $baris),
             ];
 
             if (implode('', $isi) !== '') {
@@ -67,6 +68,8 @@ class ImporMapel
             $jurusan = ImporSiswa::rapikan($satu['jurusan'] ?? '');
             $isiAgama = ImporSiswa::rapikan($satu['agama'] ?? '');
             $agama = SasaranMapel::agama($isiAgama);
+            $jenjang = ImporSiswa::rapikan($satu['jenjang'] ?? '');
+            [$tingkat, $tidakDikenal] = self::bacaJenjang($jenjang);
             $kunci = mb_strtolower($kode);
             $pesan = [];
 
@@ -95,6 +98,10 @@ class ImporMapel
                 $pesan[] = 'isi JURUSAN atau AGAMA, salah satu saja';
             }
 
+            if ($tidakDikenal !== []) {
+                $pesan[] = 'jenjang '.implode(', ', $tidakDikenal).' tidak dikenal, tulis seperti X atau X, XI';
+            }
+
             foreach ($pesan as $isi) {
                 $kesalahan[] = ['baris' => $baris, 'pesan' => $isi, 'berkas' => $satu['berkas'] ?? null];
             }
@@ -107,6 +114,11 @@ class ImporMapel
                 // Ditulis dengan ejaan kelasnya, supaya dkv tetap cocok dengan X DKV 1.
                 'jurusan' => $jurusan === '' ? null : ($jurusanKelas[mb_strtolower($jurusan)] ?? $jurusan),
                 'agama' => $agama,
+                // Tulisan aslinya dikirim balik layar saat menyimpan lalu
+                // dibaca ulang, karena kiriman layar tidak dipercaya.
+                'jenjang' => $jenjang,
+                'tingkat' => $tingkat,
+                'sebut_jenjang' => (new Mapel(['tingkat' => $tingkat]))->sebutJenjang(),
                 'terdaftar' => $terdaftar[$kunci] ?? null,
                 'kembar' => $kode === '' ? null : ($sudahMuncul[$kunci] ?? null),
                 'salah' => $pesan !== [],
@@ -136,11 +148,23 @@ class ImporMapel
                     'kode' => $satu['kode'],
                     'jurusan' => $satu['jurusan'],
                     'agama' => $satu['agama'],
+                    'tingkat' => $satu['tingkat'],
                 ]);
             }
         });
 
         return count($baru);
+    }
+
+    // "X, XI" jadi [10, 11]. Kata Kelas dan dan boleh ikut ditulis, dan angka
+    // 7 sampai 13 juga diterima. Kosong berarti semua jenjang.
+    private static function bacaJenjang(string $isi): array
+    {
+        $potongan = preg_split('/[\s,;\/]+/', preg_replace('/\b(kelas|dan)\b/i', ' ', $isi), -1, PREG_SPLIT_NO_EMPTY);
+        [$dikenal, $tidakDikenal] = collect($potongan)
+            ->partition(fn (string $satu) => preg_match('/^(XIII|XII|XI|X|IX|VIII|VII|1[0-3]|[7-9])$/i', $satu) === 1);
+
+        return [$dikenal->map(fn (string $satu) => ImporSiswa::tingkatDariNama($satu))->values()->all(), $tidakDikenal->values()->all()];
     }
 
     // Sumber yang sama dengan pilihan jurusan di formulir mapel.

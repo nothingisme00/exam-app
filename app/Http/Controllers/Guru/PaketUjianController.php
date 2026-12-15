@@ -101,11 +101,11 @@ class PaketUjianController extends Controller
         ]);
     }
 
-    // Untuk kotak Mata pelajaran di Paket baru dan kartu Ubah. Jurusan dan
-    // agama ikut, supaya layar bisa memilah kotaknya dan menyaring kelas.
+    // Untuk kotak Mata pelajaran di Paket baru dan kartu Ubah. Jurusan, agama,
+    // dan jenjang ikut, supaya layar bisa memilah kotaknya dan menyaring kelas.
     private function daftarMapel(int $sekolahId): Collection
     {
-        return Mapel::where('sekolah_id', $sekolahId)->orderBy('nama')->get(['id', 'nama', 'jurusan', 'agama']);
+        return Mapel::where('sekolah_id', $sekolahId)->orderBy('nama')->get(['id', 'nama', 'jurusan', 'agama', 'tingkat']);
     }
 
     // Kelas satu tahun ajaran dipilah per jenjang, untuk Paket baru dan kartu
@@ -134,13 +134,18 @@ class PaketUjianController extends Controller
     // Semua kelas satu jenjang, karena bank soal memilah soal lama lewat
     // jenjang paket asalnya. Mapel jurusan dan mapel agama hanya untuk kelas
     // yang punya siswa cocok, keputusan pemilik produk 13 Oktober dan 13
-    // November 2026. Layar sudah menyaring kelasnya. Mengembalikan jenjangnya.
+    // November 2026, dan hanya untuk jenjang yang ditandai operator sejak 15
+    // Desember 2026. Layar sudah menyaringnya. Mengembalikan jenjangnya.
     private function periksaKelas(array $kelasIds, Mapel $mapel): int
     {
         $tingkat = Kelas::whereIn('id', $kelasIds)->distinct()->pluck('tingkat');
 
         if ($tingkat->count() > 1) {
             throw ValidationException::withMessages(['kelas_ids' => 'Pilih kelas dari satu jenjang saja. Buat paket lain untuk jenjang berikutnya.']);
+        }
+
+        if (! $mapel->diJenjang($tingkat->first())) {
+            throw ValidationException::withMessages(['kelas_ids' => $mapel->nama.' hanya untuk '.$mapel->sebutJenjang().'.']);
         }
 
         if ($mapel->jurusan !== null || $mapel->agama !== null) {
@@ -379,7 +384,7 @@ class PaketUjianController extends Controller
             'tingkat' => $paket->tingkat,
             'siswa' => collect(SasaranMapel::ringkasKelas($kelas->pluck('id')))
                 ->sum(fn ($satu) => SasaranMapel::jumlahCocok($satu, $mapel)),
-            'mapel' => ['id' => $mapel->id, 'nama' => $mapel->nama, 'jurusan' => $mapel->jurusan, 'agama' => $mapel->agama],
+            'mapel' => $mapel->only(['id', 'nama', 'jurusan', 'agama', 'tingkat']),
         ];
     }
 

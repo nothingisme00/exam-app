@@ -13,7 +13,7 @@ import KotakDaftar from '../../Komponen/KotakDaftar.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { pakaiHalaman } from '../../halaman.js'
-import { jumlahCocok, kelompokkanMapel, sasaranMapel } from '../../mapel.js'
+import { diJenjang, jumlahCocok, kelompokkanMapel, sasaranMapel } from '../../mapel.js'
 
 // Menu Nilai, PRD bagian 7.11. Wali kelas melihat rapor kelasnya di atas,
 // lalu semua guru melihat buku nilai yang dia pegang. Satu buku untuk satu
@@ -35,9 +35,11 @@ const kelompokMapel = computed(() => kelompokkanMapel(props.mapel))
 const mapelTerpilih = computed(() => props.mapel.find((satu) => satu.id === isian.mapel_id) ?? null)
 
 // Mapel jurusan dan agama hanya untuk kelas yang punya siswanya, dibaca dari
-// siswa sejak 13 November 2026. Kelas yang bukunya sudah dipegang guru lain
+// siswa sejak 13 November 2026, dan mapel berjenjang hanya untuk kelas
+// jenjangnya sejak 15 Desember 2026. Kelas yang bukunya sudah dipegang guru lain
 // tetap tampil tetapi mati, dengan nama pemegangnya.
 const pilihanKelas = computed(() => props.kelas
+    .filter((satu) => diJenjang(mapelTerpilih.value, satu.tingkat))
     .filter((satu) => ! sasaranMapel(mapelTerpilih.value) || jumlahCocok(satu.ringkas, mapelTerpilih.value) > 0)
     .map((satu) => ({
         ...satu,

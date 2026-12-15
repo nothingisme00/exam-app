@@ -283,6 +283,21 @@ class BukuNilaiTest extends TestCase
             ->assertSessionHasNoErrors();
     }
 
+    public function test_buku_hanya_untuk_jenjang_mapelnya(): void
+    {
+        $this->mapel->update(['tingkat' => [10]]);
+
+        $this->actingAs($this->guru)
+            ->post('/guru/nilai', ['mapel_id' => $this->mapel->id, 'kelas_id' => $this->kelas->id])
+            ->assertSessionHasErrors(['kelas_id' => 'Matematika hanya untuk Kelas X.']);
+
+        $this->assertSame(0, BukuNilai::count());
+
+        $this->actingAs($this->guru)->get('/guru/nilai')->assertInertia(
+            fn ($halaman) => $halaman->where('mapel.0.tingkat', [10])->where('kelas.0.tingkat', 12)
+        );
+    }
+
     // Buku Agama Kristen di kelas campuran hanya berisi siswa Kristen, dan
     // nilai siswa lain ditolak diam diam seperti siswa kelas lain.
     public function test_buku_mapel_agama_hanya_berisi_siswa_agamanya(): void

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, useId, watch } from 'vue'
-import { kelasCocok, sasaranMapel } from '../mapel.js'
+import { diJenjang, kelasCocok, sasaranMapel } from '../mapel.js'
 import Centang from './Centang.vue'
 import DaftarGerak from './DaftarGerak.vue'
 import Lencana from './Lencana.vue'
@@ -21,7 +21,7 @@ const props = defineProps({
     // Tiap butir { tingkat: 10, nama: 'Kelas X', kelas: [{ id, nama, ringkas }] },
     // ringkas berisi jumlah siswa seluruhnya, per jurusan, dan per agama.
     jenjang: { type: Array, required: true },
-    // { jurusan, agama } milik mapel paketnya, null kalau belum dipilih.
+    // { jurusan, agama, tingkat } milik mapel paketnya, null kalau belum dipilih.
     mapel: { type: Object, default: null },
     kesalahan: { type: String, default: '' },
 })
@@ -69,6 +69,14 @@ watch(() => props.mapel, () => {
     if (terpilih.value) {
         centangSemua()
     }
+})
+
+const pesanKosong = computed(() => {
+    if (! terpilih.value) return 'Pilih jenjang dulu'
+
+    return diJenjang(props.mapel, terpilih.value.tingkat)
+        ? 'Belum ada siswa ' + sasaran.value + ' di ' + terpilih.value.nama
+        : 'Mapel ini tidak ada di ' + terpilih.value.nama
 })
 
 function pilihKelas(id, nyala) {
@@ -135,7 +143,7 @@ defineExpose({ jumlahSiswa })
                 v-if="! kelasTampil.length"
                 class="mt-2 flex min-h-11 items-center rounded-tombol border-2 border-dashed border-slate-200 px-3 text-base text-slate-500"
             >
-                {{ terpilih ? 'Belum ada siswa ' + sasaran + ' di ' + terpilih.nama : 'Pilih jenjang dulu' }}
+                {{ pesanKosong }}
             </p>
 
             <DaftarGerak v-else tag="div" class="mt-2 grid grid-cols-[repeat(auto-fill,minmax(min(13rem,100%),1fr))] gap-2">

@@ -1,7 +1,7 @@
 <script setup>
 import { useForm } from '@inertiajs/vue3'
 import { computed } from 'vue'
-import { jumlahCocok, sasaranMapel } from '../mapel.js'
+import { kelasCocok, sasaranMapel } from '../mapel.js'
 import Centang from './Centang.vue'
 import KartuPopup from './KartuPopup.vue'
 import Lencana from './Lencana.vue'
@@ -12,7 +12,7 @@ import Lencana from './Lencana.vue'
 // paket, jadi aturan satu paket satu jenjang tetap.
 const props = defineProps({
     alamat: { type: String, required: true },
-    // { jurusan, agama } milik mapel paket ini.
+    // { jurusan, agama, tingkat } milik mapel paket ini.
     mapel: { type: Object, required: true },
     jumlahSoal: { type: Number, required: true },
     // Bentuknya sama dengan prop jenjang di Paket baru, tanpa jenjang paket ini.
@@ -25,14 +25,9 @@ const isian = useForm({ kelas_ids: [] })
 
 const sasaran = computed(() => sasaranMapel(props.mapel))
 
-// Kelas tanpa siswa yang cocok dengan mapel jurusan atau agama tidak ditawarkan.
+// Kelas tanpa siswa yang cocok dan jenjang di luar mapelnya tidak ditawarkan.
 const daftar = computed(() => props.jenjang
-    .map((satu) => ({
-        ...satu,
-        kelas: satu.kelas
-            .map((kelas) => ({ ...kelas, cocok: jumlahCocok(kelas.ringkas, props.mapel) }))
-            .filter((kelas) => ! sasaran.value || kelas.cocok > 0),
-    }))
+    .map((satu) => ({ ...satu, kelas: kelasCocok(satu, props.mapel) }))
     .filter((satu) => satu.kelas.length))
 
 const jumlahPaket = computed(() => daftar.value

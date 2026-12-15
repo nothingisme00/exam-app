@@ -82,6 +82,17 @@ class SalinPaketTest extends TestCase
         $this->assertSame(4, $this->asal->soal()->count());
     }
 
+    public function test_jenjang_di_luar_mapelnya_tidak_bisa_jadi_tujuan(): void
+    {
+        $this->mapel->update(['tingkat' => [10, 12]]);
+
+        $this->actingAs($this->guru)
+            ->post($this->alamat(), ['kelas_ids' => [$this->kelasX->id, $this->kelasXi->id]])
+            ->assertSessionHasErrors(['kelas_ids' => 'Matematika hanya untuk Kelas X, XII.']);
+
+        $this->assertSame(1, PaketUjian::count());
+    }
+
     public function test_salinan_memakai_durasi_jenjang_tujuannya(): void
     {
         PeriodeSetoran::where('jenis_ujian', 'UAS')->update([

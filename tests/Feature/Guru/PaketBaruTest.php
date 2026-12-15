@@ -195,6 +195,34 @@ class PaketBaruTest extends TestCase
             ->assertSessionHasNoErrors();
     }
 
+    // Mapel berjenjang, keputusan pemilik produk 15 Desember 2026. Layar
+    // menyembunyikannya, dan ini penjaga terakhirnya.
+    public function test_mapel_hanya_untuk_jenjangnya(): void
+    {
+        $this->tetapkanKetentuan('UAS', 40, 35, 90);
+        $sejarah = Mapel::create(['sekolah_id' => $this->guru->sekolah_id, 'kode' => 'SEJ', 'nama' => 'Sejarah', 'tingkat' => [10, 11]]);
+
+        $this->actingAs($this->guru)->get('/guru/paket/baru')->assertInertia(
+            fn (AssertableInertia $halaman) => $halaman
+                ->where('mapel.0.tingkat', null)
+                ->where('mapel.1.tingkat', [10, 11])
+        );
+
+        $this->actingAs($this->guru)
+            ->post('/guru/paket', $this->isian(['mapel_id' => $sejarah->id]))
+            ->assertSessionHasErrors(['kelas_ids' => 'Sejarah hanya untuk Kelas X, XI.']);
+
+        $paket = $this->buatPaketDraf();
+        $this->actingAs($this->guru)
+            ->put('/guru/paket/'.$paket->id, ['nama' => 'A', 'mapel_id' => $sejarah->id, 'kelas_ids' => [$this->kelas->id]])
+            ->assertSessionHasErrors('kelas_ids');
+
+        $sejarah->update(['tingkat' => [12]]);
+        $this->actingAs($this->guru)
+            ->post('/guru/paket', $this->isian(['mapel_id' => $sejarah->id]))
+            ->assertSessionHasNoErrors();
+    }
+
     private function siswaDi(Kelas $kelas, string $username, ?string $jurusan, ?string $agama): void
     {
         $siswa = $this->buatAkun(Peran::Siswa, $username);

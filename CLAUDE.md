@@ -14283,3 +14283,60 @@ Diperiksa lewat browse sebagai Budi SMK Contoh di 1920, 1440, 1366 kali 650,
 dihapus lagi, juga mode gelap, kartu Ubah, dan Salin ke jenjang lain. Tombol
 Buat paket dibuktikan mengirim formulirnya, tetapi paketnya tidak sungguh
 dibuat. Tesnya di `tests/js/mapel.test.js`.
+
+## Perubahan 15 Desember 2026 malam: mapel punya jenjang
+
+Pemilik produk minta mapel bisa disebut hanya untuk jenjang tertentu, misalnya
+Sejarah hanya di Kelas X. Dipilih dari pertanyaan berbentuk kejadian: guru yang
+memilih Kelas XI **tidak melihat Sejarah sama sekali** (memudar tidak dipilih),
+dan mapel lama dibetulkan lewat **tombol X, XI, XII yang langsung tersimpan di
+daftar Mata pelajaran** (halaman Atur jenjang sendiri dan unggah ulang Excel
+tidak dipilih). PRD 7.1, 7.3, 7.11, dan lampiran template mapel sudah
+diperbarui. Migrasinya `2026_12_15_000100_tambah_tingkat_ke_mapel`.
+
+Kolom yang sama pernah dibuat lalu dibatalkan 22 November 2026 (commit
+`6c21a0e`), waktu itu untuk menurunkan persen Setoran soal lewat baris Belum
+ada paket. **Bagian itu tidak dikembalikan.** Jangan dipakai menghitung setoran
+tanpa bertanya.
+
+Hal yang gampang rusak:
+
+1. **`mapel.tingkat` jsonb, kosong berarti semua jenjang.** Dirapikan satu
+   tempat di `Mapel::tingkat()` (angka, urut, tanpa kembar). Larik tanpa isi
+   ditolak lewat `JenjangMapelRequest::aturan`, karena akan terbaca semua
+   jenjang. Layar mengirim null kalau semuanya menyala, supaya mapelnya ikut
+   jenjang yang baru dibuka tahun depan.
+2. **Aturannya `Mapel::diJenjang`, kembar dengan `diJenjang` di
+   `resources/js/mapel.js`.** `kelasCocok` membacanya, jadi PilihSasaran,
+   SalinKeJenjang, dan nama paket ikut sendiri. Model Mapel yang dimuat tanpa
+   kolom `tingkat` terbaca semua jenjang.
+3. **Penjaga server hanya `periksaKelas` (Buat, Ubah, Salin paket) dan
+   `BukuNilaiController::ambil`.** Paket dan buku yang sudah ada tidak
+   disentuh, termasuk penjadwalan dan impor soalnya. Paket draf yang jenjangnya
+   sudah di luar mapelnya tetap bisa diisi dan dikirim, tetapi kartu Ubah
+   menolak disimpan sampai mapel atau kelasnya dibetulkan.
+4. **Tombol di daftar lewat `PUT /operator/mapel/{mapel}/jenjang`,** bukan
+   `update`, karena `update` memeriksa jurusannya masih ada di data siswa.
+   Selama menyimpan barisnya memakai salinan `menyimpan`, dan ketukan lain
+   diabaikan karena kunjungan Inertia kedua membatalkan yang pertama. Jenjang
+   terakhir yang menyala tidak bisa dimatikan.
+5. **Daftar mapel urut nama lalu id,** karena PostgreSQL menukar baris bernama
+   sama (Dasar Program Keahlian tiap jurusan) sesudah salah satunya disimpan.
+6. **Pilihan jenjang dari kelas tahun aktif ditambah yang tertulis di mapel,**
+   dan X, XI, XII kalau belum ada kelas, karena sekolah baru mengisi mapel
+   sebelum siswa.
+7. **Tabel mapel mulai wadah 62rem** (dulu 48rem), karena paling sempitnya
+   sekarang 935 piksel.
+8. **Kartu yang isinya `Inertia::optional` wajib menyalin isinya ke ref.**
+   Kiriman yang ditolak memuat ulang halaman tanpa prop itu, dan kartu Ubah
+   serta Salin ke jenjang lain dulu hilang tanpa pesan, sehingga guru mengira
+   sudah tersimpan. Dibetulkan di `PerakitanPaket.vue` lewat `ubahUntuk` dan
+   `salinJenjang`. Kartu Bagi kelas di `SesiRinci.vue` masih berpola lama,
+   tetapi penolakannya datang sebagai `pesan`.
+
+Diperiksa lewat browse sebagai operator dan Budi SMK Contoh di 1920, 1366, 1280,
+1024, 360, dan 320 dengan kelas dan mapel sementara yang sudah dihapus lagi:
+tombol di daftar, formulir, saringan Jenjang, impor Excel, Paket baru, kartu
+Ubah dan Salin, Ambil buku nilai, dan mode gelap. Tesnya di `MapelKelasTest`,
+`ImporMapelTest`, `PaketBaruTest`, `SalinPaketTest`, `BukuNilaiTest`,
+`IsolasiSekolahTest`, dan `tests/js/mapel.test.js`.
