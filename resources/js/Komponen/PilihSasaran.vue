@@ -21,7 +21,8 @@ const props = defineProps({
     // Tiap butir { tingkat: 10, nama: 'Kelas X', kelas: [{ id, nama, ringkas }] },
     // ringkas berisi jumlah siswa seluruhnya, per jurusan, dan per agama.
     jenjang: { type: Array, required: true },
-    // { jurusan, agama, tingkat } milik mapel paketnya, null kalau belum dipilih.
+    // { jurusan, agama, tingkat } milik mapel paketnya, atau sasaranKelompok
+    // selama baru jurusannya yang dipilih. Null kalau belum dipilih.
     mapel: { type: Object, default: null },
     kesalahan: { type: String, default: '' },
 })
@@ -62,10 +63,12 @@ if (tingkat.value === null && props.jenjang.length === 1) {
     pilihJenjang(props.jenjang[0])
 }
 
-// Mapel yang diganti sesudah jenjang dipilih mencentang ulang semua kelas
-// yang cocok, supaya kelas yang tadi tersembunyi tidak muncul tanpa centang
-// dan kelas yang kini tersaring tidak terkirim tanpa terlihat.
-watch(() => props.mapel, () => {
+// Jurusan atau mapel yang diganti sampai daftar kelasnya berubah mencentang
+// ulang semua kelas yang cocok, supaya kelas yang tadi tersembunyi tidak muncul
+// tanpa centang dan kelas yang kini tersaring tidak terkirim tanpa terlihat.
+// Yang diawasi daftar kelasnya, bukan mapelnya, supaya kelas yang sudah dilepas
+// guru tidak tercentang lagi begitu mapelnya dipilih.
+watch(() => kelasTampil.value.map((kelas) => kelas.id).join(), () => {
     if (terpilih.value) {
         centangSemua()
     }

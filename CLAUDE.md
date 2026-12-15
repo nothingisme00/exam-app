@@ -14334,6 +14334,14 @@ Hal yang gampang rusak:
    `salinJenjang`. Kartu Bagi kelas di `SesiRinci.vue` masih berpola lama,
    tetapi penolakannya datang sebagai `pesan`.
 
+9. **Kelas tersaring sejak jurusannya diketuk,** permintaan pemilik produk di
+   hari yang sama. Dulu Paket baru menampilkan semua kelas sampai mapelnya
+   dipilih. Selama mapelnya belum ada, Paket baru dan kartu Ubah memakai
+   `sasaranKelompok` di `mapel.js` sebagai penggantinya, dari `kelompok` yang
+   diekspos `PilihMapel`. Umum dan Agama tetap menampilkan semua kelas.
+   PilihSasaran mengawasi daftar kelasnya, bukan mapelnya, jadi kelas yang
+   sudah dilepas guru tidak tercentang lagi begitu mapelnya dipilih.
+
 Diperiksa lewat browse sebagai operator dan Budi SMK Contoh di 1920, 1366, 1280,
 1024, 360, dan 320 dengan kelas dan mapel sementara yang sudah dihapus lagi:
 tombol di daftar, formulir, saringan Jenjang, impor Excel, Paket baru, kartu

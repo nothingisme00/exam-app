@@ -21,6 +21,21 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-15-5',
+        'versi' => '2.03',
+        'guru' => [
+            [
+                'ikon' => 'kelas',
+                'judul' => 'Kelas langsung sesuai jurusan',
+                'isi' => [
+                    'Pilih jurusan di Paket baru, kelas lain tidak tampil',
+                    'Kelas yang dilepas tidak tercentang lagi sendiri',
+                ],
+            ],
+        ],
+        'operator' => [],
+    ],
+    [
         'id' => '2026-12-15-4',
         'versi' => '2.02',
         'guru' => [

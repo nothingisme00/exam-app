@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { diJenjang, jumlahCocok, kelasCocok, kelompokMapel, kelompokkanMapel, namaPaket, ringkasKelompok, sasaranMapel } from '../../resources/js/mapel.js'
+import { diJenjang, jumlahCocok, kelasCocok, kelompokMapel, kelompokkanMapel, namaPaket, ringkasKelompok, sasaranKelompok, sasaranMapel } from '../../resources/js/mapel.js'
 
 // Kembaran SasaranMapel::jumlahCocok di server.
 describe('jumlahCocok', () => {
@@ -106,6 +106,20 @@ describe('ringkasKelompok', () => {
     it('kosong sebelum jenjang dipilih dan untuk agama', () => {
         expect(ringkasKelompok(null, 'Umum')).toBeNull()
         expect(ringkasKelompok(kelasX, 'Agama')).toBeNull()
+    })
+})
+
+// Jurusan yang sudah diketuk langsung menyaring kelas walaupun mapelnya belum
+// dipilih, permintaan pemilik produk 15 Desember 2026.
+describe('sasaranKelompok', () => {
+    it('jurusan menyaring kelas dan namanya, umum dan agama tidak', () => {
+        const farmasi = sasaranKelompok('FARMASI')
+
+        expect(kelasCocok(kelasX, farmasi).map((kelas) => kelas.nama)).toEqual(['X FARMASI A', 'X FARMASI B'])
+        expect(namaPaket('UAS', farmasi, kelasX, [2, 3])).toBe('UAS - Kelas X FARMASI')
+        expect(sasaranKelompok('Umum')).toBeNull()
+        expect(sasaranKelompok('Agama')).toBeNull()
+        expect(sasaranKelompok(null)).toBeNull()
     })
 })
 

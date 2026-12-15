@@ -1,7 +1,7 @@
 <script setup>
 import { useForm } from '@inertiajs/vue3'
-import { computed, ref, watch } from 'vue'
-import { namaPaket } from '../mapel.js'
+import { computed, ref, useTemplateRef, watch } from 'vue'
+import { namaPaket, sasaranKelompok } from '../mapel.js'
 import { sebutUjian } from '../sebutan.js'
 import Isian from './Isian.vue'
 import KartuPopup from './KartuPopup.vue'
@@ -37,6 +37,8 @@ const jenjangTerpilih = computed(() => props.jenjang.find((satu) => satu.tingkat
 // Mapel yang diganti ikut menyaring kelas, dan PilihSasaran mencentang ulang
 // kelas yang cocok, sama dengan Paket baru.
 const mapelTerpilih = computed(() => props.mapel.find((satu) => satu.id === isian.mapel_id) ?? null)
+const pilihMapel = useTemplateRef('pilihMapel')
+const mapelTujuan = computed(() => mapelTerpilih.value ?? sasaranKelompok(pilihMapel.value?.kelompok))
 
 // Nama ikut berganti mapel, jenjang, dan kelas hanya kalau masih nama buatan
 // sistem, aturan yang sama dengan Paket baru. Nama yang sudah diketik guru
@@ -51,7 +53,7 @@ function usulan(mapelnya, tingkatnya, kelasIds) {
 }
 
 const ikutUsulan = props.paket.nama === usulan(props.untuk.mapel, props.untuk.tingkat, props.untuk.kelas_ids)
-watch(() => usulan(mapelTerpilih.value, tingkat.value, isian.kelas_ids), (baru) => {
+watch(() => usulan(mapelTujuan.value, tingkat.value, isian.kelas_ids), (baru) => {
     if (ikutUsulan) {
         isian.nama = baru
     }
@@ -59,6 +61,7 @@ watch(() => usulan(mapelTerpilih.value, tingkat.value, isian.kelas_ids), (baru) 
 
 const kurang = computed(() => {
     if (tingkat.value === null) return 'Pilih jenjang'
+    if (! isian.mapel_id) return 'Pilih mapel'
     if (! isian.kelas_ids.length) return 'Pilih kelas'
 
     return null
@@ -86,10 +89,10 @@ function simpan() {
                 v-model:kelas-ids="isian.kelas_ids"
                 v-model:tingkat="tingkat"
                 :jenjang="jenjang"
-                :mapel="mapelTerpilih"
+                :mapel="mapelTujuan"
                 :kesalahan="isian.errors.kelas_ids"
             >
-                <PilihMapel v-model="isian.mapel_id" :mapel="mapel" :jenjang="jenjangTerpilih" :kesalahan="isian.errors.mapel_id" />
+                <PilihMapel ref="pilihMapel" v-model="isian.mapel_id" :mapel="mapel" :jenjang="jenjangTerpilih" :kesalahan="isian.errors.mapel_id" />
             </PilihSasaran>
 
             <Isian v-model="isian.nama" label="Nama paket" :kesalahan="isian.errors.nama" />

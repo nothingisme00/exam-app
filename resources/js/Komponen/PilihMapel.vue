@@ -91,6 +91,10 @@ watch(() => props.jenjang, () => {
         pilihKelompok(kelompok.value)
     }
 })
+
+// Dibaca halaman untuk menyaring kelas sebelum mapelnya dipilih, lewat
+// sasaranKelompok.
+defineExpose({ kelompok })
 </script>
 
 <template>

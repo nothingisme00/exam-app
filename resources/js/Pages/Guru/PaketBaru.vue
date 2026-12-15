@@ -8,7 +8,7 @@ import PilihMapel from '../../Komponen/PilihMapel.vue'
 import PilihSasaran from '../../Komponen/PilihSasaran.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { layarXl } from '../../layar.js'
-import { kelompokMapel, kelompokkanMapel, namaPaket } from '../../mapel.js'
+import { kelompokkanMapel, namaPaket, sasaranKelompok } from '../../mapel.js'
 import { sebutUjian } from '../../sebutan.js'
 import { durasiUntuk } from '../../setoran.js'
 import { NAMA as NAMA_TIPE, tipeBoleh } from '../../soal/tipe.js'
@@ -46,6 +46,11 @@ const isian = useForm({
 
 const mapelTerpilih = computed(() => props.mapel.find((satu) => satu.id === isian.mapel_id) ?? null)
 
+// Jurusan yang sudah diketuk langsung menyaring kelas walaupun mapelnya belum.
+const pilihMapel = useTemplateRef('pilihMapel')
+const kelompok = computed(() => pilihMapel.value?.kelompok ?? null)
+const mapelTujuan = computed(() => mapelTerpilih.value ?? sasaranKelompok(kelompok.value))
+
 const tingkat = ref(null)
 const jenjangTerpilih = computed(() => props.jenjang.find((satu) => satu.tingkat === tingkat.value) ?? null)
 const sasaran = useTemplateRef('sasaran')
@@ -56,7 +61,7 @@ const jumlahSiswa = computed(() => sasaran.value?.jumlahSiswa ?? 0)
 // Begitu guru mengubahnya sendiri, isian otomatis berhenti.
 const namaUsulan = computed(() => namaPaket(
     sebutUjian(isian.jenis_ujian),
-    mapelTerpilih.value,
+    mapelTujuan.value,
     jenjangTerpilih.value,
     isian.kelas_ids,
 ))
@@ -131,12 +136,10 @@ const bisaDibuat = computed(() => props.adaTahunAjaran && props.jenjang.length >
 const adaKelompok = kelompokkanMapel(props.mapel) !== null
 
 const rangkuman = computed(() => {
-    const mapel = mapelTerpilih.value
-
     return [
         ['Jenjang', jenjangTerpilih.value?.nama],
-        ...(adaKelompok ? [['Mapel untuk', mapel && (mapel.jurusan ? 'Jurusan ' + mapel.jurusan : kelompokMapel(mapel))]] : []),
-        ['Mapel', mapel?.nama],
+        ...(adaKelompok ? [['Mapel untuk', sasaranKelompok(kelompok.value) ? 'Jurusan ' + kelompok.value : kelompok.value]] : []),
+        ['Mapel', mapelTerpilih.value?.nama],
         ['Jenis', sebutUjian(isian.jenis_ujian)],
         ...(rincianKetentuan.value
             ? [
@@ -180,10 +183,10 @@ const rangkuman = computed(() => {
                     v-model:kelas-ids="isian.kelas_ids"
                     v-model:tingkat="tingkat"
                     :jenjang="jenjang"
-                    :mapel="mapelTerpilih"
+                    :mapel="mapelTujuan"
                     :kesalahan="isian.errors.kelas_ids"
                 >
-                    <PilihMapel v-model="isian.mapel_id" :mapel="mapel" :jenjang="jenjangTerpilih" :kesalahan="isian.errors.mapel_id" />
+                    <PilihMapel ref="pilihMapel" v-model="isian.mapel_id" :mapel="mapel" :jenjang="jenjangTerpilih" :kesalahan="isian.errors.mapel_id" />
                 </PilihSasaran>
             </section>
 

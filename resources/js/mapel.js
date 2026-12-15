@@ -25,6 +25,15 @@ export function kelompokMapel(mapel) {
     return mapel?.jurusan || 'Umum'
 }
 
+// Pengganti mapel selama guru baru memilih jurusannya di Mapel untuk, supaya
+// kelas dan nama paketnya langsung tersaring, permintaan pemilik produk 15
+// Desember 2026. Agama tidak, karena agamanya baru diketahui dari mapelnya.
+export function sasaranKelompok(kelompok) {
+    return ! kelompok || kelompok === 'Umum' || kelompok === 'Agama'
+        ? null
+        : { nama: '', jurusan: kelompok, agama: null }
+}
+
 // Jurusan atau agama yang dituju mapel, null untuk mapel umum.
 export function sasaranMapel(mapel) {
     return mapel?.jurusan ?? mapel?.agama ?? null
@@ -64,7 +73,7 @@ export function ringkasKelompok(jenjang, judul) {
         return null
     }
 
-    const kelas = kelasCocok(jenjang, { jurusan: judul === 'Umum' ? null : judul, agama: null })
+    const kelas = kelasCocok(jenjang, sasaranKelompok(judul))
 
     return { kelas: kelas.length, siswa: kelas.reduce((jumlah, satu) => jumlah + satu.cocok, 0) }
 }
