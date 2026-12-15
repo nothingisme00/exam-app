@@ -1,9 +1,12 @@
 <script setup>
-import DaftarGerak from '../../Komponen/DaftarGerak.vue'
 import { Link } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
+import ChipSaring from '../../Komponen/ChipSaring.vue'
+import DaftarGerak from '../../Komponen/DaftarGerak.vue'
 import Ikon from '../../Komponen/Ikon.vue'
+import IsianCari from '../../Komponen/IsianCari.vue'
 import Kosong from '../../Komponen/Kosong.vue'
+import KotakDaftar from '../../Komponen/KotakDaftar.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import TulisanTetap from '../../Komponen/TulisanTetap.vue'
 import Utama from '../../Layouts/Utama.vue'
@@ -63,11 +66,17 @@ const kelompok = ref(null)
 const status = ref('semua')
 const cari = ref('')
 
-function pilihJenjang(nama) {
-    pilihan.value = nama
+const adaSaringan = computed(() => kelompok.value !== null || status.value !== 'semua' || cari.value !== '')
+
+function aturUlang() {
     kelompok.value = null
     status.value = 'semua'
     cari.value = ''
+}
+
+function pilihJenjang(nama) {
+    pilihan.value = nama
+    aturUlang()
 }
 
 const namaKelompok = computed(() => pilihanKelompok.value.find((satu) => satu.kunci === kelompok.value)?.nama ?? null)
@@ -156,7 +165,7 @@ const persenKumpul = (satu) => (satu.siswa ? Math.floor((satu.dikumpulkan / satu
 </script>
 
 <template>
-    <Utama atas-judul="Laporan" judul="Hasil ujian" lebar="max-w-none">
+    <Utama judul="Hasil ujian" lebar="max-w-none">
         <template v-if="paket.length" #aksi>
             <a :href="alamatCetak()" target="_blank" class="tombol tombol-sekunder tombol-kecil">
                 <Ikon nama="cetak" kelas="h-5 w-5 shrink-0" />
@@ -293,29 +302,17 @@ const persenKumpul = (satu) => (satu.siswa ? Math.floor((satu.dikumpulkan / satu
                 </div>
             </section>
 
-            <section class="kartu p-0">
-                <div class="space-y-4 border-b border-slate-200 p-5">
-                    <div class="flex flex-wrap items-center justify-between gap-3">
-                        <h2 class="text-lg font-semibold">Daftar mata pelajaran</h2>
-                        <label for="cari-hasil" class="sr-only">Cari mapel atau guru</label>
-                        <input id="cari-hasil" v-model="cari" type="search" class="isian w-full sm:max-w-xs" placeholder="Cari mapel atau guru">
-                    </div>
-
-                    <div class="flex flex-wrap items-center justify-between gap-3">
-                        <div v-if="pilihanKelompok.length > 1" class="flex flex-wrap gap-2" role="group" aria-label="Jurusan">
-                            <button
-                                v-for="satu in [{ kunci: null, nama: 'Semua' }, ...pilihanKelompok]"
-                                :key="satu.kunci ?? 'semua'"
-                                type="button"
-                                class="tombol tombol-kecil px-4"
-                                :class="kelompok === satu.kunci ? 'tombol-utama' : 'tombol-sekunder'"
-                                :aria-pressed="kelompok === satu.kunci"
-                                @click="kelompok = satu.kunci"
-                            >
-                                {{ satu.nama }}
-                            </button>
-                        </div>
-
+            <KotakDaftar
+                judul="Daftar mata pelajaran"
+                :jumlah="aktif.paket.length"
+                satuan="mapel"
+                :tampil="baris.length"
+                :aktif="adaSaringan"
+                @atur-ulang="aturUlang"
+            >
+                <template #saringan>
+                    <div class="grid gap-3 @4xl:grid-cols-[minmax(0,1fr)_auto]">
+                        <IsianCari id="cari-hasil" v-model="cari" :tampak-label="false" label="Cari mapel atau guru" placeholder="Cari mapel atau guru" />
                         <div class="segmen" role="group" aria-label="Status">
                             <button
                                 v-for="[kunci, nama] in PILIHAN_STATUS"
@@ -331,98 +328,101 @@ const persenKumpul = (satu) => (satu.siswa ? Math.floor((satu.dikumpulkan / satu
                             </button>
                         </div>
                     </div>
-                </div>
+                </template>
 
-                <div class="space-y-4 p-5">
-                    <div v-if="tersaring.length && ! belum.length" class="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-base text-emerald-900">
-                        <Ikon nama="centang" kelas="h-5 w-5 shrink-0" />
-                        Semua mapel {{ namaKelompok ? namaKelompok + ' ' : '' }}{{ aktif.nama }} sudah lengkap.
-                    </div>
-                    <div v-else-if="belum.length" class="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-base text-amber-900">
-                        <Ikon nama="peringatan" kelas="h-5 w-5 shrink-0" />
-                        {{ belum.length }} mapel {{ namaKelompok ? namaKelompok + ' ' : '' }}belum lengkap.
-                    </div>
+                <!-- Semua, Umum, tiap jurusan, lalu Agama. -->
+                <template v-if="pilihanKelompok.length > 1" #cepat>
+                    <ChipSaring
+                        v-for="satu in [{ kunci: null, nama: 'Semua' }, ...pilihanKelompok]"
+                        :key="satu.kunci ?? 'semua'"
+                        :aktif="kelompok === satu.kunci"
+                        @click="kelompok = satu.kunci"
+                    >
+                        {{ satu.nama }}
+                    </ChipSaring>
+                </template>
 
-                    <p v-if="! baris.length" class="text-base text-slate-600">Tidak ada mapel yang cocok.</p>
-
-                    <!-- Tabel ditumpuk jadi kartu menurut lebar wadahnya, pola tabel Guru. -->
-                    <div v-else class="wadah-tabel @container">
-                        <table class="tabel-hp tabel-hp-sedang w-full border-collapse text-left text-base">
-                            <thead>
-                                <tr class="kepala-tabel">
-                                    <th class="min-w-44">Mata pelajaran</th>
-                                    <th>Guru</th>
-                                    <th>Rombel</th>
-                                    <th>Mengumpulkan</th>
-                                    <th>Status</th>
-                                    <th class="w-px"><span class="sr-only">Tindakan</span></th>
-                                </tr>
-                            </thead>
-                            <DaftarGerak tag="tbody" class="divide-y divide-slate-100">
-                                <tr
-                                    v-for="satu in baris"
-                                    :key="satu.id"
-                                    class="align-middle [&>td]:px-3 [&>td]:py-3 [&>td:first-child]:pl-5 [&>td:last-child]:pr-5"
-                                >
-                                    <td>
-                                        <p class="font-semibold">{{ satu.mapel }}</p>
-                                        <p class="text-sm text-slate-600">{{ jenisMapel(satu) }}</p>
-                                        <p v-if="kembar[satu.mapel] > 1" class="text-sm text-slate-600">{{ satu.nama }}</p>
-                                    </td>
-                                    <td data-label="Guru">{{ satu.guru ?? 'Tanpa guru' }}</td>
-                                    <td data-label="Rombel" :title="satu.rombel.join(', ')">{{ tulisRombel(satu.rombel) }}</td>
-                                    <td data-label="Mengumpulkan">
-                                        <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                                            <span class="h-2 w-24 shrink-0 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
-                                                <span
-                                                    class="block h-full rounded-full"
-                                                    :class="satu.belum_ikut ? 'bg-amber-500' : 'bg-emerald-500'"
-                                                    :style="{ width: persenKumpul(satu) + '%' }"
-                                                />
-                                            </span>
-                                            <span class="whitespace-nowrap tabular-nums">{{ satu.dikumpulkan }} dari {{ satu.siswa }}</span>
-                                        </span>
-                                        <span v-if="satu.belum_ikut && satu.keadaan !== 'belum_semua' && satu.keadaan !== 'belum_ujian'" class="mt-1 block text-sm font-medium text-amber-800">
-                                            {{ satu.belum_ikut }} belum ujian
-                                        </span>
-                                    </td>
-                                    <td data-label="Status">
-                                        <Lencana :warna="WARNA[satu.keadaan]" :centang="satu.keadaan === 'lengkap'">{{ satu.keadaan_teks }}</Lencana>
-                                    </td>
-                                    <td class="whitespace-nowrap">
-                                        <!-- Lembar dan Excel yang sama dengan milik guru, untuk
-                                             paket ini saja. Paket yang belum diujikan belum punya nilai. -->
-                                        <span v-if="satu.keadaan !== 'belum_ujian'" class="flex gap-2">
-                                            <a
-                                                :href="'/operator/hasil/' + satu.id + '/cetak'"
-                                                target="_blank"
-                                                class="tombol tombol-sekunder tombol-kecil px-3"
-                                                :aria-label="'Cetak ' + satu.mapel"
-                                                :title="'Cetak ' + satu.mapel"
-                                            >
-                                                <Ikon nama="cetak" kelas="h-5 w-5 shrink-0" />
-                                            </a>
-                                            <a
-                                                :href="'/operator/hasil/' + satu.id + '/unduh'"
-                                                class="tombol tombol-sekunder tombol-kecil px-3"
-                                                :aria-label="'Unduh ' + satu.mapel"
-                                                :title="'Unduh ' + satu.mapel"
-                                            >
-                                                <Ikon nama="unduh" kelas="h-5 w-5 shrink-0" />
-                                            </a>
-                                        </span>
-                                    </td>
-                                </tr>
-                            </DaftarGerak>
-                        </table>
-                    </div>
-                </div>
-
-                <p class="flex flex-wrap justify-between gap-2 border-t border-slate-200 px-5 py-3 text-sm text-slate-600">
-                    <span>Menampilkan {{ baris.length }} mapel{{ namaKelompok ? ' kelompok ' + namaKelompok : '' }}</span>
-                    <span>{{ aktif.nama }}</span>
+                <p v-if="tersaring.length && ! belum.length" class="flex items-center gap-3 border-b border-emerald-200 bg-emerald-50 px-4 py-3 text-base text-emerald-900 sm:px-5">
+                    <Ikon nama="centang" kelas="h-5 w-5 shrink-0" />
+                    Semua mapel {{ namaKelompok ? namaKelompok + ' ' : '' }}{{ aktif.nama }} sudah lengkap.
                 </p>
-            </section>
+                <p v-else-if="belum.length" class="flex items-center gap-3 border-b border-amber-200 bg-amber-50 px-4 py-3 text-base text-amber-900 sm:px-5">
+                    <Ikon nama="peringatan" kelas="h-5 w-5 shrink-0" />
+                    {{ belum.length }} mapel {{ namaKelompok ? namaKelompok + ' ' : '' }}belum lengkap.
+                </p>
+
+                <p v-if="! baris.length" class="px-4 py-8 text-center text-base text-slate-600 sm:px-5">Tidak ada mapel yang cocok.</p>
+
+                <!-- Tabel ditumpuk jadi kartu menurut lebar kotaknya, pola tabel Guru. -->
+                <table v-else class="tabel-hp tabel-hp-sedang w-full border-collapse text-left text-base">
+                    <thead>
+                        <tr class="kepala-tabel">
+                            <th class="min-w-44">Mata pelajaran</th>
+                            <th>Guru</th>
+                            <th>Rombel</th>
+                            <th>Mengumpulkan</th>
+                            <th>Status</th>
+                            <th class="w-px"><span class="sr-only">Tindakan</span></th>
+                        </tr>
+                    </thead>
+                    <DaftarGerak tag="tbody" class="divide-y divide-slate-100">
+                        <tr
+                            v-for="satu in baris"
+                            :key="satu.id"
+                            class="align-middle [&>td]:px-3 [&>td]:py-3 [&>td:first-child]:pl-5 [&>td:last-child]:pr-5"
+                        >
+                            <td>
+                                <p class="font-semibold">{{ satu.mapel }}</p>
+                                <p class="text-sm text-slate-600">{{ jenisMapel(satu) }}</p>
+                                <p v-if="kembar[satu.mapel] > 1" class="text-sm text-slate-600">{{ satu.nama }}</p>
+                            </td>
+                            <td data-label="Guru">{{ satu.guru ?? 'Tanpa guru' }}</td>
+                            <td data-label="Rombel" :title="satu.rombel.join(', ')">{{ tulisRombel(satu.rombel) }}</td>
+                            <td data-label="Mengumpulkan">
+                                <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                    <span class="h-2 w-24 shrink-0 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+                                        <span
+                                            class="block h-full rounded-full"
+                                            :class="satu.belum_ikut ? 'bg-amber-500' : 'bg-emerald-500'"
+                                            :style="{ width: persenKumpul(satu) + '%' }"
+                                        />
+                                    </span>
+                                    <span class="whitespace-nowrap tabular-nums">{{ satu.dikumpulkan }} dari {{ satu.siswa }}</span>
+                                </span>
+                                <span v-if="satu.belum_ikut && satu.keadaan !== 'belum_semua' && satu.keadaan !== 'belum_ujian'" class="mt-1 block text-sm font-medium text-amber-800">
+                                    {{ satu.belum_ikut }} belum ujian
+                                </span>
+                            </td>
+                            <td data-label="Status">
+                                <Lencana :warna="WARNA[satu.keadaan]" :centang="satu.keadaan === 'lengkap'">{{ satu.keadaan_teks }}</Lencana>
+                            </td>
+                            <td class="whitespace-nowrap">
+                                <!-- Lembar dan Excel yang sama dengan milik guru, untuk
+                                     paket ini saja. Paket yang belum diujikan belum punya nilai. -->
+                                <span v-if="satu.keadaan !== 'belum_ujian'" class="flex gap-2">
+                                    <a
+                                        :href="'/operator/hasil/' + satu.id + '/cetak'"
+                                        target="_blank"
+                                        class="tombol tombol-sekunder tombol-kecil px-3"
+                                        :aria-label="'Cetak ' + satu.mapel"
+                                        :title="'Cetak ' + satu.mapel"
+                                    >
+                                        <Ikon nama="cetak" kelas="h-5 w-5 shrink-0" />
+                                    </a>
+                                    <a
+                                        :href="'/operator/hasil/' + satu.id + '/unduh'"
+                                        class="tombol tombol-sekunder tombol-kecil px-3"
+                                        :aria-label="'Unduh ' + satu.mapel"
+                                        :title="'Unduh ' + satu.mapel"
+                                    >
+                                        <Ikon nama="unduh" kelas="h-5 w-5 shrink-0" />
+                                    </a>
+                                </span>
+                            </td>
+                        </tr>
+                    </DaftarGerak>
+                </table>
+            </KotakDaftar>
         </div>
     </Utama>
 </template>

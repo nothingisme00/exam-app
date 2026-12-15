@@ -1,16 +1,19 @@
 <script setup>
-import DaftarGerak from '../../Komponen/DaftarGerak.vue'
 import { Link } from '@inertiajs/vue3'
 import { computed, ref, watch } from 'vue'
 import BatangSoal from '../../Komponen/BatangSoal.vue'
+import ChipSaring from '../../Komponen/ChipSaring.vue'
+import DaftarGerak from '../../Komponen/DaftarGerak.vue'
 import Ikon from '../../Komponen/Ikon.vue'
+import IsianCari from '../../Komponen/IsianCari.vue'
+import KakiHalaman from '../../Komponen/KakiHalaman.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import KotakDaftar from '../../Komponen/KotakDaftar.vue'
 import Lencana from '../../Komponen/Lencana.vue'
-import NomorHalaman from '../../Komponen/NomorHalaman.vue'
 import RingkasanBeranda from '../../Komponen/RingkasanBeranda.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { lencanaPaket, perJenjang, persenBulat, saringPaket, saringTabelBeranda, STATUS } from '../../beranda.js'
+import { pakaiHalaman } from '../../halaman.js'
 import { sebutUjian } from '../../sebutan.js'
 import { hitungKertas, LEMBAR_PER_RIM } from '../../setoran.js'
 
@@ -135,10 +138,8 @@ const namaPilihan = computed(() => {
 })
 
 // Tabel Paket soal: saringan grafik, lalu pil dan cari, lalu 10 per halaman.
-const PER_HALAMAN = 10
 const pil = ref('semua')
 const cari = ref('')
-const halaman = ref(1)
 
 const dariGrafik = computed(() => saringPaket(props.paket, pilihan.value))
 const pilihanPil = computed(() => [
@@ -150,10 +151,15 @@ const pilihanPil = computed(() => [
 ].filter((satu) => satu.kunci === 'semua' || satu.jumlah > 0))
 
 const tersaring = computed(() => saringTabelBeranda(dariGrafik.value, pil.value, cari.value))
-const jumlahHalaman = computed(() => Math.max(1, Math.ceil(tersaring.value.length / PER_HALAMAN)))
-const tampil = computed(() => tersaring.value.slice((halaman.value - 1) * PER_HALAMAN, halaman.value * PER_HALAMAN))
+const { halaman, per, awal, tampil, jumlahHalaman } = pakaiHalaman(tersaring, 10)
 
-watch([pilihan, pil, cari], () => { halaman.value = 1 })
+const adaSaringan = computed(() => pilihan.value !== null || pil.value !== 'semua' || cari.value !== '')
+
+function aturUlang() {
+    pilihan.value = null
+    pil.value = 'semua'
+    cari.value = ''
+}
 
 // Pil yang isinya hilang karena saringan grafik kembali ke Semua.
 watch(pilihanPil, (daftar) => {
@@ -346,56 +352,41 @@ const status = lencanaPaket
                 />
 
                 <div ref="semuaPaket" class="scroll-mt-24">
-                    <KotakDaftar judul="Paket soal" :jumlah="tersaring.length" satuan="paket">
+                    <KotakDaftar judul="Paket soal" :jumlah="paket.length" satuan="paket" :aktif="adaSaringan" @atur-ulang="aturUlang">
                         <template #alat>
                             <span v-if="ujianTabel" class="self-center text-sm text-slate-600">{{ ujianTabel }}</span>
-                            <label class="sr-only" for="cari-paket">Cari mapel atau guru</label>
-                            <input
-                                id="cari-paket"
-                                v-model="cari"
-                                type="search"
-                                class="isian min-w-0 grow @4xl:w-64 @4xl:grow-0"
-                                placeholder="Cari mapel atau guru"
-                            >
                             <Link href="/operator/paket" class="tombol tombol-sekunder tombol-kecil">Daftar lengkap</Link>
                         </template>
 
-                        <div class="flex flex-wrap gap-2 border-b border-slate-200 px-4 py-3 sm:px-5">
-                            <button
+                        <template #saringan>
+                            <IsianCari id="cari-paket" v-model="cari" :tampak-label="false" label="Cari mapel atau guru" placeholder="Cari mapel atau guru" />
+                        </template>
+
+                        <template #cepat>
+                            <ChipSaring
                                 v-for="satu in pilihanPil"
                                 :key="satu.kunci"
-                                type="button"
-                                class="inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium sm:min-h-9"
-                                :class="pil === satu.kunci
-                                    ? 'border-merek-700 bg-merek-700 text-white'
-                                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'"
-                                :aria-pressed="pil === satu.kunci"
+                                :aktif="pil === satu.kunci"
+                                :jumlah="satu.jumlah"
+                                :kuning="satu.kunci === 'terlambat'"
                                 @click="pil = satu.kunci"
                             >
                                 {{ satu.nama }}
-                                <span class="tabular-nums" :class="pil === satu.kunci ? 'text-white/80' : 'text-slate-500'">{{ satu.jumlah }}</span>
-                            </button>
-
-                            <button
-                                v-if="pilihan"
-                                type="button"
-                                class="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-merek-200 bg-merek-50 px-3.5 text-sm font-medium text-merek-700 sm:min-h-9"
-                                :aria-label="'Lepas saringan ' + namaPilihan"
-                                @click="pilihan = null"
-                            >
+                            </ChipSaring>
+                            <!-- Saringan dari grafik di atas, ketuk untuk melepas. -->
+                            <ChipSaring v-if="pilihan" aktif :aria-label="'Lepas saringan ' + namaPilihan" @click="pilihan = null">
                                 {{ namaPilihan }}
                                 <Ikon nama="tutup" kelas="h-4 w-4" />
-                            </button>
-                        </div>
+                            </ChipSaring>
+                        </template>
 
                         <p v-if="! tersaring.length" class="px-4 py-8 text-center text-base text-slate-600 sm:px-5">
                             Tidak ada paket yang cocok.
                         </p>
 
                         <!-- Kartu di kotak sempit, tabel mulai 768 piksel lebar
-                             kotak. Judul kolom kapital seperti rancangan, hanya
-                             di tabel ini. -->
-                        <DaftarGerak tag="ul" v-if="tersaring.length" class="divide-y divide-slate-100 @3xl:hidden">
+                             kotak. -->
+                        <DaftarGerak v-if="tersaring.length" tag="ul" class="divide-y divide-slate-100 @3xl:hidden">
                             <li v-for="satu in tampil" :key="satu.id">
                                 <Link :href="'/operator/paket/' + satu.id" class="tekan block px-4 py-3 hover:bg-slate-50 sm:px-5">
                                     <span class="flex items-start justify-between gap-3">
@@ -419,7 +410,7 @@ const status = lencanaPaket
 
                         <table v-if="tersaring.length" class="hidden w-full @3xl:table">
                             <thead>
-                                <tr class="kepala-tabel text-xs tracking-[.06em] uppercase">
+                                <tr class="kepala-tabel">
                                     <th scope="col">Paket</th>
                                     <th scope="col">Guru</th>
                                     <th scope="col">Status</th>
@@ -456,14 +447,7 @@ const status = lencanaPaket
                             </DaftarGerak>
                         </table>
 
-                        <div
-                            v-if="tersaring.length"
-                            class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 sm:px-5"
-                        >
-                            <p class="text-sm text-slate-600">Menampilkan {{ tampil.length }} dari {{ tersaring.length }} paket</p>
-
-                            <NomorHalaman v-if="jumlahHalaman > 1" v-model="halaman" :jumlah="jumlahHalaman" label="Halaman tabel paket" />
-                        </div>
+                        <KakiHalaman v-if="tersaring.length" v-model:halaman="halaman" v-model:per="per" :awal="awal" :tampil="tampil.length" :jumlah="tersaring.length" :jumlah-halaman="jumlahHalaman" satuan="paket" />
                     </KotakDaftar>
                 </div>
             </template>

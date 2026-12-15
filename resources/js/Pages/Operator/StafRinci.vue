@@ -29,7 +29,7 @@ async function sandiBaru() {
 </script>
 
 <template>
-    <Utama atas-judul="Data master · Guru" :judul="staf.nama" :keterangan="'Guru · ' + staf.identitas" lebar="max-w-3xl">
+    <Utama :judul="staf.nama" :keterangan="'Guru · ' + staf.identitas" lebar="max-w-3xl">
         <template #aksi>
             <Link href="/operator/staf" class="tombol tombol-sekunder tombol-kecil">
                 <Ikon nama="kembali" kelas="h-5 w-5" />

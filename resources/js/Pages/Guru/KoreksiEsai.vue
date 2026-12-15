@@ -144,7 +144,7 @@ onUnmounted(() => window.removeEventListener('keydown', tanganiTombol))
 </script>
 
 <template>
-    <Utama atas-judul="Hasil ujian" judul="Koreksi esai" :keterangan="paket.nama" lebar="max-w-3xl">
+    <Utama judul="Koreksi esai" :keterangan="paket.nama" lebar="max-w-3xl">
         <template v-if="banyakEsai" #status>
             <span class="pil">Esai {{ urutEsai + 1 }} dari {{ daftarEsai.length }}</span>
         </template>

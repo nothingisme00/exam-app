@@ -2,6 +2,8 @@
 import { Link, router } from '@inertiajs/vue3'
 import { onMounted, ref } from 'vue'
 import BarisPeserta from '../../Komponen/BarisPeserta.vue'
+import DaftarGerak from '../../Komponen/DaftarGerak.vue'
+import IsianCari from '../../Komponen/IsianCari.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { satuPerSiswa } from '../../hadir.js'
 
@@ -14,13 +16,12 @@ const props = defineProps({
 const BATAS_HASIL = 20
 
 const kata = ref(props.cari)
-const kotak = ref(null)
 
 function carikan() {
     router.get('/pengawas/peserta', { cari: kata.value }, { preserveState: true, replace: true })
 }
 
-onMounted(() => kotak.value?.focus())
+onMounted(() => document.getElementById('cari-peserta')?.focus())
 </script>
 
 <template>
@@ -30,20 +31,13 @@ onMounted(() => kotak.value?.focus())
         </template>
 
         <form class="flex gap-2" @submit.prevent="carikan">
-            <input
-                ref="kotak"
-                v-model="kata"
-                type="search"
-                class="isian"
-                placeholder="Nama, username, atau NISN"
-                aria-label="Nama, username, atau NISN"
-            >
+            <IsianCari id="cari-peserta" v-model="kata" class="grow" :tampak-label="false" label="Nama, username, atau NISN" placeholder="Nama, username, atau NISN" />
             <button type="submit" class="tombol tombol-utama shrink-0">Cari</button>
         </form>
 
         <p v-if="cari.length >= 2 && peserta.length === 0" class="mt-4 text-base text-slate-600">Tidak ditemukan.</p>
 
-        <ul v-if="peserta.length" class="kisi-siswa mt-4">
+        <DaftarGerak v-if="peserta.length" tag="ul" class="kisi-siswa mt-4">
             <BarisPeserta
                 v-for="orang in satuPerSiswa(peserta)"
                 :key="orang.id"
@@ -52,7 +46,7 @@ onMounted(() => kotak.value?.focus())
                 ruang
                 @berubah="router.reload({ only: ['peserta'] })"
             />
-        </ul>
+        </DaftarGerak>
 
         <p v-if="peserta.length === BATAS_HASIL" class="mt-3 text-base text-slate-600">
             Hanya {{ BATAS_HASIL }} teratas. Ketik lebih lengkap.

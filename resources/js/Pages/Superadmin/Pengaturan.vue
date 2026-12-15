@@ -35,11 +35,7 @@ async function buatCadangan() {
 </script>
 
 <template>
-    <Utama
-        judul="Pengaturan"
-        keterangan="Berlaku untuk seluruh sekolah."
-        lebar="max-w-3xl"
-    >
+    <Utama judul="Pengaturan" keterangan="Untuk semua sekolah" lebar="max-w-3xl">
         <form class="space-y-6" @submit.prevent="simpan">
             <section class="kartu space-y-4">
                 <h2 class="text-lg font-semibold">Jati diri</h2>

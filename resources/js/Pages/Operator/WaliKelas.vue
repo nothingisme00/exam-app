@@ -5,7 +5,8 @@ import { computed, ref } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import KotakDaftar from '../../Komponen/KotakDaftar.vue'
-import KotakFilter from '../../Komponen/KotakFilter.vue'
+import ChipSaring from '../../Komponen/ChipSaring.vue'
+import IsianCari from '../../Komponen/IsianCari.vue'
 import Utama from '../../Layouts/Utama.vue'
 
 // Wali kelas semua kelas di satu tabel, keputusan pemilik produk 16 November
@@ -46,7 +47,7 @@ function simpan() {
 </script>
 
 <template>
-    <Utama atas-judul="Data master · Guru" judul="Wali kelas" lebar="max-w-none">
+    <Utama judul="Wali kelas" lebar="max-w-none">
         <template #aksi>
             <Link href="/operator/staf" class="tombol tombol-sekunder tombol-kecil">
                 <Ikon nama="kembali" kelas="h-5 w-5" />
@@ -73,42 +74,26 @@ function simpan() {
         </Kosong>
 
         <template v-else>
-            <KotakFilter judul="Filter kelas" :aktif="hanyaKosong" @atur-ulang="hanyaKosong = false">
-                <p class="label-kecil flex min-h-11 items-center">Wali kelas</p>
-                <div class="segmen mt-2" role="group" aria-label="Wali kelas">
-                    <button
-                        type="button"
-                        class="segmen-butir"
-                        :class="{ 'segmen-pilih': ! hanyaKosong }"
-                        :aria-pressed="! hanyaKosong"
-                        @click="hanyaKosong = false"
-                    >
-                        Semua kelas
-                    </button>
-                    <button
-                        type="button"
-                        class="segmen-butir"
-                        :class="{ 'segmen-pilih': hanyaKosong }"
-                        :aria-pressed="hanyaKosong"
-                        @click="hanyaKosong = true"
-                    >
-                        Belum ada wali ({{ belumTersimpan }})
-                    </button>
-                </div>
-            </KotakFilter>
-
-            <form id="formulir-wali" class="mt-4" @submit.prevent="simpan">
+            <form id="formulir-wali" @submit.prevent="simpan">
                 <p v-if="isian.errors.wali" class="mb-3 text-base text-red-700">{{ isian.errors.wali }}</p>
 
-                <KotakDaftar judul="Kelas" :jumlah="kelas.length" satuan="kelas" :tampil="kelasTampil.length">
-                    <template #alat>
-                        <input
-                            v-model="cari"
-                            type="search"
-                            class="isian basis-full @2xl:w-64 @2xl:basis-auto"
-                            placeholder="Cari kelas"
-                            aria-label="Cari kelas"
-                        >
+                <KotakDaftar
+                    judul="Kelas"
+                    :jumlah="kelas.length"
+                    satuan="kelas"
+                    :tampil="kelasTampil.length"
+                    :aktif="hanyaKosong || cari.trim() !== ''"
+                    @atur-ulang="hanyaKosong = false; cari = ''"
+                >
+                    <template #saringan>
+                        <IsianCari id="cari-kelas" v-model="cari" class="@xl:max-w-md" placeholder="Nama kelas" />
+                    </template>
+
+                    <template v-if="belumTersimpan" #cepat>
+                        <span class="text-sm text-slate-600">Saring cepat</span>
+                        <ChipSaring :aktif="hanyaKosong" :jumlah="belumTersimpan" kuning @click="hanyaKosong = ! hanyaKosong">
+                            Belum ada wali
+                        </ChipSaring>
                     </template>
 
                     <p v-if="kelasTampil.length === 0" class="px-4 py-6 text-base text-slate-600 sm:px-5">

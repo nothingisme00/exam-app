@@ -3,9 +3,11 @@ import { Link, router } from '@inertiajs/vue3'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { KEADAAN } from '../../Komponen/BarisPeserta.vue'
 import Ikon from '../../Komponen/Ikon.vue'
+import IsianCari from '../../Komponen/IsianCari.vue'
 import KartuPopup from '../../Komponen/KartuPopup.vue'
 import KirimPesan from '../../Komponen/KirimPesan.vue'
 import Kosong from '../../Komponen/Kosong.vue'
+import KotakDaftar from '../../Komponen/KotakDaftar.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import LinkBersama from '../../Komponen/LinkBersama.vue'
 import PulihkanRuang from '../../Komponen/PulihkanRuang.vue'
@@ -213,7 +215,7 @@ onUnmounted(() => hentikan?.())
 <template>
     <Utama
         :judul="bisaCari ? 'Pemantauan ujian' : 'Pengawasan'"
-        :keterangan="bisaCari ? 'Semua ruang hari ini · ' + hariIni : 'Sesi yang Anda awasi'"
+        :keterangan="hariIni"
         :lebar="bisaCari ? 'max-w-none' : 'max-w-3xl'"
     >
         <template v-if="bisaCari && sesi.length" #aksi>
@@ -236,15 +238,10 @@ onUnmounted(() => hentikan?.())
         </template>
 
         <div :class="bisaCari ? 'mx-auto max-w-6xl' : ''">
-            <!-- Siswa yang datang ke meja panitia langsung dicari di semua ruang. -->
-            <form v-if="bisaCari" class="mb-4 flex gap-2" @submit.prevent="cari">
-                <input
-                    v-model="kata"
-                    type="search"
-                    class="isian"
-                    placeholder="Nama, username, atau NISN"
-                    aria-label="Cari nama, username, atau NISN"
-                >
+            <!-- Hari tanpa ujian tidak punya kotak daftar, tetapi siswa dari
+                 ujian kemarin tetap perlu bisa dicari. -->
+            <form v-if="bisaCari && ! sesi.length" class="mb-4 flex items-end gap-2" @submit.prevent="cari">
+                <IsianCari id="cari-peserta" v-model="kata" class="grow" :tampak-label="false" label="Cari nama, username, atau NISN" placeholder="Nama, username, atau NISN" />
                 <button type="submit" class="tombol tombol-sekunder shrink-0">Cari</button>
             </form>
 
@@ -314,126 +311,142 @@ onUnmounted(() => hentikan?.())
                 ikon="pantau"
             />
 
-            <!-- Operator: tabel kelas kali jam per jenjang. -->
-            <div v-else-if="bisaCari && hari" class="@container space-y-3">
-                <button
-                    v-if="jumlahTolong"
-                    type="button"
-                    class="flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-4 py-3 text-left text-base"
-                    :class="hanyaTolong ? 'border-red-300 bg-red-100 text-red-900' : 'border-red-200 bg-red-50 text-red-800 hover:border-red-300'"
-                    :aria-pressed="hanyaTolong"
-                    @click="hanyaTolong = ! hanyaTolong"
-                >
-                    <Ikon nama="peringatan" kelas="h-5 w-5 shrink-0" />
-                    <span class="grow font-semibold">{{ jumlahTolong }} ruang perlu ditolong</span>
-                    <span class="text-sm">{{ hanyaTolong ? 'Tampilkan semua' : 'Lihat ruangnya' }}</span>
-                </button>
+            <!-- Operator: tabel kelas kali jam per jenjang, di dalam kotak daftar
+                 sejak 15 Desember 2026 bersama cari dan saringannya. -->
+            <KotakDaftar v-else-if="bisaCari && hari" judul="Ruang hari ini" :jumlah="sesi.length" satuan="ruang">
+                <template #saringan>
+                    <div class="space-y-3">
+                        <!-- Siswa yang datang ke meja panitia langsung dicari di
+                             semua ruang. -->
+                        <form class="flex items-end gap-2" @submit.prevent="cari">
+                            <IsianCari id="cari-peserta" v-model="kata" class="grow" :tampak-label="false" label="Cari nama, username, atau NISN" placeholder="Nama, username, atau NISN" />
+                            <button type="submit" class="tombol tombol-sekunder shrink-0">Cari</button>
+                        </form>
 
-                <div v-if="hari.jenjang.length > 1" class="flex flex-wrap gap-2" role="group" aria-label="Jenjang">
-                    <button
-                        v-for="tabel in hari.jenjang"
-                        :key="tabel.nama"
-                        type="button"
-                        class="tombol grow basis-0 px-2 sm:grow-0 sm:basis-auto sm:px-5"
-                        :class="tabelTampil.nama === tabel.nama ? 'tombol-utama' : 'tombol-sekunder'"
-                        :aria-pressed="tabelTampil.nama === tabel.nama"
-                        @click="jenjangDipilih = tabel.nama"
-                    >
-                        <span v-if="tabel.nama.startsWith('Kelas ')"><span class="sr-only sm:not-sr-only">Kelas </span>{{ tabel.nama.replace('Kelas ', '') }}</span>
-                        <span v-else>{{ tabel.nama }}</span>
-                        <span class="text-sm font-normal opacity-80">{{ angkaId(tabel.siswa) }}</span>
-                        <span v-if="perluTolong(tabel)" class="size-2.5 shrink-0 rounded-full bg-red-600 ring-2 ring-white" title="Ada siswa perlu ditolong">
-                            <span class="sr-only">Ada siswa perlu ditolong</span>
-                        </span>
-                    </button>
-                </div>
-
-                <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                    <p class="text-sm text-slate-600">
-                        <span v-if="hari.jenjang.length === 1" class="font-semibold text-slate-900">{{ tabelTampil.nama }} · </span>
-                        <span class="whitespace-nowrap tabular-nums">{{ tabelTampil.jam }}</span> ·
-                        <span class="whitespace-nowrap">{{ angkaId(tabelTampil.ruang) }} ruang</span> ·
-                        <span class="whitespace-nowrap">{{ angkaId(tabelTampil.siswa) }} siswa</span>
-                        <template v-if="pakaiPengawas && tabelTampil.tanpaPengawas">
-                            · <span class="inline-flex items-center gap-1.5 font-medium whitespace-nowrap text-amber-700"><span class="size-2.5 rounded-full bg-amber-500" aria-hidden="true" />{{ angkaId(tabelTampil.tanpaPengawas) }} belum ada pengawas</span>
-                        </template>
-                    </p>
-                    <!-- Cetak hari ini tanpa pindah ke Jadwal ujian, keputusan
-                         pemilik produk 3 Desember 2026. Daftar hadir membuka
-                         tab jenjang yang sedang dilihat, sama dengan Jadwal ujian. -->
-                    <div class="flex flex-wrap gap-2">
-                        <a
-                            :href="'/pengawas/daftar-hadir/' + tanggal + (hari.jenjang.length > 1 ? '?jenjang=' + (tabelTampil.tingkat ?? 'lainnya') : '')"
-                            target="_blank"
-                            class="tombol tombol-sekunder tombol-kecil"
-                        >
-                            <Ikon nama="cetak" kelas="h-5 w-5" />
-                            <span class="sm:hidden">Daftar hadir</span>
-                            <span class="max-sm:hidden">Cetak daftar hadir</span>
-                        </a>
-                        <a
-                            v-if="pakaiPengawas"
-                            :href="'/pengawas/absen-pengawas/' + tanggal"
-                            target="_blank"
-                            class="tombol tombol-sekunder tombol-kecil"
-                        >
-                            <Ikon nama="cetak" kelas="h-5 w-5" />
-                            <span class="sm:hidden">Absen pengawas</span>
-                            <span class="max-sm:hidden">Cetak absen pengawas</span>
-                        </a>
+                        <div v-if="hari.jenjang.length > 1" class="flex flex-wrap gap-2" role="group" aria-label="Jenjang">
+                            <button
+                                v-for="tabel in hari.jenjang"
+                                :key="tabel.nama"
+                                type="button"
+                                class="tombol grow basis-0 px-2 sm:grow-0 sm:basis-auto sm:px-5"
+                                :class="tabelTampil.nama === tabel.nama ? 'tombol-utama' : 'tombol-sekunder'"
+                                :aria-pressed="tabelTampil.nama === tabel.nama"
+                                @click="jenjangDipilih = tabel.nama"
+                            >
+                                <span v-if="tabel.nama.startsWith('Kelas ')"><span class="sr-only sm:not-sr-only">Kelas </span>{{ tabel.nama.replace('Kelas ', '') }}</span>
+                                <span v-else>{{ tabel.nama }}</span>
+                                <span class="text-sm font-normal opacity-80">{{ angkaId(tabel.siswa) }}</span>
+                                <span v-if="perluTolong(tabel)" class="size-2.5 shrink-0 rounded-full bg-red-600 ring-2 ring-white" title="Ada siswa perlu ditolong">
+                                    <span class="sr-only">Ada siswa perlu ditolong</span>
+                                </span>
+                            </button>
+                        </div>
                     </div>
-                </div>
+                </template>
 
-                <TabelKelasJam :key="tabelTampil.nama" :tabel="tabelTampil" :titik="(mapel) => titikMapel(hari, mapel)">
-                    <template #sel="{ isi, kelas }">
-                        <SelPantau
-                            :isi="isi"
-                            :kelas="kelas"
-                            :titik="(mapel) => titikMapel(hari, mapel)"
-                            :pakai-pengawas="pakaiPengawas"
-                            @pilih="dipilihId = $event"
-                        />
-                    </template>
-                </TabelKelasJam>
-            </div>
+                <template v-if="jumlahTolong" #cepat>
+                    <button
+                        type="button"
+                        class="tekan inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold sm:min-h-9"
+                        :class="hanyaTolong ? 'border-red-400 bg-red-100 text-red-900' : 'border-red-200 bg-red-50 text-red-800 hover:border-red-300'"
+                        :aria-pressed="hanyaTolong"
+                        @click="hanyaTolong = ! hanyaTolong"
+                    >
+                        <Ikon nama="peringatan" kelas="h-4 w-4 shrink-0" />
+                        {{ jumlahTolong }} ruang perlu ditolong
+                    </button>
+                </template>
+
+                <div class="space-y-3 p-4 sm:px-5">
+                    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                        <p class="text-sm text-slate-600">
+                            <span v-if="hari.jenjang.length === 1" class="font-semibold text-slate-900">{{ tabelTampil.nama }} · </span>
+                            <span class="whitespace-nowrap tabular-nums">{{ tabelTampil.jam }}</span> ·
+                            <span class="whitespace-nowrap">{{ angkaId(tabelTampil.ruang) }} ruang</span> ·
+                            <span class="whitespace-nowrap">{{ angkaId(tabelTampil.siswa) }} siswa</span>
+                            <template v-if="pakaiPengawas && tabelTampil.tanpaPengawas">
+                                · <span class="inline-flex items-center gap-1.5 font-medium whitespace-nowrap text-amber-700"><span class="size-2.5 rounded-full bg-amber-500" aria-hidden="true" />{{ angkaId(tabelTampil.tanpaPengawas) }} belum ada pengawas</span>
+                            </template>
+                        </p>
+                        <!-- Cetak hari ini tanpa pindah ke Jadwal ujian, keputusan
+                             pemilik produk 3 Desember 2026. Daftar hadir membuka
+                             tab jenjang yang sedang dilihat, sama dengan Jadwal ujian. -->
+                        <div class="flex flex-wrap gap-2">
+                            <a
+                                :href="'/pengawas/daftar-hadir/' + tanggal + (hari.jenjang.length > 1 ? '?jenjang=' + (tabelTampil.tingkat ?? 'lainnya') : '')"
+                                target="_blank"
+                                class="tombol tombol-sekunder tombol-kecil"
+                            >
+                                <Ikon nama="cetak" kelas="h-5 w-5" />
+                                <span class="sm:hidden">Daftar hadir</span>
+                                <span class="max-sm:hidden">Cetak daftar hadir</span>
+                            </a>
+                            <a
+                                v-if="pakaiPengawas"
+                                :href="'/pengawas/absen-pengawas/' + tanggal"
+                                target="_blank"
+                                class="tombol tombol-sekunder tombol-kecil"
+                            >
+                                <Ikon nama="cetak" kelas="h-5 w-5" />
+                                <span class="sm:hidden">Absen pengawas</span>
+                                <span class="max-sm:hidden">Cetak absen pengawas</span>
+                            </a>
+                        </div>
+                    </div>
+
+                    <TabelKelasJam :key="tabelTampil.nama" :tabel="tabelTampil" :titik="(mapel) => titikMapel(hari, mapel)">
+                        <template #sel="{ isi, kelas }">
+                            <SelPantau
+                                :isi="isi"
+                                :kelas="kelas"
+                                :titik="(mapel) => titikMapel(hari, mapel)"
+                                :pakai-pengawas="pakaiPengawas"
+                                @pilih="dipilihId = $event"
+                            />
+                        </template>
+                    </TabelKelasJam>
+                </div>
+            </KotakDaftar>
 
             <!-- Guru dan pengawas: kartu sesi yang dia awasi. -->
-            <ul v-else-if="! bisaCari" class="space-y-3">
-                <li v-for="satu in sesi" :key="satu.id" class="kartu">
-                    <div class="sm:flex sm:items-center sm:gap-4">
-                        <div class="min-w-0 grow">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <p class="text-base font-semibold">{{ satu.nama }}</p>
-                                <Lencana :warna="lencana(satu).warna">{{ lencana(satu).kata }}</Lencana>
+            <KotakDaftar v-else-if="! bisaCari" judul="Sesi saya" :jumlah="sesi.length" satuan="sesi">
+                <ul class="divide-y divide-slate-100">
+                    <li v-for="satu in sesi" :key="satu.id" class="px-4 py-4 sm:px-5">
+                        <div class="sm:flex sm:items-center sm:gap-4">
+                            <div class="min-w-0 grow">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <p class="text-base font-semibold">{{ satu.nama }}</p>
+                                    <Lencana :warna="lencana(satu).warna">{{ lencana(satu).kata }}</Lencana>
+                                </div>
+                                <p class="mt-1 text-base text-slate-600">
+                                    {{ satu.ruangan }} · {{ satu.mulai }} - {{ satu.selesai }} ·
+                                    {{ satu.jumlah_peserta }} peserta
+                                </p>
+                                <p v-if="satu.token" class="mt-1 text-base">
+                                    Token <span class="font-semibold tabular-nums">{{ satu.token }}</span>
+                                </p>
                             </div>
-                            <p class="mt-1 text-base text-slate-600">
-                                {{ satu.ruangan }} · {{ satu.mulai }} - {{ satu.selesai }} ·
-                                {{ satu.jumlah_peserta }} peserta
-                            </p>
-                            <p v-if="satu.token" class="mt-1 text-base">
-                                Token <span class="font-semibold tabular-nums">{{ satu.token }}</span>
-                            </p>
-                        </div>
 
-                        <div class="mt-3 flex flex-wrap gap-2 sm:mt-0 sm:shrink-0">
-                            <p v-if="satu.bisa_dibuka_mulai" class="text-base text-slate-600">
-                                <span class="whitespace-nowrap">Daftar hadir mulai {{ satu.bisa_dibuka_mulai }}&nbsp;·</span> <span class="whitespace-nowrap">Token mulai {{ satu.bisa_dibuka_pada }}</span>
-                            </p>
-                            <!-- Bagi guru dan pengawas tombol ini hanya membuka papan
-                                 pantau, jadi tidak bertulisan Buka sesi seperti
-                                 tombol operator. 1 Desember 2026. -->
-                            <Link
-                                v-else
-                                :href="'/pengawas/sesi/' + satu.id"
-                                class="tombol tombol-kecil"
-                                :class="satu.status === 'ditutup' ? 'tombol-sekunder' : 'tombol-utama'"
-                            >
-                                Papan pantau
-                            </Link>
+                            <div class="mt-3 flex flex-wrap gap-2 sm:mt-0 sm:shrink-0">
+                                <p v-if="satu.bisa_dibuka_mulai" class="text-base text-slate-600">
+                                    <span class="whitespace-nowrap">Daftar hadir mulai {{ satu.bisa_dibuka_mulai }}&nbsp;·</span> <span class="whitespace-nowrap">Token mulai {{ satu.bisa_dibuka_pada }}</span>
+                                </p>
+                                <!-- Bagi guru dan pengawas tombol ini hanya membuka papan
+                                     pantau, jadi tidak bertulisan Buka sesi seperti
+                                     tombol operator. 1 Desember 2026. -->
+                                <Link
+                                    v-else
+                                    :href="'/pengawas/sesi/' + satu.id"
+                                    class="tombol tombol-kecil"
+                                    :class="satu.status === 'ditutup' ? 'tombol-sekunder' : 'tombol-utama'"
+                                >
+                                    Papan pantau
+                                </Link>
+                            </div>
                         </div>
-                    </div>
-                </li>
-            </ul>
+                    </li>
+                </ul>
+            </KotakDaftar>
         </div>
 
         <!-- Lembar kecil ruang yang diketuk di tabel operator. -->

@@ -33,7 +33,7 @@ defineProps({
 </script>
 
 <template>
-    <Utama atas-judul="Pengaturan" judul="Pengaturan sekolah">
+    <Utama judul="Pengaturan sekolah">
         <div class="space-y-10">
             <AturTahunAjaran :daftar="tahunAjaran" />
 

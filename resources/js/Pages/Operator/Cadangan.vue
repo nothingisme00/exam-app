@@ -107,7 +107,7 @@ function batal() {
 </script>
 
 <template>
-    <Utama atas-judul="Pengaturan" judul="Cadangan data">
+    <Utama judul="Cadangan data">
         <div class="space-y-10">
             <section>
                 <h2 class="text-lg font-bold">Unduh cadangan</h2>

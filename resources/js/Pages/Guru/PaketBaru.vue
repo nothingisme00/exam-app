@@ -116,7 +116,7 @@ const bisaDibuat = computed(() => props.adaTahunAjaran && props.jenjang.length >
 </script>
 
 <template>
-    <Utama atas-judul="Paket ujian" judul="Paket baru" lebar="max-w-3xl">
+    <Utama judul="Paket baru" lebar="max-w-3xl">
         <template #aksi>
             <Link href="/guru/paket" class="tombol tombol-sekunder tombol-kecil">Batal</Link>
         </template>

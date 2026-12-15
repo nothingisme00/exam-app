@@ -1,10 +1,11 @@
 <script setup>
 import { Link, router } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
+import DaftarGerak from '../../Komponen/DaftarGerak.vue'
 import Ikon from '../../Komponen/Ikon.vue'
+import IsianCari from '../../Komponen/IsianCari.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import KotakDaftar from '../../Komponen/KotakDaftar.vue'
-import KotakFilter from '../../Komponen/KotakFilter.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { tanya } from '../../tanya.js'
@@ -19,20 +20,21 @@ const props = defineProps({
 })
 
 const TAB = [
-    { nilai: 'tengah', kata: 'Tengah semester' },
-    { nilai: 'akhir', kata: 'Akhir semester' },
+    { nilai: 'tengah', kata: 'Tengah' },
+    { nilai: 'akhir', kata: 'Akhir' },
 ]
 const jenis = ref('akhir')
 const jenjang = ref('semua')
 const keadaan = ref('semua')
 const cari = ref('')
 
-const adaSaringan = computed(() => jenis.value !== 'akhir' || jenjang.value !== 'semua' || keadaan.value !== 'semua')
+const adaSaringan = computed(() => jenis.value !== 'akhir' || jenjang.value !== 'semua' || keadaan.value !== 'semua' || cari.value !== '')
 
 function aturUlang() {
     jenis.value = 'akhir'
     jenjang.value = 'semua'
     keadaan.value = 'semua'
+    cari.value = ''
 }
 
 const tanpaWali = computed(() => props.kelas.filter((satu) => ! satu.wali).length)
@@ -74,7 +76,7 @@ async function lepaskan(kelas, buku) {
 </script>
 
 <template>
-    <Utama atas-judul="Laporan" judul="Rapor" lebar="max-w-none">
+    <Utama judul="Rapor" lebar="max-w-none">
         <Kosong v-if="! adaTahunAjaran" judul="Belum ada tahun ajaran yang dipakai" ikon="tahun">
             <template #aksi>
                 <Link href="/operator/pengaturan" class="tombol tombol-utama">Buka tahun ajaran</Link>
@@ -84,46 +86,10 @@ async function lepaskan(kelas, buku) {
         <Kosong v-else-if="! kelas.length" judul="Belum ada kelas" ikon="kelas" />
 
         <template v-else>
-            <!-- Kotak Filter dan kotak daftar disamakan dengan Data siswa,
-                 permintaan pemilik produk 8 Desember 2026. Semester dan jenjang
-                 ikut mengubah batang kemajuan, status dan cari hanya daftar. -->
-            <KotakFilter judul="Filter rapor" :aktif="adaSaringan" @atur-ulang="aturUlang">
-                <div class="grid gap-x-4 gap-y-3 @xl:grid-cols-2 @3xl:grid-cols-3">
-                    <div class="min-w-0">
-                        <p class="label-kecil flex min-h-11 items-center">Semester</p>
-                        <div class="segmen mt-2" role="group" aria-label="Jenis rapor">
-                            <button
-                                v-for="satu in TAB"
-                                :key="satu.nilai"
-                                type="button"
-                                class="segmen-butir grow justify-center"
-                                :class="{ 'segmen-pilih': jenis === satu.nilai }"
-                                :aria-pressed="jenis === satu.nilai"
-                                @click="jenis = satu.nilai"
-                            >
-                                {{ satu.kata }}
-                            </button>
-                        </div>
-                    </div>
-                    <div class="min-w-0">
-                        <label for="saring-jenjang" class="label-kecil flex min-h-11 items-center">Jenjang</label>
-                        <select id="saring-jenjang" v-model="jenjang" class="isian mt-2">
-                            <option value="semua">Semua jenjang</option>
-                            <option v-for="nama in jenjangAda" :key="nama" :value="nama">{{ nama }}</option>
-                        </select>
-                    </div>
-                    <div class="min-w-0">
-                        <label for="saring-status" class="label-kecil flex min-h-11 items-center">Status</label>
-                        <select id="saring-status" v-model="keadaan" class="isian mt-2">
-                            <option value="semua">Semua kelas</option>
-                            <option value="siap">Siap dicetak ({{ angka.siap }})</option>
-                            <option value="belum">Belum siap ({{ tampil.length - angka.siap }})</option>
-                        </select>
-                    </div>
-                </div>
-            </KotakFilter>
-
-            <div class="kartu mt-4">
+            <!-- Saringan di dalam kotak daftar sejak 15 Desember 2026, mengikuti
+                 Paket soal. Semester dan jenjang tetap ikut mengubah batang
+                 kemajuan di atasnya, status dan cari hanya daftar. -->
+            <div class="kartu">
                 <div class="sm:flex sm:items-center sm:gap-6">
                     <p class="shrink-0 text-base">
                         <span class="angka-besar">{{ angka.terkirim }}</span>
@@ -154,22 +120,57 @@ async function lepaskan(kelas, buku) {
                 <Link href="/operator/staf/wali-kelas" class="tombol tombol-sekunder tombol-kecil">Atur wali kelas</Link>
             </div>
 
-            <KotakDaftar class="mt-4" judul="Kelas" :jumlah="kelas.length" satuan="kelas" :tampil="baris.length">
-                <template #alat>
-                    <input
-                        v-model="cari"
-                        type="search"
-                        class="isian basis-full @2xl:w-64 @2xl:basis-auto"
-                        placeholder="Cari kelas atau wali kelas"
-                        aria-label="Cari kelas atau wali kelas"
-                    >
+            <KotakDaftar
+                class="mt-4"
+                judul="Kelas"
+                :jumlah="kelas.length"
+                satuan="kelas"
+                :tampil="baris.length"
+                :aktif="adaSaringan"
+                @atur-ulang="aturUlang"
+            >
+                <template #saringan>
+                    <div class="grid gap-x-4 gap-y-3 @xl:grid-cols-2 @4xl:grid-cols-[minmax(0,1fr)_auto_12rem_12rem]">
+                        <IsianCari id="cari-rapor" v-model="cari" placeholder="Kelas atau wali kelas" />
+                        <div class="min-w-0">
+                            <p class="label-kecil leading-6">Semester</p>
+                            <div class="segmen mt-2" role="group" aria-label="Jenis rapor">
+                                <button
+                                    v-for="satu in TAB"
+                                    :key="satu.nilai"
+                                    type="button"
+                                    class="segmen-butir grow justify-center"
+                                    :class="{ 'segmen-pilih': jenis === satu.nilai }"
+                                    :aria-pressed="jenis === satu.nilai"
+                                    @click="jenis = satu.nilai"
+                                >
+                                    {{ satu.kata }}
+                                </button>
+                            </div>
+                        </div>
+                        <div class="min-w-0">
+                            <label for="saring-jenjang" class="label-kecil">Jenjang</label>
+                            <select id="saring-jenjang" v-model="jenjang" class="isian mt-2">
+                                <option value="semua">Semua jenjang</option>
+                                <option v-for="nama in jenjangAda" :key="nama" :value="nama">{{ nama }}</option>
+                            </select>
+                        </div>
+                        <div class="min-w-0">
+                            <label for="saring-status" class="label-kecil">Status</label>
+                            <select id="saring-status" v-model="keadaan" class="isian mt-2">
+                                <option value="semua">Semua kelas</option>
+                                <option value="siap">Siap dicetak ({{ angka.siap }})</option>
+                                <option value="belum">Belum siap ({{ tampil.length - angka.siap }})</option>
+                            </select>
+                        </div>
+                    </div>
                 </template>
 
                 <p v-if="baris.length === 0" class="px-4 py-6 text-base text-slate-600 sm:px-5">
                     Tidak ada kelas yang cocok.
                 </p>
 
-                <div v-else class="divide-y divide-slate-100">
+                <DaftarGerak v-else tag="div" class="divide-y divide-slate-100">
                     <details v-for="satu in baris" :key="satu.id" class="group">
                         <summary class="flex cursor-pointer list-none items-center gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
                             <Ikon nama="panah" kelas="h-5 w-5 shrink-0 text-slate-400 transition-[rotate] group-open:rotate-90" />
@@ -187,7 +188,7 @@ async function lepaskan(kelas, buku) {
                                 <Lencana v-else-if="! satu.wali" warna="kuning">Tanpa wali kelas</Lencana>
                             </span>
                         </summary>
-    
+
                         <ul class="divide-y divide-slate-100 border-t border-slate-100 bg-slate-50">
                             <li v-for="buku in satu.buku" :key="buku.id" class="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3">
                                 <div class="min-w-0 grow">
@@ -209,7 +210,7 @@ async function lepaskan(kelas, buku) {
                             </li>
                         </ul>
                     </details>
-                </div>
+                </DaftarGerak>
             </KotakDaftar>
         </template>
     </Utama>

@@ -146,7 +146,7 @@ function ambil() {
 </script>
 
 <template>
-    <Utama atas-judul="Paket ujian" judul="Ambil dari bank" :keterangan="paket.nama" lebar="max-w-4xl">
+    <Utama judul="Ambil dari bank" :keterangan="paket.nama" lebar="max-w-4xl">
         <template #aksi>
             <Link :href="'/guru/paket/' + paket.id" class="tombol tombol-sekunder tombol-kecil">
                 <Ikon nama="kembali" kelas="h-5 w-5" />

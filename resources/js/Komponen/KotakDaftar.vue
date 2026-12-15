@@ -1,17 +1,23 @@
 <script setup>
 import Lencana from './Lencana.vue'
 
-// Kotak tabel di bawah kotak Filter, mengikuti gambar contoh pemilik produk 8
-// Desember 2026: judul dan jumlah, slot alat untuk cari dan tombol, isi, lalu
-// "Menampilkan 3 dari 10 siswa". Kotaknya @container, jadi isi memilih kartu
-// atau tabel menurut lebar kotak ini, bukan lebar layar.
+// Kotak daftar bergaya Paket soal, 15 Desember 2026: judul dan jumlah, slot
+// alat di kanan (misalnya Urutkan), saringan di dalam kotak, baris chip saring
+// cepat bersama Atur ulang, isi, lalu kaki. Menggantikan kotak Filter terpisah
+// 8 Desember 2026. Kotaknya @container, jadi isi memilih kartu atau tabel
+// menurut lebar kotak ini, bukan lebar layar.
 defineProps({
     judul: { type: String, required: true },
     jumlah: { type: Number, default: null },
     satuan: { type: String, default: '' },
-    // Kosong berarti kaki tidak ditulis.
+    // Kosong berarti kaki "Menampilkan 3 dari 10" tidak ditulis. Daftar
+    // berhalaman memakai KakiHalaman di slot bawaan.
     tampil: { type: Number, default: null },
+    // Ada saringan yang terpasang, jadi tombol Atur ulang ditulis.
+    aktif: { type: Boolean, default: false },
 })
+
+defineEmits(['atur-ulang'])
 </script>
 
 <template>
@@ -21,8 +27,19 @@ defineProps({
                 <h2 class="text-lg font-semibold wrap-break-word">{{ judul }}</h2>
                 <Lencana v-if="jumlah !== null" class="shrink-0 whitespace-nowrap">{{ jumlah }} {{ satuan }}</Lencana>
             </div>
-            <div v-if="$slots.alat" class="flex basis-full flex-wrap gap-2 @4xl:basis-auto">
+            <div v-if="$slots.alat" class="flex basis-full flex-wrap items-center gap-2 @4xl:basis-auto">
                 <slot name="alat" />
+            </div>
+        </div>
+
+        <div v-if="$slots.saringan || $slots.cepat || aktif" class="border-b border-slate-200 px-4 py-4 sm:px-5">
+            <slot name="saringan" />
+
+            <div v-if="$slots.cepat || aktif" class="flex flex-wrap items-center gap-2" :class="{ 'mt-4': $slots.saringan }">
+                <slot name="cepat" />
+                <button v-if="aktif" type="button" class="tombol tombol-sekunder tombol-kecil ml-auto" @click="$emit('atur-ulang')">
+                    Atur ulang
+                </button>
             </div>
         </div>
 

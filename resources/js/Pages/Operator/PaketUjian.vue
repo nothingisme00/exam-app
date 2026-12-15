@@ -1,15 +1,18 @@
 <script setup>
 import { Link } from '@inertiajs/vue3'
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import DaftarGerak from '../../Komponen/DaftarGerak.vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import KotakDaftar from '../../Komponen/KotakDaftar.vue'
 import Lencana from '../../Komponen/Lencana.vue'
-import NomorHalaman from '../../Komponen/NomorHalaman.vue'
+import ChipSaring from '../../Komponen/ChipSaring.vue'
+import IsianCari from '../../Komponen/IsianCari.vue'
+import KakiHalaman from '../../Komponen/KakiHalaman.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { lencanaPaket, melebihiKuota, saringPaketOperator, STATUS, statusPaket, urutkanPaket } from '../../beranda.js'
 import { sebutUjian } from '../../sebutan.js'
+import { pakaiHalaman } from '../../halaman.js'
 
 // Mengikuti gambar pemilik produk 15 Desember 2026: kartu status di atas, lalu
 // satu Daftar paket dengan saringan, saring cepat, urutan, dan halaman.
@@ -36,8 +39,6 @@ const jenjang = ref('semua')
 const cepat = ref(null)
 const cari = ref('')
 const urutan = ref('perhatian')
-const perHalaman = ref(20)
-const halaman = ref(1)
 
 const statusAda = computed(() => chipStatus.value.filter((satu) => satu.jumlah > 0))
 const jenisAda = computed(() => [...new Set(semua.value.map((paket) => paket.jenis_ujian))])
@@ -72,26 +73,14 @@ const tersaring = computed(() => urutkanPaket(
     saringPaketOperator(tanpaCepat.value, { cepat: cepat.value }),
     urutan.value,
 ))
-const jumlahHalaman = computed(() => Math.max(1, Math.ceil(tersaring.value.length / perHalaman.value)))
-const awal = computed(() => (halaman.value - 1) * perHalaman.value)
-const tampil = computed(() => tersaring.value.slice(awal.value, awal.value + perHalaman.value))
-
-watch([status, jenis, jenjang, cepat, cari, urutan, perHalaman], () => { halaman.value = 1 })
+const { halaman, per, awal, tampil, jumlahHalaman } = pakaiHalaman(tersaring)
 
 const bawahMapel = (satu) => [satu.jenjang, satu.jurusan].filter(Boolean).join(' · ') || satu.kelas
 const tombol = (satu) => (satu.status === 'diajukan' ? 'Periksa' : 'Lihat')
 </script>
 
 <template>
-    <Utama atas-judul="Manajemen ujian" judul="Paket soal" lebar="max-w-none">
-        <template #atas>
-            <nav class="flex min-w-0 items-center gap-1.5 text-sm text-slate-500" aria-label="Letak halaman">
-                <span class="truncate">Manajemen ujian</span>
-                <Ikon nama="panah" kelas="h-3.5 w-3.5 shrink-0" />
-                <span class="truncate font-medium text-slate-900" aria-current="page">Paket soal</span>
-            </nav>
-        </template>
-
+    <Utama judul="Paket soal" lebar="max-w-none">
         <template v-if="tahunAjaran" #bawah>
             <span class="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-merek-50 px-3 text-sm font-semibold text-merek-700">
                 <Ikon nama="tahun" kelas="h-4 w-4 shrink-0" />
@@ -144,7 +133,7 @@ const tombol = (satu) => (satu.status === 'diajukan' ? 'Periksa' : 'Lihat')
                 </div>
             </section>
 
-            <KotakDaftar judul="Daftar paket" :jumlah="semua.length" satuan="paket">
+            <KotakDaftar judul="Daftar paket" :jumlah="semua.length" satuan="paket" :aktif="!! adaSaringan" @atur-ulang="aturUlang">
                 <template #alat>
                     <label for="urutan-paket" class="self-center text-sm text-slate-600">Urutkan</label>
                     <select id="urutan-paket" v-model="urutan" class="isian min-w-0 grow py-2 @4xl:w-56 @4xl:grow-0">
@@ -154,21 +143,9 @@ const tombol = (satu) => (satu.status === 'diajukan' ? 'Periksa' : 'Lihat')
                     </select>
                 </template>
 
-                <div class="border-b border-slate-200 px-4 py-4 sm:px-5">
+                <template #saringan>
                     <div class="grid gap-x-4 gap-y-3 @xl:grid-cols-3 @4xl:grid-cols-[2fr_1fr_1fr_1fr]">
-                        <div class="min-w-0 @xl:col-span-3 @4xl:col-span-1">
-                            <label for="cari-paket" class="label-kecil">Cari</label>
-                            <div class="relative mt-2">
-                                <Ikon nama="cari" kelas="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-slate-400" />
-                                <input
-                                    id="cari-paket"
-                                    v-model="cari"
-                                    type="search"
-                                    class="isian pl-11"
-                                    placeholder="Nama paket, mapel, guru, atau kelas"
-                                >
-                            </div>
-                        </div>
+                        <IsianCari id="cari-paket" v-model="cari" class="@xl:col-span-3 @4xl:col-span-1" placeholder="Nama paket, mapel, guru, atau kelas" />
                         <div class="min-w-0">
                             <label for="saring-status" class="label-kecil">Status</label>
                             <select id="saring-status" v-model="status" class="isian mt-2">
@@ -191,28 +168,21 @@ const tombol = (satu) => (satu.status === 'diajukan' ? 'Periksa' : 'Lihat')
                             </select>
                         </div>
                     </div>
+                </template>
 
-                    <div v-if="saringCepat.length || adaSaringan" class="mt-4 flex flex-wrap items-center gap-2">
-                        <span v-if="saringCepat.length" class="text-sm text-slate-600">Saring cepat</span>
-                        <button
-                            v-for="satu in saringCepat"
-                            :key="satu.kunci"
-                            type="button"
-                            class="tekan inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium sm:min-h-9"
-                            :class="cepat === satu.kunci
-                                ? 'border-amber-400 bg-amber-50 text-amber-900'
-                                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'"
-                            :aria-pressed="cepat === satu.kunci"
-                            @click="cepat = cepat === satu.kunci ? null : satu.kunci"
-                        >
-                            {{ satu.nama }}
-                            <span class="font-semibold text-amber-700 tabular-nums">{{ satu.jumlah }}</span>
-                        </button>
-                        <button v-if="adaSaringan" type="button" class="tombol tombol-sekunder tombol-kecil ml-auto" @click="aturUlang">
-                            Atur ulang
-                        </button>
-                    </div>
-                </div>
+                <template v-if="saringCepat.length" #cepat>
+                    <span class="text-sm text-slate-600">Saring cepat</span>
+                    <ChipSaring
+                        v-for="satu in saringCepat"
+                        :key="satu.kunci"
+                        :aktif="cepat === satu.kunci"
+                        :jumlah="satu.jumlah"
+                        kuning
+                        @click="cepat = cepat === satu.kunci ? null : satu.kunci"
+                    >
+                        {{ satu.nama }}
+                    </ChipSaring>
+                </template>
 
                 <p v-if="! tersaring.length" class="px-4 py-8 text-center text-base text-slate-600 sm:px-5">
                     Tidak ada paket yang cocok.
@@ -256,7 +226,7 @@ const tombol = (satu) => (satu.status === 'diajukan' ? 'Periksa' : 'Lihat')
 
                     <table class="hidden w-full text-base @4xl:table">
                         <thead>
-                            <tr class="kepala-tabel text-xs tracking-[.06em] uppercase [&>th:last-child]:pr-5">
+                            <tr class="kepala-tabel [&>th:last-child]:pr-5">
                                 <th scope="col" class="w-12">No</th>
                                 <th scope="col">Paket</th>
                                 <th scope="col">Guru</th>
@@ -315,19 +285,7 @@ const tombol = (satu) => (satu.status === 'diajukan' ? 'Periksa' : 'Lihat')
                         </DaftarGerak>
                     </table>
 
-                    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 sm:px-5">
-                        <p class="text-sm text-slate-600">
-                            Menampilkan {{ awal + 1 }} sampai {{ awal + tampil.length }} dari {{ tersaring.length }} paket
-                        </p>
-
-                        <div class="flex flex-wrap items-center gap-3">
-                            <label for="per-halaman" class="sr-only">Jumlah per halaman</label>
-                            <select id="per-halaman" v-model.number="perHalaman" class="isian w-auto py-2">
-                                <option v-for="jumlah in [10, 20, 50]" :key="jumlah" :value="jumlah">{{ jumlah }} per halaman</option>
-                            </select>
-                            <NomorHalaman v-if="jumlahHalaman > 1" v-model="halaman" :jumlah="jumlahHalaman" label="Halaman daftar paket" />
-                        </div>
-                    </div>
+                    <KakiHalaman v-model:halaman="halaman" v-model:per="per" :awal="awal" :tampil="tampil.length" :jumlah="tersaring.length" :jumlah-halaman="jumlahHalaman" satuan="paket" />
                 </template>
             </KotakDaftar>
         </div>

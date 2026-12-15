@@ -7,9 +7,11 @@ import Ikon from '../../Komponen/Ikon.vue'
 import Isian from '../../Komponen/Isian.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import KotakDaftar from '../../Komponen/KotakDaftar.vue'
-import KotakFilter from '../../Komponen/KotakFilter.vue'
+import IsianCari from '../../Komponen/IsianCari.vue'
+import KakiHalaman from '../../Komponen/KakiHalaman.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
+import { pakaiHalaman } from '../../halaman.js'
 import { tanya } from '../../tanya.js'
 
 const props = defineProps({
@@ -48,9 +50,10 @@ const kategoriSaring = ref('semua')
 const jurusanSaring = ref(null)
 const cari = ref('')
 
-const adaSaringan = computed(() => kategoriSaring.value !== 'semua' || jurusanSaring.value !== null)
+const adaSaringan = computed(() => kategoriSaring.value !== 'semua' || jurusanSaring.value !== null || cari.value.trim() !== '')
 
 function aturUlang() {
+    cari.value = ''
     kategoriSaring.value = 'semua'
     jurusanSaring.value = null
 }
@@ -68,6 +71,7 @@ const mapelTampil = computed(() => {
             && (kata === '' || [mapel.nama, mapel.kode].some((isi) => isi.toLowerCase().includes(kata)))
     })
 })
+const { halaman, per, awal, tampil, jumlahHalaman } = pakaiHalaman(mapelTampil)
 
 function tambah() {
     sunting.value = null
@@ -127,7 +131,7 @@ async function hapus(mapel) {
 <template>
     <!-- Disamakan dengan halaman Siswa dan Guru, permintaan pemilik produk 8
          Desember 2026: kotak Filter lalu kotak tabel dan daftar kartu di HP. -->
-    <Utama judul="Data mata pelajaran" atas-judul="Data master" lebar="max-w-none">
+    <Utama judul="Data mata pelajaran" lebar="max-w-none">
         <template #aksi>
             <Link href="/operator/mapel/impor" class="tombol tombol-sekunder tombol-kecil">
                 <Ikon nama="unggah" kelas="h-5 w-5" />
@@ -192,51 +196,42 @@ async function hapus(mapel) {
         </Kosong>
 
         <template v-else>
-            <KotakFilter judul="Filter mata pelajaran" :aktif="adaSaringan" @atur-ulang="aturUlang">
-                <div class="grid gap-x-4 gap-y-3 @xl:grid-cols-2">
-                    <div class="min-w-0">
-                        <p class="label-kecil flex min-h-11 items-center">Kategori</p>
-                        <!-- Tombolnya boleh menyusut dan dirapatkan di HP, supaya
-                             keempatnya muat di 360 piksel tanpa digeser. -->
-                        <div class="segmen mt-2 flex w-full @xl:inline-flex @xl:w-auto" role="group" aria-label="Kategori">
-                            <button
-                                v-for="[nilai, label] in KATEGORI"
-                                :key="nilai"
-                                type="button"
-                                class="segmen-butir min-w-0 shrink grow basis-0 justify-center px-2 @xl:basis-auto @xl:px-4"
-                                :class="{ 'segmen-pilih': kategoriSaring === nilai }"
-                                :aria-pressed="kategoriSaring === nilai"
-                                @click="kategoriSaring = nilai"
-                            >
-                                {{ label }}
-                            </button>
-                        </div>
-                    </div>
-                    <div v-if="pilihanJurusan.length > 1" class="min-w-0">
-                        <label for="saring-jurusan" class="label-kecil flex min-h-11 items-center">Jurusan</label>
-                        <select id="saring-jurusan" v-model="jurusanSaring" class="isian mt-2">
-                            <option :value="null">Semua jurusan</option>
-                            <option v-for="nama in pilihanJurusan" :key="nama" :value="nama">{{ nama }}</option>
-                        </select>
-                    </div>
-                </div>
-            </KotakFilter>
-
             <KotakDaftar
-                class="mt-4"
                 judul="Daftar mata pelajaran"
                 :jumlah="daftar.length"
                 satuan="mapel"
-                :tampil="mapelTampil.length"
+                :aktif="adaSaringan"
+                @atur-ulang="aturUlang"
             >
-                <template #alat>
-                    <input
-                        v-model="cari"
-                        type="search"
-                        class="isian basis-full @2xl:w-64 @2xl:basis-auto"
-                        placeholder="Cari nama atau kode"
-                        aria-label="Cari nama atau kode mata pelajaran"
-                    >
+                <template #saringan>
+                    <div class="grid gap-x-4 gap-y-3 @xl:grid-cols-2 @4xl:grid-cols-[minmax(0,1fr)_auto_12rem]">
+                        <IsianCari id="cari-mapel" v-model="cari" placeholder="Nama atau kode" />
+                        <div class="min-w-0">
+                            <p class="label-kecil leading-6">Kategori</p>
+                            <!-- Tombolnya boleh menyusut dan dirapatkan di HP, supaya
+                                 keempatnya muat di 360 piksel tanpa digeser. -->
+                            <div class="segmen mt-2 flex w-full @xl:inline-flex @xl:w-auto" role="group" aria-label="Kategori">
+                                <button
+                                    v-for="[nilai, label] in KATEGORI"
+                                    :key="nilai"
+                                    type="button"
+                                    class="segmen-butir min-w-0 shrink grow basis-0 justify-center px-2 @xl:basis-auto @xl:px-4"
+                                    :class="{ 'segmen-pilih': kategoriSaring === nilai }"
+                                    :aria-pressed="kategoriSaring === nilai"
+                                    @click="kategoriSaring = nilai"
+                                >
+                                    {{ label }}
+                                </button>
+                            </div>
+                        </div>
+                        <div v-if="pilihanJurusan.length > 1" class="min-w-0">
+                            <label for="saring-jurusan" class="label-kecil">Jurusan</label>
+                            <select id="saring-jurusan" v-model="jurusanSaring" class="isian mt-2">
+                                <option :value="null">Semua jurusan</option>
+                                <option v-for="nama in pilihanJurusan" :key="nama" :value="nama">{{ nama }}</option>
+                            </select>
+                        </div>
+                    </div>
                 </template>
 
                 <p v-if="mapelTampil.length === 0" class="px-4 py-6 text-base text-slate-600 sm:px-5">
@@ -248,7 +243,7 @@ async function hapus(mapel) {
                      daftar ini. -->
                 <template v-else>
                     <DaftarGerak tag="ul" class="divide-y divide-slate-100 @min-[48rem]:hidden">
-                        <li v-for="mapel in mapelTampil" :key="mapel.id" class="flex items-start gap-3 px-4 py-3 sm:px-5">
+                        <li v-for="mapel in tampil" :key="mapel.id" class="flex items-start gap-3 px-4 py-3 sm:px-5">
                             <BulatanNama :nama="mapel.nama" ukuran="size-9" />
                             <div class="min-w-0 grow">
                                 <p class="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
@@ -287,11 +282,11 @@ async function hapus(mapel) {
                         </thead>
                         <DaftarGerak tag="tbody" class="divide-y divide-slate-100">
                             <tr
-                                v-for="(mapel, urut) in mapelTampil"
+                                v-for="(mapel, urut) in tampil"
                                 :key="mapel.id"
                                 class="align-middle [&>td]:px-3 [&>td]:py-3 [&>td:first-child]:pl-5 [&>td:last-child]:pr-5"
                             >
-                                <td class="tabular-nums text-slate-600">{{ urut + 1 }}</td>
+                                <td class="tabular-nums text-slate-600">{{ awal + urut + 1 }}</td>
                                 <td>
                                     <div class="flex items-center gap-3">
                                         <BulatanNama :nama="mapel.nama" />
@@ -320,6 +315,8 @@ async function hapus(mapel) {
                             </tr>
                         </DaftarGerak>
                     </table>
+
+                    <KakiHalaman v-model:halaman="halaman" v-model:per="per" :awal="awal" :tampil="tampil.length" :jumlah="mapelTampil.length" :jumlah-halaman="jumlahHalaman" satuan="mapel" />
                 </template>
             </KotakDaftar>
         </template>

@@ -10550,10 +10550,8 @@ di bawah kartu. Baris mapel yang dibuka, `lipatMapel`, `rentangSesi`, dan
    menit saja (`text-sm`) di bawahnya, tanpa jeda. Sempat satu baris
    "07:30 - 09:00 · 90 menit", lalu di hari yang sama pemilik produk minta
    lama ujiannya turun karena di kolom sempit terpotong jadi "45 m...".
-   Kepala tabel berlatar `merek-50` bertulisan `merek-700` dan `merek-800`,
-   Kelas semibold di tengah tegak, permintaan pemilik produk 29 November 2026.
-   Jangan memakai `text-slate-600` di kepala, kontrasnya turun di atas latar
-   berwarna.
+   Sejak 15 Desember 2026 kepalanya `slate-50` bertulisan abu seperti
+   `.kepala-tabel`, membatalkan latar `merek-50` 29 November 2026.
 10. **Jumlah siswa kelas kecil di bawah nama kelas,** "2 siswa", di tabel dan
     kartu HP, permintaan yang sama. Menggantikan "XII DKV 1 · 5" di butir 4.
     Kepala baris tetap `min-h-11`.
@@ -12756,7 +12754,8 @@ Hal yang gampang rusak:
    (`jumlah_soal_dikerjakan ?? soal()->count()`) dikurangi `jumlah_benar`,
    paling kecil 0, strip untuk yang tidak ikut. Ikut hilang bersama Benar
    sesudah jawaban dibuang.
-3. **Kepala tabel `bg-tinta` wajib kelas `bilah-tinta`,** supaya tulisannya
+3. **Dibatalkan 15 Desember 2026, kepala tabelnya `.kepala-tabel` biasa.**
+   **Kepala tabel `bg-tinta` wajib kelas `bilah-tinta`,** supaya tulisannya
    tetap putih di tema gelap. Kelas utilitas itu menimpa latar
    `.kepala-tabel` karena lapisan utilitas menang atas lapisan komponen.
 4. **Kotak bersambung lewat `.segmen`, `.segmen-butir`, dan `.segmen-pilih`
@@ -13302,6 +13301,9 @@ Halaman yang tampilannya sudah dipilih khusus (Beranda operator dan guru,
 Jadwal ujian, Jadwalkan ujian, Jadwal susulan, Hasil ujian operator,
 Pemantauan, Rekap nilai, Buku nilai, tulis soal) hanya kepalanya. Hal yang
 gampang rusak:
+
+**Kotak Filter terpisah dan `atas-judul` dibatalkan 15 Desember 2026,** lihat
+bagian gaya Paket soal di semua halaman di akhir berkas.
 
 1. **Dua komponen bersama:** `Komponen/KotakFilter.vue` (kartu `@container`,
    judul, Atur ulang lewat prop `aktif` dan emit `atur-ulang`) dan
@@ -14140,8 +14142,9 @@ rusak:
 
 **Pindah halaman halus** lewat View Transitions: `defaults.visitOptions` di
 `app.js` memasang `viewTransition` hanya untuk kunjungan GET penuh, yaitu bukan
-`preserveState`, tanpa `only`, dan bukan alamat `/siswa`. Simpan formulir, muat
-ulang sebagian (papan pantau, beranda Pengawasan), dan layar siswa tidak ikut.
+`preserveState`, tanpa `only`, dan bukan alamat `/siswa/ujian`. Simpan formulir,
+muat ulang sebagian (papan pantau, beranda Pengawasan), dan layar soal siswa
+tidak ikut.
 CSS-nya di akhir `app.css`: root memudar 180 ms dan yang baru naik 4 piksel.
 `#bilah-samping` dan `#nav-bawah` diberi `view-transition-name` supaya diam.
 **Jangan menamai benda lain,** karena tiap nama menambah satu potret dan bisa
@@ -14167,9 +14170,71 @@ rusak:
 2. **Baris di dalamnya tidak boleh `transition-colors`,** karena kelas
    utilitas itu menimpa transisi `transform` milik `gerak-pindah` dan barisnya
    melompat. Sudah dibuang dari baris Pengumpulan soal dan Rekap nilai.
-3. Tanpa gerak keluar dan tanpa gerak saat halaman dibuka. Papan pantau, Semua
-   siswa hari ini, dan daftar ratusan siswa di Jadwalkan ujian sengaja tidak
-   ikut.
+3. Tanpa gerak keluar dan tanpa gerak saat halaman dibuka. Daftar ratusan siswa
+   di Jadwalkan ujian sengaja tidak ikut.
 
 **Terlambat kuning** di Paket soal, beranda operator, Pengumpulan soal, dan
 Paket ujian guru, supaya merah hanya untuk Dikembalikan.
+
+## Perubahan 15 Desember 2026 sore: gaya Paket soal di semua halaman
+
+Pemilik produk minta gaya dan gerak halaman Paket soal diterapkan di seluruh
+aplikasi. Dipilih: operator, guru, superadmin, pengawas, dan beranda siswa
+ikut, dengan tiga unsur yaitu **jejak dan chip di kepala**, **saringan di dalam
+kotak daftar**, dan **nomor halaman**. Kartu ringkasan status tidak dipilih.
+Halaman khusus ikut ditata ulang, dan itu membatalkan kotak Filter terpisah
+serta `atas-judul` 8 Desember, kepala tabel biru tua Rekap nilai 4 Desember,
+kepala `merek-50` tabel kelas kali jam 29 November, dan kotak cari di kolom
+kanan Jadwal ujian 29 November. `Siswa/Ujian.vue` tidak disentuh. Server tidak
+berubah, tidak ada migrasi.
+
+Hal yang gampang rusak:
+
+1. **Jejak dihitung `Utama.vue`** dari butir menu yang `sedang` dan
+   `halaman.url`: judul kelompok, nama butir kalau halamannya turunan, lalu
+   judul. Halaman tidak menulisnya sendiri. Urutan yang menang: slot `atas`,
+   prop `atasJudul` (tinggal Rekap nilai), jejak, nama sekolah untuk guru di
+   HP. Tanpa tautan, karena tautan wajib berbentuk tombol. Di bawah 640 piksel
+   hanya induk langsungnya yang ditulis.
+2. **`keterangan` staf jadi chip yang juga tampil di HP,** jadi isinya wajib
+   pendek dan tidak mengulang isi halaman. Papan pantau satu ruang sengaja
+   tanpa keterangan, karena kartu sesinya sudah menulis jam dan ruang.
+3. **`KotakDaftar` bercelah `alat`, `saringan`, dan `cepat`.** `alat` untuk
+   tindakan dan Urutkan, `saringan` untuk `IsianCari` dan kotak pilihan,
+   `cepat` untuk `ChipSaring`. Atur ulang digambar kotaknya lewat prop `aktif`,
+   dan `adaSaringan` serta `aturUlang` di halaman wajib ikut kotak cari.
+   `KotakFilter.vue` sudah dihapus. Chip berangka nol tidak digambar.
+4. **Kotak pilihan di saringan paling sempit 12rem** kalau sebaris dengan
+   `.segmen`, kalau tidak Semua jenjang terlipat dua baris di 1366.
+5. **Nomor halaman lewat `pakaiHalaman(sumber, per)` di `resources/js/halaman.js`
+   dan `Komponen/KakiHalaman.vue`.** Bawaan 20, beranda operator 10. `sumber`
+   daftar yang sudah disaring dan diurutkan, dan `tampil` isi halaman itu, jadi
+   nomor baris `awal + urut + 1`. Siswa, Wali kelas, dan Rapor tidak
+   berhalaman: satu kelas, satu formulir yang dikirim utuh, dan akordeon. Jejak
+   superadmin berhalaman dari server.
+6. **`.kepala-tabel` kapital untuk semua tabel,** berjarak huruf `.04em`. Di
+   `.06em` tabel Guru meluap 5 piksel di 1366. Judul kolom yang bisa ditekan
+   berupa `<button>`, dan `.kepala-tabel button` mengembalikan kapitalnya,
+   karena browser mengatur ulang huruf button.
+7. **Baris yang hilang dilepas lewat `.gerak-keluar { display: none }`** di
+   `DaftarGerak.vue`. Vue menahan baris yang hilang dua bingkai, dan selama itu
+   baris di bawahnya terbaca belum pindah lalu melompat. Sebelum ini daftar
+   hanya meluncur waktu saringan dilepas, tidak waktu menyaring.
+8. **Kisi kartu siswa** di papan pantau, Semua siswa hari ini, dan Cari peserta
+   sekarang memakai `DaftarGerak`, jadi kartu yang terkunci meluncur ke atas.
+   Ini membatalkan butir 3 bagian sebelumnya. Daftar siswa Jadwalkan ujian
+   tetap tidak ikut.
+9. **Pindah halaman halus berlaku juga di layar siswa** kecuali alamat
+   berawalan `/siswa/ujian`.
+10. **Cari peserta di Pemantauan ada di kotak Ruang hari ini,** dan digambar
+    sendiri kalau hari itu tidak ada ujian, karena itu satu satunya pintu
+    mencari siswa ujian kemarin.
+11. **Putaran pop up Mohon tunggu hanya berjalan selama tampil,** lewat
+    `[data-memuat] .putaran-memuat`. Dulu berputar terus di balik layar.
+
+Diperiksa lewat browse di 1366 dan 360 piksel di porta 8020: operator 18
+halaman, guru 8, superadmin 6 (porta 8021 tanpa kode dari HP), pengawasan dengan
+dua ruang uji, dan beranda siswa. Tanpa geser ke samping, `.wadah-tabel` tanpa
+luap, saringan dan Atur ulang di sembilan halaman, nomor halaman dengan 25 mapel
+uji, dan mode gelap. Data ujinya sudah dihapus. Buku nilai guru, pengawas dari
+link, dan HP sungguhan belum dilihat. Tesnya `tests/js/halaman.test.js`.

@@ -119,7 +119,6 @@ function ubahNilai() {
 
 <template>
     <Utama
-        atas-judul="Paket ujian"
         :judul="paket.nama"
         :keterangan="[paket.mapel, paket.jenjang, 'Ulangan harian'].filter(Boolean).join(' · ')"
         lebar="max-w-4xl"

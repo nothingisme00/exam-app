@@ -1,10 +1,12 @@
 <script setup>
-import DaftarGerak from '../../Komponen/DaftarGerak.vue'
 import { Link, router, useForm, useRemember } from '@inertiajs/vue3'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import DaftarGerak from '../../Komponen/DaftarGerak.vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import { JENIS } from '../../Komponen/IsiSoal.vue'
+import IsianCari from '../../Komponen/IsianCari.vue'
 import KartuRilis from '../../Komponen/KartuRilis.vue'
+import KotakDaftar from '../../Komponen/KotakDaftar.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import TeksRumus from '../../Komponen/TeksRumus.vue'
 import Utama from '../../Layouts/Utama.vue'
@@ -484,250 +486,263 @@ function simpanKunci(satu) {
             </section>
             <p v-if="belumBisaCetak" class="mt-2 text-sm text-slate-600">{{ belumBisaCetak }}</p>
 
-            <input
-                v-if="rekap.length > 10"
-                v-model="kata"
-                type="search"
-                class="isian mt-4 sm:max-w-sm"
-                placeholder="Cari nama atau NISN"
-                aria-label="Cari siswa"
+            <!-- Cari, jenjang, dan kelas di dalam kotak daftar sejak 15 Desember
+                 2026, mengikuti Paket soal. -->
+            <KotakDaftar
+                v-if="rekap.length"
+                class="mt-4"
+                judul="Daftar siswa"
+                :jumlah="rekap.length"
+                satuan="siswa"
+                :aktif="mencari"
+                @atur-ulang="kata = ''"
             >
+                <!-- Kartu HP tidak punya judul kolom, jadi urutannya lewat kotak
+                     pilihan. Isinya sama dengan judul kolom tabel. -->
+                <template v-if="daftar.length > 1" #alat>
+                    <label class="flex grow items-center gap-2" :class="kelasHp">
+                        <span class="text-sm text-slate-600">Urutkan</span>
+                        <select v-model="urutHp" class="isian min-w-0 grow py-2">
+                            <option v-for="satu in PILIHAN_URUT" :key="satu.nilai" :value="satu.nilai">{{ satu.kata }}</option>
+                        </select>
+                    </label>
+                </template>
 
-            <p v-if="mencari && daftar.length === 0" class="kartu mt-4 text-center text-base text-slate-600">
-                Tidak ada siswa yang cocok.
-            </p>
+                <template #saringan>
+                    <div class="space-y-3">
+                        <IsianCari
+                            v-if="rekap.length > 10"
+                            id="cari-siswa"
+                            v-model="kata"
+                            :tampak-label="false"
+                            label="Cari siswa"
+                            placeholder="Cari nama atau NISN"
+                        />
 
-            <template v-if="! mencari && kelasAktif">
-                <!-- Tombol jenjang hanya kalau paketnya berisi lebih dari satu
-                     jenjang, pola tombol jenjang Jadwalkan ujian. -->
-                <div v-if="kelompok.length > 1" role="group" aria-label="Jenjang" class="segmen mt-4">
-                    <button
-                        v-for="satu in kelompok"
-                        :key="satu.kunci ?? 'lainnya'"
-                        type="button"
-                        class="segmen-butir"
-                        :class="{ 'segmen-pilih': jenjangAktif.kunci === satu.kunci }"
-                        :aria-pressed="jenjangAktif.kunci === satu.kunci"
-                        @click="pilihJenjang(satu.kunci)"
-                    >
-                        <span v-if="satu.kunci === null">{{ satu.nama }}</span>
-                        <span v-else><span class="sr-only sm:not-sr-only">Kelas </span>{{ satu.nama.replace('Kelas ', '') }}</span>
-                        <span class="text-sm font-normal opacity-80">{{ satu.jumlah }}</span>
-                    </button>
-                </div>
+                        <template v-if="! mencari && kelasAktif">
+                            <!-- Tombol jenjang hanya kalau paketnya berisi lebih dari satu
+                                 jenjang, pola tombol jenjang Jadwalkan ujian. -->
+                            <div v-if="kelompok.length > 1" role="group" aria-label="Jenjang" class="segmen">
+                                <button
+                                    v-for="satu in kelompok"
+                                    :key="satu.kunci ?? 'lainnya'"
+                                    type="button"
+                                    class="segmen-butir"
+                                    :class="{ 'segmen-pilih': jenjangAktif.kunci === satu.kunci }"
+                                    :aria-pressed="jenjangAktif.kunci === satu.kunci"
+                                    @click="pilihJenjang(satu.kunci)"
+                                >
+                                    <span v-if="satu.kunci === null">{{ satu.nama }}</span>
+                                    <span v-else><span class="sr-only sm:not-sr-only">Kelas </span>{{ satu.nama.replace('Kelas ', '') }}</span>
+                                    <span class="text-sm font-normal opacity-80">{{ satu.jumlah }}</span>
+                                </button>
+                            </div>
 
-                <!-- Kotak bersambung yang bisa digeser, keputusan pemilik produk
-                     4 Desember 2026. Panah di sampingnya dibuang. Tombol bernama
-                     kelas di bawah tabel dan panah papan ketik tetap ada. -->
-                <div ref="bilahKelas" class="mt-4 scroll-mt-24">
-                    <div role="tablist" aria-label="Kelas" class="segmen">
-                        <button
-                            v-for="satu in daftarKelas"
-                            :key="satu.kunci ?? 'tanpa'"
-                            type="button"
-                            role="tab"
-                            class="segmen-butir"
-                            :class="{ 'segmen-pilih': satu === kelasAktif }"
-                            :aria-selected="satu === kelasAktif"
-                            @click="pilihKelas(satu)"
-                        >
-                            {{ satu.nama }}
-                        </button>
+                            <!-- Kotak bersambung yang bisa digeser, keputusan pemilik produk
+                                 4 Desember 2026. Panah di sampingnya dibuang. Tombol bernama
+                                 kelas di bawah tabel dan panah papan ketik tetap ada. -->
+                            <div ref="bilahKelas" class="scroll-mt-24">
+                                <div role="tablist" aria-label="Kelas" class="segmen">
+                                    <button
+                                        v-for="satu in daftarKelas"
+                                        :key="satu.kunci ?? 'tanpa'"
+                                        type="button"
+                                        role="tab"
+                                        class="segmen-butir"
+                                        :class="{ 'segmen-pilih': satu === kelasAktif }"
+                                        :aria-selected="satu === kelasAktif"
+                                        @click="pilihKelas(satu)"
+                                    >
+                                        {{ satu.nama }}
+                                    </button>
+                                </div>
+                            </div>
+
+                            <p class="text-sm text-slate-600 tabular-nums">
+                                <span class="whitespace-nowrap font-semibold text-slate-900">{{ kelasAktif.nama }}</span>
+                                · <span class="whitespace-nowrap">{{ kelasAktif.jumlah }} siswa</span>
+                                · <span class="whitespace-nowrap">{{ kelasAktif.sudah_dinilai }} sudah dinilai</span>
+                                · <span class="whitespace-nowrap">Rata-rata kelas {{ desimal(kelasAktif.rata_rata) }}</span>
+                            </p>
+                        </template>
                     </div>
-                </div>
-                <p class="mt-3 text-sm text-slate-600 tabular-nums">
-                    <span class="whitespace-nowrap font-semibold text-slate-900">{{ kelasAktif.nama }}</span>
-                    · <span class="whitespace-nowrap">{{ kelasAktif.jumlah }} siswa</span>
-                    · <span class="whitespace-nowrap">{{ kelasAktif.sudah_dinilai }} sudah dinilai</span>
-                    · <span class="whitespace-nowrap">Rata-rata kelas {{ desimal(kelasAktif.rata_rata) }}</span>
+                </template>
+
+                <p v-if="mencari && daftar.length === 0" class="px-4 py-8 text-center text-base text-slate-600 sm:px-5">
+                    Tidak ada siswa yang cocok.
                 </p>
-            </template>
 
-            <!-- Di HP tiap siswa satu kartu, pola TabelPaket. Tabelnya baru
-                 mulai wadah 768 piksel, bukan layar md, sejak 28 November 2026,
-                 karena di 1024 dengan bilah samping terbuka wadahnya 688. -->
-            <div class="@container">
-            <!-- Kartu HP tidak punya judul kolom, jadi urutannya lewat kotak
-                 pilihan. Isinya sama dengan judul kolom tabel. -->
-            <label v-if="daftar.length > 1" class="mt-4 flex items-center justify-end gap-2" :class="kelasHp">
-                <span class="text-sm text-slate-600">Urutkan</span>
-                <select v-model="urutHp" class="isian w-auto py-2">
-                    <option v-for="satu in PILIHAN_URUT" :key="satu.nilai" :value="satu.nilai">{{ satu.kata }}</option>
-                </select>
-            </label>
-            <!-- Seluruh kartu satu tautan ke Lihat jawaban, tanpa tombol
-                 selebar kartu, supaya satu layar HP muat lebih banyak siswa. -->
-            <DaftarGerak tag="ul" v-if="daftar.length" class="daftar mt-4" :class="kelasHp">
-                <li v-for="satu in daftar" :key="satu.id">
-                    <component
-                        :is="bisaDilihat(satu) ? Link : 'div'"
-                        :href="bisaDilihat(satu) ? alamatLembar(satu) : undefined"
-                        :aria-label="bisaDilihat(satu) ? 'Lihat jawaban ' + satu.nama : undefined"
-                        class="flex items-center gap-3 px-4 py-3"
-                        :class="bisaDilihat(satu) ? 'transition-colors active:bg-slate-100' : ''"
-                    >
-                        <span class="w-6 shrink-0 text-right text-sm text-slate-500 tabular-nums">{{ satu.absen ?? '' }}</span>
-                        <div class="min-w-0 grow">
-                            <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-semibold">
-                                <span>{{ satu.nama }}</span>
-                                <Lencana v-for="tanda in penanda(satu)" :key="tanda.kata" :warna="tanda.warna">{{ tanda.kata }}</Lencana>
-                            </p>
-                            <p class="mt-0.5 text-sm text-slate-600 tabular-nums">
-                                <template v-if="mencari"><span class="whitespace-nowrap">{{ satu.kelas || 'Tanpa kelas' }}</span> · </template>
-                                <template v-for="(isi, ke) in keterangan(satu)" :key="ke">
-                                    <template v-if="ke"> · </template><span class="whitespace-nowrap">{{ isi }}</span>
-                                </template>
-                            </p>
-                            <p v-if="rincianTipe(satu).length" class="mt-0.5 flex flex-wrap gap-x-3 text-sm text-slate-600 tabular-nums">
-                                <span v-for="isi in rincianTipe(satu)" :key="isi" class="whitespace-nowrap">{{ isi }}</span>
-                            </p>
-                        </div>
-                        <span
-                            class="shrink-0 text-lg font-bold tabular-nums"
-                            :class="satu.nilai === null ? 'text-slate-400' : 'text-merek-700'"
-                        >{{ desimal(satu.nilai) }}</span>
-                        <Ikon v-if="bisaDilihat(satu)" nama="panah" kelas="h-5 w-5 shrink-0 text-slate-400" />
-                        <span v-else class="w-5 shrink-0"></span>
-                    </component>
-                </li>
-            </DaftarGerak>
-
-            <div v-if="daftar.length" class="wadah-tabel mt-4" :class="kelasTabel">
-                <table class="w-full border-collapse text-left text-base">
-                    <thead>
-                        <!-- Biru tua seperti bilah menu, keputusan pemilik produk 4 Desember
-                         2026. bilah-tinta menjaga tulisannya putih di tema gelap. -->
-                        <!-- Nama, Waktu, dan Nilai bisa ditekan untuk mengurutkan,
-                             keputusan pemilik produk 6 Desember 2026, pola judul
-                             kolom Setoran soal. -->
-                        <tr class="kepala-tabel bilah-tinta bg-tinta text-white [&>th]:border-tinta [&>th]:py-2 [&>th:last-child]:pr-4">
-                            <th class="w-px text-right" :rowspan="perTipe ? 2 : 1">No</th>
-                            <th :aria-sort="arahKolom('nama')" :rowspan="perTipe ? 2 : 1">
-                                <button type="button" class="-mx-2 inline-flex min-h-9 items-center gap-1 rounded-md px-2 font-semibold hover:bg-white/10" @click="urutLewat('nama')">
-                                    Nama
-                                    <span aria-hidden="true" :class="urut.kolom === 'nama' ? '' : 'opacity-50'">{{ urut.kolom === 'nama' ? (urut.naik ? '↑' : '↓') : '↕' }}</span>
-                                </button>
-                            </th>
-                            <th v-if="mencari" :rowspan="perTipe ? 2 : 1">Kelas</th>
-                            <th :rowspan="perTipe ? 2 : 1">NISN</th>
-                            <template v-if="perTipe">
-                                <th v-for="tipe in kolomJenis" :key="tipe.jenis" :colspan="tipe.soal === undefined ? 1 : tipe.sebagian ? 3 : 2" class="text-center">{{ tipe.nama }}</th>
-                                <th :colspan="adaSebagian ? 3 : 2" class="text-center font-extrabold">Semua soal</th>
-                            </template>
-                            <template v-else-if="! jawabanDibuang">
-                                <th class="text-right">Benar</th>
-                                <th class="text-right">Salah</th>
-                            </template>
-                            <th v-for="kolom in ['waktu', 'nilai']" :key="kolom" class="text-right" :aria-sort="arahKolom(kolom)" :rowspan="perTipe ? 2 : 1">
-                                <button type="button" class="-mx-2 inline-flex min-h-9 items-center gap-1 rounded-md px-2 font-semibold hover:bg-white/10" @click="urutLewat(kolom)">
-                                    <span aria-hidden="true" :class="urut.kolom === kolom ? '' : 'opacity-50'">{{ urut.kolom === kolom ? (urut.naik ? '↑' : '↓') : '↕' }}</span>
-                                    {{ kolom === 'waktu' ? 'Waktu' : 'Nilai' }}
-                                </button>
-                            </th>
-                            <th class="w-px" :rowspan="perTipe ? 2 : 1"><span class="sr-only">Lihat jawaban</span></th>
-                        </tr>
-                        <tr v-if="perTipe" class="kepala-tabel bilah-tinta bg-tinta text-sm text-white [&>th]:border-tinta [&>th]:py-1.5">
-                            <template v-for="tipe in kolomJenis" :key="tipe.jenis">
-                                <th v-if="tipe.soal === undefined" class="text-right">Skor /{{ tipe.maks }}</th>
-                                <template v-else>
-                                    <th class="text-right">Benar</th>
-                                    <th v-if="tipe.sebagian" class="text-right">Sebagian</th>
-                                    <th class="text-right">Salah</th>
-                                </template>
-                            </template>
-                            <th class="text-right font-extrabold">Benar</th>
-                            <th v-if="adaSebagian" class="text-right font-extrabold">Sebagian</th>
-                            <th class="text-right font-extrabold">Salah</th>
-                        </tr>
-                    </thead>
-                    <!-- Rapat seperti buku nilai, satu siswa satu baris dan
-                         selang seling, keputusan pemilik produk 4 Desember
-                         2026. Seluruh baris bisa diketuk, dan tautan di sel
-                         terakhir untuk papan ketik dan pembaca layar. -->
-                    <DaftarGerak tag="tbody" class="divide-y divide-slate-100">
-                        <tr
-                            v-for="satu in daftar"
-                            :key="satu.id"
-                            class="even:bg-slate-50 [&>td]:px-3 [&>td]:py-3 [&>td]:align-middle [&>td:first-child]:pl-5 [&>td:last-child]:pr-3"
-                            :class="bisaDilihat(satu) ? 'cursor-pointer hover:bg-merek-50' : ''"
-                            @click="bisaDilihat(satu) && router.visit(alamatLembar(satu))"
+                <!-- Seluruh kartu satu tautan ke Lihat jawaban, tanpa tombol
+                     selebar kartu, supaya satu layar HP muat lebih banyak siswa. -->
+                <DaftarGerak v-if="daftar.length" tag="ul" class="divide-y divide-slate-100" :class="kelasHp">
+                    <li v-for="satu in daftar" :key="satu.id">
+                        <component
+                            :is="bisaDilihat(satu) ? Link : 'div'"
+                            :href="bisaDilihat(satu) ? alamatLembar(satu) : undefined"
+                            :aria-label="bisaDilihat(satu) ? 'Lihat jawaban ' + satu.nama : undefined"
+                            class="flex items-center gap-3 px-4 py-3 sm:px-5"
+                            :class="bisaDilihat(satu) ? 'tekan hover:bg-slate-50' : ''"
                         >
-                            <td class="w-px text-right text-slate-500 tabular-nums">{{ satu.absen ?? '' }}</td>
-                            <td>
-                                <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                    <span class="font-semibold">{{ satu.nama }}</span>
+                            <span class="w-6 shrink-0 text-right text-sm text-slate-500 tabular-nums">{{ satu.absen ?? '' }}</span>
+                            <div class="min-w-0 grow">
+                                <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-semibold">
+                                    <span>{{ satu.nama }}</span>
                                     <Lencana v-for="tanda in penanda(satu)" :key="tanda.kata" :warna="tanda.warna">{{ tanda.kata }}</Lencana>
                                 </p>
-                            </td>
-                            <td v-if="mencari" class="whitespace-nowrap">{{ satu.kelas || 'Tanpa kelas' }}</td>
-                            <td class="whitespace-nowrap text-slate-600 tabular-nums">{{ satu.nomor_induk ?? satu.identitas }}</td>
-                            <template v-if="perTipe">
+                                <p class="mt-0.5 text-sm text-slate-600 tabular-nums">
+                                    <template v-if="mencari"><span class="whitespace-nowrap">{{ satu.kelas || 'Tanpa kelas' }}</span> · </template>
+                                    <template v-for="(isi, ke) in keterangan(satu)" :key="ke">
+                                        <template v-if="ke"> · </template><span class="whitespace-nowrap">{{ isi }}</span>
+                                    </template>
+                                </p>
+                                <p v-if="rincianTipe(satu).length" class="mt-0.5 flex flex-wrap gap-x-3 text-sm text-slate-600 tabular-nums">
+                                    <span v-for="isi in rincianTipe(satu)" :key="isi" class="whitespace-nowrap">{{ isi }}</span>
+                                </p>
+                            </div>
+                            <span
+                                class="shrink-0 text-lg font-bold tabular-nums"
+                                :class="satu.nilai === null ? 'text-slate-400' : 'text-merek-700'"
+                            >{{ desimal(satu.nilai) }}</span>
+                            <Ikon v-if="bisaDilihat(satu)" nama="panah" kelas="h-5 w-5 shrink-0 text-slate-400" />
+                            <span v-else class="w-5 shrink-0"></span>
+                        </component>
+                    </li>
+                </DaftarGerak>
+
+                <div v-if="daftar.length" :class="kelasTabel">
+                    <table class="w-full border-collapse text-left text-base">
+                        <thead>
+                            <!-- Nama, Waktu, dan Nilai bisa ditekan untuk mengurutkan,
+                                 keputusan pemilik produk 6 Desember 2026, pola judul
+                                 kolom Setoran soal. -->
+                            <tr class="kepala-tabel [&>th]:py-2 [&>th:last-child]:pr-4">
+                                <th class="w-px text-right" :rowspan="perTipe ? 2 : 1">No</th>
+                                <th :aria-sort="arahKolom('nama')" :rowspan="perTipe ? 2 : 1">
+                                    <button type="button" class="-mx-2 inline-flex min-h-9 items-center gap-1 rounded-md px-2 font-semibold hover:bg-slate-100" @click="urutLewat('nama')">
+                                        Nama
+                                        <span aria-hidden="true" :class="urut.kolom === 'nama' ? '' : 'opacity-50'">{{ urut.kolom === 'nama' ? (urut.naik ? '↑' : '↓') : '↕' }}</span>
+                                    </button>
+                                </th>
+                                <th v-if="mencari" :rowspan="perTipe ? 2 : 1">Kelas</th>
+                                <th :rowspan="perTipe ? 2 : 1">NISN</th>
+                                <template v-if="perTipe">
+                                    <th v-for="tipe in kolomJenis" :key="tipe.jenis" :colspan="tipe.soal === undefined ? 1 : tipe.sebagian ? 3 : 2" class="text-center">{{ tipe.nama }}</th>
+                                    <th :colspan="adaSebagian ? 3 : 2" class="text-center font-extrabold">Semua soal</th>
+                                </template>
+                                <template v-else-if="! jawabanDibuang">
+                                    <th class="text-right">Benar</th>
+                                    <th class="text-right">Salah</th>
+                                </template>
+                                <th v-for="kolom in ['waktu', 'nilai']" :key="kolom" class="text-right" :aria-sort="arahKolom(kolom)" :rowspan="perTipe ? 2 : 1">
+                                    <button type="button" class="-mx-2 inline-flex min-h-9 items-center gap-1 rounded-md px-2 font-semibold hover:bg-slate-100" @click="urutLewat(kolom)">
+                                        <span aria-hidden="true" :class="urut.kolom === kolom ? '' : 'opacity-50'">{{ urut.kolom === kolom ? (urut.naik ? '↑' : '↓') : '↕' }}</span>
+                                        {{ kolom === 'waktu' ? 'Waktu' : 'Nilai' }}
+                                    </button>
+                                </th>
+                                <th class="w-px" :rowspan="perTipe ? 2 : 1"><span class="sr-only">Lihat jawaban</span></th>
+                            </tr>
+                            <tr v-if="perTipe" class="kepala-tabel [&>th]:py-1.5">
                                 <template v-for="tipe in kolomJenis" :key="tipe.jenis">
-                                    <td v-if="tipe.soal === undefined" class="text-right tabular-nums">{{ satu.nilai === null ? '-' : skorEsai(satu, tipe) }}</td>
+                                    <th v-if="tipe.soal === undefined" class="text-right">Skor /{{ tipe.maks }}</th>
                                     <template v-else>
-                                        <td class="text-right tabular-nums">{{ satu.nilai === null ? '-' : angkaTipe(satu, tipe) }}</td>
-                                        <td v-if="tipe.sebagian" class="text-right tabular-nums">{{ satu.nilai === null ? '-' : sebagianTipe(satu, tipe) }}</td>
-                                        <td class="text-right tabular-nums">{{ satu.nilai === null ? '-' : salahTipe(satu, tipe) }}</td>
+                                        <th class="text-right">Benar</th>
+                                        <th v-if="tipe.sebagian" class="text-right">Sebagian</th>
+                                        <th class="text-right">Salah</th>
                                     </template>
                                 </template>
-                            </template>
-                            <!-- Semua soal sesudah kolom per tipe dan lebih tebal,
-                                 permintaan pemilik produk 13 Desember 2026. -->
-                            <td v-if="! jawabanDibuang" class="text-right tabular-nums" :class="perTipe ? 'font-bold' : ''">{{ satu.nilai === null ? '-' : satu.jumlah_benar }}</td>
-                            <td v-if="adaSebagian" class="text-right font-bold tabular-nums">{{ satu.nilai === null ? '-' : satu.sebagian ?? 0 }}</td>
-                            <td v-if="! jawabanDibuang" class="text-right tabular-nums" :class="perTipe ? 'font-bold' : ''">{{ salah(satu) }}</td>
-                            <td class="whitespace-nowrap text-right text-slate-600 tabular-nums">
-                                {{ satu.lama_menit !== null ? satu.lama_menit + ' menit' : '-' }}
-                            </td>
-                            <!-- Tebal warna sekolah tanpa warna kategori, karena
-                                 paket tidak punya KKM dan warna bisa terbaca lulus
-                                 atau gagal. -->
-                            <td
-                                class="text-right font-bold tabular-nums"
-                                :class="satu.nilai === null ? 'text-slate-400' : 'text-merek-700'"
-                            >{{ desimal(satu.nilai) }}</td>
-                            <td class="w-px">
-                                <Link
-                                    v-if="bisaDilihat(satu)"
-                                    :href="alamatLembar(satu)"
-                                    :aria-label="'Lihat jawaban ' + satu.nama"
-                                    title="Lihat jawaban"
-                                    class="flex size-7 items-center justify-center rounded-tombol text-slate-400 hover:text-merek-700"
-                                    @click.stop
-                                >
-                                    <Ikon nama="panah" kelas="h-5 w-5" />
-                                </Link>
-                            </td>
-                        </tr>
-                    </DaftarGerak>
-                </table>
-            </div>
-            </div>
+                                <th class="text-right font-extrabold">Benar</th>
+                                <th v-if="adaSebagian" class="text-right font-extrabold">Sebagian</th>
+                                <th class="text-right font-extrabold">Salah</th>
+                            </tr>
+                        </thead>
+                        <!-- Rapat seperti buku nilai, satu siswa satu baris dan
+                             selang seling, keputusan pemilik produk 4 Desember
+                             2026. Seluruh baris bisa diketuk, dan tautan di sel
+                             terakhir untuk papan ketik dan pembaca layar. -->
+                        <DaftarGerak tag="tbody" class="divide-y divide-slate-100">
+                            <tr
+                                v-for="satu in daftar"
+                                :key="satu.id"
+                                class="even:bg-slate-50 [&>td]:px-3 [&>td]:py-3 [&>td]:align-middle [&>td:first-child]:pl-5 [&>td:last-child]:pr-3"
+                                :class="bisaDilihat(satu) ? 'cursor-pointer hover:bg-merek-50' : ''"
+                                @click="bisaDilihat(satu) && router.visit(alamatLembar(satu))"
+                            >
+                                <td class="w-px text-right text-slate-500 tabular-nums">{{ satu.absen ?? '' }}</td>
+                                <td>
+                                    <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                        <span class="font-semibold">{{ satu.nama }}</span>
+                                        <Lencana v-for="tanda in penanda(satu)" :key="tanda.kata" :warna="tanda.warna">{{ tanda.kata }}</Lencana>
+                                    </p>
+                                </td>
+                                <td v-if="mencari" class="whitespace-nowrap">{{ satu.kelas || 'Tanpa kelas' }}</td>
+                                <td class="whitespace-nowrap text-slate-600 tabular-nums">{{ satu.nomor_induk ?? satu.identitas }}</td>
+                                <template v-if="perTipe">
+                                    <template v-for="tipe in kolomJenis" :key="tipe.jenis">
+                                        <td v-if="tipe.soal === undefined" class="text-right tabular-nums">{{ satu.nilai === null ? '-' : skorEsai(satu, tipe) }}</td>
+                                        <template v-else>
+                                            <td class="text-right tabular-nums">{{ satu.nilai === null ? '-' : angkaTipe(satu, tipe) }}</td>
+                                            <td v-if="tipe.sebagian" class="text-right tabular-nums">{{ satu.nilai === null ? '-' : sebagianTipe(satu, tipe) }}</td>
+                                            <td class="text-right tabular-nums">{{ satu.nilai === null ? '-' : salahTipe(satu, tipe) }}</td>
+                                        </template>
+                                    </template>
+                                </template>
+                                <!-- Semua soal sesudah kolom per tipe dan lebih tebal,
+                                     permintaan pemilik produk 13 Desember 2026. -->
+                                <td v-if="! jawabanDibuang" class="text-right tabular-nums" :class="perTipe ? 'font-bold' : ''">{{ satu.nilai === null ? '-' : satu.jumlah_benar }}</td>
+                                <td v-if="adaSebagian" class="text-right font-bold tabular-nums">{{ satu.nilai === null ? '-' : satu.sebagian ?? 0 }}</td>
+                                <td v-if="! jawabanDibuang" class="text-right tabular-nums" :class="perTipe ? 'font-bold' : ''">{{ salah(satu) }}</td>
+                                <td class="whitespace-nowrap text-right text-slate-600 tabular-nums">
+                                    {{ satu.lama_menit !== null ? satu.lama_menit + ' menit' : '-' }}
+                                </td>
+                                <!-- Tebal warna sekolah tanpa warna kategori, karena
+                                     paket tidak punya KKM dan warna bisa terbaca lulus
+                                     atau gagal. -->
+                                <td
+                                    class="text-right font-bold tabular-nums"
+                                    :class="satu.nilai === null ? 'text-slate-400' : 'text-merek-700'"
+                                >{{ desimal(satu.nilai) }}</td>
+                                <td class="w-px">
+                                    <Link
+                                        v-if="bisaDilihat(satu)"
+                                        :href="alamatLembar(satu)"
+                                        :aria-label="'Lihat jawaban ' + satu.nama"
+                                        title="Lihat jawaban"
+                                        class="flex size-7 items-center justify-center rounded-tombol text-slate-400 hover:text-merek-700"
+                                        @click.stop
+                                    >
+                                        <Ikon nama="panah" kelas="h-5 w-5" />
+                                    </Link>
+                                </td>
+                            </tr>
+                        </DaftarGerak>
+                    </table>
+                </div>
 
-            <!-- Diulang di bawah tabel dengan nama kelas tujuannya, supaya guru
-                 yang sudah menggulir sampai bawah tidak perlu naik lagi. -->
-            <div v-if="! mencari && kelasAktif && daftarKelas.length > 1" class="mt-4 flex flex-wrap justify-between gap-2">
-                <button
-                    type="button"
-                    class="tombol tombol-sekunder tombol-kecil"
-                    :class="sebelumnya ? '' : 'invisible'"
-                    :disabled="! sebelumnya"
-                    @click="pilihKelas(sebelumnya)"
-                >
-                    <Ikon nama="kembali" kelas="h-5 w-5 shrink-0" />
-                    {{ sebelumnya?.nama }}
-                </button>
-                <button
-                    type="button"
-                    class="tombol tombol-sekunder tombol-kecil"
-                    :class="berikutnya ? '' : 'invisible'"
-                    :disabled="! berikutnya"
-                    @click="pilihKelas(berikutnya)"
-                >
-                    {{ berikutnya?.nama }}
-                    <Ikon nama="panah" kelas="h-5 w-5 shrink-0" />
-                </button>
-            </div>
+                <!-- Diulang di bawah tabel dengan nama kelas tujuannya, supaya guru
+                     yang sudah menggulir sampai bawah tidak perlu naik lagi. -->
+                <div v-if="! mencari && kelasAktif && daftarKelas.length > 1" class="flex flex-wrap justify-between gap-2 border-t border-slate-200 px-4 py-3 sm:px-5">
+                    <button
+                        type="button"
+                        class="tombol tombol-sekunder tombol-kecil"
+                        :class="sebelumnya ? '' : 'invisible'"
+                        :disabled="! sebelumnya"
+                        @click="pilihKelas(sebelumnya)"
+                    >
+                        <Ikon nama="kembali" kelas="h-5 w-5 shrink-0" />
+                        {{ sebelumnya?.nama }}
+                    </button>
+                    <button
+                        type="button"
+                        class="tombol tombol-sekunder tombol-kecil"
+                        :class="berikutnya ? '' : 'invisible'"
+                        :disabled="! berikutnya"
+                        @click="pilihKelas(berikutnya)"
+                    >
+                        {{ berikutnya?.nama }}
+                        <Ikon nama="panah" kelas="h-5 w-5 shrink-0" />
+                    </button>
+                </div>
+            </KotakDaftar>
         </template>
 
         <p v-else-if="jawabanDibuang" class="kartu mt-4 text-base text-slate-600">

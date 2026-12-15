@@ -300,7 +300,7 @@ const kosong = useForm({ ruangan: '', jadwal_mulai: '', jadwal_selesai: '' })
 </script>
 
 <template>
-    <Utama atas-judul="Manajemen ujian · Jadwal ujian" judul="Jadwal susulan" lebar="max-w-3xl">
+    <Utama judul="Jadwal susulan" lebar="max-w-3xl">
         <template #aksi>
             <Link href="/operator/sesi" class="tombol tombol-sekunder tombol-kecil">
                 <Ikon nama="kembali" kelas="h-5 w-5" />

@@ -508,6 +508,10 @@ body {
         transition: transform 200ms var(--ease-muncul);
     }
 
+    .gerak-keluar {
+        display: none !important;
+    }
+
     .gerak-masuk {
         transition: opacity 200ms var(--ease-muncul), transform 200ms var(--ease-muncul);
     }
@@ -1041,7 +1045,9 @@ body {
         }
     }
 
-    /* Baris judul tabel. Huruf biasa, bukan kapital, sejak Gaya Berwarna. */
+    /* Baris judul tabel. Kapital kecil berjarak sejak 15 Desember 2026,
+       mengikuti Paket soal, membatalkan huruf biasa Gaya Berwarna. Satu aturan
+       untuk semua tabel, jadi halaman tidak menulis kelas kapitalnya sendiri. */
     /* Kotak bersambung berlatar abu, pilihan terpilih jadi kotak putih timbul.
        Dipakai pilihan kelas dan jenjang Rekap nilai sejak 4 Desember 2026.
        Bisa digeser ke samping kalau tidak muat. */
@@ -1058,7 +1064,13 @@ body {
     }
 
     .kepala-tabel {
-        @apply bg-slate-50 text-left text-sm font-semibold text-slate-600 [&>th]:border-b [&>th]:border-slate-200 [&>th]:px-3 [&>th]:py-3 [&>th]:whitespace-nowrap [&>th:first-child]:pl-5;
+        @apply bg-slate-50 text-left text-xs font-semibold tracking-[.04em] text-slate-600 uppercase [&>th]:border-b [&>th]:border-slate-200 [&>th]:px-3 [&>th]:py-3 [&>th]:whitespace-nowrap [&>th:first-child]:pl-5;
+    }
+
+    /* Judul kolom yang bisa ditekan berupa button, dan browser mengembalikan
+       button ke huruf biasa. */
+    .kepala-tabel button {
+        text-transform: inherit;
     }
 
     /* Label kecil di layar staf, misalnya Soal nomor 3. Jangan dipakai di
@@ -1424,7 +1436,12 @@ body {
     }
 
     .putaran-memuat {
-        @apply h-6 w-6 shrink-0 rounded-full border-3 border-merek-200 border-t-merek-700 motion-safe:animate-spin;
+        @apply h-6 w-6 shrink-0 rounded-full border-3 border-merek-200 border-t-merek-700;
+    }
+
+    /* Berputar hanya selama tampil, supaya HP tidak menggambar terus. */
+    [data-memuat] .putaran-memuat {
+        @apply motion-safe:animate-spin;
     }
 
     @media (prefers-reduced-motion: reduce) {

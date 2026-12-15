@@ -21,6 +21,32 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-15-2',
+        'versi' => '2.00',
+        'guru' => [
+            [
+                'ikon' => 'beranda',
+                'judul' => 'Tampilan seragam di semua halaman',
+                'isi' => [
+                    'Saringan dan cari kini di dalam kotak daftar',
+                    'Daftar panjang dibagi per halaman',
+                    'Rekap nilai lebih terang dan rapi',
+                ],
+            ],
+        ],
+        'operator' => [
+            [
+                'ikon' => 'beranda',
+                'judul' => 'Tampilan seragam di semua halaman',
+                'isi' => [
+                    'Saringan dan cari kini di dalam kotak daftar',
+                    'Daftar panjang dibagi per halaman',
+                    'Letak menu tertulis di atas judul halaman',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-12-15',
         'versi' => '1.99',
         'guru' => [

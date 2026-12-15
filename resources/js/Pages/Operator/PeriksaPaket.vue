@@ -142,7 +142,6 @@ async function buangJawaban() {
 
 <template>
     <Utama
-        atas-judul="Manajemen ujian · Paket soal"
         :judul="paket.nama"
         :keterangan="paket.guru ?? 'guru sudah dihapus'"
         lebar="max-w-4xl"

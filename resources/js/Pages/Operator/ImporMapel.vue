@@ -44,7 +44,7 @@ function simpan() {
 </script>
 
 <template>
-    <Utama atas-judul="Data master · Mata pelajaran" judul="Impor mata pelajaran" lebar="max-w-none">
+    <Utama judul="Impor mata pelajaran" lebar="max-w-none">
         <template #aksi>
             <Link href="/operator/mapel" class="tombol tombol-sekunder tombol-kecil">
                 <Ikon nama="kembali" kelas="h-5 w-5" />

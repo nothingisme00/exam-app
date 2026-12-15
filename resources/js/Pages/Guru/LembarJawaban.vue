@@ -111,7 +111,7 @@ onUnmounted(() => window.removeEventListener('keydown', tanganiTombol))
 </script>
 
 <template>
-    <Utama atas-judul="Hasil ujian" :judul="peserta.nama" :keterangan="paket.nama + ' · ' + peserta.nomor" lebar="max-w-3xl">
+    <Utama :judul="peserta.nama" :keterangan="paket.nama + ' · ' + peserta.nomor" lebar="max-w-3xl">
         <template #status>
             <span class="pil">
                 <template v-if="peserta.nilai !== null">Nilai {{ peserta.nilai }}</template>

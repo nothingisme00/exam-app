@@ -3,7 +3,9 @@ import { Link, router, usePage } from '@inertiajs/vue3'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import AlarmWajib from '../../Komponen/AlarmWajib.vue'
 import BarisPeserta, { KEADAAN } from '../../Komponen/BarisPeserta.vue'
+import DaftarGerak from '../../Komponen/DaftarGerak.vue'
 import Ikon from '../../Komponen/Ikon.vue'
+import IsianCari from '../../Komponen/IsianCari.vue'
 import KartuPopup from '../../Komponen/KartuPopup.vue'
 import PulihkanRuang from '../../Komponen/PulihkanRuang.vue'
 import SaringKeadaan from '../../Komponen/SaringKeadaan.vue'
@@ -84,7 +86,6 @@ let detak = null
 const jumlahHadir = computed(() => peserta.value.filter((satu) => hadir.value.includes(satu.id)).length)
 const persenHadir = computed(() => (peserta.value.length ? Math.round(jumlahHadir.value / peserta.value.length * 100) : 0))
 
-const jadwal = computed(() => props.sesi.mulai + ' - ' + props.sesi.selesai)
 const alamatCetak = computed(() => '/pengawas/sesi/' + props.sesi.id + '/daftar-hadir')
 
 // Satu kartu per siswa, termasuk siswa susulan yang ujian pertamanya sudah
@@ -489,7 +490,7 @@ onUnmounted(() => {
          tepat di nama ruangnya. Mapel, ujian, dan jam ada di kartu sesi. Bilah
          Buka sesi disembunyikan selama papan ketik terbuka, supaya tidak
          menutupi kotak cari. -->
-    <Utama :judul="sesi.ruangan" :keterangan="jadwal" lebar="max-w-7xl" :kaki-saat-mengetik="false">
+    <Utama :judul="sesi.ruangan" lebar="max-w-7xl" :kaki-saat-mengetik="false">
         <template v-if="! dariLink" #aksi>
             <!-- Pindah ke ruang sebelum dan sesudahnya tanpa kembali ke tabel,
                  keputusan pemilik produk 3 Desember 2026. Operator saja. -->
@@ -733,13 +734,7 @@ onUnmounted(() => {
 
                 <div class="mt-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                     <SaringKeadaan v-model="saring" :ringkasan="angka" class="min-w-0" />
-                    <input
-                        v-model="cariSiswa"
-                        type="search"
-                        class="isian lg:w-64 lg:shrink-0"
-                        placeholder="Cari nama atau username"
-                        aria-label="Cari nama atau username"
-                    >
+                    <IsianCari id="cari-siswa" v-model="cariSiswa" class="lg:w-64 lg:shrink-0" :tampak-label="false" label="Cari nama atau username" placeholder="Cari nama atau username" />
                 </div>
 
                 <div
@@ -768,7 +763,7 @@ onUnmounted(() => {
                             Ujian berurutan
                             <span class="font-medium text-slate-600">· {{ tampilUrutan.length }} siswa</span>
                         </h3>
-                        <ul class="mt-2 space-y-3">
+                        <DaftarGerak tag="ul" class="mt-2 space-y-3">
                             <BarisPeserta
                                 v-for="orang in tampilUrutan"
                                 :key="orang.id"
@@ -777,7 +772,7 @@ onUnmounted(() => {
                                 :alasan="alasanBukaKembali"
                                 @berubah="segarkan"
                             />
-                        </ul>
+                        </DaftarGerak>
                     </div>
 
                     <template v-if="pilahTampil">
@@ -797,7 +792,7 @@ onUnmounted(() => {
                                 </span>
                             </p>
 
-                            <ul class="kisi-siswa mt-2">
+                            <DaftarGerak tag="ul" class="kisi-siswa mt-2">
                                 <BarisPeserta
                                     v-for="orang in kelompok.peserta"
                                     :key="orang.id"
@@ -806,7 +801,7 @@ onUnmounted(() => {
                                     :alasan="alasanBukaKembali"
                                     @berubah="segarkan"
                                 />
-                            </ul>
+                            </DaftarGerak>
                         </div>
                     </template>
 
@@ -815,7 +810,7 @@ onUnmounted(() => {
                             {{ tampilBiasa[0].mapel }}
                             <span class="font-medium text-slate-600">· {{ tampilBiasa.length }} siswa</span>
                         </h3>
-                        <ul class="kisi-siswa" :class="{ 'mt-2': tampilUrutan.length }">
+                        <DaftarGerak tag="ul" class="kisi-siswa" :class="{ 'mt-2': tampilUrutan.length }">
                             <BarisPeserta
                                 v-for="orang in tampilBiasa"
                                 :key="orang.id"
@@ -824,7 +819,7 @@ onUnmounted(() => {
                                 :alasan="alasanBukaKembali"
                                 @berubah="segarkan"
                             />
-                        </ul>
+                        </DaftarGerak>
                     </div>
                 </template>
             </section>

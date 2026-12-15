@@ -7,7 +7,7 @@ import Isian from '../../Komponen/Isian.vue'
 import KartuPopup from '../../Komponen/KartuPopup.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import KotakDaftar from '../../Komponen/KotakDaftar.vue'
-import KotakFilter from '../../Komponen/KotakFilter.vue'
+import IsianCari from '../../Komponen/IsianCari.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import BulatanNama from '../../Komponen/BulatanNama.vue'
 import Utama from '../../Layouts/Utama.vue'
@@ -38,10 +38,11 @@ const cari = ref('')
 
 const daftarJenjang = computed(() => [...new Map(props.kelas.map((satu) => [satu.tingkat, satu.jenjang])).entries()])
 
-const adaSaringan = computed(() => Object.values(saring.value).some((nilai) => nilai !== null))
+const adaSaringan = computed(() => Object.values(saring.value).some((nilai) => nilai !== null) || cari.value.trim() !== '')
 
 function aturUlang() {
     saring.value = { jenjang: null, jurusan: null, agama: null }
+    cari.value = ''
 }
 
 const kelasTampil = computed(() => props.kelas.filter((satu) =>
@@ -266,7 +267,7 @@ async function hapus(satu) {
 </script>
 
 <template>
-    <Utama judul="Data siswa" atas-judul="Data master" lebar="max-w-none">
+    <Utama judul="Data siswa" lebar="max-w-none">
         <template v-if="tahunAjaran" #aksi>
             <Link href="/operator/siswa/impor" class="tombol tombol-sekunder tombol-kecil">
                 <Ikon nama="unggah" kelas="h-5 w-5" />
@@ -363,81 +364,8 @@ async function hapus(satu) {
         </Kosong>
 
         <template v-if="tahunAjaran && kelas.length">
-            <!-- Kotak Filter siswa dan kotak tabel kelas mengikuti gambar contoh
-                 pemilik produk 8 Desember 2026. Ubah kelas dan Tambah kelas
-                 tetap tombol kecil, bukan tulisan biru bergaya tautan. -->
-            <KotakFilter judul="Filter siswa" :aktif="adaSaringan" @atur-ulang="aturUlang">
-                <div class="grid gap-x-4 gap-y-3 @xl:grid-cols-2 @5xl:grid-cols-[2fr_auto_1fr_1fr]">
-                    <div class="min-w-0">
-                        <div class="flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                            <label for="pilih-kelas" class="label-kecil">Kelas</label>
-                            <div class="flex flex-wrap gap-2">
-                                <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="ubahKelas">Ubah kelas</button>
-                                <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="tambahKelas">
-                                    <Ikon nama="tambah" kelas="h-4 w-4" />
-                                    Tambah kelas
-                                </button>
-                            </div>
-                        </div>
-                        <select
-                            id="pilih-kelas"
-                            class="isian mt-2"
-                            :value="kelasTerpilih.id"
-                            @change="pindahKelas($event.target.value)"
-                        >
-                            <option v-for="satu in kelasTampil" :key="satu.id" :value="satu.id">
-                                {{ satu.nama }} · {{ satu.jumlah_siswa }} siswa
-                            </option>
-                        </select>
-                        <p v-if="! kelasTampil.length" class="mt-2 text-base text-slate-600">Tidak ada kelas yang cocok.</p>
-                    </div>
 
-                    <div v-if="daftarJenjang.length > 1" class="min-w-0">
-                        <p class="label-kecil flex min-h-11 items-center">Jenjang</p>
-                        <div class="segmen mt-2" role="group" aria-label="Jenjang">
-                            <button
-                                type="button"
-                                class="segmen-butir grow justify-center"
-                                :class="{ 'segmen-pilih': saring.jenjang === null }"
-                                :aria-pressed="saring.jenjang === null"
-                                @click="saring.jenjang = null"
-                            >
-                                Semua
-                            </button>
-                            <button
-                                v-for="[tingkat, nama] in daftarJenjang"
-                                :key="tingkat"
-                                type="button"
-                                class="segmen-butir grow justify-center"
-                                :class="{ 'segmen-pilih': saring.jenjang === tingkat }"
-                                :aria-pressed="saring.jenjang === tingkat"
-                                :aria-label="nama"
-                                @click="saring.jenjang = tingkat"
-                            >
-                                {{ nama.replace('Kelas ', '') }}
-                            </button>
-                        </div>
-                    </div>
-
-                    <div v-if="pilihanJurusan.length > 1" class="min-w-0">
-                        <label for="saring-jurusan" class="label-kecil flex min-h-11 items-center">Jurusan</label>
-                        <select id="saring-jurusan" v-model="saring.jurusan" class="isian mt-2">
-                            <option :value="null">Semua jurusan</option>
-                            <option v-for="nama in pilihanJurusan" :key="nama" :value="nama">{{ nama }}</option>
-                        </select>
-                    </div>
-
-                    <div class="min-w-0">
-                        <label for="saring-agama" class="label-kecil flex min-h-11 items-center">Agama</label>
-                        <select id="saring-agama" v-model="saring.agama" class="isian mt-2">
-                            <option :value="null">Semua agama</option>
-                            <option v-for="nama in pilihanAgama" :key="nama" :value="nama">{{ nama }}</option>
-                        </select>
-                    </div>
-                </div>
-            </KotakFilter>
-
-            <form v-if="terbuka" class="kartu mt-4 space-y-4" @submit.prevent="simpan">
+            <form v-if="terbuka" class="kartu mb-4 space-y-4" @submit.prevent="simpan">
                 <h2 class="text-lg font-semibold">
                     {{ sunting ? 'Ubah data siswa' : 'Siswa baru di ' + kelasTerpilih.nama }}
                 </h2>
@@ -530,24 +458,91 @@ async function hapus(satu) {
                 </div>
             </form>
 
-            <Kosong v-if="siswa.length === 0" class="mt-4" :judul="kelasTerpilih.nama + ' masih kosong'" ikon="siswa" />
-
+            <!-- Saringan kelas di dalam kotak daftar sejak 15 Desember 2026,
+                 mengikuti Paket soal, jadi kotak ini selalu tampil walaupun
+                 kelasnya kosong, supaya kelas lain tetap bisa dipilih. Ubah
+                 kelas dan Tambah kelas tetap tombol kecil. -->
             <KotakDaftar
-                v-else
-                class="mt-4"
                 :judul="'Kelas ' + kelasTerpilih.nama"
                 :jumlah="siswa.length"
                 satuan="siswa"
-                :tampil="siswaTampil.length"
+                :tampil="siswa.length ? siswaTampil.length : null"
+                :aktif="adaSaringan"
+                @atur-ulang="aturUlang"
             >
+                <template #saringan>
+                    <div class="grid gap-x-4 gap-y-3 @xl:grid-cols-2 @5xl:grid-cols-[2fr_auto_1fr_1fr]">
+                        <div class="min-w-0">
+                            <div class="flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                                <label for="pilih-kelas" class="label-kecil flex min-h-11 items-center">Kelas</label>
+                                <div class="flex flex-wrap gap-2">
+                                    <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="ubahKelas">Ubah kelas</button>
+                                    <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="tambahKelas">
+                                        <Ikon nama="tambah" kelas="h-4 w-4" />
+                                        Tambah kelas
+                                    </button>
+                                </div>
+                            </div>
+                            <select
+                                id="pilih-kelas"
+                                class="isian mt-2"
+                                :value="kelasTerpilih.id"
+                                @change="pindahKelas($event.target.value)"
+                            >
+                                <option v-for="satu in kelasTampil" :key="satu.id" :value="satu.id">
+                                    {{ satu.nama }} · {{ satu.jumlah_siswa }} siswa
+                                </option>
+                            </select>
+                            <p v-if="! kelasTampil.length" class="mt-2 text-base text-slate-600">Tidak ada kelas yang cocok.</p>
+                        </div>
+    
+                        <div v-if="daftarJenjang.length > 1" class="min-w-0">
+                            <p class="label-kecil flex min-h-11 items-center">Jenjang</p>
+                            <div class="segmen mt-2" role="group" aria-label="Jenjang">
+                                <button
+                                    type="button"
+                                    class="segmen-butir grow justify-center"
+                                    :class="{ 'segmen-pilih': saring.jenjang === null }"
+                                    :aria-pressed="saring.jenjang === null"
+                                    @click="saring.jenjang = null"
+                                >
+                                    Semua
+                                </button>
+                                <button
+                                    v-for="[tingkat, nama] in daftarJenjang"
+                                    :key="tingkat"
+                                    type="button"
+                                    class="segmen-butir grow justify-center"
+                                    :class="{ 'segmen-pilih': saring.jenjang === tingkat }"
+                                    :aria-pressed="saring.jenjang === tingkat"
+                                    :aria-label="nama"
+                                    @click="saring.jenjang = tingkat"
+                                >
+                                    {{ nama.replace('Kelas ', '') }}
+                                </button>
+                            </div>
+                        </div>
+    
+                        <div v-if="pilihanJurusan.length > 1" class="min-w-0">
+                            <label for="saring-jurusan" class="label-kecil flex items-center @5xl:min-h-11">Jurusan</label>
+                            <select id="saring-jurusan" v-model="saring.jurusan" class="isian mt-2">
+                                <option :value="null">Semua jurusan</option>
+                                <option v-for="nama in pilihanJurusan" :key="nama" :value="nama">{{ nama }}</option>
+                            </select>
+                        </div>
+    
+                        <div class="min-w-0">
+                            <label for="saring-agama" class="label-kecil flex items-center @5xl:min-h-11">Agama</label>
+                            <select id="saring-agama" v-model="saring.agama" class="isian mt-2">
+                                <option :value="null">Semua agama</option>
+                                <option v-for="nama in pilihanAgama" :key="nama" :value="nama">{{ nama }}</option>
+                            </select>
+                        </div>
+                    </div>
+                    <IsianCari id="cari-siswa" v-model="cari" class="mt-3" placeholder="Nama, NISN, atau username" />
+                </template>
+
                 <template #alat>
-                    <input
-                        v-model="cari"
-                        type="search"
-                        class="isian basis-full @2xl:w-64 @2xl:basis-auto"
-                        placeholder="Cari nama, NISN, username"
-                        aria-label="Cari nama, NISN, atau username"
-                    >
                     <a
                         :href="'/operator/kartu/' + kelasTerpilih.id"
                         target="_blank"
@@ -578,7 +573,11 @@ async function hapus(satu) {
                     </a>
                 </template>
 
-                <p v-if="siswaTampil.length === 0" class="px-4 py-6 text-base text-slate-600 sm:px-5">
+                <p v-if="siswa.length === 0" class="px-4 py-6 text-base text-slate-600 sm:px-5">
+                    {{ kelasTerpilih.nama }} masih kosong.
+                </p>
+
+                <p v-else-if="siswaTampil.length === 0" class="px-4 py-6 text-base text-slate-600 sm:px-5">
                     Tidak ada siswa {{ kelasTerpilih.nama }} yang cocok.
                 </p>
 

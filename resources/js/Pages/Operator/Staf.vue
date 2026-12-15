@@ -3,11 +3,13 @@ import DaftarGerak from '../../Komponen/DaftarGerak.vue'
 import { Link, router, useForm } from '@inertiajs/vue3'
 import { computed, ref, watch } from 'vue'
 import { pilihanMapel, saring } from '../../guru.js'
+import { pakaiHalaman } from '../../halaman.js'
 import Ikon from '../../Komponen/Ikon.vue'
 import Isian from '../../Komponen/Isian.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import KotakDaftar from '../../Komponen/KotakDaftar.vue'
-import KotakFilter from '../../Komponen/KotakFilter.vue'
+import IsianCari from '../../Komponen/IsianCari.vue'
+import KakiHalaman from '../../Komponen/KakiHalaman.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import BulatanNama from '../../Komponen/BulatanNama.vue'
 import Utama from '../../Layouts/Utama.vue'
@@ -42,6 +44,7 @@ const status = ref('semua')
 
 const mapelAda = computed(() => pilihanMapel(props.daftar))
 const baris = computed(() => saring(props.daftar, { wali: wali.value, mapel: mapel.value, status: status.value, cari: cari.value }))
+const { halaman, per, awal, tampil, jumlahHalaman } = pakaiHalaman(baris)
 
 // Kata sandi baru diambil dari server saat ikon mata diketuk, jadi tidak ikut
 // terkirim waktu halaman dibuka. Yang sudah pernah diambil diingat di layar.
@@ -87,9 +90,10 @@ function lihatSandi(guru) {
     })
 }
 
-const adaSaringan = computed(() => [wali.value, mapel.value, status.value].some((nilai) => nilai !== 'semua'))
+const adaSaringan = computed(() => [wali.value, mapel.value, status.value].some((nilai) => nilai !== 'semua') || cari.value.trim() !== '')
 
 function aturUlang() {
+    cari.value = ''
     wali.value = 'semua'
     mapel.value = 'semua'
     status.value = 'semua'
@@ -100,7 +104,7 @@ function aturUlang() {
     <!-- Disamakan dengan halaman Siswa, permintaan pemilik produk 8 Desember
          2026: kotak Filter guru lalu kotak tabel, bulatan huruf awal, dan
          daftar kartu di wadah sempit. -->
-    <Utama judul="Data guru" atas-judul="Data master" lebar="max-w-none">
+    <Utama judul="Data guru" lebar="max-w-none">
         <template #aksi>
             <Link href="/operator/staf/impor" class="tombol tombol-sekunder tombol-kecil">
                 <Ikon nama="unggah" kelas="h-5 w-5" />
@@ -134,49 +138,43 @@ function aturUlang() {
         </Kosong>
 
         <template v-else>
-            <KotakFilter judul="Filter guru" :aktif="adaSaringan" @atur-ulang="aturUlang">
-                <div class="grid gap-x-4 gap-y-3 @xl:grid-cols-3">
-                    <div class="min-w-0">
-                        <label for="saring-wali" class="label-kecil flex min-h-11 items-center">Wali kelas</label>
-                        <select id="saring-wali" v-model="wali" class="isian mt-2">
-                            <option value="semua">Semua guru</option>
-                            <option value="ya">Wali kelas</option>
-                            <option value="bukan">Bukan wali kelas</option>
-                        </select>
-                    </div>
-                    <div class="min-w-0">
-                        <label for="saring-mapel" class="label-kecil flex min-h-11 items-center">Mata pelajaran</label>
-                        <select id="saring-mapel" v-model="mapel" class="isian mt-2">
-                            <option value="semua">Semua mapel</option>
-                            <option v-for="nama in mapelAda" :key="nama" :value="nama">{{ nama }}</option>
-                        </select>
-                    </div>
-                    <div class="min-w-0">
-                        <label for="saring-status" class="label-kecil flex min-h-11 items-center">Status</label>
-                        <select id="saring-status" v-model="status" class="isian mt-2">
-                            <option value="semua">Semua status</option>
-                            <option value="aktif">Aktif</option>
-                            <option value="tidak">Tidak aktif</option>
-                        </select>
-                    </div>
-                </div>
-            </KotakFilter>
-
             <KotakDaftar
-                class="mt-4"
                 judul="Daftar guru"
                 :jumlah="daftar.length"
                 satuan="guru"
-                :tampil="baris.length"
+                :aktif="adaSaringan"
+                @atur-ulang="aturUlang"
             >
+                <template #saringan>
+                    <div class="grid gap-x-4 gap-y-3 @xl:grid-cols-2 @4xl:grid-cols-[2fr_1fr_1fr_1fr]">
+                        <IsianCari id="cari-guru" v-model="cari" placeholder="Nama atau username" />
+                        <div class="min-w-0">
+                            <label for="saring-wali" class="label-kecil">Wali kelas</label>
+                            <select id="saring-wali" v-model="wali" class="isian mt-2">
+                                <option value="semua">Semua guru</option>
+                                <option value="ya">Wali kelas</option>
+                                <option value="bukan">Bukan wali kelas</option>
+                            </select>
+                        </div>
+                        <div class="min-w-0">
+                            <label for="saring-mapel" class="label-kecil">Mata pelajaran</label>
+                            <select id="saring-mapel" v-model="mapel" class="isian mt-2">
+                                <option value="semua">Semua mapel</option>
+                                <option v-for="nama in mapelAda" :key="nama" :value="nama">{{ nama }}</option>
+                            </select>
+                        </div>
+                        <div class="min-w-0">
+                            <label for="saring-status" class="label-kecil">Status</label>
+                            <select id="saring-status" v-model="status" class="isian mt-2">
+                                <option value="semua">Semua status</option>
+                                <option value="aktif">Aktif</option>
+                                <option value="tidak">Tidak aktif</option>
+                            </select>
+                        </div>
+                    </div>
+                </template>
+
                 <template #alat>
-                    <input
-                        v-model="cari"
-                        type="search"
-                        class="isian basis-full @2xl:w-64 @2xl:basis-auto"
-                        placeholder="Cari nama atau username"
-                        aria-label="Cari nama atau username"
-                    >
                     <Link href="/operator/staf/wali-kelas" class="tombol tombol-sekunder tombol-kecil">
                         <Ikon nama="kelas" kelas="h-5 w-5" />
                         Atur wali kelas
@@ -196,7 +194,7 @@ function aturUlang() {
                      mendapat daftar ini. -->
                 <template v-else>
                     <DaftarGerak tag="ul" class="divide-y divide-slate-100 @min-[62rem]:hidden">
-                        <li v-for="guru in baris" :key="guru.id" class="flex items-start gap-3 px-4 py-3 sm:px-5">
+                        <li v-for="guru in tampil" :key="guru.id" class="flex items-start gap-3 px-4 py-3 sm:px-5">
                             <BulatanNama :nama="guru.nama" ukuran="size-9" />
                             <div class="min-w-0 grow">
                                 <p class="font-semibold wrap-break-word">{{ guru.nama }}</p>
@@ -232,11 +230,11 @@ function aturUlang() {
                         </thead>
                         <DaftarGerak tag="tbody" class="divide-y divide-slate-100">
                             <tr
-                                v-for="(guru, urut) in baris"
+                                v-for="(guru, urut) in tampil"
                                 :key="guru.id"
                                 class="align-middle [&>td]:px-3 [&>td]:py-3 [&>td:first-child]:pl-5 [&>td:last-child]:pr-5"
                             >
-                                <td class="tabular-nums text-slate-600">{{ urut + 1 }}</td>
+                                <td class="tabular-nums text-slate-600">{{ awal + urut + 1 }}</td>
                                 <td>
                                     <div class="flex items-center gap-3">
                                         <BulatanNama :nama="guru.nama" />
@@ -288,6 +286,8 @@ function aturUlang() {
                             </tr>
                         </DaftarGerak>
                     </table>
+
+                    <KakiHalaman v-model:halaman="halaman" v-model:per="per" :awal="awal" :tampil="tampil.length" :jumlah="baris.length" :jumlah-halaman="jumlahHalaman" satuan="guru" />
                 </template>
             </KotakDaftar>
         </template>

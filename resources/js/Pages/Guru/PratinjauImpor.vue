@@ -173,7 +173,6 @@ function simpan() {
 
 <template>
     <Utama
-        atas-judul="Paket ujian"
         judul="Periksa soal"
         :keterangan="namaBerkas + ' · ' + daftar.length + ' soal' + (jenisSemua.length === 1 ? ' ' + JENIS[jenisSemua[0]] : '')"
         lebar="max-w-4xl"

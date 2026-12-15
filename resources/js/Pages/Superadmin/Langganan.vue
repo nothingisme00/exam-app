@@ -1,7 +1,10 @@
 <script setup>
 import { Link } from '@inertiajs/vue3'
 import { computed } from 'vue'
+import DaftarGerak from '../../Komponen/DaftarGerak.vue'
+import Ikon from '../../Komponen/Ikon.vue'
 import Kosong from '../../Komponen/Kosong.vue'
+import KotakDaftar from '../../Komponen/KotakDaftar.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
 
@@ -37,55 +40,48 @@ function kabar(satu) {
 <template>
     <Utama judul="Langganan" lebar="max-w-4xl">
         <section class="mb-8">
-            <h2 class="mb-3 text-lg font-semibold">Segera habis</h2>
-
             <Kosong v-if="jatuhTempo.length === 0" judul="Tidak ada yang segera habis" beres />
 
-            <ul v-else class="daftar">
-                <li v-for="satu in jatuhTempo" :key="satu.id" class="p-4">
-                    <div class="sm:flex sm:items-center sm:gap-4">
-                        <div class="min-w-0 grow">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <p class="text-base font-semibold">{{ satu.nama }}</p>
-                                <Lencana :warna="satu.sisa_hari !== null && satu.sisa_hari < 0 ? 'merah' : 'kuning'">
-                                    {{ satu.sisa_hari !== null && satu.sisa_hari < 0 ? 'Habis' : 'Segera habis' }}
-                                </Lencana>
-                            </div>
-
-                            <p class="mt-1 text-sm text-slate-600">{{ kabar(satu) }}</p>
-                        </div>
-
-                        <Link
-                            :href="'/superadmin/sekolah/' + satu.id"
-                            class="tombol tombol-sekunder tombol-kecil mt-3 sm:mt-0 sm:shrink-0"
-                        >
-                            Buka
+            <KotakDaftar v-else judul="Segera habis" :jumlah="jatuhTempo.length" satuan="sekolah">
+                <DaftarGerak tag="ul" class="divide-y divide-slate-100">
+                    <li v-for="satu in jatuhTempo" :key="satu.id">
+                        <Link :href="'/superadmin/sekolah/' + satu.id" class="tekan flex items-center gap-3 px-4 py-3 hover:bg-slate-50 sm:px-5">
+                            <span class="min-w-0 grow">
+                                <span class="flex flex-wrap items-center gap-2">
+                                    <span class="text-base font-semibold text-slate-900">{{ satu.nama }}</span>
+                                    <Lencana :warna="satu.sisa_hari !== null && satu.sisa_hari < 0 ? 'merah' : 'kuning'">
+                                        {{ satu.sisa_hari !== null && satu.sisa_hari < 0 ? 'Habis' : 'Segera habis' }}
+                                    </Lencana>
+                                </span>
+                                <span class="mt-1 block text-sm text-slate-600">{{ kabar(satu) }}</span>
+                            </span>
+                            <Ikon nama="panah" kelas="h-5 w-5 shrink-0 text-slate-400" />
                         </Link>
-                    </div>
-                </li>
-            </ul>
+                    </li>
+                </DaftarGerak>
+            </KotakDaftar>
         </section>
 
         <section class="mb-8">
-            <h2 class="mb-3 text-lg font-semibold">Pembayaran terbaru</h2>
-
             <Kosong v-if="terbaru.length === 0" judul="Belum ada pembayaran" ikon="langganan" />
 
-            <ul v-else class="daftar">
-                <li v-for="satu in terbaru" :key="satu.id" class="flex items-center gap-3 p-4">
-                    <div class="min-w-0 grow">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <p class="text-base font-semibold wrap-break-word">{{ satu.sekolah }}</p>
-                            <Lencana v-if="satu.tripay" warna="biru">Tripay</Lencana>
+            <KotakDaftar v-else judul="Pembayaran terbaru" :jumlah="terbaru.length" satuan="pembayaran">
+                <DaftarGerak tag="ul" class="divide-y divide-slate-100">
+                    <li v-for="satu in terbaru" :key="satu.id" class="flex items-center gap-3 px-4 py-3 sm:px-5">
+                        <div class="min-w-0 grow">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <p class="text-base font-semibold wrap-break-word">{{ satu.sekolah }}</p>
+                                <Lencana v-if="satu.tripay" warna="biru">Tripay</Lencana>
+                            </div>
+                            <p class="mt-1 text-sm text-slate-600">
+                                {{ satu.dibayar_pada }}<template v-if="satu.cara_bayar"> · {{ satu.cara_bayar }}</template>
+                            </p>
                         </div>
-                        <p class="mt-1 text-sm text-slate-600">
-                            {{ satu.dibayar_pada }}<template v-if="satu.cara_bayar"> · {{ satu.cara_bayar }}</template>
-                        </p>
-                    </div>
 
-                    <span class="shrink-0 text-base font-semibold tabular-nums">{{ rupiah(satu.harga) }}</span>
-                </li>
-            </ul>
+                        <span class="shrink-0 text-base font-semibold tabular-nums">{{ rupiah(satu.harga) }}</span>
+                    </li>
+                </DaftarGerak>
+            </KotakDaftar>
         </section>
 
         <section>

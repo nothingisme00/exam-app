@@ -51,7 +51,7 @@ function simpan() {
 </script>
 
 <template>
-    <Utama atas-judul="Data master · Guru" judul="Impor guru" lebar="max-w-none">
+    <Utama judul="Impor guru" lebar="max-w-none">
         <template #aksi>
             <Link href="/operator/staf" class="tombol tombol-sekunder tombol-kecil">
                 <Ikon nama="kembali" kelas="h-5 w-5" />

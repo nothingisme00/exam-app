@@ -659,7 +659,7 @@ if (props.paketAwal) {
 </script>
 
 <template>
-    <Utama atas-judul="Manajemen ujian · Jadwal ujian" judul="Jadwalkan ujian" lebar="max-w-4xl" samping-menempel>
+    <Utama judul="Jadwalkan ujian" lebar="max-w-4xl" samping-menempel>
         <template #aksi>
             <Link href="/operator/sesi" class="tombol tombol-sekunder tombol-kecil">
                 <Ikon nama="kembali" kelas="h-5 w-5" />

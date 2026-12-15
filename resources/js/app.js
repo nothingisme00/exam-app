@@ -66,14 +66,15 @@ createInertiaApp({
     progress: false,
     // Pindah halaman halus lewat View Transitions sejak 15 Desember 2026,
     // keputusan pemilik produk. Hanya kunjungan GET penuh: simpan formulir,
-    // muat ulang sebagian seperti papan pantau, dan layar siswa tidak ikut.
+    // muat ulang sebagian seperti papan pantau, dan layar pengerjaan soal siswa
+    // tidak ikut. Beranda dan layar selesai siswa ikut sejak 15 Desember 2026.
     // Chrome tanpa startViewTransition berganti langsung seperti dulu.
     defaults: {
         visitOptions: (alamat, pilihan) => ({
             viewTransition: (pilihan.method ?? 'get') === 'get'
                 && ! pilihan.preserveState
                 && ! pilihan.only?.length
-                && ! new URL(alamat, window.location.href).pathname.startsWith('/siswa'),
+                && ! new URL(alamat, window.location.href).pathname.startsWith('/siswa/ujian'),
         }),
     },
     resolve: (nama) => {

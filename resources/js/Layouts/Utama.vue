@@ -85,6 +85,23 @@ const menu = computed(() => {
     }))
 })
 
+// Jejak di atas judul staf sejak 15 Desember 2026, mengikuti Paket soal:
+// judul kelompok, nama butir menu kalau halaman ini turunannya, lalu judul.
+// Dihitung dari butir yang sedang dibuka, jadi halaman tidak menulisnya
+// sendiri. Hanya tulisan tanpa tautan, karena tautan wajib berbentuk tombol.
+const jejak = computed(() => {
+    const satu = kelompok.value.find((isi) => isi.butir.some((butir) => butir.sedang))
+    const butir = satu?.butir.find((isi) => isi.sedang)
+
+    if (! butir) {
+        return []
+    }
+
+    const isi = [satu.judul, halaman.url.split('?')[0] === butir.alamat ? null : butir.nama, props.judul].filter(Boolean)
+
+    return isi.length > 1 ? isi : []
+})
+
 // Butir mana yang berwarna aktif, dipisahkan dari butir mana yang halamannya
 // sedang dibuka. Server baru menjawab sesudah halaman tiba, sedangkan pil
 // putihnya sudah pindah sejak diklik. Tanpa pemisahan ini butir yang diklik
@@ -674,6 +691,19 @@ function tekanUrungkan() {
                                 <slot name="atas" />
                             </div>
                             <p v-else-if="atasJudul" class="truncate text-sm text-slate-600" :title="atasJudul">{{ atasJudul }}</p>
+                            <nav v-else-if="jejak.length" class="flex min-w-0 items-center gap-1.5 text-sm text-slate-500" aria-label="Letak halaman">
+                                <template v-for="(isi, urut) in jejak" :key="urut">
+                                    <!-- Di HP yang sempit cukup induk langsungnya,
+                                         karena bagian terakhir sama dengan judul. -->
+                                    <Ikon v-if="urut" nama="panah" kelas="h-3.5 w-3.5 shrink-0 max-sm:hidden" />
+                                    <span
+                                        class="truncate"
+                                        :class="{ 'font-medium text-slate-900': urut === jejak.length - 1, 'max-sm:hidden': urut !== jejak.length - 2 }"
+                                        :aria-current="urut === jejak.length - 1 ? 'page' : undefined"
+                                        :title="isi"
+                                    >{{ isi }}</span>
+                                </template>
+                            </nav>
                             <p v-else-if="navBawah" class="truncate text-sm text-slate-600" :title="merek.nama">{{ merek.nama }}</p>
 
                             <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5" :class="{ 'justify-end': ! adaMenu }">
@@ -683,7 +713,7 @@ function tekanUrungkan() {
                                 <h1
                                     class="min-w-0 font-bold tracking-tight"
                                     :class="adaMenu
-                                        ? ['line-clamp-2 text-xl leading-tight wrap-break-word', atasJudul || $slots.atas ? 'sm:text-3xl' : 'sm:text-2xl']
+                                        ? ['line-clamp-2 text-xl leading-tight wrap-break-word', atasJudul || $slots.atas || jejak.length ? 'sm:text-3xl' : 'sm:text-2xl']
                                         : 'truncate text-lg leading-snug'"
                                     :title="judul"
                                 >
@@ -691,13 +721,19 @@ function tekanUrungkan() {
                                 </h1>
                                 <slot name="status" />
                             </div>
-                            <!-- Chip di bawah judul, misalnya tahun pelajaran di
-                                 Paket soal sejak 15 Desember 2026. Tampil juga
-                                 di HP, berbeda dengan keterangan. -->
+                            <!-- Chip di bawah judul, mengikuti Paket soal sejak 15
+                                 Desember 2026, tampil juga di HP. Slot bawah
+                                 untuk chip berikon, keterangan staf jadi chip
+                                 polos. Keterangan siswa tetap tulisan. -->
                             <div v-if="$slots.bawah" class="mt-2 flex flex-wrap items-center gap-2">
                                 <slot name="bawah" />
                             </div>
-                            <p v-else-if="keterangan" class="hidden truncate text-slate-600 sm:block" :class="adaMenu ? 'text-sm' : 'text-base'" :title="keterangan">
+                            <p v-else-if="keterangan && adaMenu" class="mt-2 flex">
+                                <span class="inline-flex min-h-8 max-w-full items-center rounded-full bg-merek-50 px-3 text-sm font-semibold text-merek-700">
+                                    <span class="truncate" :title="keterangan">{{ keterangan }}</span>
+                                </span>
+                            </p>
+                            <p v-else-if="keterangan" class="hidden truncate text-base text-slate-600 sm:block" :title="keterangan">
                                 {{ keterangan }}
                             </p>
                         </div>

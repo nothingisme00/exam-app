@@ -94,7 +94,7 @@ function alamatCetak(siswa = null) {
 </script>
 
 <template>
-    <Utama atas-judul="Nilai" :judul="'Rapor ' + kelas.nama" :keterangan="'Semester ' + kelas.semester + ' · ' + kelas.tahun" lebar="max-w-3xl">
+    <Utama :judul="'Rapor ' + kelas.nama" :keterangan="'Semester ' + kelas.semester + ' · ' + kelas.tahun" lebar="max-w-3xl">
         <template #aksi>
             <Link href="/guru/nilai" class="tombol tombol-sekunder tombol-kecil">
                 <Ikon nama="kembali" kelas="h-5 w-5" />

@@ -266,7 +266,6 @@ async function hapusJadwal() {
 
 <template>
     <Utama
-        atas-judul="Manajemen ujian · Jadwal ujian"
         :judul="sesi.nama"
         :keterangan="jumlahPeserta + ' siswa'"
         lebar="max-w-5xl"

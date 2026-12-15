@@ -168,7 +168,8 @@ Bentuk dan jarak:
   soal, tidak berbingkai dan hanya berlatar abu tipis saat disentuh, karena
   kepala tabel berisi deretan kotak sulit dibaca.
 - Label dan judul bagian ditulis huruf biasa, bukan huruf kapital, sejak 30
-  September 2026. Huruf kapital kecil abu abu membuat halaman terasa seperti
+  September 2026. Kecuali judul kolom tabel, yang kapital kecil 12 piksel di
+  semua halaman sejak 15 Desember 2026. Huruf kapital kecil abu abu membuat halaman terasa seperti
   formulir kantor.
 - Garis tepi yang memisahkan, bukan bayangan. Kartu, daftar, tabel, dan
   tombol semuanya rata tanpa bayangan sejak 3 Oktober 2026, karena pemilik

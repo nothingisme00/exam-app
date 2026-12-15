@@ -1,6 +1,7 @@
 <script setup>
 import { router, usePage } from '@inertiajs/vue3'
 import { computed, onMounted, ref } from 'vue'
+import DaftarGerak from '../../Komponen/DaftarGerak.vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import Lencana from '../../Komponen/Lencana.vue'
@@ -370,7 +371,7 @@ async function mulai(satu) {
             <section v-if="berikutnya.length">
                 <h2 class="text-lg font-semibold">Berikutnya</h2>
 
-                <ul class="daftar mt-3">
+                <DaftarGerak tag="ul" class="daftar mt-3">
                     <li v-for="satu in berikutnya" :key="satu.id" class="flex items-center gap-4 p-4">
                         <div class="w-14 shrink-0 text-center">
                             <p class="text-lg font-bold tabular-nums text-merek-900">{{ satu.jam }}</p>
@@ -385,13 +386,13 @@ async function mulai(satu) {
                         </div>
                         <Lencana v-if="satu.status === 'mengerjakan'" warna="kuning" class="shrink-0">Sedang dikerjakan</Lencana>
                     </li>
-                </ul>
+                </DaftarGerak>
             </section>
 
             <section v-if="selesai.length">
                 <h2 class="text-lg font-semibold">Sudah dikumpulkan</h2>
 
-                <ul class="daftar mt-3">
+                <DaftarGerak tag="ul" class="daftar mt-3">
                     <li v-for="satu in selesai" :key="satu.id" class="flex items-center gap-4 p-4">
                         <div class="w-14 shrink-0 text-center">
                             <p class="text-lg font-bold tabular-nums text-slate-700">{{ satu.jam }}</p>
@@ -410,7 +411,7 @@ async function mulai(satu) {
                             {{ satu.nilai ?? '-' }}
                         </p>
                     </li>
-                </ul>
+                </DaftarGerak>
             </section>
         </div>
 

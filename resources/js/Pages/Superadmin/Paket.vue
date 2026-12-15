@@ -1,9 +1,11 @@
 <script setup>
 import { router, useForm } from '@inertiajs/vue3'
 import { ref } from 'vue'
+import DaftarGerak from '../../Komponen/DaftarGerak.vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Isian from '../../Komponen/Isian.vue'
 import Kosong from '../../Komponen/Kosong.vue'
+import KotakDaftar from '../../Komponen/KotakDaftar.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
 import { tanya } from '../../tanya.js'
@@ -124,46 +126,48 @@ async function hapus(satu) {
 
         <Kosong v-if="daftar.length === 0" judul="Belum ada paket" ikon="langganan" />
 
-        <ul v-else class="daftar">
-            <li v-for="satu in daftar" :key="satu.id" class="p-4">
-                <div class="sm:flex sm:items-start sm:gap-4">
-                    <div class="min-w-0 grow">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <p class="text-base font-semibold">{{ satu.nama }}</p>
-                            <Lencana v-if="! satu.aktif" warna="netral">Tidak ditawarkan</Lencana>
+        <KotakDaftar v-else judul="Daftar paket" :jumlah="daftar.length" satuan="paket">
+            <DaftarGerak tag="ul" class="divide-y divide-slate-100">
+                <li v-for="satu in daftar" :key="satu.id" class="px-4 py-4 sm:px-5">
+                    <div class="sm:flex sm:items-start sm:gap-4">
+                        <div class="min-w-0 grow">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <p class="text-base font-semibold">{{ satu.nama }}</p>
+                                <Lencana v-if="! satu.aktif" warna="netral">Tidak ditawarkan</Lencana>
+                            </div>
+
+                            <p class="mt-1 text-base text-slate-700 tabular-nums">
+                                {{ rupiah(satu.harga) }} / {{ satu.lama_bulan }} bulan
+                            </p>
+
+                            <p class="mt-1 text-sm text-slate-600">
+                                {{ satu.batas_siswa ? 'Sampai ' + satu.batas_siswa + ' siswa' : 'Tanpa batas siswa' }}
+                                <template v-if="satu.batas_guru"> · sampai {{ satu.batas_guru }} guru</template>
+                                · {{ satu.jumlah_sekolah }} sekolah
+                            </p>
+
+                            <p v-if="satu.keterangan" class="mt-1 text-sm text-slate-600">
+                                {{ satu.keterangan }}
+                            </p>
                         </div>
 
-                        <p class="mt-1 text-base text-slate-700 tabular-nums">
-                            {{ rupiah(satu.harga) }} / {{ satu.lama_bulan }} bulan
-                        </p>
-
-                        <p class="mt-1 text-sm text-slate-600">
-                            {{ satu.batas_siswa ? 'Sampai ' + satu.batas_siswa + ' siswa' : 'Tanpa batas siswa' }}
-                            <template v-if="satu.batas_guru"> · sampai {{ satu.batas_guru }} guru</template>
-                            · {{ satu.jumlah_sekolah }} sekolah
-                        </p>
-
-                        <p v-if="satu.keterangan" class="mt-1 text-sm text-slate-600">
-                            {{ satu.keterangan }}
-                        </p>
+                        <div class="mt-3 flex gap-2 sm:mt-0 sm:shrink-0">
+                            <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="buka(satu)">
+                                Ubah
+                            </button>
+                            <button
+                                v-if="satu.bisa_dihapus || satu.aktif"
+                                type="button"
+                                class="tombol tombol-kecil"
+                                :class="satu.bisa_dihapus ? 'tombol-bahaya' : 'tombol-sekunder'"
+                                @click="hapus(satu)"
+                            >
+                                {{ satu.bisa_dihapus ? 'Hapus' : 'Berhenti tawarkan' }}
+                            </button>
+                        </div>
                     </div>
-
-                    <div class="mt-3 flex gap-2 sm:mt-0 sm:shrink-0">
-                        <button type="button" class="tombol tombol-sekunder tombol-kecil" @click="buka(satu)">
-                            Ubah
-                        </button>
-                        <button
-                            v-if="satu.bisa_dihapus || satu.aktif"
-                            type="button"
-                            class="tombol tombol-kecil"
-                            :class="satu.bisa_dihapus ? 'tombol-bahaya' : 'tombol-sekunder'"
-                            @click="hapus(satu)"
-                        >
-                            {{ satu.bisa_dihapus ? 'Hapus' : 'Berhenti tawarkan' }}
-                        </button>
-                    </div>
-                </div>
-            </li>
-        </ul>
+                </li>
+            </DaftarGerak>
+        </KotakDaftar>
     </Utama>
 </template>

@@ -2,6 +2,8 @@
 import { Link, router } from '@inertiajs/vue3'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import BarisPeserta, { KEADAAN } from '../../Komponen/BarisPeserta.vue'
+import DaftarGerak from '../../Komponen/DaftarGerak.vue'
+import IsianCari from '../../Komponen/IsianCari.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import SaringKeadaan from '../../Komponen/SaringKeadaan.vue'
 import Utama from '../../Layouts/Utama.vue'
@@ -98,20 +100,15 @@ onUnmounted(() => hentikan?.())
                     <option v-for="satu in sesi" :key="satu.id" :value="satu.id">{{ satu.nama }}</option>
                 </select>
 
-                <input
-                    v-model="kata"
-                    type="search"
-                    class="isian"
-                    placeholder="Nama, username, atau NISN"
-                    aria-label="Cari nama, username, atau NISN"
-                >
+                <IsianCari id="cari-siswa" v-model="kata" class="grow" :tampak-label="false" label="Cari nama, username, atau NISN" placeholder="Nama, username, atau NISN" />
             </div>
 
             <SaringKeadaan v-model="saring" :ringkasan="ringkasan" class="mt-4" />
 
             <p v-if="tampil.length === 0" class="mt-4 text-base text-slate-600">Tidak ada siswa.</p>
 
-            <ul v-else class="kisi-siswa mt-4">
+            <!-- Kartu yang naik karena terkunci meluncur ke atas. -->
+            <DaftarGerak v-else tag="ul" class="kisi-siswa mt-4">
                 <BarisPeserta
                     v-for="orang in tampil"
                     :key="orang.id"
@@ -120,7 +117,7 @@ onUnmounted(() => hentikan?.())
                     ruang
                     @berubah="segarkan"
                 />
-            </ul>
+            </DaftarGerak>
         </template>
     </Utama>
 </template>

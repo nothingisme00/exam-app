@@ -1,10 +1,16 @@
 <script setup>
 import { Link, useForm } from '@inertiajs/vue3'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { KATA_SANDI, USERNAME } from '../../batasAkun.js'
+import { pakaiHalaman } from '../../halaman.js'
+import BulatanNama from '../../Komponen/BulatanNama.vue'
+import DaftarGerak from '../../Komponen/DaftarGerak.vue'
 import Ikon from '../../Komponen/Ikon.vue'
 import Isian from '../../Komponen/Isian.vue'
+import IsianCari from '../../Komponen/IsianCari.vue'
+import KakiHalaman from '../../Komponen/KakiHalaman.vue'
 import Kosong from '../../Komponen/Kosong.vue'
+import KotakDaftar from '../../Komponen/KotakDaftar.vue'
 import Lencana from '../../Komponen/Lencana.vue'
 import Utama from '../../Layouts/Utama.vue'
 
@@ -17,6 +23,15 @@ const props = defineProps({
 // Lencananya sama dengan Beranda, disusun DaftarSekolah.
 const WARNA = { berlaku: 'hijau', hampir: 'kuning', habis: 'merah', belum: 'kuning', dimatikan: 'merah', arsip: 'netral' }
 const SEBUTAN = { berlaku: 'Berlaku', hampir: 'Segera habis', habis: 'Habis', belum: 'Belum berlangganan', dimatikan: 'Dimatikan', arsip: 'Diarsipkan' }
+
+const cari = ref('')
+const cocok = computed(() => {
+    const kata = cari.value.trim().toLowerCase()
+
+    return props.daftar.filter((satu) => (satu.nama + ' ' + (satu.npsn ?? '')).toLowerCase().includes(kata))
+})
+
+const { halaman, per, awal, tampil, jumlahHalaman } = pakaiHalaman(cocok)
 
 const terbuka = ref(false)
 const awalAlamat = window.location.host + '/'
@@ -139,28 +154,33 @@ function simpan() {
 
         <Kosong v-if="daftar.length === 0" judul="Belum ada sekolah" ikon="sekolah" />
 
-        <ul v-else class="daftar">
-            <li v-for="satu in daftar" :key="satu.id" class="p-4">
-                <div class="sm:flex sm:items-center sm:gap-4">
-                    <div class="min-w-0 grow">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <p class="text-base font-semibold">{{ satu.nama }}</p>
-                            <Lencana :warna="WARNA[satu.keadaan]">{{ SEBUTAN[satu.keadaan] }}</Lencana>
-                        </div>
+        <!-- Gaya Paket soal operator, 15 Desember 2026. -->
+        <KotakDaftar v-else judul="Daftar sekolah" :jumlah="daftar.length" satuan="sekolah" :aktif="cari !== ''" @atur-ulang="cari = ''">
+            <template #saringan>
+                <IsianCari id="cari-sekolah" v-model="cari" :tampak-label="false" label="Cari nama sekolah atau NPSN" placeholder="Cari nama sekolah atau NPSN" />
+            </template>
 
-                        <p class="mt-1 text-sm text-slate-600">
-                            {{ satu.kabar.replace(/\.$/, '') }} · {{ satu.jumlah_siswa }} siswa
-                        </p>
-                    </div>
+            <p v-if="! cocok.length" class="px-4 py-8 text-center text-base text-slate-600 sm:px-5">Tidak ada sekolah yang cocok.</p>
 
-                    <Link
-                        :href="'/superadmin/sekolah/' + satu.id"
-                        class="tombol tombol-sekunder tombol-kecil mt-3 sm:mt-0 sm:shrink-0"
-                    >
-                        Buka
+            <DaftarGerak v-else tag="ul" class="divide-y divide-slate-100">
+                <li v-for="satu in tampil" :key="satu.id">
+                    <Link :href="'/superadmin/sekolah/' + satu.id" class="tekan flex items-center gap-3 px-4 py-3 hover:bg-slate-50 sm:px-5">
+                        <BulatanNama :nama="satu.nama" />
+                        <span class="min-w-0 grow">
+                            <span class="flex flex-wrap items-center gap-2">
+                                <span class="text-base font-semibold text-slate-900">{{ satu.nama }}</span>
+                                <Lencana :warna="WARNA[satu.keadaan]">{{ SEBUTAN[satu.keadaan] }}</Lencana>
+                            </span>
+                            <span class="mt-1 block text-sm text-slate-600">
+                                {{ satu.kabar.replace(/\.$/, '') }} · {{ satu.jumlah_siswa }} siswa
+                            </span>
+                        </span>
+                        <Ikon nama="panah" kelas="h-5 w-5 shrink-0 text-slate-400" />
                     </Link>
-                </div>
-            </li>
-        </ul>
+                </li>
+            </DaftarGerak>
+
+            <KakiHalaman v-if="cocok.length" v-model:halaman="halaman" v-model:per="per" :awal="awal" :tampil="tampil.length" :jumlah="cocok.length" :jumlah-halaman="jumlahHalaman" satuan="sekolah" />
+        </KotakDaftar>
     </Utama>
 </template>
