@@ -691,7 +691,13 @@ function tekanUrungkan() {
                                 </h1>
                                 <slot name="status" />
                             </div>
-                            <p v-if="keterangan" class="hidden truncate text-slate-600 sm:block" :class="adaMenu ? 'text-sm' : 'text-base'" :title="keterangan">
+                            <!-- Chip di bawah judul, misalnya tahun pelajaran di
+                                 Paket soal sejak 15 Desember 2026. Tampil juga
+                                 di HP, berbeda dengan keterangan. -->
+                            <div v-if="$slots.bawah" class="mt-2 flex flex-wrap items-center gap-2">
+                                <slot name="bawah" />
+                            </div>
+                            <p v-else-if="keterangan" class="hidden truncate text-slate-600 sm:block" :class="adaMenu ? 'text-sm' : 'text-base'" :title="keterangan">
                                 {{ keterangan }}
                             </p>
                         </div>
@@ -808,6 +814,7 @@ function tekanUrungkan() {
              Kolom isi diberi pb-16 supaya baris terakhir tidak tertutup. -->
         <nav
             v-if="navBawah"
+            id="nav-bawah"
             v-show="! papanKetikTerbuka"
             class="fixed inset-x-0 bottom-0 z-30 flex h-16 border-t border-slate-200 bg-white"
             aria-label="Menu"

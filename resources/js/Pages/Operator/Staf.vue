@@ -1,4 +1,5 @@
 <script setup>
+import DaftarGerak from '../../Komponen/DaftarGerak.vue'
 import { Link, router, useForm } from '@inertiajs/vue3'
 import { computed, ref, watch } from 'vue'
 import { pilihanMapel, saring } from '../../guru.js'
@@ -194,7 +195,7 @@ function aturUlang() {
                      halaman Siswa. Chrome lama tanpa container query selalu
                      mendapat daftar ini. -->
                 <template v-else>
-                    <ul class="divide-y divide-slate-100 @min-[62rem]:hidden">
+                    <DaftarGerak tag="ul" class="divide-y divide-slate-100 @min-[62rem]:hidden">
                         <li v-for="guru in baris" :key="guru.id" class="flex items-start gap-3 px-4 py-3 sm:px-5">
                             <BulatanNama :nama="guru.nama" ukuran="size-9" />
                             <div class="min-w-0 grow">
@@ -213,7 +214,7 @@ function aturUlang() {
                                 </div>
                             </div>
                         </li>
-                    </ul>
+                    </DaftarGerak>
 
                     <table class="hidden w-full border-collapse text-left text-base @min-[62rem]:table">
                         <thead>
@@ -229,7 +230,7 @@ function aturUlang() {
                                 <th class="w-px"><span class="sr-only">Tindakan</span></th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-slate-100">
+                        <DaftarGerak tag="tbody" class="divide-y divide-slate-100">
                             <tr
                                 v-for="(guru, urut) in baris"
                                 :key="guru.id"
@@ -285,7 +286,7 @@ function aturUlang() {
                                     </Link>
                                 </td>
                             </tr>
-                        </tbody>
+                        </DaftarGerak>
                     </table>
                 </template>
             </KotakDaftar>

@@ -1,4 +1,5 @@
 <script setup>
+import DaftarGerak from '../../Komponen/DaftarGerak.vue'
 import { Link, router, useForm } from '@inertiajs/vue3'
 import { computed, nextTick, ref, watch } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
@@ -585,8 +586,8 @@ async function hapus(satu) {
                      supaya satu siswa cukup tiga baris. Chrome lama tanpa
                      container query selalu mendapat daftar ini. -->
                 <template v-else>
-                    <ul class="divide-y divide-slate-100 @4xl:hidden">
-                        <li class="px-3 py-1 sm:px-4">
+                    <DaftarGerak tag="ul" class="divide-y divide-slate-100 @4xl:hidden">
+                        <li key="pilih-semua" class="px-3 py-1 sm:px-4">
                             <label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate-600">
                                 <span class="flex size-11 shrink-0 items-center justify-center">
                                     <input type="checkbox" class="h-5 w-5" :checked="semuaDipilih" @change="alihSemua">
@@ -644,7 +645,7 @@ async function hapus(satu) {
                                 </div>
                             </div>
                         </li>
-                    </ul>
+                    </DaftarGerak>
 
                     <table class="hidden w-full border-collapse text-left text-base @4xl:table">
                         <thead>
@@ -667,7 +668,7 @@ async function hapus(satu) {
                                 <th class="w-px text-right"><span class="sr-only">Tindakan</span></th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-slate-100">
+                        <DaftarGerak tag="tbody" class="divide-y divide-slate-100">
                             <tr
                                 v-for="satu in siswaTampil"
                                 :key="satu.id"
@@ -720,7 +721,7 @@ async function hapus(satu) {
                                     </div>
                                 </td>
                             </tr>
-                        </tbody>
+                        </DaftarGerak>
                     </table>
                 </template>
             </KotakDaftar>

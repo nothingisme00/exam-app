@@ -1,4 +1,5 @@
 <script setup>
+import DaftarGerak from '../../Komponen/DaftarGerak.vue'
 import { Link, router, useForm } from '@inertiajs/vue3'
 import { computed, onMounted, ref } from 'vue'
 import Centang from '../../Komponen/Centang.vue'
@@ -516,13 +517,13 @@ async function hapus() {
                              mulai wadah 768 piksel sejak 28 November 2026,
                              bukan layar md, karena di 1024 dengan bilah
                              samping terbuka wadahnya 688 dan tabelnya meluap. -->
-                        <ul class="divide-y divide-slate-100 @3xl:hidden">
+                        <DaftarGerak tag="ul" class="divide-y divide-slate-100 @3xl:hidden">
                             <li v-for="satu in baris" :key="satu.id" class="p-4">
                                 <div class="flex items-start justify-between gap-3">
                                     <p class="min-w-0 text-base font-semibold">{{ satu.paket }}</p>
                                     <div class="flex shrink-0 flex-col items-end gap-1">
                                         <Lencana :warna="LENCANA[satu.status].warna">{{ LENCANA[satu.status].kata }}</Lencana>
-                                        <Lencana v-if="satu.terlambat" warna="merah">Terlambat</Lencana>
+                                        <Lencana v-if="satu.terlambat" warna="kuning">Terlambat</Lencana>
                                         <Lencana v-if="satu.disetujui" warna="hijau" centang>Disetujui</Lencana>
                                     </div>
                                 </div>
@@ -539,7 +540,7 @@ async function hapus() {
                                 </div>
                                 <Link :href="'/operator/paket/' + satu.id" class="tombol tombol-sekunder tombol-kecil mt-3 w-full">Lihat</Link>
                             </li>
-                        </ul>
+                        </DaftarGerak>
 
                         <div class="hidden @3xl:block">
                             <table class="w-full border-collapse text-left text-base">
@@ -562,11 +563,11 @@ async function hapus() {
                                     </tr>
                                 </thead>
 
-                                <tbody class="divide-y divide-slate-100">
+                                <DaftarGerak tag="tbody" class="divide-y divide-slate-100">
                                     <tr
                                         v-for="satu in baris"
                                         :key="satu.id"
-                                        class="transition-colors hover:bg-slate-50 [&>td]:px-3 [&>td]:py-3 [&>td]:align-middle [&>td:first-child]:pl-5 [&>td:last-child]:pr-4"
+                                        class="hover:bg-slate-50 [&>td]:px-3 [&>td]:py-3 [&>td]:align-middle [&>td:first-child]:pl-5 [&>td:last-child]:pr-4"
                                     >
                                         <td class="whitespace-nowrap">{{ satu.tingkat ?? '-' }}</td>
                                         <td>{{ satu.guru }}</td>
@@ -589,7 +590,7 @@ async function hapus() {
                                         <td class="whitespace-nowrap">
                                             <div class="flex flex-col items-start gap-1">
                                                 <Lencana :warna="LENCANA[satu.status].warna">{{ LENCANA[satu.status].kata }}</Lencana>
-                                                <Lencana v-if="satu.terlambat" warna="merah">Terlambat</Lencana>
+                                                <Lencana v-if="satu.terlambat" warna="kuning">Terlambat</Lencana>
                                                 <Lencana v-if="satu.disetujui" warna="hijau" centang>Disetujui</Lencana>
                                             </div>
                                         </td>
@@ -597,7 +598,7 @@ async function hapus() {
                                             <Link :href="'/operator/paket/' + satu.id" class="tombol tombol-sekunder tombol-kecil">Lihat</Link>
                                         </td>
                                     </tr>
-                                </tbody>
+                                </DaftarGerak>
                             </table>
                         </div>
                         </template>

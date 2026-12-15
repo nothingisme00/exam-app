@@ -126,3 +126,40 @@ export function nomorHalaman(sekarang, jumlah) {
 
     return tampil.flatMap((nomor, urut) => (urut > 0 && nomor - tampil[urut - 1] > 1 ? [null, nomor] : [nomor]))
 }
+
+// Halaman Paket soal operator, gambar pemilik produk 15 Desember 2026. Soal
+// lebih banyak dari target hanya terjadi kalau target diturunkan sesudah guru
+// menulis, dan paket itu tetap boleh dikirim.
+export function melebihiKuota(satu) {
+    return satu.target > 0 && satu.jumlah_soal > satu.target
+}
+
+// Perlu perhatian: yang menunggu diperiksa, lalu melebihi kuota, lalu
+// terlambat. Seri selalu jatuh ke terbaru dibuat (id turun).
+function bobotPerhatian(satu) {
+    return satu.status === 'diajukan' ? 0 : melebihiKuota(satu) ? 1 : satu.terlambat ? 2 : 3
+}
+
+const PEMBANDING = {
+    perhatian: (a, b) => bobotPerhatian(a) - bobotPerhatian(b),
+    terbaru: () => 0,
+    mapel: (a, b) => a.mapel.localeCompare(b.mapel, 'id') || (a.jenjang ?? '').localeCompare(b.jenjang ?? '', 'id', { numeric: true }),
+}
+
+export function urutkanPaket(paket, cara = 'perhatian') {
+    return [...paket].sort((a, b) => PEMBANDING[cara](a, b) || b.id - a.id)
+}
+
+// Kosong atau 'semua' berarti tidak menyaring. cepat: null, 'kuota', atau
+// 'terlambat'.
+export function saringPaketOperator(paket, { status, jenis, jenjang, cepat, cari = '' }) {
+    const kata = cari.trim().toLowerCase()
+    const cocok = (pilihan, nilai) => ! pilihan || pilihan === 'semua' || pilihan === nilai
+
+    return paket.filter((satu) => cocok(status, statusPaket(satu))
+        && cocok(jenis, satu.jenis_ujian)
+        && cocok(jenjang, satu.jenjang)
+        && (cepat !== 'kuota' || melebihiKuota(satu))
+        && (cepat !== 'terlambat' || satu.terlambat)
+        && (kata === '' || [satu.nama, satu.mapel, satu.guru, satu.kelas].some((isi) => isi?.toLowerCase().includes(kata))))
+}

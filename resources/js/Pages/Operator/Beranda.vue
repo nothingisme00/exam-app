@@ -1,4 +1,5 @@
 <script setup>
+import DaftarGerak from '../../Komponen/DaftarGerak.vue'
 import { Link } from '@inertiajs/vue3'
 import { computed, ref, watch } from 'vue'
 import BatangSoal from '../../Komponen/BatangSoal.vue'
@@ -6,9 +7,10 @@ import Ikon from '../../Komponen/Ikon.vue'
 import Kosong from '../../Komponen/Kosong.vue'
 import KotakDaftar from '../../Komponen/KotakDaftar.vue'
 import Lencana from '../../Komponen/Lencana.vue'
+import NomorHalaman from '../../Komponen/NomorHalaman.vue'
 import RingkasanBeranda from '../../Komponen/RingkasanBeranda.vue'
 import Utama from '../../Layouts/Utama.vue'
-import { lencanaPaket, nomorHalaman, perJenjang, persenBulat, saringPaket, saringTabelBeranda, STATUS } from '../../beranda.js'
+import { lencanaPaket, perJenjang, persenBulat, saringPaket, saringTabelBeranda, STATUS } from '../../beranda.js'
 import { sebutUjian } from '../../sebutan.js'
 import { hitungKertas, LEMBAR_PER_RIM } from '../../setoran.js'
 
@@ -237,7 +239,7 @@ const status = lencanaPaket
                     <li v-for="(langkah, urut) in alur" :key="langkah.judul">
                         <Link
                             :href="langkah.alamat"
-                            class="flex h-full gap-3 rounded-xl p-2 hover:bg-slate-50 @3xl:flex-col @3xl:gap-2.5"
+                            class="tekan flex h-full gap-3 rounded-xl p-2 hover:bg-slate-50 @3xl:flex-col @3xl:gap-2.5"
                             :aria-current="urut === langkahSekarang ? 'step' : undefined"
                         >
                             <span class="flex items-center gap-2">
@@ -318,7 +320,7 @@ const status = lencanaPaket
                         v-for="satu in kartuAngka"
                         :key="satu.judul"
                         :href="satu.alamat"
-                        class="kartu block min-w-0 transition-colors hover:border-merek-200"
+                        class="kartu tekan block min-w-0 hover:border-merek-200"
                     >
                         <span class="flex items-center justify-between gap-2">
                             <span class="text-sm font-medium text-slate-600">{{ satu.judul }}</span>
@@ -393,9 +395,9 @@ const status = lencanaPaket
                         <!-- Kartu di kotak sempit, tabel mulai 768 piksel lebar
                              kotak. Judul kolom kapital seperti rancangan, hanya
                              di tabel ini. -->
-                        <ul v-if="tersaring.length" class="divide-y divide-slate-100 @3xl:hidden">
+                        <DaftarGerak tag="ul" v-if="tersaring.length" class="divide-y divide-slate-100 @3xl:hidden">
                             <li v-for="satu in tampil" :key="satu.id">
-                                <Link :href="'/operator/paket/' + satu.id" class="block px-4 py-3 hover:bg-slate-50 sm:px-5">
+                                <Link :href="'/operator/paket/' + satu.id" class="tekan block px-4 py-3 hover:bg-slate-50 sm:px-5">
                                     <span class="flex items-start justify-between gap-3">
                                         <span class="min-w-0">
                                             <span class="block font-semibold text-slate-900">{{ satu.mapel }}</span>
@@ -405,7 +407,7 @@ const status = lencanaPaket
                                     </span>
                                     <span class="mt-2 flex flex-wrap items-center gap-2">
                                         <Lencana :warna="status(satu).warna" :centang="status(satu).centang">{{ status(satu).nama }}</Lencana>
-                                        <Lencana v-if="satu.terlambat" warna="merah">Terlambat</Lencana>
+                                        <Lencana v-if="satu.terlambat" warna="kuning">Terlambat</Lencana>
                                     </span>
                                     <span v-if="satu.target" class="mt-2 flex items-center gap-3 text-sm text-slate-600 tabular-nums">
                                         <BatangSoal :jumlah="satu.jumlah_soal" :target="satu.target" class="grow" />
@@ -413,7 +415,7 @@ const status = lencanaPaket
                                     </span>
                                 </Link>
                             </li>
-                        </ul>
+                        </DaftarGerak>
 
                         <table v-if="tersaring.length" class="hidden w-full @3xl:table">
                             <thead>
@@ -426,7 +428,7 @@ const status = lencanaPaket
                                     <th scope="col"><span class="sr-only">Buka</span></th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-slate-100">
+                            <DaftarGerak tag="tbody" class="divide-y divide-slate-100">
                                 <tr v-for="satu in tampil" :key="satu.id" class="hover:bg-slate-50">
                                     <td class="py-3 pr-3 pl-5">
                                         <p class="font-semibold text-slate-900">{{ satu.mapel }}</p>
@@ -436,7 +438,7 @@ const status = lencanaPaket
                                     <td class="px-3 py-3">
                                         <span class="flex flex-wrap gap-1.5">
                                             <Lencana :warna="status(satu).warna" :centang="status(satu).centang">{{ status(satu).nama }}</Lencana>
-                                            <Lencana v-if="satu.terlambat" warna="merah">Terlambat</Lencana>
+                                            <Lencana v-if="satu.terlambat" warna="kuning">Terlambat</Lencana>
                                         </span>
                                     </td>
                                     <td class="px-3 py-3">
@@ -451,7 +453,7 @@ const status = lencanaPaket
                                         <Link :href="'/operator/paket/' + satu.id" class="tombol tombol-sekunder tombol-kecil">Lihat</Link>
                                     </td>
                                 </tr>
-                            </tbody>
+                            </DaftarGerak>
                         </table>
 
                         <div
@@ -460,39 +462,7 @@ const status = lencanaPaket
                         >
                             <p class="text-sm text-slate-600">Menampilkan {{ tampil.length }} dari {{ tersaring.length }} paket</p>
 
-                            <nav v-if="jumlahHalaman > 1" class="flex items-center gap-1" aria-label="Halaman tabel paket">
-                                <button
-                                    type="button"
-                                    class="flex size-10 items-center justify-center rounded-tombol text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-transparent"
-                                    :disabled="halaman === 1"
-                                    aria-label="Halaman sebelumnya"
-                                    @click="halaman--"
-                                >
-                                    <Ikon nama="kembali" kelas="h-4 w-4" />
-                                </button>
-                                <template v-for="(nomor, urut) in nomorHalaman(halaman, jumlahHalaman)" :key="urut">
-                                    <span v-if="nomor === null" class="px-1 text-slate-400" aria-hidden="true">…</span>
-                                    <button
-                                        v-else
-                                        type="button"
-                                        class="flex size-10 items-center justify-center rounded-tombol text-sm tabular-nums"
-                                        :class="nomor === halaman ? 'bg-merek-700 font-semibold text-white' : 'text-slate-700 hover:bg-slate-100'"
-                                        :aria-current="nomor === halaman ? 'page' : undefined"
-                                        @click="halaman = nomor"
-                                    >
-                                        {{ nomor }}
-                                    </button>
-                                </template>
-                                <button
-                                    type="button"
-                                    class="flex size-10 items-center justify-center rounded-tombol text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-transparent"
-                                    :disabled="halaman === jumlahHalaman"
-                                    aria-label="Halaman berikutnya"
-                                    @click="halaman++"
-                                >
-                                    <Ikon nama="lanjut" kelas="h-4 w-4" />
-                                </button>
-                            </nav>
+                            <NomorHalaman v-if="jumlahHalaman > 1" v-model="halaman" :jumlah="jumlahHalaman" label="Halaman tabel paket" />
                         </div>
                     </KotakDaftar>
                 </div>

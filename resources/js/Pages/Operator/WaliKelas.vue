@@ -1,4 +1,5 @@
 <script setup>
+import DaftarGerak from '../../Komponen/DaftarGerak.vue'
 import { Link, useForm } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
@@ -121,7 +122,7 @@ function simpan() {
                                 <th class="w-72">Wali kelas</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-slate-100">
+                        <DaftarGerak tag="tbody" class="divide-y divide-slate-100">
                             <tr
                                 v-for="satu in kelasTampil"
                                 :key="satu.id"
@@ -145,7 +146,7 @@ function simpan() {
                                     </p>
                                 </td>
                             </tr>
-                        </tbody>
+                        </DaftarGerak>
                     </table>
                 </KotakDaftar>
             </form>

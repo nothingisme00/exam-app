@@ -67,6 +67,9 @@ const BENTUK = {
 
     kelas: ['M3 4h18v12H3z', 'M12 16v5', 'M8 21h8'],
 
+    // Kaca pembesar di dalam kotak cari.
+    cari: ['M11 18a7 7 0 100-14 7 7 0 000 14z', 'M20 20l-4-4'],
+
     guru: ['M12 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7z', 'M5 21c0-3.6 3.1-5.5 7-5.5s7 1.9 7 5.5'],
 
     siswa: [

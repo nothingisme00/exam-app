@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { disetujui, lencanaPaket, nomorHalaman, perJenis, perJenjang, persenBulat, perStatus, saringDaftarPaket, saringPaket, saringTabelBeranda } from '../../resources/js/beranda.js'
+import { disetujui, lencanaPaket, melebihiKuota, nomorHalaman, perJenis, perJenjang, persenBulat, perStatus, saringDaftarPaket, saringPaket, saringPaketOperator, saringTabelBeranda, urutkanPaket } from '../../resources/js/beranda.js'
 
 // Grafik ringkasan beranda operator, 19 November 2026. Tiap grafik menyaring
 // tabel Semua paket, jadi penyaring dan hitungannya wajib sama.
@@ -112,5 +112,47 @@ describe('tabel paket beranda operator', () => {
         expect(nomorHalaman(1, 10)).toEqual([1, 2, null, 10])
         expect(nomorHalaman(5, 10)).toEqual([1, null, 4, 5, 6, null, 10])
         expect(nomorHalaman(10, 10)).toEqual([1, null, 9, 10])
+    })
+})
+
+// Halaman Paket soal operator mengikuti gambar pemilik produk 15 Desember 2026:
+// satu daftar, urutan Perlu perhatian dulu, dan saring cepat.
+describe('daftar paket soal operator', () => {
+    const DAFTAR = [
+        { id: 1, status: 'terkunci', dikembalikan: false, terlambat: false, jenis_ujian: 'UAS', jenjang: 'Kelas X', mapel: 'Matematika', guru: 'Budi', jumlah_soal: 30, target: 30 },
+        { id: 2, status: 'terkunci', dikembalikan: false, terlambat: true, jenis_ujian: 'UAS', jenjang: 'Kelas XI', mapel: 'Bahasa Indonesia', guru: 'Rina', jumlah_soal: 30, target: 30 },
+        { id: 3, status: 'diajukan', dikembalikan: false, terlambat: false, jenis_ujian: 'UTS', jenjang: 'Kelas X', mapel: 'Fisika', guru: 'Andi', jumlah_soal: 30, target: 30 },
+        { id: 4, status: 'terkunci', dikembalikan: false, terlambat: true, jenis_ujian: 'UAS', jenjang: 'Kelas XII', mapel: 'Agama Islam', guru: 'Fauzi', jumlah_soal: 31, target: 30 },
+        { id: 5, status: 'draf', dikembalikan: false, terlambat: false, jenis_ujian: 'UAS', jenjang: null, mapel: 'Biologi', guru: null, jumlah_soal: 3, target: null },
+    ]
+
+    it('menandai paket yang soalnya melebihi kuota', () => {
+        expect(DAFTAR.filter(melebihiKuota).map((satu) => satu.id)).toEqual([4])
+    })
+
+    it('menaruh yang menunggu diperiksa, melebihi kuota, lalu terlambat di atas', () => {
+        expect(urutkanPaket(DAFTAR, 'perhatian').map((satu) => satu.id)).toEqual([3, 4, 2, 5, 1])
+    })
+
+    it('mengurutkan terbaru dibuat dan nama mapel', () => {
+        expect(urutkanPaket(DAFTAR, 'terbaru').map((satu) => satu.id)).toEqual([5, 4, 3, 2, 1])
+        expect(urutkanPaket(DAFTAR, 'mapel').map((satu) => satu.id)).toEqual([4, 2, 5, 3, 1])
+    })
+
+    it('tidak mengubah urutan asal', () => {
+        urutkanPaket(DAFTAR, 'terbaru')
+
+        expect(DAFTAR.map((satu) => satu.id)).toEqual([1, 2, 3, 4, 5])
+    })
+
+    it('menyaring status, jenis, jenjang, saring cepat, dan cari sekaligus', () => {
+        const saring = (pilihan) => saringPaketOperator(DAFTAR, pilihan).map((satu) => satu.id)
+
+        expect(saring({})).toEqual([1, 2, 3, 4, 5])
+        expect(saring({ status: 'terkunci', jenis: 'UAS' })).toEqual([1, 2, 4])
+        expect(saring({ jenjang: 'Kelas X' })).toEqual([1, 3])
+        expect(saring({ cepat: 'kuota' })).toEqual([4])
+        expect(saring({ cepat: 'terlambat', cari: 'rina' })).toEqual([2])
+        expect(saring({ cari: 'fauzi' })).toEqual([4])
     })
 })

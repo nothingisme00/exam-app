@@ -14101,3 +14101,75 @@ Diperiksa lewat browse di porta 8020 sebagai operator SMK Contoh di 1366
 paket, dan bilah guru di 1366. Superadmin belum dilihat lewat browser. Tesnya di
 `BerandaTest`, `SimulasiTest`, `TanpaPengawasTest`, `BerandaOperatorTest`,
 `tests/js/beranda.test.js`, `bilah.test.js`, dan `merek.test.js`.
+
+## Perubahan 15 Desember 2026: Paket soal mengikuti gambar dan gerak di seluruh aplikasi
+
+Pemilik produk mengirim gambar halaman Paket soal operator dan minta dibuat
+mirip, ditambah gerak interaksi yang halus, memuaskan, dan ringan di seluruh
+aplikasi. Dipilih dari pertanyaan: gerak **pindah halaman halus**, **tekan
+terasa**, dan **daftar bergerak saat disaring** (penanda meluncur di tombol
+bersambung tidak dipilih), urutan bawaan **Perlu perhatian dulu** (membatalkan
+terbaru dibuat dulu 21 November untuk halaman ini, terbaru tetap ada di
+Urutkan), dan **kalimat penjelasan di kartu atas dibuang** dengan **Terlambat
+kuning di semua layar**. Tidak ada migrasi dan alamat API tetap tujuh.
+
+**Halaman Paket soal** (`Operator/PaketUjian.vue`) dari atas: jejak "Manajemen
+ujian › Paket soal" lewat slot `atas`, chip tahun pelajaran lewat slot baru
+`bawah` di `Utama.vue`, kartu status (centang hijau atau "3 paket menunggu
+diperiksa" bertombol Periksa sekarang, lalu chip Disetujui, Diajukan,
+Dikembalikan, Draf berangka yang memasang saringan Status), lalu satu
+`KotakDaftar` Daftar paket berisi Urutkan, saringan Cari, Status, Jenis ujian,
+Jenjang, saring cepat, tabel atau kartu, dan kaki berhalaman. Hal yang gampang
+rusak:
+
+1. **Server tetap mengirim `menunggu` dan `lainnya`,** halaman yang
+   menggabungkannya. `ringkas` di `Operator\PaketUjianController` menambah
+   `tingkat_angka` dan `jurusan` (jurusan atau agama mapel), jadi mapelnya
+   wajib dimuat `mapel:id,nama,jurusan,agama`.
+2. **Urutan dan saringan di `resources/js/beranda.js`:** `melebihiKuota`,
+   `urutkanPaket` (perhatian: diajukan, melebihi kuota, terlambat, sisanya,
+   seri selalu id turun), dan `saringPaketOperator`. Diuji
+   `tests/js/beranda.test.js`.
+3. **Saring cepat satu aktif sekaligus,** angkanya dihitung sesudah saringan
+   lain, dan chip yang nol tidak ditulis.
+4. **Tabel mulai kotak `@4xl`,** judul kolom kapital seperti beranda. Jenis
+   ujian lewat `.chip-jenis` tanpa titik supaya tidak terbaca status. Soal
+   melebihi kuota berupa pil kuning berikon peringatan.
+5. **`Komponen/TabelPaket.vue` dihapus.** Nomor halaman satu komponen
+   `Komponen/NomorHalaman.vue`, dipakai juga beranda operator.
+
+**Pindah halaman halus** lewat View Transitions: `defaults.visitOptions` di
+`app.js` memasang `viewTransition` hanya untuk kunjungan GET penuh, yaitu bukan
+`preserveState`, tanpa `only`, dan bukan alamat `/siswa`. Simpan formulir, muat
+ulang sebagian (papan pantau, beranda Pengawasan), dan layar siswa tidak ikut.
+CSS-nya di akhir `app.css`: root memudar 180 ms dan yang baru naik 4 piksel.
+`#bilah-samping` dan `#nav-bawah` diberi `view-transition-name` supaya diam.
+**Jangan menamai benda lain,** karena tiap nama menambah satu potret dan bisa
+seluas seluruh isi halaman di HP 2 GB. Browser tanpa `startViewTransition`
+berganti langsung.
+
+**Tekan terasa:** di dalam `.rapi`, `.tombol`, `.pilihan-tindakan`,
+`.segmen-butir`, `.tombol-halaman`, dan kelas baru `.tekan` mengecil ke
+`scale: 0.97` saat ditekan, menggantikan turun satu piksel. Layar soal siswa di
+luar `.rapi`, jadi tetap turun satu piksel. **`.tekan` adalah satu satunya
+transisi elemennya,** jangan dipasang bersama `transition-colors` yang membuang
+`scale`. Dipasang di kartu tautan Paket soal dan beranda operator.
+
+**Daftar bergerak saat disaring** lewat `Komponen/DaftarGerak.vue`
+(`TransitionGroup`, kelas `gerak-pindah` dan `gerak-masuk` di `app.css`),
+menggantikan `<tbody>` dan `<ul>` daftar kartu di Paket soal, beranda operator,
+Siswa, Guru, Mata pelajaran, Pengumpulan soal, Wali kelas, Hasil ujian
+operator, Paket ujian guru, Hasil, Nilai, dan Rekap nilai. Hal yang gampang
+rusak:
+
+1. **Anak langsungnya wajib berkunci,** termasuk baris statis seperti Pilih
+   semua di daftar Siswa (`key="pilih-semua"`).
+2. **Baris di dalamnya tidak boleh `transition-colors`,** karena kelas
+   utilitas itu menimpa transisi `transform` milik `gerak-pindah` dan barisnya
+   melompat. Sudah dibuang dari baris Pengumpulan soal dan Rekap nilai.
+3. Tanpa gerak keluar dan tanpa gerak saat halaman dibuka. Papan pantau, Semua
+   siswa hari ini, dan daftar ratusan siswa di Jadwalkan ujian sengaja tidak
+   ikut.
+
+**Terlambat kuning** di Paket soal, beranda operator, Pengumpulan soal, dan
+Paket ujian guru, supaya merah hanya untuk Dikembalikan.

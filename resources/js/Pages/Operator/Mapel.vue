@@ -1,4 +1,5 @@
 <script setup>
+import DaftarGerak from '../../Komponen/DaftarGerak.vue'
 import { Link, router, useForm } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 import BulatanNama from '../../Komponen/BulatanNama.vue'
@@ -246,7 +247,7 @@ async function hapus(mapel) {
                      Guru. Chrome lama tanpa container query selalu mendapat
                      daftar ini. -->
                 <template v-else>
-                    <ul class="divide-y divide-slate-100 @min-[48rem]:hidden">
+                    <DaftarGerak tag="ul" class="divide-y divide-slate-100 @min-[48rem]:hidden">
                         <li v-for="mapel in mapelTampil" :key="mapel.id" class="flex items-start gap-3 px-4 py-3 sm:px-5">
                             <BulatanNama :nama="mapel.nama" ukuran="size-9" />
                             <div class="min-w-0 grow">
@@ -270,7 +271,7 @@ async function hapus(mapel) {
                                 </div>
                             </div>
                         </li>
-                    </ul>
+                    </DaftarGerak>
 
                     <table class="hidden w-full border-collapse text-left text-base @min-[48rem]:table">
                         <thead>
@@ -284,7 +285,7 @@ async function hapus(mapel) {
                                 <th class="w-px"><span class="sr-only">Tindakan</span></th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-slate-100">
+                        <DaftarGerak tag="tbody" class="divide-y divide-slate-100">
                             <tr
                                 v-for="(mapel, urut) in mapelTampil"
                                 :key="mapel.id"
@@ -317,7 +318,7 @@ async function hapus(mapel) {
                                     </button>
                                 </td>
                             </tr>
-                        </tbody>
+                        </DaftarGerak>
                     </table>
                 </template>
             </KotakDaftar>

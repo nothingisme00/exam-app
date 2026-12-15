@@ -1,4 +1,5 @@
 <script setup>
+import DaftarGerak from '../../Komponen/DaftarGerak.vue'
 import { Link, router } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 import KartuRilis from '../../Komponen/KartuRilis.vue'
@@ -123,7 +124,7 @@ const bisaKoreksi = (satu) => satu.jumlah_esai > 0 && ! satu.jawaban_dibuang && 
 
                 <!-- Satu baris per paket. Di wadah sempit isinya bertumpuk, mulai
                      wadah 62rem tombolnya pindah ke kanan. -->
-                <ul v-else class="divide-y divide-slate-100">
+                <DaftarGerak tag="ul" v-else class="divide-y divide-slate-100">
                     <li v-for="satu in tampil" :key="satu.id" class="px-4 py-4 sm:px-5 @min-[62rem]:flex @min-[62rem]:items-center @min-[62rem]:gap-4">
                         <div class="min-w-0 grow">
                             <div class="flex flex-wrap items-center gap-2">
@@ -175,7 +176,7 @@ const bisaKoreksi = (satu) => satu.jumlah_esai > 0 && ! satu.jawaban_dibuang && 
                             </button>
                         </div>
                     </li>
-                </ul>
+                </DaftarGerak>
             </KotakDaftar>
         </template>
 

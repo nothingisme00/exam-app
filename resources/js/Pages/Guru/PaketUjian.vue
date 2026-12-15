@@ -1,4 +1,5 @@
 <script setup>
+import DaftarGerak from '../../Komponen/DaftarGerak.vue'
 import { Link } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 import BatangSoal from '../../Komponen/BatangSoal.vue'
@@ -112,13 +113,13 @@ function tujuan(paket) {
                      operator. Chrome lama tanpa container query selalu
                      mendapat daftar ini. -->
                 <template v-else>
-                    <ul class="divide-y divide-slate-100 @min-[62rem]:hidden">
+                    <DaftarGerak tag="ul" class="divide-y divide-slate-100 @min-[62rem]:hidden">
                         <li v-for="paket in tampil" :key="paket.id" class="px-4 py-4 sm:px-5">
                             <div class="flex flex-wrap items-center gap-2">
                                 <p class="text-base font-semibold">{{ paket.nama }}</p>
                                 <Lencana v-if="paket.dikembalikan" warna="merah">Dikembalikan</Lencana>
                                 <Lencana v-if="disetujui(paket)" warna="hijau" centang>Disetujui</Lencana>
-                                <Lencana v-if="paket.terlambat" warna="merah">Terlambat</Lencana>
+                                <Lencana v-if="paket.terlambat" warna="kuning">Terlambat</Lencana>
                             </div>
                             <p class="meta mt-1">
                                 <span v-for="isi in [paket.mapel, paket.kelas, paket.durasi_menit ? paket.durasi_menit + ' menit' : null].filter(Boolean)" :key="isi">
@@ -140,7 +141,7 @@ function tujuan(paket) {
                                 {{ tujuan(paket).kata }}
                             </Link>
                         </li>
-                    </ul>
+                    </DaftarGerak>
 
                     <table class="hidden w-full border-collapse text-left text-base @min-[62rem]:table">
                         <thead>
@@ -153,7 +154,7 @@ function tujuan(paket) {
                                 <th class="w-px"><span class="sr-only">Tindakan</span></th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-slate-100">
+                        <DaftarGerak tag="tbody" class="divide-y divide-slate-100">
                             <tr
                                 v-for="(paket, urut) in tampil"
                                 :key="paket.id"
@@ -168,7 +169,7 @@ function tujuan(paket) {
                                     >
                                         <Lencana v-if="paket.dikembalikan" warna="merah">Dikembalikan</Lencana>
                                         <Lencana v-if="disetujui(paket)" warna="hijau" centang>Disetujui</Lencana>
-                                        <Lencana v-if="paket.terlambat" warna="merah">Terlambat</Lencana>
+                                        <Lencana v-if="paket.terlambat" warna="kuning">Terlambat</Lencana>
                                     </div>
                                 </td>
                                 <td>
@@ -196,7 +197,7 @@ function tujuan(paket) {
                                     </Link>
                                 </td>
                             </tr>
-                        </tbody>
+                        </DaftarGerak>
                     </table>
                 </template>
             </KotakDaftar>

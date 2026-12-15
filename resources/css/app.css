@@ -465,7 +465,63 @@ body {
        lalu satu baris akibatnya, supaya pengawas tahu apa yang terjadi
        sebelum menekan. Lebih besar dari tombol kecil karena dua baris. */
     .pilihan-tindakan {
-        @apply flex min-h-16 w-full items-center gap-3 rounded-tombol border border-slate-200 bg-white px-3 py-2.5 text-left text-base transition-[color,background-color,border-color,translate] duration-150 ease-out hover:border-merek-200 hover:bg-merek-50 active:translate-y-px disabled:active:translate-y-0 motion-reduce:transition-none motion-reduce:active:translate-y-0;
+        @apply flex min-h-16 w-full items-center gap-3 rounded-tombol border border-slate-200 bg-white px-3 py-2.5 text-left text-base transition-[color,background-color,border-color,translate,scale] duration-150 ease-out hover:border-merek-200 hover:bg-merek-50 active:translate-y-px disabled:active:translate-y-0 motion-reduce:transition-none motion-reduce:active:translate-y-0;
+    }
+
+    /* Jenis ujian di tabel Paket soal, kotak abu tanpa titik seperti gambar
+       pemilik produk 15 Desember 2026, supaya tidak terbaca sebagai status. */
+    .chip-jenis {
+        @apply inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-sm font-semibold text-slate-700;
+    }
+
+    /* Nomor halaman tabel, Komponen/NomorHalaman.vue. */
+    .tombol-halaman {
+        @apply flex size-11 shrink-0 items-center justify-center rounded-tombol transition-[color,background-color,scale] duration-150 sm:size-10;
+    }
+
+    /* Tautan berbentuk kartu yang ikut mengecil saat ditekan. Kelas ini satu
+       satunya transisi elemennya, jadi jangan dipasang bersama
+       transition-colors, yang akan membuang scale. */
+    .tekan {
+        transition: color 150ms, background-color 150ms, border-color 150ms, scale 150ms var(--ease-muncul);
+    }
+
+    /* Tekan terasa, keputusan pemilik produk 15 Desember 2026: mengecil 3
+       persen lalu kembali, menggantikan turun satu piksel. Hanya di dalam
+       .rapi, jadi layar pengerjaan soal siswa yang di luar .rapi tetap turun
+       satu piksel tanpa gerak baru. */
+    .rapi :is(.tombol, .pilihan-tindakan, .segmen-butir, .tombol-halaman, .tekan):active:not(:disabled) {
+        translate: none;
+        scale: 0.97;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .rapi :is(.tombol, .pilihan-tindakan, .segmen-butir, .tombol-halaman, .tekan):active {
+            scale: none;
+        }
+    }
+
+    /* Komponen/DaftarGerak.vue: baris yang tetap ada meluncur ke tempat
+       barunya lewat transform yang dipasang Vue, baris baru memudar masuk
+       dari 4 piksel di bawah. Tanpa gerak keluar. */
+    .gerak-pindah {
+        transition: transform 200ms var(--ease-muncul);
+    }
+
+    .gerak-masuk {
+        transition: opacity 200ms var(--ease-muncul), transform 200ms var(--ease-muncul);
+    }
+
+    .gerak-masuk-dari {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .gerak-pindah,
+        .gerak-masuk {
+            transition: none;
+        }
     }
 
     /* Kartu popup muncul dari skala 0,96 dan lembar HP naik dari tepi bawah,
@@ -994,7 +1050,7 @@ body {
     }
 
     .segmen-butir {
-        @apply flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-4 py-2 text-base whitespace-nowrap text-slate-600 transition-colors hover:text-slate-900 lg:min-h-10;
+        @apply flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-4 py-2 text-base whitespace-nowrap text-slate-600 transition-[color,background-color,scale] duration-150 hover:text-slate-900 lg:min-h-10;
     }
 
     .segmen-pilih {
@@ -1392,5 +1448,47 @@ body {
         -webkit-user-select: text;
         user-select: text;
         -webkit-touch-callout: default;
+    }
+}
+
+/* Pindah halaman halus, keputusan pemilik produk 15 Desember 2026. Dipasang
+   lewat visitOptions di app.js, hanya untuk kunjungan GET penuh di luar
+   /siswa. Isi halaman lama memudar dan yang baru naik 4 piksel. Bilah samping
+   dan nav bawah guru punya nama sendiri supaya diam. Jangan menamai benda
+   lain: tiap nama menambah satu potret, sedangkan root sudah seukuran layar. */
+::view-transition-old(root) {
+    animation: 180ms var(--ease-muncul) both pindah-keluar;
+}
+
+::view-transition-new(root) {
+    animation: 180ms var(--ease-muncul) both pindah-masuk;
+}
+
+@keyframes pindah-keluar {
+    to {
+        opacity: 0;
+    }
+}
+
+@keyframes pindah-masuk {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+}
+
+#bilah-samping {
+    view-transition-name: bilah-samping;
+}
+
+#nav-bawah {
+    view-transition-name: nav-bawah;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+        animation: none;
     }
 }

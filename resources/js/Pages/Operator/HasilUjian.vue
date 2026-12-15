@@ -1,4 +1,5 @@
 <script setup>
+import DaftarGerak from '../../Komponen/DaftarGerak.vue'
 import { Link } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
@@ -357,7 +358,7 @@ const persenKumpul = (satu) => (satu.siswa ? Math.floor((satu.dikumpulkan / satu
                                     <th class="w-px"><span class="sr-only">Tindakan</span></th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-slate-100">
+                            <DaftarGerak tag="tbody" class="divide-y divide-slate-100">
                                 <tr
                                     v-for="satu in baris"
                                     :key="satu.id"
@@ -412,7 +413,7 @@ const persenKumpul = (satu) => (satu.siswa ? Math.floor((satu.dikumpulkan / satu
                                         </span>
                                     </td>
                                 </tr>
-                            </tbody>
+                            </DaftarGerak>
                         </table>
                     </div>
                 </div>

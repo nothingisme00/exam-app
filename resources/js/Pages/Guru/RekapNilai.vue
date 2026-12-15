@@ -1,4 +1,5 @@
 <script setup>
+import DaftarGerak from '../../Komponen/DaftarGerak.vue'
 import { Link, router, useForm, useRemember } from '@inertiajs/vue3'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import Ikon from '../../Komponen/Ikon.vue'
@@ -556,7 +557,7 @@ function simpanKunci(satu) {
             </label>
             <!-- Seluruh kartu satu tautan ke Lihat jawaban, tanpa tombol
                  selebar kartu, supaya satu layar HP muat lebih banyak siswa. -->
-            <ul v-if="daftar.length" class="daftar mt-4" :class="kelasHp">
+            <DaftarGerak tag="ul" v-if="daftar.length" class="daftar mt-4" :class="kelasHp">
                 <li v-for="satu in daftar" :key="satu.id">
                     <component
                         :is="bisaDilihat(satu) ? Link : 'div'"
@@ -589,7 +590,7 @@ function simpanKunci(satu) {
                         <span v-else class="w-5 shrink-0"></span>
                     </component>
                 </li>
-            </ul>
+            </DaftarGerak>
 
             <div v-if="daftar.length" class="wadah-tabel mt-4" :class="kelasTabel">
                 <table class="w-full border-collapse text-left text-base">
@@ -643,11 +644,11 @@ function simpanKunci(satu) {
                          selang seling, keputusan pemilik produk 4 Desember
                          2026. Seluruh baris bisa diketuk, dan tautan di sel
                          terakhir untuk papan ketik dan pembaca layar. -->
-                    <tbody class="divide-y divide-slate-100">
+                    <DaftarGerak tag="tbody" class="divide-y divide-slate-100">
                         <tr
                             v-for="satu in daftar"
                             :key="satu.id"
-                            class="transition-colors even:bg-slate-50 [&>td]:px-3 [&>td]:py-3 [&>td]:align-middle [&>td:first-child]:pl-5 [&>td:last-child]:pr-3"
+                            class="even:bg-slate-50 [&>td]:px-3 [&>td]:py-3 [&>td]:align-middle [&>td:first-child]:pl-5 [&>td:last-child]:pr-3"
                             :class="bisaDilihat(satu) ? 'cursor-pointer hover:bg-merek-50' : ''"
                             @click="bisaDilihat(satu) && router.visit(alamatLembar(satu))"
                         >
@@ -698,7 +699,7 @@ function simpanKunci(satu) {
                                 </Link>
                             </td>
                         </tr>
-                    </tbody>
+                    </DaftarGerak>
                 </table>
             </div>
             </div>

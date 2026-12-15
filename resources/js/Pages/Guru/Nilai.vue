@@ -1,4 +1,5 @@
 <script setup>
+import DaftarGerak from '../../Komponen/DaftarGerak.vue'
 import { Link, useForm } from '@inertiajs/vue3'
 import { computed, ref, watch } from 'vue'
 import BulatanNama from '../../Komponen/BulatanNama.vue'
@@ -131,7 +132,7 @@ function ambil() {
                         Tidak ada buku nilai yang cocok.
                     </p>
 
-                    <ul v-else class="divide-y divide-slate-100">
+                    <DaftarGerak tag="ul" v-else class="divide-y divide-slate-100">
                         <li v-for="satu in tampil" :key="satu.id">
                             <Link :href="'/guru/nilai/' + satu.id" class="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-slate-50 sm:px-5">
                                 <BulatanNama :nama="satu.mapel" />
@@ -145,7 +146,7 @@ function ambil() {
                                 <Ikon nama="panah" kelas="h-5 w-5 shrink-0 text-slate-400" />
                             </Link>
                         </li>
-                    </ul>
+                    </DaftarGerak>
                 </KotakDaftar>
             </template>
         </template>

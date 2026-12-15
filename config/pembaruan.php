@@ -21,6 +21,41 @@
 // dipasang, jadi pesannya terbaca begitu versi baru jalan.
 return [
     [
+        'id' => '2026-12-15',
+        'versi' => '1.99',
+        'guru' => [
+            [
+                'ikon' => 'lanjut',
+                'judul' => 'Gerak lebih halus',
+                'isi' => [
+                    'Pindah halaman memudar halus',
+                    'Tombol sedikit mengecil saat ditekan',
+                    'Baris daftar meluncur saat disaring',
+                ],
+            ],
+        ],
+        'operator' => [
+            [
+                'ikon' => 'paket',
+                'judul' => 'Paket soal baru',
+                'isi' => [
+                    'Satu daftar dengan saring cepat dan urutan',
+                    'Paket yang perlu diperhatikan paling atas',
+                    'Soal melebihi kuota bertanda kuning',
+                ],
+            ],
+            [
+                'ikon' => 'lanjut',
+                'judul' => 'Gerak lebih halus',
+                'isi' => [
+                    'Pindah halaman memudar halus',
+                    'Tombol sedikit mengecil saat ditekan',
+                    'Baris daftar meluncur saat disaring',
+                ],
+            ],
+        ],
+    ],
+    [
         'id' => '2026-12-14',
         'versi' => '1.98',
         'guru' => [

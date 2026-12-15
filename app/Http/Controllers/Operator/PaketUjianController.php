@@ -36,7 +36,7 @@ class PaketUjianController extends Controller
         $paket = $tahun
             ? PaketUjian::where('tahun_ajaran_id', $tahun->id)
                 ->bukanUlangan()
-                ->with(['mapel:id,nama', 'pembuat:id,nama', 'kelas:id,nama'])
+                ->with(['mapel:id,nama,jurusan,agama', 'pembuat:id,nama', 'kelas:id,nama'])
                 ->withCount(['soal', 'peserta'])
                 ->orderByDesc('id')
                 ->get()
@@ -76,7 +76,7 @@ class PaketUjianController extends Controller
         return Inertia::render('Operator/PeriksaPaket', [
             'paket' => [
                 ...$this->ringkas(
-                    $paket->loadCount(['soal', 'peserta'])->load(['mapel:id,nama', 'pembuat:id,nama', 'kelas:id,nama']),
+                    $paket->loadCount(['soal', 'peserta'])->load(['mapel:id,nama,jurusan,agama', 'pembuat:id,nama', 'kelas:id,nama']),
                     SetoranSoal::tenggat($paket->tahun_ajaran_id),
                 ),
                 'durasi_menit' => $paket->durasi_menit,
@@ -269,6 +269,8 @@ class PaketUjianController extends Controller
             'guru' => $paket->pembuat?->nama,
             'jenis_ujian' => $paket->jenis_ujian,
             'jenjang' => PaketUjian::namaTingkat($paket->tingkat),
+            'tingkat_angka' => $paket->tingkat,
+            'jurusan' => $paket->mapel->jurusan ?? $paket->mapel->agama,
             'status' => $paket->status,
             'jumlah_soal' => $paket->soal_count,
             'target' => $paket->jumlah_soal_ditulis,
